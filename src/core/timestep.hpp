@@ -30,6 +30,9 @@ public:
 
     void add_breakpoint(double t);
     void add_source_breakpoint(double t, BreakpointType type = BreakpointType::HARD);
+    /// Drop breakpoints the current time has effectively reached, as ngspice
+    /// 47 dctran.c does before each step.
+    void discard_reached_breakpoints();
     double clamp_to_breakpoint(double proposed_dt) const;
     double clamp_to_end(double proposed_dt) const;
 

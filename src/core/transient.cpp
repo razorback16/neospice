@@ -840,6 +840,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         }
 
         // Clamp dt to bounds and breakpoints
+        ctrl.discard_reached_breakpoints();
         dt = std::min(dt, dt_max);
         dt = std::max(dt, dt_min);
         double unclamped_dt = dt;
@@ -942,6 +943,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         // Register the following corner before selecting the restart step,
         // which is bounded by the distance to that next corner.
         accept_pulse_breakpoints(cached, ctrl, min_break);
+        ctrl.discard_reached_breakpoints();
         ctrl.set_dt(dt);
         step_count++;
         tried_delmin = false;

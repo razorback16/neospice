@@ -88,6 +88,39 @@ TEST(TimeStepController, NeverEnlargesStepToNearbyBreakpoint) {
     EXPECT_DOUBLE_EQ(ctrl.clamp_to_breakpoint(11.0), 10.0);
 }
 
+// A pulse corner computed one ULP past the current time is the current time
+// up to rounding. Like ngspice CKTsetBreak, it must not force a step of a few
+// ULPs: the next proposal goes through unclamped.
+TEST(TimeStepController, IgnoresBreakpointWithinUlpsOfCurrentTime) {
+    TimeStepController ctrl;
+    ctrl.init(1e-11, 20e-9, 1e-11, 1e-21);
+    ctrl.add_source_breakpoint(1.3000000000000001e-08);
+    ctrl.advance(1.3000000000000001e-08);
+    const double t = ctrl.current_time();
+    ctrl.add_source_breakpoint(std::nextafter(t, 1.0));
+    ctrl.discard_reached_breakpoints();
+    EXPECT_DOUBLE_EQ(ctrl.clamp_to_breakpoint(1e-11), 1e-11);
+    EXPECT_DOUBLE_EQ(ctrl.next_breakpoint_gap(), 20e-9 - t);
+}
+
+// As in ngspice dctran.c, breakpoints at or within CKTminBreak of the current
+// time are thrown out before the next step; later ones and the stop time stay.
+TEST(TimeStepController, DiscardsBreakpointsWithinMinBreak) {
+    TimeStepController ctrl;
+    ctrl.init(1e-3, 10.0, 1.0, 1e-3);
+    ctrl.add_source_breakpoint(1.0);
+    ctrl.advance(1.0 - 1e-6);
+    ctrl.add_source_breakpoint(2.0);
+    ctrl.discard_reached_breakpoints();
+    EXPECT_DOUBLE_EQ(ctrl.next_breakpoint_gap(), 2.0 - ctrl.current_time());
+
+    TimeStepController at_stop;
+    at_stop.init(1e-3, 10.0, 1.0, 1e-3);
+    at_stop.advance(10.0 - 1e-6);
+    at_stop.discard_reached_breakpoints();
+    EXPECT_DOUBLE_EQ(at_stop.clamp_to_breakpoint(1.0), 10.0 - at_stop.current_time());
+}
+
 TEST(TimeStepController, BalancesApproachToStopButPreservesFinalStep) {
     TimeStepController ctrl;
     ctrl.init(1.0, 10.0);
