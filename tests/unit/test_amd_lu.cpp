@@ -3,7 +3,9 @@
 #include "core/neo_solver.hpp"
 #include "core/matrix.hpp"
 #include <cmath>
+#include <complex>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 using namespace neospice;
@@ -466,6 +468,36 @@ TEST(AmdLuSolver, RefactorFallbackOnUnstablePivot) {
     }
 }
 
+// A large entry above the diagonal is not a pivot candidate: replay keeps a
+// diagonal pivot that still passes the threshold test against its column's
+// candidates instead of re-pivoting.
+TEST(AmdLuSolver, RefactorKeepsPivotDespiteLargeUpperEntry) {
+    SparsityBuilder sb(2);
+    for (int i = 0; i < 2; ++i) for (int j = 0; j < 2; ++j) sb.add(i, j);
+    SparsityPattern pat = sb.build();
+    auto fill = [&](NumericMatrix& m, double s) {
+        m.add(pat.offset(0, 0), 1.0 * s);
+        m.add(pat.offset(0, 1), 1e4 * s);
+        m.add(pat.offset(1, 0), 0.0);
+        m.add(pat.offset(1, 1), 1.0 * s);
+    };
+    NumericMatrix mat0(pat), mat1(pat);
+    fill(mat0, 1.0);
+    fill(mat1, 2.0);
+
+    AmdLuSolver amd;
+    amd.symbolic(pat);
+    ASSERT_FALSE(amd.numeric(pat, mat0));
+    ASSERT_FALSE(amd.refactorize(mat1));
+    EXPECT_EQ(amd.refactor_fast_count(), 1);
+    EXPECT_EQ(amd.refactor_fallback_count(), 0);
+
+    std::vector<double> x_true = {0.5, -2.0};
+    std::vector<double> rhs = make_rhs(pat, mat1, x_true);
+    amd.solve(rhs);
+    for (int i = 0; i < 2; ++i) EXPECT_NEAR(rhs[i], x_true[i], 1e-9);
+}
+
 // gmin must be applied identically on the refactor fast path.
 TEST(AmdLuSolver, RefactorAppliesGmin) {
     int n = 30;
@@ -519,7 +551,7 @@ TEST(AmdLuSolver, StructurallySingular) {
     EXPECT_TRUE(amd.numeric(pat, mat));  // singular
 }
 
-TEST(AmdLuSolver, ComplexDelegatesToNeoSolver) {
+TEST(AmdLuSolver, Complex1x1) {
     SparsityBuilder sb(1);
     sb.add(0, 0);
     SparsityPattern pat = sb.build();
@@ -531,4 +563,184 @@ TEST(AmdLuSolver, ComplexDelegatesToNeoSolver) {
     amd.solve_complex(rhs);
     EXPECT_NEAR(rhs[0], 1.64, 1e-10);
     EXPECT_NEAR(rhs[1], -1.52, 1e-10);
+}
+
+namespace {
+
+using cplx = std::complex<double>;
+
+// Random nonsymmetric complex system G + j*omega*C on a sparse pattern. Every
+// fourth diagonal is structurally present but zero, as for MNA branch rows,
+// so the factorization has to pivot off the diagonal.
+struct ComplexSystem {
+    SparsityPattern pat;
+    std::vector<double> g, c;  // per value slot
+
+    static ComplexSystem build(int n, unsigned seed) {
+        std::mt19937 rng(seed);
+        std::uniform_real_distribution<double> ud(-1.0, 1.0);
+        std::uniform_int_distribution<int> nd(0, n - 1);
+        SparsityBuilder sb(n);
+        for (int i = 0; i < n; ++i) {
+            sb.add(i, i);
+            sb.add(i, (i + 1) % n);
+            sb.add((i + 1) % n, i);
+        }
+        for (int e = 0; e < 2 * n; ++e) sb.add(nd(rng), nd(rng));
+        ComplexSystem sys{sb.build(), {}, {}};
+        const int32_t nnz = sys.pat.nnz();
+        sys.g.assign(nnz, 0.0);
+        sys.c.assign(nnz, 0.0);
+        for (auto& [r, col] : sys.pat.entries()) {
+            const int32_t k = sys.pat.offset(r, col);
+            if (r == col) {
+                if (r % 4 == 3) continue;
+                sys.g[k] = 4.0 + ud(rng);
+                sys.c[k] = 1.0 + 0.5 * ud(rng);
+            } else {
+                sys.g[k] = ud(rng);
+                sys.c[k] = 0.3 * ud(rng);
+            }
+        }
+        return sys;
+    }
+
+    std::vector<double> ax(double omega) const {
+        std::vector<double> out(2 * g.size());
+        for (std::size_t k = 0; k < g.size(); ++k) {
+            out[2 * k] = g[k];
+            out[2 * k + 1] = omega * c[k];
+        }
+        return out;
+    }
+
+    // Interleaved A*x (or A^T*x) for the matrix at `omega`.
+    std::vector<double> apply(double omega, const std::vector<cplx>& x,
+                              bool transpose) const {
+        std::vector<cplx> y(x.size());
+        for (auto& [r, col] : pat.entries()) {
+            const int32_t k = pat.offset(r, col);
+            const cplx a(g[k], omega * c[k]);
+            if (transpose) y[col] += a * x[r];
+            else y[r] += a * x[col];
+        }
+        std::vector<double> out(2 * y.size());
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            out[2 * i] = y[i].real();
+            out[2 * i + 1] = y[i].imag();
+        }
+        return out;
+    }
+};
+
+std::vector<cplx> complex_x_true(int n) {
+    std::vector<cplx> x(n);
+    for (int i = 0; i < n; ++i) x[i] = {std::sin(0.3 * i) + 1.0, std::cos(0.7 * i)};
+    return x;
+}
+
+void expect_solution(const std::vector<double>& got, const std::vector<cplx>& want,
+                     double tol, const char* what) {
+    for (std::size_t i = 0; i < want.size(); ++i) {
+        EXPECT_NEAR(got[2 * i], want[i].real(), tol) << what << " re at " << i;
+        EXPECT_NEAR(got[2 * i + 1], want[i].imag(), tol) << what << " im at " << i;
+    }
+}
+
+}  // namespace
+
+// Complex factor + solve and transposed solve agree with NeoSolver and with
+// the known solution.
+TEST(AmdLuSolver, ComplexMatchesNeoSolver) {
+    const int n = 60;
+    ComplexSystem sys = ComplexSystem::build(n, 777);
+    const double omega = 0.8;
+    const std::vector<double> ax = sys.ax(omega);
+    const std::vector<cplx> x_true = complex_x_true(n);
+
+    AmdLuSolver amd;
+    amd.symbolic(sys.pat);
+    amd.numeric_complex(sys.pat, ax);
+    NeoSolver neo;
+    neo.symbolic(sys.pat);
+    neo.numeric_complex(sys.pat, ax);
+
+    for (bool transpose : {false, true}) {
+        std::vector<double> rhs_amd = sys.apply(omega, x_true, transpose);
+        std::vector<double> rhs_neo = rhs_amd;
+        if (transpose) {
+            amd.solve_complex_transposed(rhs_amd);
+            neo.solve_complex_transposed(rhs_neo);
+        } else {
+            amd.solve_complex(rhs_amd);
+            neo.solve_complex(rhs_neo);
+        }
+        expect_solution(rhs_amd, x_true, 1e-9, transpose ? "A^T vs x" : "A vs x");
+        for (int i = 0; i < 2 * n; ++i)
+            EXPECT_NEAR(rhs_amd[i], rhs_neo[i], 1e-9)
+                << (transpose ? "A^T" : "A") << " vs NeoSolver at " << i;
+    }
+}
+
+// A new frequency replays the stored pivot order and matches a fresh
+// factorization; a value change that weakens a reused pivot falls back to a
+// full factorization.
+TEST(AmdLuSolver, ComplexRefactorReplayAndFallback) {
+    const int n = 50;
+    ComplexSystem sys = ComplexSystem::build(n, 4242);
+    const std::vector<cplx> x_true = complex_x_true(n);
+
+    AmdLuSolver amd;
+    amd.symbolic(sys.pat);
+    amd.numeric_complex(sys.pat, sys.ax(0.5));
+
+    const double omega = 0.9;
+    const std::vector<double> ax1 = sys.ax(omega);
+    ASSERT_FALSE(amd.refactorize_complex(ax1));
+    EXPECT_EQ(amd.refactor_fast_count(), 1);
+    EXPECT_EQ(amd.refactor_fallback_count(), 0);
+
+    AmdLuSolver fresh;
+    fresh.symbolic(sys.pat);
+    fresh.numeric_complex(sys.pat, ax1);
+    for (bool transpose : {false, true}) {
+        std::vector<double> rhs = sys.apply(omega, x_true, transpose);
+        std::vector<double> rhs_fresh = rhs;
+        if (transpose) {
+            amd.solve_complex_transposed(rhs);
+            fresh.solve_complex_transposed(rhs_fresh);
+        } else {
+            amd.solve_complex(rhs);
+            fresh.solve_complex(rhs_fresh);
+        }
+        expect_solution(rhs, x_true, 1e-9, "replay");
+        for (int i = 0; i < 2 * n; ++i)
+            EXPECT_NEAR(rhs[i], rhs_fresh[i], 1e-12) << "replay vs fresh at " << i;
+    }
+
+    // Shrink every diagonal: replaying the stored pivots must reject a
+    // collapsed one and re-pivot.
+    ComplexSystem weak = sys;
+    for (auto& [r, col] : weak.pat.entries()) {
+        if (r != col) continue;
+        const int32_t k = weak.pat.offset(r, col);
+        weak.g[k] *= 1e-14;
+        weak.c[k] *= 1e-14;
+    }
+    ASSERT_FALSE(amd.refactorize_complex(weak.ax(omega)));
+    EXPECT_EQ(amd.refactor_fallback_count(), 1);
+    std::vector<double> rhs = weak.apply(omega, x_true, false);
+    amd.solve_complex(rhs);
+    expect_solution(rhs, x_true, 1e-8, "fallback");
+}
+
+TEST(AmdLuSolver, ComplexSingularThrows) {
+    SparsityBuilder sb(2);
+    sb.add(0, 0); sb.add(1, 0);
+    SparsityPattern pat = sb.build();
+    AmdLuSolver amd;
+    amd.symbolic(pat);
+    std::vector<double> ax = {1.0, 1.0, 2.0, 0.5};
+    EXPECT_TRUE(amd.factor_complex(ax));
+    EXPECT_THROW(amd.numeric_complex(pat, ax), std::runtime_error);
 }

@@ -31,7 +31,7 @@ public:
     // Solves A^T x = b (plain transpose, not conjugate) with the current
     // complex factorization, like ngspice's spSolveTransposed. Same
     // interleaved (re, im) layout as solve_complex.
-    void solve_complex_transposed(std::vector<double>& rhs);
+    void solve_complex_transposed(std::vector<double>& rhs) override;
     const char* name() const override { return "markowitz"; }
 
     // Pivot order of the current ordering as internal-to-external row and

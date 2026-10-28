@@ -35,8 +35,9 @@ changes. Changing `options.temp` / `options.tnom` also triggers preparation.
 A finalized circuit's topology is immutable: adding nodes/devices raises an
 error. Build a new circuit for topology changes. Circuit moves transfer cache
 ownership. `clear_reuse_cache()` releases cached solvers and resets counters.
-It does not change component values. The DC cache rebuilds automatically if
-the `NEOSPICE_SOLVER` / `NEOSPICE_FORCE_AMDLU` selection changes between calls.
+It does not change component values. The DC and AC caches rebuild
+automatically if the `NEOSPICE_SOLVER` / `NEOSPICE_FORCE_AMDLU` selection
+changes between calls.
 Do not mutate process environment while other simulation threads are running.
 
 `reuse_statistics()` reports DC/AC run and symbolic-analysis counts. Ordinary

@@ -60,11 +60,12 @@ frequency-dependent device corrections at each frequency. Noise factors the
 complex admittance matrix once per frequency, solves the forward excitation,
 and reuses the factors for a plain-transpose adjoint solve.
 
-The default real solver is Sparse-derived `NeoSolver`. Linear circuits with at
-least 256 unknowns select `AmdLuSolver`, with an initial-factorization fallback.
-Its ordering is a port of SuiteSparse AMD that matches `amd_order`'s permutation.
-Complex operations use `NeoSolver`; BTF helpers are not part of the production
-solver pipeline. See [sparse solver details](sparse-lu/implementation-details.md).
+The default solver is Sparse-derived `NeoSolver`. Circuits with at least 256
+unknowns select `AmdLuSolver`, with an initial-factorization fallback, for
+linear operating points, transient time-stepping, AC and noise; nonlinear
+operating points stay on `NeoSolver`. Its ordering is a port of SuiteSparse
+AMD that matches `amd_order`'s permutation. BTF helpers are not part of the
+production solver pipeline. See [sparse solver details](sparse-lu/implementation-details.md).
 
 ## Repeated and parallel studies
 

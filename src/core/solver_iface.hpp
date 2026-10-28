@@ -1,6 +1,7 @@
 #pragma once
 #include "core/matrix.hpp"
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace neospice {
@@ -26,6 +27,9 @@ public:
                                  const std::vector<double>& ax) = 0;
     virtual bool refactorize_complex(const std::vector<double>& ax) = 0;
     virtual void solve_complex(std::vector<double>& rhs) = 0;
+    // Solves A^T x = b (plain transpose, not conjugate) with the current
+    // complex factorization. Same interleaved (re, im) layout as solve_complex.
+    virtual void solve_complex_transposed(std::vector<double>& rhs) = 0;
 
     // [3D] Toggle row/column equilibration (matrix scaling / equilibration).
     // Default no-op so callers holding an ISolver* can toggle it generically;
@@ -40,9 +44,9 @@ public:
     virtual const char* name() const = 0;
 };
 
-// Factory for the real (DC/transient) solver path.
+// Factory for the real operating-point and DC-sweep solver path.
 //
-// Selection policy (Stage 4):
+// Selection policy:
 //   NEOSPICE_SOLVER controls the engine:
 //     - "auto" (default): AmdLuSolver for linear circuits at/above the
 //       auto-enable threshold; NeoSolver for all other circuits. Auto-selected
@@ -57,17 +61,33 @@ public:
 // `num_vars` is the matrix dimension (Circuit::num_vars() / pattern.size()),
 // `is_linear` is Circuit::is_linear() (true iff no nonlinear device). Both are
 // used only by the "auto" policy, which engages AMD-LU iff the circuit is BOTH
-// large (>= threshold) AND linear. This does not guarantee identical results
-// under different elimination orders; comparisons remain necessary. The
-// zero-arg overload selects with size 0 (always Markowitz under auto) and is
-// kept for callers without a size.
-//
-// AC/noise/tf/pz paths construct NeoSolver directly and are unaffected.
+// large (>= threshold) AND linear. Nonlinear operating points stay on
+// Markowitz because a different elimination order can move Newton into a
+// different solution basin. This does not guarantee identical results under
+// different elimination orders; comparisons remain necessary. The zero-arg
+// overload selects with size 0 (always Markowitz under auto) and is kept for
+// callers without a size.
 std::unique_ptr<ISolver> make_solver(int num_vars, bool is_linear = true);
 std::unique_ptr<ISolver> make_solver();
 
-// Auto-enable threshold (unknowns). Only linear circuits at/above this size
-// use AmdLuSolver under auto; all other circuits use NeoSolver.
+// Factory for transient time-stepping, after the operating point. Auto
+// engages AMD-LU for every circuit at/above the threshold, linear or not:
+// each step starts from the previous accepted solution, so the operating
+// point has already fixed the basin. Env overrides as for make_solver().
+std::unique_ptr<ISolver> make_transient_solver(int num_vars, bool is_linear);
+
+// Factory for the complex AC and noise solves. Auto engages AMD-LU for every
+// circuit at/above the threshold: the small-signal system is linear. Env
+// overrides as for make_solver(). tf, pz and sensitivity construct NeoSolver
+// directly.
+std::unique_ptr<ISolver> make_ac_solver(int num_vars);
+
+// The solver-selection environment (NEOSPICE_SOLVER and NEOSPICE_FORCE_AMDLU)
+// as one string. Cached solvers are rebuilt when it changes.
+std::string solver_env_policy();
+
+// Auto-enable threshold (unknowns). Only circuits at/above this size use
+// AmdLuSolver under auto.
 int amdlu_auto_threshold();
 
 }  // namespace neospice

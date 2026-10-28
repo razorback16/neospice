@@ -1,6 +1,7 @@
 #include "api/neospice.hpp"
 #include <gtest/gtest.h>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 using namespace neospice;
 namespace {
@@ -48,6 +49,22 @@ TEST(Incremental, ACSweepReusesPatternAcrossValueAndGridChanges) {
     EXPECT_EQ(c.reuse_statistics().ac_symbolic_analyses,1);
     EXPECT_EQ(c.reuse_statistics().dc_symbolic_analyses,1);
     EXPECT_EQ(c.reuse_statistics().ac_runs,4);
+}
+TEST(Incremental, ACCacheRebuildsWhenSolverSelectionChanges) {
+    const std::string text="RC\nV1 in 0 DC 0 AC 1\nR1 in out 1k\nC1 out 0 1u\n.op\n.end\n";
+    const char* saved=std::getenv("NEOSPICE_SOLVER");
+    const std::string saved_value=saved ? saved : "";
+    Simulator sim;auto c=sim.parse(text);
+    ::setenv("NEOSPICE_SOLVER","markowitz",1);
+    auto markowitz=sim.re_solve_ac(c,ACMode::DEC,4,10,1e5);
+    ::setenv("NEOSPICE_SOLVER","amdlu",1);
+    auto amdlu=sim.re_solve_ac(c,ACMode::DEC,4,10,1e5);
+    if (saved) ::setenv("NEOSPICE_SOLVER",saved_value.c_str(),1);
+    else ::unsetenv("NEOSPICE_SOLVER");
+    EXPECT_EQ(c.reuse_statistics().ac_symbolic_analyses,2);
+    ASSERT_EQ(amdlu.frequency,markowitz.frequency);
+    for(std::size_t i=0;i<amdlu.frequency.size();++i)
+        EXPECT_NEAR(std::abs(amdlu.voltage("out")[i]-markowitz.voltage("out")[i]),0,1e-12);
 }
 TEST(Incremental, MovesAndExplicitCacheReset) {
     Simulator sim;auto original=sim.parse(divider);sim.re_solve(original);

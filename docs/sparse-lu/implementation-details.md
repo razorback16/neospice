@@ -3,9 +3,20 @@
 ## Solver selection
 
 The [solver factory](../../src/core/make_solver.cpp) uses Sparse-derived
-`NeoSolver` for nonlinear circuits and linear circuits below 256 unknowns.
-Larger linear circuits use `AmdLuSolver`, with a first-factorization fallback
-to `NeoSolver`. Complex operations use `NeoSolver`.
+`NeoSolver` for every circuit below 256 unknowns. At 256 unknowns or more it
+uses `AmdLuSolver` for:
+
+- linear operating points and DC sweeps,
+- transient time-stepping after the operating point, linear or not,
+- AC and noise.
+
+Nonlinear operating points stay on `NeoSolver`: a different elimination order
+can move Newton into a different solution basin, as forced AMD-LU does on the
+257-unknown `op_ac_opa1632` workload. Transient steps start from the previous
+accepted solution, so the operating point has already fixed the basin.
+Auto-selected `AmdLuSolver` falls back to `NeoSolver` if its first real or
+complex factorization is singular. AC on `NeoSolver` starts from the operating
+point's pivot order; tf, pz and sensitivity always use `NeoSolver`.
 
 Record environment overrides from the [solver interface](../../src/core/solver_iface.hpp)
 in any experiment. The legacy `klu` name selects the in-tree implementation,
@@ -20,14 +31,18 @@ aggressive absorption, and dense rows ordered last. It returns the same
 permutation as `amd_order`. Unsorted or duplicate row indices are accepted.
 
 The solver retains the column structure, permutation, workspaces, and factor
-storage. A depth-first search visits existing lower-factor columns. Symbolic
-setup also initializes the separate solver for complex operations.
+storage. A depth-first search visits existing lower-factor columns. Real and
+complex factorizations run the same code on `double` and
+`std::complex<double>` values with the same column ordering, and keep
+separate pivot orders. Complex pivots are compared by |re| + |im|, as in
+`NeoSolver`. A plain-transpose complex solve serves the noise adjoint.
 See [ordering](../../src/core/amd.cpp) and [LU](../../src/core/amd_lu_solver.cpp).
 
 ## Refactorization and fallback
 
-`numeric` performs full factorization. `refactorize` first attempts to reuse
-factor structure and pivot order. If that attempt fails, it performs full
+`numeric` and `numeric_complex` perform full factorization. `refactorize`
+and `refactorize_complex` first attempt to reuse factor structure and pivot
+order; in AC this is every frequency after the first. If that attempt fails, it performs full
 factorization and records new reuse data. Diagnostic counters distinguish the
 paths.
 

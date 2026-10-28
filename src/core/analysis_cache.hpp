@@ -10,8 +10,9 @@ namespace neospice {
 struct AnalysisCache {
     std::unique_ptr<ISolver> dc_solver;
     std::unique_ptr<NewtonWorkspace> dc_workspace;
-    std::unique_ptr<NeoSolver> ac_solver;
+    std::unique_ptr<ISolver> ac_solver;
     std::string dc_policy;
+    std::string ac_policy;
     bool dc_ready = false;
     bool ac_ready = false;
     ReuseStatistics statistics;

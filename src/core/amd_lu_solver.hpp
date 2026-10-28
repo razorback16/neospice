@@ -1,15 +1,15 @@
 #pragma once
 #include "core/matrix.hpp"
-#include "core/neo_solver.hpp"
 #include "core/solver_iface.hpp"
-#include <memory>
+#include <complex>
 #include <vector>
 
 namespace neospice {
 
 // AMD-ordered, left-looking (Gilbert-Peierls) sparse LU solver with threshold
-// partial pivoting. Drop-in replacement for NeoSolver on the real DC/transient
-// path, selectable via NEOSPICE_SOLVER=amdlu / NEOSPICE_FORCE_AMDLU=1.
+// partial pivoting. Drop-in replacement for NeoSolver on the real
+// (DC/transient) and complex (AC/noise) paths, selectable via
+// NEOSPICE_SOLVER=amdlu / NEOSPICE_FORCE_AMDLU=1.
 //
 // Design notes:
 //  - symbolic(): computes the AMD ordering (see amd.hpp) on the symmetric
@@ -17,8 +17,9 @@ namespace neospice {
 //  - numeric()/refactorize(): factor with partial pivoting (KLU-style tol).
 //  - solve(): permuted L\ then U\ substitution with row pivot perm + column
 //    perm + RHS permutation, matching the LU produced by numeric().
-//  - complex variants delegate to an internal NeoSolver (AC/noise stay on the
-//    Markowitz path). This keeps scope to the real DC/transient path.
+//  - The complex variants run the same algorithm on std::complex<double>
+//    values with the same column ordering. Real and complex factorizations
+//    are kept separately; each has its own pivot order.
 class AmdLuSolver : public ISolver {
 public:
     AmdLuSolver();
@@ -32,11 +33,17 @@ public:
                  double diag_gmin = 0.0) override;
     bool refactorize(const NumericMatrix& mat, double diag_gmin = 0.0) override;
     void solve(std::vector<double>& rhs) override;
+    // Throws std::runtime_error if the matrix is singular, like NeoSolver.
     void numeric_complex(const SparsityPattern& pattern,
                          const std::vector<double>& ax) override;
     bool refactorize_complex(const std::vector<double>& ax) override;
     void solve_complex(std::vector<double>& rhs) override;
+    void solve_complex_transposed(std::vector<double>& rhs) override;
     const char* name() const override { return "amdlu"; }
+
+    // numeric_complex() that returns true on a singular matrix instead of
+    // throwing.
+    bool factor_complex(const std::vector<double>& ax);
 
     // Reuse factors when refactorize() receives bit-identical input. Worth
     // enabling only for linear circuits, where repeated matrices are common;
@@ -47,10 +54,32 @@ public:
     }
 
 private:
+    // L (unit lower) and U (upper) in CSC, indexed by the elimination order
+    // (i.e. "row k" here means the k-th pivot). U(k,k) is last in U col,
+    // L(k,k)=1 is first in L col.
+    template <typename T>
+    struct Factors {
+        std::vector<int32_t> Lp, Li;
+        std::vector<T> Lx;
+        std::vector<int32_t> Up, Ui;
+        std::vector<T> Ux;
+        // pinv[orig_row] = pivot step at which that row became pivotal, or -1.
+        std::vector<int32_t> pinv;
+
+        // ---- Refactor replay data (KLU-style fast path) ----
+        // Recorded by factor_() so a refactor can recompute numeric values
+        // along the SAME structure and pivot order with no DFS and no pivot
+        // search. For each value slot p of A (matching the input value order),
+        // the pivot-step row it scatters into during the per-column solve.
+        // This is just pinv[a_rowidx_[p]] precomputed once.
+        std::vector<int32_t> scatter_row;
+        bool replay_ready = false;  // true once factor_ recorded replay data
+        bool factored = false;
+    };
+
     int32_t n_ = 0;
     int32_t nnz_ = 0;
     bool symbolized_ = false;
-    bool factored_ = false;
 
     // Pivot threshold (KLU default 0.001): accept the diagonal candidate if its
     // magnitude is >= tol * max-magnitude in the column.
@@ -64,34 +93,14 @@ private:
     // AMD column ordering: q_[k] = original column eliminated at step k.
     std::vector<int32_t> q_;          // n  (perm: new -> old)
 
-    // ---- Numeric data (filled by factor) ----
-    // L (unit lower) and U (upper) in CSC, indexed by the elimination order
-    // (i.e. "row k" here means the k-th pivot). U(k,k) is last in U col, L(k,k)=1
-    // is first in L col.
-    std::vector<int32_t> Lp_, Li_;
-    std::vector<double> Lx_;
-    std::vector<int32_t> Up_, Ui_;
-    std::vector<double> Ux_;
-    // pinv_[orig_row] = pivot step at which that row became pivotal, or -1.
-    std::vector<int32_t> pinv_;
+    Factors<double> real_;
+    Factors<std::complex<double>> complex_;
 
-    // ---- Refactor replay data (KLU-style fast path) ----
-    // Recorded by factor_() so refactorize() can recompute numeric values along
-    // the SAME structure and pivot order with no DFS and no pivot search.
-    //
-    // For each value slot p of A (matching NumericMatrix values[]), the
-    // pivot-step row it scatters into during the per-column solve. This is just
-    // pinv_[a_rowidx_[p]] precomputed once, so refactor can scatter directly.
-    std::vector<int32_t> scatter_row_;  // nnz: pivot-step row for value slot p
-    bool replay_ready_ = false;         // true once factor_ recorded replay data
-
-    // scratch for solve
+    // scratch for factor/solve
     std::vector<double> x_;
+    std::vector<std::complex<double>> xz_;
 
-    // Last full-factor diag_gmin, reused by the replay path.
-    double last_gmin_ = 0.0;
-
-    // Input of the last successful replay. A refactorize() call with
+    // Input of the last successful real replay. A refactorize() call with
     // bit-identical values and diag_gmin reuses the existing factors: replaying
     // the same input along the same structure would reproduce them exactly.
     // Full factorizations are not recorded, so reuse never substitutes their
@@ -101,24 +110,29 @@ private:
     bool factors_reusable_ = false;
     bool reuse_identical_ = false;
 
-    // Diagnostics / test hooks: count which path refactorize() took.
+    // Diagnostics / test hooks: count which path refactorize() and
+    // refactorize_complex() took.
     int32_t refactor_fast_count_ = 0;     // replay (no pivot) succeeded
     int32_t refactor_fallback_count_ = 0;  // fell back to full factor_()
     int32_t refactor_reuse_count_ = 0;     // identical input, factors reused
 
-    bool factor_(const NumericMatrix& mat, double diag_gmin);
-    bool refactor_replay_(const NumericMatrix& mat, double diag_gmin);
+    template <typename T>
+    bool factor_(Factors<T>& f, std::vector<T>& x, const T* values, T diag_gmin);
+    template <typename T>
+    bool refactor_replay_(Factors<T>& f, std::vector<T>& x, const T* values,
+                          T diag_gmin);
+    template <typename T>
+    bool refactor_(Factors<T>& f, std::vector<T>& x, const T* values, T diag_gmin);
+    template <typename T>
+    void solve_(const Factors<T>& f, std::vector<T>& x, T* rhs);
+    template <typename T>
+    void solve_transposed_(const Factors<T>& f, std::vector<T>& x, T* rhs);
 
 public:
     // Test/diagnostic accessors for the refactor fast-path counters.
     int32_t refactor_fast_count() const { return refactor_fast_count_; }
     int32_t refactor_fallback_count() const { return refactor_fallback_count_; }
     int32_t refactor_reuse_count() const { return refactor_reuse_count_; }
-
-private:
-
-    // Complex ops delegate to a Markowitz solver.
-    std::unique_ptr<NeoSolver> complex_solver_;
 };
 
 }  // namespace neospice

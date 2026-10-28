@@ -5,6 +5,8 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 namespace neospice {
 
@@ -12,12 +14,14 @@ namespace {
 
 // ---------------------------------------------------------------------------
 // Minimum-degree LU auto-enable threshold (matrix dimension).
-// Auto selects AmdLuSolver only for linear circuits with at least256 unknowns.
-// This is an implementation policy, not a proof of equivalent floating-point
-// results or a universal performance advantage. Different elimination orders
-// can change rounding even when a linear system has a unique solution.
-// Nonlinear circuits retain NeoSolver under auto. Current measurements and
-// historical policy experiments are distinguished in docs/benchmark-methods.md.
+// Auto selects AmdLuSolver only for circuits with at least 256 unknowns: for
+// linear operating points and DC sweeps, for all transient time-stepping, and
+// for all AC and noise solves. This is an implementation policy, not a proof
+// of equivalent floating-point results or a universal performance advantage.
+// Different elimination orders can change rounding even when a linear system
+// has a unique solution. Nonlinear operating points retain NeoSolver under
+// auto. Current measurements and historical policy experiments are
+// distinguished in docs/benchmark-methods.md.
 constexpr int kAmdLuAutoThreshold = 256;
 
 enum class SolverChoice { kAuto, kForceAmdLu, kForceMarkowitz };
@@ -47,18 +51,20 @@ SolverChoice read_choice() {
 // singularities (if Markowitz also reports singular, the singular status
 // propagates exactly as before).
 //
-// Scope: the swap can only happen on the first numeric() — once AMD-LU has
-// produced a valid factorization, later refactorize() instabilities are
-// handled internally by AmdLuSolver (full re-pivot fallback) and never count
-// as a hard failure here. Basin/roundoff divergence is NOT a failure and is
-// out of scope (it is not reported via the singular return).
+// Scope: the swap can only happen on the first numeric() or
+// numeric_complex() — once AMD-LU has produced a valid factorization, later
+// refactorize() instabilities are handled internally by AmdLuSolver (full
+// re-pivot fallback) and never count as a hard failure here. Basin/roundoff
+// divergence is NOT a failure and is out of scope (it is not reported via the
+// singular return).
 class AutoFallbackSolver : public ISolver {
 public:
-    // Auto selects this wrapper only for linear circuits, so both engines
-    // reuse factors for identical input.
-    AutoFallbackSolver()
-        : amd_(std::make_unique<AmdLuSolver>()) {
-        amd_->set_reuse_identical(true);
+    // Both engines reuse factors for identical input when `reuse_identical`
+    // is set (linear circuits).
+    explicit AutoFallbackSolver(bool reuse_identical)
+        : amd_(std::make_unique<AmdLuSolver>()),
+          reuse_identical_(reuse_identical) {
+        amd_->set_reuse_identical(reuse_identical);
     }
 
     void symbolic(const SparsityPattern& pattern) override {
@@ -96,13 +102,28 @@ public:
 
     void numeric_complex(const SparsityPattern& pattern,
                          const std::vector<double>& ax) override {
-        active().numeric_complex(pattern, ax);
+        if (fell_back_) {
+            neo_->numeric_complex(pattern, ax);
+            return;
+        }
+        if (amd_->factor_complex(ax)) {
+            if (committed_)
+                throw std::runtime_error(
+                    "AmdLuSolver::numeric_complex: singular matrix");
+            switch_to_markowitz();
+            neo_->numeric_complex(pattern, ax);
+            return;
+        }
+        committed_ = true;
     }
     bool refactorize_complex(const std::vector<double>& ax) override {
         return active().refactorize_complex(ax);
     }
     void solve_complex(std::vector<double>& rhs) override {
         active().solve_complex(rhs);
+    }
+    void solve_complex_transposed(std::vector<double>& rhs) override {
+        active().solve_complex_transposed(rhs);
     }
 
     const char* name() const override { return active().name(); }
@@ -117,7 +138,7 @@ private:
 
     void switch_to_markowitz() {
         neo_ = std::make_unique<NeoSolver>();
-        neo_->set_reuse_identical(true);
+        neo_->set_reuse_identical(reuse_identical_);
         if (pattern_) neo_->symbolic(*pattern_);
         fell_back_ = true;
         committed_ = true;
@@ -129,6 +150,7 @@ private:
     std::unique_ptr<AmdLuSolver> amd_;
     std::unique_ptr<NeoSolver> neo_;
     const SparsityPattern* pattern_ = nullptr;
+    bool reuse_identical_ = false;
     bool fell_back_ = false;
     bool committed_ = false;  // a factorization has been accepted on amd_
 };
@@ -138,16 +160,16 @@ void maybe_print_nvars(int num_vars, const char* engine) {
         std::cerr << "NVARS|" << num_vars << "|" << engine << "\n";
 }
 
-}  // namespace
-
-int amdlu_auto_threshold() { return kAmdLuAutoThreshold; }
-
-std::unique_ptr<ISolver> make_solver(int num_vars, bool is_linear) {
+// Shared selection: under auto, `amd_eligible` decides between the wrapped
+// AMD-LU engine and Markowitz. `reuse_identical` enables identical-input
+// factor reuse in whichever engine is chosen.
+std::unique_ptr<ISolver> select_solver(int num_vars, bool amd_eligible,
+                                       bool reuse_identical) {
     switch (read_choice()) {
         case SolverChoice::kForceMarkowitz: {
             maybe_print_nvars(num_vars, "markowitz");
             auto neo = std::make_unique<NeoSolver>();
-            neo->set_reuse_identical(is_linear);
+            neo->set_reuse_identical(reuse_identical);
             return neo;
         }
         case SolverChoice::kForceAmdLu: {
@@ -155,23 +177,48 @@ std::unique_ptr<ISolver> make_solver(int num_vars, bool is_linear) {
             // (testing/benchmark override).
             maybe_print_nvars(num_vars, "amdlu");
             auto amd = std::make_unique<AmdLuSolver>();
-            amd->set_reuse_identical(is_linear);
+            amd->set_reuse_identical(reuse_identical);
             return amd;
         }
         case SolverChoice::kAuto:
         default:
-            // Auto engages AMD-LU only when the circuit is large AND linear.
-            if (num_vars >= kAmdLuAutoThreshold && is_linear) {
+            if (num_vars >= kAmdLuAutoThreshold && amd_eligible) {
                 maybe_print_nvars(num_vars, "amdlu-auto");
-                return std::make_unique<AutoFallbackSolver>();
+                return std::make_unique<AutoFallbackSolver>(reuse_identical);
             }
             maybe_print_nvars(num_vars, "markowitz");
             auto neo = std::make_unique<NeoSolver>();
-            neo->set_reuse_identical(is_linear);
+            neo->set_reuse_identical(reuse_identical);
             return neo;
     }
 }
 
+}  // namespace
+
+int amdlu_auto_threshold() { return kAmdLuAutoThreshold; }
+
+std::string solver_env_policy() {
+    const auto env = [](const char* name) {
+        const char* value = std::getenv(name);
+        return value ? std::string(value) : std::string{};
+    };
+    return env("NEOSPICE_SOLVER") + "/" + env("NEOSPICE_FORCE_AMDLU");
+}
+
+std::unique_ptr<ISolver> make_solver(int num_vars, bool is_linear) {
+    // Auto engages AMD-LU only when the circuit is large AND linear.
+    return select_solver(num_vars, is_linear, is_linear);
+}
+
 std::unique_ptr<ISolver> make_solver() { return make_solver(0, true); }
+
+std::unique_ptr<ISolver> make_transient_solver(int num_vars, bool is_linear) {
+    return select_solver(num_vars, true, is_linear);
+}
+
+std::unique_ptr<ISolver> make_ac_solver(int num_vars) {
+    // Complex refactorization never reuses factors.
+    return select_solver(num_vars, true, false);
+}
 
 }  // namespace neospice

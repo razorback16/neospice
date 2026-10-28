@@ -13,6 +13,7 @@
 #include "core/solver_iface.hpp"
 #include "core/matrix.hpp"
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -149,6 +150,41 @@ TEST(SolverSelect, ForcedAmdLuIgnoresLinearityGate) {
                              /*is_linear=*/false)->name(), "amdlu");
 }
 
+// Transient time-stepping and AC/noise engage AMD-LU at the threshold for
+// nonlinear circuits too; the operating point has already fixed the basin.
+TEST(SolverSelect, TransientStepsUseAmdLuForLargeNonlinear) {
+    ScopedEnv solver("NEOSPICE_SOLVER");   solver.unset();
+    ScopedEnv force("NEOSPICE_FORCE_AMDLU"); force.unset();
+
+    const int thr = amdlu_auto_threshold();
+    EXPECT_STREQ(make_transient_solver(thr - 1, /*is_linear=*/false)->name(),
+                 "markowitz");
+    EXPECT_STREQ(make_transient_solver(thr, /*is_linear=*/false)->name(), "amdlu");
+    EXPECT_STREQ(make_transient_solver(thr, /*is_linear=*/true)->name(), "amdlu");
+}
+
+TEST(SolverSelect, AcUsesAmdLuAtThreshold) {
+    ScopedEnv solver("NEOSPICE_SOLVER");   solver.unset();
+    ScopedEnv force("NEOSPICE_FORCE_AMDLU"); force.unset();
+
+    const int thr = amdlu_auto_threshold();
+    EXPECT_STREQ(make_ac_solver(thr - 1)->name(), "markowitz");
+    EXPECT_STREQ(make_ac_solver(thr)->name(), "amdlu");
+}
+
+TEST(SolverSelect, TransientAndAcHonorEnvOverrides) {
+    ScopedEnv force("NEOSPICE_FORCE_AMDLU"); force.unset();
+    ScopedEnv solver("NEOSPICE_SOLVER");
+
+    solver.set("markowitz");
+    EXPECT_STREQ(make_transient_solver(amdlu_auto_threshold() * 4, false)->name(),
+                 "markowitz");
+    EXPECT_STREQ(make_ac_solver(amdlu_auto_threshold() * 4)->name(), "markowitz");
+    solver.set("amdlu");
+    EXPECT_STREQ(make_transient_solver(1, false)->name(), "amdlu");
+    EXPECT_STREQ(make_ac_solver(1)->name(), "amdlu");
+}
+
 // ---------------------------------------------------------------------------
 // Env override semantics
 // ---------------------------------------------------------------------------
@@ -263,4 +299,62 @@ TEST(SolverSelect, HardSingularReportedAndDoesNotHang) {
     EXPECT_TRUE(singular)
         << "a structurally singular system must be reported singular by both "
            "AMD-LU and the Markowitz fallback (not masked)";
+}
+
+// An auto-selected AC solver solves a complex system and its transpose.
+TEST(SolverSelect, AutoSelectedAcSolverSolvesComplex) {
+    ScopedEnv solver("NEOSPICE_SOLVER");   solver.unset();
+    ScopedEnv force("NEOSPICE_FORCE_AMDLU"); force.unset();
+
+    const int n = amdlu_auto_threshold();
+    Tridiag t = Tridiag::build(n);
+    // A = T + j*T: A x = (1+j) T x, and A^T = A.
+    const int32_t nnz = t.pat.nnz();
+    std::vector<double> ax(2 * nnz);
+    for (int32_t k = 0; k < nnz; ++k) {
+        ax[2 * k] = t.mat.data()[k];
+        ax[2 * k + 1] = t.mat.data()[k];
+    }
+    std::vector<double> x_true(n);
+    for (int i = 0; i < n; ++i) x_true[i] = (i % 5) - 2.0;
+    std::vector<double> tx = make_rhs(t.pat, t.mat, x_true);
+
+    auto s = make_ac_solver(n);
+    ASSERT_STREQ(s->name(), "amdlu");
+    s->symbolic(t.pat);
+    s->numeric_complex(t.pat, ax);
+    for (bool transpose : {false, true}) {
+        std::vector<double> rhs(2 * n);
+        for (int i = 0; i < n; ++i) {
+            rhs[2 * i] = tx[i];
+            rhs[2 * i + 1] = tx[i];
+        }
+        if (transpose) s->solve_complex_transposed(rhs);
+        else s->solve_complex(rhs);
+        for (int i = 0; i < n; ++i) {
+            EXPECT_NEAR(rhs[2 * i], x_true[i], 1e-9) << "re[" << i << "]";
+            EXPECT_NEAR(rhs[2 * i + 1], 0.0, 1e-9) << "im[" << i << "]";
+        }
+    }
+    EXPECT_STREQ(s->name(), "amdlu");
+}
+
+// A singular first complex factorization falls back to Markowitz, which then
+// reports the singular matrix the same way it would on its own.
+TEST(SolverSelect, AutoAcSolverFallsBackOnSingularFirstFactor) {
+    ScopedEnv solver("NEOSPICE_SOLVER");   solver.unset();
+    ScopedEnv force("NEOSPICE_FORCE_AMDLU"); force.unset();
+
+    const int n = amdlu_auto_threshold();
+    SparsityBuilder sb(n);
+    for (int i = 0; i < n; ++i) sb.add(i, i);
+    SparsityPattern pat = sb.build();
+    std::vector<double> ax(2 * pat.nnz(), 1.0);
+    ax[2 * pat.offset(n / 2, n / 2)] = 0.0;
+    ax[2 * pat.offset(n / 2, n / 2) + 1] = 0.0;
+
+    auto s = make_ac_solver(n);
+    s->symbolic(pat);
+    EXPECT_THROW(s->numeric_complex(pat, ax), std::runtime_error);
+    EXPECT_STREQ(s->name(), "markowitz");
 }

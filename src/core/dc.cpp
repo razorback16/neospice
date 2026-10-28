@@ -97,8 +97,7 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     std::unique_ptr<ISolver> owned_solver;
     ISolver* solver;
     if (reuse) {
-        const auto env = [](const char* name) { const char* value=std::getenv(name); return value ? std::string(value) : std::string{}; };
-        auto policy=env("NEOSPICE_SOLVER")+"/"+env("NEOSPICE_FORCE_AMDLU");
+        auto policy=solver_env_policy();
         if (!reuse->dc_solver || reuse->dc_policy != policy) {
             reuse->dc_solver=make_solver(ckt.num_vars(),ckt.is_linear());
             reuse->dc_solver->symbolic(ckt.pattern());

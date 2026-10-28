@@ -58,10 +58,13 @@ static bool can_use_zero_ac_operating_point(const Circuit& ckt) {
 // ngspice factors AC on the circuit matrix the operating point already
 // ordered: spOrderAndFactor keeps each pivot that passes the threshold test
 // and reorders only from the first one that fails. Start the fresh AC solver
-// from the same order instead of a full Markowitz ordering.
-static void adopt_operating_point_pivots(const Circuit& ckt, NeoSolver& solver) {
+// from the same order instead of a full Markowitz ordering. AMD-LU orders
+// the AC matrix itself.
+static void adopt_operating_point_pivots(const Circuit& ckt, ISolver& solver) {
+    auto* neo = dynamic_cast<NeoSolver*>(&solver);
+    if (!neo) return;
     if (const auto* pivots = ckt.operating_point_pivots())
-        solver.adopt_pivot_order(pivots->first, pivots->second);
+        neo->adopt_pivot_order(pivots->first, pivots->second);
 }
 
 static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
@@ -150,11 +153,13 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     }
 
     // 7. Symbolic factorization on n×n pattern (reuse DC pattern)
-    std::unique_ptr<NeoSolver> owned_solver;
-    NeoSolver* ac_solver;
+    std::unique_ptr<ISolver> owned_solver;
+    ISolver* ac_solver;
     if (reuse) {
-        if (!reuse->ac_solver) {
-            reuse->ac_solver=std::make_unique<NeoSolver>();
+        auto policy=solver_env_policy();
+        if (!reuse->ac_solver || reuse->ac_policy != policy) {
+            reuse->ac_solver=make_ac_solver(n);
+            reuse->ac_policy=policy;
             reuse->ac_solver->symbolic(pattern);
             adopt_operating_point_pivots(ckt, *reuse->ac_solver);
             reuse->ac_ready=false;
@@ -163,7 +168,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         ac_solver=reuse->ac_solver.get();
         ++reuse->statistics.ac_runs;
     } else {
-        owned_solver=std::make_unique<NeoSolver>();
+        owned_solver=make_ac_solver(n);
         owned_solver->symbolic(pattern);
         adopt_operating_point_pivots(ckt, *owned_solver);
         ac_solver=owned_solver.get();

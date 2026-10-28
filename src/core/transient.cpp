@@ -624,7 +624,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         return fail_result;
     }
 
-    auto solver = make_solver(ckt.num_vars(), ckt.is_linear());
+    auto solver = make_transient_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());
     NewtonWorkspace newton_workspace(ckt.pattern());
     newton_workspace.track_residual = false;

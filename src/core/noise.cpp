@@ -144,7 +144,7 @@ NoiseResult solve_noise(Circuit& ckt,
     //    NInzIter reuses that factorization to solve Y^T adj = e_out
     //    (SMPcaSolve -> spSolveTransposed).
     // ---------------------------------------------------------------
-    auto solver = std::make_unique<NeoSolver>();
+    auto solver = make_ac_solver(n);
     solver->symbolic(pattern);
 
     // ---------------------------------------------------------------
