@@ -1,6 +1,7 @@
 #include "core/amd_lu_solver.hpp"
 #include "core/amd.hpp"
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
 
 namespace neospice {
@@ -27,6 +28,7 @@ void AmdLuSolver::symbolic(const SparsityPattern& pattern) {
     }
 
     factored_ = false;
+    factors_reusable_ = false;
     symbolized_ = true;
     replay_ready_ = false;
 
@@ -274,12 +276,22 @@ bool AmdLuSolver::numeric(const SparsityPattern& /*pattern*/,
                           const NumericMatrix& mat, double diag_gmin) {
     if (!symbolized_)
         throw std::logic_error("AmdLuSolver::numeric: symbolic() not called");
+    factors_reusable_ = false;
     return factor_(mat, diag_gmin);
 }
 
 bool AmdLuSolver::refactorize(const NumericMatrix& mat, double diag_gmin) {
     if (!symbolized_)
         throw std::logic_error("AmdLuSolver::refactorize: symbolic() not called");
+
+    const std::size_t value_bytes = static_cast<std::size_t>(nnz_) * sizeof(double);
+    if (factors_reusable_ &&
+        std::memcmp(&diag_gmin, &factored_gmin_, sizeof(double)) == 0 &&
+        std::memcmp(mat.data(), factored_values_.data(), value_bytes) == 0) {
+        ++refactor_reuse_count_;
+        return false;
+    }
+    factors_reusable_ = false;
 
     // Fast path: replay the structure + pivot order from the last full factor_.
     // Only available once a full factorization has recorded the replay data.
@@ -291,6 +303,11 @@ bool AmdLuSolver::refactorize(const NumericMatrix& mat, double diag_gmin) {
         if (refactor_replay_(mat, diag_gmin)) {
             ++refactor_fast_count_;
             factored_ = true;
+            if (reuse_identical_) {
+                factored_values_.assign(mat.data(), mat.data() + nnz_);
+                factored_gmin_ = diag_gmin;
+                factors_reusable_ = true;
+            }
             return false;  // not singular
         }
         // Reused pivots became unstable (tiny/zero pivot): fall back to a full

@@ -62,7 +62,7 @@ and reuses the factors for a plain-transpose adjoint solve.
 
 The default real solver is Sparse-derived `NeoSolver`. Linear circuits with at
 least 256 unknowns select `AmdLuSolver`, with an initial-factorization fallback.
-Its ordering uses an explicit elimination graph and an ordered degree set.
+Its ordering is a port of SuiteSparse AMD that matches `amd_order`'s permutation.
 Complex operations use `NeoSolver`; BTF helpers are not part of the production
 solver pipeline. See [sparse solver details](sparse-lu/implementation-details.md).
 

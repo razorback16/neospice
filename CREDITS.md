@@ -58,11 +58,9 @@ The sparse solver stack (`src/core/neo_solver.cpp`, `amd.cpp`, `btf.cpp`,
 - **Sparse 1.3** — the NeoSolver sparse-LU factorization is Sparse 1.3-compatible.
   Credit to Kenneth S. Kundert and Alberto Sangiovanni-Vincentelli, "Sparse 1.3"
   (UC Berkeley), the sparse-matrix package used by SPICE3.
-- **SuiteSparse AMD** — preserve credit to Timothy A. Davis, Patrick Amestoy
-  and Iain Duff (BSD-3-Clause). The in-tree ordering uses explicit graph
-  minimum-degree elimination with AMD's default dense-vertex threshold. It
-  does not implement the SuiteSparse quotient-graph algorithm or guarantee
-  its permutation.
+- **SuiteSparse AMD** — `amd.cpp` is a port of AMD by Timothy A. Davis,
+  Patrick R. Amestoy and Iain S. Duff (BSD-3-Clause). It uses AMD's default
+  controls and produces the same permutation as `amd_order`.
 - **SuiteSparse BTF** — the BTF / maximum-transversal logic likewise traces to
   Timothy A. Davis's SuiteSparse BTF (BSD-3-Clause licensed).
 

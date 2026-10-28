@@ -13,6 +13,12 @@ The implementation is minimum-degree elimination on an explicit graph with a
 dense-vertex heuristic. Its function name `amd_ordering` does not establish
 algorithmic equivalence to SuiteSparse AMD.
 
+**Superseded on October 27, 2026:** `amd.cpp` is now a port of SuiteSparse
+AMD's `amd_order` path with default controls. It reproduces `amd_order`'s
+permutation, which was checked against the system library on 3,530 matrices.
+NOTICE carries AMD's BSD-3-Clause text. The paragraphs below describe the
+earlier implementation.
+
 The local SuiteSparse reference `AMD/Source/amd_2.c` describes approximate degree
 updates, quotient-graph elements, supervariables, aggressive absorption and a
 postordering step. Those structures and steps are absent from neospice's

@@ -2,6 +2,7 @@
 #include "core/amd_lu_solver.hpp"
 #include "core/neo_solver.hpp"
 #include "core/matrix.hpp"
+#include <cmath>
 #include <random>
 #include <vector>
 
@@ -348,6 +349,72 @@ TEST(AmdLuSolver, RefactorFastPathMatchesFreshFactor) {
     amd.solve(rhs2);
     for (int i = 0; i < n; ++i)
         EXPECT_NEAR(rhs2[i], x_true[i], 1e-9) << "second refactor at " << i;
+}
+
+// Identical input reuses the factors from the last replay, giving solutions
+// bit-identical to a solver that replays every time; changed values or gmin
+// never reuse stale factors.
+TEST(AmdLuSolver, ReuseIdenticalMatchesReplay) {
+    const int n = 40;
+    SparsityBuilder sb(n);
+    for (int i = 0; i < n; ++i) {
+        sb.add(i, i);
+        if (i > 0) sb.add(i, i - 1);
+        if (i < n - 1) sb.add(i, i + 1);
+        if (i + 3 < n) sb.add(i, i + 3);
+    }
+    SparsityPattern pat = sb.build();
+    auto fill = [&](NumericMatrix& m, double s) {
+        for (int i = 0; i < n; ++i) {
+            m.add(pat.offset(i, i), 8.0 * s + 0.05 * i);
+            if (i > 0) m.add(pat.offset(i, i - 1), -1.1 * s);
+            if (i < n - 1) m.add(pat.offset(i, i + 1), -0.9 * s);
+            if (i + 3 < n) m.add(pat.offset(i, i + 3), -0.4 * s);
+        }
+    };
+    std::vector<double> b(n);
+    for (int i = 0; i < n; ++i) b[i] = std::cos(0.3 * i);
+
+    AmdLuSolver reuse, replay;
+    reuse.set_reuse_identical(true);
+    NumericMatrix mat(pat);
+    fill(mat, 1.0);
+    for (AmdLuSolver* s : {&reuse, &replay}) {
+        s->symbolic(pat);
+        ASSERT_FALSE(s->numeric(pat, mat));
+    }
+    auto expect_same = [&](double gmin) {
+        ASSERT_FALSE(reuse.refactorize(mat, gmin));
+        ASSERT_FALSE(replay.refactorize(mat, gmin));
+        std::vector<double> x_reuse = b, x_replay = b;
+        reuse.solve(x_reuse);
+        replay.solve(x_replay);
+        for (int i = 0; i < n; ++i) EXPECT_EQ(x_reuse[i], x_replay[i]) << "row " << i;
+    };
+
+    expect_same(1e-12);  // first replay records the input
+    expect_same(1e-12);  // identical input: reused
+    EXPECT_EQ(reuse.refactor_reuse_count(), 1);
+    expect_same(1e-12);
+    EXPECT_EQ(reuse.refactor_reuse_count(), 2);
+
+    expect_same(1e-3);  // a different diagonal gmin is a different matrix
+    EXPECT_EQ(reuse.refactor_reuse_count(), 2);
+
+    NumericMatrix changed(pat);
+    fill(changed, 1.5);
+    mat = changed;
+    expect_same(1e-3);  // changed values are refactored
+    EXPECT_EQ(reuse.refactor_reuse_count(), 2);
+    expect_same(1e-3);
+    EXPECT_EQ(reuse.refactor_reuse_count(), 3);
+
+    // numeric() starts over: the next identical refactorize replays.
+    ASSERT_FALSE(reuse.numeric(pat, mat, 1e-3));
+    ASSERT_FALSE(replay.numeric(pat, mat, 1e-3));
+    expect_same(1e-3);
+    EXPECT_EQ(reuse.refactor_reuse_count(), 3);
+    EXPECT_EQ(replay.refactor_reuse_count(), 0);
 }
 
 // Refactor fallback: drive a previously-good diagonal pivot near zero so the

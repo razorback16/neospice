@@ -1,6 +1,6 @@
 // Exploratory matrix ordering/factorization diagnostic.
-// amd_ordering() is neospice's explicit minimum-degree implementation, not
-// SuiteSparse AMD. This program does not link or measure ngspice/KLU, and its
+// amd_ordering() is neospice's port of SuiteSparse AMD. This program does not
+// link or measure ngspice/KLU, and its
 // synthetic factor timings cannot establish a circuit speedup or its cause.
 // Numeric factors are not checked against a residual or known solution here;
 // retain these outputs as unqualified diagnostics, not paper evidence.

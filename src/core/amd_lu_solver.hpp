@@ -7,12 +7,12 @@
 
 namespace neospice {
 
-// In-tree minimum-degree-ordered, left-looking (Gilbert-Peierls) sparse LU solver with threshold
+// AMD-ordered, left-looking (Gilbert-Peierls) sparse LU solver with threshold
 // partial pivoting. Drop-in replacement for NeoSolver on the real DC/transient
 // path, selectable via NEOSPICE_SOLVER=amdlu / NEOSPICE_FORCE_AMDLU=1.
 //
 // Design notes:
-//  - symbolic(): computes the in-tree minimum-degree ordering on the symmetric
+//  - symbolic(): computes the AMD ordering (see amd.hpp) on the symmetric
 //    pattern (A | A^T) and records the CSC layout of A used to scatter values.
 //  - numeric()/refactorize(): factor with partial pivoting (KLU-style tol).
 //  - solve(): permuted L\ then U\ substitution with row pivot perm + column
@@ -37,6 +37,14 @@ public:
     bool refactorize_complex(const std::vector<double>& ax) override;
     void solve_complex(std::vector<double>& rhs) override;
     const char* name() const override { return "amdlu"; }
+
+    // Reuse factors when refactorize() receives bit-identical input. Worth
+    // enabling only for linear circuits, where repeated matrices are common;
+    // elsewhere the retained copy of the input costs more than it saves.
+    void set_reuse_identical(bool on) {
+        reuse_identical_ = on;
+        factors_reusable_ = false;
+    }
 
 private:
     int32_t n_ = 0;
@@ -83,9 +91,20 @@ private:
     // Last full-factor diag_gmin, reused by the replay path.
     double last_gmin_ = 0.0;
 
+    // Input of the last successful replay. A refactorize() call with
+    // bit-identical values and diag_gmin reuses the existing factors: replaying
+    // the same input along the same structure would reproduce them exactly.
+    // Full factorizations are not recorded, so reuse never substitutes their
+    // factors for a replay's.
+    std::vector<double> factored_values_;
+    double factored_gmin_ = 0.0;
+    bool factors_reusable_ = false;
+    bool reuse_identical_ = false;
+
     // Diagnostics / test hooks: count which path refactorize() took.
     int32_t refactor_fast_count_ = 0;     // replay (no pivot) succeeded
     int32_t refactor_fallback_count_ = 0;  // fell back to full factor_()
+    int32_t refactor_reuse_count_ = 0;     // identical input, factors reused
 
     bool factor_(const NumericMatrix& mat, double diag_gmin);
     bool refactor_replay_(const NumericMatrix& mat, double diag_gmin);
@@ -94,6 +113,7 @@ public:
     // Test/diagnostic accessors for the refactor fast-path counters.
     int32_t refactor_fast_count() const { return refactor_fast_count_; }
     int32_t refactor_fallback_count() const { return refactor_fallback_count_; }
+    int32_t refactor_reuse_count() const { return refactor_reuse_count_; }
 
 private:
 

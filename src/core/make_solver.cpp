@@ -54,8 +54,12 @@ SolverChoice read_choice() {
 // out of scope (it is not reported via the singular return).
 class AutoFallbackSolver : public ISolver {
 public:
+    // Auto selects this wrapper only for linear circuits, so both engines
+    // reuse factors for identical input.
     AutoFallbackSolver()
-        : amd_(std::make_unique<AmdLuSolver>()) {}
+        : amd_(std::make_unique<AmdLuSolver>()) {
+        amd_->set_reuse_identical(true);
+    }
 
     void symbolic(const SparsityPattern& pattern) override {
         // Keep the pattern so we can replay symbolic() on the Markowitz engine
@@ -113,6 +117,7 @@ private:
 
     void switch_to_markowitz() {
         neo_ = std::make_unique<NeoSolver>();
+        neo_->set_reuse_identical(true);
         if (pattern_) neo_->symbolic(*pattern_);
         fell_back_ = true;
         committed_ = true;
@@ -145,11 +150,14 @@ std::unique_ptr<ISolver> make_solver(int num_vars, bool is_linear) {
             neo->set_reuse_identical(is_linear);
             return neo;
         }
-        case SolverChoice::kForceAmdLu:
+        case SolverChoice::kForceAmdLu: {
             // Forced amdlu/klu always uses AMD-LU regardless of size/linearity
             // (testing/benchmark override).
             maybe_print_nvars(num_vars, "amdlu");
-            return std::make_unique<AmdLuSolver>();
+            auto amd = std::make_unique<AmdLuSolver>();
+            amd->set_reuse_identical(is_linear);
+            return amd;
+        }
         case SolverChoice::kAuto:
         default:
             // Auto engages AMD-LU only when the circuit is large AND linear.

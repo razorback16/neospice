@@ -14,10 +14,10 @@ not the external SuiteSparse KLU library.
 ## Ordering and symbolic setup
 
 `AmdLuSolver::symbolic` converts the pattern to compressed sparse columns.
-`amd_ordering` symmetrizes the graph, defers dense vertices, and selects the
-lowest-degree live vertex from a set keyed by degree and vertex index.
-It explicitly adds fill edges among neighbors and appends dense vertices.
-This is an explicit elimination graph, not SuiteSparse's quotient-graph AMD.
+`amd_ordering` is a port of SuiteSparse AMD with its default controls: it
+orders A+A' on a quotient graph with approximate degrees, supervariables,
+aggressive absorption, and dense rows ordered last. It returns the same
+permutation as `amd_order`. Unsorted or duplicate row indices are accepted.
 
 The solver retains the column structure, permutation, workspaces, and factor
 storage. A depth-first search visits existing lower-factor columns. Symbolic
@@ -30,6 +30,12 @@ See [ordering](../../src/core/amd.cpp) and [LU](../../src/core/amd_lu_solver.cpp
 factor structure and pivot order. If that attempt fails, it performs full
 factorization and records new reuse data. Diagnostic counters distinguish the
 paths.
+
+For linear circuits, both solvers skip `refactorize` when the values and
+diagonal gmin are bit-identical to the last factored input, as they are on
+every second Newton iteration and at an unchanged time step. `AmdLuSolver`
+records only replayed factorizations, so a reused result is bit-identical to
+replaying again.
 
 The automatic wrapper's first-factorization fallback is separate from this
 internal retry. It reacts to reported singularity. Different successful
