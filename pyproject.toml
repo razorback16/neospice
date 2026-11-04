@@ -40,6 +40,10 @@ pythonpath = ["tools"]
 # CLI executable is not part of the wheel — skip it to save a link step.
 cmake.args = ["-DNEOSPICE_BUILD_PYTHON=ON", "-DNEOSPICE_BUILD_TESTS=OFF", "-DNEOSPICE_BUILD_CLI=OFF"]
 wheel.packages = ["python/neospice"]
+# Ship the notices for the bundled native libraries (auditwheel/delocate
+# copies OpenBLAS and the GCC runtime into the wheel) next to LICENSE/NOTICE
+# in .dist-info/licenses/.
+wheel.license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt"]
 
 [tool.cibuildwheel]
 build = "cp310-* cp311-* cp312-* cp313-* cp314-*"

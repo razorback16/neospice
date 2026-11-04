@@ -73,3 +73,25 @@ The sparse solver stack (`src/solver/`, and `src/core/neo_solver.cpp`,
   `btf.cpp`.
 
 See [NOTICE](NOTICE) for the full per-component copyright list.
+
+## Libraries linked into the native build and the wheels
+
+These libraries are not part of the neospice source. Their license texts
+are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), which ships in
+every wheel's `.dist-info/licenses/` directory.
+
+- **OpenBLAS** (BSD-3-Clause, with reference LAPACK) — pole-zero analysis
+  calls LAPACK `dggev`. Bundled in all wheels.
+- **nanobind** (BSD-3-Clause, by Wenzel Jakob), with its `tsl::robin_map`
+  dependency (MIT) — the Python bindings. Compiled into `_core*.so`.
+- **GCC runtime libraries** — `libgfortran`, `libgomp` and `libgcc_s`
+  (GPL-3.0 with the GCC Runtime Library Exception) and `libquadmath`
+  (LGPL-2.1+). `libgfortran`, `libquadmath` and `libgcc_s` come in as
+  OpenBLAS dependencies; `libgomp` is the OpenMP runtime that the Linux
+  extension module links.
+- **LLVM OpenMP** (`libomp`, Apache-2.0 with LLVM exception) — bundled in
+  the macOS wheel as a dependency of Homebrew OpenBLAS.
+- **SLEEF** (BSL-1.0) — the CMake build requires and links it, but no
+  neospice source file calls a SLEEF function. The Linux wheels contain no
+  SLEEF code; the macOS wheel bundles `libsleef` because the macOS linker
+  keeps the unused library.

@@ -121,5 +121,7 @@ Include a minimal netlist and reproduction steps with bug reports.
 
 Original contributions use the [MIT license](LICENSE). Derived code retains
 its upstream notices and terms. Credits include Berkeley SPICE3, ngspice,
-Sparse 1.3, SuiteSparse, OpenBLAS, and SLEEF.
+Sparse 1.3 and SuiteSparse AMD. The binary wheels also bundle OpenBLAS, the
+GCC runtime libraries and other native libraries; their licenses are in
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 See [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE).
