@@ -218,6 +218,22 @@ std::string subst_brace_params(
     return result;
 }
 
+/// ngspice 47 inp_change_quotes() (inpcom.c) turns alternate single quotes on
+/// every netlist line into '{' and '}' before subcircuit expansion. A quoted
+/// .model parameter expression inside a subcircuit is therefore a brace
+/// expression evaluated with that subcircuit's parameters. `open` carries the
+/// quote state across the tokens of one line.
+std::string quotes_to_braces(const std::string& token, bool& open) {
+    std::string result = token;
+    for (char& c : result) {
+        if (c == '\'') {
+            c = open ? '}' : '{';
+            open = !open;
+        }
+    }
+    return result;
+}
+
 // subst_param_names — bare-param substitution with dotted-hierarchical-name
 // guard — is shared from parser/expression.{hpp,cpp} (included above) so the
 // top-level E/G VALUE path and this subckt-expansion path stay in lockstep.
@@ -777,7 +793,21 @@ std::unordered_set<std::string> collect_internal_nodes(
 /// @param depth            Recursion depth (for infinite recursion detection)
 /// @param line_number      Source line number of the X element (for error messages)
 /// @param global_params    Top-level .param values (base for parameter resolution)
+/// Models visible from an enclosing definition: original lower-case name ->
+/// the instance-prefixed name the enclosing expansion gave it.
+using ModelScope = std::unordered_map<std::string, std::string>;
+
 /// @param global_nodes     Node names declared via .global (never prefixed)
+/// @param scope_models     Models of the definitions that lexically enclose
+///                         `def`. A nested subcircuit's devices resolve a model
+///                         of an enclosing subcircuit there. ngspice 47
+///                         subckt.c flattens nested instances into the
+///                         enclosing body before modtranslate() renames that
+///                         body's models, so the enclosing models are visible.
+///                         A top-level definition sees none of them.
+/// @param def_model_scopes The enclosing-model scope of every definition
+///                         nested in an ancestor, by name. A sibling nested
+///                         definition instantiated from a nested body uses it.
 std::vector<TokenizedLine> expand_instance(
     const std::string& instance_prefix,
     const SubcircuitDef& def,
@@ -788,7 +818,9 @@ std::vector<TokenizedLine> expand_instance(
     int line_number,
     const std::unordered_map<std::string, double>& global_params,
     const std::unordered_set<std::string>& global_nodes,
-    const std::unordered_set<std::string>& global_model_names) {
+    const std::unordered_set<std::string>& global_model_names,
+    const ModelScope& scope_models,
+    const std::unordered_map<std::string, ModelScope>& def_model_scopes) {
 
     if (depth > MAX_SUBCIRCUIT_DEPTH) {
         throw ParseError("Line " + std::to_string(line_number) +
@@ -1005,6 +1037,25 @@ std::vector<TokenizedLine> expand_instance(
         }
     }
 
+    // Models a device in this body can name: this body's own (which shadow an
+    // enclosing one of the same name), then those of enclosing definitions.
+    ModelScope visible_models = scope_models;
+    for (const auto& name : local_model_names)
+        visible_models[name] = instance_prefix + "." + name;
+    auto resolve_model = [&](const std::string& lower) -> const std::string* {
+        auto it = visible_models.find(lower);
+        return it == visible_models.end() ? nullptr : &it->second;
+    };
+
+    // Definitions nested here see this body's models and those it sees.
+    std::unordered_map<std::string, ModelScope> nested_model_scopes;
+    if (!nested_defs.empty()) {
+        nested_model_scopes = def_model_scopes;
+        for (const auto& [name, ndef] : nested_defs)
+            nested_model_scopes[name] = visible_models;
+    }
+    const auto& child_model_scopes = nested_defs.empty() ? def_model_scopes : nested_model_scopes;
+
     // Pre-collect subcircuit-local .func definitions so that user-function
     // calls inside device VALUE/expression tokens (E/G ABM, B-sources) can be
     // textually inlined here — the downstream ASRC expression parser has no
@@ -1085,10 +1136,13 @@ std::vector<TokenizedLine> expand_instance(
             if (line.tokens.size() >= 2) {
                 new_line.tokens.push_back(instance_prefix + "." + to_lower(line.tokens[1]));
             }
-            // Remaining tokens: substitute {param} references in-place,
-            // preserving surrounding syntax like parens: D(IS={KAIS} ...)
+            // Remaining tokens: substitute {param} and 'param' references
+            // in-place, preserving surrounding syntax like parens:
+            // D(IS={KAIS} ...)
+            bool quote_open = false;
             for (size_t i = 2; i < line.tokens.size(); ++i) {
-                new_line.tokens.push_back(subst_brace_params(line.tokens[i], params));
+                new_line.tokens.push_back(subst_brace_params(
+                    quotes_to_braces(line.tokens[i], quote_open), params));
             }
             result.push_back(new_line);
             continue;
@@ -1170,10 +1224,15 @@ std::vector<TokenizedLine> expand_instance(
 
             // Recursive expansion
             std::string sub_prefix = instance_prefix + "." + x_name;
+            static const ModelScope no_enclosing_models;
+            auto scope = child_model_scopes.find(subckt_name);
             auto expanded = expand_instance(sub_prefix, sub_def, sub_connections,
                                             sub_params, merged_defs, depth + 1,
                                             line.line_number, global_params,
-                                            global_nodes, global_model_names);
+                                            global_nodes, global_model_names,
+                                            scope == child_model_scopes.end()
+                                                ? no_enclosing_models : scope->second,
+                                            child_model_scopes);
             result.insert(result.end(), expanded.begin(), expanded.end());
 
         } else {
@@ -1189,7 +1248,7 @@ std::vector<TokenizedLine> expand_instance(
                 // token[4] is the model (3-node Q) if it names a model defined
                 // either in the subckt body OR at top level (ngspice resolves
                 // the model against the global table regardless of scope).
-                if (local_model_names.count(tok4_lower) ||
+                if (resolve_model(tok4_lower) ||
                     global_model_names.count(tok4_lower)) {
                     ncount = 3;  // token[4] is model, not a fourth node
                 }
@@ -1288,8 +1347,8 @@ std::vector<TokenizedLine> expand_instance(
                     new_line.tokens.push_back(subst_node(a));
                 for (size_t i = 1 + consumed; i < line.tokens.size(); ++i) {
                     std::string tok_lower = to_lower(line.tokens[i]);
-                    if (local_model_names.count(tok_lower))
-                        new_line.tokens.push_back(instance_prefix + "." + tok_lower);
+                    if (const std::string* model = resolve_model(tok_lower))
+                        new_line.tokens.push_back(*model);
                     else
                         new_line.tokens.push_back(line.tokens[i]);
                 }
@@ -1502,10 +1561,11 @@ std::vector<TokenizedLine> expand_instance(
                     std::string eval_val = eval_value_token(val_str, params);
                     new_line.tokens.push_back(key + "=" + eval_val);
                 } else {
-                    // Check if this token is a local model name — prefix it
+                    // A model of this body or an enclosing one — use its
+                    // instance-prefixed name.
                     std::string tok_lower = to_lower(tok);
-                    if (local_model_names.count(tok_lower)) {
-                        new_line.tokens.push_back(instance_prefix + "." + tok_lower);
+                    if (const std::string* model = resolve_model(tok_lower)) {
+                        new_line.tokens.push_back(*model);
                     } else {
                         // Could be a value or a model name — try param evaluation
                         new_line.tokens.push_back(eval_value_token(tok, params));
@@ -1625,7 +1685,8 @@ std::vector<TokenizedLine> expand_all_instances(
             auto expanded = expand_instance(x_name, def, connections,
                                             instance_params, all_defs, 1,
                                             line.line_number, global_params,
-                                            global_nodes, global_model_names);
+                                            global_nodes, global_model_names,
+                                            {}, {});
             result.insert(result.end(), expanded.begin(), expanded.end());
         } else {
             result.push_back(line);

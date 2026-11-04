@@ -1,0 +1,16 @@
+Quoted .model expressions use the enclosing subcircuit's .param values
+* Reduced from the KiCad tswitch.cir fixture. ngspice 47 turns 'ron' into
+* {ron} (inp_change_quotes) and evaluates it with the subcircuit's .param.
+.subckt qsw in1 in2 von=2
+.param ron=250 roff=1Meg
+s1 in1 in2 ctl 0 tsw
+.model tsw sw vt=1 vh=0.02 ron='ron' roff='roff'
+vctl ctl 0 {von}
+.ends qsw
+v1 in 0 5
+x1 in mid qsw
+r1 mid 0 1k
+x2 in off qsw von=0
+r2 off 0 1k
+.op
+.end
