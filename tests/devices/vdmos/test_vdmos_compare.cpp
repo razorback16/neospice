@@ -409,3 +409,29 @@ TEST_F(VDMOSValidation, RejectsUnsupportedNoise) {
         ASSERT_TRUE(found);
     }
 }
+
+// ----------------------------------------------------------------------------
+// Instance TEMP/DTEMP. ngspice 47 applies them through VDMOSparam; neospice
+// previously dropped them, so heated devices kept the nominal current
+// (DTEMP=50: 0.4345 A instead of 0.2219 A). TCVTH follows the ngspice 47 sign
+// (VTO + TCVTH*dT for both polarities). The body-diode branch M5 carries a
+// residual of about 4e-5 relative, which comes from the pre-47 VDMOS load
+// translation and is documented in docs/vdmos-compatibility.md.
+// ----------------------------------------------------------------------------
+TEST_F(VDMOSValidation, InstanceTemperatureMatchesNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/vdmos_instance_temperature.cir";
+    auto expected = ngspice_->run_dc(path);
+    // Generated internal nodes are private (GeneratedInternalNodesAreModeledButPrivate).
+    std::erase_if(expected.node_voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+    // The heated channel must actually lose current against the control.
+    EXPECT_LT(std::abs(actual.branch_currents.at("i(vd2)")),
+              0.6 * std::abs(actual.branch_currents.at("i(vd1)")));
+}

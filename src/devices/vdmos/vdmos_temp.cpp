@@ -54,7 +54,8 @@ void VDMOStempUpdate(VDMOSModel *inModel, VDMOSInstance *here, double Temp, Shim
     here->VDMOStTransconductance = model->VDMOStransconductance 
                                    * here->VDMOSm * pow(ratio, model->VDMOSmu);
 
-    here->VDMOStVth = model->VDMOSvth0 - model->VDMOStype * model->VDMOStcvth * dt;
+    // ngspice 47 vdmostemp.c: TCVTH adds to VTO for both polarities.
+    here->VDMOStVth = model->VDMOSvth0 + model->VDMOStcvth * dt;
 
     here->VDMOStksubthres =  model->VDMOSksubthres * (1.0 + (model->VDMOStksubthres1 * dt) + (model->VDMOStksubthres2 * dt * dt));
 
@@ -63,9 +64,17 @@ void VDMOStempUpdate(VDMOSModel *inModel, VDMOSInstance *here, double Temp, Shim
     else
         here->VDMOSdrainResistance =  model->VDMOSdrainResistance / here->VDMOSm * (1.0 + (model->VDMOStrd1 * dt) + (model->VDMOStrd2 * dt * dt));
 
-    here->VDMOSgateConductance =  here->VDMOSgateConductance / (1.0 + (model->VDMOStrg1 * dt) + (model->VDMOStrg2 * dt * dt));
+    // ngspice 47 recomputes these from the model resistances, so repeated
+    // temperature updates do not compound the scaling.
+    if (model->VDMOSgateResistance > 0)
+        here->VDMOSgateConductance = here->VDMOSm / model->VDMOSgateResistance / (1.0 + (model->VDMOStrg1 * dt) + (model->VDMOStrg2 * dt * dt));
+    else
+        here->VDMOSgateConductance = 0.0;
 
-    here->VDMOSsourceConductance =  here->VDMOSsourceConductance / (1.0 + (model->VDMOStrs1 * dt) + (model->VDMOStrs2 * dt * dt));
+    if (model->VDMOSsourceResistance > 0)
+        here->VDMOSsourceConductance = here->VDMOSm / model->VDMOSsourceResistance / (1.0 + (model->VDMOStrs1 * dt) + (model->VDMOStrs2 * dt * dt));
+    else
+        here->VDMOSsourceConductance = 0.0;
 
     if (model->VDMOSqsGiven)
         here->VDMOSqsResistance = model->VDMOSqsResistance / here->VDMOSm * pow(ratio, model->VDMOStexp1);
