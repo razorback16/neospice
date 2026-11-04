@@ -41,18 +41,46 @@ relative tolerance 1e-3 and denominator floor 1e-9. It does not replace the
 edge/DC-port contract. Its failed signals and comparison coordinates remain
 visible.
 
-## Open finding
+## Strict pointwise discrepancy: diagnosis
 
 The recorded ngspice 47 comparison passes the specialized contract with six
 matching output edges and zero DC-port error. It fails the separate strict
-pointwise check. The largest normalized error is approximately 0.0045755 at an
-internal node near zero. `v(out)` has approximately 4.37e-11 V maximum absolute
-error and 0.00108767 worst normalized error.
+pointwise check (relative tolerance 1e-3, floor 1e-9) on near-zero internal
+nodes only. The [report](evidence/joss/2026-09-11-tlv3201-report47/report.md)
+records that run.
 
-Diagnose those differences before claiming full waveform agreement. Keep the
-fixture, model, reference settings, and both policies unchanged. The
-[report](evidence/joss/2026-09-11-tlv3201-report47/report.md) records the observed
-scope. [Readiness status](joss-progress.md) tracks the remaining publication work.
+A rerun at commit 6a5d106 traced the discrepancy to floating-point roundoff.
+It is not a model or algorithm difference:
+
+- The DC operating point is bitwise identical in both engines.
+- After the first transient step, 53 of the 173 signals differ by 1 to a few
+  ULP. The largest difference is 1.4e-13 V, at `v(x1.10)` near -10.1 V.
+  Both engines use the same Markowitz ordering (175 unknowns, below the
+  AMD-LU threshold) and the same capacitor integration and INITTRAN ordering.
+  The exact operation that causes the first ULP difference is not identified.
+- These differences propagate into the local-truncation-error step estimate.
+  Before the 1.01 us breakpoint, the saved step is 5.1319529074150523e-10 s in
+  ngspice 47 and 5.131952907414769e-10 s in neospice, a relative difference of
+  about 5e-14.
+- The two time grids have the same 454 points. They first diverge at index 26
+  by 1e-21 s, and stay within about 1.4e-18 s of each other.
+- Over the whole run, the largest absolute difference is 4.8e-10 V, at
+  `v(x1.57)` = 2.397 V (normalized 2e-10). `v(out)` has a maximum absolute
+  error of 1.84e-11 V and a worst normalized error of 4.6e-4. It passes the
+  strict check.
+- Four signals exceed 1e-3 normalized. All four are internal nodes near zero
+  at the 11.04 us output edge:
+  - `v(x1.101)` and `v(x1.99)`: 4.4e-3, about 5e-12 V absolute, at a level of
+    5e-11 V to 9e-10 V.
+  - `v(x1.6)` and `v(x1.15)`: 1.9e-3, about 1.8e-11 V absolute, at about
+    -9.6e-9 V.
+
+These are absolute differences of picovolts at nodes whose magnitude is just
+above the 1e-9 floor. The strict check therefore still fails. This document
+does not claim full waveform agreement. The fixture, model, reference
+settings, and both policies are unchanged. A future change that makes the
+first transient step bitwise identical would close this finding.
+[Readiness status](joss-progress.md) tracks the remaining publication work.
 
 C++ and tooling regressions cover invalid data, missing or opposite edges,
 strict crossing limits, the denominator floor, and rejection after an earlier
