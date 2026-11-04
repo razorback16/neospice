@@ -1,0 +1,9 @@
+MOS2 noise: hot instance with M=3 (DTEMP, .temp, NLEV default 2)
+.temp 75
+.model NM NMOS(LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.65 LAMBDA=0.02 NFS=1e12 DELTA=1.5 TOX=20n RSH=20 KF=1e-25 AF=1.2)
+Vdd vdd 0 3
+Vg g 0 DC 1.3 AC 1
+Rl vdd d 5k
+M1 d g 0 0 NM W=4u L=2u M=3 NRD=2 NRS=2 DTEMP=30
+.noise V(d) Vg dec 5 10 100meg
+.end

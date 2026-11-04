@@ -351,7 +351,9 @@ void MOS2Device::ac_stamp(const std::vector<double>& /*voltages*/,
 // ---------------------------------------------------------------------------
 // compute_trunc — device-specific local truncation error for time stepping
 //
-// Charge offsets: qgs=5, qgd=8, qgb=11, qbd=13, qbs=15
+// ngspice 47 mos2trun.c tests only the three Meyer gate charges (qgs, qgd,
+// qgb). The junction charges qbd/qbs are integrated by MOS2load but do not
+// take part in MOS2trunc's timestep proposal.
 // ---------------------------------------------------------------------------
 double MOS2Device::compute_trunc(const IntegratorCtx& ctx,
                               const SimOptions& opts) const {
@@ -362,7 +364,7 @@ double MOS2Device::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    static const int charge_offsets[] = {5, 8, 11, 13, 15};  // qgs, qgd, qgb, qbd, qbs
+    static const int charge_offsets[] = {5, 8, 11};  // qgs, qgd, qgb
     for (int rel : charge_offsets)
         ckt_terr(state_base_ + rel, states, ctx, opts, dt_min);
     return dt_min;
@@ -378,6 +380,9 @@ double MOS2Device::solution_value(const std::vector<double>& solution, int node)
     return solution[idx];
 }
 
+// ngspice 47 mos2conv.c (MOS2convTest). NIconvTest calls it (NEWCONV is
+// defined in macros.h) once the node voltages have converged, with the newly
+// solved CKTrhs, i.e. neospice's `solution`.
 bool MOS2Device::conv_test(const std::vector<double>& solution) const {
     if (!state0_ || !model_) return true;
 
@@ -408,15 +413,18 @@ bool MOS2Device::conv_test(const std::vector<double>& solution) const {
                 inst_.MOS2gm * delvgd + inst_.MOS2gds * delvds;
     }
 
-    const double cb = inst_.MOS2cbs + inst_.MOS2cbd;
-    const double cbhat = cb + inst_.MOS2gbd * delvbd + inst_.MOS2gbs * delvbs;
+    const double cbhat = inst_.MOS2cbs + inst_.MOS2cbd +
+                         inst_.MOS2gbd * delvbd + inst_.MOS2gbs * delvbs;
 
     double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(inst_.MOS2cd)) + last_abstol_;
     if (std::abs(cdhat - inst_.MOS2cd) >= tol)
         return false;
 
+    const double cb = inst_.MOS2cbs + inst_.MOS2cbd;
     tol = last_reltol_ * std::max(std::abs(cbhat), std::abs(cb)) + last_abstol_;
-    return std::abs(cbhat - cb) <= tol;
+    if (std::abs(cbhat - cb) > tol)
+        return false;
+    return true;
 }
 
 bool MOS2Device::device_converged() const {
@@ -424,8 +432,7 @@ bool MOS2Device::device_converged() const {
 }
 
 bool MOS2Device::device_converged(const std::vector<double>& solution) const {
-    (void) solution;
-    return last_noncon_ == 0;
+    return last_noncon_ == 0 && conv_test(solution);
 }
 
 // ---------------------------------------------------------------------------
@@ -440,60 +447,95 @@ void MOS2Device::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// query_param — post-simulation parameter query
+// query_param — post-simulation parameter query (ngspice 47 mos2ask.c)
+//
+// MOS2load already folds the multiplier M into Beta, the overlap and oxide
+// capacitances and the junction saturation currents, and MOS2temp folds it
+// into the series conductances, so the instance values are totals and
+// mos2ask.c returns them unscaled.
 // ---------------------------------------------------------------------------
 std::optional<double>
 MOS2Device::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.MOS2m;
 
-    // --- Operating-point voltages from state vector ---
     if (state0_ && state_base_ >= 0) {
-        if (key == "vbd") return state0_[inst_.MOS2states + 0];
-        if (key == "vbs") return state0_[inst_.MOS2states + 1];
-        if (key == "vgs") return state0_[inst_.MOS2states + 2];
-        if (key == "vds") return state0_[inst_.MOS2states + 3];
+        if (key == "vbd") return state0_[inst_.MOS2vbd];
+        if (key == "vbs") return state0_[inst_.MOS2vbs];
+        if (key == "vgs") return state0_[inst_.MOS2vgs];
+        if (key == "vds") return state0_[inst_.MOS2vds];
+        if (key == "cgs")
+            return 2 * state0_[inst_.MOS2capgs] +
+                   model_->MOS2gateSourceOverlapCapFactor * inst_.MOS2m * inst_.MOS2w;
+        if (key == "cgd")
+            return 2 * state0_[inst_.MOS2capgd] +
+                   model_->MOS2gateDrainOverlapCapFactor * inst_.MOS2m * inst_.MOS2w;
+        if (key == "cgb")
+            return 2 * state0_[inst_.MOS2capgb] +
+                   model_->MOS2gateBulkOverlapCapFactor * inst_.MOS2m *
+                       (inst_.MOS2l - 2 * model_->MOS2latDiff);
+        if (key == "cqgs") return state0_[inst_.MOS2cqgs];
+        if (key == "cqgd") return state0_[inst_.MOS2cqgd];
+        if (key == "cqgb") return state0_[inst_.MOS2cqgb];
     }
 
-    // --- Small-signal parameters (from instance, scaled by m) ---
-    if (key == "id" || key == "cd") return inst_.MOS2cd * m;
-    if (key == "gm")   return inst_.MOS2gm * m;
-    if (key == "gds")  return inst_.MOS2gds * m;
-    if (key == "gmb" || key == "gmbs") return inst_.MOS2gmbs * m;
-    if (key == "gbd")  return inst_.MOS2gbd * m;
-    if (key == "gbs")  return inst_.MOS2gbs * m;
-    if (key == "vth" || key == "von") return inst_.MOS2von;
+    if (key == "id" || key == "cd") return inst_.MOS2cd;
+    if (key == "ibd")  return inst_.MOS2cbd;
+    if (key == "ibs")  return inst_.MOS2cbs;
+    if (key == "gm")   return inst_.MOS2gm;
+    if (key == "gds")  return inst_.MOS2gds;
+    if (key == "gmb" || key == "gmbs") return inst_.MOS2gmbs;
+    if (key == "gbd")  return inst_.MOS2gbd;
+    if (key == "gbs")  return inst_.MOS2gbs;
+    if (key == "von")  return inst_.MOS2von;
     if (key == "vdsat") return inst_.MOS2vdsat;
+    if (key == "cbd")  return inst_.MOS2capbd;
+    if (key == "cbs")  return inst_.MOS2capbs;
+    if (key == "cbd0") return inst_.MOS2Cbd;
+    if (key == "cbdsw0") return inst_.MOS2Cbdsw;
+    if (key == "cbs0") return inst_.MOS2Cbs;
+    if (key == "cbssw0") return inst_.MOS2Cbssw;
+    if (key == "sourceconductance") return inst_.MOS2sourceConductance;
+    if (key == "drainconductance")  return inst_.MOS2drainConductance;
+    if (key == "rs")
+        return inst_.MOS2sourceConductance != 0.0 ? 1.0 / inst_.MOS2sourceConductance : 0.0;
+    if (key == "rd")
+        return inst_.MOS2drainConductance != 0.0 ? 1.0 / inst_.MOS2drainConductance : 0.0;
+    if (key == "sourcevcrit") return inst_.MOS2sourceVcrit;
+    if (key == "drainvcrit")  return inst_.MOS2drainVcrit;
 
-    // --- Capacitances ---
-    if (key == "cbd" || key == "capbd") return inst_.MOS2capbd * m;
-    if (key == "cbs" || key == "capbs") return inst_.MOS2capbs * m;
-    if (key == "cgs" || key == "capgs") return inst_.MOS2cgs * m;
-    if (key == "cgd" || key == "capgd") return inst_.MOS2cgd * m;
-    if (key == "cgb" || key == "capgb") return inst_.MOS2cgb * m;
-
-    // --- Geometry ---
-    if (key == "w") return inst_.MOS2w;
-    if (key == "l") return inst_.MOS2l;
-    if (key == "m") return inst_.MOS2m;
+    // Instance parameters (IOPU entries of MOS2pTable).
+    if (key == "temp")  return inst_.MOS2temp - 273.15;  // CONSTCtoK
+    if (key == "dtemp") return inst_.MOS2dtemp;
+    if (key == "w")   return inst_.MOS2w;
+    if (key == "l")   return inst_.MOS2l;
+    if (key == "m")   return inst_.MOS2m;
+    if (key == "ad")  return inst_.MOS2drainArea;
+    if (key == "as")  return inst_.MOS2sourceArea;
+    if (key == "pd")  return inst_.MOS2drainPerimiter;
+    if (key == "ps")  return inst_.MOS2sourcePerimiter;
+    if (key == "nrd") return inst_.MOS2drainSquares;
+    if (key == "nrs") return inst_.MOS2sourceSquares;
 
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — MOS2 noise contributions
+// noise_sources — ngspice 47 mos2noi.c
 //
-// Sources (following ngspice mos2noi.c):
-//   1. Drain resistance thermal noise:  S = 4kT * gd   (d <-> dp)
-//   2. Source resistance thermal noise:  S = 4kT * gs   (s <-> sp)
-//   3. Channel thermal noise:            S = 4kT * (2/3) * |gm|   (dp <-> sp)
-//   4. Flicker noise:  S = KF * |Id|^AF / (f * W * m * Leff * Cox^2)
+//   rd, rs: thermal noise of the series conductances (already M-scaled by
+//           MOS2temp) at the instance temperature (NevalSrcInstanceTemp).
+//   id:     channel thermal noise. NLEV < 3: Sid = 2/3 |gm|; NLEV = 3: the
+//           GDSNOI-scaled charge-sheet expression, zero below threshold.
+//   1/f:    flicker noise selected by NLEV (default 2). The SPICE3
+//           compatibility branch (ngbehavior=spice3) is not modelled; neospice
+//           runs ngspice's default behaviour.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> MOS2Device::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double N_MINLOG = 1e-38;
     std::vector<NoiseSource> sources;
 
     // Neospice node indices (ucb-1): -1 is ground.
@@ -502,44 +544,62 @@ std::vector<Device::NoiseSource> MOS2Device::noise_sources(
     const int32_t dp_node = inst_.MOS2dNodePrime - 1;
     const int32_t sp_node = inst_.MOS2sNodePrime - 1;
 
-    const double T = T_NOMINAL;
+    const double dtemp = inst_.MOS2tempGiven ? inst_.MOS2temp - sim_temp()
+                                             : inst_.MOS2dtemp;
+    const double four_kt = 4.0 * BOLTZMANN * (sim_temp() + dtemp);
     const double m = inst_.MOS2m;
+    const double leff = inst_.MOS2l - 2 * model_->MOS2latDiff;
 
-    // 1. Drain series resistance thermal noise
-    if (inst_.MOS2drainConductance > 0.0) {
-        double S_rd = 4.0 * BOLTZMANN * T * inst_.MOS2drainConductance;
-        sources.push_back({d_node, dp_node, m * S_rd});
-    }
+    sources.push_back({dp_node, d_node, four_kt * inst_.MOS2drainConductance});
+    sources.push_back({sp_node, s_node, four_kt * inst_.MOS2sourceConductance});
 
-    // 2. Source series resistance thermal noise
-    if (inst_.MOS2sourceConductance > 0.0) {
-        double S_rs = 4.0 * BOLTZMANN * T * inst_.MOS2sourceConductance;
-        sources.push_back({s_node, sp_node, m * S_rs});
-    }
-
-    // 3. Channel thermal noise
-    double gm = std::abs(inst_.MOS2gm);
-    double S_ch = 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm;
-    sources.push_back({dp_node, sp_node, m * S_ch});
-
-    // 4. Flicker noise
-    double KF = model_->MOS2fNcoef;
-    double AF = model_->MOS2fNexp;
-    double Id = std::abs(inst_.MOS2cd);
-    if (KF > 0.0 && freq > 0.0 && Id > 0.0) {
-        double EffectiveLength = inst_.MOS2l - 2 * model_->MOS2latDiff;
-        double coxSquared;
-        if (model_->MOS2oxideCapFactor == 0.0) {
-            // Assume tox = 1e-7 (same as ngspice)
-            coxSquared = 3.9 * 8.854214871e-12 / 1e-7;
+    double Sid;
+    if (model_->MOS2nlev < 3) {
+        Sid = 2.0 / 3.0 * std::abs(inst_.MOS2gm);
+    } else {
+        const double vds = state0_[inst_.MOS2vds];
+        const double vgs = state0_[inst_.MOS2vgs];
+        const double vgd = vgs - vds;
+        const double vgst = (inst_.MOS2mode == 1 ? vgs : vgd) -
+                            model_->MOS2type * inst_.MOS2von;
+        if (vgst > 0) {
+            double alpha;
+            if (vgst <= (vds * inst_.MOS2mode)) {
+                alpha = 0.0;  // saturation region
+            } else {
+                alpha = 1.0 - (vds * inst_.MOS2mode / (model_->MOS2type * inst_.MOS2vdsat));
+            }
+            const double beta = inst_.MOS2tTransconductance * inst_.MOS2m * inst_.MOS2w / leff;
+            Sid = 2.0 / 3.0 * beta * vgst * (1.0 + alpha + alpha * alpha) / (1.0 + alpha) *
+                  model_->MOS2gdsnoi;
         } else {
-            coxSquared = model_->MOS2oxideCapFactor;
+            Sid = 0.0;  // subthreshold region
         }
-        coxSquared *= coxSquared;
-        double S_fl = KF * std::pow(Id, AF) /
-                      (freq * inst_.MOS2w * m * EffectiveLength * coxSquared);
-        sources.push_back({dp_node, sp_node, m * S_fl});
     }
+    sources.push_back({dp_node, sp_node, four_kt * Sid});
+
+    const double kf = model_->MOS2fNcoef;
+    const double af = model_->MOS2fNexp;
+    const double cox = model_->MOS2oxideCapFactor;
+    double S_fl = 0.0;
+    switch (model_->MOS2nlev) {
+    case 0:
+        S_fl = m * kf * std::exp(af * std::log(std::max(std::abs(inst_.MOS2cd / m), N_MINLOG))) /
+               (freq * leff * leff * cox);
+        break;
+    case 1:
+        S_fl = m * kf * std::exp(af * std::log(std::max(std::abs(inst_.MOS2cd / m), N_MINLOG))) /
+               (freq * inst_.MOS2w * leff * cox);
+        break;
+    case 2:
+    case 3:
+        S_fl = kf * inst_.MOS2gm * inst_.MOS2gm / m /
+               (std::pow(freq, af) * inst_.MOS2w * leff * cox);
+        break;
+    default:
+        break;
+    }
+    sources.push_back({dp_node, sp_node, S_fl});
 
     return sources;
 }

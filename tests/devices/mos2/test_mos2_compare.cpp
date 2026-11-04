@@ -134,3 +134,66 @@ TEST_F(Mos2Validation, NmosAcResponse) {
         << "AC comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;
 }
+
+// ============================================================================
+// ngspice 47 re-migration checks
+// ============================================================================
+
+// ngspice 47 mos2load.c computes the narrow-width factor and the fast
+// surface-state slope from the oxide capacitance of one unit (W*L*COX), not
+// of the M-scaled device. With M=4 and DELTA/NFS set, the pre-47 translation
+// moved the threshold and the subthreshold slope.
+TEST_F(Mos2Validation, WeakInversionMultiplierMatchesNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/mos2_weak_inversion_multiplier.cir";
+    const auto expected = ngspice_->run_dc_sweep(path);
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto& actual = std::get<DCSweepResult>(run.analysis);
+    const auto data_error = validate_dc_sweep_data(expected, actual);
+    ASSERT_TRUE(data_error.empty()) << data_error;
+    // Drain currents span 2 pA (subthreshold) to 23 uA. Every point but the
+    // second agrees to <1e-9; the second differs by 3e-14 A (far inside
+    // ngspice's ABSTOL=1e-12) because the DC-sweep predictor step of the
+    // shared engine differs from dctrcurv.c (also seen with LEVEL=3). The
+    // 1e-10 floor (1e-13 A absolute) admits that and nothing near the pre-47
+    // error (35%).
+    const auto cmp = compare_dc_sweep(expected, actual, {1e-3, 1e-10});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+// Instance TEMP/DTEMP, circuit .temp and M together on the DC operating point.
+TEST_F(Mos2Validation, TemperatureWithMultiplierMatchesNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/mos2_temperature_multiplier.cir";
+    const auto expected = ngspice_->run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-4, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// ngspice 47 mos2noi.c: thermal noise at the instance temperature
+// (NevalSrcInstanceTemp), conductances and gm already M-scaled, and the
+// NLEV=2 default flicker law KF*gm^2/(M*f^AF*W*Leff*COX).
+TEST_F(Mos2Validation, NoiseHotMultiplierMatchesNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/mos2_noise_hot_multiplier.cir";
+    const auto expected = ngspice_->run_noise(path);
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-3, 1e-30});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+// NLEV=3 channel noise (GDSNOI) and the NLEV=1 flicker law, added in ngspice 47.
+TEST_F(Mos2Validation, NoiseNlevMatchesNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/mos2_noise_nlev.cir";
+    const auto expected = ngspice_->run_noise(path);
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-3, 1e-30});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}

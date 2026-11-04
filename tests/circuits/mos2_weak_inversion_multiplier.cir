@@ -1,0 +1,7 @@
+MOS2 weak inversion with M=4
+.model NM NMOS(LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.65 LAMBDA=0.02 NFS=1e12 DELTA=1.5 TOX=20n UCRIT=1e4 UEXP=0.1 NEFF=2)
+Vd d 0 2
+Vg g 0 0
+M1 d g 0 0 NM W=2u L=2u M=4
+.dc Vg 0 1.5 0.05
+.end

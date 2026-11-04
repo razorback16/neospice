@@ -1,0 +1,12 @@
+MOS2 noise: NLEV=3 channel noise with GDSNOI and NLEV=1 flicker
+.model NM3 NMOS(LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.65 LAMBDA=0.02 TOX=20n KF=1e-25 AF=1.1 NLEV=3 GDSNOI=2.5)
+.model NM1 NMOS(LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.65 LAMBDA=0.02 TOX=20n KF=1e-25 AF=1.1 NLEV=1)
+Vdd vdd 0 3
+Vg g 0 DC 1.4 AC 1
+Rl vdd d 4k
+M1 d g 0 0 NM3 W=4u L=2u M=2
+Rl2 vdd d2 8k
+M2 d2 g 0 0 NM1 W=4u L=2u TEMP=60
+Rsum d d2 1meg
+.noise V(d) Vg dec 5 10 100meg
+.end
