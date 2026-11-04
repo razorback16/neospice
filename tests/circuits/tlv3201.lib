@@ -1,3 +1,39 @@
+******************************************************************************
+* BEGIN NOTICE ADDED BY NEOSPICE - not part of the Texas Instruments file.
+* Added 2026-11-04. The TI file follows, unchanged, after END NOTICE.
+*
+* Source: "TLV3201 PSpice Model", TI literature number SBOMBT6,
+*   https://www.ti.com/lit/zip/sbombt6 (listed on
+*   https://www.ti.com/product/TLV3201), retrieved 2026-11-04. Below this
+*   notice, the file is byte-identical to tlv3201.lib in that archive
+*   (archive file date 2021-07-12).
+* Copyright holder: Texas Instruments Incorporated (see the TI header).
+* Terms: the archive has no license file, and the product page attaches no
+*   license to the download. TI's Online Terms of Use govern downloads from
+*   ti.com: https://www.ti.com/legal/terms-conditions/terms-of-use.html
+*   (effective March 27, 2025; retrieved 2026-11-04). Quoted:
+*   Section 4: "Subject to any Service Terms that may apply, TI grants you
+*   permission to download, reproduce, display, and distribute TI Services
+*   solely for non-commercial or personal use, provided that you do not
+*   modify such TI Services, and provided further that you retain all
+*   copyright and proprietary notices as they appear in such TI Services."
+*   Section 7: "Any software that is made available to download from TI
+*   Services ("Software") is copyrighted. Use of this Software is governed
+*   by the license terms that accompany or are included with such Software
+*   ("License Terms"). [...] The following terms shall apply to Software
+*   for which there are no accompanying or included terms: Evaluation,
+*   Development and Demonstration Software License Agreement."
+*   That agreement (https://www.ti.com/lit/ml/sszo061/sszo061.pdf) states:
+*   "THIS AGREEMENT DOES NOT CONVEY ANY LICENSE TO USE THE LICENSED
+*   MATERIALS IN PRODUCTION, OR TO DISTRIBUTE THE LICENSED MATERIALS TO ANY
+*   THIRD PARTY."
+*   TI does not state which of these provisions applies to simulation
+*   models. TI grants no explicit redistribution license for this file.
+* neospice includes this file only for non-commercial testing and
+* benchmarking. The file is not covered by the neospice license, and it is
+* not sold, loaned, rented, leased or licensed. See NOTICE.
+* END NOTICE ADDED BY NEOSPICE
+******************************************************************************
 * source TLV3201
 * PSpice Model Editor - Version 17.4.0
 *$
