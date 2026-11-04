@@ -253,16 +253,20 @@ private:
             // SPICE convention varies; we use cond > 0 as true.
             return (args[0] > 0.0) ? args[1] : args[2];
         }
-        if (lname == "gauss") {
-            require(3);
-            double nominal = args[0], rel_var = args[1], sigma = args[2];
-            double stdvar = (sigma != 0.0) ? rel_var * nominal / sigma : 0.0;
-            return nominal + stdvar * gauss0();
-        }
-        if (lname == "agauss") {
-            require(3);
-            double nominal = args[0], abs_var = args[1], sigma = args[2];
-            double stdvar = (sigma != 0.0) ? abs_var / sigma : 0.0;
+        if (lname == "gauss" || lname == "agauss") {
+            // ngspice 47 numparam formula() (xpressn.c) starts the operands
+            // at v=1, w=0 and fills them from the comma-separated arguments:
+            // f(u) is f(1,0,u), f(v,u) is f(v,0,u). Its gauss()/agauss()
+            // return the nominal value when the variation or sigma is not
+            // positive, so GAUSS(0.01) is exactly 1.
+            if (args.empty() || args.size() > 3)
+                throw ParseError("Function " + name + " requires 1 to 3 argument(s)");
+            double nominal = 1.0, variation = 0.0, sigma = args.back();
+            if (args.size() >= 2) nominal = args[0];
+            if (args.size() == 3) variation = args[1];
+            if (variation <= 0.0 || sigma <= 0.0) return nominal;
+            double stdvar = lname == "gauss" ? nominal * variation / sigma
+                                             : variation / sigma;
             return nominal + stdvar * gauss0();
         }
         if (lname == "unif") {

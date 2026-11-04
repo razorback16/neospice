@@ -1,0 +1,13 @@
+One- and two-argument GAUSS/AGAUSS in .model expressions
+* Reduced from the KiCad TL072-R.sub fixture (BETA={GAUSS(0.01)*200u}).
+* ngspice 47 numparam reads f(u) as f(1,0,u) and f(v,u) as f(v,0,u); a
+* non-positive variation returns the nominal value, so GAUSS(0.01) is 1.
+.model d1 d (is={gauss(0.01)*1e-14} n={agauss(1.5, 3)})
+.model d2 d (is={gauss(2e-14, -0.1, 3)} rs={agauss(0.02)*50})
+v1 in 0 5
+r1 in a 1k
+d1 a 0 d1
+r2 in b 1k
+d2 b 0 d2
+.op
+.end
