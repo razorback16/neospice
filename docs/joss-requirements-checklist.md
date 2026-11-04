@@ -1,73 +1,135 @@
 # JOSS requirements and evidence
 
-Official submission and paper-format guidance rechecked September 11, 2026;
-review criteria and linked AI policy checked September 10. Recheck at handoff.
-This is an author preparation checklist, not an editorial decision. Engineering
-status is tracked in [JOSS progress](joss-progress.md).
+**Rechecked November 3, 2026** against the official JOSS documentation. This is
+an author-preparation checklist, not an editorial decision. Engineering status
+is tracked in [JOSS progress](joss-progress.md).
 
-## Submission gates
+Sources, all fetched November 3, 2026:
 
-The submission guidance requires more than six months of public, active
-development; actual research use (the developers' own use can qualify); an
-iterative history; and working open-source practices. The repository must allow
-public inspection, cloning and participation. A new package should have been
-tried by a colleague. Tagged archival release and DOI creation follow successful
-review. Funding, sponsor involvement and conflicts must be disclosed.
-[Source: submission guidance](https://joss.readthedocs.io/en/latest/submitting.html).
-
-| Gate | Local evidence and remaining work |
+| Short name | URL |
 |---|---|
-| Public-development duration | Local first commit April15; GitHub creation April18; PyPI uploads start June17. Actual first-public transition and six-month eligibility remain unproven. See [public history](joss-public-history.md). |
-| Research use | User has not yet supplied an actual research workflow. Demonstrations must be labeled as demonstrations. |
-| Iteration and open practice | Local history, tests, CI and CONTRIBUTING exist. Public PyPI release metadata is captured; engagement and sustained public history still need interpretation. |
-| Accessible repository | Public GitHub API metadata for `razorback16/neospice` was independently fetched September11. Clean-clone/participation workflow checks remain. |
-| Installation by a new user | Fresh local wheel passes Python tests. A colleague's installation/workflow check remains pending. |
-| Funding, conflicts and authorship | See [author information](joss-author-information.md); contributions and disclosures remain pending. |
+| Submitting | <https://joss.readthedocs.io/en/latest/submitting.html> |
+| Review criteria | <https://joss.readthedocs.io/en/latest/review_criteria.html> |
+| Review checklist | <https://joss.readthedocs.io/en/latest/review_checklist.html> |
+| Paper format | <https://joss.readthedocs.io/en/latest/paper.html> |
+| AI policy | <https://joss.theoj.org/about#ai-policy> (the same text also appears in Submitting) |
 
-## Software review
+The documentation source is `openjournals/joss`, `docs/`. Its last change on
+November 3 was commit `d462354` (October 17, 2026). The repository head was
+`657a0ad` (October 28, 2026). The AI-policy text on the about page last changed
+on August 25, 2026.
 
-Reviewers assess licensing, installation, functionality, documentation, tests,
-contribution/support pathways, research significance and sustained development.
-Single-author software can supply community evidence outside repository PRs.
-Existing solutions do not preclude publication, but relevant prior work must
-be cited. The review criteria permit demonstrated near-term significance in
-the impact section; this does not erase the submission page's actual-use gate.
-[Source: review criteria](https://joss.readthedocs.io/en/latest/review_criteria.html).
+## Changes since the September 10–11 check
 
-| Area | Evidence required to close |
-|---|---|
-| License and attribution | Review LICENSE, NOTICE, CREDITS and distributed dependencies against actual code. |
-| Supported functionality | Finish device/analysis matrix, numerical fixes and explicit unsupported-operation handling. |
-| Verification | Required suites and reproducible compatibility experiments; resolve current supported failures. |
-| Reuse and maintenance | Verify installation, core API examples, extension guidance, issue reporting and support instructions. |
-| Scholarly significance | Document actual research needs and evidence; compare relevant alternatives without unsupported novelty claims. |
+Every `docs/` commit since September 10 was read. None of them adds or removes
+an author requirement. The changes are:
 
-## Manuscript format
+- **October 16 (`3d4bb98`, merged October 17):** Submitting now tells authors
+  to review the review criteria and the review checklist before they submit.
+  Both are now explicit submission material. The rows below cover both.
+- **October 16 (`fe7114c`):** the editorial flowchart now shows a scope check.
+  The pre-review screening gates themselves did not change.
+- **October 6–7 (`27c1662`, `5f00295`):** Paper format: the YAML `title` must
+  be plain text, with no backticks, because it is reused in citation metadata.
+  The current `paper/paper.md` title complies.
+- **October 16 (`7807b13`):** reviewer guidelines: reviewers must not offer to
+  review in a submission thread. If the authors recruit reviewers privately,
+  this can look like a conflict of interest. Do not ask contacts to volunteer.
+- **Editor tooling only:** September 18–21 (sample messages, a submission block
+  list by ORCID iD or repository). No author impact.
 
-Use `paper.md` with YAML metadata and a BibTeX bibliography, committed alongside
-the software. Target 750–1,750 words. Required sections cover Summary, Statement
-of need, State of the field, Software design, Research impact statement and
-AI usage disclosure. Include authors/affiliations, acknowledgments and references.
-Explain why building this package was appropriate given existing alternatives.
-Keep API instructions in the software documentation. Compile and inspect the PDF.
-[Source: paper format](https://joss.readthedocs.io/en/latest/paper.html).
+Two gates already existed on September 10 but were missing from the
+September record. They are recorded now:
 
-The [paper guide](../paper/README.md) provides a pinned Inara build command
-for the working manuscript and bibliography. Regenerate the PDF from current sources.
-Actual research evidence, final measurements/figures, completed disclosures,
-final rendering and author approval remain pending. Every quantitative claim
-must trace to the final candidate's saved experiment evidence; a compiled draft
-does not establish submission readiness.
+- JOSS says it runs "automated checks on commit distribution".
+- A history "concentrated into a short window" is grounds for desk rejection.
+
+The previous AI-policy link anchor (`#ai-usage-policy`) does not exist. The
+correct anchor is `#ai-policy`.
+
+## Pre-review screening gates (desk-rejection gates)
+
+Source: Submitting, "Pre-review screening criteria"; Review criteria,
+"Development history and open-source practice".
+
+| Gate (as stated by JOSS) | Status | Evidence and remaining work |
+|---|---|---|
+| Public for **more than six months** before submission, **with active development spanning that period**. | **Barely met by the evidence; risk remains.** | A star from a non-collaborator on 2026-05-02 23:03 UTC is the earliest proof of public visibility. Six months from that date ended on 2026-11-02. GitHub erases stars when a repository is made private, so the repository has stayed public since then. Commits fall in every month from May to October except July (gaps of 48 and 41 days). See [public history](joss-public-history.md). The author's 2026-04-15 date is not consistent with GitHub's creation timestamp (2026-04-18 17:59 UTC). |
+| Development must not be "concentrated into a few days or weeks". JOSS checks commit distribution automatically. | **At risk.** | 459 of 683 `origin/main` commits (67%) predate the first public evidence. About 87% of source-line insertions (`src`, `include`, `python`, `cli`) were committed between April 15 and May 2. An editor may read this as a concentrated window. The author must decide how to explain it in the paper (for example, mechanical translation with `tools/ngspice_migrate`). |
+| Evidence of research use, at least by the developers. Aspirational use is not sufficient. | **Not met (pending author).** | The user has not supplied a research workflow. Demonstrations and benchmarks do not satisfy this gate. |
+| Good open-source practice. For a single author, *multiple* indicators: public commit history over time, tagged releases or a changelog, tests and CI, documentation, CONTRIBUTING, and support/governance expectations. | **Mostly met; two gaps.** | Present: tags `v0.1.0` and `v0.2.0` on GitHub, PyPI 0.1.0 and 0.2.0, CI workflows, test suites, documentation, CONTRIBUTING with bug-report guidance, MIT LICENSE. Missing: a stated **support channel** ("seek support") and **governance/maintenance expectations**. GitHub has no release objects, and there is no CHANGELOG (only `docs/release-0.2.md`). |
+| Iterative development over time, not one burst. | **At risk** (same evidence as the concentration gate). | Gaps: June 19 to August 7, then August 7 to September 17. |
+| Strong positive signal (not a gate): engagement beyond the authors. | **Weak.** | GitHub: 32 stars, 1 fork (2026-08-27), 0 issues, 0 pull requests. Only `razorback16` (678 commits) and `claude` (5 commits) are contributors. For a single-author project, the paper itself must give community evidence. |
+
+## Submission requirements
+
+Source: Submitting, "Submission requirements".
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| OSI open-source license | Met | `LICENSE` is MIT. The GitHub API reports `mit`. The component terms in [attribution audit](joss-attribution-audit.md) remain open. |
+| Browsable source, open issue tracker, change proposals without manual account approval; clone without registration | Met | Public GitHub repository, `has_issues: true`, pull requests allowed. The API was checked November 3. A clean anonymous clone was not repeated. |
+| Obvious research application | Author must establish | The paper must state it. See research use above. |
+| Submitting author is a major contributor and has a GitHub account | Met by history; the author confirms | 678 of 683 commits are by `razorback16`. The account's link to the named author is an author statement. |
+| Paper must not focus on new research results | Paper owner (J1) checks | — |
+| `paper.md` and BibTeX in the Git repository with the software | Met locally | `paper/paper.md`, `paper/paper.bib`. Not yet pushed. |
+| Review criteria and review checklist met (explicit since October 16) | See tables below | — |
+| Declare related publications (published, in review, or nearing submission) | **Author must declare** | The IEEE Access system paper (`paper/ieee-access/`) is in preparation and must be declared at JOSS submission. |
+| Feature-complete, packaged to community standards, designed for maintainable extension | Mostly met | `pyproject.toml` (scikit-build-core, nanobind). PyPI wheels: manylinux x86_64/aarch64, macOS arm64; an sdist exists. The open numerical findings in progress define the remaining scope. |
+
+## Review checklist and criteria
+
+Source: Review checklist; Review criteria.
+
+| Area | Status | Evidence required to close |
+|---|---|---|
+| Conflict of interest, code of conduct | Reviewer-side | — |
+| License and attribution | **Open** | See the [attribution audit](joss-attribution-audit.md). Open items: BTF license label, the Sparse 1.3 notice, the full ngspice license text, bundled wheel libraries, and vendor models in the repository and sdist. |
+| Contribution and authorship | Pending author | Author list and contributions. See [author information](joss-author-information.md). |
+| Scope and significance | Pending author | Research use. |
+| Development timeline / open development / collaborative effort | At risk | See the gates above. |
+| Installation proceeds as documented | Partly met | The PyPI 0.2.0 wheel installs in a clean Python 3.12 venv and runs the README example (prints `5.0`). Checked November 3; this is not the 3fd9ca3 candidate. Independent tester pending. |
+| Functionality confirmed | Open | Open numerical findings in [progress](joss-progress.md). |
+| Performance claims confirmed | Evidence exists for 368e4eb | Release benchmark `docs/evidence/performance/2026-10-15-release-2/`. It does not certify the later AMD-LU work. |
+| Statement of need, dependencies, examples, API documentation | Met in documentation | README, `docs/building.md`, API guides. Recheck against the final candidate. |
+| Automated tests | Met | CTest and the Python suites in CI. |
+| Community guidelines: contribute / report issues / **seek support** | **Partly met** | CONTRIBUTING covers contributing and bug reports. Add a support statement, for example "ask questions in GitHub issues". |
+| Paper sections: Summary, Statement of need, State of the field (with build vs. contribute), Software design, Research impact statement, AI usage disclosure | Present as headings in the draft | Contents pending (J1 and the author). |
+| Paper length 750–1,750 words; plain-text title | Title complies | J1 checks the word count. |
+| References complete, proper citation syntax | J1 | — |
 
 ## AI disclosure and human responsibilities
 
-Disclose tools/models and versions, where they were used, the kinds of assistance,
-and verification methods. Human authors must confirm their own review and core
-design decisions. Editorial/reviewer conversation must remain human-authored
-except for permitted translation assistance.
-[Source: JOSS AI policy](https://joss.theoj.org/about#ai-usage-policy).
+Source: AI policy (unchanged since August 25, 2026).
 
-Codex and Claude Code are confirmed by the user. Historical versions and scope,
-and the human review assertion, remain pending. Automated tests cannot supply
-that assertion. This goal prepares local artifacts; external submission,
-correspondence, release publication and archival DOI creation remain user actions.
+The disclosure must state:
+
+- the tools and models used, with versions, and where they were used (code,
+  paper text, documentation);
+- the nature and scope of the assistance;
+- a human assertion that the authors reviewed, edited and validated all
+  AI-assisted output and made the core design decisions.
+
+Conversation with editors and reviewers must be human-written; translation is
+the only exception. Authors stay responsible for accuracy, originality,
+licensing and legal compliance. An incomplete disclosure may be treated as an
+ethical breach.
+
+| Item | Status |
+|---|---|
+| Tools | The author has confirmed Codex and Claude Code. The repository also contains `claude` commits (5, May 24, via claude.ai), `CLAUDE.md`, `AGENTS.md` and `.claude/commands/migrate-device.md`. These files are also in the PyPI 0.2.0 sdist. |
+| Models and versions, scope by area, review method | Pending author. See the questionnaire in [author information](joss-author-information.md). |
+| Human review assertion | Pending author. Automated tests cannot supply it. |
+
+## Policies
+
+| Item | Status |
+|---|---|
+| Funding sources and sponsor involvement | Pending author |
+| Conflicts of interest (financial, personal, professional) | Pending author |
+| Authorship (co-authors agree and are accountable) | Pending author |
+| Respond to reviewers within 2 weeks; changes within 4–6 weeks | Note for the author |
+| After acceptance: tagged release, archive (Zenodo or figshare), DOI | User actions after review |
+
+This goal prepares local artifacts only. Submission, correspondence, pushing,
+release publication and DOI creation are user actions.

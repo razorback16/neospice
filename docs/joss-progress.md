@@ -15,37 +15,90 @@ Parallel studies, adjoint gradients, incremental DC/AC, WebAssembly, and Circuit
 Lab are implemented. Their [API guides](README.md#simulation-workflows) define
 supported behavior. Final publication evidence must cover the selected release.
 
+## Candidate and evidence state (November 3, 2026)
+
+- **Local candidate:** `main` at `3fd9ca3`. It was fast-forwarded to add
+  `8914cf7` (SuiteSparse AMD port, reuse of AMD-LU factors), `0245478`
+  (breakpoint drop) and `3fd9ca3` (AMD-LU for transient stepping and complex
+  AC/noise). These commits are **not pushed**; `origin/main` is `b394d70`.
+- **Release benchmark: done; cite it at `368e4eb`.** The evidence is
+  [2026-10-15-release-2](evidence/performance/2026-10-15-release-2/README.md):
+  2.03× geomean against ngspice 47 with default Sparse, 34/34 workloads,
+  accuracy-qualified, 30 samples, clean worktree at `368e4eb`. **Author
+  decision: no rerun.** The benchmark does not certify the later AMD-LU work.
+  Papers must attribute the speedup to `368e4eb` and must not claim it for
+  `3fd9ca3`.
+- **Corpus no-regression check, `3fd9ca3`-era tree against `b394d70`
+  (October 27–28): unarchived observation; do not cite.**
+  - The run covered all 67,359 fixtures of freeze manifest `c2c94732…` with a
+    10 s timeout and 8 jobs on a loaded machine.
+  - The session reported 58,821 bit-identical neospice results.
+    3 `symmetric_line` fixtures (`i(l.x1.l1[…])`) differed by 8.2e-16
+    relative.
+  - 4 status changes, all to `MISMATCH` on the new tree: 3 `NEO_ONLY →
+    MISMATCH`, which means ngspice completed only in the new run, and
+    1 `BOTH_FAIL → MISMATCH` (`clc409_cl`, a neospice timeout in the old
+    run). On November 3 the 4 transitions were recomputed from the saved
+    outputs and they match.
+  - One more neospice change does not alter a status: `opa676m/bb`
+    (primary, `BOTH_FAIL`) changed from timeout to `analysis_error`. It was
+    not rerun.
+  - The session reported that reruns without the timeout gave identical
+    output. Only one rerun directory survives: on the old tree, `clc409_cl`
+    took 9.49 s.
+  - **Why this cannot be cited:**
+    1. The outputs exist only in an ephemeral session scratchpad, not in
+       `results/` or `docs/evidence/`.
+    2. `run.json` records no source revision.
+    3. The new-tree binary was built from the working tree at 21:08 on
+       October 27, after `3fd9ca3` was committed at 20:38, but the state of
+       that tree was not recorded.
+    4. The 58,821 count was not recounted.
+  - A citable record needs a rerun or archiving with revision hashes.
+
 ## Remaining work
 
-| Area | Required work |
-|---|---|
-| Numerical coverage | Extend model-option and transient coverage. Resolve or explicitly scope the findings below. |
-| Corpus | Repeat the frozen experiment for the final candidate. Audit binding, grouping, and held-out multi-analysis evaluation. |
-| Performance | Run the final candidate with the [paired protocol](benchmark-methods.md). Keep raw samples, qualification, and environment records. |
-| Attribution | Complete the [source and distribution review](joss-attribution-audit.md), including vendor corpus redistribution. |
-| Research use | Document an actual research workflow and its scientific result. Examples alone do not establish adoption. |
-| Eligibility | Confirm the actual first-public date and required development history using the [history audit](joss-public-history.md). |
-| Release | Obtain author confirmations, an independent installation check, final evidence reconciliation, and an updated paper rendering. |
+| Area | Status | Required work | Owner |
+|---|---|---|---|
+| Numerical coverage | Open | Extend model-option and transient coverage. Resolve or explicitly scope the findings below. | Engineering (J3) |
+| Corpus | Open | The frozen experiment for the final candidate has no archived record. Archive or rerun the October 27–28 comparison with source hashes. Audit binding, grouping and held-out multi-analysis evaluation. | Engineering |
+| Performance | **Done for `368e4eb`** | No rerun (author decision). Papers cite `368e4eb` and must not extend the result to the AMD-LU commits. | — |
+| AMD-LU merge | On local `main`, unpushed | Covered only by the unarchived corpus observation above and by the commit messages' test reports. Push is a user action. | User (push) |
+| Attribution | Open: 7 rows | See the [audit](joss-attribution-audit.md). Closed: AMD BSD-3 text, device headers, compact-model terms, what ships from the KiCad corpus. Open: A1 BTF license label, A2 Sparse 1.3 notice, A3 ngspice Modified BSD text, A4 bundled wheel libraries, A5 vendor models in git and sdist, A6 corpus archive decision, A7 sdist agent files. | Engineering (A1–A4, A7); user (A5, A6) |
+| Research use | Open | Document an actual research workflow and its scientific result. Examples alone do not establish adoption. | User |
+| Eligibility | Evidenced lower bound met; risk remains | The repository has been public at least since 2026-05-02 23:03 UTC (first third-party star) and has not been made private since. Six months were completed on November 2. Risk: commit concentration (about 87% of source insertions before May 3), no July commits, no issues or PRs. See the [history audit](joss-public-history.md). The user's 2026-04-15 claim conflicts with GitHub's 04-18 creation time. | User (clarify); J1 (paper narrative) |
+| Open practice | Two gaps | Add a support channel statement and governance or maintenance expectations. There is no CHANGELOG, and GitHub has no release objects (tags `v0.1.0` and `v0.2.0` exist). | Engineering / user |
+| Installation | Partly done | The PyPI 0.2.0 wheel installs in a clean venv and the README example prints `5.0`. Not yet done: an independent tester, and checks of the final candidate. | User (tester) |
+| Release | Open | Author confirmations, final evidence reconciliation, updated paper rendering. | User / J1 |
 
 ## Open numerical findings
 
+Resolved on 2026-11-03 (regression tests compare against ngspice 47): the
+`OPTIONAL:` interface-node handling behind the `dpwr` diagnostic, LTRA
+transient port currents (now at the standard 1e-3/1e-9 tolerance), MOSFET
+instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
+`M=1` and instance geometry.
+
+- **Pre-47 device translations:** the diode, VDMOS (load/setup), JFET, MES,
+  MOS2 and parts of BJT adapters were translated from pre-47 ngspice sources.
+  Known effects: diode `M≠1` and sidewall junctions (0.7–2%), VDMOS body diode
+  (~4e-5), JFET `N` unsupported. Re-migrate them from the pinned 47 source.
+  See [diode](diode-coolmos-investigation.md) and [VDMOS](vdmos-compatibility.md).
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
   recorded failures by cause. Re-evaluate them against the final candidate.
 - **RFF70N06:** both engines fail the fixture. The [regression contract](rff70n06-investigation.md)
   classifies it as reference-inconclusive. The underlying convergence diagnosis
-  remains open.
-- **CoolMOS and diode options:** investigate source-step state transfer,
-  stationary fallback solutions, exact `M=1`, and registry geometry. See
+  remains open; re-check it after the diode re-migration.
+- **CoolMOS:** investigate source-step state transfer and stationary fallback
+  solutions. Diode `M=1` and instance geometry are resolved. See
   [open diode questions](diode-coolmos-investigation.md).
-- **TLV3201:** its edge/DC-port contract passes, while a separate strict
-  pointwise check retains a discrepancy. See [validation scope](tlv3201-validation.md).
-- **LTRA transient currents:** the DC port-current comparison does not establish
-  transient port-current agreement. Review result exposure and the existing
-  `TransientRC` tolerance without weakening it.
-- **VBIC and VDMOS:** complete the option coverage documented in
-  [VBIC](vbic-compatibility.md) and [VDMOS](vdmos-compatibility.md).
-- **Parameter diagnostics:** investigate the `dig000` path that reports
-  `failed to evaluate .param 'dpwr' -- defaulting to 0`.
+- **TLV3201:** its edge/DC-port contract passes. The strict pointwise check
+  fails only on four near-zero internal nodes, at picovolt level, caused by
+  ULP differences at the first transient step. See [validation scope](tlv3201-validation.md).
+- **VBIC and VDMOS:** VDMOS instance TEMP/DTEMP/OFF/IC and PCHAN now follow
+  ngspice 47. VBIC query aliases, multiplier scaling, noise temperature and
+  the thermal terminal remain open. See [VBIC](vbic-compatibility.md) and
+  [VDMOS](vdmos-compatibility.md).
 - **Sanitizers:** the recorded GCC 14.2 `-O2` run reported a null-store warning
   at thread-local guard resets. `-O0` did not reproduce it. Neither a changed
   TLS model nor UBSan without ASan removed it. A compiler artifact is a
@@ -61,11 +114,18 @@ all later revisions:
 - [Checkpoint 38 validation](evidence/joss/2026-09-17-checkpoint38-milestone2.json)
 - [Frozen experiment](kicad-experiment.md): 67,359 runs over 34,908 declaration
   cases, including 32,451 separately driven variants.
+- [Release benchmark at `368e4eb`](evidence/performance/2026-10-15-release-2/README.md):
+  the citable performance record.
 - [Development performance results](performance-analysis.md)
+- [Public-history capture, November 3](joss-public-history.md); the raw API
+  responses are not yet archived.
 
 ## Required author information
 
 Subhagato Dutta, Carnegie Mellon University, ORCID 0009-0007-7724-8863, and use
-of Codex and Claude Code are author-supplied facts. Research use, contributions,
-AI assistance details, funding/conflicts, human review, and independent
-installation evidence remain pending. See [author information](joss-author-information.md).
+of Codex and Claude Code are author-supplied facts. Still pending: research
+use, contributions, AI assistance details, funding and conflicts, human
+review, public-history clarification, the related-publication declaration
+(IEEE Access paper) and an independent installation tester. The
+[author information](joss-author-information.md) page has a one-pass
+questionnaire.
