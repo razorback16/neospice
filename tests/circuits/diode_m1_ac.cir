@@ -1,0 +1,13 @@
+Diode grading coefficient exactly one: AC at reverse and forward bias
+* M=1 makes the depletion-charge expressions 0/0 in ngspice 47 dioload.c
+* and diotemp.c (division by 1-M), but the capacitance used by AC is finite:
+* czero*(1-vd/vj)^-1 below FC*VJ and czof2*(F3+M*vd/VJ) above it.
+VR inr 0 DC -0.5 AC 1
+RR inr ar 100
+DR ar 0 DM1
+VF inf 0 DC 0.75 AC 1
+RF inf af 100
+DF af 0 DM1 AREA=2
+.model DM1 D IS=1e-14 CJO=2p VJ=0.7 M=1 FC=0.5 RS=1
+.ac dec 5 1meg 10g
+.end

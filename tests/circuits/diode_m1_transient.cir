@@ -1,0 +1,9 @@
+Diode grading coefficient exactly one: transient
+* The depletion charge is 0/0 for M=1 in ngspice 47 (dioload.c:538,
+* diotemp.c:192). ngspice 47 aborts at the initial time point.
+V1 in 0 PULSE(-1 0.7 1n 1n 1n 5n 20n)
+R1 in a 100
+D1 a 0 DM1
+.model DM1 D IS=1e-14 CJO=2p VJ=0.7 M=1 FC=0.5
+.tran 0.1n 20n
+.end

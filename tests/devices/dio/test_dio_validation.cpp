@@ -465,3 +465,53 @@ TEST_F(DiodeValidation, InstanceTemperatureNoiseNgspice) {
         EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     }
 }
+
+// ----------------------------------------------------------------------------
+// Grading coefficient exactly M=1.
+//
+// ngspice 47 divides by 1-M in the depletion charge (dioload.c:538) and in
+// the forward-region constant F1 (diotemp.c:192), so for M=1 both are 0/0.
+// The capacitances are finite, so AC is well defined at both reverse and
+// forward bias, and the two engines must agree there. In transient the NaN
+// charge makes ngspice 47 abort at the initial time point. neospice must also
+// fail explicitly rather than report a waveform. The analytic M=1 limit
+// (czero*VJ*-ln(1-vd/VJ)) is finite, so this is an ngspice 47 limitation.
+// neospice does not substitute the limit, because no reference exists to
+// validate it. If ngspice 47 behavior changes, this test fails and the case
+// must be compared.
+// ----------------------------------------------------------------------------
+TEST_F(DiodeValidation, GradingCoefficientOneACNgspice) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_m1_ac.cir";
+    const auto reference = ngspice_->run_ac(path);
+    auto ckt = sim_.load(path);
+    const auto actual = std::get<ACResult>(sim_.run(ckt).analysis);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_ac(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(cmp.signals.size(), reference.voltages.size() + reference.currents.size());
+    for (const auto& [name, values] : actual.voltages)
+        for (const auto& value : values)
+            ASSERT_TRUE(std::isfinite(value.real()) && std::isfinite(value.imag())) << name;
+}
+
+TEST_F(DiodeValidation, GradingCoefficientOneTransientFailsInBothEngines) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_m1_transient.cir";
+    constexpr double tstop = 20e-9;
+    bool reference_completed = false;
+    try {
+        const auto reference = ngspice_->run_transient(path);
+        reference_completed = reference.status.converged && !reference.time.empty() &&
+                              reference.time.back() >= tstop * (1 - 1e-9);
+    } catch (const std::exception&) {
+    }
+    EXPECT_FALSE(reference_completed)
+        << "ngspice 47 now simulates M=1 in transient; compare the waveforms";
+
+    auto ckt = sim_.load(path);
+    ckt.options.no_throw = true;
+    const auto actual = std::get<TransientResult>(sim_.run(ckt).analysis);
+    EXPECT_FALSE(actual.status.converged)
+        << "neospice completed a transient whose depletion charge is 0/0";
+    for (const auto& [name, values] : actual.voltages)
+        for (double value : values) ASSERT_TRUE(std::isfinite(value)) << name;
+}
