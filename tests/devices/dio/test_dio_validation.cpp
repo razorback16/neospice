@@ -7,6 +7,8 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include "devices/device_registry.hpp"
+#include "parser/model_cards.hpp"
 
 #include <cmath>
 #include <complex>
@@ -514,4 +516,83 @@ TEST_F(DiodeValidation, GradingCoefficientOneTransientFailsInBothEngines) {
         << "neospice completed a transient whose depletion charge is 0/0";
     for (const auto& [name, values] : actual.voltages)
         for (double value : values) ASSERT_TRUE(std::isfinite(value)) << name;
+}
+
+// ----------------------------------------------------------------------------
+// Instance geometry: scale suffixes, explicit defaults, PERIM, level 3 W/L.
+//
+// ngspice 47 reads every instance value with the SPICE number parser and
+// records which parameters were given. diosetup.c lets an explicit AREA=1 or
+// PJ=0 override the model's AREA/PJ. Level 3 derives area and perimeter from
+// W and L. The deck exercises each case on its own branch.
+// ----------------------------------------------------------------------------
+TEST_F(DiodeValidation, InstanceGeometryOperatingPointNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_instance_geometry.cir";
+    const auto reference = ngspice_->run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(reference.node_voltages.size() + reference.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// The registry builder (used by programmatic construction) must honor the same
+// given/default distinction as the netlist parser.
+TEST_F(DiodeValidation, RegistryGeometryMatchesNetlistNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_instance_geometry.cir";
+    const auto reference = ngspice_->run_dc(path);
+
+    struct Case {
+        const char* source;
+        const char* anode;
+        const char* diode;
+        std::unordered_map<std::string, double> params;
+    };
+    const Case cases[] = {
+        {"v1", "a1", "d1", {{"pj", 100e-6}}},
+        {"v2", "a2", "d2", {{"area", 1.0}, {"pj", 0.0}}},
+        {"v4", "a4", "d4", {{"perim", 5.0}}},
+        {"v6", "a6", "d6", {{"area", 1.5}}},
+    };
+    for (const auto& c : cases) {
+        SCOPED_TRACE(c.diode);
+        Circuit circuit;
+        const auto a = circuit.node(c.anode);
+        const auto d = circuit.node(c.diode);
+        circuit.V(c.source, a, GND, 1.0);
+        circuit.R("r", a, d, 1e3);
+        ModelCard model;
+        model.name = "da";
+        model.type = "d";
+        model.params = {{"is", 1e-14}, {"jsw", 1e-12}, {"cjo", 1e-12}, {"cjsw", 1e-12},
+                        {"rs", 2.0}, {"area", 3.0}, {"pj", 2.0}};
+        auto& registry = DeviceRegistry::get_default();
+        auto holder = registry.create_model_card("d", 0, model);
+        ASSERT_NE(holder, nullptr);
+        const int32_t nodes[] = {static_cast<int32_t>(d), static_cast<int32_t>(GND)};
+        auto device = registry.build_device('d', "d1", nodes, c.params, *holder);
+        ASSERT_NE(device, nullptr);
+        circuit.add_model_card_raw(std::move(holder), "da", "d");
+        circuit.add_device(std::move(device));
+        const auto actual = sim_.run_dc(circuit);
+
+        const std::string current = std::string("i(") + c.source + ")";
+        const double expected = reference.branch_currents.at(current);
+        const double got = actual.branch_currents.at(current);
+        EXPECT_LE(std::abs(got - expected), 1e-3 * std::max(std::abs(expected), 1e-9))
+            << current << " expected " << expected << " got " << got;
+    }
+}
+
+// ngspice 47 diosetup.c rejects diode model level 2.
+TEST_F(DiodeValidation, Level2ModelRejectedLikeNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_level2.cir";
+    bool reference_solved = false;
+    try {
+        reference_solved = !ngspice_->run_dc(path).node_voltages.empty();
+    } catch (const std::exception&) {
+    }
+    EXPECT_FALSE(reference_solved) << "ngspice 47 now accepts diode level 2";
+    EXPECT_THROW((void)sim_.load(path), ParseError);
 }

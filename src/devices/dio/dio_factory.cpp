@@ -26,6 +26,19 @@ void register_dio(DeviceRegistry& reg) {
             DIODevice::Geom geom;
             if (auto it = params.find("temp"); it != params.end()) geom.temp = it->second;
             if (auto it = params.find("dtemp"); it != params.end()) geom.dtemp = it->second;
+            const auto given = [&](const char* key, double& value, bool& flag) {
+                if (auto it = params.find(key); it != params.end()) {
+                    value = it->second;
+                    flag = true;
+                }
+            };
+            given("area", geom.area, geom.area_given);
+            given("pj", geom.pj, geom.pj_given);
+            given("perim", geom.pj, geom.pj_given);
+            given("w", geom.w, geom.w_given);
+            given("l", geom.l, geom.l_given);
+            given("m", geom.m, geom.m_given);
+            if (auto it = params.find("off"); it != params.end()) geom.off = it->second != 0.0;
             return DIODevice::make(std::string(name), nodes[0], nodes[1],
                                    geom, *h->card);
         }

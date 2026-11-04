@@ -30,25 +30,49 @@ std::unique_ptr<ParsedElement> parse_diode_element(
     dd->cathode = ctx.node(tokens[2]);
     dd->model_name = tokens[3];
     dd->line_number = ctx.line_number;
+    // Instance parameters follow ngspice 47's DIOpTable (dio.c). Every value
+    // goes through the SPICE number parser so scale suffixes are honored, and
+    // each parameter records that it was given: ngspice 47 diosetup.c lets an
+    // explicit AREA=1 or PJ=0 override the model's AREA/PJ.
     for (size_t i = 4; i < tokens.size(); ++i) {
         auto eq = tokens[i].find('=');
         if (eq == std::string::npos) {
-            // Bare number after model name = area factor
-            try {
-                dd->geom.area = std::stod(tokens[i]);
-            } catch (...) {}
+            const std::string flag = to_lower(tokens[i]);
+            if (flag == "off") {
+                dd->geom.off = true;
+            } else if (flag == "thermal") {
+                ctx.error("Diode '" + dd->name +
+                          "': self-heating (THERMAL) is not supported");
+            } else {
+                // Unlabeled number after the model name: area factor
+                // (inp2d.c "waslead").
+                try {
+                    dd->geom.area = parse_spice_number(tokens[i]);
+                    dd->geom.area_given = true;
+                } catch (const ParseError&) {
+                    ctx.error("Diode '" + dd->name + "': unexpected token '" +
+                              tokens[i] + "'");
+                }
+            }
             continue;
         }
-        std::string key = to_lower(tokens[i].substr(0, eq));
-        double v = std::stod(tokens[i].substr(eq + 1));
-        if (key == "area")     dd->geom.area = v;
-        else if (key == "pj")  dd->geom.pj = v;
-        else if (key == "w")   dd->geom.w = v;
-        else if (key == "l")   dd->geom.l = v;
-        else if (key == "m")   dd->geom.m = v;
-        else if (key == "temp") dd->geom.temp = parse_spice_number(tokens[i].substr(eq + 1));
-        else if (key == "dtemp") dd->geom.dtemp = parse_spice_number(tokens[i].substr(eq + 1));
-        else if (key == "ic")  { dd->ic_vd = v; dd->ic_vd_given = true; }
+        const std::string key = to_lower(tokens[i].substr(0, eq));
+        const std::string text = tokens[i].substr(eq + 1);
+        if (key == "lm" || key == "lp" || key == "wm" || key == "wp") {
+            ctx.error("Diode '" + dd->name + "': level 3 metal/poly capacitor geometry (" +
+                      key + ") is not supported");
+            continue;
+        }
+        const double v = parse_spice_number(text);
+        if (key == "area")      { dd->geom.area = v; dd->geom.area_given = true; }
+        else if (key == "pj" || key == "perim") { dd->geom.pj = v; dd->geom.pj_given = true; }
+        else if (key == "w")    { dd->geom.w = v; dd->geom.w_given = true; }
+        else if (key == "l")    { dd->geom.l = v; dd->geom.l_given = true; }
+        else if (key == "m")    { dd->geom.m = v; dd->geom.m_given = true; }
+        else if (key == "temp") dd->geom.temp = v;
+        else if (key == "dtemp") dd->geom.dtemp = v;
+        else if (key == "ic")   { dd->ic_vd = v; dd->ic_vd_given = true; }
+        else if (key == "off")  dd->geom.off = (v != 0.0);
     }
     return dd;
 }

@@ -29,11 +29,20 @@ class DIODevice : public Device {
 public:
     bool is_nonlinear() const override { return true; }
     struct Geom {
+        // ngspice 47 diosetup.c distinguishes given from default values: an
+        // explicit AREA=1 or PJ=0 overrides the model's AREA/PJ, and W/L
+        // change the area/perimeter defaults. Track "given" explicitly.
         double area = 1.0;
         double pj = 0.0;
         double w = 0.0;
         double l = 0.0;
         double m = 1.0;
+        bool area_given = false;
+        bool pj_given = false;
+        bool w_given = false;
+        bool l_given = false;
+        bool m_given = false;
+        bool off = false;            // OFF: junction starts off (MODEINITJCT/INITFIX)
         std::optional<double> temp;  // Instance temperature in degrees Celsius.
         std::optional<double> dtemp; // Offset from circuit/model temperature.
     };

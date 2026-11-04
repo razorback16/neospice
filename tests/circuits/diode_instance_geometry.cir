@@ -1,0 +1,35 @@
+Diode instance geometry: suffixed values, explicit defaults, aliases
+* Each branch is a 1 V source through 1 kOhm into one diode, plus a reverse
+* biased copy for the sidewall/area saturation currents.
+.model DA D IS=1e-14 JSW=1e-12 CJO=1p CJSW=1p RS=2 AREA=3 PJ=2
+.model DL3 D LEVEL=3 IS=1e-14 JSW=1e-12 CJO=1p CJSW=1p
+* PJ with a micro suffix: sidewall current must scale by 100e-6, not 100.
+V1 a1 0 1
+R1 a1 d1 1k
+D1 d1 0 DA PJ=100u
+* Explicit AREA=1 and PJ=0 override the model's AREA=3 and PJ=2.
+V2 a2 0 1
+R2 a2 d2 1k
+D2 d2 0 DA AREA=1 PJ=0
+* Explicit M=1 with a model that has no M default to override.
+V3 a3 0 1
+R3 a3 d3 1k
+D3 d3 0 DA M=1
+* PERIM is ngspice 47's alias of PJ.
+V4 a4 0 1
+R4 a4 d4 1k
+D4 d4 0 DA PERIM=5
+* Level 3 W/L with suffixes set area and perimeter.
+V5 a5 0 1
+R5 a5 d5 1k
+D5 d5 0 DL3 W=20u L=5u
+* Unlabeled area with a suffix.
+V6 a6 0 1
+R6 a6 d6 1k
+D6 d6 0 DA 1500m
+* Reverse bias: saturation currents dominate.
+V7 a7 0 -5
+R7 a7 d7 1k
+D7 d7 0 DA PJ=100u AREA=2
+.op
+.end

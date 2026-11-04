@@ -58,15 +58,16 @@ DIODevice::make(std::string name,
 
     // Geometry.
     inst.DIOarea = geom.area;
-    inst.DIOareaGiven = (geom.area != 1.0) ? 1 : 0;
+    inst.DIOareaGiven = geom.area_given ? 1 : 0;
     inst.DIOpj = geom.pj;
-    inst.DIOpjGiven = (geom.pj != 0.0) ? 1 : 0;
+    inst.DIOpjGiven = geom.pj_given ? 1 : 0;
     inst.DIOw = geom.w;
-    inst.DIOwGiven = (geom.w != 0.0) ? 1 : 0;
+    inst.DIOwGiven = geom.w_given ? 1 : 0;
     inst.DIOl = geom.l;
-    inst.DIOlGiven = (geom.l != 0.0) ? 1 : 0;
+    inst.DIOlGiven = geom.l_given ? 1 : 0;
     inst.DIOm = geom.m;
-    inst.DIOmGiven = (geom.m != 1.0) ? 1 : 0;
+    inst.DIOmGiven = geom.m_given ? 1 : 0;
+    inst.DIOoff = geom.off ? 1 : 0;
     if (geom.temp) {
         inst.DIOtemp = *geom.temp + 273.15;
         inst.DIOtempGiven = 1;

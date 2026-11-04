@@ -1,0 +1,7 @@
+Diode model level 2 (rejected by ngspice 47 diosetup.c)
+.model DL2 D LEVEL=2 IS=1e-14
+V1 a 0 1
+R1 a d 1k
+D1 d 0 DL2
+.op
+.end
