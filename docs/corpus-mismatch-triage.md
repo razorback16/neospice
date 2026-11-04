@@ -191,3 +191,11 @@ reference-verified JFET level 1 `dc_op` cell, not changing a tolerance.
   computes.
 - Clusters C, the varistors and the unrowed macromodels are accounting entries,
   not fix targets, and must stay in the corpus accounting as such.
+
+The diode instance-geometry, MOSFET instance-option and VDMOS `PCHAN`/temperature
+fixes were checked the same way. A before/after `.op` run covered 4,845 fixtures
+from the 55 corpus files with affected diode or MOSFET cards. It moved 3
+fixtures from MISMATCH to MATCH (`TS46x`, `TS97x`, `TS95X`) and 1 from BOTH_FAIL
+to MATCH (`TSH70`). That last transition needs the reference to change outcome,
+so it is probably a reference timeout in the loaded baseline pass. No fixture
+regressed, and NG_ONLY stayed at 6.
