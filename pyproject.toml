@@ -44,6 +44,8 @@ wheel.packages = ["python/neospice"]
 # copies OpenBLAS and the GCC runtime into the wheel) next to LICENSE/NOTICE
 # in .dist-info/licenses/.
 wheel.license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt"]
+# Agent configuration files are not needed to build or use the package.
+sdist.exclude = ["/CLAUDE.md", "/AGENTS.md", "/.claude/"]
 
 [tool.cibuildwheel]
 build = "cp310-* cp311-* cp312-* cp313-* cp314-*"
