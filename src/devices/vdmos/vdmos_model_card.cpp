@@ -13,9 +13,17 @@ std::unique_ptr<VDMOSModelCard> to_vdmos_card(const ModelCard& card) {
     ucb.VDMOStype = validate_model_type(card, types);
     ucb.VDMOStypeGiven = 1;
 
+    // ngspice 47 inp_vdmos_model (inpcom.c) rewrites a VDMOS card before
+    // model parsing: a PCHAN flag anywhere selects VDMOSP, and the PCHAN,
+    // NCHAN, RON, VDS, QG and MFG datasheet annotations are dropped.
+    ModelCard filtered = card;
+    if (filtered.params.count("pchan")) ucb.VDMOStype = -1;
+    for (const char* annotation : {"pchan", "nchan", "ron", "vds", "qg", "mfg"})
+        filtered.params.erase(annotation);
+
     namespace S = vdmos::Shim;
     convert_model_card_params<S::IfParm, S::IfValue>(
-        card, ucb, vdmos::VDMOSmPTable, vdmos::VDMOSmPTSize,
+        filtered, ucb, vdmos::VDMOSmPTable, vdmos::VDMOSmPTSize,
         vdmos::VDMOSmParam, "VDMOS", out.get());
 
     return out;

@@ -58,8 +58,52 @@ thermal or model-language compatibility.
 | AC and noise | Explicitly rejected with `SimulationError`. Tests include `no_throw`. |
 | Temperature expressions | VDMOS `VTO`, `KP` and `BV` supported. Other runtime model-parameter updates fail explicitly. |
 | Model scope | Global three-terminal binding and model/formal-node collisions have regressions. Ancestor-local scope remains unverified. |
-| Thermal and instance options | The adapter is isothermal. `TEMP`, `DTEMP`, `IC`, `OFF`, thermal behavior and operating-point queries need further coverage and correction where ignored. |
+| Thermal and instance options | The adapter is isothermal. `TEMP` and `DTEMP` match ngspice 47 (see below). `OFF` and `IC` now reach the device through its parameter table, but no DC or transient regression yet shows a reference-visible effect. Thermal behavior and operating-point queries remain open. |
 | General transient behavior | Not certified by these DC/parser checks. |
+
+## Instance options, PCHAN and the pre-47 translation
+
+Instance `TEMP`, `DTEMP` and `OFF` were silently dropped on every MOSFET level.
+The parser now applies them through each device's translated ngspice
+parameter table (`set_ucb_instance_param`). A level whose table lacks the
+keyword is rejected, as in ngspice 47, which reports "unknown parameter". BSIM3
+has no `DTEMP`, for example. For VDMOS, `IC=VDS,VGS` maps to `ICVDS`/`ICVGS`.
+Before the fix, `DTEMP=50` left a VDMOS drain current at 0.4345 A where
+ngspice 47 gives 0.2219 A. MOS1 `DTEMP=80` showed a 32% current error.
+
+`vdmos_temp.cpp` was translated from a pre-47 source. Two differences from
+the pinned `vdmostemp.c` are ported:
+
+- The threshold shift is `VTO + TCVTH*dT` for both polarities. The pre-47
+  source used `VTO - type*TCVTH*dT`.
+- The gate and source conductances are recomputed from the model resistances
+  at each temperature update. The pre-47 source rescaled the previous value,
+  which compounded on repeated temperature changes.
+
+ngspice 47 `inp_vdmos_model` (`inpcom.c`) rewrites
+`.model X VDMOS(PCHAN ...)` to a P-channel card. neospice treated `PCHAN` as
+an unknown parameter and simulated an N-channel device. Errors were 24–43%
+on the regression deck. `to_vdmos_card` now follows the reference: `PCHAN`
+selects P-channel, and the `PCHAN`, `NCHAN`, `RON`, `VDS`, `QG` and `MFG`
+annotations are dropped. The frozen corpus has 467 VDMOS declarations with
+`PCHAN`, mostly in `Transistor/FET/MOS.lib`.
+
+Regressions:
+
+- `VDMOSValidation.InstanceTemperatureMatchesNgspice47` covers N and P
+  channels, `TEMP`, `DTEMP`, `TCVTH`, `MU` and a reverse-biased body diode.
+- `VDMOSValidation.PchanFlagSelectsPChannelLikeNgspice47`.
+- `MOS1Validation.InstanceTemperatureMatchesNgspice47` (exact).
+- `MOS1Validation.InstanceDtempOnBsim3RejectedLikeNgspice47`.
+
+`vdmos_load.cpp` and `vdmos_setup.cpp` are still pre-47 translations.
+Normalized line differences from the ngspice 42 and ngspice 47 sources are
+129 and 368 for load, and 86 and 145 for setup. ngspice 47 adds
+reverse-recovery and self-heating terms to the body diode. A forward-biased
+body diode therefore converges 2–4e-5 relative away from ngspice 47, at
+nominal temperature as well. This is within the standard comparator but is
+not reference-identical. Re-migrating VDMOS from the pinned source remains
+open work.
 
 ## Generated internal observables
 

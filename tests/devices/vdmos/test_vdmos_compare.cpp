@@ -435,3 +435,19 @@ TEST_F(VDMOSValidation, InstanceTemperatureMatchesNgspice47) {
     EXPECT_LT(std::abs(actual.branch_currents.at("i(vd2)")),
               0.6 * std::abs(actual.branch_currents.at("i(vd1)")));
 }
+
+// ngspice 47 inp_vdmos_model rewrites ".model X VDMOS(PCHAN ...)" to VDMOSP.
+TEST_F(VDMOSValidation, PchanFlagSelectsPChannelLikeNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/vdmos_pchan_flag.cir";
+    auto expected = ngspice_->run_dc(path);
+    // Generated internal nodes are private (GeneratedInternalNodesAreModeledButPrivate).
+    std::erase_if(expected.node_voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}

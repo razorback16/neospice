@@ -1,0 +1,19 @@
+VDMOS PCHAN flag selects the P-channel model (ngspice 47 inp_vdmos_model)
+.model P0 VDMOS(PCHAN Vto=-2 Kp=1 Rd=10m Rs=10m)
+.model P1 VDMOS(PCHAN Vto=-2 Kp=1 Rd=10m Rs=10m TCVTH=5m)
+.model P2 VDMOS(PCHAN Vto=-2 Kp=1 Rd=10m Rs=10m MU=-1.5)
+.model P3 VDMOS(PCHAN Vto=-2 Kp=1 Rd=10m Rs=10m Is=1e-12)
+Vd d 0 -5
+Vg g 0 -3
+Rl0 d x0 10
+M0 x0 g 0 P0 DTEMP=50
+Rl1 d x1 10
+M1 x1 g 0 P1 DTEMP=50
+Rl2 d x2 10
+M2 x2 g 0 P2 DTEMP=50
+Rl3 d x3 10
+M3 x3 g 0 P3 DTEMP=50
+Rl4 d x4 10
+M4 x4 g 0 P1
+.op
+.end
