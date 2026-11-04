@@ -260,3 +260,10 @@ Check shared state before exposing a model to parallel jobs. Preserve explicit
 errors for unsupported behavior and original tolerances for reference tests.
 Update capabilities and relevant compatibility notes when support changes.
 The [roadmap](ROADMAP.md) tracks additional models and Verilog-A work.
+
+## ngspice 47 re-migrations
+
+| Device | Status |
+|---|---|
+| MOS2 | Re-migrated from 47 (load, tables, constants, noise, trunc, convTest, ask). |
+| BJT | Re-migrated from 47 (temp/area scaling, load, setup, tables, AC excess phase, noise, trunc, ask, SOA, instance table). |

@@ -34,6 +34,13 @@ The absent-model and wrong-type controls also fail in ngspice 47.
 | 8 | Unsupported. ngspice 47 selects HICUM2. |
 | 12, 13 | Rejected without fallback. |
 
+Classical BJT Q-card keywords (AREA, AREAB, AREAC, M, TEMP, DTEMP, OFF, IC)
+go through the ngspice 47 instance table, and an unknown keyword is an error.
+Only a bare number right after the model name is AREA. Instance keywords on the
+`.model` line become instance defaults; `M` there is ignored. PSpice `T_ABS`,
+`T_REL_GLOBAL` and `T_MEASURED` apply only in PSpice-compatibility mode. Only
+the first of them is used, as `temp`, `dtemp` or `tnom`, as in ngspice 47.
+
 Other warning paths, conversion exceptions, fractional/out-of-range levels and
 general expression/alias support need audit. Not every malformed input fails.
 Previously skipped devices remain in corpus accounting. See the
