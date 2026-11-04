@@ -53,7 +53,7 @@ the ngspice maintainers.
 ## Sparse solver lineage
 
 The sparse solver stack (`src/core/neo_solver.cpp`, `amd.cpp`, `btf.cpp`,
-`matching.cpp`) traces to:
+`matching.cpp`) has these sources:
 
 - **Sparse 1.3** — the NeoSolver sparse-LU factorization is Sparse 1.3-compatible.
   Credit to Kenneth S. Kundert and Alberto Sangiovanni-Vincentelli, "Sparse 1.3"
@@ -61,7 +61,13 @@ The sparse solver stack (`src/core/neo_solver.cpp`, `amd.cpp`, `btf.cpp`,
 - **SuiteSparse AMD** — `amd.cpp` is a port of AMD by Timothy A. Davis,
   Patrick R. Amestoy and Iain S. Duff (BSD-3-Clause). It uses AMD's default
   controls and produces the same permutation as `amd_order`.
-- **SuiteSparse BTF** — the BTF / maximum-transversal logic likewise traces to
-  Timothy A. Davis's SuiteSparse BTF (BSD-3-Clause licensed).
+- **Block triangular form and maximum transversal** — `btf.cpp` and
+  `matching.cpp` are independent implementations of Tarjan's strongly
+  connected components algorithm and of breadth-first augmenting-path
+  matching, under the neospice MIT License. They contain no SuiteSparse BTF
+  code (BTF itself is LGPL-2.1-or-later). Background: Tarjan (SIAM J. Comput.,
+  1972), Duff and Reid (ACM TOMS 4(2), 1978) and Duff (ACM TOMS 7(3), 1981).
+  No production code path calls them; `tests/unit/test_btf.cpp` exercises
+  `btf.cpp`.
 
 See [NOTICE](NOTICE) for the full per-component copyright list.

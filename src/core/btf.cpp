@@ -1,7 +1,10 @@
 /**********
-Block triangular form / maximum-transversal logic traces to
-SuiteSparse BTF by Timothy A. Davis (BSD-3-Clause).
-See NOTICE and CREDITS.md.
+Block triangular form by strongly connected components: an independent
+iterative implementation of Tarjan's algorithm (R. E. Tarjan, "Depth-first
+search and linear graph algorithms", SIAM J. Comput. 1(2), 1972), the method
+that I. S. Duff and J. K. Reid applied to block triangularization
+(ACM TOMS 4(2), 1978, pp. 137-147 and 189-192). It is not derived from
+SuiteSparse BTF code. See NOTICE and CREDITS.md.
 **********/
 
 #include "core/btf.hpp"

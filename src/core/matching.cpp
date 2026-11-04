@@ -1,7 +1,9 @@
 /**********
-Maximum bipartite matching (maximum transversal) following
-SuiteSparse BTF (Timothy A. Davis, BSD-3-Clause).
-See NOTICE and CREDITS.md.
+Maximum bipartite matching (maximum transversal): an independent
+implementation of greedy initial matching followed by breadth-first
+augmenting-path search. Background: I. S. Duff, "On algorithms for obtaining
+a maximum transversal", ACM TOMS 7(3), 1981, pp. 315-330. It is not derived
+from SuiteSparse BTF code. See NOTICE and CREDITS.md.
 **********/
 
 #include "core/matching.hpp"

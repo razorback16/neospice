@@ -47,11 +47,11 @@ Historical references:
   SPICE2G6 (1983) and SPICE3F5 (UC Berkeley).
 
 
-2. Sparse Solver Stack — Sparse 1.3, SuiteSparse AMD / BTF
------------------------------------------------------------
+2. Sparse Solver Stack — Sparse 1.3, SuiteSparse AMD, BTF algorithms
+---------------------------------------------------------------------
 
 The sparse solver stack (src/core/neo_solver.cpp, amd.cpp, btf.cpp,
-matching.cpp) traces to the following sources.
+matching.cpp) has the following sources.
 
   The NeoSolver sparse-LU factorization is "Sparse 1.3-compatible." Credit to
   Kenneth S. Kundert and Alberto Sangiovanni-Vincentelli, "Sparse 1.3"
@@ -88,8 +88,24 @@ matching.cpp) traces to the following sources.
     DAMAGE.
 
 
-  The BTF / maximum-transversal logic in btf.cpp and matching.cpp likewise
-  traces to Timothy A. Davis's SuiteSparse BTF (BSD-3-Clause licensed).
+  btf.cpp and matching.cpp are independent implementations of standard
+  graph algorithms, written for neospice and covered by the neospice MIT
+  License. They contain no SuiteSparse BTF code. (SuiteSparse BTF is
+  licensed under the LGPL-2.1-or-later, not BSD-3-Clause.) btf.cpp computes
+  the block triangular form with an iterative Tarjan strongly-connected-
+  components search; matching.cpp computes a maximum transversal with a
+  greedy initial match and breadth-first augmenting paths. Background:
+
+    R. E. Tarjan, "Depth-first search and linear graph algorithms,"
+    SIAM J. Comput., vol. 1, no. 2, pp. 146-160, 1972.
+
+    I. S. Duff and J. K. Reid, "An implementation of Tarjan's algorithm for
+    the block triangularization of a matrix," ACM Trans. Math. Softw.,
+    vol. 4, no. 2, pp. 137-147, 1978; and "Algorithm 529: Permutations to
+    block triangular form," same issue, pp. 189-192.
+
+    I. S. Duff, "On algorithms for obtaining a maximum transversal,"
+    ACM Trans. Math. Softw., vol. 7, no. 3, pp. 315-330, 1981.
 
 
 3. University of California, Berkeley — SPICE3 / BSIM
