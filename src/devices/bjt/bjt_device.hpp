@@ -6,8 +6,11 @@
 #include <span>
 #include "devices/bjt/bjt_def.hpp"
 #include "devices/bjt/bjt_shim.hpp"
+#include <complex>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,6 +18,8 @@ namespace neospice {
 
 struct BJTModelCard : ModelCardRuntime {
     bjt::BJTModel ucb{};   // aggregate UCB model fields
+    /// Instance-parameter defaults given on the .model line, in order.
+    std::vector<std::pair<std::string, double>> instance_defaults;
 
     BJTModelCard() = default;
     ~BJTModelCard();
@@ -59,6 +64,9 @@ public:
                          const SimOptions& opts) const override;
     bool device_converged() const override;
     std::optional<double> query_param(const std::string& name) const override;
+    bool set_instance_param(std::string_view key, double value) override;
+    bool ac_stamp_freq(double omega, std::vector<double>& ax, int32_t nnz,
+                       std::vector<std::complex<double>>& ac_rhs) override;
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

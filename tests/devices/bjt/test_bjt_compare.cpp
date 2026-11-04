@@ -410,7 +410,12 @@ Q1 col base emitter QMOD
         // internal Vbe and Ic are positive regardless of PNP/NPN polarity.
         // (The polarity sign is applied during matrix stamping, not in
         // the stored operating-point variables.)
-        EXPECT_GT(*ic, 0.0) << "Internal (NPN-equiv) Ic should be positive";
+        // ngspice 47 bjtask.c reports @q[ic] = type * m * cc: the current
+        // into the collector terminal, negative for a conducting PNP. It is
+        // the current that flows out of the collector into Rc.
+        EXPECT_LT(*ic, 0.0) << "@q[ic] of a conducting PNP is negative (bjtask.c)";
+        // cc is stored at the last Newton iterate, so agree to RELTOL.
+        EXPECT_NEAR(*ic, -v_col / 1000.0, 1e-3 * std::abs(v_col / 1000.0));
         EXPECT_GT(*vbe_q, 0.0) << "Internal (NPN-equiv) Vbe should be positive";
         EXPECT_LT(*vbe_q, 1.0) << "Internal Vbe should be < 1V";
 

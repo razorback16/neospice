@@ -16,6 +16,7 @@ Modified: 2000 AlansFixes
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::bjt {
@@ -28,16 +29,14 @@ BJTload(BJTModel *inModel, Shim::Ckt *ckt)
       * sparse matrix previously provided
       */
 {
-auto &mat = *ckt->mat;
     BJTModel *model = inModel;
     BJTInstance *here;
+    auto &mat = *ckt->mat;
     double arg1;
     double arg2;
     double arg3;
     double arg;
     double argtf;
-    double c2;
-    double c4;
     double capbc;
     double capbe;
     double capbx=0;
@@ -58,8 +57,6 @@ auto &mat = *ckt->mat;
     double geqsub;
     double ceqsub;
     double cex;
-    double csat;
-    double csubsat;
     double ctot;
     double czbc;
     double czbcf2;
@@ -69,6 +66,7 @@ auto &mat = *ckt->mat;
     double czbxf2;
     double czsub;
     double delvbc;
+    double delvbcx;
     double delvbe;
     double denom;
     double dqbdvc;
@@ -87,8 +85,6 @@ auto &mat = *ckt->mat;
     double gbe;
     double gben;
     double gcsub;
-    double gcpr;
-    double gepr;
     double geq;
     double geqbx;
     double geqcb;
@@ -98,8 +94,6 @@ auto &mat = *ckt->mat;
     double go;
     double gpi;
     double gx;
-    double oik;
-    double oikr;
     double ovtf;
     double pc;
     double pe;
@@ -108,22 +102,17 @@ auto &mat = *ckt->mat;
     double q2;
     double qb;
     double rbpi;
-    double rbpr;
     double sarg;
     double sqarg;
-    double td;
     double temp;
     double tf;
     double tr;
     double vbc;
+    double vbcx;
     double vbe;
     double vbx=0.0;
     double vce;
     double vsub=0.0;
-    /* Quasi-saturation (Kull) working variables */
-    double vbcx=0.0, vrci=0.0;
-    double Irci=0.0, Irci_Vrci=0.0, Irci_Vbci=0.0, Irci_Vbcx=0.0;
-    double cbcx=0.0, gbcx=0.0;
     double vt;
     double vtc;
     double vte;
@@ -132,7 +121,6 @@ auto &mat = *ckt->mat;
 #ifndef PREDICTOR
     double xfact;
 #endif
-    double xjrb;
     double xjtf;
     double xmc;
     double xme;
@@ -144,96 +132,38 @@ auto &mat = *ckt->mat;
     int icheck=1;
     int ichk1;
     int error;
-    int SenCond=0;
     double m;
+    double vrci=0.0, delvrci;
+    double Irci=0.0, Irci_Vrci=0.0, Irci_Vbci=0.0, Irci_Vbcx=0.0;
+    double Qbci=0.0, Qbci_Vbci=0.0, Qbcx, Qbcx_Vbcx=0.0, gbcx, cbcx;
+    int ttype;
 
     /*  loop through all the models */
-    for( ; model != NULL; model = model->BJTnextModel ) {
+    for( ; model != NULL; model = BJTnextModel(model)) {
+
+        ttype = model->BJTtype*model->BJTsubs;
 
         /* loop through all the instances of the model */
-        for (here = model->BJTinstances; here != NULL ;
-                here=here->BJTnextInstance) {
+        for (here = BJTinstances(model); here != NULL ;
+                here=BJTnextInstance(here)) {
 
             vt = here->BJTtemp * CONSTKoverQ;
 
             m = here->BJTm;
 
-            if(ckt->CKTsenInfo){
-#ifdef SENSDEBUG
-                printf("BJTload \n");
-#endif /* SENSDEBUG */
-
-                if((ckt->CKTsenInfo->SENstatus == PERTURBATION)&&
-                    (here->BJTsenPertFlag == OFF)) continue;
-                SenCond = here->BJTsenPertFlag;
-            }
-
 
             gcsub=0;
-            ceqsub=0;
             geqbx=0;
-            ceqbx=0;
             geqcb=0;
+            gbcx=0;
+            cbcx=0;
             /*
              *   dc model paramters
              */
-            csat=here->BJTtSatCur*here->BJTarea;
-            csubsat=here->BJTtSubSatCur*here->BJTarea;
-            rbpr=here->BJTtminBaseResist/here->BJTarea;
-            rbpi=here->BJTtbaseResist/here->BJTarea-rbpr;
-            gcpr=here->BJTtcollectorConduct*here->BJTarea;
-            gepr=here->BJTtemitterConduct*here->BJTarea;
-            oik=here->BJTtinvRollOffF/here->BJTarea;
-            c2=here->BJTtBEleakCur*here->BJTarea;
+            rbpi=here->BJTtbaseResist-here->BJTtminBaseResist;
             vte=here->BJTtleakBEemissionCoeff*vt;
-            oikr=here->BJTtinvRollOffR/here->BJTarea;
-            if (model->BJTsubs == VERTICAL)
-                c4=here->BJTtBCleakCur * here->BJTareab;
-            else
-                c4=here->BJTtBCleakCur * here->BJTareac;
             vtc=here->BJTtleakBCemissionCoeff*vt;
-            td=model->BJTexcessPhaseFactor;
-            xjrb=here->BJTtbaseCurrentHalfResist*here->BJTarea;
 
-            if(SenCond){
-#ifdef SENSDEBUG
-                printf("BJTsenPertFlag = ON \n");
-#endif /* SENSDEBUG */
-
-                if((ckt->CKTsenInfo->SENmode == TRANSEN)&&
-                    (ckt->CKTmode & MODEINITTRAN)) {
-                    vbe = *(ckt->CKTstate1 + here->BJTvbe);
-                    vbc = *(ckt->CKTstate1 + here->BJTvbc);
-                    vbx=model->BJTtype*(
-                        *(ckt->CKTrhsOp+here->BJTbaseNode)-
-                        *(ckt->CKTrhsOp+here->BJTcolPrimeNode));
-                    vsub=model->BJTtype*model->BJTsubs*(
-                      *(ckt->CKTrhsOp+here->BJTsubstNode)-
-                      *(ckt->CKTrhsOp+here->BJTsubstConNode));
-                }
-                else{
-                    vbe = *(ckt->CKTstate0 + here->BJTvbe);
-                    vbc = *(ckt->CKTstate0 + here->BJTvbc);
-                    if((ckt->CKTsenInfo->SENmode == DCSEN)||
-                        (ckt->CKTsenInfo->SENmode == TRANSEN)){
-                        vbx=model->BJTtype*(
-                            *(ckt->CKTrhsOld+here->BJTbaseNode)-
-                            *(ckt->CKTrhsOld+here->BJTcolPrimeNode));
-                        vsub=model->BJTtype*model->BJTsubs*(
-                            *(ckt->CKTrhsOld+here->BJTsubstNode)-
-                            *(ckt->CKTrhsOld+here->BJTsubstConNode));
-                    }
-                    if(ckt->CKTsenInfo->SENmode == ACSEN){
-                        vbx=model->BJTtype*(
-                            *(ckt->CKTrhsOp+here->BJTbaseNode)-
-                            *(ckt->CKTrhsOp+here->BJTcolPrimeNode));
-                        vsub=model->BJTtype*model->BJTsubs*(
-                            *(ckt->CKTrhsOp+here->BJTsubstNode)-
-                            *(ckt->CKTrhsOp+here->BJTsubstConNode));
-                    }
-                }
-                goto next1;
-            }
 
             /*
              *   initialization
@@ -243,11 +173,11 @@ auto &mat = *ckt->mat;
                 vbe= *(ckt->CKTstate0 + here->BJTvbe);
                 vbc= *(ckt->CKTstate0 + here->BJTvbc);
                 vbcx= *(ckt->CKTstate0 + here->BJTvbcx);
-                vrci= *(ckt->CKTstate0 + here->BJTvrci);
+                vrci = *(ckt->CKTstate0 + here->BJTvrci);
                 vbx=model->BJTtype*(
                     *(ckt->CKTrhsOld+here->BJTbaseNode)-
                     *(ckt->CKTrhsOld+here->BJTcolPrimeNode));
-                vsub=model->BJTtype*model->BJTsubs*(
+                vsub=ttype*(
                     *(ckt->CKTrhsOld+here->BJTsubstNode)-
                     *(ckt->CKTrhsOld+here->BJTsubstConNode));
             } else if(ckt->CKTmode & MODEINITTRAN) {
@@ -258,7 +188,7 @@ auto &mat = *ckt->mat;
                 vbx=model->BJTtype*(
                     *(ckt->CKTrhsOld+here->BJTbaseNode)-
                     *(ckt->CKTrhsOld+here->BJTcolPrimeNode));
-                vsub=model->BJTtype*model->BJTsubs*(
+                vsub=ttype*(
                     *(ckt->CKTrhsOld+here->BJTsubstNode)-
                     *(ckt->CKTrhsOld+here->BJTsubstConNode));
                 if( (ckt->CKTmode & MODETRAN) && (ckt->CKTmode & MODEUIC) ) {
@@ -269,26 +199,23 @@ auto &mat = *ckt->mat;
                     (ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)){
                 vbe=model->BJTtype*here->BJTicVBE;
                 vce=model->BJTtype*here->BJTicVCE;
-                vbc=vbe-vce;
-                vbcx=vbc;
-                vrci=0.0;
+                vbc=vbcx=vbe-vce;
                 vbx=vbc;
                 vsub=0;
+                vrci=0.0;
             } else if((ckt->CKTmode & MODEINITJCT) && (here->BJToff==0)) {
                 vbe=here->BJTtVcrit;
-                vbc=0;
-                vbcx=0;
-                vrci=0.0;
+                vbc=vbcx=0;
                 /* ERROR:  need to initialize VSUB, VBX here */
                 vsub=vbx=0;
+                vrci=0.0;
             } else if((ckt->CKTmode & MODEINITJCT) ||
                     ( (ckt->CKTmode & MODEINITFIX) && (here->BJToff!=0))) {
                 vbe=0;
-                vbc=0;
-                vbcx=0;
-                vrci=0.0;
+                vbc=vbcx=0;
                 /* ERROR:  need to initialize VSUB, VBX here */
                 vsub=vbx=0;
+                vrci=0.0;
             } else {
 #ifndef PREDICTOR
                 if(ckt->CKTmode & MODEINITPRED) {
@@ -307,8 +234,8 @@ auto &mat = *ckt->mat;
                             xfact* *(ckt->CKTstate2 + here->BJTvbcx);
                     *(ckt->CKTstate0 + here->BJTvrci) =
                             *(ckt->CKTstate1 + here->BJTvrci);
-                    vrci = (1+xfact)**(ckt->CKTstate1 + here->BJTvrci)-
-                            xfact* *(ckt->CKTstate2 + here->BJTvrci);
+                    vrci = (1+xfact) * *(ckt->CKTstate1 + here->BJTvrci)-
+                            xfact * *(ckt->CKTstate2 + here->BJTvrci);
                     *(ckt->CKTstate0 + here->BJTcc) =
                             *(ckt->CKTstate1 + here->BJTcc);
                     *(ckt->CKTstate0 + here->BJTcb) =
@@ -323,10 +250,16 @@ auto &mat = *ckt->mat;
                             *(ckt->CKTstate1 + here->BJTgo);
                     *(ckt->CKTstate0 + here->BJTgx) =
                             *(ckt->CKTstate1 + here->BJTgx);
-                    *(ckt->CKTstate0 + here->BJTvsub) = 
+                    *(ckt->CKTstate0 + here->BJTvsub) =
                             *(ckt->CKTstate1 + here->BJTvsub);
-                    vsub = (1+xfact)**(ckt->CKTstate1 + here->BJTvsub)-
-                            xfact* *(ckt->CKTstate2 + here->BJTvsub);
+                    *(ckt->CKTstate0 + here->BJTirci) =
+                            *(ckt->CKTstate1 + here->BJTirci);
+                    *(ckt->CKTstate0 + here->BJTirci_Vrci) =
+                            *(ckt->CKTstate1 + here->BJTirci_Vrci);
+                    *(ckt->CKTstate0 + here->BJTirci_Vbci) =
+                            *(ckt->CKTstate1 + here->BJTirci_Vbci);
+                    *(ckt->CKTstate0 + here->BJTirci_Vbcx) =
+                            *(ckt->CKTstate1 + here->BJTirci_Vbcx);
                 } else {
 #endif /* PREDICTOR */
                     /*
@@ -344,18 +277,17 @@ auto &mat = *ckt->mat;
                     vrci=model->BJTtype*(
                         *(ckt->CKTrhsOld+here->BJTcollCXNode)-
                         *(ckt->CKTrhsOld+here->BJTcolPrimeNode));
-                    vsub=model->BJTtype*model->BJTsubs*(
-                        *(ckt->CKTrhsOld+here->BJTsubstNode)-
-                        *(ckt->CKTrhsOld+here->BJTsubstConNode));
 #ifndef PREDICTOR
                 }
 #endif /* PREDICTOR */
                 delvbe=vbe- *(ckt->CKTstate0 + here->BJTvbe);
                 delvbc=vbc- *(ckt->CKTstate0 + here->BJTvbc);
+                delvbcx=vbcx- *(ckt->CKTstate0 + here->BJTvbcx);
+                delvrci = vrci - *(ckt->CKTstate0 + here->BJTvrci);
                 vbx=model->BJTtype*(
                     *(ckt->CKTrhsOld+here->BJTbaseNode)-
                     *(ckt->CKTrhsOld+here->BJTcolPrimeNode));
-                vsub=model->BJTtype*model->BJTsubs*(
+                vsub=ttype*(
                     *(ckt->CKTrhsOld+here->BJTsubstNode)-
                     *(ckt->CKTrhsOld+here->BJTsubstConNode));
                 cchat= *(ckt->CKTstate0 + here->BJTcc)+(*(ckt->CKTstate0 +
@@ -380,6 +312,12 @@ auto &mat = *ckt->mat;
                             ckt->CKTvoltTol)) )
                     if( (fabs(delvbc) < ckt->CKTreltol*MAX(fabs(vbc),
                             fabs(*(ckt->CKTstate0 + here->BJTvbc)))+
+                            ckt->CKTvoltTol) )
+                    if( (fabs(delvbcx) < ckt->CKTreltol*MAX(fabs(vbcx),
+                            fabs(*(ckt->CKTstate0 + here->BJTvbcx)))+
+                            ckt->CKTvoltTol) )
+                    if( (fabs(delvrci) < ckt->CKTreltol*MAX(fabs(vrci),
+                            fabs(*(ckt->CKTstate0 + here->BJTvrci)))+
                             ckt->CKTvoltTol) )
                     if( (fabs(cchat-*(ckt->CKTstate0 + here->BJTcc)) <
                             ckt->CKTreltol* MAX(fabs(cchat),
@@ -427,10 +365,15 @@ auto &mat = *ckt->mat;
                 vbc = DEVpnjlim(vbc,*(ckt->CKTstate0 + here->BJTvbc),vt,
                         here->BJTtVcrit,&ichk1);
                 if (ichk1 == 1) icheck=1;
-                vsub = DEVpnjlim(vsub,*(ckt->CKTstate0 + here->BJTvsub),vt,
-                        here->BJTtSubVcrit,&ichk1);
+                if (model->BJTsubSatCurGiven) {
+                    vsub = DEVpnjlim(vsub,*(ckt->CKTstate0 + here->BJTvsub),vt,
+                            here->BJTtSubVcrit,&ichk1);
+                } else {
+                    vsub = DEVpnjlim(vsub,*(ckt->CKTstate0 + here->BJTvsub),vt,
+                            50,&ichk1);
+                }
                 if (ichk1 == 1) icheck=1;
-                vrci = vbc - vbcx; /* keep vrci consistent if vbc was limited */
+                vrci = vbc - vbcx; /* in case vbc was limited */
             }
             /*
              *   determine dc current and derivitives
@@ -439,27 +382,27 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
 
             if(vbe >= -3*vtn){
                 evbe=exp(vbe/vtn);
-                cbe=csat*(evbe-1);
-                gbe=csat*evbe/vtn;
+                cbe=here->BJTBEtSatCur*(evbe-1);
+                gbe=here->BJTBEtSatCur*evbe/vtn;
             } else {
                 arg=3*vtn/(vbe*CONSTe);
                 arg = arg * arg * arg;
-                cbe = -csat*(1+arg);
-                gbe = csat*3*arg/vbe;
+                cbe = -here->BJTBEtSatCur*(1+arg);
+                gbe = here->BJTBEtSatCur*3*arg/vbe;
             }
-            if (c2 == 0) {
+            if (here->BJTtBEleakCur == 0) {
                 cben=0;
                 gben=0;
             } else {
                 if(vbe >= -3*vte){
                     evben=exp(vbe/vte);
-                    cben=c2*(evben-1);
-                    gben=c2*evben/vte;
+                    cben=here->BJTtBEleakCur*(evben-1);
+                    gben=here->BJTtBEleakCur*evben/vte;
                 } else {
                     arg=3*vte/(vbe*CONSTe);
                     arg = arg * arg * arg;
-                    cben = -c2*(1+arg);
-                    gben = c2*3*arg/vbe;
+                    cben = -here->BJTtBEleakCur*(1+arg);
+                    gben = here->BJTtBEleakCur*3*arg/vbe;
                 }
             }
             gben+=ckt->CKTgmin;
@@ -469,58 +412,57 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
 
             if(vbc >= -3*vtn) {
                 evbc=exp(vbc/vtn);
-                cbc=csat*(evbc-1);
-                gbc=csat*evbc/vtn;
+                cbc=here->BJTBCtSatCur*(evbc-1);
+                gbc=here->BJTBCtSatCur*evbc/vtn;
             } else {
                 arg=3*vtn/(vbc*CONSTe);
                 arg = arg * arg * arg;
-                cbc = -csat*(1+arg);
-                gbc = csat*3*arg/vbc;
+                cbc = -here->BJTBCtSatCur*(1+arg);
+                gbc = here->BJTBCtSatCur*3*arg/vbc;
             }
-            if (c4 == 0) {
+            if (here->BJTtBCleakCur == 0) {
                 cbcn=0;
                 gbcn=0;
             } else {
                 if(vbc >= -3*vtc) {
                     evbcn=exp(vbc/vtc);
-                    cbcn=c4*(evbcn-1);
-                    gbcn=c4*evbcn/vtc;
+                    cbcn=here->BJTtBCleakCur*(evbcn-1);
+                    gbcn=here->BJTtBCleakCur*evbcn/vtc;
                 } else {
                     arg=3*vtc/(vbc*CONSTe);
                     arg = arg * arg * arg;
-                    cbcn = -c4*(1+arg);
-                    gbcn = c4*3*arg/vbc;
+                    cbcn = -here->BJTtBCleakCur*(1+arg);
+                    gbcn = here->BJTtBCleakCur*3*arg/vbc;
                 }
             }
             gbcn+=ckt->CKTgmin;
             cbcn+=ckt->CKTgmin*vbc;
 
-            vts=vt*here->BJTtemissionCoeffS;
-
-            if(vsub <= -3*vts) {
-                arg=3*vts/(vsub*CONSTe);
-                arg = arg * arg * arg;
-                gdsub = csubsat*3*arg/vsub+ckt->CKTgmin;
-                cdsub = -csubsat*(1+arg)+ckt->CKTgmin*vsub;
+            if (model->BJTsubSatCurGiven) {
+                vts=vt*here->BJTtemissionCoeffS;
+                if(vsub <= -3*vts) {
+                    arg=3*vts/(vsub*CONSTe);
+                    arg = arg * arg * arg;
+                    gdsub = here->BJTtSubSatCur*3*arg/vsub+ckt->CKTgmin;
+                    cdsub = -here->BJTtSubSatCur*(1+arg)+ckt->CKTgmin*vsub;
+                } else {
+                    evsub = exp(MIN(MAX_EXP_ARG,vsub/vts));
+                    gdsub = here->BJTtSubSatCur*evsub/vts + ckt->CKTgmin;
+                    cdsub = here->BJTtSubSatCur*(evsub-1) + ckt->CKTgmin*vsub;
+                }
             } else {
-                evsub = exp(MIN(MAX_EXP_ARG,vsub/vts));
-                gdsub = csubsat*evsub/vts + ckt->CKTgmin;
-                cdsub = csubsat*(evsub-1) + ckt->CKTgmin*vsub;
+                gdsub = ckt->CKTgmin;
+                cdsub = ckt->CKTgmin*vsub;
             }
             /*
-             *   Kull's quasi-saturation model — epi (intrinsic collector)
-             *   current Irci and its derivatives. Mirrors ngspice
-             *   bjtload.c:507-560. The Qbci/Qbcx epi charge terms are a
-             *   transient-only refinement and are omitted; the DC operating
-             *   point is unaffected. The rKp1_Vbci expression is copied
-             *   verbatim from ngspice to reproduce its results exactly.
+             *   Kull's Quasi-Saturation model
              */
             if (model->BJTintCollResistGiven) {
                 if (vrci > 0.) {
                     double Kbci,Kbci_Vbci,Kbcx,Kbcx_Vbcx;
                     double rKp1,rKp1_Vbci,rKp1_Vbcx,xvar1,xvar1_Vbci,xvar1_Vbcx;
-                    double Vcorr,Vcorr_Vbci,Vcorr_Vbcx;
-                    double Iohm,Iohm_Vrci,Iohm_Vbci,Iohm_Vbcx,quot,quot_Vrci;
+                    double Vcorr,Vcorr_Vbci,Vcorr_Vbcx,Iohm,Iohm_Vrci,Iohm_Vbci,Iohm_Vbcx;
+                    double quot,quot_Vrci;
                     Kbci = sqrt(1+here->BJTtepiDoping*exp(vbc/vt));
                     Kbci_Vbci = here->BJTtepiDoping*exp(vbc/vt)/(2*vt*Kbci);
                     Kbcx = sqrt(1+here->BJTtepiDoping*exp(vbcx/vt));
@@ -549,23 +491,37 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                     Irci_Vrci = Iohm_Vrci/quot-Iohm*quot_Vrci/(quot*quot) + ckt->CKTgmin;
                     Irci_Vbci = Iohm_Vbci/quot;
                     Irci_Vbcx = Iohm_Vbcx/quot;
+
+                    Qbci = model->BJTepiCharge*Kbci;
+                    Qbci_Vbci = model->BJTepiCharge*Kbci_Vbci;
+                    Qbcx = model->BJTepiCharge*Kbcx;
+                    Qbcx_Vbcx = model->BJTepiCharge*Kbcx_Vbcx;
+                    *(ckt->CKTstate0 + here->BJTqbcx) = Qbcx;
+                    here->BJTcapbcx = Qbcx_Vbcx;
                 } else {
                     Irci = vrci/here->BJTtintCollResist + ckt->CKTgmin*vrci;
                     Irci_Vrci = 1/here->BJTtintCollResist + ckt->CKTgmin;
                     Irci_Vbci = 0.0;
                     Irci_Vbcx = 0.0;
+
+                    Qbci = 0.0;
+                    Qbci_Vbci = 0.0;
+                    Qbcx = 0.0;
+                    Qbcx_Vbcx = 0.0;
+                    *(ckt->CKTstate0 + here->BJTqbcx) = Qbcx;
+                    here->BJTcapbcx = Qbcx_Vbcx;
                 }
             }
             /*
              *   determine base charge terms
              */
             q1=1/(1-here->BJTtinvEarlyVoltF*vbc-here->BJTtinvEarlyVoltR*vbe);
-            if(oik == 0 && oikr == 0) {
+            if(here->BJTtinvRollOffF == 0 && here->BJTtinvRollOffR == 0) {
                 qb=q1;
                 dqbdve=q1*qb*here->BJTtinvEarlyVoltR;
                 dqbdvc=q1*qb*here->BJTtinvEarlyVoltF;
             } else {
-                q2=oik*cbe+oikr*cbc;
+                q2=here->BJTtinvRollOffF*cbe+here->BJTtinvRollOffR*cbc;
                 arg=MAX(0,1+4*q2);
                 sqarg=1;
                 if(!model->BJTnkfGiven) {
@@ -575,11 +531,11 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                 }
                 qb=q1*(1+sqarg)/2;
                 if(!model->BJTnkfGiven) {
-                    dqbdve=q1*(qb*here->BJTtinvEarlyVoltR+oik*gbe/sqarg);
-                    dqbdvc=q1*(qb*here->BJTtinvEarlyVoltF+oikr*gbc/sqarg);
+                    dqbdve=q1*(qb*here->BJTtinvEarlyVoltR+here->BJTtinvRollOffF*gbe/sqarg);
+                    dqbdvc=q1*(qb*here->BJTtinvEarlyVoltF+here->BJTtinvRollOffR*gbc/sqarg);
                 } else {
-                    dqbdve=q1*(qb*here->BJTtinvEarlyVoltR+oik*gbe*2*sqarg*model->BJTnkf/arg);
-                    dqbdvc=q1*(qb*here->BJTtinvEarlyVoltF+oikr*gbc*2*sqarg*model->BJTnkf/arg);
+                    dqbdve=q1*(qb*here->BJTtinvEarlyVoltR+here->BJTtinvRollOffF*gbe*2*sqarg*model->BJTnkf/arg);
+                    dqbdvc=q1*(qb*here->BJTtinvEarlyVoltF+here->BJTtinvRollOffR*gbc*2*sqarg*model->BJTnkf/arg);
                 }
             }
             /*
@@ -589,8 +545,8 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
             cc=0;
             cex=cbe;
             gex=gbe;
-            if(ckt->CKTmode & (MODETRAN | MODEAC) && td != 0) {
-                arg1=ckt->CKTdelta/td;
+            if(ckt->CKTmode & (MODETRAN | MODEAC) && model->BJTexcessPhaseFactor != 0) {
+                arg1=ckt->CKTdelta/model->BJTexcessPhaseFactor;
                 arg2=3*arg1;
                 arg1=arg2*arg1;
                 denom=1+arg1+arg2;
@@ -613,19 +569,19 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
              */
             cc=cc+(cex-cbc)/qb-cbc/here->BJTtBetaR-cbcn;
             cb=cbe/here->BJTtBetaF+cben+cbc/here->BJTtBetaR+cbcn;
-            gx=rbpr+rbpi/qb;
-            if(xjrb != 0) {
-                arg1=MAX(cb/xjrb,1e-9);
+            gx=here->BJTtminBaseResist+rbpi/qb;
+            if(here->BJTtbaseCurrentHalfResist != 0) {
+                arg1=MAX(cb/here->BJTtbaseCurrentHalfResist,1e-9);
                 arg2=(-1+sqrt(1+14.59025*arg1))/2.4317/sqrt(arg1);
                 arg1=tan(arg2);
-                gx=rbpr+3*rbpi*(arg1-arg2)/arg2/arg1/arg1;
+                gx=here->BJTtminBaseResist+3*rbpi*(arg1-arg2)/arg2/arg1/arg1;
             }
             if(gx != 0) gx=1/gx;
             gpi=gbe/here->BJTtBetaF+gben;
             gmu=gbc/here->BJTtBetaR+gbcn;
             go=(gbc+(cex-cbc)*dqbdvc/qb)/qb;
             gm=(gex-(cex-cbc)*dqbdve/qb)/qb-go;
-            if( (ckt->CKTmode & (MODETRAN | MODEAC)) ||
+            if( (ckt->CKTmode & (MODEDCTRANCURVE | MODETRAN | MODEAC)) ||
                     ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)) ||
                     (ckt->CKTmode & MODEINITSMSIG)) {
                 /*
@@ -633,28 +589,22 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                  */
                 tf=here->BJTttransitTimeF;
                 tr=here->BJTttransitTimeR;
-                czbe=here->BJTtBEcap*here->BJTarea;
+                czbe=here->BJTtBEcap;
                 pe=here->BJTtBEpot;
                 xme=here->BJTtjunctionExpBE;
                 cdis=model->BJTbaseFractionBCcap;
-                if (model->BJTsubs == VERTICAL)
-                    ctot=here->BJTtBCcap*here->BJTareab;
-                else    
-                    ctot=here->BJTtBCcap*here->BJTareac;
+                ctot=here->BJTtBCcap;
                 czbc=ctot*cdis;
                 czbx=ctot-czbc;
                 pc=here->BJTtBCpot;
                 xmc=here->BJTtjunctionExpBC;
                 fcpe=here->BJTtDepCap;
-                if (model->BJTsubs == VERTICAL)
-                    czsub=here->BJTtSubcap*here->BJTareac;
-                else
-                    czsub=here->BJTtSubcap*here->BJTareab;
+                czsub=here->BJTtSubcap;
                 ps=here->BJTtSubpot;
                 xms=here->BJTtjunctionExpSub;
                 xtf=model->BJTtransitTimeBiasCoeffF;
                 ovtf=model->BJTtransitTimeVBCFactor;
-                xjtf=here->BJTttransitTimeHighCurrentF*here->BJTarea;
+                xjtf=here->BJTttransitTimeHighCurrentF;
                 if(tf != 0 && vbe >0) {
                     argtf=0;
                     arg2=0;
@@ -684,8 +634,8 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                     capbe=tf*gbe+czbe*sarg;
                 } else {
                     f1=here->BJTtf1;
-                    f2=model->BJTf2;
-                    f3=model->BJTf3;
+                    f2=here->BJTtf2;
+                    f3=here->BJTtf3;
                     czbef2=czbe/f2;
                     *(ckt->CKTstate0 + here->BJTqbe) = tf*cbe+czbe*f1+czbef2*
                             (f3*(vbe-fcpe) +(xme/(pe+pe))*(vbe*vbe-fcpe*fcpe));
@@ -693,8 +643,8 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                 }
                 fcpc=here->BJTtf4;
                 f1=here->BJTtf5;
-                f2=model->BJTf6;
-                f3=model->BJTf7;
+                f2=here->BJTtf6;
+                f3=here->BJTtf7;
                 if (vbc < fcpc) {
                     arg=1-vbc/pc;
                     sarg=exp(-xmc*log(arg));
@@ -732,6 +682,11 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                 }
                 here->BJTcapbe = capbe;
                 here->BJTcapbc = capbc;
+                if (model->BJTintCollResistGiven) {
+                    *(ckt->CKTstate0 + here->BJTqbc) += Qbci;
+                    here->BJTcapbc += Qbci_Vbci;
+                    capbc += Qbci_Vbci;
+                }
                 here->BJTcapsub = capsub;
                 here->BJTcapbx = capbx;
 
@@ -746,17 +701,7 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                         *(ckt->CKTstate0 + here->BJTcqsub) = capsub;
                         *(ckt->CKTstate0 + here->BJTcqbx) = capbx;
                         *(ckt->CKTstate0 + here->BJTcexbc) = geqcb;
-                        if(SenCond){
-                            *(ckt->CKTstate0 + here->BJTcc) = cc;
-                            *(ckt->CKTstate0 + here->BJTcb) = cb;
-                            *(ckt->CKTstate0 + here->BJTgpi) = gpi;
-                            *(ckt->CKTstate0 + here->BJTgmu) = gmu;
-                            *(ckt->CKTstate0 + here->BJTgm) = gm;
-                            *(ckt->CKTstate0 + here->BJTgo) = go;
-                            *(ckt->CKTstate0 + here->BJTgx) = gx;
-                            *(ckt->CKTstate0 + here->BJTgcsub) = gcsub;
-                            *(ckt->CKTstate0 + here->BJTgeqbx) = geqbx;
-                        }
+                        *(ckt->CKTstate0 + here->BJTcqbcx) = Qbcx_Vbcx;
 #ifdef SENSDEBUG
                         printf("storing small signal parameters for op\n");
                         printf("capbe = %.7e ,capbc = %.7e\n",capbe,capbc);
@@ -772,12 +717,6 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                     /*
                      *   transient analysis
                      */
-                    if(SenCond && ckt->CKTsenInfo->SENmode == TRANSEN){
-                        *(ckt->CKTstate0 + here->BJTcc) = cc;
-                        *(ckt->CKTstate0 + here->BJTcb) = cb;
-                        *(ckt->CKTstate0 + here->BJTgx) = gx;
-                        continue;
-                    }
 
                     if(ckt->CKTmode & MODEINITTRAN) {
                         *(ckt->CKTstate1 + here->BJTqbe) =
@@ -788,27 +727,39 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                                 *(ckt->CKTstate0 + here->BJTqbx) ;
                         *(ckt->CKTstate1 + here->BJTqsub) =
                                 *(ckt->CKTstate0 + here->BJTqsub) ;
+                        *(ckt->CKTstate1 + here->BJTqbcx) =
+                                *(ckt->CKTstate0 + here->BJTqbcx) ;
                     }
-                    error = NIintegrate(ckt,&geq,&ceq,capbe,here->BJTqbe);
-                    if(error) return(error);
-                    geqcb=geqcb*ckt->CKTag[0];
-                    gpi=gpi+geq;
-                    cb=cb+*(ckt->CKTstate0 + here->BJTcqbe);
-                    error = NIintegrate(ckt,&geq,&ceq,capbc,here->BJTqbc);
-                    if(error) return(error);
-                    gmu=gmu+geq;
-                    cb=cb+*(ckt->CKTstate0 + here->BJTcqbc);
-                    cc=cc-*(ckt->CKTstate0 + here->BJTcqbc);
+                    /* no integration, if dc sweep, but keep evaluating capacitances */
+                    if (!(ckt->CKTmode & MODEDCTRANCURVE)) {
+                        error = NIintegrate(ckt, &geq, &ceq, capbe, here->BJTqbe);
+                        if (error) return(error);
+                        geqcb = geqcb * ckt->CKTag[0];
+                        gpi = gpi + geq;
+                        cb = cb + *(ckt->CKTstate0 + here->BJTcqbe);
+                        error = NIintegrate(ckt, &geq, &ceq, capbc, here->BJTqbc);
+                        if (error) return(error);
+                        gmu = gmu + geq;
+                        cb = cb + *(ckt->CKTstate0 + here->BJTcqbc);
+                        cc = cc - *(ckt->CKTstate0 + here->BJTcqbc);
+                        if (model->BJTintCollResistGiven) {
+                            error = NIintegrate(ckt, &geq, &ceq, Qbcx_Vbcx, here->BJTqbcx);
+                            if (error) return(error);
+                            gbcx = geq;
+                            cbcx = *(ckt->CKTstate0 + here->BJTcqbcx);
+                        }
+                    }
                     if(ckt->CKTmode & MODEINITTRAN) {
                         *(ckt->CKTstate1 + here->BJTcqbe) =
                                 *(ckt->CKTstate0 + here->BJTcqbe);
                         *(ckt->CKTstate1 + here->BJTcqbc) =
                                 *(ckt->CKTstate0 + here->BJTcqbc);
+                        *(ckt->CKTstate1 + here->BJTcqbcx) =
+                                *(ckt->CKTstate0 + here->BJTcqbcx);
                     }
                 }
             }
 
-            if(SenCond) goto next2;
 
             /*
              *   check convergence
@@ -835,7 +786,6 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                             *(ckt->CKTstate0 + here->BJTcqsub);
                 }
             }
-next2:
             *(ckt->CKTstate0 + here->BJTvbe) = vbe;
             *(ckt->CKTstate0 + here->BJTvbc) = vbc;
             *(ckt->CKTstate0 + here->BJTvbcx) = vbcx;
@@ -857,31 +807,21 @@ next2:
             *(ckt->CKTstate0 + here->BJTirci_Vrci) = Irci_Vrci;
             *(ckt->CKTstate0 + here->BJTirci_Vbci) = Irci_Vbci;
             *(ckt->CKTstate0 + here->BJTirci_Vbcx) = Irci_Vbcx;
-            *(ckt->CKTstate0 + here->BJTgbcx)       = gbcx;
-            *(ckt->CKTstate0 + here->BJTcqbcx)      = cbcx;
 
             /* Do not load the Jacobian and the rhs if
                perturbation is being carried out */
 
-            if(SenCond)continue;
 #ifndef NOBYPASS
 load:
 #endif
             /* [3B gain-homotopy] Scale the intrinsic Gummel-Poon nonlinear
              * conductances (gpi, gmu, gm, go, geqcb), the terminal currents
              * (cc, cb) and the quasi-saturation epi current (Irci and its
-             * derivatives) by the same device_gain_fact lambda. Because the
-             * RHS excitation (ceqbe/ceqbc/the Irci rhs_current below) is built
-             * from these same scaled locals, the stamp stays consistent:
-             * matrix = lambda*dI/dV, rhs = lambda*I, so Newton stays quadratic
-             * and H = lambda*F_device + F_passive is realized exactly at
-             * lambda==1.0 (a bit-identical no-op). Parasitic series resistances
-             * (gx base R, gepr emitter R, gcpr collector R), depletion/substrate
-             * terms (geqbx, geqsub, ceqbx, ceqsub) and charge-storage caps
-             * (gbcx/cbcx, zero at DC) are linear/passive and stay unscaled.
-             * gm/go/gpi/gmu/geqcb/cc/cb are function locals already saved to
-             * CKTstate0 above, so scaling them here leaves device state pristine
-             * for convergence testing and AC analysis. */
+             * derivatives) by the same device_gain_fact lambda. The RHS
+             * excitation below is built from these scaled locals, so the
+             * stamp stays consistent and lambda==1.0 is a bit-identical no-op.
+             * Parasitic resistances, depletion/substrate terms and charge
+             * storage stay unscaled. State was saved above, unscaled. */
             {
                 const double bjt_lambda = ckt->CKTdeviceGainFact;
                 if (bjt_lambda != 1.0) {
@@ -902,7 +842,7 @@ load:
              *  load current excitation vector
              */
             geqsub = gcsub + gdsub;
-            ceqsub=model->BJTtype * model->BJTsubs *
+            ceqsub=ttype *
                     (*(ckt->CKTstate0 + here->BJTcqsub) + cdsub - vsub*geqsub);
             ceqbx=model->BJTtype * (*(ckt->CKTstate0 + here->BJTcqbx) -
                     vbx * geqbx);
@@ -922,28 +862,24 @@ load:
             /*
              *  load y matrix
              */
-            mat.add(here->BJTcolColPtr, m * (gcpr));
+            mat.add(here->BJTcolColPtr, m * (here->BJTtcollectorConduct));
             mat.add(here->BJTbaseBasePtr, m * (gx+geqbx));
-            mat.add(here->BJTemitEmitPtr, m * (gepr));
-            /* gcpr (extrinsic RC) now lives on the collCX node; the intrinsic
-             * colPrime diagonal carries only the transistor terms. When RCO is
-             * not given collCX aliases colPrime, so the two add back to the
-             * historical gmu+go+gcpr+geqbx on the same matrix entry. */
+            mat.add(here->BJTemitEmitPtr, m * (here->BJTtemitterConduct));
             mat.add(here->BJTcolPrimeColPrimePtr, m * (gmu+go+geqbx));
-            mat.add(here->BJTcollCXcollCXPtr, m * (gcpr));
+            mat.add(here->BJTcollCXcollCXPtr, m * (here->BJTtcollectorConduct));
             mat.add(here->BJTsubstConSubstConPtr, m * (geqsub));
             mat.add(here->BJTbasePrimeBasePrimePtr, m * (gx +gpi+gmu+geqcb));
-            mat.add(here->BJTemitPrimeEmitPrimePtr, m * (gpi+gepr+gm+go));
-            mat.add(here->BJTcollCollCXPtr, m * (-gcpr));
+            mat.add(here->BJTemitPrimeEmitPrimePtr, m * (gpi+here->BJTtemitterConduct+gm+go));
+            mat.add(here->BJTcollCollCXPtr, m * (-here->BJTtcollectorConduct));
             mat.add(here->BJTbaseBasePrimePtr, m * (-gx));
-            mat.add(here->BJTemitEmitPrimePtr, m * (-gepr));
-            mat.add(here->BJTcollCXCollPtr, m * (-gcpr));
+            mat.add(here->BJTemitEmitPrimePtr, m * (-here->BJTtemitterConduct));
+            mat.add(here->BJTcollCXCollPtr, m * (-here->BJTtcollectorConduct));
             mat.add(here->BJTcolPrimeBasePrimePtr, m * (-gmu+gm));
             mat.add(here->BJTcolPrimeEmitPrimePtr, m * (-gm-go));
             mat.add(here->BJTbasePrimeBasePtr, m * (-gx));
             mat.add(here->BJTbasePrimeColPrimePtr, m * (-gmu-geqcb));
             mat.add(here->BJTbasePrimeEmitPrimePtr, m * (-gpi));
-            mat.add(here->BJTemitPrimeEmitPtr, m * (-gepr));
+            mat.add(here->BJTemitPrimeEmitPtr, m * (-here->BJTtemitterConduct));
             mat.add(here->BJTemitPrimeColPrimePtr, m * (-go+geqcb));
             mat.add(here->BJTemitPrimeBasePrimePtr, m * (-gpi-gm-geqcb));
             mat.add(here->BJTsubstSubstPtr, m * (geqsub));
@@ -951,37 +887,34 @@ load:
             mat.add(here->BJTsubstSubstConPtr, m * (-geqsub));
             mat.add(here->BJTbaseColPrimePtr, m * (-geqbx));
             mat.add(here->BJTcolPrimeBasePtr, m * (-geqbx));
-
-            /*
-             *   Stamp the quasi-saturation epi current Irci between collCX and
-             *   colPrime (mirrors ngspice bjtload.c:933-959). cbcx/gbcx are the
-             *   epi-junction charge terms, zero at DC.
-             */
+/*
+c           Stamp element: Irci
+*/
             if (model->BJTintCollResistGiven) {
-                double rhs_current = model->BJTtype * m *
-                    (Irci - Irci_Vrci*vrci - Irci_Vbci*vbc - Irci_Vbcx*vbcx);
-                *(ckt->CKTrhs + here->BJTcollCXNode)  += -rhs_current;
-                mat.add(here->BJTcollCXcollCXPtr,    m *  Irci_Vrci);
-                mat.add(here->BJTcollCXColPrimePtr,  m * -Irci_Vrci);
+                double rhs_current = model->BJTtype * m * (Irci - Irci_Vrci*vrci - Irci_Vbci*vbc - Irci_Vbcx*vbcx);
+                *(ckt->CKTrhs + here->BJTcollCXNode) += -rhs_current;
+                mat.add(here->BJTcollCXcollCXPtr, m *  Irci_Vrci);
+                mat.add(here->BJTcollCXColPrimePtr, m * -Irci_Vrci);
                 mat.add(here->BJTcollCXBasePrimePtr, m *  Irci_Vbci);
-                mat.add(here->BJTcollCXColPrimePtr,  m * -Irci_Vbci);
+                mat.add(here->BJTcollCXColPrimePtr, m * -Irci_Vbci);
                 mat.add(here->BJTcollCXBasePrimePtr, m *  Irci_Vbcx);
-                mat.add(here->BJTcollCXcollCXPtr,    m * -Irci_Vbcx);
-                *(ckt->CKTrhs + here->BJTcolPrimeNode) += rhs_current;
-                mat.add(here->BJTcolPrimeCollCXPtr,    m * -Irci_Vrci);
-                mat.add(here->BJTcolPrimeColPrimePtr,  m *  Irci_Vrci);
+                mat.add(here->BJTcollCXcollCXPtr, m * -Irci_Vbcx);
+                *(ckt->CKTrhs + here->BJTcolPrimeNode) +=  rhs_current;
+                mat.add(here->BJTcolPrimeCollCXPtr, m * -Irci_Vrci);
+                mat.add(here->BJTcolPrimeColPrimePtr, m *  Irci_Vrci);
                 mat.add(here->BJTcolPrimeBasePrimePtr, m * -Irci_Vbci);
-                mat.add(here->BJTcolPrimeColPrimePtr,  m *  Irci_Vbci);
+                mat.add(here->BJTcolPrimeColPrimePtr, m *  Irci_Vbci);
                 mat.add(here->BJTcolPrimeBasePrimePtr, m * -Irci_Vbcx);
-                mat.add(here->BJTcolPrimeCollCXPtr,    m *  Irci_Vbcx);
+                mat.add(here->BJTcolPrimeCollCXPtr, m *  Irci_Vbcx);
 
                 *(ckt->CKTrhs + here->BJTbasePrimeNode) += m * -cbcx;
                 *(ckt->CKTrhs + here->BJTcollCXNode)    += m *  cbcx;
                 mat.add(here->BJTbasePrimeBasePrimePtr, m *  gbcx);
-                mat.add(here->BJTcollCXcollCXPtr,       m *  gbcx);
-                mat.add(here->BJTbasePrimeCollCXPtr,    m * -gbcx);
-                mat.add(here->BJTcollCXBasePrimePtr,    m * -gbcx);
+                mat.add(here->BJTcollCXcollCXPtr, m *  gbcx);
+                mat.add(here->BJTbasePrimeCollCXPtr, m * -gbcx);
+                mat.add(here->BJTcollCXBasePrimePtr, m * -gbcx);
             }
+
         }
     }
     return 0;

@@ -272,7 +272,8 @@ void BJTDevice::evaluate(const std::vector<double>& voltages,
 }
 
 // ---------------------------------------------------------------------------
-// device_converged
+// conv_test — ngspice 47 bjtconv.c. Runs on CKTrhsOld, the iterate the load
+// just used, exactly as BJTconvTest does inside NIconvTest.
 // ---------------------------------------------------------------------------
 bool BJTDevice::conv_test(const double* rhs_old, int rhs_old_size,
                           const SimOptions& opts) const {
@@ -299,7 +300,7 @@ bool BJTDevice::conv_test(const double* rhs_old, int rhs_old_size,
         return false;
 
     tol = opts.reltol * std::max(std::abs(cbhat), std::abs(cb)) + opts.abstol;
-    return std::abs(cbhat - cb) <= tol;
+    return !(std::abs(cbhat - cb) > tol);
 }
 
 bool BJTDevice::device_converged() const {
@@ -316,15 +317,17 @@ void BJTDevice::set_ic(double vbe, bool vbe_given,
 }
 
 // ---------------------------------------------------------------------------
-// ac_stamp — linearized small-signal AC stamp (G/C matrix split)
-//
-// Translates ngspice bjtacld.c complex-matrix stamping into separate
-// G (conductance) and C (capacitance) matrices.  The AC solver combines
-// them as (G + jwC) at each frequency point.
-//
-// NOTE: Excess phase (PTF) is not supported in the static G/C split.
-// When model.BJTexcessPhaseFactor != 0, gm becomes frequency-dependent
-// involving sin/cos(omega*td).  We ignore it here (xgm = 0 always).
+// set_instance_param — ngspice INPdevParse through the BJT instance table
+// ---------------------------------------------------------------------------
+bool BJTDevice::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(bjt::BJTpTable, bjt::BJTpTSize, bjt::BJTparam,
+                                  &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// ac_stamp — ngspice 47 bjtacld.c split into G (real part) and C (imaginary
+// part divided by omega: the stored dQ/dV). The excess-phase correction is
+// frequency dependent and is added by ac_stamp_freq().
 // ---------------------------------------------------------------------------
 void BJTDevice::ac_stamp(const std::vector<double>& /*voltages*/,
                          NumericMatrix& G, NumericMatrix& C) {
@@ -332,80 +335,108 @@ void BJTDevice::ac_stamp(const std::vector<double>& /*voltages*/,
     auto* model = model_;
     const double m = inst.BJTm;
 
-    // --- Conductance values from state vector ---
-    const double gcpr = inst.BJTtcollectorConduct * inst.BJTarea;
-    const double gepr = inst.BJTtemitterConduct * inst.BJTarea;
-    const double gpi  = state0_[inst.BJTstate + 4];   // BJTgpi
-    const double gmu  = state0_[inst.BJTstate + 5];   // BJTgmu
-    const double gm   = state0_[inst.BJTstate + 6];   // BJTgm
-    const double go   = state0_[inst.BJTstate + 7];   // BJTgo
-    const double gx   = state0_[inst.BJTstate + 16];  // BJTgx
+    const double gcpr = inst.BJTtcollectorConduct;
+    const double gepr = inst.BJTtemitterConduct;
+    const double gpi  = state0_[inst.BJTgpi];
+    const double gmu  = state0_[inst.BJTgmu];
+    const double gm   = state0_[inst.BJTgm];
+    const double go   = state0_[inst.BJTgo];
+    const double Irci_Vrci = state0_[inst.BJTirci_Vrci];
+    const double Irci_Vbci = state0_[inst.BJTirci_Vbci];
+    const double Irci_Vbcx = state0_[inst.BJTirci_Vbcx];
+    const double gx   = state0_[inst.BJTgx];
+    const double xcpi  = state0_[inst.BJTcqbe];
+    const double xcmu  = state0_[inst.BJTcqbc];
+    const double xcbx  = state0_[inst.BJTcqbx];
+    const double xcsub = state0_[inst.BJTcqsub];
+    const double xcmcb = state0_[inst.BJTcexbc];
+    const double xcbcx = state0_[inst.BJTcqbcx];
 
-    // --- Capacitance values from state vector ---
-    // These are dQ/dV (capacitance), NOT C*omega.
-    const double cpi  = state0_[inst.BJTstate + 9];   // BJTcqbe
-    const double cmu  = state0_[inst.BJTstate + 11];  // BJTcqbc
-    const double csub = state0_[inst.BJTstate + 13];  // BJTcqsub
-    const double cbx  = state0_[inst.BJTstate + 15];  // BJTcqbx
-    const double cmcb = state0_[inst.BJTstate + 17];  // BJTcexbc
-
-    // --- G matrix stamps ---
-    // The extrinsic RC conductance gcpr lives on the collCX node (it aliases
-    // colPrime when RCO is not given, reproducing the historical stamps).
-    G.add(inst.BJTcolColPtr,               m * gcpr);
-    G.add(inst.BJTbaseBasePtr,             m * gx);
-    G.add(inst.BJTemitEmitPtr,             m * gepr);
+    G.add(inst.BJTcolColPtr,               m * (gcpr));
+    G.add(inst.BJTbaseBasePtr,             m * (gx));
+    C.add(inst.BJTbaseBasePtr,             m * (xcbx));
+    G.add(inst.BJTemitEmitPtr,             m * (gepr));
     G.add(inst.BJTcolPrimeColPrimePtr,     m * (gmu + go));
-    G.add(inst.BJTcollCXcollCXPtr,         m * gcpr);
+    G.add(inst.BJTcollCXcollCXPtr,         m * (gcpr));
+    C.add(inst.BJTcolPrimeColPrimePtr,     m * (xcmu + xcbx));
+    C.add(inst.BJTsubstConSubstConPtr,     m * (xcsub));
     G.add(inst.BJTbasePrimeBasePrimePtr,   m * (gx + gpi + gmu));
+    C.add(inst.BJTbasePrimeBasePrimePtr,   m * (xcpi + xcmu + xcmcb));
     G.add(inst.BJTemitPrimeEmitPrimePtr,   m * (gpi + gepr + gm + go));
+    C.add(inst.BJTemitPrimeEmitPrimePtr,   m * (xcpi));
     G.add(inst.BJTcollCollCXPtr,           m * (-gcpr));
     G.add(inst.BJTbaseBasePrimePtr,        m * (-gx));
     G.add(inst.BJTemitEmitPrimePtr,        m * (-gepr));
     G.add(inst.BJTcollCXCollPtr,           m * (-gcpr));
     G.add(inst.BJTcolPrimeBasePrimePtr,    m * (-gmu + gm));
+    C.add(inst.BJTcolPrimeBasePrimePtr,    m * (-xcmu));
     G.add(inst.BJTcolPrimeEmitPrimePtr,    m * (-gm - go));
     G.add(inst.BJTbasePrimeBasePtr,        m * (-gx));
     G.add(inst.BJTbasePrimeColPrimePtr,    m * (-gmu));
+    C.add(inst.BJTbasePrimeColPrimePtr,    m * (-xcmu - xcmcb));
     G.add(inst.BJTbasePrimeEmitPrimePtr,   m * (-gpi));
+    C.add(inst.BJTbasePrimeEmitPrimePtr,   m * (-xcpi));
     G.add(inst.BJTemitPrimeEmitPtr,        m * (-gepr));
     G.add(inst.BJTemitPrimeColPrimePtr,    m * (-go));
+    C.add(inst.BJTemitPrimeColPrimePtr,    m * (xcmcb));
     G.add(inst.BJTemitPrimeBasePrimePtr,   m * (-gpi - gm));
-
-    // Quasi-saturation epi conductance (small-signal) between collCX and
-    // colPrime, so collCX is not left floating in AC when RCO is given.
+    C.add(inst.BJTemitPrimeBasePrimePtr,   m * (-xcpi - xcmcb));
+    C.add(inst.BJTsubstSubstPtr,           m * (xcsub));
+    C.add(inst.BJTsubstConSubstPtr,        m * (-xcsub));
+    C.add(inst.BJTsubstSubstConPtr,        m * (-xcsub));
+    C.add(inst.BJTbaseColPrimePtr,         m * (-xcbx));
+    C.add(inst.BJTcolPrimeBasePtr,         m * (-xcbx));
     if (model->BJTintCollResistGiven) {
-        const double girci_vrci = state0_[inst.BJTstate + 27]; // BJTirci_Vrci
-        const double girci_vbci = state0_[inst.BJTstate + 28]; // BJTirci_Vbci
-        const double girci_vbcx = state0_[inst.BJTstate + 29]; // BJTirci_Vbcx
-        G.add(inst.BJTcollCXcollCXPtr,    m * (girci_vrci - girci_vbcx));
-        G.add(inst.BJTcollCXColPrimePtr,  m * (-girci_vrci - girci_vbci));
-        G.add(inst.BJTcollCXBasePrimePtr, m * (girci_vbci + girci_vbcx));
-        G.add(inst.BJTcolPrimeCollCXPtr,  m * (-girci_vrci + girci_vbcx));
-        G.add(inst.BJTcolPrimeColPrimePtr, m * (girci_vrci + girci_vbci));
-        G.add(inst.BJTcolPrimeBasePrimePtr, m * (-girci_vbci - girci_vbcx));
+        G.add(inst.BJTcollCXcollCXPtr,      m *  Irci_Vrci);
+        G.add(inst.BJTcollCXColPrimePtr,    m * -Irci_Vrci);
+        G.add(inst.BJTcollCXBasePrimePtr,   m *  Irci_Vbci);
+        G.add(inst.BJTcollCXColPrimePtr,    m * -Irci_Vbci);
+        G.add(inst.BJTcollCXBasePrimePtr,   m *  Irci_Vbcx);
+        G.add(inst.BJTcollCXcollCXPtr,      m * -Irci_Vbcx);
+        G.add(inst.BJTcolPrimeCollCXPtr,    m * -Irci_Vrci);
+        G.add(inst.BJTcolPrimeColPrimePtr,  m *  Irci_Vrci);
+        G.add(inst.BJTcolPrimeBasePrimePtr, m * -Irci_Vbci);
+        G.add(inst.BJTcolPrimeColPrimePtr,  m *  Irci_Vbci);
+        G.add(inst.BJTcolPrimeBasePrimePtr, m * -Irci_Vbcx);
+        G.add(inst.BJTcolPrimeCollCXPtr,    m *  Irci_Vbcx);
+        C.add(inst.BJTbasePrimeBasePrimePtr, m *  xcbcx);
+        C.add(inst.BJTcollCXcollCXPtr,       m *  xcbcx);
+        C.add(inst.BJTbasePrimeCollCXPtr,    m * -xcbcx);
+        C.add(inst.BJTcollCXBasePrimePtr,    m * -xcbcx);
     }
-
-    // --- C matrix stamps ---
-    C.add(inst.BJTbaseBasePtr,             m * cbx);
-    C.add(inst.BJTcolPrimeColPrimePtr,     m * (cmu + cbx));
-    C.add(inst.BJTsubstConSubstConPtr,     m * csub);
-    C.add(inst.BJTbasePrimeBasePrimePtr,   m * (cpi + cmu + cmcb));
-    C.add(inst.BJTemitPrimeEmitPrimePtr,   m * cpi);
-    C.add(inst.BJTcolPrimeBasePrimePtr,    m * (-cmu));
-    C.add(inst.BJTbasePrimeColPrimePtr,    m * (-cmu - cmcb));
-    C.add(inst.BJTbasePrimeEmitPrimePtr,   m * (-cpi));
-    C.add(inst.BJTemitPrimeColPrimePtr,    m * cmcb);
-    C.add(inst.BJTemitPrimeBasePrimePtr,   m * (-cpi - cmcb));
-    C.add(inst.BJTsubstSubstPtr,           m * csub);
-    C.add(inst.BJTsubstConSubstPtr,        m * (-csub));
-    C.add(inst.BJTsubstSubstConPtr,        m * (-csub));
-    C.add(inst.BJTbaseColPrimePtr,         m * (-cbx));
-    C.add(inst.BJTcolPrimeBasePtr,         m * (-cbx));
 }
 
 // ---------------------------------------------------------------------------
-// compute_trunc — device-specific local truncation error for time stepping
+// ac_stamp_freq — excess phase (PTF) of bjtacld.c. With td != 0, ngspice
+// replaces gm by (gm+go)*cos(td*omega) - go and adds the susceptance
+// xgm = -(gm+go)*sin(td*omega) on the four gm entries. ac_stamp() stamped
+// the td == 0 values, so only the difference is added here.
+// ---------------------------------------------------------------------------
+bool BJTDevice::ac_stamp_freq(double omega, std::vector<double>& ax, int32_t /*nnz*/,
+                              std::vector<std::complex<double>>& /*ac_rhs*/) {
+    const double td = model_ ? model_->BJTexcessPhaseFactor : 0.0;
+    if (td == 0 || !state0_) return false;
+    const double m = inst_.BJTm;
+    const double gm0 = state0_[inst_.BJTgm];
+    const double go = state0_[inst_.BJTgo];
+    const double arg = td * omega;
+    const double gsum = gm0 + go;
+    const double xgm = -gsum * std::sin(arg);
+    const double dgm = (gsum * std::cos(arg) - go) - gm0;
+    auto add = [&](MatrixOffset off, double re, double im) {
+        if (off < 0) return;
+        ax[2 * off] += m * re;
+        ax[2 * off + 1] += m * im;
+    };
+    add(inst_.BJTemitPrimeEmitPrimePtr, dgm, xgm);
+    add(inst_.BJTcolPrimeBasePrimePtr, dgm, xgm);
+    add(inst_.BJTcolPrimeEmitPrimePtr, -dgm, -xgm);
+    add(inst_.BJTemitPrimeBasePrimePtr, -dgm, -xgm);
+    return false;
+}
+
+// ---------------------------------------------------------------------------
+// compute_trunc — ngspice 47 bjttrunc.c
 // ---------------------------------------------------------------------------
 double BJTDevice::compute_trunc(const IntegratorCtx& ctx,
                                 const SimOptions& opts) const {
@@ -416,147 +447,154 @@ double BJTDevice::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    // Match BJTtrunc: intrinsic base-emitter, base-collector, and substrate
-    // charges always participate.  The extrinsic base-collector charge is
-    // included only for the quasi-saturation model.  In particular, qbx is
-    // not an LTE input in current ngspice.
-    static const int charge_offsets[] = {8, 10, 12};  // qbe, qbc, qsub
-    for (int rel : charge_offsets)
-        ckt_terr(state_base_ + rel, states, ctx, opts, dt_min);
+    ckt_terr(inst_.BJTqbe, states, ctx, opts, dt_min);
+    ckt_terr(inst_.BJTqbc, states, ctx, opts, dt_min);
+    ckt_terr(inst_.BJTqsub, states, ctx, opts, dt_min);
     if (model_ && model_->BJTintCollResistGiven)
-        ckt_terr(state_base_ + 30, states, ctx, opts, dt_min);  // qbcx
+        ckt_terr(inst_.BJTqbcx, states, ctx, opts, dt_min);
     return dt_min;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — BJT noise contributions (shot + thermal + flicker)
-//
-// Sources (following ngspice bjtnoise.c):
-//   1. Collector shot noise:     S_ic = 2*q*|Ic|      (col_prime <-> emit_prime)
-//   2. Base shot + flicker:      S_ib = 2*q*|Ib| + KF*|Ib|^AF/f  (base_prime <-> emit_prime)
-//   3. Base resistance thermal:  S_rb = 4kT/Rb        (base_ext <-> base_prime), if Rb>0
-//   4. Collector series thermal: S_rc = 4kT/Rc        (col_ext <-> col_prime),   if Rc>0
-//   5. Emitter series thermal:   S_re = 4kT/Re        (emit_ext <-> emit_prime), if Re>0
-//
-// UCB nodes are 1-based (0=ground); neospice nodes are 0-based (-1=ground).
-// Convert: neo = ucb - 1.
+// noise_sources — ngspice 47 bjtnoise.c. Thermal noise of RC, RB and RE at
+// the instance temperature (NevalSrcInstanceTemp), shot noise of Ic and Ib,
+// and flicker noise KF*|Ib|^AF/f, all multiplied by M.
+// UCB nodes are 1-based (0 = ground); neospice node = ucb - 1.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> BJTDevice::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double N_MINLOG = 1e-38;
     std::vector<NoiseSource> sources;
 
-    // Neospice node indices (ucb-1): -1 is ground.
-    const int32_t col_node       = inst_.BJTcolNode       - 1;
-    const int32_t base_node      = inst_.BJTbaseNode      - 1;
-    const int32_t emit_node      = inst_.BJTemitNode      - 1;
-    const int32_t col_prime_node = inst_.BJTcolPrimeNode  - 1;
-    const int32_t base_prime_node= inst_.BJTbasePrimeNode - 1;
-    const int32_t emit_prime_node= inst_.BJTemitPrimeNode - 1;
+    const int32_t col_node        = inst_.BJTcolNode       - 1;
+    const int32_t collcx_node     = inst_.BJTcollCXNode    - 1;
+    const int32_t base_node       = inst_.BJTbaseNode      - 1;
+    const int32_t emit_node       = inst_.BJTemitNode      - 1;
+    const int32_t col_prime_node  = inst_.BJTcolPrimeNode  - 1;
+    const int32_t base_prime_node = inst_.BJTbasePrimeNode - 1;
+    const int32_t emit_prime_node = inst_.BJTemitPrimeNode - 1;
 
-    const double T  = T_NOMINAL;   // device temperature
-    const double m  = inst_.BJTm;  // parallel multiplier
+    const double dtemp = inst_.BJTtempGiven ? inst_.BJTtemp - sim_temp()
+                                            : inst_.BJTdtemp;
+    const double four_kt = 4.0 * BOLTZMANN * (sim_temp() + dtemp);
+    const double m = inst_.BJTm;
 
-    // DC operating point currents (from state vector).
-    const double Ic = std::abs(state0_[state_base_ + 2]);  // BJTcc = BJTstate+2
-    const double Ib = std::abs(state0_[state_base_ + 3]);  // BJTcb = BJTstate+3
-
-    // --- 1. Collector shot noise ---
+    sources.push_back({collcx_node, col_node,
+                       four_kt * inst_.BJTtcollectorConduct * m});
+    sources.push_back({base_prime_node, base_node,
+                       four_kt * state0_[inst_.BJTgx] * m});
+    sources.push_back({emit_prime_node, emit_node,
+                       four_kt * inst_.BJTtemitterConduct * m});
     sources.push_back({col_prime_node, emit_prime_node,
-                       m * 2.0 * CHARGE_Q * Ic});
-
-    // --- 2. Base shot noise + flicker noise ---
-    double S_ib = 2.0 * CHARGE_Q * Ib;
-    const double KF = model_->BJTfNcoef;   // flicker noise coefficient (default 0)
-    const double AF = model_->BJTfNexp;    // flicker noise exponent (default 1)
-    if (KF > 0.0 && freq > 0.0 && Ib > 0.0) {
-        S_ib += KF * std::pow(Ib, AF) / freq;
-    }
-    sources.push_back({base_prime_node, emit_prime_node, m * S_ib});
-
-    // --- 3. Base resistance thermal noise (external to internal base) ---
-    // BJTtbaseResist is the temperature-adjusted base resistance.
-    const double Rb = inst_.BJTtbaseResist;
-    if (Rb > 0.0) {
-        sources.push_back({base_node, base_prime_node,
-                           m * 4.0 * BOLTZMANN * T / Rb});
-    }
-
-    // --- 4. Collector series resistance thermal noise ---
-    // BJTtcollectorConduct = 1/Rc (temperature-adjusted).
-    const double Gc = inst_.BJTtcollectorConduct * inst_.BJTareac;
-    if (Gc > 0.0) {
-        sources.push_back({col_node, col_prime_node,
-                           m * 4.0 * BOLTZMANN * T * Gc});
-    }
-
-    // --- 5. Emitter series resistance thermal noise ---
-    const double Ge = inst_.BJTtemitterConduct * inst_.BJTarea;
-    if (Ge > 0.0) {
-        sources.push_back({emit_node, emit_prime_node,
-                           m * 4.0 * BOLTZMANN * T * Ge});
-    }
-
+                       2.0 * CHARGE_Q * std::abs(state0_[inst_.BJTcc] * m)});
+    sources.push_back({base_prime_node, emit_prime_node,
+                       2.0 * CHARGE_Q * std::abs(state0_[inst_.BJTcb] * m)});
+    sources.push_back({base_prime_node, emit_prime_node,
+                       m * model_->BJTfNcoef *
+                           std::exp(model_->BJTfNexp *
+                                    std::log(std::max(std::abs(state0_[inst_.BJTcb]), N_MINLOG))) /
+                           freq});
     return sources;
 }
 
 // ---------------------------------------------------------------------------
-// query_param — post-simulation parameter query
+// query_param — ngspice 47 bjtask.c. The currents are the DC/TRANOP forms
+// (the substrate charge current is not included).
 // ---------------------------------------------------------------------------
 std::optional<double>
 BJTDevice::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
     const double m = inst_.BJTm;
 
-    // --- Operating-point parameters from state vector ---
-    if (state0_ && state_base_ >= 0) {
-        if (key == "vbe")   return state0_[state_base_ + 0];
-        if (key == "vbc")   return state0_[state_base_ + 1];
-        if (key == "ic" || key == "cc")  return state0_[state_base_ + 2] * m;
-        if (key == "ib" || key == "cb")  return state0_[state_base_ + 3] * m;
-        if (key == "gpi")   return state0_[state_base_ + 4] * m;
-        if (key == "gmu")   return state0_[state_base_ + 5] * m;
-        if (key == "gm")    return state0_[state_base_ + 6] * m;
-        if (key == "go")    return state0_[state_base_ + 7] * m;
-        if (key == "gx")    return state0_[state_base_ + 16] * m;
-    }
-
-    // --- Geometry (no multiplier) ---
+    if (key == "temp")  return inst_.BJTtemp - 273.15;  // CONSTCtoK
+    if (key == "dtemp") return inst_.BJTdtemp;
     if (key == "area")  return inst_.BJTarea;
     if (key == "areab") return inst_.BJTareab;
     if (key == "areac") return inst_.BJTareac;
     if (key == "m")     return inst_.BJTm;
+    if (key == "off")   return static_cast<double>(inst_.BJToff);
+    if (key == "icvbe") return inst_.BJTicVBE;
+    if (key == "icvce") return inst_.BJTicVCE;
+    if (key == "cpi")   return inst_.BJTcapbe * m;
+    if (key == "cmu")   return inst_.BJTcapbc * m;
+    if (key == "cbx")   return inst_.BJTcapbx * m;
+    if (key == "csub")  return inst_.BJTcapsub * m;
 
+    if (!state0_ || state_base_ < 0 || !model_) return std::nullopt;
+    const double* s = state0_;
+    const double type = static_cast<double>(model_->BJTtype);
+    if (key == "vbe")   return s[inst_.BJTvbe];
+    if (key == "vbc")   return s[inst_.BJTvbc];
+    if (key == "ic")    return s[inst_.BJTcc] * m * type;
+    if (key == "ib") {
+        double v = s[inst_.BJTcb];
+        if (model_->BJTsubs == LATERAL) v -= s[inst_.BJTcdsub];
+        return v * m * type;
+    }
+    if (key == "ie") {
+        double v = -s[inst_.BJTcc] - s[inst_.BJTcb];
+        if (model_->BJTsubs == VERTICAL) v += s[inst_.BJTcdsub];
+        return v * m * type;
+    }
+    if (key == "is")    return 0.0;  // DOING_DCOP / TRANOP value
+    if (key == "ft") {
+        const double tmp = std::max(s[inst_.BJTcqbc], s[inst_.BJTcqbx]);
+        return inst_.BJTgm / (2 * M_PI * std::max(s[inst_.BJTcqbe], tmp));
+    }
+    struct Scaled { const char* key; int off; };
+    const Scaled scaled[] = {
+        {"gpi", inst_.BJTgpi}, {"gmu", inst_.BJTgmu}, {"gm", inst_.BJTgm},
+        {"go", inst_.BJTgo}, {"qbe", inst_.BJTqbe}, {"cqbe", inst_.BJTcqbe},
+        {"qbc", inst_.BJTqbc}, {"cqbc", inst_.BJTcqbc}, {"qsub", inst_.BJTqsub},
+        {"cqsub", inst_.BJTcqsub}, {"qbx", inst_.BJTqbx}, {"cqbx", inst_.BJTcqbx},
+        {"gx", inst_.BJTgx}, {"cexbc", inst_.BJTcexbc}, {"geqcb", inst_.BJTgeqcb},
+        {"gcsub", inst_.BJTgcsub}, {"gdsub", inst_.BJTgdsub}, {"geqbx", inst_.BJTgeqbx},
+    };
+    for (const auto& e : scaled)
+        if (key == e.key) return s[e.off] * m;
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// check_soa — Safe Operating Area check (informational)
+// check_soa — ngspice 47 bjtsoachk.c (the first exceeded limit is reported)
 // ---------------------------------------------------------------------------
 Device::SoaResult
 BJTDevice::check_soa(const std::vector<double>& solution) const {
     if (!model_ || !state0_ || state_base_ < 0)
         return {};
 
-    double vbe = state0_[state_base_ + 0];
-    double vbc = state0_[state_base_ + 1];
-    double vce = vbe - vbc;
+    auto v = [&](int ucb) -> double {
+        const int k = ucb - 1;
+        return (k >= 0 && k < static_cast<int>(solution.size())) ? solution[k] : 0.0;
+    };
+    const double* s = state0_;
+    const double vbe = std::abs(v(inst_.BJTbasePrimeNode) - v(inst_.BJTemitPrimeNode));
+    const double vbc = std::abs(v(inst_.BJTbasePrimeNode) - v(inst_.BJTcolPrimeNode));
+    const double vce = std::abs(v(inst_.BJTcolPrimeNode) - v(inst_.BJTemitPrimeNode));
+    if (vbe > model_->BJTvbeMax) return {false, "Vbe", vbe, model_->BJTvbeMax};
+    if (vbc > model_->BJTvbcMax) return {false, "Vbc", vbc, model_->BJTvbcMax};
+    if (vce > model_->BJTvceMax) return {false, "Vce", vce, model_->BJTvceMax};
+    const double ic = std::abs(s[inst_.BJTcc]);
+    if (ic > std::abs(model_->BJTicMax)) return {false, "Ic", ic, model_->BJTicMax};
+    const double ib = std::abs(s[inst_.BJTcb]);
+    if (ib > std::abs(model_->BJTibMax)) return {false, "Ib", ib, model_->BJTibMax};
 
-    if (model_->BJTvbeMaxGiven && model_->BJTvbeMax > 0.0) {
-        if (std::abs(vbe) > model_->BJTvbeMax)
-            return {false, "Vbe", vbe, model_->BJTvbeMax};
+    // check_soa runs on accepted transient points (DOING_TRAN, not TRANOP).
+    double pd = std::abs(s[inst_.BJTcc] * (v(inst_.BJTcolNode) - v(inst_.BJTemitNode)));
+    pd += std::abs(s[inst_.BJTcb] * (v(inst_.BJTbaseNode) - v(inst_.BJTemitNode)));
+    pd += std::abs(s[inst_.BJTcdsub] * (v(inst_.BJTsubstConNode) - v(inst_.BJTsubstNode)));
+    pd += s[inst_.BJTcqsub] * std::abs(v(inst_.BJTsubstConNode) - v(inst_.BJTsubstNode));
+    pd *= inst_.BJTm;
+    double pd_max = model_->BJTpdMax;
+    if (model_->BJTrth0Given && model_->BJTpdMaxGiven && model_->BJTtnomGiven &&
+        inst_.BJTtemp >= model_->BJTtnom) {
+        pd_max = model_->BJTpdMax - (inst_.BJTtemp - model_->BJTtnom) / model_->BJTrth0;
+        pd_max = (pd_max > 0) ? pd_max : 0.;
     }
-    if (model_->BJTvbcMaxGiven && model_->BJTvbcMax > 0.0) {
-        if (std::abs(vbc) > model_->BJTvbcMax)
-            return {false, "Vbc", vbc, model_->BJTvbcMax};
-    }
-    if (model_->BJTvceMaxGiven && model_->BJTvceMax > 0.0) {
-        if (std::abs(vce) > model_->BJTvceMax)
-            return {false, "Vce", vce, model_->BJTvceMax};
-    }
-
+    if (pd > pd_max) return {false, "Pd", pd, pd_max};
     return {};
 }
 

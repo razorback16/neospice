@@ -18,6 +18,7 @@ Modified: 2000 AlansFixes
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::bjt {
@@ -36,7 +37,7 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
     Shim::CKTnode *tmp;
 
     /*  loop through all the diode models */
-    for( ; model != NULL; model = model->BJTnextModel ) {
+    for( ; model != NULL; model = BJTnextModel(model)) {
 
         if(model->BJTtype != NPN && model->BJTtype != PNP) {
             model->BJTtype = NPN;
@@ -51,21 +52,31 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
         if(!model->BJTsatCurGiven) {
             model->BJTsatCur = 1e-16;
         }
-        /* SPICE2 legacy rule (matches ngspice bjtsetup.c:62-75): a B-E/B-C
-         * leakage saturation current given > 1e-4 is interpreted as a
-         * multiplier of IS, not an absolute current. (The not-given default
-         * and the C2/C4 paths are handled later in bjt_temp.cpp.) */
-        if(model->BJTleakBEcurrentGiven && model->BJTleakBEcurrent > 1e-04) {
-            model->BJTleakBEcurrent = model->BJTsatCur * model->BJTleakBEcurrent;
+        if(!model->BJTBEsatCurGiven) { /* temp update will decide of IS usage */
+            model->BJTBEsatCur = 0.0;
         }
-        if(model->BJTleakBCcurrentGiven && model->BJTleakBCcurrent > 1e-04) {
-            model->BJTleakBCcurrent = model->BJTsatCur * model->BJTleakBCcurrent;
+        if(!model->BJTBCsatCurGiven) { /* temp update will decide of IS usage */
+            model->BJTBCsatCur = 0.0;
         }
         if(!model->BJTbetaFGiven) {
             model->BJTbetaF = 100;
         }
         if(!model->BJTemissionCoeffFGiven) {
             model->BJTemissionCoeffF = 1;
+        }
+        if(!model->BJTleakBEcurrentGiven) {
+            model->BJTleakBEcurrent = 0;
+        } else {
+            if(model->BJTleakBEcurrent > 1e-04) {
+                model->BJTleakBEcurrent = model->BJTsatCur * model->BJTleakBEcurrent;
+            }
+        }
+        if(!model->BJTleakBCcurrentGiven) {
+            model->BJTleakBCcurrent = 0;
+        } else {
+            if(model->BJTleakBCcurrent > 1e-04) {
+                model->BJTleakBCcurrent = model->BJTsatCur * model->BJTleakBCcurrent;
+            }
         }
         if(!model->BJTleakBEemissionCoeffGiven) {
             model->BJTleakBEemissionCoeff = 1.5;
@@ -87,33 +98,6 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
         }
         if(!model->BJTcollectorResistGiven) {
             model->BJTcollectorResist = 0;
-        }
-        /* Quasi-saturation (Kull) parameter defaults — match ngspice bjtsetup.c.
-         * RCO is clamped to >= 0.01; the rest default to ngspice's values. The
-         * temperature exponents reduce these to identity at nominal temp. */
-        if((!model->BJTintCollResistGiven) || (model->BJTintCollResist < 0.01)) {
-            model->BJTintCollResist = 0.01;
-        }
-        if(!model->BJTepiSatVoltageGiven) {
-            model->BJTepiSatVoltage = 10.0;
-        }
-        if(!model->BJTepiDopingGiven) {
-            model->BJTepiDoping = 1.0e-11;
-        }
-        if(!model->BJTepiChargeGiven) {
-            model->BJTepiCharge = 0.0;
-        }
-        if(!model->BJTquasimodGiven) {
-            model->BJTquasimod = 0;
-        }
-        if(!model->BJTenergyGapQSGiven) {
-            model->BJTenergyGapQS = 1.206;
-        }
-        if(!model->BJTtempExpRCIGiven) {
-            model->BJTtempExpRCI = (model->BJTtype == NPN) ? 2.42 : 2.2;
-        }
-        if(!model->BJTtempExpVOGiven) {
-            model->BJTtempExpVO = (model->BJTtype == NPN) ? 0.87 : 0.52;
         }
         if(!model->BJTdepletionCapBEGiven) {
             model->BJTdepletionCapBE = 0;
@@ -180,6 +164,19 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
         }
         if(!model->BJTemissionCoeffSGiven) {
             model->BJTemissionCoeffS = 1.0;
+        }
+        if((!model->BJTintCollResistGiven)
+           ||(model->BJTintCollResist<0.01)) {
+            model->BJTintCollResist = 0.01;
+        }
+        if(!model->BJTepiSatVoltageGiven) {
+            model->BJTepiSatVoltage = 10.0;
+        }
+        if(!model->BJTepiDopingGiven) {
+            model->BJTepiDoping = 1.0e-11;
+        }
+        if(!model->BJTepiChargeGiven) {
+            model->BJTepiCharge = 0.0;
         }
         if(!model->BJTtlevGiven) {
             model->BJTtlev = 0;
@@ -363,6 +360,30 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
         if(!model->BJTtisc2Given) {
             model->BJTtisc2 = 0.0;
         }
+        if(!model->BJTtiss1Given) {
+            model->BJTtiss1 = 0.0;
+        }
+        if(!model->BJTtiss2Given) {
+            model->BJTtiss2 = 0.0;
+        }
+        if(!model->BJTquasimodGiven) {
+            model->BJTquasimod = 0;
+        }
+        if(!model->BJTenergyGapQSGiven) {
+            model->BJTenergyGapQS = 1.206;
+        }
+        if(!model->BJTtempExpRCIGiven) {
+            if (model->BJTtype == NPN)
+                model->BJTtempExpRCI = 2.42;
+            else
+                model->BJTtempExpRCI = 2.2;
+        }
+        if(!model->BJTtempExpVOGiven) {
+            if (model->BJTtype == NPN)
+                model->BJTtempExpVO = 0.87;
+            else
+                model->BJTtempExpVO = 0.52;
+        }
         if(!model->BJTvbeMaxGiven) {
             model->BJTvbeMax = 1e99;
         }
@@ -373,21 +394,22 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
             model->BJTvceMax = 1e99;
         }
 
-/*
- * COMPATABILITY WARNING!
- * special note:  for backward compatability to much older models, spice 2G
- * implemented a special case which checked if B-E leakage saturation
- * current was >1, then it was instead a the B-E leakage saturation current
- * divided by IS, and multiplied it by IS at this point.  This was not
- * handled correctly in the 2G code, and there is some question on its
- * reasonability, since it is also undocumented, so it has been left out
- * here.  It could easily be added with 1 line.  (The same applies to the B-C
- * leakage saturation current).   TQ  6/29/84
- */
+        if(!model->BJTicMaxGiven) {
+            model->BJTicMax = 1e99;
+        }
+        if(!model->BJTibMaxGiven) {
+            model->BJTibMax = 1e99;
+        }
+        if(!model->BJTpdMaxGiven) {
+            model->BJTpdMax = 1e99;
+        }
+        if(!model->BJTteMaxGiven) {
+            model->BJTteMax = 1e99;
+        }
 
         /* loop through all the instances of the model */
-        for (here = model->BJTinstances; here != NULL ;
-                here=here->BJTnextInstance) {
+        for (here = BJTinstances(model); here != NULL ;
+                here=BJTnextInstance(here)) {
             Shim::CKTnode *tmpNode;
             const char * tmpName;
 
@@ -406,18 +428,21 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
 
             here->BJTstate = *states;
             *states += BJTnumStates;
-            if(ckt->CKTsenInfo && (ckt->CKTsenInfo->SENmode & TRANSEN) ){
-                *states += 8 * (ckt->CKTsenInfo->SENparms);
-            }
 
-            /* collCX: internal collector node after the extrinsic resistance RC.
-             * This is neospice's historical single internal collector node. */
             if(model->BJTcollectorResist == 0) {
                 here->BJTcollCXNode = here->BJTcolNode;
             } else if(here->BJTcollCXNode == 0) {
+                error = Shim::CKTmkVolt(ckt, &tmp, here->BJTname, "collCX");
+                if(error) return(error);
+                here->BJTcollCXNode = tmp->number;  
+            }
+
+            if(!model->BJTintCollResistGiven) {
+                here->BJTcolPrimeNode = here->BJTcollCXNode;
+            } else if(here->BJTcolPrimeNode == 0) {
                 error = Shim::CKTmkVolt(ckt,&tmp,here->BJTname,"collector");
                 if(error) return(error);
-                here->BJTcollCXNode = tmp->number;
+                here->BJTcolPrimeNode = tmp->number;
                 if (ckt->CKTcopyNodesets) {
                   if (Shim::CKTinst2Node(ckt,here,1,&tmpNode,&tmpName)==OK) {
                      if (tmpNode->nsGiven) {
@@ -430,17 +455,6 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
                      }
                   }
                 }
-            }
-            /* colPrime: intrinsic collector where the transistor attaches. It
-             * aliases collCX unless quasi-saturation (RCO) is given, in which
-             * case the epi resistance separates them. Aliasing keeps the matrix
-             * footprint identical to the non-quasi-sat case. */
-            if(!model->BJTintCollResistGiven) {
-                here->BJTcolPrimeNode = here->BJTcollCXNode;
-            } else if(here->BJTcolPrimeNode == 0) {
-                error = Shim::CKTmkVolt(ckt,&tmp,here->BJTname,"collEpi");
-                if(error) return(error);
-                here->BJTcolPrimeNode = tmp->number;
             }
             if(model->BJTbaseResist == 0) {
                 here->BJTbasePrimeNode = here->BJTbaseNode;
@@ -485,9 +499,6 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
 #define TSTALLOC(ptr,first,second) \
 { here->ptr = matrix->make_elt(here->first, here->second); }
 
-            /* Extrinsic collector resistance RC connects the external collector
-             * to collCX (ngspice naming). When RCO is not given, collCX aliases
-             * colPrime so these reduce to the historical col<->colPrime stamps. */
             TSTALLOC(BJTcollCollCXPtr,BJTcolNode,BJTcollCXNode);
             TSTALLOC(BJTbaseBasePrimePtr,BJTbaseNode,BJTbasePrimeNode);
             TSTALLOC(BJTemitEmitPrimePtr,BJTemitNode,BJTemitPrimeNode);
@@ -518,9 +529,9 @@ BJTsetup(Shim::Matrix *matrix, BJTModel *inModel, Shim::Ckt *ckt, int *states)
             TSTALLOC(BJTsubstSubstConPtr,BJTsubstNode,BJTsubstConNode);
             TSTALLOC(BJTbaseColPrimePtr,BJTbaseNode,BJTcolPrimeNode);
             TSTALLOC(BJTcolPrimeBasePtr,BJTcolPrimeNode,BJTbaseNode);
-            /* RC diagonal lives on collCX (aliases colPrimeColPrime when no RCO). */
+
             TSTALLOC(BJTcollCXcollCXPtr,BJTcollCXNode,BJTcollCXNode);
-            /* Quasi-saturation epi-current couplings — only when RCO given. */
+
             if(model->BJTintCollResistGiven) {
                 TSTALLOC(BJTcollCXBasePrimePtr,BJTcollCXNode,BJTbasePrimeNode);
                 TSTALLOC(BJTbasePrimeCollCXPtr,BJTbasePrimeNode,BJTcollCXNode);
@@ -541,29 +552,30 @@ BJTunsetup(
     BJTInstance *here;
 
     for (model = inModel; model != NULL;
-        model = model->BJTnextModel)
+        model = BJTnextModel(model))
     {
-        for (here = model->BJTinstances; here != NULL;
-                here=here->BJTnextInstance)
+        for (here = BJTinstances(model); here != NULL;
+                here=BJTnextInstance(here))
         {
-           if (here->BJTcolPrimeNode
-               && here->BJTcolPrimeNode != here->BJTcolNode)
-           {
-                Shim::CKTdltNNum(ckt, here->BJTcolPrimeNode);
-                here->BJTcolPrimeNode = 0;
-           }
-           if (here->BJTbasePrimeNode
-               && here->BJTbasePrimeNode != here->BJTbaseNode)
-           {
-                Shim::CKTdltNNum(ckt, here->BJTbasePrimeNode);
-                here->BJTbasePrimeNode = 0;
-           }
-           if (here->BJTemitPrimeNode
-               && here->BJTemitPrimeNode != here->BJTemitNode)
-           {
+            if (here->BJTemitPrimeNode > 0
+                && here->BJTemitPrimeNode != here->BJTemitNode)
                 Shim::CKTdltNNum(ckt, here->BJTemitPrimeNode);
-                here->BJTemitPrimeNode = 0;
-            }
+            here->BJTemitPrimeNode = 0;
+
+            if (here->BJTbasePrimeNode > 0
+                && here->BJTbasePrimeNode != here->BJTbaseNode)
+                Shim::CKTdltNNum(ckt, here->BJTbasePrimeNode);
+            here->BJTbasePrimeNode = 0;
+
+            if (here->BJTcolPrimeNode > 0
+                && here->BJTcolPrimeNode != here->BJTcollCXNode)
+                Shim::CKTdltNNum(ckt, here->BJTcolPrimeNode);
+            here->BJTcolPrimeNode = 0;
+
+            if (here->BJTcollCXNode > 0
+                && here->BJTcollCXNode != here->BJTcolNode)
+                Shim::CKTdltNNum(ckt, here->BJTcollCXNode);
+            here->BJTcollCXNode = 0;
         }
     }
     return 0;
