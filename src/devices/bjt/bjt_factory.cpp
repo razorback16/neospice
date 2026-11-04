@@ -23,10 +23,18 @@ void register_bjt(DeviceRegistry& reg) {
            Circuit::ModelCardHolder& holder) -> std::unique_ptr<Device> {
             auto* h = dynamic_cast<Circuit::TypedModelCardHolder<BJTModelCard>*>(&holder);
             if (!h) return nullptr;
-            BJTDevice::Geom geom;
-            if (auto it = params.find("off"); it != params.end()) geom.off = it->second != 0.0;
-            return BJTDevice::make(std::string(name), nodes[0], nodes[1],
-                                   nodes[2], nodes[3], geom, *h->card);
+            auto dev = BJTDevice::make(std::string(name), nodes[0], nodes[1],
+                                       nodes[2], nodes[3], BJTDevice::Geom{}, *h->card);
+            // As INPdevParse: .model-line instance defaults, then the
+            // instance parameters, through the BJT instance table.
+            auto apply = [&](const std::string& key, double value) {
+                if (!dev->set_instance_param(key, value))
+                    throw ParseError("BJT '" + std::string(name) + "': unknown parameter (" +
+                                     key + ")");
+            };
+            for (const auto& [key, value] : h->card->instance_defaults) apply(key, value);
+            for (const auto& [key, value] : params) apply(key, value);
+            return dev;
         }
     });
 }
