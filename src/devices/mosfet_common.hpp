@@ -19,6 +19,11 @@ struct ParsedMosfet : ParsedElement {
     /// ngspice 47 VDMOS instance flag enabling self-heating (vdmosset.c:401,
     /// active only when the model also gives Rthjc).
     bool thermal_flag = false;
+    /// Instance options applied through the device's own ngspice parameter
+    /// table after construction: TEMP, DTEMP, OFF and, for VDMOS, the IC
+    /// vector as ICVDS/ICVGS. A level whose table lacks one is rejected, as
+    /// ngspice 47 reports "unknown parameter".
+    std::vector<std::pair<std::string, double>> instance_options;
 };
 
 std::unique_ptr<ParsedElement> parse_mosfet_element(

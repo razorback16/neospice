@@ -807,4 +807,9 @@ HSMHVDevice::noise_sources(double freq,
     return sources;
 }
 
+bool HSMHVDevice::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(hisimhv::HSMHVpTable, hisimhv::HSMHVpTSize, hisimhv::HSMHVparam,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

@@ -544,4 +544,9 @@ std::vector<Device::NoiseSource> MOS2Device::noise_sources(
     return sources;
 }
 
+bool MOS2Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(mos2::MOS2pTable, mos2::MOS2pTSize, mos2::MOS2param,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

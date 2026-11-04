@@ -1464,4 +1464,9 @@ void B4SOIDevice::set_ic(double vds, bool vds_given,
     if (vbs_given) { inst_.B4SOIicVBS = vbs; inst_.B4SOIicVBSGiven = 1; }
 }
 
+bool B4SOIDevice::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(bsimsoi::B4SOIpTable, bsimsoi::B4SOIpTSize, bsimsoi::B4SOIparam,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

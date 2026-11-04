@@ -425,3 +425,37 @@ TEST_F(MOS1Validation, NmosTransientPulse) {
     EXPECT_GT(v_drain[idx_low], 4.0)
         << "V(drain) should be near Vdd when gate is low (MOSFET off)";
 }
+
+// ----------------------------------------------------------------------------
+// Instance TEMP/DTEMP reach the device through its ngspice parameter table.
+// neospice previously ignored them on every MOSFET level.
+// ----------------------------------------------------------------------------
+TEST_F(MOS1Validation, InstanceTemperatureMatchesNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/mos1_instance_temperature.cir";
+    const auto expected = ngspice_->run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// A level whose instance table has no DTEMP (BSIM3) is fatal in ngspice 47
+// ("unknown parameter (dtemp)"). neospice must not run it isothermally.
+TEST_F(MOS1Validation, InstanceDtempOnBsim3RejectedLikeNgspice47) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/bsim3_instance_dtemp_rejected.cir";
+    bool reference_solved = false;
+    try {
+        reference_solved = !ngspice_->run_dc(path).node_voltages.empty();
+    } catch (const std::exception&) {
+    }
+    EXPECT_FALSE(reference_solved) << "ngspice 47 now accepts BSIM3 instance DTEMP";
+    try {
+        (void)sim_.load(path);
+        ADD_FAILURE() << "BSIM3 instance DTEMP was accepted";
+    } catch (const ParseError& e) {
+        EXPECT_NE(std::string(e.what()).find("unknown parameter (dtemp)"), std::string::npos)
+            << e.what();
+    }
+}

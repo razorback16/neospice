@@ -1,0 +1,16 @@
+MOS1 instance DTEMP
+.model NM NMOS(LEVEL=1 VTO=1 KP=50u)
+Vd1 d1 0 5
+Rl1 d1 x1 1k
+Vg1 g1 0 3
+M1 x1 g1 0 0 NM W=10u L=1u
+Vd2 d2 0 5
+Rl2 d2 x2 1k
+Vg2 g2 0 3
+M2 x2 g2 0 0 NM W=10u L=1u DTEMP=80
+Vd3 d3 0 5
+Rl3 d3 x3 1k
+Vg3 g3 0 3
+M3 x3 g3 0 0 NM W=10u L=1u TEMP=150
+.op
+.end

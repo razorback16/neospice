@@ -71,6 +71,7 @@ public:
     bool device_converged() const override;
     bool device_converged(const std::vector<double>& solution) const override;
     std::optional<double> query_param(const std::string& name) const override;
+    bool set_instance_param(std::string_view key, double value) override;
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

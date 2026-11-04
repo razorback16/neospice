@@ -809,4 +809,9 @@ BSIM3Device::noise_sources(double freq,
     return sources;
 }
 
+bool BSIM3Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(bsim3::BSIM3pTable, bsim3::BSIM3pTSize, bsim3::BSIM3param,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

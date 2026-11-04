@@ -1606,4 +1606,9 @@ BSIM4v7Device::check_soa(const std::vector<double>& solution) const {
     return {};
 }
 
+bool BSIM4v7Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(bsim4v7::BSIM4v7pTable, bsim4v7::BSIM4v7pTSize, bsim4v7::BSIM4v7param,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

@@ -998,4 +998,9 @@ HSM2Device::noise_sources(double freq,
     return sources;
 }
 
+bool HSM2Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(hisim2::HSM2pTable, hisim2::HSM2pTSize, hisim2::HSM2param,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

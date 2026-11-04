@@ -494,4 +494,9 @@ std::vector<Device::NoiseSource> MOS9Device::noise_sources(
     return sources;
 }
 
+bool MOS9Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(mos9::MOS9pTable, mos9::MOS9pTSize, mos9::MOS9param,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

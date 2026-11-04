@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace neospice {
@@ -199,6 +200,14 @@ public:
     /// recomputed on the next evaluate() call.  Must be called whenever the
     /// simulation temperature changes (e.g. temperature sweep).
     virtual void reset_temp() {}
+
+    /// Set one instance parameter by its ngspice keyword (for example
+    /// "temp", "dtemp" or "off"), as ngspice's DEVparam does after parsing.
+    /// Returns false when the keyword is not a settable instance parameter of
+    /// this device, which ngspice 47 reports as "unknown parameter".
+    virtual bool set_instance_param(std::string_view /*key*/, double /*value*/) {
+        return false;
+    }
 
     /// Set the simulation temperature used for noise calculations.
     /// Called by the noise solver before the frequency loop so that

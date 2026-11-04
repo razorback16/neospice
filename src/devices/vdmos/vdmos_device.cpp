@@ -351,4 +351,9 @@ std::vector<Device::NoiseSource> VDMOSDevice::noise_sources(
         SimStatus{.converged = false});
 }
 
+bool VDMOSDevice::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(vdmos::VDMOSpTable, vdmos::VDMOSpTSize, vdmos::VDMOSparam,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice
