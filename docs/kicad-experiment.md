@@ -147,8 +147,24 @@ python tools/run_kicad_experiment.py \
   --neospice /path/to/neospice \
   --ngspice "$PWD/third_party/ngspice47-reference/cli/bin/ngspice" \
   --spinit "$PWD/third_party/ngspice47-reference/cli/share/ngspice/scripts/spinit" \
-  --jobs 8 --timeout 10
+  --neospice-source "$PWD" \
+  --ngspice-source "$PWD/third_party/ngspice47-reference/ngspice-47.tar.gz" \
+  --jobs 2 --timeout 120
 ```
+
+`--timeout` is the per-simulator wall-clock limit in seconds. The default is
+10 s, which is the historical value. On a loaded machine, slow but convergent
+decks can exceed 10 s. `run.json` records the limit in `timeout_seconds`.
+It also records `source_revisions` for both binaries. For a Git tree, this is
+`git describe --always --dirty --tags`, the commit and whether tracked files
+are clean. A release archive is recorded by its SHA-256. A binary does not
+name its source, so pass the tree it was built from. The neospice tree
+otherwise defaults to the Git tree that contains the binary, and the record
+marks it `inferred`. The reference is never inferred. The revisions are
+checked again at completion. `source_revisions_unchanged` says whether the
+tree moved during the run. `tools/compare_kicad_models.py` accepts the same
+`--timeout`, `--neospice-source` and `--ngspice-source` options, and its
+`--save` output records them.
 
 Use the actual startup file for the selected reference installation. Output must
 be new and outside the input/corpus directories. `--case-id case-v1-...` selects

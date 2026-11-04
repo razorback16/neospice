@@ -73,3 +73,28 @@ def test_legacy_transitions_reject_ambiguous_current_rows():
     row = {'file': 'a.lib', 'name': 'DUP', 'status': 'MATCH'}
     with pytest.raises(ValueError, match='ambiguous legacy case'):
         status_transitions([row, dict(row, status='MISMATCH')], [row])
+
+
+def test_timeout_option_defaults_to_ten_seconds_and_rejects_nonpositive():
+    import argparse
+    from compare_kicad_models import DEFAULT_TIMEOUT_SECONDS, positive_seconds
+    assert DEFAULT_TIMEOUT_SECONDS == 10.0
+    assert positive_seconds('120') == 120.0
+    for value in ('0', '-1', 'inf', 'nan', 'ten'):
+        with pytest.raises(argparse.ArgumentTypeError):
+            positive_seconds(value)
+
+
+def test_run_one_test_passes_the_timeout_to_both_simulators(monkeypatch):
+    import compare_kicad_models as tool
+    seen = []
+
+    def fake(netlist, sim_bin, is_ngspice=False, timeout=None):
+        seen.append((is_ngspice, timeout))
+        return False, None, 'Timeout', timeout
+
+    monkeypatch.setattr(tool, 'run_simulator', fake)
+    result = tool.run_one_test(('model', 'D1', 'D', '* deck\n', 'a.lib',
+                                'neo', 'ng', True, False, 42.0))
+    assert result['status'] == 'BOTH_FAIL'
+    assert seen == [(False, 42.0), (True, 42.0)]

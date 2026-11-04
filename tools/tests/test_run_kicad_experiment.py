@@ -221,3 +221,63 @@ def test_changed_provenance_cannot_be_marked_complete(tmp_path,monkeypatch,mutat
         runner.run_experiment(inputs,root,output,binary,binary,startup)
     assert not json.loads((output/'run.json').read_text())['complete']
     assert list((output/'cases').rglob('comparison.json'))
+
+
+def _work_tree(path):
+    import subprocess
+    path.mkdir()
+    for args in (['init', '-q'], ['config', 'user.email', 't@example.invalid'],
+                 ['config', 'user.name', 'test']):
+        subprocess.run(['git', '-C', str(path), *args], check=True)
+    (path/'src.txt').write_text('one\n')
+    subprocess.run(['git', '-C', str(path), 'add', 'src.txt'], check=True)
+    subprocess.run(['git', '-C', str(path), 'commit', '-q', '-m', 'one'], check=True)
+    return path
+
+
+def test_source_revision_records_describe_and_cleanliness(tmp_path):
+    tree = _work_tree(tmp_path/'tree')
+    clean = runner.run_source_revisions(tmp_path/'nowhere'/'neospice', tree, None)
+    assert clean['reference'] is None
+    neo = clean['neospice']
+    assert neo['kind'] == 'git' and neo['clean'] is True and not neo['inferred']
+    assert neo['describe'] == neo['commit'][:12]
+    (tree/'untracked.txt').write_text('x\n')
+    assert runner.run_source_revisions(None, tree)['neospice']['untracked_files'] == 1
+    assert runner.run_source_revisions(None, tree)['neospice']['clean'] is True
+    (tree/'src.txt').write_text('two\n')
+    dirty = runner.run_source_revisions(None, tree)['neospice']
+    assert dirty['clean'] is False and dirty['describe'].endswith('-dirty')
+
+
+def test_neospice_source_is_inferred_but_reference_never_is(tmp_path):
+    tree = _work_tree(tmp_path/'tree')
+    (tree/'build').mkdir()
+    binary = tree/'build'/'neospice'
+    archive = tmp_path/'ngspice-47.tar.gz'; archive.write_bytes(b'archive')
+    revisions = runner.run_source_revisions(binary, None, archive)
+    assert revisions['neospice']['inferred'] and revisions['neospice']['toplevel'] == str(tree.resolve())
+    assert revisions['reference']['kind'] == 'file' and revisions['reference']['bytes'] == 7
+    assert runner.run_source_revisions(binary, None, None)['reference'] is None
+
+
+def test_run_json_records_timeout_and_source_revisions(tmp_path, monkeypatch):
+    root=tmp_path/'Models';root.mkdir();(root/'a.lib').write_text('.model D D (IS=1e-14)\n')
+    inputs=tmp_path/'inputs';freeze(root,inputs,check_revision=False)
+    tree=_work_tree(tmp_path/'tree')
+    binary=tmp_path/'binary';binary.write_text('not executed')
+    startup=tmp_path/'spinit';startup.write_text('* explicit startup\n')
+    inventory=runner.runtime_inventory(binary,binary,startup)
+    monkeypatch.setattr(runner,'preflight',lambda *a,**kw:dict(inventory=inventory))
+    seen=[]
+    def simulated(binary,is_ref,deck,directory,env,timeout):
+        seen.append(timeout)
+        return dict(ok=True,values={s:1.0 for s in runner.expected_observables(deck.read_text())})
+    monkeypatch.setattr(runner,'run_simulator',simulated)
+    output=tmp_path/'output'
+    runner.run_experiment(inputs,root,output,binary,binary,startup,timeout=120,neospice_source=tree)
+    plan=json.loads((output/'run.json').read_text())
+    assert plan['complete'] and plan['timeout_seconds']==120 and set(seen)=={120}
+    assert plan['source_revisions']['neospice']['clean'] is True
+    assert plan['source_revisions']['reference'] is None
+    assert plan['source_revisions_unchanged'] is True
