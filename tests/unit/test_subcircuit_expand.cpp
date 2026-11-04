@@ -9,6 +9,9 @@
 #include "devices/vsource.hpp"
 #include "devices/ccvs.hpp"
 #include "devices/cccs.hpp"
+#include "api/neospice.hpp"
+#include "framework/ngspice_runner.hpp"
+#include "framework/comparator.hpp"
 
 using namespace neospice;
 
@@ -1290,4 +1293,143 @@ TEST(SubcircuitExpand, ParamKeyNameMatchesSubcktName) {
     }
     EXPECT_TRUE(found_r1) << "x1.r1 missing — subckt expansion failed";
     EXPECT_NEAR(result.voltage("out"), 10.0 * 1000.0 / (150.0 + 1000.0), 1e-3);
+}
+
+// -----------------------------------------------------------------------
+// PSpice OPTIONAL: interface nodes (dig000.lib / analog.lib header form)
+//
+//   .subckt nand_AD a b c out
+//   +   optional: dpwr=$g_dpwr dgnd=$g_dgnd
+//   +   params: mntymxdly=0 io_level=0
+//
+// The entries are nodes with default node connections, not parameters.
+// neospice used to store them as parameters, print "failed to evaluate
+// .param 'dpwr' -- defaulting to 0", and expand the body with dpwr as a
+// floating local node. ngspice 47 removes the section only while translating
+// a digital U-device subcircuit (inpcompat.c). Otherwise every instance is
+// fatal: it reads "optional:" as a port and the $-valued entries as numparam
+// expressions. Defining such a subcircuit without instantiating it is fine
+// in both engines.
+// -----------------------------------------------------------------------
+TEST(SubcircuitExpand, OptionalInterfaceNodesInstanceFailsLikeNgspice47) {
+    const std::string path =
+        std::string(TEST_CIRCUITS_DIR) + "/subckt_optional_nodes_instance.cir";
+
+    NgspiceRunner reference;
+    bool reference_solved = false;
+    try {
+        reference_solved = !reference.run_dc(path).node_voltages.empty();
+    } catch (const std::exception&) {
+    }
+    EXPECT_FALSE(reference_solved)
+        << "ngspice 47 now instantiates an OPTIONAL: subcircuit; implement the "
+           "interface-node semantics and compare instead of rejecting";
+
+    Simulator simulator;
+    testing::internal::CaptureStderr();
+    std::string message;
+    try {
+        (void)simulator.load(path);
+    } catch (const ParseError& e) {
+        message = e.what();
+    }
+    const std::string stderr_text = testing::internal::GetCapturedStderr();
+    EXPECT_NE(message.find("OPTIONAL:"), std::string::npos) << message;
+    EXPECT_NE(message.find("dpwr=$g_dpwr"), std::string::npos) << message;
+    EXPECT_NE(message.find("'x1'"), std::string::npos) << message;
+    EXPECT_EQ(stderr_text.find("failed to evaluate .param"), std::string::npos)
+        << "OPTIONAL: nodes must not be evaluated as parameters:\n" << stderr_text;
+}
+
+TEST(SubcircuitExpand, OptionalInterfaceNodesUninstantiatedMatchNgspice47) {
+    const std::string path =
+        std::string(TEST_CIRCUITS_DIR) + "/subckt_optional_nodes_unused.cir";
+    NgspiceRunner reference;
+    const auto expected = reference.run_dc(path);
+
+    Simulator simulator;
+    testing::internal::CaptureStderr();
+    auto circuit = simulator.load(path);
+    const auto actual = simulator.run_dc(circuit);
+    const std::string stderr_text = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(stderr_text.find("failed to evaluate .param"), std::string::npos) << stderr_text;
+
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    EXPECT_NEAR(actual.branch_currents.at("i(v1)"), -1e-3, 1e-12);
+}
+
+// Glued keyword, spaced "node = default" entries, and a definition nested in
+// another subcircuit (whose header is re-emitted during extraction) all keep
+// the OPTIONAL: entries as nodes. Parameters after PARAMS: remain parameters.
+TEST(SubcircuitExpand, OptionalInterfaceNodesAllHeaderFormsAreNodes) {
+    for (const char* header : {".subckt sub a b optional:dpwr=$g_dpwr params: rv=1k",
+                               ".subckt sub a b optional: dpwr = $g_dpwr params: rv=1k",
+                               ".subckt sub a b OPTIONAL: DPWR=$G_DPWR PARAMS: RV=1k"}) {
+        SCOPED_TRACE(header);
+        const std::string netlist = wrap(std::string(header) + R"(
+r1 a dpwr {rv}
+r2 dpwr b 2k
+.ends sub
+v1 in 0 3
+x1 in 0 sub
+.op
+)");
+        NetlistParser parser;
+        testing::internal::CaptureStderr();
+        EXPECT_THROW(parser.parse(netlist), ParseError);
+        const std::string stderr_text = testing::internal::GetCapturedStderr();
+        EXPECT_EQ(stderr_text.find("failed to evaluate .param"), std::string::npos) << stderr_text;
+    }
+
+    const std::string nested = wrap(R"(
+.subckt outer a b
+.subckt inner p q
++ optional: dpwr=$g_dpwr
++ params: rv=1k
+r1 p dpwr {rv}
+r2 dpwr q 2k
+.ends inner
+xi a b inner
+.ends outer
+v1 in 0 3
+x1 in 0 outer
+.op
+)");
+    NetlistParser parser;
+    try {
+        (void)parser.parse(nested);
+        ADD_FAILURE() << "nested OPTIONAL: instance was expanded";
+    } catch (const ParseError& e) {
+        EXPECT_NE(std::string(e.what()).find("x1.xi"), std::string::npos) << e.what();
+    }
+}
+
+// ngspice 47 strips OPTIONAL: from a subcircuit whose body it translates as
+// digital U devices (inpcompat.c), so the KiCad 74xx libraries instantiate
+// there. neospice has no digital simulation. It must report the digital
+// primitive, which is the real limitation, and not the OPTIONAL: section.
+TEST(SubcircuitExpand, OptionalInterfaceNodesOnDigitalBodyReportDigitalPrimitive) {
+    const std::string netlist = wrap(R"(
+.subckt 7404 a y
++ optional: dpwr=$g_dpwr dgnd=$g_dgnd
++ params: mntymxdly=0 io_level=0
+u1 inv dpwr dgnd a y dly_7404 io_std mntymxdly={mntymxdly} io_level={io_level}
+.ends 7404
+v1 in 0 3
+x1 in out 7404
+.op
+)");
+    NetlistParser parser;
+    testing::internal::CaptureStderr();
+    std::string message;
+    try {
+        (void)parser.parse(netlist);
+    } catch (const ParseError& e) {
+        message = e.what();
+    }
+    const std::string stderr_text = testing::internal::GetCapturedStderr();
+    EXPECT_NE(message.find("digital primitive"), std::string::npos) << message;
+    EXPECT_EQ(message.find("OPTIONAL:"), std::string::npos) << message;
+    EXPECT_EQ(stderr_text.find("failed to evaluate .param"), std::string::npos) << stderr_text;
 }

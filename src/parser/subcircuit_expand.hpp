@@ -21,6 +21,10 @@ constexpr int MAX_SUBCIRCUIT_DEPTH = 100;
 /// @param global_nodes   Node names declared via .global that should never be
 ///                       prefixed during subcircuit expansion (case-insensitive,
 ///                       stored as lowercase).
+/// Is this tokenized card a PSpice digital primitive (U device)?
+/// Defined in netlist_parser.cpp beside the digital-primitive rejection.
+bool is_pspice_digital_primitive(const std::vector<std::string>& tokens);
+
 std::vector<TokenizedLine> expand_all_instances(
     const std::vector<TokenizedLine>& lines,
     const std::unordered_map<std::string, SubcircuitDef>& all_defs,

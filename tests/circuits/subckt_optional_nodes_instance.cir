@@ -1,0 +1,13 @@
+PSpice OPTIONAL: interface nodes on an analog subcircuit instance
+* The dig000.lib/analog.lib header form. ngspice 47 keeps the OPTIONAL:
+* section outside digital U-device translation and fails to instantiate it.
+.subckt sub a b
++ optional: dpwr=$g_dpwr dgnd=$g_dgnd
++ params: rv=1k
+r1 a dpwr {rv}
+r2 dpwr b 2k
+.ends sub
+v1 in 0 3
+x1 in 0 sub
+.op
+.end

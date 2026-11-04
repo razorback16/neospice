@@ -1,0 +1,15 @@
+PSpice OPTIONAL: subcircuit defined but not instantiated
+* A library can define such a subcircuit; only instantiating it fails.
+.subckt sub a b
++ optional: dpwr=$g_dpwr dgnd=$g_dgnd
++ params: rv=1k
+r1 a dpwr {rv}
+r2 dpwr b 2k
+.ends sub
+.subckt div a b params: rv=1k
+r1 a b {rv}
+.ends div
+v1 in 0 3
+x2 in 0 div rv=3k
+.op
+.end

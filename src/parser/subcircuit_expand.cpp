@@ -481,10 +481,12 @@ void extract_nested_defs(
             current_def.name = to_lower(line.tokens[1]);
             current_def.ports.clear();
             current_def.default_params.clear();
+            current_def.optional_nodes.clear();
             current_def.body.clear();
             current_def.source_line = line.line_number;
 
             bool seen_param = false;
+            bool in_optional = false;  // inside a PSpice OPTIONAL: section
             for (size_t i = 2; i < line.tokens.size(); ++i) {
                 std::string tok = line.tokens[i];
                 std::string tok_lower = to_lower(tok);
@@ -495,6 +497,7 @@ void extract_nested_defs(
                     size_t kl = std::char_traits<char>::length(kw);
                     if (tok_lower.size() > kl && tok_lower.compare(0, kl, kw) == 0) {
                         if (kw[0] == 'p') seen_param = true;
+                        in_optional = kw[0] == 'o';
                         tok = tok.substr(kl);
                         tok_lower = to_lower(tok);
                         break;
@@ -503,6 +506,7 @@ void extract_nested_defs(
                 // PSpice section keywords — skip the keyword itself
                 if (tok_lower == "params:" || tok_lower == "optional:" || tok_lower == "text:") {
                     if (tok_lower == "params:") seen_param = true;
+                    in_optional = tok_lower == "optional:";
                     continue;
                 }
                 auto eq_pos = tok.find('=');
@@ -515,13 +519,22 @@ void extract_nested_defs(
                         to_lower(line.tokens[i + 1]) != "optional:") {
                         val = line.tokens[++i];
                     }
+                    if (in_optional) {
+                        // OPTIONAL: declares interface nodes with default node
+                        // connections, not parameters (PSpice .SUBCKT syntax).
+                        current_def.optional_nodes.emplace_back(key, to_lower(val));
+                        continue;
+                    }
                     current_def.default_params.emplace_back(key, val);
                     seen_param = true;
-                } else if (seen_param && i + 1 < line.tokens.size() &&
+                } else if ((seen_param || in_optional) && i + 1 < line.tokens.size() &&
                            line.tokens[i + 1] == "=" && i + 2 < line.tokens.size()) {
                     std::string key = to_lower(tok);
                     std::string val = line.tokens[i + 2];
-                    current_def.default_params.emplace_back(key, val);
+                    if (in_optional)
+                        current_def.optional_nodes.emplace_back(key, to_lower(val));
+                    else
+                        current_def.default_params.emplace_back(key, val);
                     i += 2;
                 } else {
                     current_def.ports.push_back(to_lower(tok));
@@ -554,6 +567,13 @@ void extract_nested_defs(
                 subckt_hdr.tokens.push_back(inner_def.name);
                 for (const auto& port : inner_def.ports) {
                     subckt_hdr.tokens.push_back(port);
+                }
+                if (!inner_def.optional_nodes.empty()) {
+                    subckt_hdr.tokens.push_back("optional:");
+                    for (const auto& [node, dflt] : inner_def.optional_nodes)
+                        subckt_hdr.tokens.push_back(node + "=" + dflt);
+                    // Close the OPTIONAL: section so defaults stay parameters.
+                    subckt_hdr.tokens.push_back("params:");
                 }
                 for (const auto& [key, val] : inner_def.default_params) {
                     subckt_hdr.tokens.push_back(key + "=" + val);
@@ -776,6 +796,34 @@ std::vector<TokenizedLine> expand_instance(
                          std::to_string(MAX_SUBCIRCUIT_DEPTH) +
                          ") exceeded — possible infinite recursion in subcircuit '" +
                          def.name + "'");
+    }
+
+    // PSpice OPTIONAL: interface nodes. ngspice 47 removes an OPTIONAL:
+    // section only when it translates a digital (U-device) subcircuit
+    // (inpcompat.c). Elsewhere the section stays on the .subckt line: the
+    // keyword is read as a port and each node=default entry as a parameter
+    // whose node-name value fails numparam evaluation, so every instance of
+    // such a subcircuit is fatal in ngspice 47. Treating the entries as
+    // parameters that default to 0 would also be wrong. They are nodes, and the
+    // body's references to them would become floating local nodes. Refuse the
+    // instance explicitly instead.
+    //
+    // A body that holds digital primitives is the case ngspice 47 translates.
+    // neospice has no digital simulation, so expansion continues and the
+    // primitive itself is rejected with the accurate diagnostic.
+    const bool digital_body =
+        std::any_of(def.body.begin(), def.body.end(), [](const TokenizedLine& line) {
+            return is_pspice_digital_primitive(line.tokens);
+        });
+    if (!def.optional_nodes.empty() && !digital_body) {
+        std::string nodes;
+        for (const auto& [node, dflt] : def.optional_nodes)
+            nodes += (nodes.empty() ? "" : ", ") + node + "=" + dflt;
+        throw ParseError("Line " + std::to_string(line_number) + ": instance '" +
+                         instance_prefix + "' of subcircuit '" + def.name +
+                         "' requires PSpice OPTIONAL: interface nodes (" + nodes +
+                         "), which are not supported (ngspice 47 also rejects "
+                         "them outside digital U-device translation)");
     }
 
     // Verify port count matches — use a local copy so we can truncate

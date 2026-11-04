@@ -586,6 +586,11 @@ static std::string extract_lib_section(const std::string& content,
 
 } // anonymous namespace
 
+bool is_pspice_digital_primitive(const std::vector<std::string>& tokens) {
+    return !tokens.empty() && (tokens[0][0] == 'u' || tokens[0][0] == 'U') &&
+           is_digital_primitive_card(tokens);
+}
+
 // Parse a .func directive from a tokenized line and add to func_defs.
 // .func name(arg1, arg2, ...) {body}
 // The tokenizer splits on whitespace, so tokens will be like:
@@ -784,10 +789,12 @@ void NetlistParser::pass0_extract_subcircuits(
                 current_def.name = to_lower(line.tokens[1]);
                 current_def.ports.clear();
                 current_def.default_params.clear();
+                current_def.optional_nodes.clear();
                 current_def.body.clear();
                 current_def.source_line = line.line_number;
 
                 bool seen_param = false;
+                bool in_optional = false;  // inside a PSpice OPTIONAL: section
                 for (size_t i = 2; i < line.tokens.size(); ++i) {
                     std::string tok = line.tokens[i];
                     // Commas separate parameters in PSpice subckt headers
@@ -802,6 +809,7 @@ void NetlistParser::pass0_extract_subcircuits(
                         size_t kl = std::char_traits<char>::length(kw);
                         if (tok_lower.size() > kl && tok_lower.compare(0, kl, kw) == 0) {
                             if (kw[0] == 'p') seen_param = true;
+                            in_optional = kw[0] == 'o';
                             tok = tok.substr(kl);
                             tok_lower = to_lower(tok);
                             break;
@@ -810,6 +818,7 @@ void NetlistParser::pass0_extract_subcircuits(
                     // PSpice section keywords — skip the keyword itself
                     if (tok_lower == "params:" || tok_lower == "optional:" || tok_lower == "text:") {
                         if (tok_lower == "params:") seen_param = true;
+                        in_optional = tok_lower == "optional:";
                         continue;
                     }
                     auto eq_pos = tok.find('=');
@@ -824,14 +833,23 @@ void NetlistParser::pass0_extract_subcircuits(
                             to_lower(line.tokens[i + 1]) != "optional:") {
                             val = line.tokens[++i];
                         }
+                        if (in_optional) {
+                            // OPTIONAL: declares interface nodes with default node
+                            // connections, not parameters (PSpice .SUBCKT syntax).
+                            current_def.optional_nodes.emplace_back(key, to_lower(val));
+                            continue;
+                        }
                         current_def.default_params.emplace_back(key, val);
                         seen_param = true;
-                    } else if (seen_param && i + 1 < line.tokens.size() &&
+                    } else if ((seen_param || in_optional) && i + 1 < line.tokens.size() &&
                                line.tokens[i + 1] == "=" && i + 2 < line.tokens.size()) {
                         // Handle "key = value" (spaces around =)
                         std::string key = to_lower(tok);
                         std::string val = line.tokens[i + 2];
-                        current_def.default_params.emplace_back(key, val);
+                        if (in_optional)
+                            current_def.optional_nodes.emplace_back(key, to_lower(val));
+                        else
+                            current_def.default_params.emplace_back(key, val);
                         i += 2;
                     } else {
                         // No '=' => port name (some dialects mix ports and params freely)
@@ -870,6 +888,13 @@ void NetlistParser::pass0_extract_subcircuits(
                     subckt_hdr.tokens.push_back(inner_def.name);
                     for (const auto& port : inner_def.ports) {
                         subckt_hdr.tokens.push_back(port);
+                    }
+                    if (!inner_def.optional_nodes.empty()) {
+                        subckt_hdr.tokens.push_back("optional:");
+                        for (const auto& [node, dflt] : inner_def.optional_nodes)
+                            subckt_hdr.tokens.push_back(node + "=" + dflt);
+                        // Close the OPTIONAL: section so defaults stay parameters.
+                        subckt_hdr.tokens.push_back("params:");
                     }
                     for (const auto& [key, val] : inner_def.default_params) {
                         subckt_hdr.tokens.push_back(key + "=" + val);
