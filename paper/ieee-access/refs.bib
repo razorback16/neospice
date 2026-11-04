@@ -1,0 +1,465 @@
+% Bibliography for the neospice IEEE Access manuscript.
+% Every DOI below was resolved through the Crossref API on 2026-11-03 and its
+% title, venue, volume, issue, pages and year checked against the record.
+% Online entries were checked to resolve (HTTP 200) on 2026-11-03 unless noted.
+
+% ---------------------------------------------------------------- SPICE lineage
+@techreport{nagel1975spice2,
+  author      = {Nagel, Laurence W.},
+  title       = {{SPICE2}: A Computer Program to Simulate Semiconductor Circuits},
+  institution = {Electronics Research Laboratory, University of California, Berkeley},
+  type        = {Memorandum},
+  number      = {UCB/ERL M520},
+  address     = {Berkeley, CA, USA},
+  year        = {1975},
+  month       = may,
+  url         = {https://www2.eecs.berkeley.edu/Pubs/TechRpts/1975/9602.html}
+}
+
+@article{ho1975mna,
+  author  = {Ho, Chung-Wen and Ruehli, Albert E. and Brennan, Pierce A.},
+  title   = {The Modified Nodal Approach to Network Analysis},
+  journal = {IEEE Transactions on Circuits and Systems},
+  volume  = {22},
+  number  = {6},
+  pages   = {504--509},
+  year    = {1975},
+  doi     = {10.1109/TCS.1975.1084079}
+}
+
+@article{brayton1972bdf,
+  author  = {Brayton, Robert K. and Gustavson, Fred G. and Hachtel, Gary D.},
+  title   = {A New Efficient Algorithm for Solving Differential-Algebraic Systems Using Implicit Backward Differentiation Formulas},
+  journal = {Proceedings of the IEEE},
+  volume  = {60},
+  number  = {1},
+  pages   = {98--108},
+  year    = {1972},
+  doi     = {10.1109/PROC.1972.8562}
+}
+
+@book{kundert1995designers,
+  author    = {Kundert, Kenneth S.},
+  title     = {The Designer's Guide to {SPICE} and {Spectre}},
+  publisher = {Kluwer Academic Publishers},
+  address   = {Boston, MA, USA},
+  year      = {1995},
+  doi       = {10.1007/b101824}
+}
+
+@manual{ngspice47manual,
+  author       = {Vogt, Holger and Atkinson, Giles and Warning, Dietmar and Nenzi, Paolo},
+  title        = {Ngspice User's Manual, Version 47},
+  organization = {ngspice project},
+  year         = {2026},
+  month        = aug,
+  url          = {https://ngspice.sourceforge.io/docs/ngspice-47-manual.pdf},
+  note         = {Release manual dated Aug. 11, 2026; title page checked Nov. 3, 2026}
+}
+
+@inproceedings{lannutti2012klu,
+  author    = {Lannutti, Francesco and Nenzi, Paolo and Olivieri, Mauro},
+  title     = {{KLU} Sparse Direct Linear Solver Implementation into {NGSPICE}},
+  booktitle = {Proceedings of the 19th International Conference Mixed Design of Integrated Circuits and Systems (MIXDES)},
+  address   = {Warsaw, Poland},
+  pages     = {69--73},
+  year      = {2012},
+  note      = {Citation as given in the ngspice 47 manual, reference [28]}
+}
+
+@phdthesis{quarles1989,
+  author = {Quarles, Thomas L.},
+  title  = {Analysis of Performance and Convergence Issues for Circuit Simulation},
+  school = {EECS Department, University of California, Berkeley},
+  year   = {1989},
+  month  = apr,
+  note   = {Technical Report UCB/ERL M89/42},
+  url    = {https://www2.eecs.berkeley.edu/Pubs/TechRpts/1989/1216.html}
+}
+
+@misc{ngspiceshared,
+  author       = {{ngspice project}},
+  title        = {Ngspice as a Shared Library},
+  howpublished = {\url{https://ngspice.sourceforge.io/shared.html}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@misc{ngspiceparallel,
+  author       = {{ngspice project}},
+  title        = {Parallel Simulation with Multiple Ngspice Instances},
+  howpublished = {\url{https://ngspice.sourceforge.io/parallel.html}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@misc{ngspiceosdi,
+  author       = {{ngspice project}},
+  title        = {Verilog-{A} Models in Ngspice through {OSDI}},
+  howpublished = {\url{https://ngspice.sourceforge.io/osdi.html}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+% ---------------------------------------------------------------- other simulators
+@techreport{thornquist2010xyce,
+  author      = {Thornquist, Heidi and Rankin, Eric and Mei, Ting and Schiek, Richard and Keiter, Eric and Russo, Thomas},
+  title       = {Xyce Parallel Electronic Simulator Design},
+  institution = {Sandia National Laboratories},
+  address     = {Albuquerque, NM, USA},
+  year        = {2010},
+  doi         = {10.2172/1029823}
+}
+
+@misc{xyceabout,
+  author       = {{Sandia National Laboratories}},
+  title        = {About {Xyce}},
+  howpublished = {\url{https://xyce.sandia.gov/about-xyce/}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@techreport{keiter2025xyceguide,
+  author      = {Keiter, Eric R. and Schiek, Richard L. and Thornquist, Heidi K. and Mei, Ting and Verley, Jason C. and Aadithya, Karthik V. and Schickling, Joshua D. and Hennigan, Gary L.},
+  title       = {{Xyce} Parallel Electronic Simulator Users' Guide, Version 7.10},
+  institution = {Sandia National Laboratories},
+  number      = {SAND2025-05995},
+  year        = {2025},
+  month       = may,
+  doi         = {10.2172/2585574}
+}
+
+@techreport{sholander2020xyceinterface,
+  author      = {Sholander, Peter E. and Schiek, Richard L.},
+  title       = {Application Note: Mixed Signal Simulation with {Xyce} 7.1},
+  institution = {Sandia National Laboratories},
+  number      = {SAND2020-5614},
+  year        = {2020},
+  month       = jun,
+  url         = {https://xyce.sandia.gov/files/xyce/AppNote-MixedSignal.pdf}
+}
+
+@inproceedings{davis2003gnucap,
+  author    = {Davis, Albert T.},
+  title     = {An Overview of Algorithms in {Gnucap}},
+  booktitle = {Proceedings of the 15th Biennial University/Government/Industry Microelectronics Symposium},
+  pages     = {360--361},
+  year      = {2003},
+  doi       = {10.1109/UGIM.2003.1225766}
+}
+
+@article{brinson2009qucs,
+  author  = {Brinson, M. E. and Jahn, S.},
+  title   = {Qucs: A {GPL} Software Package for Circuit Simulation, Compact Device Modelling and Circuit Macromodelling from {DC} to {RF} and Beyond},
+  journal = {International Journal of Numerical Modelling: Electronic Networks, Devices and Fields},
+  volume  = {22},
+  number  = {4},
+  pages   = {297--319},
+  year    = {2009},
+  doi     = {10.1002/jnm.702}
+}
+
+@article{grabinski2014opensource,
+  author  = {Grabinski, Wladek and Brinson, Mike and Nenzi, Paolo and Lannutti, Francesco and Makris, Nikolaos and Antonopoulos, Angelos and Bucher, Matthias},
+  title   = {Open-Source Circuit Simulation Tools for {RF} Compact Semiconductor Device Modelling},
+  journal = {International Journal of Numerical Modelling: Electronic Networks, Devices and Fields},
+  volume  = {27},
+  number  = {5--6},
+  pages   = {761--779},
+  year    = {2014},
+  doi     = {10.1002/jnm.1973}
+}
+
+@misc{spicesharp,
+  author       = {{SpiceSharp contributors}},
+  title        = {{SpiceSharp}: A {SPICE}-Like Circuit Simulator Library in {C\#}},
+  howpublished = {\url{https://github.com/SpiceSharp/SpiceSharp}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@misc{hspice,
+  author       = {{Synopsys}},
+  title        = {{PrimeSim HSPICE}},
+  howpublished = {\url{https://www.synopsys.com/implementation-and-signoff/ams-simulation/primesim-hspice.html}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@misc{pyspice,
+  author       = {{PySpice project}},
+  title        = {{PySpice} 1.5: Overview},
+  howpublished = {\url{https://pyspice.fabrice-salvaire.fr/releases/v1.5/overview.html}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@misc{circulax,
+  author       = {{circulax contributors}},
+  title        = {circulax: Differentiable Circuit Simulator Based on {JAX}},
+  howpublished = {\url{https://github.com/gdsfactory/circulax}},
+  note         = {Software repository; accessed: Nov. 3, 2026}
+}
+
+@article{kuthe2020verilogae,
+  author  = {Kuthe, Pascal and M{\"u}ller, Markus and Schr{\"o}ter, Michael},
+  title   = {{VerilogAE}: An Open Source {Verilog-A} Compiler for Compact Model Parameter Extraction},
+  journal = {IEEE Journal of the Electron Devices Society},
+  volume  = {8},
+  pages   = {1416--1423},
+  year    = {2020},
+  doi     = {10.1109/JEDS.2020.3023165}
+}
+
+% ---------------------------------------------------------------- sparse solvers
+@article{markowitz1957,
+  author  = {Markowitz, Harry M.},
+  title   = {The Elimination Form of the Inverse and Its Application to Linear Programming},
+  journal = {Management Science},
+  volume  = {3},
+  number  = {3},
+  pages   = {255--269},
+  year    = {1957},
+  doi     = {10.1287/mnsc.3.3.255}
+}
+
+@misc{kundert1988sparse,
+  author       = {Kundert, Kenneth S. and Sangiovanni-Vincentelli, Alberto},
+  title        = {{Sparse} 1.3: A Sparse Linear Equation Solver},
+  howpublished = {University of California, Berkeley. Distributed through Netlib, \url{https://netlib.org/sparse/}},
+  year         = {1988},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@incollection{kundert1986sparse,
+  author    = {Kundert, Kenneth S.},
+  title     = {Sparse Matrix Techniques},
+  booktitle = {Circuit Analysis, Simulation and Design},
+  editor    = {Ruehli, Albert E.},
+  publisher = {North-Holland},
+  address   = {Amsterdam, The Netherlands},
+  year      = {1986}
+}
+
+@article{gilbert1988sparse,
+  author  = {Gilbert, John R. and Peierls, Tim},
+  title   = {Sparse Partial Pivoting in Time Proportional to Arithmetic Operations},
+  journal = {SIAM Journal on Scientific and Statistical Computing},
+  volume  = {9},
+  number  = {5},
+  pages   = {862--874},
+  year    = {1988},
+  doi     = {10.1137/0909058}
+}
+
+@article{amestoy1996amd,
+  author  = {Amestoy, Patrick R. and Davis, Timothy A. and Duff, Iain S.},
+  title   = {An Approximate Minimum Degree Ordering Algorithm},
+  journal = {SIAM Journal on Matrix Analysis and Applications},
+  volume  = {17},
+  number  = {4},
+  pages   = {886--905},
+  year    = {1996},
+  doi     = {10.1137/S0895479894278952}
+}
+
+@article{amestoy2004amd837,
+  author  = {Amestoy, Patrick R. and Davis, Timothy A. and Duff, Iain S.},
+  title   = {Algorithm 837: {AMD}, an Approximate Minimum Degree Ordering Algorithm},
+  journal = {ACM Transactions on Mathematical Software},
+  volume  = {30},
+  number  = {3},
+  pages   = {381--388},
+  year    = {2004},
+  doi     = {10.1145/1024074.1024081}
+}
+
+@article{davis2010klu,
+  author  = {Davis, Timothy A. and Palamadai Natarajan, Ekanathan},
+  title   = {Algorithm 907: {KLU}, A Direct Sparse Solver for Circuit Simulation Problems},
+  journal = {ACM Transactions on Mathematical Software},
+  volume  = {37},
+  number  = {3},
+  pages   = {36:1--36:17},
+  year    = {2010},
+  doi     = {10.1145/1824801.1824814}
+}
+
+@book{davis2006direct,
+  author    = {Davis, Timothy A.},
+  title     = {Direct Methods for Sparse Linear Systems},
+  publisher = {SIAM},
+  address   = {Philadelphia, PA, USA},
+  year      = {2006},
+  doi       = {10.1137/1.9780898718881}
+}
+
+@article{chen2013nicslu,
+  author  = {Chen, Xiaoming and Wang, Yu and Yang, Huazhong},
+  title   = {{NICSLU}: An Adaptive Sparse Matrix Solver for Parallel Circuit Simulation},
+  journal = {IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems},
+  volume  = {32},
+  number  = {2},
+  pages   = {261--274},
+  year    = {2013},
+  doi     = {10.1109/TCAD.2012.2217964}
+}
+
+% ---------------------------------------------------------------- sensitivity and noise
+@article{director1969adjoint,
+  author  = {Director, Stephen W. and Rohrer, Ronald A.},
+  title   = {The Generalized Adjoint Network and Network Sensitivities},
+  journal = {IEEE Transactions on Circuit Theory},
+  volume  = {16},
+  number  = {3},
+  pages   = {318--323},
+  year    = {1969},
+  doi     = {10.1109/TCT.1969.1082965}
+}
+
+@article{rohrer1971noise,
+  author  = {Rohrer, Ronald A. and Nagel, Laurence W. and Meyer, Robert G. and Weber, Lynn},
+  title   = {Computationally Efficient Electronic-Circuit Noise Calculations},
+  journal = {IEEE Journal of Solid-State Circuits},
+  volume  = {6},
+  number  = {4},
+  pages   = {204--213},
+  year    = {1971},
+  doi     = {10.1109/JSSC.1971.1050169}
+}
+
+@article{hocevar1985transient,
+  author  = {Hocevar, Dale E. and Yang, Ping and Trick, Timothy N. and Epler, Berton D.},
+  title   = {Transient Sensitivity Computation for {MOSFET} Circuits},
+  journal = {IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems},
+  volume  = {4},
+  number  = {4},
+  pages   = {609--620},
+  year    = {1985},
+  doi     = {10.1109/TCAD.1985.1270161}
+}
+
+% ---------------------------------------------------------------- device models
+@article{gummel1970,
+  author  = {Gummel, Hermann K. and Poon, H. C.},
+  title   = {An Integral Charge Control Model of Bipolar Transistors},
+  journal = {Bell System Technical Journal},
+  volume  = {49},
+  number  = {5},
+  pages   = {827--852},
+  year    = {1970},
+  doi     = {10.1002/j.1538-7305.1970.tb01803.x}
+}
+
+@article{mcandrew1996vbic,
+  author  = {McAndrew, C. C. and Seitchik, J. A. and Bowers, D. F. and Dunn, M. and Foisy, M. and Getreu, I. and McSwain, M. and Moinian, S. and Parker, J. and Roulston, D. J. and Schr{\"o}ter, M. and van Wijnen, P. and Wagner, L. F.},
+  title   = {{VBIC95}, the Vertical Bipolar Inter-Company Model},
+  journal = {IEEE Journal of Solid-State Circuits},
+  volume  = {31},
+  number  = {10},
+  pages   = {1476--1483},
+  year    = {1996},
+  doi     = {10.1109/4.540058}
+}
+
+@manual{bsim4manual,
+  author       = {Liu, Weidong and Xi, Xuemei and Dunga, Mohan and Niknejad, Ali and Yang, Wenwei and Hu, Chenming and Morshed, Tanvir and Lu, Darsen},
+  title        = {{BSIM4.7.0} {MOSFET} Model: User's Manual},
+  organization = {BSIM Research Group, University of California, Berkeley},
+  address      = {Berkeley, CA, USA},
+  year         = {2011},
+  url          = {https://www.bsim.berkeley.edu/BSIM4/BSIM470.zip},
+  note         = {Release of Apr. 8, 2011}
+}
+
+@article{miuramattausch2006hisim2,
+  author  = {Miura-Mattausch, M. and Sadachika, N. and Navarro, D. and Suzuki, G. and Takeda, Y. and Miyake, M. and Warabino, T. and Mizukane, Y. and Inagaki, R. and Ezaki, T. and Mattausch, H. J. and Ohguro, T. and Iizuka, T. and Taguchi, M. and Kumashiro, S. and Miyamoto, S.},
+  title   = {{HiSIM2}: Advanced {MOSFET} Model Valid for {RF} Circuit Simulation},
+  journal = {IEEE Transactions on Electron Devices},
+  volume  = {53},
+  number  = {9},
+  pages   = {1994--2007},
+  year    = {2006},
+  doi     = {10.1109/TED.2006.880374}
+}
+
+@article{oritsuki2010hisimhv,
+  author  = {Oritsuki, Yasunori and Yokomichi, Masahiro and Kajiwara, Takahiro and Tanaka, Akihiro and Sadachika, Norio and Miyake, Masataka and Kikuchihara, Hideyuki and Johguchi, Koh and Feldmann, Uwe and Mattausch, Hans J{\"u}rgen and Miura-Mattausch, Mitiko},
+  title   = {{HiSIM-HV}: A Compact Model for Simulation of High-Voltage {MOSFET} Circuits},
+  journal = {IEEE Transactions on Electron Devices},
+  volume  = {57},
+  number  = {10},
+  pages   = {2671--2678},
+  year    = {2010},
+  doi     = {10.1109/TED.2010.2063171}
+}
+
+% ---------------------------------------------------------------- testing
+@article{mckeeman1998differential,
+  author  = {McKeeman, William M.},
+  title   = {Differential Testing for Software},
+  journal = {Digital Technical Journal},
+  volume  = {10},
+  number  = {1},
+  pages   = {100--107},
+  year    = {1998}
+}
+
+@inproceedings{yang2011csmith,
+  author    = {Yang, Xuejun and Chen, Yang and Eide, Eric and Regehr, John},
+  title     = {Finding and Understanding Bugs in {C} Compilers},
+  booktitle = {Proceedings of the 32nd ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI)},
+  pages     = {283--294},
+  year      = {2011},
+  doi       = {10.1145/1993498.1993532}
+}
+
+@inproceedings{serebryany2012asan,
+  author    = {Serebryany, Konstantin and Bruening, Derek and Potapenko, Alexander and Vyukov, Dmitry},
+  title     = {{AddressSanitizer}: A Fast Address Sanity Checker},
+  booktitle = {Proceedings of the 2012 USENIX Annual Technical Conference (USENIX ATC)},
+  pages     = {309--318},
+  year      = {2012},
+  url       = {https://www.usenix.org/conference/atc12/technical-sessions/presentation/serebryany}
+}
+
+@inproceedings{serebryany2016libfuzzer,
+  author    = {Serebryany, Kosta},
+  title     = {Continuous Fuzzing with {libFuzzer} and {AddressSanitizer}},
+  booktitle = {Proceedings of the 2016 IEEE Cybersecurity Development Conference (SecDev)},
+  pages     = {157},
+  year      = {2016},
+  doi       = {10.1109/SecDev.2016.043}
+}
+
+% ---------------------------------------------------------------- tooling and inputs
+@misc{nanobind,
+  author       = {Jakob, Wenzel},
+  title        = {nanobind: Tiny and Efficient {C++}/{Python} Bindings},
+  howpublished = {\url{https://github.com/wjakob/nanobind}},
+  note         = {Accessed: Nov. 3, 2026}
+}
+
+@inproceedings{zakai2011emscripten,
+  author    = {Zakai, Alon},
+  title     = {Emscripten: An {LLVM}-to-{JavaScript} Compiler},
+  booktitle = {Proceedings of the ACM International Conference Companion on Object Oriented Programming Systems Languages and Applications (OOPSLA Companion)},
+  pages     = {301--312},
+  year      = {2011},
+  doi       = {10.1145/2048147.2048224}
+}
+
+@misc{kicadspicelib,
+  author       = {{KiCad-Spice-Library contributors}},
+  title        = {{KiCad-Spice-Library}},
+  howpublished = {\url{https://github.com/kicad-spice-library/KiCad-Spice-Library}},
+  note         = {Commit a8688952bcaab19f567bc4db237b60bde03ef310; accessed: Nov. 3, 2026}
+}
+
+@misc{neospicerepo,
+  author       = {{neospice contributors}},
+  title        = {neospice: A {C++20} Circuit Simulator},
+  howpublished = {\url{https://github.com/razorback16/neospice}},
+  note         = {MIT License. Accessed: Nov. 3, 2026}
+}
+
+@misc{neospicejoss,
+  author       = {Dutta, Subhagato},
+  title        = {neospice: An Embeddable {C++20} Circuit Simulator with {Python} Bindings and Differential {SPICE} Validation},
+  howpublished = {Software paper in preparation for the Journal of Open Source Software},
+  year         = {2026},
+  note         = {Not submitted; draft in the repository at paper/paper.md}
+}
