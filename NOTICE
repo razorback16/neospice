@@ -300,3 +300,139 @@ BSIM4 Terms of Use (UC Berkeley BSIM Research Group):
 
   These modifications were made within the UC Berkeley SPICE3 license
   framework.
+
+
+11. Third-Party Simulation Models
+---------------------------------
+
+The vendor simulation-model files listed below are tracked in the repository
+and included in the source distribution. They are NOT covered by the
+neospice MIT License or by any license in this file. Each keeps its original
+header unchanged. neospice includes them only for non-commercial,
+open-source testing and benchmarking. They are not sold, loaned, rented,
+leased or licensed to anyone, and the neospice license grants no rights in
+them. They are not installed by the binary wheels.
+
+Where a file has no explicit redistribution grant, this section says so.
+Provenance was checked on November 4, 2026 (URLs retrieved that day).
+
+TI site terms (cited below as "TI Terms of Use"). Texas Instruments
+publishes no model-specific license for the TI files below, except the
+license text inside ths4131.lib. Its Online Terms of Use govern downloads
+from ti.com: https://www.ti.com/legal/terms-conditions/terms-of-use.html
+(effective March 27, 2025). Section 4 grants "permission to download,
+reproduce, display, and distribute TI Services solely for non-commercial or
+personal use, provided that you do not modify such TI Services, and
+provided further that you retain all copyright and proprietary notices as
+they appear in such TI Services." Section 7 says software downloaded from
+TI is governed by "the license terms that accompany or are included with
+such Software", and that software with no such terms falls under the
+"Evaluation, Development and Demonstration Software License Agreement"
+(https://www.ti.com/lit/ml/sszo061/sszo061.pdf), which "DOES NOT CONVEY ANY
+LICENSE ... TO DISTRIBUTE THE LICENSED MATERIALS TO ANY THIRD PARTY". TI's
+Important Notice and Disclaimer for design resources
+(https://www.ti.com/legal/important-notice-and-disclaimer.html) permits use
+"only for development of an application that uses the TI products described
+in the resource" and says "Other reproduction and display of these
+resources is prohibited." TI does not state which of these provisions
+applies to SPICE models.
+
+tests/circuits/ths4131.lib
+  Holder:  Texas Instruments Incorporated ("(C) Copyright Texas Instruments
+           Incorporated 1999 All rights reserved").
+  Source:  "THS4131 PSpice No Power Down Model", SLOJ149,
+           https://www.ti.com/lit/zip/sloj149 (https://www.ti.com/product/THS4131).
+           The file is byte-identical to ths4131.txt in that archive.
+  Terms:   in the file. TI "grants the user of this SPICE Macro-model a
+           non-exclusive, nontransferable license to use this SPICE
+           Macro-model", and "The user is granted this license only to use
+           the SPICE Macro-model and is not granted rights to sell, load
+           [sic], rent, lease or license the SPICE Macro-model in whole or in
+           part, or in modified form to anyone other than user." Rights to
+           modifications belong to TI. The license grants use; it does not
+           expressly grant redistribution.
+
+tests/circuits/tlv3201.lib
+  Holder:  Texas Instruments Incorporated ("(C) Copyright 2019 Texas
+           Instruments Incorporated. All rights reserved.").
+  Source:  "TLV3201 PSpice Model", SBOMBT6, https://www.ti.com/lit/zip/sbombt6
+           (https://www.ti.com/product/TLV3201). Below the neospice notice,
+           the file is byte-identical to tlv3201.lib in that archive.
+  Terms:   the TI header has a copyright line and an "as is" disclaimer and
+           no license. The archive has no license file. TI Terms of Use, as
+           above. No explicit redistribution grant. neospice added a
+           delimited comment block at the top of the file that records this
+           provenance and quotes the TI Terms of Use; the TI text is
+           unchanged.
+
+examples/tlv3201.txt
+  Holder:  Texas Instruments Incorporated ("(C) Copyright 2012 Texas
+           Instruments Incorporated. All rights reserved."); "Released by:
+           WEBENCH Design Center, Texas Instruments Inc.", model version 1.0,
+           01JUN2012.
+  Source:  an earlier TI TLV3201 model. ti.com no longer offers this version
+           (the current TLV3201 models are SBOMBT6 and SBOM757B, both 2021).
+           A copy is posted at
+           https://www.mikrocontroller.net/attachment/412280/TLV3201.txt.
+           How this copy was obtained is not recorded.
+  Terms:   the TI header has a copyright line and an "as is" disclaimer and
+           no license. No explicit redistribution grant. Unresolved.
+
+tests/circuits/opa1632.lib
+  Holder:  presumed Texas Instruments Incorporated (a TI part, in TI's
+           macromodel format). This copy has no copyright line or notice.
+  Source:  identical, apart from line endings, to Models/uncategorized/
+           Bordodynovs Electronics Lib/sub/Opa1632.mod in KiCad-Spice-Library
+           at commit
+           a8688952bcaab19f567bc4db237b60bde03ef310
+           (https://github.com/kicad-spice-library/KiCad-Spice-Library), a
+           copy of V. Bordodynov's LTspice library. It is a different model
+           from TI's current "OPA1632 PSpice Model" (SBOC064C,
+           https://www.ti.com/lit/zip/sboc064), whose header reads
+           "(C) Copyright 2009 Texas Instruments Incorporated. All rights
+           reserved." The TI revision of this copy is not established.
+  Terms:   none in the file, and none could be established. No explicit
+           redistribution grant. Unresolved.
+
+tests/circuits/bc547a.lib
+  Holder:  the parameters are the Philips Semiconductors BC547A model
+           (Philips discrete semiconductors are now Nexperia).
+  Source:  the BC547A line of Models/Transistor/BJT/BJT.lib in
+           KiCad-Spice-Library (commit above), which carries MFG=PHILIPS;
+           neospice's copy writes TR=1m2 as TR=1E-3 and omits the
+           LTspice-only VCEO, ICRATING and MFG fields. The same parameter
+           values are in Philips' QBC547A model, e.g.
+           https://ltwiki.org/files/LTspiceIV/Vendor%20List/Philips/Philips_Spice/BC547A.lib.
+  Terms:   the Philips file has no copyright or license text. No
+           model-specific terms were found from Philips or Nexperia. No
+           explicit redistribution grant. Unresolved.
+
+tests/circuits/lm358_ns.lib
+  Holder:  National Semiconductor, Inc. ("(C) National Semiconductor, Inc.
+           Models developed and under copyright by: National Semiconductor,
+           Inc."). National Semiconductor is now part of Texas Instruments.
+  Source:  identical to Models/Operational Amplifier/Lm358.mod in
+           KiCad-Spice-Library (commit above).
+  Terms:   in the file: "This material is intended for free software
+           support. The file may be copied, and distributed; however,
+           reselling the material is illegal". This is an explicit copy and
+           distribution grant without resale.
+
+examples/CD4001.ckt
+  Holder:  Tim Williams, Seven Transistor Labs, LLC ("Tim Williams,
+           2017-10-17"). The RIT4007N7/RIT4007P7 transistor models in it
+           are, per the author, "from Dr. Lynn F. Fuller" (Rochester
+           Institute of Technology), adjusted to measurements.
+  Source:  https://www.seventransistorlabs.com/Images/CD4001_TR.ckt, listed
+           on https://www.seventransistorlabs.com/Modeling/ and announced on
+           https://www.eevblog.com/forum/eda/spice-models/ (October 19,
+           2017). The file is identical except for a missing final newline.
+  Terms:   none in the file. The site's footer reads only "Web page created
+           and maintained by Tim Williams, copyright (c) 2026." No license or
+           redistribution grant. Unresolved.
+
+Referenced, not shipped:
+  tests/stress/repro/lt1001_op.cir includes a KiCad-Spice-Library file by
+  relative path, and tests/reference_models.cmake downloads harprmos.lib at
+  a pinned commit and hash at build time into the build tree. Neither
+  vendor file is tracked or in the source distribution.
