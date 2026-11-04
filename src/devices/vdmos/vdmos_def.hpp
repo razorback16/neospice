@@ -52,8 +52,9 @@ struct VDMOSInstance {
     int VDMOSgNodePrime; /* number of the internal gate node of the mosfet */
     int VDMOStNodePrime; /* number of the internal temp node between voltage source and Rthca */
     int VDIOposPrimeNode; /* number of the internal node of the body diode */
+    int VDIOqpNode;      /* number of soft recovery charge node */
 
-    int VDMOSvcktTbranch; /* equation number of branch equation added for cktTemp source */ 
+    int VDMOSvdevTbranch; /* equation number of branch equation added for cktTemp source */ 
 
     double VDMOSm;   /* parallel device multiplier */
 
@@ -99,6 +100,9 @@ struct VDMOSInstance {
     double VDIOtF1;
     double VDIOtF2;
     double VDIOtF3;
+
+    /* rev-rec */
+    double VDIOqpGain;/* converts iterated diffcharge current */
 
     double VDMOSTempSH;      /* for portability of SH temp to noise analysis */
 
@@ -185,10 +189,6 @@ struct VDMOSInstance {
                                        (source prime node,source prime node) */
     neospice::MatrixOffset VDMOSDdpPtr{-1};     /* pointer to sparse matrix element at
                                        (drain node,drain prime node) */
-    neospice::MatrixOffset VDMOSGdpPtr{-1};     /* pointer to sparse matrix element at
-                                       (gate node,drain prime node) */
-    neospice::MatrixOffset VDMOSGspPtr{-1};     /* pointer to sparse matrix element at
-                                       (gate node,source prime node) */
     neospice::MatrixOffset VDMOSSspPtr{-1};     /* pointer to sparse matrix element at
                                        (source node,source prime node) */
     neospice::MatrixOffset VDMOSDPspPtr{-1};    /* pointer to sparse matrix element at
@@ -234,6 +234,13 @@ struct VDMOSInstance {
                               (source node, diode prime node) */
     neospice::MatrixOffset VDIORPsPtr{-1};    /* pointer to sparse matrix element at
                               (diode prime node, source node) */
+    /* rev-rec */
+    neospice::MatrixOffset VDIOqpQpPtr{-1};
+    neospice::MatrixOffset VDIOqpPosPrimePtr{-1};
+    neospice::MatrixOffset VDIOqpNegPtr{-1};
+    neospice::MatrixOffset VDIOposPrimeQpPtr{-1};
+    neospice::MatrixOffset VDIOnegQpPtr{-1};
+
     /* self heating */
     neospice::MatrixOffset VDMOSTemptempPtr{-1};   /* Transistor thermal contribution */
     neospice::MatrixOffset VDMOSTempdpPtr{-1};
@@ -247,8 +254,8 @@ struct VDMOSInstance {
     neospice::MatrixOffset VDMOSTempdPtr{-1};
     neospice::MatrixOffset VDIOPosPrimetempPtr{-1};
     neospice::MatrixOffset VDMOSDtempPtr{-1};
-    neospice::MatrixOffset VDMOStempSPtr{-1};
-    neospice::MatrixOffset VDMOSSTempPtr{-1};
+    neospice::MatrixOffset VDMOSTempsPtr{-1};
+    neospice::MatrixOffset VDMOSStempPtr{-1};
 
     neospice::MatrixOffset VDMOSTcasetcasePtr{-1}; /* for Rthjc */
     neospice::MatrixOffset VDMOSTcasetempPtr{-1};
@@ -256,9 +263,9 @@ struct VDMOSInstance {
     neospice::MatrixOffset VDMOSTptpPtr{-1};       /* for Rthca */
     neospice::MatrixOffset VDMOSTptcasePtr{-1};
     neospice::MatrixOffset VDMOSTcasetpPtr{-1};
-    neospice::MatrixOffset VDMOSCktTcktTPtr{-1};   /* for VcktTemp */
-    neospice::MatrixOffset VDMOSCktTtpPtr{-1};
-    neospice::MatrixOffset VDMOSTpcktTPtr{-1};
+    neospice::MatrixOffset VDMOSDevTdevTPtr{-1};   /* for VdevTemp */
+    neospice::MatrixOffset VDMOSDevTtpPtr{-1};
+    neospice::MatrixOffset VDMOSTpdevTPtr{-1};
 
 #ifdef KLU
     BindElement *VDMOSDdBinding ;
@@ -305,9 +312,15 @@ struct VDMOSInstance {
     BindElement *VDMOSTptpBinding ;
     BindElement *VDMOSTptcaseBinding ;
     BindElement *VDMOSTcasetpBinding ;
-    BindElement *VDMOSCktTcktTBinding ;
-    BindElement *VDMOSCktTtpBinding ;
-    BindElement *VDMOSTpcktTBinding ;
+    BindElement *VDMOSDevTdevTBinding ;
+    BindElement *VDMOSDevTtpBinding ;
+    BindElement *VDMOSTpdevTBinding ;
+    /* rev-rec */
+    BindElement *VDIOqpQpBinding;
+    BindElement *VDIOqpPosPrimeBinding;
+    BindElement *VDIOqpNegBinding;
+    BindElement *VDIOposPrimeQpBinding;
+    BindElement *VDIOnegQpBinding;
 #endif
 
 };
@@ -337,8 +350,16 @@ struct VDMOSInstance {
 
 #define VDIOdIdio_dT VDMOSstates+ 17
 
-#define VDMOSnumStates 18
+/* rev-rec */
+#define VDIOsrcapCharge VDMOSstates+18
+#define VDIOsrcapCurrent VDMOSstates+19
+#define VDIOqp VDMOSstates+20
+#define VDIOresCurrent VDMOSstates+21
+#define VDIOresConduct VDMOSstates+22
+#define VDIOcqcsr VDMOSstates+23
+#define VDIOgqcsr VDMOSstates+24
 
+#define VDMOSnumStates 25
 
 /* per model data */
 
@@ -405,6 +426,7 @@ struct VDMOSModel {       /* model structure for a VDMOS */
     double VDIOgradCoeffTemp2;
     double VDIOtrb1;
     double VDIOtrb2;
+    double VDIOsoftRevRecParam; /* Soft reverse recovery parameter VP */
 
     double VDMOStcvth;
     double VDMOSrthjc;
@@ -502,6 +524,7 @@ struct VDMOSModel {       /* model structure for a VDMOS */
     unsigned VDMOSid_maxGiven  :1;
     unsigned VDMOSidr_maxGiven  :1;
     unsigned VDMOSderatingGiven  :1;
+    unsigned VDIOsoftRevRecParamGiven : 1;
 };
 
 #ifndef NMOS
@@ -566,6 +589,7 @@ enum {
     VDIO_MOD_XTI,
     VDIO_MOD_TRB1,
     VDIO_MOD_TRB2,
+    VDIO_MOD_VP,
     VDMOS_MOD_TCVTH,
     VDMOS_MOD_RTHJC,
     VDMOS_MOD_RTHCA,
@@ -619,6 +643,7 @@ enum {
     VDMOS_QGD,
     VDMOS_CQGD,
     VDMOS_CDIO,
+    VDMOS_QDIO,
     VDMOS_SOURCERESIST,
     VDMOS_DRAINRESIST,
 };

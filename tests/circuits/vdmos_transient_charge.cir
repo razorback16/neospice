@@ -1,0 +1,15 @@
+VDMOS transient gate and body-diode charge (CGDMAX/CGDMIN/A/CGS, CJO, TT, M)
+.model DC VDMOS(Vto=2 Kp=4 Rd=20m Rs=10m Rg=3 Cgdmax=1n Cgdmin=50p A=0.3 Cgs=800p
++ Cjo=600p Vj=0.7 M=0.4 Fc=0.5 TT=50n Is=1e-12 Rb=50m BV=80 IBV=1m)
+* Gate-driven switching into a resistive load
+Vdd dd 0 30
+Rl dd x1 15
+Vg g 0 PULSE(0 10 50n 20n 20n 400n 1u)
+Rgd g gi 5
+M1 x1 gi 0 DC M=2
+* Body diode commutation: forward current then reverse voltage
+Vb b 0 PULSE(-2 20 100n 5n 5n 400n 1u)
+Rb b x2 4
+M2 x2 0 0 DC
+.tran 1n 1.2u
+.end

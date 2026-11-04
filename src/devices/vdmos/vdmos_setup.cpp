@@ -39,7 +39,7 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
             model->VDMOStype = NMOS;
 
         if (!model->VDMOStransconductanceGiven)
-            model->VDMOStransconductance = 25 + 10 * model->VDMOStype; /* IRF540, 9540 */
+            model->VDMOStransconductance = 15 + 5 * model->VDMOStype; /* IRF540, 9540 */
 
         if (!model->VDMOSvth0Given)
             model->VDMOSvth0 = 3 * model->VDMOStype; /* IRF540, 9540 */
@@ -135,7 +135,7 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
             model->VDMOSrthjc = 1.0;
 
         if (!model->VDMOSrthcaGiven)
-            model->VDMOSrthca = 1000;
+            model->VDMOSrthca = 23; /* e.g. TO220 case */
 
         if (!model->VDMOScthjGiven)
             model->VDMOScthj = 10e-06;
@@ -258,6 +258,10 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
         if (model->VDIOjctSatCur < ckt->CKTepsmin)
             model->VDIOjctSatCur = ckt->CKTepsmin;
 
+        if (!model->VDIOsoftRevRecParamGiven) {
+            model->VDIOsoftRevRecParam = 0.0;
+        }
+
         /* loop through all the instances of the model */
         for (here = VDMOSinstances(model); here != NULL;
             here = VDMOSnextInstance(here)) {
@@ -265,6 +269,13 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
             /* allocate a chunk of the state vector */
             here->VDMOSstates = *states;
             *states += VDMOSnumStates;
+
+            if ((here->VDMOStempGiven) && (here->VDMOSdtempGiven)) {
+                Shim::report_error(Shim::ERR_WARNING,
+                    "%s: temp and dtemp instance parameter given - using dtemp",
+                    here->VDMOSname);
+                here->VDMOStempGiven = FALSE;
+            }
 
             if (!here->VDMOSicVDSGiven) {
                 here->VDMOSicVDS = 0;
@@ -384,7 +395,7 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
 
             if (model->VDIOresistance > 0 ) {
                 if (here->VDIOposPrimeNode == 0) {
-                    error = Shim::CKTmkVolt(ckt, &tmp, here->VDMOSname, "body diode");
+                    error = Shim::CKTmkVolt(ckt, &tmp, here->VDMOSname, "body_diode");
                     if (error) return(error);
                     here->VDIOposPrimeNode = tmp->number;
 
@@ -416,10 +427,10 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
                   if (error) return(error);
                      here->VDMOStcaseNode = tmp->number;
                }
-               if(here->VDMOSvcktTbranch == 0) {
-                    error = CKTmkCur(ckt,&tmp,here->VDMOSname,"VcktTemp");
+               if(here->VDMOSvdevTbranch == 0) {
+                    error = CKTmkCur(ckt,&tmp,here->VDMOSname,"VdevTemp");
                     if(error) return(error);
-                    here->VDMOSvcktTbranch = tmp->number;
+                    here->VDMOSvdevTbranch = tmp->number;
                 }
                 if (here->VDMOStNodePrime == 0) {
                     error = Shim::CKTmkVolt(ckt, &tmp, here->VDMOSname, "cktTemp");
@@ -431,6 +442,16 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
                 here->VDMOStcaseNode = 0;
             }
 
+            /* rev-rec */
+            if (model->VDIOsoftRevRecParamGiven && model->VDIOsoftRevRecParam!=0 && model->VDIOtransitTime!=0) {
+                if(here->VDIOqpNode == 0) {
+                    error = Shim::CKTmkVolt(ckt, &tmp, here->VDMOSname, "qp");
+                    if(error) return(error);
+                    here->VDIOqpNode = tmp->number;
+                }
+            } else {
+                here->VDIOqpNode = 0;
+            }
             /* macro to make elements with built in test for out of memory */
 #define TSTALLOC(ptr,first,second) \
 { here->ptr = matrix->make_elt(here->first, here->second); }
@@ -479,18 +500,27 @@ VDMOSsetup(Shim::Matrix *matrix, VDMOSModel *inModel, Shim::Ckt *ckt,
                 TSTALLOC(VDMOSTempdPtr,       VDMOStempNode,    VDMOSdNode);
                 TSTALLOC(VDIOPosPrimetempPtr, VDIOposPrimeNode, VDMOStempNode);
                 TSTALLOC(VDMOSDtempPtr,       VDMOSdNode,       VDMOStempNode);
-                TSTALLOC(VDMOStempSPtr,       VDMOStempNode,    VDMOSsNode);
-                TSTALLOC(VDMOSSTempPtr,       VDMOSsNode,       VDMOStempNode);
+                TSTALLOC(VDMOSTempsPtr,       VDMOStempNode,    VDMOSsNode);
+                TSTALLOC(VDMOSStempPtr,       VDMOSsNode,       VDMOStempNode);
 
                 TSTALLOC(VDMOSTcasetcasePtr, VDMOStcaseNode,   VDMOStcaseNode);   /* Rthjc between tj and tcase*/
                 TSTALLOC(VDMOSTcasetempPtr,  VDMOStcaseNode,   VDMOStempNode);
                 TSTALLOC(VDMOSTemptcasePtr,  VDMOStempNode,    VDMOStcaseNode);
                 TSTALLOC(VDMOSTptpPtr,       VDMOStNodePrime,  VDMOStNodePrime);  /* Rthca between tcase and Vsrc */
-                TSTALLOC(VDMOSTptcasePtr,    VDMOStNodePrime,  VDMOStempNode);
-                TSTALLOC(VDMOSTcasetpPtr,    VDMOStempNode,    VDMOStNodePrime);
-                TSTALLOC(VDMOSCktTcktTPtr,   VDMOSvcktTbranch, VDMOSvcktTbranch); /* Vsrc=cktTemp to gnd */
-                TSTALLOC(VDMOSCktTtpPtr,     VDMOSvcktTbranch, VDMOStNodePrime);
-                TSTALLOC(VDMOSTpcktTPtr,     VDMOStNodePrime,  VDMOSvcktTbranch);
+                TSTALLOC(VDMOSTptcasePtr,    VDMOStNodePrime,  VDMOStcaseNode);
+                TSTALLOC(VDMOSTcasetpPtr,    VDMOStcaseNode,   VDMOStNodePrime);
+                TSTALLOC(VDMOSDevTdevTPtr,   VDMOSvdevTbranch, VDMOSvdevTbranch); /* Vsrc=cktTemp to gnd */
+                TSTALLOC(VDMOSDevTtpPtr,     VDMOSvdevTbranch, VDMOStNodePrime);
+                TSTALLOC(VDMOSTpdevTPtr,     VDMOStNodePrime,  VDMOSvdevTbranch);
+            }
+
+            /* rev-rec */
+            if (model->VDIOsoftRevRecParamGiven && model->VDIOsoftRevRecParam!=0 && model->VDIOtransitTime!=0) {
+                TSTALLOC(VDIOqpQpPtr      , VDIOqpNode, VDIOqpNode);
+                TSTALLOC(VDIOqpPosPrimePtr, VDIOqpNode, VDIOposPrimeNode);
+                TSTALLOC(VDIOqpNegPtr     , VDIOqpNode, VDMOSdNode);
+                TSTALLOC(VDIOposPrimeQpPtr, VDIOposPrimeNode, VDIOqpNode);
+                TSTALLOC(VDIOnegQpPtr,      VDMOSdNode, VDIOqpNode);
             }
         }
     }
@@ -533,11 +563,15 @@ VDMOSunsetup(VDMOSModel *inModel, Shim::Ckt *ckt)
                 if (here->VDMOStNodePrime > 0)
                     Shim::CKTdltNNum(ckt, here->VDMOStNodePrime);
                 here->VDMOStNodePrime = 0;
-                if (here->VDMOSvcktTbranch > 0)
-                    Shim::CKTdltNNum(ckt, here->VDMOSvcktTbranch);
-                here->VDMOSvcktTbranch = 0;
+                if (here->VDMOSvdevTbranch > 0)
+                    Shim::CKTdltNNum(ckt, here->VDMOSvdevTbranch);
+                here->VDMOSvdevTbranch = 0;
             }
 
+            /* rev-rec */
+            if (here->VDIOqpNode > 0)
+                Shim::CKTdltNNum(ckt, here->VDIOqpNode);
+            here->VDIOqpNode = 0;
         }
     }
     return 0;

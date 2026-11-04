@@ -59,7 +59,7 @@ thermal or model-language compatibility.
 | Temperature expressions | VDMOS `VTO`, `KP` and `BV` supported. Other runtime model-parameter updates fail explicitly. |
 | Model scope | Global three-terminal binding and model/formal-node collisions have regressions. Ancestor-local scope remains unverified. |
 | Thermal and instance options | The adapter is isothermal. `TEMP` and `DTEMP` match ngspice 47 (see below). `OFF` and `IC` now reach the device through its parameter table, but no DC or transient regression yet shows a reference-visible effect. Thermal behavior and operating-point queries remain open. |
-| General transient behavior | Not certified by these DC/parser checks. |
+| General transient behavior | Gate/body-diode charge and soft reverse recovery regressions match ngspice 47 (see the re-migration section). |
 
 ## Instance options, PCHAN and the pre-47 translation
 
@@ -96,14 +96,52 @@ Regressions:
 - `MOS1Validation.InstanceTemperatureMatchesNgspice47` (exact).
 - `MOS1Validation.InstanceDtempOnBsim3RejectedLikeNgspice47`.
 
-`vdmos_load.cpp` and `vdmos_setup.cpp` are still pre-47 translations.
-Normalized line differences from the ngspice 42 and ngspice 47 sources are
-129 and 368 for load, and 86 and 145 for setup. ngspice 47 adds
-reverse-recovery and self-heating terms to the body diode. A forward-biased
-body diode therefore converges 2–4e-5 relative away from ngspice 47, at
-nominal temperature as well. This is within the standard comparator but is
-not reference-identical. Re-migrating VDMOS from the pinned source remains
-open work.
+## Re-migration from the pinned ngspice 47 source (2026-11-04)
+
+A 2026-11-03 audit found that `vdmos_load.cpp`, `vdmos_setup.cpp`, the
+parameter tables and the adapter's convergence, truncation and query code
+were translated from a pre-47 ngspice. They are now regenerated with
+`tools/ngspice_migrate` from `third_party/ngspice47-reference/source`, and the
+adapter interfaces are kept. The divergences that were removed:
+
+- **Physical constants.** `vdmos_shim.hpp` used the SPICE3 values
+  `CONSTKoverQ = 8.6171e-5` and `CONSTboltz = 1.3806226e-23`. ngspice 47
+  `const.h` uses `1.38064852e-23 / 1.6021766208e-19`. This was the cause of the
+  2–4e-5 forward body-diode residual recorded earlier. A forward-biased body
+  diode now matches ngspice 47 to 1e-16 relative.
+- **Body diode.** The 47 diode has soft reverse recovery (`VP`, a `qp`
+  internal node, 25 states), self-heating terms, and capacitance evaluation in
+  `MODEDCTRANCURVE`. The generated node is `body_diode` (pre-47:
+  `body diode`).
+- **Capacitances.** `CGDMIN`, `CGDMAX` and `CGS` scale with `M`, and the
+  thermal capacitance is `CTHJ·M/2`. The `MODEDCTRANCURVE` path skips
+  integration.
+- **Defaults.** `KP` is `15 + 5·type` (pre-47: `25 + 10·type`). `RTHCA` is 23
+  (pre-47: 1000). If both `TEMP` and `DTEMP` are given, `DTEMP` is used and a
+  warning is printed.
+- **Matrix.** The `Gdp`/`Gsp` elements removed in 47 are gone.
+- **Truncation** uses `qgs`, `qgd`, the diode charge and (with `VP`) the
+  recovery charge. The pre-47 code also used the thermal charge.
+- **Convergence** follows `vdmosconv.c`. The channel test uses the new
+  solution. The body-diode test uses the previous iterate, as in ngspice 47.
+- **Operating-point queries** follow `vdmosask.c`: no `M` rescaling, and
+  `qdio` is added.
+
+`vdmos_temp.cpp` already matched the 47 algorithm. Only its comments differ.
+
+New regressions, each failing on the pre-migration tree (relative error
+before → after, against ngspice 47):
+
+| Test | Deck | Before | After |
+|---|---|---|---|
+| `BodyDiodeForwardReverseNgspice47` (tol 1e-7) | `vdmos_body_diode_dc.cir` | 2.7e-5 | 1.1e-12 |
+| `TemperatureBodyDiodeAndResistancesNgspice47` (tol 1e-7) | `vdmos_temperature_body_diode.cir` | 4.1e-5 | 1.1e-15 |
+| `QuasiSaturationNgspice47` (tol 1e-7, guard) | `vdmos_quasi_saturation.cir` | passes | 1.1e-11 |
+| `TransientGateAndBodyDiodeChargeNgspice47` | `vdmos_transient_charge.cir` | `i(vdd)` off by 61× tolerance | passes |
+| `BodyDiodeSoftReverseRecoveryNgspice47` | `vdmos_soft_recovery_tran.cir` | `vp` unknown, `i(vb)` far off | passes |
+
+AC and noise analyses remain explicitly rejected for VDMOS. The 47
+`vdmosacld.c` and `vdmosnoi.c` are not yet ported.
 
 ## Generated internal observables
 

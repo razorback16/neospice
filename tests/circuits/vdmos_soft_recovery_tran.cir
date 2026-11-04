@@ -1,0 +1,7 @@
+VDMOS body diode soft reverse recovery (ngspice 47 VP)
+.model DR VDMOS(Vto=2 Kp=4 Rd=20m Rs=10m Cjo=300p TT=150n VP=0.4 Is=1e-12 Rb=20m)
+Vb b 0 PULSE(-2 15 500n 10n 10n 1u 2u)
+Rb b x 3
+M1 x 0 0 DR M=2
+.tran 2n 1.5u
+.end

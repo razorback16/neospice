@@ -44,11 +44,12 @@ public:
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
 
-    int32_t state_vars() const override { return 18; }
+    int32_t state_vars() const override { return VDMOSnumStates; }
     void set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) override;
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
     bool device_converged() const override;
+    bool device_converged(const std::vector<double>& solution) const override;
     std::optional<double> query_param(const std::string& name) const override;
     bool set_instance_param(std::string_view key, double value) override;
     void reset_temp() override {
@@ -75,6 +76,10 @@ private:
 
     mutable bool temp_done_ = false;
     mutable int last_noncon_ = 0;
+    bool diode_conv_test(const double* rhs_old, int rhs_old_size) const;
+    bool last_diode_converged_ = true;
+    double last_reltol_ = 1e-3;
+    double last_abstol_ = 1e-12;
 
     int32_t max_neo_node_ = -1;
 

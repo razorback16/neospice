@@ -118,7 +118,7 @@ TEST_F(VDMOSValidation, GeneratedInternalNodesAreModeledButPrivate) {
     // Only the Rg/Rb device allocates them, and both stay private. The exact
     // names are asserted because docs/kicad-experiment.md quotes them as the
     // neospice counterparts of the two excluded reference observables.
-    const std::vector<std::string> expected{"__M1_body diode", "__M1_gate"};
+    const std::vector<std::string> expected{"__M1_body_diode", "__M1_gate"};
     ASSERT_EQ(internal, expected) << "internal nodes: " << internal.size();
     for (const auto& name : internal) {
         EXPECT_TRUE(ckt.is_internal_node(ckt.node_index(name)));
@@ -450,4 +450,73 @@ TEST_F(VDMOSValidation, PchanFlagSelectsPChannelLikeNgspice47) {
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
               cmp.signals.size());
+}
+
+// ============================================================================
+// ngspice 47 VDMOS re-migration regressions.
+//
+// vdmos_load.cpp/vdmos_setup.cpp were translated from ngspice 42. ngspice 47
+// scales the gate capacitances and thermal capacitance by M, keeps evaluating
+// capacitances (without integrating them) in DC sweeps, adds body-diode soft
+// reverse recovery (VP, internal qp node) and source-resistance self-heating
+// terms. The DC decks compare at a reference-identical tolerance: the pre-47
+// translation left a forward body diode 2-4e-5 away from ngspice 47.
+// ============================================================================
+namespace {
+
+template <class Result>
+void erase_generated_nodes(Result& result) {
+    std::erase_if(result.node_voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+}
+
+void expect_vdmos_dc_matches(NgspiceRunner& ngspice, Simulator& sim,
+                             const std::string& name, Tolerance tol) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    auto expected = ngspice.run_dc(path);
+    erase_generated_nodes(expected);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, tol);
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+void expect_vdmos_tran_matches(NgspiceRunner& ngspice, Simulator& sim,
+                               const std::string& name) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    auto expected = ngspice.run_transient(path);
+    std::erase_if(expected.voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+    auto ckt = sim.load(path);
+    const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
+    const auto cmp = compare_transient(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+}
+
+} // namespace
+
+TEST_F(VDMOSValidation, BodyDiodeForwardReverseNgspice47) {
+    expect_vdmos_dc_matches(*ngspice_, sim_, "vdmos_body_diode_dc.cir", {1e-7, 1e-12});
+}
+
+TEST_F(VDMOSValidation, QuasiSaturationNgspice47) {
+    expect_vdmos_dc_matches(*ngspice_, sim_, "vdmos_quasi_saturation.cir", {1e-7, 1e-12});
+}
+
+TEST_F(VDMOSValidation, TemperatureBodyDiodeAndResistancesNgspice47) {
+    expect_vdmos_dc_matches(*ngspice_, sim_, "vdmos_temperature_body_diode.cir",
+                            {1e-7, 1e-12});
+}
+
+TEST_F(VDMOSValidation, TransientGateAndBodyDiodeChargeNgspice47) {
+    expect_vdmos_tran_matches(*ngspice_, sim_, "vdmos_transient_charge.cir");
+}
+
+TEST_F(VDMOSValidation, BodyDiodeSoftReverseRecoveryNgspice47) {
+    expect_vdmos_tran_matches(*ngspice_, sim_, "vdmos_soft_recovery_tran.cir");
 }

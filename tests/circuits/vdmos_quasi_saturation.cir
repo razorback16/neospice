@@ -1,0 +1,21 @@
+VDMOS quasi-saturation (RQ, VQ) with mobility reduction and subthreshold
+.model DQ VDMOS(Vto=3 Kp=8 Rd=20m Rs=5m Rq=0.5 Vq=4 Lambda=5m Theta=0.05 Mtriode=1.2 Ksubthres=0.12 Is=1e-12)
+.model DQP VDMOSP(Vto=-3 Kp=8 Rd=20m Rs=5m Rq=0.5 Vq=4 Lambda=5m Theta=0.05 Is=1e-12)
+Vd1 d1 0 10
+Rl1 d1 x1 0.5
+Vg1 g1 0 6
+M1 x1 g1 0 DQ
+Vd2 d2 0 2
+Rl2 d2 x2 0.1
+Vg2 g2 0 8
+M2 x2 g2 0 DQ M=2
+Vd3 d3 0 10
+Rl3 d3 x3 100
+Vg3 g3 0 2.7
+M3 x3 g3 0 DQ
+Vd4 d4 0 -10
+Rl4 d4 x4 0.5
+Vg4 g4 0 -6
+M4 x4 g4 0 DQP DTEMP=40
+.op
+.end
