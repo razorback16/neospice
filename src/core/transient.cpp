@@ -249,9 +249,13 @@ static ExtractionSlots build_extraction_slots(const Circuit& ckt, int32_t num_no
             add_slot(enl->branch_index(), dev->name());
         else if (auto* etbl = dynamic_cast<const TableVCVS*>(dev.get()))
             add_slot(etbl->branch_index(), dev->name());
-        else if (auto* bs = dynamic_cast<const ASRCDevice*>(dev.get()))
+        else if (auto* bs = dynamic_cast<const ASRCDevice*>(dev.get())) {
             if (bs->mode() == ASRCDevice::Mode::VOLTAGE)
                 add_slot(bs->branch_index(), dev->name());
+        } else if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
+            for (const auto& [key, br] : ltra->published_port_currents())
+                add_slot(br, key);
+        }
     }
 
     return slots;
@@ -584,7 +588,10 @@ static void accept_step_on_devices(const CachedDevicePtrs& c, double t,
     for (auto* tl : c.tline)
         if (const auto bp = tl->accept_step(t, solution, ctx, min_break))
             ctrl.add_source_breakpoint(*bp);
-    for (auto* ltl : c.ltline) ltl->accept_step(t, solution);
+    for (auto* ltl : c.ltline)
+        if (const auto bp = ltl->accept_step(t, solution, ctx.options->reltol,
+                                             ctx.options->abstol))
+            ctrl.add_source_breakpoint(*bp);
     for (auto* asrc : c.asrc) asrc->expression().accept_idt();
 }
 

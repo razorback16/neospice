@@ -32,6 +32,13 @@ comparison. See [Circuit Lab validation](circuit-lab.md#validation) for browser 
 - Operating-point comparisons require an operating-point plot. They cannot use
   the first AC or transient sample as a substitute.
 
+ngspice 47 creates the two LTRA port-current unknowns with `CKTmkVolt`
+(`ltraset.c:176,182`), so its vectors are named `o1#i1` and `o1#i2` and carry no
+`#branch` marker. The reference runner keys them as currents, `i(o1#i1)` and
+`i(o1#i2)`. neospice publishes its two branch unknowns under the same keys in
+operating-point, DC-sweep, AC and transient results, so every LTRA comparison
+includes both port currents rather than erasing them.
+
 DC-sweep coordinates can descend or repeat for nested sweeps.
 `validate_dc_sweep_data()` checks data structure and alignment. Numerical
 agreement and completion of the requested sweep require separate checks.

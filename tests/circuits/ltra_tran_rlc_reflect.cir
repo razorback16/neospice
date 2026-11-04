@@ -1,0 +1,10 @@
+LTRA Transient RLC Line with reflections
+* 10 ohm source, 200 ohm load on a 50 ohm lossy line: waves reflect at both
+* ports. The PWL drive changes slope at several corners.
+V1 src 0 DC 0 PWL(0 0 1n 1 3n 1 4n -0.5 7n -0.5 8n 0.25)
+RS src in 10
+R1 out 0 200
+O1 in 0 out 0 TMOD
+.model TMOD LTRA R=0.5 L=250n C=100p LEN=1
+.tran 0.1n 60n
+.end

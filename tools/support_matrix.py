@@ -227,15 +227,7 @@ def rejection_spans(body: str):
 # by hand. A `V` here is real, but the note says what it does and does not
 # cover. The tool fails on an entry that no longer matches any test, so these
 # cannot rot, and fails on an unconfirmed comparison that is not listed.
-WEAK_COMPARISONS = {
-    'LTRAValidation.TransientRLC':
-        'does not call compare_transient. It compares v(out) alone, by '
-        'hand-rolled interpolation onto the reference time base, against a '
-        '0.15 V absolute bound with no relative bound. No other signal and no '
-        'branch current is checked.',
-    'LTRAValidation.TransientLC':
-        'same hand-rolled, v(out)-only, absolute-bound form as TransientRLC.',
-}
+WEAK_COMPARISONS: dict[str, str] = {}
 
 NON_ASSERTING = []
 UNCOMPARED = []

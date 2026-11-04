@@ -17,6 +17,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/convergence.hpp"
 #include "core/neo_solver.hpp"
 #include "core/ckt_mode.hpp"
+#include "devices/ltra.hpp"
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
@@ -196,6 +197,9 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     };
     for (auto& dev : ckt.devices()) {
         add_current(dev->branch_index(), dev->name());
+        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
+            for (const auto& [key, br] : ltra->published_port_currents())
+                add_current(br, key);
     }
 
     // Prepare result + cache direct pointers for zero-lookup frequency loop

@@ -808,7 +808,7 @@ void LossyTransmissionLine::assign_branch_index(int32_t& next) {
 }
 
 std::vector<std::string> LossyTransmissionLine::output_currents() const {
-    return { name() + "#branch1", name() + "#branch2" };
+    return { name() + "#i1", name() + "#i2" };
 }
 
 void LossyTransmissionLine::stamp_pattern(SparsityBuilder& builder) const {
@@ -1385,8 +1385,8 @@ bool LossyTransmissionLine::ac_stamp_freq(double omega, std::vector<double>& ax,
 // Transient helpers
 // ---------------------------------------------------------------------------
 
-void LossyTransmissionLine::accept_step(double time,
-                                         const std::vector<double>& solution) {
+std::optional<double> LossyTransmissionLine::accept_step(double time,
+        const std::vector<double>& solution, double ckt_reltol, double ckt_abstol) {
     double vp1p = (p1p_ >= 0) ? solution[p1p_] : 0.0;
     double vp1n = (p1n_ >= 0) ? solution[p1n_] : 0.0;
     double vp2p = (p2p_ >= 0) ? solution[p2p_] : 0.0;
@@ -1413,6 +1413,46 @@ void LossyTransmissionLine::accept_step(double time,
         m.h2Coeffs.resize(newSize, 0.0);
         m.h3dashCoeffs.resize(newSize, 0.0);
     }
+
+    if (timeIndex <= 0) return std::nullopt;
+
+    // LTRAaccept's breakpoint test (the non-NOTDEF branch of ltraacct.c).
+    // LTRAtemp sets LTRAimped, LTRAattenuation and LTRAtd only for the LC and
+    // RLC cases; for RC and RG they stay zero, so every total input below is
+    // zero and CHECK can never pass (the ngspice abstol term is positive).
+    double imped = 0.0, atten = 0.0, td = 0.0;
+    if (m.specialCase == LTRA_CASE_LC || m.specialCase == LTRA_CASE_RLC) {
+        imped = m.Z0;
+        atten = m.attenuation;
+        td = m.td;
+    }
+    const int k = timeIndex;
+    const auto total = [&](const std::vector<double>& v, const std::vector<double>& i,
+                           int idx) { return (v[idx] + i[idx] * imped) * atten; };
+    const double w1 = total(v1_, i1_, k);
+    const double w2 = total(v1_, i1_, k - 1);
+    const double w3 = k < 2 ? w2 : total(v1_, i1_, k - 2);
+    const double w4 = total(v2_, i2_, k);
+    const double w5 = total(v2_, i2_, k - 1);
+    const double w6 = k < 2 ? w5 : total(v2_, i2_, k - 2);
+    const double h1 = times_[k] - times_[k - 1];
+    const double h2 = k < 2 ? 0.0 : times_[k - 1] - times_[k - 2];
+    const double d1 = (w1 - w2) / h1;
+    const double d2 = k < 2 ? 0.0 : (w2 - w3) / h2;
+    const double d3 = (w4 - w5) / h1;
+    const double d4 = k < 2 ? 0.0 : (w5 - w6) / h2;
+    const auto check = [&](double a, double b, double c) {
+        return std::max(std::max(a, b), c) - std::min(std::min(a, b), c) >=
+               std::fabs(50.0 * (ckt_reltol / 3.0 * (a + b + c) + ckt_abstol));
+    };
+    const bool port1 = std::fabs(d1 - d2) >=
+                           m.reltol * std::max(std::fabs(d1), std::fabs(d2)) + m.abstol &&
+                       check(w1, w2, w3);
+    const bool port2 = std::fabs(d3 - d4) >=
+                           m.reltol * std::max(std::fabs(d3), std::fabs(d4)) + m.abstol &&
+                       check(w4, w5, w6);
+    if (port1 || port2) return times_[k - 1] + td;
+    return std::nullopt;
 }
 
 void LossyTransmissionLine::init_dc_state(const std::vector<double>& solution) {

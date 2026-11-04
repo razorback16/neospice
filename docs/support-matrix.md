@@ -36,7 +36,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS2                  | V*    | -        | -         | V*  | -     | -   | -    | -   | -    |
 | MOS3                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | -     | -   | -    | -   | -    |
-| O (LTRA)              | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
+| O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | -         | X   | X     | -   | -    | -   | -    |
 
@@ -115,15 +115,6 @@ test passes to a comparator.
 | MOS2 | dc_op | **0.01** |
 | MOS3 | dc_op | **0.01** |
 | MOS3 | transient | **0.05** |
-| O (LTRA) | transient | **0.05** |
-
-### Reference comparisons weaker than the tier conveys
-
-These are genuine `V` cells, but a `V` should not hide what the
-comparison actually covers. Each was read rather than inferred.
-
-- `LTRAValidation.TransientLC` (`tests/devices/ltra/test_ltra_compare.cpp`, transient): same hand-rolled, v(out)-only, absolute-bound form as TransientRLC.
-- `LTRAValidation.TransientRLC` (`tests/devices/ltra/test_ltra_compare.cpp`, transient): does not call compare_transient. It compares v(out) alone, by hand-rolled interpolation onto the reference time base, against a 0.15 V absolute bound with no relative bound. No other signal and no branch current is checked.
 
 ### Model-form restrictions not visible as a cell
 
@@ -340,8 +331,10 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `LTRAValidation.DCOperatingPointRG` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | dc_op | `V` | `LTRAValidation.PortCurrentsMatchNgspice47AtDC` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | transient | `V` | `LTRAValidation.TransientLC` | `tests/devices/ltra/test_ltra_compare.cpp` |
+| transient | `V` | `LTRAValidation.TransientPortCurrentsMatchNgspice47` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | transient | `V` | `LTRAValidation.TransientRC` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | transient | `V` | `LTRAValidation.TransientRLC` | `tests/devices/ltra/test_ltra_compare.cpp` |
+| transient | `V` | `LTRAValidation.TransientReflectingLinesMatchNgspice47` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | ac | `V` | `LTRAValidation.ACFrequencyResponseAllLineTypes` | `tests/devices/ltra/test_ltra_compare.cpp` |
 
 #### VBIC

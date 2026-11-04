@@ -160,7 +160,8 @@ void accept_optran_step(Circuit& ckt, double t, const std::vector<double>& solut
             // transient trace or maintain the transient breakpoint queue.
             (void)tl->accept_step(t, solution, ckt.integrator_ctx, 0.0);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
-            ltl->accept_step(t, solution);
+            // As for TRA above, the continuation keeps no breakpoint queue.
+            (void)ltl->accept_step(t, solution, ckt.options.reltol, ckt.options.abstol);
         } else if (auto* asrc = dynamic_cast<ASRCDevice*>(dev.get())) {
             asrc->expression().accept_idt();
         }

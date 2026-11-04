@@ -21,6 +21,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/topology.hpp"
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
+#include "devices/ltra.hpp"
 #include "core/ckt_mode.hpp"
 #include <algorithm>
 #include <chrono>
@@ -465,6 +466,9 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     };
     for (const auto& dev : ckt.devices()) {
         add_dc_current(dev->branch_index(), dev->name());
+        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
+            for (const auto& [key, br] : ltra->published_port_currents())
+                add_dc_current(br, key);
     }
 
     // Dense node voltage array (ALL nodes, including internal)
@@ -649,6 +653,9 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     };
     for (const auto& dev : ckt.devices()) {
         add_sweep_slot(dev->branch_index(), dev->name());
+        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
+            for (const auto& [key, br] : ltra->published_port_currents())
+                add_sweep_slot(br, key);
     }
 
     std::vector<std::vector<double>*> sv_ptrs, sc_ptrs;

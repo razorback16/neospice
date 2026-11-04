@@ -2,6 +2,7 @@
 #include "devices/device.hpp"
 #include <span>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -159,7 +160,12 @@ public:
     std::vector<std::string> output_currents() const override;
 
     // Transient support
-    void accept_step(double time, const std::vector<double>& solution);
+    /// Record an accepted time point (LTRAaccept, ltraacct.c). Returns the
+    /// breakpoint ngspice 47 would schedule with CKTsetBreak when the total
+    /// incident wave at either port changes slope: the previous time point
+    /// plus the line delay. ckt_reltol/ckt_abstol are CKTreltol/CKTabstol.
+    std::optional<double> accept_step(double time, const std::vector<double>& solution,
+                                      double ckt_reltol, double ckt_abstol);
     void set_transient(bool enable);
     void init_dc_state(const std::vector<double>& solution);
 
@@ -180,6 +186,12 @@ public:
     int32_t p2_neg() const { return p2n_; }
     int32_t br_eq1() const { return br1_; }
     int32_t br_eq2() const { return br2_; }
+    // Port-current unknowns as published in analysis results. ngspice 47
+    // creates them with CKTmkVolt(..., "i1"/"i2") (ltraset.c:176,182) and
+    // outputs them as <name>#i1 and <name>#i2. neospice keys them as currents.
+    std::vector<std::pair<std::string, int32_t>> published_port_currents() const {
+        return {{name() + "#i1", br1_}, {name() + "#i2", br2_}};
+    }
     const LTRAModel& model() const { return *model_; }
 
     // History accessors (for LTE calculation)

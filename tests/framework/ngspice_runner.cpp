@@ -52,6 +52,16 @@ std::string NgspiceRunner::normalize_name(const std::string& name) {
         n = "i(" + dev + ")";
     }
 
+    // LTRA port currents: ngspice 47 allocates the two branch equations with
+    // CKTmkVolt(..., "i1"/"i2") (ltraset.c:176,182), so the vectors are named
+    // "o1#i1"/"o1#i2" (nested: "o.x1.o1#i1") and carry no "#branch" marker.
+    // They hold currents; key them as neospice publishes them, "i(o1#i1)".
+    else if (n.size() > 3 && n[0] == 'o' &&
+             (n.ends_with("#i1") || n.ends_with("#i2")) &&
+             n.find('#') == n.size() - 3) {
+        n = "i(" + n + ")";
+    }
+
     // Strip XSPICE POLY wrapper: i(a$poly$e.x1.eos) -> i(e.x1.eos)
     if (n.size() > 2 && n[0] == 'i' && n[1] == '(') {
         const std::string poly_prefix = "a$poly$";
