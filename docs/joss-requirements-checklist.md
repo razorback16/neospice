@@ -84,7 +84,7 @@ Source: Review checklist; Review criteria.
 | Area | Status | Evidence required to close |
 |---|---|---|
 | Conflict of interest, code of conduct | Reviewer-side | — |
-| License and attribution | **Open** | See the [attribution audit](joss-attribution-audit.md). Open items: BTF license label, the Sparse 1.3 notice, the full ngspice license text, bundled wheel libraries, and vendor models in the repository and sdist. |
+| License and attribution | **Open** | See the [attribution audit](joss-attribution-audit.md). Closed: the BTF label, the Sparse 1.3 notice, the full ngspice license text, the wheel license file and the sdist agent files. Open: vendor models without an explicit redistribution grant, kept by author decision (A5 residual risk). |
 | Contribution and authorship | Pending author | Author list and contributions. See [author information](joss-author-information.md). |
 | Scope and significance | Pending author | Research use. |
 | Development timeline / open development / collaborative effort | At risk | See the gates above. |

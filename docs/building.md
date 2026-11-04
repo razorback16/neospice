@@ -104,7 +104,8 @@ operating-point fixture. This classification is not a numerical match.
 See [open findings](joss-progress.md#open-numerical-findings).
 
 The library header refers to its vendor disk README for licensing terms.
-Redistribution review remains open for the paper's corpus archive.
+The file is downloaded, not redistributed, and no corpus archive is published
+(author decision; see [attribution audit](joss-attribution-audit.md) A6).
 
 ```bash
 ctest --test-dir build --parallel --output-on-failure
