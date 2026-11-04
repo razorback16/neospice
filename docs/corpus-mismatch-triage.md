@@ -142,6 +142,25 @@ Four parser regressions check rejection, subcircuit expansion, vendor prose and
 valid LTRA cards. These repairs do not update checkpoint 36 outcome totals.
 A fresh corpus run must establish their effect on the retained population.
 
+The digital libraries declare their subcircuits with PSpice
+`OPTIONAL: DPWR=$G_DPWR DGND=$G_DGND` interface nodes. Before this change,
+neospice stored those entries as subcircuit parameters. This produced the
+`failed to evaluate .param 'dpwr' -- defaulting to 0` warnings. They are
+nodes. ngspice 47 removes the section only when it translates a digital
+U-device body (`inpcompat.c`). Elsewhere, any instance is fatal and an
+uninstantiated definition is harmless.
+
+neospice now behaves as follows:
+
+- It keeps the entries as interface nodes.
+- It rejects an analog instance explicitly.
+- For a digital body, it continues to the digital-primitive rejection.
+
+A before/after `.op` run on all 12 libraries with an `OPTIONAL:` section
+(`dig000`, `dig250`, `dig381`, `dig604`, `dig652`, `dig874`, `Digdemo`,
+`Digio`, `digpld`, `ecl`, `analog`, `anlg_dev`) changed no fixture status. It
+removed the warnings, and the remaining failures name the digital primitive.
+
 ## Unrowed analog
 
 576 primary mismatches, none carrying a semiconductor model card. The dominant
