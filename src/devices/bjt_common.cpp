@@ -66,17 +66,34 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
         return nullptr;
     }
 
-    // Parse optional parameters: area, areab, areac, m, ic, off
+    // Parse optional parameters: area, areab, areac, m, temp, dtemp, ic, off.
+    // ngspice 47 INPdevParse accepts an unlabeled number only directly after
+    // the model name (it becomes "area"); any other bare word must be an
+    // instance keyword.
     for (size_t i = param_start; i < tokens.size(); ++i) {
         auto eq = tokens[i].find('=');
         if (eq == std::string::npos) {
             std::string lower = to_lower(tokens[i]);
-            if (lower == "off") { q->geom.off = true; continue; }
-            // Bare number = area factor (legacy SPICE2 syntax)
+            if (lower == "off") {
+                q->geom.off = true;
+                q->instance_options.emplace_back("off", 1.0);
+                continue;
+            }
+            bool is_number = false;
+            double num = 0.0;
             try {
-                q->geom.area = parse_spice_number(tokens[i]);
-                q->geom.area_given = true;
+                num = parse_spice_number(tokens[i]);
+                is_number = true;
             } catch (...) {}
+            if (is_number && i == param_start) {
+                q->geom.area = num;
+                q->geom.area_given = true;
+                q->leading_area = num;
+                q->leading_area_given = true;
+            } else {
+                // Deferred: rejected for a Gummel-Poon BJT in resolve_bjts.
+                q->instance_options.emplace_back(lower, 0.0);
+            }
             continue;
         }
         std::string key = to_lower(tokens[i].substr(0, eq));
@@ -108,6 +125,7 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
         else if (key == "areac") { q->geom.areac = val; q->geom.areac_given = true; }
         else if (key == "m") { q->geom.m = val; q->geom.m_given = true; }
         else if (key == "off") { q->geom.off = val != 0.0; }
+        q->instance_options.emplace_back(key, val);
     }
     return q;
 }
@@ -186,6 +204,8 @@ void resolve_bjts(
                 try {
                     card_it = bjt_cards.emplace(q.model_name,
                                                 to_bjt_card(it->second)).first;
+                    if (ckt.options.pspice_compat)
+                        apply_bjt_pspice_temperature(it->second, *card_it->second);
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping BJT '%s'\n",
                             q.line_number, e.what(), q.name.c_str());
@@ -193,7 +213,21 @@ void resolve_bjts(
                 }
             }
             auto dev = BJTDevice::make(q.name, q.nc, q.nb, q.ne, q.ns,
-                                       q.geom, *card_it->second);
+                                       BJTDevice::Geom{}, *card_it->second);
+            // ngspice 47 INPdevParse: .model instance defaults, then the
+            // element-line parameters, then INP2Q's leading area.
+            auto apply = [&](const std::string& key, double value) {
+                if (!dev->set_instance_param(key, value)) {
+                    throw ParseError("Line " + std::to_string(q.line_number) + ": BJT '" +
+                                     q.name + "': unknown parameter (" + key +
+                                     ") (ngspice 47 rejects it)");
+                }
+            };
+            for (const auto& [key, value] : card_it->second->instance_defaults)
+                apply(key, value);
+            for (const auto& [key, value] : q.instance_options)
+                apply(key, value);
+            if (q.leading_area_given) apply("area", q.leading_area);
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), q.parse_order);
             if (q.ic_vbe_given || q.ic_vce_given) {
                 dev->set_ic(q.ic_vbe, q.ic_vbe_given, q.ic_vce, q.ic_vce_given);

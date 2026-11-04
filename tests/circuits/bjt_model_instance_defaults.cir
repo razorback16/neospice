@@ -1,0 +1,12 @@
+BJT instance defaults on the .model line and the leading unlabeled area
+.model QD NPN(IS=1e-15 BF=100 VAF=60 RB=30 RE=1 RC=5 AREA=2 DTEMP=30 M=5)
+Vcc vcc 0 3
+Vb b 0 0.74
+R1 vcc c1 400
+R2 vcc c2 400
+R3 vcc c3 400
+Q1 c1 b 0 QD
+Q2 c2 b 0 QD 1.5
+Q3 c3 b 0 QD AREA=0.7 DTEMP=-10 M=2
+.op
+.end

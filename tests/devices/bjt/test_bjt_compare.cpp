@@ -10,6 +10,8 @@
 #include "core/dc.hpp"
 #include "core/transient.hpp"
 #include "core/ac.hpp"
+#include "framework/ngspice_runner.hpp"
+#include "framework/comparator.hpp"
 
 #include <cmath>
 #include <complex>
@@ -483,4 +485,143 @@ Q2 c2 b2 0 LOW_GAIN
     double ic2_approx = (5.0 - v_c2) / 1000.0;
     EXPECT_GT(ic1_approx, ic2_approx)
         << "HIGH_GAIN transistor should draw more current";
+}
+
+// ============================================================================
+// ngspice 47 re-migration checks
+// ============================================================================
+
+namespace {
+
+std::string bjt_circuit(const char* name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+template <typename Result>
+size_t reference_signal_count(const Result& r) {
+    size_t n = 0;
+    for (const auto& [name, values] : r.voltages)
+        if (name.find('#') == std::string::npos) ++n;
+    return n;
+}
+
+} // namespace
+
+// AREA/AREAB/AREAC/M and instance TEMP/DTEMP through the BJT instance table.
+// ngspice 47 bjttemp.c folds the area factors into the saturation currents,
+// resistances and capacitances; the pre-47 translation dropped TEMP/DTEMP
+// and treated any bare number on the Q line as AREA.
+TEST(BJTValidation, AreaMultiplierTemperatureMatchesNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_area_m_temperature.cir");
+    const auto expected = ngspice.run_dc(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// TLEV/TLEVC 0, 1 and 3, IBE/IBC, ISS/TISS1 and per-instance temperatures
+// (bjttemp.c of ngspice 47, including the per-instance tf2/tf3/tf6/tf7).
+TEST(BJTValidation, TemperatureModelsMatchNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_temperature_models.cir");
+    const auto expected = ngspice.run_dc(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// Instance parameters on the .model line become instance defaults
+// (inpgmod.c); the element line overrides them and a leading unlabeled
+// number sets AREA (inp2q.c). M on the .model line is discarded.
+TEST(BJTValidation, ModelLineInstanceDefaultsMatchNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_model_instance_defaults.cir");
+    const auto expected = ngspice.run_dc(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// ngspice 47 INPdevParse rejects an unknown instance keyword and aborts
+// ("unknown parameter (w)", "circuit not parsed").
+TEST(BJTValidation, UnknownInstanceParameterIsRejected) {
+    const char* netlist = R"(
+unknown BJT instance parameter
+.model QD NPN(IS=1e-15)
+Vcc c 0 3
+Vb b 0 0.7
+Q1 c b 0 QD AREA=2 W=3
+.op
+.end
+)";
+    Simulator sim;
+    EXPECT_THROW(sim.parse(netlist), std::exception);
+}
+
+// Switching transient with quasi-saturation (RCO/VO/GAMMA): the 47 node
+// order (collCX after RC, colPrime after RCO), the Irci stamps, the qbcx
+// truncation-error term and the charge storage, scaled by M and AREA.
+TEST(BJTValidation, QuasiSaturationTransientMatchesNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_quasi_saturation_tran.cir");
+    const auto expected = ngspice.run_transient(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    const auto data_error = validate_transient_data(expected, actual);
+    ASSERT_TRUE(data_error.empty()) << data_error;
+    const auto cmp = compare_transient(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+// bjtacld.c of ngspice 47: excess phase PTF (gm*cos, -gm*sin per frequency),
+// the quasi-saturation Irci conductances and the junction capacitances,
+// all multiplied by M.
+TEST(BJTValidation, AcExcessPhaseMatchesNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_ac_excess_phase.cir");
+    auto expected = ngspice.run_ac(path);
+    for (auto it = expected.voltages.begin(); it != expected.voltages.end();) {
+        if (it->first.find('#') != std::string::npos) it = expected.voltages.erase(it);
+        else ++it;
+    }
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto& actual = std::get<ACResult>(run.analysis);
+    ASSERT_EQ(expected.frequency.size(), actual.frequency.size());
+    const auto cmp = compare_ac(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_GE(cmp.signals.size(), reference_signal_count(expected));
+}
+
+// bjtnoise.c of ngspice 47: RC, RB (state gx) and RE thermal noise at the
+// instance temperature, collector and base shot noise and KF/AF flicker
+// noise, all multiplied by M.
+TEST(BJTValidation, NoiseHotMultiplierMatchesNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_noise_hot_multiplier.cir");
+    const auto expected = ngspice.run_noise(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-6, 1e-30});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
 }

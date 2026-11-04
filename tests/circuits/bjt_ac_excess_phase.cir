@@ -1,0 +1,11 @@
+BJT AC: excess phase (PTF), TLEVC=1 capacitance tempcos at DTEMP, quasi-saturation conductances and junction caps with M and AREA
+.model QA NPN(IS=1e-15 BF=150 VAF=40 IKF=30m RB=50 RBM=5 IRB=1m RE=1 RC=5 RCO=40 VO=8 GAMMA=1e-10
++ CJE=1p VJE=0.8 MJE=0.35 CJC=0.5p MJC=0.4 XCJC=0.6 CJS=0.3p VTF=2 ITF=50m TR=5n PTF=40
++ TLEVC=1 CTE=1m CTC=2m CTS=1.5m XTF=4 TF=50p)
+Vcc vcc 0 4
+Vb bb 0 DC 0.8 AC 1
+Rs bb b 50
+Rl vcc c 500
+Q1 c b 0 0 QA AREA=2 M=3 DTEMP=30
+.ac dec 10 1meg 20g
+.end

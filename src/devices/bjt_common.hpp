@@ -9,6 +9,12 @@ struct ParsedBJT : ParsedElement {
     BJTDevice::Geom geom;
     double ic_vbe = 0.0, ic_vce = 0.0;
     bool ic_vbe_given = false, ic_vce_given = false;
+    /// Element-line parameters in order, applied to a BJT (Gummel-Poon)
+    /// instance through its ngspice instance table (inpdpar.c). A leading
+    /// unlabeled number is stored as "area" and applied last (inp2q.c).
+    std::vector<std::pair<std::string, double>> instance_options;
+    bool leading_area_given = false;
+    double leading_area = 0.0;
 };
 
 std::unique_ptr<ParsedElement> parse_bjt_element(

@@ -1,0 +1,10 @@
+BJT quasi-saturation (RCO, VO, GAMMA) with M and AREA in a switching transient
+.model QQ NPN(IS=1e-14 BF=80 BR=2 VAF=50 IKF=50m RB=20 RE=0.5 RC=2 RCO=150 VO=4 GAMMA=2e-11
++ CJE=2p CJC=1.5p MJC=0.4 CJS=1p TF=0.3n TR=20n XTF=2 VTF=3 ITF=20m PTF=20 XCJC=0.7)
+Vcc vcc 0 5
+Vin in 0 PULSE(0 2 1n 2n 2n 40n 100n)
+Rb in b 2k
+Rl vcc c 300
+Q1 c b 0 0 QQ AREA=1.5 M=2
+.tran 0.2n 100n
+.end
