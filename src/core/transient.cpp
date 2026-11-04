@@ -882,7 +882,9 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
 
         // Newton-Raphson solve
         SimOptions tran_opts = ckt.options;
-        tran_opts.max_iter = ckt.options.itl4;
+        // dctran.c passes CKTtranMaxIter (ITL4) to NIiter, and ngspice 47
+        // NIiter raises any budget below 100 to 100 (niiter.c:38).
+        tran_opts.max_iter = std::max(ckt.options.itl4, 100);
         auto nr = newton_solve(ckt, *solver, solution, tran_opts, newton_workspace);
         if (step_count == 0 && ckt.num_states() > 0) {
             // MODEINITTRAN initializes charge/current history in state1.
