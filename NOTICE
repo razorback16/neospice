@@ -28,7 +28,45 @@ and maintained by the ngspice contributors.
   Copyright 1990 Regents of the University of California.
   All rights reserved.
 
-  Distributed under the permissive BSD-style "Berkeley Spice3" license.
+  The Berkeley-derived and ngspice-derived code is distributed under the
+  ngspice "Modified BSD" license. Full text, from the COPYING file of the
+  pinned ngspice 47 source (ngspice-47.tar.gz; see
+  docs/ngspice47-reference.md):
+
+    Copyright 1985 - 2018, Regents of the University of California and others
+
+    Redistribution and use in source and binary forms, with or without modification,
+    are permitted provided that the following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+
+    2. Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+
+    3. Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from this
+    software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+    ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+    INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+    CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+    POSSIBILITY OF SUCH DAMAGE.
+
+  The same COPYING file lists ngspice components under other licenses:
+  src/maths/sparse (an unnamed MIT-style license, reproduced in section 2),
+  src/maths/KLU, src/tclspice.c and numparam (LGPL), src/osdi (MPL-2.0) and
+  the XSPICE table models (GPL-2.0-or-later). The attribution audit
+  (docs/joss-attribution-audit.md) found no derivation markers for KLU,
+  tclspice, numparam, OSDI or the XSPICE table models in neospice.
 
 ngspice (maintained SPICE3F5 descendant):
 
