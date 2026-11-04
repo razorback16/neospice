@@ -1,0 +1,9 @@
+MES unlabeled leading value
+* ngspice 47 INP2Z ignores an unlabeled leading value on MES instances.
+VDD vdd 0 3.0
+Rd vdd drain 100
+VGS gate 0 -0.5
+Z1 drain gate 0 MESMOD 3
+.model MESMOD NMF VTO=-2.0 BETA=2.5e-3 ALPHA=2.0 LAMBDA=0.04 RD=10 RS=10
+.op
+.end

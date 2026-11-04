@@ -1,0 +1,11 @@
+JFET DC sweep with junction capacitances
+* ngspice 47 evaluates the gate charges in a DC sweep but does not integrate them.
+* The sweep stays below gate forward bias; the last point leaves depletion charge.
+Vd d 0 4
+Rd d dd 500
+Vg g 0 0
+J1 dd g 0 JCAP
+.model JCAP NJF VTO=-2 BETA=1e-4 LAMBDA=0.02 IS=1e-12 N=1.5 RD=10 RS=10
++ CGS=5p CGD=1p PB=0.8 FC=0.5
+.dc Vg -2.5 -0.3 0.05
+.end

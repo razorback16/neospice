@@ -1,0 +1,10 @@
+JFET noise with series resistance, NLEV=3 and instance temperature
+Vdd vdd 0 DC 10
+Vg gate 0 DC -1 AC 1
+Rl vdd drain 1k
+J1 drain gate source JN area=1.5 m=2 dtemp=30
+Rss source 0 2k
+.model JN NJF VTO=-2 BETA=1e-4 LAMBDA=0.02 IS=1e-14 RD=50 RS=30 KF=1e-16 AF=1.2
++ NLEV=3 GDSNOI=1.3 CGS=2p CGD=1p
+.noise V(drain) Vg dec 10 100 1meg
+.end

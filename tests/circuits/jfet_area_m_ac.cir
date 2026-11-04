@@ -1,0 +1,12 @@
+JFET AREA and M scaling
+* AREA scales currents, resistances and capacitances; M counts parallel copies.
+Vd d 0 5
+Vg g 0 -0.8 AC 1
+Rd d dd 200
+Rg g gi 1k
+J1 dd gi s JS 2 m=3
+Rs s 0 50
+J2 dd gi s JS area=0.5
+.model JS NJF VTO=-2 BETA=1e-4 LAMBDA=0.02 IS=1e-12 RD=20 RS=20 CGS=5p CGD=1p
+.ac dec 10 1k 10G
+.end
