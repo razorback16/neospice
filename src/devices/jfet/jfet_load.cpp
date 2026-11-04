@@ -229,7 +229,7 @@ JFETload(JFETModel *inModel, Shim::Ckt *ckt)
              */
             vds=vgs-vgd;
             
-            vt_temp=here->JFETtemp*CONSTKoverQ;
+            vt_temp=here->JFETtemp*CONSTKoverQ*model->JFETemissionCoeff;
             if (vgs < -3*vt_temp) {
                 arg=3*vt_temp/(vgs*CONSTe);
                 arg = arg * arg * arg;
@@ -405,7 +405,7 @@ JFETload(JFETModel *inModel, Shim::Ckt *ckt)
              *   compute equivalent drain current source 
              */
             cd=cdrain-cgd;
-            if ( (ckt->CKTmode & (MODETRAN | MODEAC | MODEINITSMSIG) ) ||
+            if ( (ckt->CKTmode & (MODEDCTRANCURVE | MODETRAN | MODEAC | MODEINITSMSIG) ) ||
                     ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)) ){
                 /* 
                  *    charge storage elements 
@@ -457,21 +457,24 @@ JFETload(JFETModel *inModel, Shim::Ckt *ckt)
                         *(ckt->CKTstate1 + here->JFETqgd) =
                                 *(ckt->CKTstate0 + here->JFETqgd);
                     }
-                    error = NIintegrate(ckt,&geq,&ceq,capgs,here->JFETqgs);
-                    if(error) return(error);
-                    ggs = ggs + geq;
-                    cg = cg + *(ckt->CKTstate0 + here->JFETcqgs);
-                    error = NIintegrate(ckt,&geq,&ceq,capgd,here->JFETqgd);
-                    if(error) return(error);
-                    ggd = ggd + geq;
-                    cg = cg + *(ckt->CKTstate0 + here->JFETcqgd);
-                    cd = cd - *(ckt->CKTstate0 + here->JFETcqgd);
-                    cgd = cgd + *(ckt->CKTstate0 + here->JFETcqgd);
-                    if (ckt->CKTmode & MODEINITTRAN) {
-                        *(ckt->CKTstate1 + here->JFETcqgs) =
+                    /* no integration, if dc sweep, but keep evaluating capacitances */
+                    if (!(ckt->CKTmode & MODEDCTRANCURVE)) {
+                        error = NIintegrate(ckt, &geq, &ceq, capgs, here->JFETqgs);
+                        if (error) return(error);
+                        ggs = ggs + geq;
+                        cg = cg + *(ckt->CKTstate0 + here->JFETcqgs);
+                        error = NIintegrate(ckt, &geq, &ceq, capgd, here->JFETqgd);
+                        if (error) return(error);
+                        ggd = ggd + geq;
+                        cg = cg + *(ckt->CKTstate0 + here->JFETcqgd);
+                        cd = cd - *(ckt->CKTstate0 + here->JFETcqgd);
+                        cgd = cgd + *(ckt->CKTstate0 + here->JFETcqgd);
+                        if (ckt->CKTmode & MODEINITTRAN) {
+                            *(ckt->CKTstate1 + here->JFETcqgs) =
                                 *(ckt->CKTstate0 + here->JFETcqgs);
-                        *(ckt->CKTstate1 + here->JFETcqgd) =
+                            *(ckt->CKTstate1 + here->JFETcqgd) =
                                 *(ckt->CKTstate0 + here->JFETcqgd);
+                        }
                     }
                 }
             }

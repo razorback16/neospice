@@ -64,14 +64,11 @@ JFETsetup(Shim::Matrix *matrix, JFETModel *inModel, Shim::Ckt *ckt, int *states)
         if(!model->JFETgateSatCurrentGiven) {
             model->JFETgateSatCurrent = 1e-14;
         }
+        if(!model->JFETemissionCoeffGiven) {
+            model->JFETemissionCoeff = 1;
+        }
         if(!model->JFETdepletionCapCoeffGiven) {
             model->JFETdepletionCapCoeff = .5;
-        }
-        if(!model->JFETfNcoefGiven) {
-            model->JFETfNcoef = 0;
-        }
-        if(!model->JFETfNexpGiven) {
-            model->JFETfNexp = 1;
         }
 
         /* Modification for Sydney University JFET model */
@@ -83,8 +80,26 @@ JFETsetup(Shim::Matrix *matrix, JFETModel *inModel, Shim::Ckt *ckt, int *states)
         if(!model->JFETtcvGiven) {
             model->JFETtcv = 0.0;
         }
+        if(!model->JFETvtotcGiven) {
+            model->JFETvtotc = 0.0;
+        }
         if(!model->JFETbexGiven) {
             model->JFETbex = 0.0;
+        }
+        if(!model->JFETbetatceGiven) {
+            model->JFETbetatce = 0.0;
+        }
+        if(!model->JFETxtiGiven) {
+            model->JFETxti = 3.0;
+        }
+        if(!model->JFETegGiven) {
+            model->JFETeg = 1.11;
+        }
+        if(!model->JFETfNcoefGiven) {
+            model->JFETfNcoef = 0;
+        }
+        if(!model->JFETfNexpGiven) {
+            model->JFETfNexp = 1;
         }
         if(!model->JFETnlevGiven) {
             model->JFETnlev = 2;
@@ -115,7 +130,7 @@ JFETsetup(Shim::Matrix *matrix, JFETModel *inModel, Shim::Ckt *ckt, int *states)
                 here->JFETm = 1;
             }
             here->JFETstate = *states;
-            *states += 13;
+            *states += JFETnumStates;
 
             if(model->JFETsourceResist != 0) {
                 if(here->JFETsourcePrimeNode == 0) {
@@ -198,18 +213,15 @@ JFETunsetup(JFETModel *inModel, Shim::Ckt *ckt)
         for (here = model->JFETinstances; here != NULL;
                 here=here->JFETnextInstance)
         {
-            if (here->JFETsourcePrimeNode
-                    && here->JFETsourcePrimeNode != here->JFETsourceNode)
-            {
-                Shim::CKTdltNNum(ckt, here->JFETsourcePrimeNode);
-                here->JFETsourcePrimeNode = 0;
-            }
-            if (here->JFETdrainPrimeNode
+            if (here->JFETdrainPrimeNode > 0
                     && here->JFETdrainPrimeNode != here->JFETdrainNode)
-            {
                 Shim::CKTdltNNum(ckt, here->JFETdrainPrimeNode);
-                here->JFETdrainPrimeNode = 0;
-            }
+            here->JFETdrainPrimeNode = 0;
+
+            if (here->JFETsourcePrimeNode > 0
+                    && here->JFETsourcePrimeNode != here->JFETsourceNode)
+                Shim::CKTdltNNum(ckt, here->JFETsourcePrimeNode);
+            here->JFETsourcePrimeNode = 0;
         }
     }
     return 0;
