@@ -64,10 +64,15 @@ std::unique_ptr<ParsedElement> parse_jfet_element(
                 }
                 if (icvals.size() >= 1) { j->ic_vds = icvals[0]; j->ic_vds_given = true; }
                 if (icvals.size() >= 2) { j->ic_vgs = icvals[1]; j->ic_vgs_given = true; }
+            } else if (key == "temp" || key == "dtemp" || key == "ic-vds" || key == "ic-vgs") {
+                j->instance_options.emplace_back(key, parse_spice_number(valstr));
             }
         } else {
             std::string lower = to_lower(tokens[i]);
-            if (lower == "off") continue; // ignore OFF flag
+            if (lower == "off") {
+                j->instance_options.emplace_back("off", 1.0);
+                continue;
+            }
             // Bare number = area factor (legacy SPICE2 syntax)
             if (!j->geom.area_given) {
                 try {
@@ -164,6 +169,13 @@ void resolve_jfets(
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), j.parse_order);
             if (j.ic_vds_given || j.ic_vgs_given) {
                 dev->set_ic(j.ic_vds, j.ic_vds_given, j.ic_vgs, j.ic_vgs_given);
+            }
+            // ngspice 47 applies TEMP, DTEMP and OFF through JFETpTable.
+            for (const auto& [key, value] : j.instance_options) {
+                if (!dev->set_instance_param(key, value)) {
+                    throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" +
+                                     j.name + "': unknown parameter (" + key + ")");
+                }
             }
             ckt.add_device(std::move(dev));
         }

@@ -325,76 +325,115 @@ double JFETDevice::compute_trunc(const IntegratorCtx& ctx,
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — JFET noise contributions (channel thermal + flicker)
+// noise_sources -- ngspice 47 jfetnoi.c (N_DENS)
 //
-// Sources (following ngspice jfetnoi.c):
-//   1. Channel thermal + flicker:  S_id = 4kT*(2/3)*gm + KF*|Id|^AF/f
-//                                  (drain_prime <-> source_prime)
-//   2. Gate shot noise:            S_ig = 2*q*|Ig|   (gate <-> source_prime)
-//
-// UCB nodes are 1-based (0=ground); neospice nodes are 0-based (-1=ground).
+// Sources, in jfetnoi.c order:
+//   _rd     thermal, drain' <-> drain,   drainConduct*area*m
+//   _rs     thermal, source' <-> source, sourceConduct*area*m
+//   _id     thermal, drain' <-> source', 2/3*m*|gm| (NLEV<3) or the
+//           NLEV=3 channel formula with GDSNOI
+//   _1overf flicker, drain' <-> source', m*KF*|cd|^AF/f
+// Thermal sources use NevalSrcInstanceTemp: 4k(T+dtemp)g, where dtemp is
+// TEMP-T when the instance TEMP was given and DTEMP otherwise.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> JFETDevice::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double kNMinLog = 1e-38;   // noisedef.h N_MINLOG
     std::vector<NoiseSource> sources;
 
     // Neospice node indices (ucb-1): -1 is ground.
-    const int32_t gate_node         = inst_.JFETgateNode         - 1;
+    const int32_t drain_node        = inst_.JFETdrainNode        - 1;
+    const int32_t source_node       = inst_.JFETsourceNode       - 1;
     const int32_t drain_prime_node  = inst_.JFETdrainPrimeNode   - 1;
     const int32_t source_prime_node = inst_.JFETsourcePrimeNode  - 1;
 
-    const double T = T_NOMINAL;   // device temperature
-    const double m = inst_.JFETm; // parallel multiplier
+    const double ckt_temp = sim_temp();
+    const double dtemp = inst_.JFETtempGiven ? inst_.JFETtemp - ckt_temp
+                                             : inst_.JFETdtemp;
+    const double four_kt = 4.0 * BOLTZMANN * (ckt_temp + dtemp);
+    const double m = inst_.JFETm;
+    const double area = inst_.JFETarea;
 
-    // DC operating point from state vector.
-    const double gm = std::abs(state0_[state_base_ + 5]);  // JFETgm  = JFETstate+5
-    const double Id = std::abs(state0_[state_base_ + 3]);  // JFETcd  = JFETstate+3
-    const double Ig = std::abs(state0_[state_base_ + 2]);  // JFETcg  = JFETstate+2
+    sources.push_back({drain_prime_node, drain_node,
+                       four_kt * model_->JFETdrainConduct * area * m});
+    sources.push_back({source_prime_node, source_node,
+                       four_kt * model_->JFETsourceConduct * area * m});
 
-    // --- 1. Channel thermal noise + flicker noise ---
-    double S_ch = 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm;
-    const double KF = model_->JFETfNcoef;   // flicker noise coefficient (default 0)
-    const double AF = model_->JFETfNexp;    // flicker noise exponent (default 1)
-    if (KF > 0.0 && freq > 0.0 && Id > 0.0) {
-        S_ch += KF * std::pow(Id, AF) / freq;
+    double gchannel;
+    if (model_->JFETnlev < 3) {
+        gchannel = 2.0 / 3.0 * m * std::fabs(state0_[inst_.JFETgm]);
+    } else {
+        const double vgs = state0_[inst_.JFETvgs];
+        const double vds = vgs - state0_[inst_.JFETvgd];
+        const double vgst = vgs - inst_.JFETtThreshold;
+        double alpha;
+        if (vgst >= vds)
+            alpha = 1 - vds / vgst; /* linear region */
+        else
+            alpha = 0; /* saturation region */
+        const double beta = inst_.JFETtBeta * area * m;
+        gchannel = 2.0 / 3.0 * beta * vgst * (1 + alpha + alpha * alpha) /
+                   (1 + alpha) * model_->JFETgdsnoi;
     }
-    sources.push_back({drain_prime_node, source_prime_node, m * S_ch});
+    sources.push_back({drain_prime_node, source_prime_node, four_kt * gchannel});
 
-    // --- 2. Gate shot noise (gate leakage) ---
-    if (Ig > 0.0) {
-        sources.push_back({gate_node, source_prime_node,
-                           m * 2.0 * CHARGE_Q * Ig});
+    if (freq > 0.0) {
+        const double flicker = m * model_->JFETfNcoef *
+            std::exp(model_->JFETfNexp *
+                     std::log(std::max(std::fabs(state0_[inst_.JFETcd]), kNMinLog))) /
+            freq;
+        sources.push_back({drain_prime_node, source_prime_node, flicker});
     }
 
     return sources;
 }
 
 // ---------------------------------------------------------------------------
-// query_param — post-simulation parameter query
+// query_param -- ngspice 47 jfetask.c
 // ---------------------------------------------------------------------------
 std::optional<double>
 JFETDevice::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
     const double m = inst_.JFETm;
 
-    // --- Operating-point parameters from state vector ---
+    if (key == "temp")   return inst_.JFETtemp - 273.15;  // CONSTCtoK
+    if (key == "dtemp")  return inst_.JFETdtemp;
+    if (key == "area")   return inst_.JFETarea * m;
+    if (key == "m")      return m;
+    if (key == "ic-vds") return inst_.JFETicVDS;
+    if (key == "ic-vgs") return inst_.JFETicVGS;
+    if (key == "off")    return static_cast<double>(inst_.JFEToff);
+
     if (state0_ && state_base_ >= 0) {
-        if (key == "vgs")  return state0_[inst_.JFETstate + 0];
-        if (key == "vgd")  return state0_[inst_.JFETstate + 1];
-        if (key == "id")   return state0_[inst_.JFETstate + 3] * m;
-        if (key == "ig")   return state0_[inst_.JFETstate + 2] * m;
-        if (key == "gm")   return state0_[inst_.JFETstate + 5] * m;
-        if (key == "gds")  return state0_[inst_.JFETstate + 6] * m;
+        const double* s0 = state0_;
+        if (key == "vgs")  return s0[inst_.JFETvgs];
+        if (key == "vgd")  return s0[inst_.JFETvgd];
+        if (key == "ig")   return s0[inst_.JFETcg] * m;
+        if (key == "id")   return s0[inst_.JFETcd] * m;
+        if (key == "igd")  return s0[inst_.JFETcgd] * m;
+        if (key == "gm")   return s0[inst_.JFETgm] * m;
+        if (key == "gds")  return s0[inst_.JFETgds] * m;
+        if (key == "ggs")  return s0[inst_.JFETggs] * m;
+        if (key == "ggd")  return s0[inst_.JFETggd] * m;
+        if (key == "qgs")  return s0[inst_.JFETqgs] * m;
+        if (key == "cqgs") return s0[inst_.JFETcqgs] * m;
+        if (key == "qgd")  return s0[inst_.JFETqgd] * m;
+        if (key == "cqgd") return s0[inst_.JFETcqgd] * m;
+        if (key == "is")   return (-s0[inst_.JFETcd] - s0[inst_.JFETcg]) * m;
     }
 
-    // --- Geometry (no multiplier) ---
-    if (key == "area") return inst_.JFETarea;
-    if (key == "m")    return inst_.JFETm;
-
     return std::nullopt;
+}
+
+// ---------------------------------------------------------------------------
+// set_instance_param -- ngspice 47 JFETparam through JFETpTable
+// ---------------------------------------------------------------------------
+bool JFETDevice::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(jfet::JFETpTable, jfet::JFETpTSize, jfet::JFETparam,
+                                  &inst_, key, value);
 }
 
 } // namespace neospice
