@@ -312,6 +312,25 @@ void MESDevice::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
+// set_instance_param -- ngspice 47 MESparam through MESpTable
+//
+// ngspice 47 INPdevParse looks the keyword up in MESpTable and calls MESparam
+// without checking IF_SET, so OFF (an OPU entry) is applied as well.
+// ---------------------------------------------------------------------------
+bool MESDevice::set_instance_param(std::string_view key, double value) {
+    for (int i = 0; i < MESpTSize; ++i) {
+        if (key != MESpTable[i].keyword) continue;
+        Shim::IfValue v{};
+        const int dtype = MESpTable[i].dataType & 0x1F;
+        if (dtype & 0x01) v.rValue = value;                     // IF_REAL
+        else if (dtype & (0x02 | 0x08)) v.iValue = static_cast<int>(value);  // IF_INTEGER/IF_FLAG
+        else return false;
+        return MESparam(MESpTable[i].id, &v, &inst_, nullptr) == 0;
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
 // device_converged
 // ---------------------------------------------------------------------------
 bool MESDevice::device_converged() const {

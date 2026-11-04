@@ -62,6 +62,8 @@ public:
 
     void set_ic(double vds, bool vds_given, double vgs, bool vgs_given);
 
+    bool set_instance_param(std::string_view key, double value) override;
+
 private:
     explicit MESDevice(std::string name) : Device(std::move(name)) {}
 
