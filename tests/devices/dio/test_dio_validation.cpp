@@ -590,7 +590,8 @@ TEST_F(DiodeValidation, Level2ModelRejectedLikeNgspice47) {
     const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_level2.cir";
     bool reference_solved = false;
     try {
-        reference_solved = !ngspice_->run_dc(path).node_voltages.empty();
+        const auto reference = ngspice_->run_dc(path);
+        reference_solved = !reference.node_voltages.empty();
     } catch (const std::exception&) {
     }
     EXPECT_FALSE(reference_solved) << "ngspice 47 now accepts diode level 2";

@@ -76,6 +76,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_parallel_sweep.cpp': CIRCUIT,
     'tests/unit/test_gradient.cpp': CIRCUIT,
     'tests/unit/test_rff70n06.cpp': CIRCUIT,
+    'tests/unit/test_subcircuit_expand.cpp': CIRCUIT,
     'tests/framework/ngspice_runner.cpp': CIRCUIT,
     'tests/wasm/gallery_reference.cpp': CIRCUIT,
 }

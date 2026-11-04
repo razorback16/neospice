@@ -61,6 +61,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_paired_measurement.cpp`
 - `tests/unit/test_parallel_sweep.cpp`
 - `tests/unit/test_rff70n06.cpp`
+- `tests/unit/test_subcircuit_expand.cpp`
 - `tests/unit/test_ths4131.cpp`
 - `tests/wasm/gallery_reference.cpp`
 
@@ -203,16 +204,21 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `DiodeValidation.InstanceGeometryOperatingPointNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| dc_op | `V` | `DiodeValidation.Level2ModelRejectedLikeNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| dc_op | `V` | `DiodeValidation.RegistryGeometryMatchesNetlistNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `V` | `NgspiceCompareTest.DiodeDC` | `tests/devices/dio/test_dio_compare.cpp` |
 | dc_op | `~` | `DiodeValidation.ForwardKneeAboveEpsminActive` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `~` | `DiodeValidation.ForwardKneeBelowEpsminDisabled` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `~` | `DiodeValidation.PspiceCompatRsZeroEquilibrium` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_sweep | `V` | `DiodeValidation.DCSweepNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
+| transient | `V` | `DiodeValidation.GradingCoefficientOneTransientFailsInBothEngines` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `DiodeValidation.GradingCoefficientTransientNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `DiodeValidation.TransientSwitchingNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `NgspiceCompareTest.DiodeRectifierTransient` | `tests/devices/dio/test_dio_compare.cpp` |
 | ac | `V` | `DiodeValidation.ACResponseNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | ac | `V` | `DiodeValidation.GradingCoefficientACNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
+| ac | `V` | `DiodeValidation.GradingCoefficientOneACNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | ac | `~` | `DiodeValidation.GradingCoefficientCapacitanceAnalytic` | `tests/devices/dio/test_dio_validation.cpp` |
 | noise | `V` | `DiodeValidation.InstanceTemperatureNoiseNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | noise | `V` | `NgspiceCompareTest.DiodeNoise` | `tests/devices/dio/test_dio_compare.cpp` |
@@ -291,6 +297,8 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `MOS1Validation.InstanceDtempOnBsim3RejectedLikeNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
+| dc_op | `V` | `MOS1Validation.InstanceTemperatureMatchesNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_op | `V` | `MOS1Validation.NmosOperatingPoint` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_op | `V` | `MOS1Validation.PmosOperatingPoint` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_sweep | `V` | `MOS1Validation.NmosIvCurveSweep` | `tests/devices/mos1/test_mos1_compare.cpp` |
@@ -357,10 +365,12 @@ device does not appear as one. Known restrictions:
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
 | dc_op | `V` | `VDMOSValidation.GeneratedInternalNodesAreModeledButPrivate` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| dc_op | `V` | `VDMOSValidation.InstanceTemperatureMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.MobilityReductionUsesOverdriveNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.ModelTemperatureAssignmentPrecedenceMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.ModelTemperatureExpressionsFollowRepeatedAnalyses` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.NmosOperatingPoint` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| dc_op | `V` | `VDMOSValidation.PchanFlagSelectsPChannelLikeNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.PmosOperatingPoint` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.SelfHeatingFailsExplicitlyAndOnlyThatForm` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.SubcircuitModelScopeMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
