@@ -1,0 +1,60 @@
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1055a | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 5, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-ceb3cdcea789
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1399 | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 5, driven comps 9, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-d01ffce1ba45
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1499 | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 5, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-378216bdab1b
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1521 | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 6.2, driven comps 6, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-da7f67f9cdef
+== uncategorized/spice_complete/LTC_ampliop.lib :: lh2108a | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 47.5, driven comps 9, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-aabc8e86823c
+== uncategorized/spice_complete/burrbn.lib :: opa2234_bb | ng primary: parse_error | Error on line 17560 or its substitute:
+   neo primary max|v| 10, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-3c33fca329b3
+== uncategorized/spice_complete/burrbn.lib :: opa130_bb | ng primary: parse_error | Error on line 17560 or its substitute:
+   neo primary max|v| 18, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-bd795a917928
+== uncategorized/spice_complete/maxim.lib :: max4259_mx | ng primary: parse_error | Error on line 10630 or its substitute:
+   neo primary max|v| 5.67, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-e4ef23db7918
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1353 | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 5.37, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-774ea349e3a2
+== uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib :: zvp4525g | ng primary: process_error | Error: Mismatch of .subckt ... .ends statements!
+   neo primary max|v| 1, driven comps 5, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-94f724e74191
+== uncategorized/spice_complete/burr-brn.lib :: a1_118e | ng primary: process_error | Error in netlist line no. 6805, new internal line no. 6591:
+   neo primary max|v| 59.9, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-304401f44643
+== uncategorized/spice_complete/anlg_dev.lib :: ad645s/ad | ng primary: process_error | Error: UTF-8 syntax error in input deck,
+   neo primary max|v| 1.02e+06, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-8201a4f0349e
+== uncategorized/spice_complete/burr-brn.lib :: a3_118e | ng primary: process_error | Error in netlist line no. 6805, new internal line no. 6591:
+   neo primary max|v| 15, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-614ca2250e37
+== uncategorized/spice_complete/elantec.lib :: el2071_el | ng primary: process_error | Error in line   vin-,dr-
+   neo primary max|v| 5, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-8d66c1c99254
+== uncategorized/spice_complete/burrbn.lib :: opa2604m_bb | ng primary: parse_error | Error on line 17560 or its substitute:
+   neo primary max|v| 44.9, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-24ed07421dec
+== uncategorized/spice_complete/burrbn.lib :: opa177_bb | ng primary: parse_error | Error on line 17560 or its substitute:
+   neo primary max|v| 22, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-30311709a775
+== uncategorized/spice_complete/burr-brn.lib :: a2_110 | ng primary: process_error | Error in netlist line no. 6805, new internal line no. 6591:
+   neo primary max|v| 60, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-6607f2ae419d
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1189 | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 2.42, driven comps 9, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-8ab0c379a91a
+== uncategorized/spice_complete/LTC_ampliop.lib :: lt1783 | ng primary: parse_error | Error on line 1 or its substitute:
+   neo primary max|v| 35.7, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-ce5b83ede66c
+== uncategorized/spice_complete/anlg_dev.lib :: op-80/ad | ng primary: process_error | Error: UTF-8 syntax error in input deck,
+   neo primary max|v| 1e+06, driven comps 8, worst (None, None, None, None)
+   neo driven warnings: 0 | case case-v1-de689b82bcb5

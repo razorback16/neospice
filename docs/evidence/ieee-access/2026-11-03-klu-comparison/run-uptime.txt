@@ -1,0 +1,7 @@
+ 20:07:47 up 33 days,  7:32, 15 users,  load average: 5.98, 5.76, 3.99
+klu=1
+ 20:09:36 up 33 days,  7:34, 15 users,  load average: 5.54, 5.73, 4.18
+sparse=0
+ 20:14:02 up 33 days,  7:38, 15 users,  load average: 8.22, 6.51, 4.82
+
+[exited with code 0]

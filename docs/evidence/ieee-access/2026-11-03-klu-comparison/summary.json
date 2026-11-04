@@ -1,0 +1,35 @@
+{
+ "runs": {
+  "klu": {
+   "raw_file": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/e3/klu.jsonl",
+   "raw_sha256": "cd704b77069b8993bb1bd24295bf01ca30bd65874dc284086e1cbf2c18febfcb",
+   "raw_bytes": 217426879,
+   "samples": 10,
+   "warmup": 2,
+   "reference_version_line": "stdout ** ngspice-47 : Circuit level simulation program",
+   "cases": 34,
+   "accepted": 30,
+   "rejected": [
+    "noise_divider",
+    "op_ac_opa1632",
+    "noise_rc_grid_24",
+    "noise_diode_rc_grid_24"
+   ],
+   "geomean_reference_over_neo_total": 1.3814890492834297,
+   "neospice_wins": 20
+  },
+  "sparse": {
+   "raw_file": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/e3/sparse.jsonl",
+   "raw_sha256": "5f962473a2a28ace0ef705b1338b5da562390b4b508151dc51281f4a9a3da04f",
+   "raw_bytes": 198204536,
+   "samples": 10,
+   "warmup": 2,
+   "reference_version_line": "stdout ** ngspice-47 : Circuit level simulation program",
+   "cases": 34,
+   "accepted": 34,
+   "rejected": [],
+   "geomean_reference_over_neo_total": 2.0240915892191644,
+   "neospice_wins": 34
+  }
+ }
+}

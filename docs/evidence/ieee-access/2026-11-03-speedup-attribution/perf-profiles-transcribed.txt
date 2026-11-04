@@ -1,0 +1,173 @@
+=== USE 344 2026-10-27T03:07:58.541Z
+cd /home/subhagato/Codes/neospice; S=/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad; B=$S/build-perf/tests/bench_comprehensive; mkdir -p $S/perf; export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 SPICE_SCRIPTS=$PWD/third_party/ngspice47-reference/shared/share/ngspice/scripts; for c in tran_rc_grid_48 tran_rc; do rm -f $S/perf/$c.jsonl; n=5; [ $c = tran_rc ] && n=200; taskset -c 6 perf record -e cpu_core/cycles/ -c 400000 -o $S/perf/$c.data $B --warmup 0 --samples $n --case $c --output $S/perf/$c.jsonl > $S/perf/$c.log 2>&1; echo "$c $?"; done
+--- RES
+tran_rc_grid_48 0
+tran_rc 0
+
+=== USE 352 2026-10-27T03:08:28.321Z
+cd /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/perf; for c in tran_rc_grid_48; do echo "=== $c by dso"; perf report -i $c.data --sort dso --stdio 2>/dev/null | grep -v '^#' | grep . | head -8; echo "--- ngspice symbols"; perf report -i $c.data --dsos libngspice.so.0.0.13 --sort sym --stdio 2>/dev/null | grep -v '^#' | grep . | head -14; done; perf report -i tran_rc_grid_48.data --sort dso --stdio 2>/dev/null | grep -i ngspice
+--- RES
+=== tran_rc_grid_48 by dso
+    82.99%  libngspice.so.0.0.16
+    16.05%  bench_comprehensive 
+     0.67%  libc.so.6           
+     0.18%  [unknown]           
+     0.10%  libstdc++.so.6.0.33 
+     0.01%  ld-linux-x86-64.so.2
+     0.01%  [vdso]              
+     0.00%  libgomp.so.1.0.0    
+--- ngspice symbols
+    82.99%  libngspice.so.0.0.16
+Shell cwd was reset to /home/subhagato/Codes/neospice
+
+=== USE 355 2026-10-27T03:08:33.579Z
+cd /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/perf; for c in tran_rc_grid_48 tran_rc; do for d in libngspice.so.0.0.16 bench_comprehensive; do echo "=== $c / $d"; perf report -i $c.data --dsos $d --sort sym --stdio --percentage relative 2>/dev/null | grep -v '^#' | grep . | head -14; done; done
+--- RES
+=== tran_rc_grid_48 / libngspice.so.0.0.16
+    79.82%  [.] spFactor
+     6.63%  [.] spClear
+     5.70%  [.] spSolve
+     2.71%  [.] RESload
+     1.33%  [.] CAPload
+     0.64%  [.] NIconvTest
+     0.60%  [.] CKTterr
+     0.48%  [.] RealRowColElimination
+     0.46%  [.] AddRealValueToVector
+     0.39%  [.] spcColExchange
+     0.33%  [.] spcRowExchange
+     0.15%  [.] CAPtrunc
+     0.13%  [.] NIintegrate
+     0.12%  [.] spcCreateElement
+=== tran_rc_grid_48 / bench_comprehensive
+    74.38%  [.] neospice::AmdLuSolver::refactor_replay_(neospice::NumericMatrix
+     5.15%  [.] neospice::AmdLuSolver::solve(std::vector<double,
+     3.32%  [.] neospice::(anonymous
+     2.31%  [.] neospice::Resistor::evaluate(std::vector<double,
+     1.96%  [.] neospice::Capacitor::evaluate(std::vector<double,
+     1.84%  [.] neospice::NumericMatrix::add(int,
+     1.81%  [.] neospice::amd_ordering(int,
+     1.79%  [.] neospice::newton_solve(neospice::Circuit&,
+     1.28%  [.] neospice::Capacitor::compute_trunc(neospice::IntegratorCtx
+     1.09%  [.] neospice::solve_transient(neospice::Circuit&,
+     0.96%  [.] auto
+     0.91%  [.] neospice::AmdLuSolver::factor_(neospice::NumericMatrix
+     0.50%  [.] neospice::(anonymous
+     0.30%  [.] neospice::NgspiceRunner::read_transient()
+=== tran_rc / libngspice.so.0.0.16
+    22.23%  [.] CKTload
+    15.58%  [.] CKTconvTest
+     9.98%  [.] CKTtrunc
+     7.51%  [.] CKTaccept
+     5.97%  [.] VSRCload
+     4.50%  [.] CKTterr
+     3.33%  [.] spSolve
+     2.65%  [.] NIiter
+     2.59%  [.] CAPload
+     2.22%  [.] seconds
+     2.09%  [.] OUTpData
+     2.03%  [.] DCtran
+     1.79%  [.] AddRealValueToVector
+     1.79%  [.] VSRCaccept
+=== tran_rc / bench_comprehensive
+    48.99%  [.] neospice::(anonymous
+     7.16%  [.] neospice::newton_solve(neospice::Circuit&,
+     5.95%  [.] neospice::solver::SparseMatrix::solve(double*,
+     5.34%  [.] auto
+     4.54%  [.] neospice::solve_transient(neospice::Circuit&,
+     3.73%  [.] neospice::VSource::value_at(double)
+     3.33%  [.] neospice::Capacitor::compute_trunc(neospice::IntegratorCtx
+     2.12%  [.] neospice::NeoSolver::solve(std::vector<double,
+     2.02%  [.] neospice::Capacitor::evaluate(std::vector<double,
+     2.02%  [.] neospice::NumericMatrix::add(int,
+     1.41%  [.] neospice::solver::SparseMatrix::factor()
+     1.31%  [.] neospice::VSource::evaluate(std::vector<double,
+     1.11%  [.] neospice::NeoSolver::refactorize(neospice::NumericMatrix
+     0.71%  [.] neospice::TimeStepController::clamp_to_breakpoint(double)
+Shell cwd was reset to /home/subhagato/Codes/neospice
+
+=== USE 389 2026-10-27T03:09:45.583Z
+cd /home/subhagato/Codes/neospice; S=/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad; B=$S/build-perf/tests/bench_comprehensive; export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 SPICE_SCRIPTS=$PWD/third_party/ngspice47-reference/shared/share/ngspice/scripts; for c in dc_diode_ladder_20000 tran_diode_rc_grid_24 dc_divider; do rm -f $S/perf/$c.jsonl; n=5; [ $c = dc_divider ] && n=2000; taskset -c 6 perf record -e cpu_core/cycles/ -c 400000 -o $S/perf/$c.data $B --warmup 0 --samples $n --case $c --output $S/perf/$c.jsonl > $S/perf/$c.log 2>&1; echo "$c $?"; done; cd $S/perf; for c in dc_diode_ladder_20000 tran_diode_rc_grid_24 dc_divider; do for d in libngspice.so.0.0.16 bench_comprehensive; do echo "=== $c / $d"; perf report -i $c.data --dsos $d --sort sym --stdio --percentage relative 2>/dev/null | grep -v '^#' | grep . | cut -c1-150 | head -12; done; done
+--- RES
+dc_diode_ladder_20000 0
+tran_diode_rc_grid_24 0
+dc_divider 0
+=== dc_diode_ladder_20000 / libngspice.so.0.0.16
+    17.16%  [.] DIOload
+    17.06%  [.] RESload
+     7.10%  [.] ciprefix
+     5.81%  [.] CKTload
+     2.30%  [.] DIOtemp
+     2.28%  [.] DIOsetup
+     1.90%  [.] INPinsert
+     1.90%  [.] nghash_insert
+     1.86%  [.] _nghash_find
+     1.60%  [.] RESsetup
+     1.57%  [.] inp_readall
+     1.52%  [.] spSolve
+=== dc_diode_ladder_20000 / bench_comprehensive
+     7.75%  [.] neospice::SparsityPattern::find_offset(int,
+     6.60%  [.] neospice::NetlistParser::detect_dialect(std::__cxx11::basic_string<char,
+     6.23%  [.] void
+     5.46%  [.] neospice::newton_solve(neospice::Circuit&,
+     5.41%  [.] neospice::dio::DIOload(neospice::dio::DIOModel*,
+     3.50%  [.] neospice::check_topology(neospice::Circuit
+     3.15%  [.] neospice::Resistor::evaluate(std::vector<double,
+     2.93%  [.] neospice::DIODevice::evaluate(std::vector<double,
+     2.78%  [.] neospice::solver::SparseMatrix::solve(double*,
+     2.43%  [.] neospice::solver::SparseMatrix::factor()
+     2.36%  [.] neospice::split_tokens(std::__cxx11::basic_string<char,
+     2.23%  [.] neospice::solver::SparseMatrix::clear_for_load()
+=== tran_diode_rc_grid_24 / libngspice.so.0.0.16
+    63.17%  [.] spFactor
+     9.58%  [.] spClear
+     8.18%  [.] spSolve
+     4.00%  [.] DIOload
+     3.57%  [.] RESload
+     2.97%  [.] CKTterr
+     1.48%  [.] CAPload
+     1.31%  [.] NIconvTest
+     1.21%  [.] NIintegrate
+     0.66%  [.] DIOconvTest
+     0.52%  [.] RealRowColElimination
+     0.49%  [.] AddRealValueToVector
+=== tran_diode_rc_grid_24 / bench_comprehensive
+    65.05%  [.] neospice::solver::SparseMatrix::factor()
+     7.97%  [.] neospice::solver::SparseMatrix::solve(double*,
+     3.73%  [.] neospice::dio::DIOload(neospice::dio::DIOModel*,
+     3.06%  [.] neospice::(anonymous
+     2.09%  [.] neospice::solver::SparseMatrix::clear_for_load()
+     1.69%  [.] neospice::NeoSolver::refactorize(neospice::NumericMatrix
+     1.49%  [.] neospice::NumericMatrix::add(int,
+     1.22%  [.] neospice::newton_solve(neospice::Circuit&,
+     1.21%  [.] neospice::Capacitor::evaluate(std::vector<double,
+     1.14%  [.] neospice::dio::Shim::NIintegrate(neospice::dio::Shim::Ckt*,
+     1.05%  [.] neospice::Resistor::evaluate(std::vector<double,
+     1.02%  [.] neospice::DIODevice::evaluate(std::vector<double,
+=== dc_divider / libngspice.so.0.0.16
+    11.28%  [.] ciprefix
+     5.93%  [.] txfree
+     4.75%  [.] free@plt
+     4.15%  [.] pthread_mutex_lock@plt
+     3.26%  [.] tmalloc
+     2.97%  [.] CKTload
+     2.97%  [.] cp_lexer
+     2.97%  [.] pthread_mutex_unlock@plt
+     2.37%  [.] strcmp@plt
+     2.08%  [.] cp_enqvar
+     2.08%  [.] cp_getvar
+     2.08%  [.] dup_string
+=== dc_divider / bench_comprehensive
+     5.45%  [.] neospice::split_tokens(std::__cxx11::basic_string<char,
+     4.55%  [.] neospice::NetlistParser::detect_dialect(std::__cxx11::basic_string<char,
+     3.64%  [.] neospice::(anonymous
+     3.64%  [.] neospice::bench::driver::quote(std::__cxx11::basic_string<char,
+     3.64%  [.] neospice::solver::SparseMatrix::get_element(int,
+     3.64%  [.] neospice::tokenize(std::__cxx11::basic_string<char,
+     2.73%  [.] NgspiceLib::cb_sendchar(char*,
+     2.73%  [.] neospice::Circuit::finalize()
+     2.73%  [.] neospice::NetlistParser::pass0_extract_subcircuits(std::vector<neospice::TokenizedLine,
+     2.73%  [.] neospice::NgspiceRunner::read_dc()
+     2.73%  [.] neospice::bench::driver::comparison(std::ostream&,
+     2.73%  [.] neospice::compare_dc(neospice::DCResult
+Shell cwd was reset to /home/subhagato/Codes/neospice
+

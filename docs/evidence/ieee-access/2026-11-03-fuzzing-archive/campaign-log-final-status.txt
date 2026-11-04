@@ -1,0 +1,30 @@
+== round1/parse.log
+Dictionary: 97 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2264696343
+#720452: cov: 83258 ft: 109116 corp: 7640 exec/s: 62 oom/timeout/crash: 1/17/22 time: 504s job: 109 dft_time: 0
+== round1/op.log
+Dictionary: 97 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2265335199
+#119520: cov: 123461 ft: 147926 corp: 6312 exec/s: 5 oom/timeout/crash: 0/70/11 time: 517s job: 111 dft_time: 0
+== round2/parse.log
+Dictionary: 97 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3879074662
+#1022126: cov: 125141 ft: 142014 corp: 9332 exec/s: 12 oom/timeout/crash: 0/132/0 time: 3610s job: 331 dft_time: 0
+== round2/op.log
+Dictionary: 97 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3881570279
+#527972: cov: 178663 ft: 207584 corp: 11438 exec/s: 14 oom/timeout/crash: 0/384/2 time: 3609s job: 473 dft_time: 0
+== parse.log
+Dictionary: 97 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3571124840
+#205109: cov: 152779 ft: 144157 corp: 8230 exec/s: 4 oom/timeout/crash: 0/49/0 time: 1809s job: 188 dft_time: 0
+== op.log
+Dictionary: 97 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 3565196673
+#68311: cov: 235207 ft: 210158 corp: 9350 exec/s: 15 oom/timeout/crash: 0/49/0 time: 1795s job: 119 dft_time: 0

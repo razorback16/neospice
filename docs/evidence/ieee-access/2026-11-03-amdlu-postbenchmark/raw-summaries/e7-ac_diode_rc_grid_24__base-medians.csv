@@ -1,0 +1,2 @@
+id,accepted,n,neo_median_analysis_us,neo_median_cleanup_us,neo_median_load_us,neo_median_total_us,reference_median_analysis_us,reference_median_cleanup_us,reference_median_load_us,reference_median_total_us,reference_over_neo_total
+ac_diode_rc_grid_24,True,10,21529.688000000002,182.59,1770.393,23370.521,20086.3065,314.4605,3547.1705,24008.072999999997,1.0272801791624584

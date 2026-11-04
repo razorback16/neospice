@@ -1,0 +1,2 @@
+id,accepted,n,neo_median_analysis_us,neo_median_cleanup_us,neo_median_load_us,neo_median_total_us,reference_median_analysis_us,reference_median_cleanup_us,reference_median_load_us,reference_median_total_us,reference_over_neo_total
+tran_rc_grid_24,True,7,28272.606,41.132,1102.232,29499.92,197327.538,421.456,2371.132,200015.517,6.780205403946859

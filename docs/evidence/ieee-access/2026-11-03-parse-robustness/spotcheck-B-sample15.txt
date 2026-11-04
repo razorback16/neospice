@@ -1,0 +1,19 @@
+A cases with primary max|v|>1kV: 264 of 1854
+B driven-clean 2311 files 104
+[('unknown_subckt_or_model', 1196), ('undefined_parameter_or_function', 716), ('other', 316), ('double_free_or_crash', 61), ('too_few_or_bad_parameters', 20), ('unknown_device_or_dialect', 2)]
+[('uncategorized/spice_complete/siemens.lib', 1004), ('uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib', 311), ('uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib', 277), ('uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib', 138), ('uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib', 60), ('uncategorized/Bordodynovs Electronics Lib/sub/DigitalLogic.lib', 57), ('uncategorized/spice_complete/siov.lib', 51), ('uncategorized/Bordodynovs Electronics Lib/sub/WE-DD.lib', 34), ('uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub', 32), ('uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib', 30), ('uncategorized/Bordodynovs Electronics Lib/sub/nk_triode.sub', 27), ('uncategorized/Bordodynovs Electronics Lib/sub/fuse2.lib', 23)]
+== Nmos_ST.lib :: stp22nf03l | ng driven: parse_error | Error on line 7 or its substitute: | neo driven max|v| 5.52
+== Tubes_Koren.lib :: 6da6 | ng driven: process_error | Error in netlist line no. 28, new internal line no. 7: | neo driven max|v| 5
+== Tubes_Koren.lib :: jjecc802s | ng driven: process_error | Error in netlist line no. 21, new internal line no. 2: | neo driven max|v| 5
+== Tubes_Koren.lib :: jjecc99 | ng driven: process_error | Error in netlist line no. 21, new internal line no. 2: | neo driven max|v| 5
+== Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib :: 750314978_b | ng driven: parse_error | Error on line 2 or its substitute: | neo driven max|v| 5
+== TSV731.sub :: tsv731 | ng driven: parse_error | Too few values for parameter 'coef' of model 'a$poly$e.x1.e_iccsat_high': fatal. | neo driven max|v| 637
+== Nmos_ST.lib :: std100n3lf3 | ng driven: parse_error | Error on line 8 or its substitute: | neo driven max|v| 5.52
+== siemens.lib :: s891_20000/sie | ng driven: parse_error | Error: unknown subckt: x1 net_1 net_2 s891_20000/sie 0 | neo driven max|v| 5
+== ntc_V_control.lib :: m891_68000 | ng driven: process_error | Error: no such function 'x1.x1.' at line 22 | neo driven max|v| 5
+== siemens.lib :: s861_10000/sie | ng driven: parse_error | Error: unknown subckt: x1 net_1 net_2 s861_10000/sie 0 | neo driven max|v| 5
+== siemens.lib :: c620_4700/sie | ng driven: parse_error | Error: unknown subckt: x1 net_1 net_2 c620_4700/sie 0 | neo driven max|v| 5
+== Nmos_ST.lib :: stw9n150 | ng driven: process_error | Error in netlist line no. 47, new internal line no. 30: | neo driven max|v| 5.52
+== WE-DD.lib :: 7345_744877003_3.3u | ng driven: parse_error | Error: unknown subckt: x1 net_1 net_2 net_3 net_4 7345_744877003_3.3u 7.75p 6729.932531648 6.276574117184p 3.24681399793u 6729.932531648 6.276574117184p 3.24681399793u 4.17499989271164e-02 4.174999892 | neo driven max|v| 5
+== siemens.lib :: b82432-a1274-k/sie | ng driven: parse_error | Error: unknown subckt: x1 in_p in_m b82432-a1274-k/sie 9.8174e+00 9.7189e+04 3.809822e-04 3.039036e-12 | neo driven max|v| 0.5
+== Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib :: 750343094_b | ng driven: parse_error | Error on line 2 or its substitute: | neo driven max|v| 5

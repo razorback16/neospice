@@ -1,0 +1,7 @@
+start 2026-11-03T22:01:38-08:00
+ 22:01:38 up 41 days, 10:26, 16 users,  load average: 19.70, 20.71, 20.96
+git 3fd9ca3963bf3b0da61574a6d3f52456ab62e0b3 dirty-src: 0
+cmd: taskset -c 3 python incremental_resolve.py results-pcore3.json 21
+exit 0
+end 2026-11-03T22:02:11-08:00
+ 22:02:11 up 41 days, 10:27, 16 users,  load average: 19.39, 20.56, 20.91

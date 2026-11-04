@@ -1,0 +1,13 @@
+#!/bin/bash
+cd /home/subhagato/Codes/neospice
+export SPICE_SCRIPTS=$PWD/third_party/ngspice47-reference/cli/share/ngspice/scripts
+for v in branch main; do
+  date +"%T start $v"
+  python3 tools/run_kicad_experiment.py --inputs /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-freeze --corpus third_party/KiCad-Spice-Library/Models \
+    --output /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-run-$v --neospice /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/build-$v/neospice \
+    --ngspice $PWD/third_party/ngspice47-reference/cli/bin/ngspice \
+    --spinit $PWD/third_party/ngspice47-reference/cli/share/ngspice/scripts/spinit \
+    --jobs 8 --timeout 10 > /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-run-$v.log 2>&1
+  echo "exit $v $?"
+done
+date +"%T all done"

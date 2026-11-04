@@ -1,0 +1,44 @@
+=== command at 2026-10-27T03:09:18.448Z
+cd /home/subhagato/Codes/neospice; S=/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad; B=$S/build-perf/tests/bench_comprehensive; export OMP_NUM_THREADS=1 SPICE_SCRIPTS=$PWD/third_party/ngspice47-reference/shared/share/ngspice/scripts; mkdir -p $S/gdb
+cat > $S/gdb/count.gdb <<'EOF'
+set breakpoint pending on
+set pagination off
+break neospice::AmdLuSolver::refactor_replay_
+break neospice::AmdLuSolver::factor_
+break neospice::NeoSolver::refactorize
+break neospice::solver::SparseMatrix::factor
+break neospice::solver::SparseMatrix::order_and_factor
+break spFactor
+break spOrderAndFactor
+break NIiter
+ignore 1 100000000
+ignore 2 100000000
+ignore 3 100000000
+ignore 4 100000000
+ignore 5 100000000
+ignore 6 100000000
+ignore 7 100000000
+ignore 8 100000000
+run
+info breakpoints
+EOF
+for c in tran_rc_grid_48:auto tran_rc_grid_48:markowitz tran_rc:auto; do IFS=: read cs sv <<< "$c"; rm -f $S/gdb/o.jsonl; NEOSPICE_SOLVER=$sv timeout 900 gdb -q -batch -x $S/gdb/count.gdb --args $B --verify-only --case $cs --output $S/gdb/o.jsonl 2>&1 | grep -E "^[0-9]+ |already hit" | paste - - | sed -E 's/\s+/ /g' | awk -v t="$c" '{print t": "$0}' | grep hit; done
+--- output
+tran_rc_grid_48:auto: 1 breakpoint keep y 0x000055555580c4d0 in neospice::AmdLuSolver::refactor_replay_(neospice::NumericMatrix const&, double) at /home/subhagato/Codes/neospice/src/core/amd_lu_solver.cpp:214 breakpoint already hit 1127 times
+tran_rc_grid_48:auto: 2 breakpoint keep y 0x000055555580a6f0 in neospice::AmdLuSolver::factor_(neospice::NumericMatrix const&, double) at /home/subhagato/Codes/neospice/src/core/amd_lu_solver.cpp:74 breakpoint already hit 4 times
+tran_rc_grid_48:auto:  breakpoint already hit 1127 times 7 breakpoint keep y 0x00007ffff7ca10d0 in spOrderAndFactor at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/sparse/spfactor.c:203
+tran_rc_grid_48:auto:  breakpoint already hit 4 times 8 breakpoint keep y 0x00007ffff7c9ca00 in NIiter at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/ni/niiter.c:30
+tran_rc_grid_48:auto:  breakpoint already hit 565 times 
+tran_rc_grid_48:markowitz: 3 breakpoint keep y 0x00005555557108b0 in neospice::NeoSolver::refactorize(neospice::NumericMatrix const&, double) at /home/subhagato/Codes/neospice/src/core/neo_solver.cpp:204 breakpoint already hit 1127 times
+tran_rc_grid_48:markowitz: 4 breakpoint keep y 0x0000555555719700 in neospice::solver::SparseMatrix::factor() at /home/subhagato/Codes/neospice/src/solver/factor.cpp:1017 breakpoint already hit 115 times
+tran_rc_grid_48:markowitz: 5 breakpoint keep y 0x0000555555718dd0 in neospice::solver::SparseMatrix::order_and_factor(double*, double, double, bool) at /home/subhagato/Codes/neospice/src/solver/factor.cpp:951 breakpoint already hit 4 times
+tran_rc_grid_48:markowitz: 6 breakpoint keep y 0x00007ffff7ca24c0 in spFactor at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/sparse/spfactor.c:346 breakpoint already hit 1127 times
+tran_rc_grid_48:markowitz: 7 breakpoint keep y 0x00007ffff7ca10d0 in spOrderAndFactor at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/sparse/spfactor.c:203 breakpoint already hit 4 times
+tran_rc_grid_48:markowitz: 8 breakpoint keep y 0x00007ffff7c9ca00 in NIiter at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/ni/niiter.c:30 breakpoint already hit 565 times
+tran_rc:auto: 3 breakpoint keep y 0x00005555557108b0 in neospice::NeoSolver::refactorize(neospice::NumericMatrix const&, double) at /home/subhagato/Codes/neospice/src/core/neo_solver.cpp:204 breakpoint already hit 2711 times
+tran_rc:auto: 4 breakpoint keep y 0x0000555555719700 in neospice::solver::SparseMatrix::factor() at /home/subhagato/Codes/neospice/src/solver/factor.cpp:1017 breakpoint already hit 899 times
+tran_rc:auto: 5 breakpoint keep y 0x0000555555718dd0 in neospice::solver::SparseMatrix::order_and_factor(double*, double, double, bool) at /home/subhagato/Codes/neospice/src/solver/factor.cpp:951 breakpoint already hit 4 times
+tran_rc:auto: 6 breakpoint keep y 0x00007ffff7ca24c0 in spFactor at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/sparse/spfactor.c:346 breakpoint already hit 2711 times
+tran_rc:auto: 7 breakpoint keep y 0x00007ffff7ca10d0 in spOrderAndFactor at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/sparse/spfactor.c:203 breakpoint already hit 4 times
+tran_rc:auto: 8 breakpoint keep y 0x00007ffff7c9ca00 in NIiter at /home/subhagato/Codes/neospice/third_party/ngspice47-reference/source/src/maths/ni/niiter.c:30 breakpoint already hit 1357 times
+

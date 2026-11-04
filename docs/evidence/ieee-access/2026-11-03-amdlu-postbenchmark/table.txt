@@ -1,0 +1,26 @@
+e5: analysis-phase medians (ms); head = c39196e5 build-rel (~368e4eb), branch = working tree 2026-10-27 ~18:40 (~8914cf7)
+  dc_mesh_32             head neo      3.85  branch neo      1.64  ngSparse(head run)      9.64  accepted True/True
+  dc_mesh_71             head neo     42.16  branch neo     12.30  ngSparse(head run)    239.37  accepted True/True
+  dc_mesh_141            head neo    363.46  branch neo     94.48  ngSparse(head run)   7253.39  accepted True/True
+  tran_rc_grid_24        head neo     68.11  branch neo     28.27  ngSparse(head run)    196.11  accepted True/True
+  tran_rc_grid_48        head neo    614.13  branch neo    160.53  ngSparse(head run)   3331.92  accepted True/True
+e7: total medians (ms); base = build-8914 (8914cf7), branch = working tree 20:32 (~3fd9ca3), klu = b394d70 harness + option klu (reference column = ngspice KLU)
+  tran_diode_rc_grid_24    neo base    257.12 neo branch    111.01 | ngSparse    271.79 ngKLU    115.51 | acc base/branch/klu True/True/True
+  tran_diode_rc_grid_48    neo base   3478.76 neo branch    843.78 | ngSparse   3721.85 ngKLU    897.86 | acc base/branch/klu True/True/True
+  ac_rc_grid_24            neo base     15.18 neo branch      7.54 | ngSparse     16.07 ngKLU     10.07 | acc base/branch/klu True/True/True
+  ac_rc_grid_48            neo base    205.12 neo branch     60.23 | ngSparse    232.45 ngKLU     70.83 | acc base/branch/klu True/True/True
+  ac_diode_rc_grid_24      neo base     23.37 neo branch     15.63 | ngSparse     23.37 ngKLU     14.00 | acc base/branch/klu True/True/True
+  ac_diode_rc_grid_48      neo base    298.62 neo branch    172.97 | ngSparse    313.54 ngKLU     99.33 | acc base/branch/klu True/True/True
+  noise_rc_grid_24         neo base     16.40 neo branch      8.60 | ngSparse     19.25 ngKLU       n/a | acc base/branch/klu True/True/False
+  noise_diode_rc_grid_24   neo base     27.26 neo branch     18.19 | ngSparse     29.38 ngKLU       n/a | acc base/branch/klu True/True/False
+  op_ac_opa1632            neo base      4.04 neo branch      4.34 | ngSparse      6.86 ngKLU       n/a | acc base/branch/klu True/True/False
+e7: ANALYSIS-phase medians (ms)
+  tran_diode_rc_grid_24    neo base    255.16 neo branch    109.12 | ngSparse    267.49 ngKLU    111.24
+  tran_diode_rc_grid_48    neo base   3470.98 neo branch    836.19 | ngSparse   3705.02 ngKLU    881.26
+  ac_rc_grid_24            neo base     13.96 neo branch      6.43 | ngSparse     13.58 ngKLU      7.50
+  ac_rc_grid_48            neo base    200.78 neo branch     55.46 | ngSparse    222.14 ngKLU     60.29
+  ac_diode_rc_grid_24      neo base     21.53 neo branch     13.68 | ngSparse     19.47 ngKLU     10.25
+  ac_diode_rc_grid_48      neo base    290.52 neo branch    165.12 | ngSparse    295.98 ngKLU     82.19
+  noise_rc_grid_24         neo base     15.24 neo branch      7.51 | ngSparse     16.72 ngKLU       n/a
+  noise_diode_rc_grid_24   neo base     25.28 neo branch     16.21 | ngSparse     25.46 ngKLU       n/a
+  op_ac_opa1632            neo base      3.24 neo branch      3.57 | ngSparse      5.84 ngKLU       n/a

@@ -1,0 +1,8 @@
+workload,neo_auto_total_us,neo_markowitz_total_us,ngspice_total_us(auto run),ngspice/neo auto,ngspice/neo markowitz,accepted_auto,accepted_markowitz
+ac_rc_grid_48,215330,215821,233816,1.09,1.1,True,True
+dc_mesh_10,342,350,484,1.42,1.39,True,True
+dc_mesh_141,397935,7235873,7410461,18.62,1.02,True,True
+dc_mesh_32,5447,10868,12708,2.33,1.15,True,True
+dc_mesh_71,50995,255107,290213,5.69,1.02,True,True
+tran_rc_grid_24,69068,55665,196551,2.85,3.55,True,True
+tran_rc_grid_48,603906,655684,3146883,5.21,4.84,True,True

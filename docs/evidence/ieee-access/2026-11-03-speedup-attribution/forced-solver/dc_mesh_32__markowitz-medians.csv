@@ -1,0 +1,2 @@
+id,accepted,n,neo_median_analysis_us,neo_median_cleanup_us,neo_median_load_us,neo_median_total_us,reference_median_analysis_us,reference_median_cleanup_us,reference_median_load_us,reference_median_total_us,reference_over_neo_total
+dc_mesh_32,True,10,9385.763500000001,23.2225,1453.045,10868.1475,9528.876499999998,281.0415,2642.0675,12458.810000000001,1.1463600397399836

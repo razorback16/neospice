@@ -1,0 +1,37 @@
+start 2026-11-03T21:56:10-08:00
+ 21:56:10 up 41 days, 10:21, 15 users,  load average: 21.88, 23.13, 21.57
+git 3fd9ca3963bf3b0da61574a6d3f52456ab62e0b3 dirty-src: 0
+cmd: taskset -c 10 python adjoint_scaling.py results.json 31 1,5,20,50,100,201
+exit 0
+end 2026-11-03T21:56:37-08:00
+ 21:56:37 up 41 days, 10:21, 15 users,  load average: 21.66, 22.97, 21.56
+
+== P-core repeat
+start 2026-11-03T21:57:12-08:00
+ 21:57:12 up 41 days, 10:22, 15 users,  load average: 20.74, 22.65, 21.51
+cmd: taskset -c 3 python adjoint_scaling.py results-pcore3.json 31 1,5,20,50,100,201
+exit 0
+end 2026-11-03T21:57:31-08:00
+ 21:57:31 up 41 days, 10:22, 15 users,  load average: 20.43, 22.46, 21.47
+
+== P-core repeat with NEOSPICE_SOLVER=markowitz (solver sensitivity check)
+start 2026-11-03T21:57:44-08:00
+ 21:57:44 up 41 days, 10:22, 15 users,  load average: 20.30, 22.34, 21.44
+cmd: NEOSPICE_SOLVER=markowitz taskset -c 3 python adjoint_scaling.py results-pcore3-markowitz.json 31 20,100,201
+exit 0
+end 2026-11-03T21:58:03-08:00
+ 21:58:03 up 41 days, 10:23, 14 users,  load average: 21.32, 22.44, 21.50
+
+== host
+Linux home-beast 6.17.0-35-generic #35~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue May 26 19:30:42 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+CPU(s):                                  24
+Model name:                              Intel(R) Core(TM) Ultra 9 285K
+Thread(s) per core:                      1
+Core(s) per socket:                      24
+CPU(s) scaling MHz:                      98%
+core 3 = P-core, core 10 = E-core (Arrow Lake 285K: cpus 0-7 P, 8-23 E)
+5500000
+4700000
+python Python 3.12.3 numpy 2.5.4
+neospice: Python wheel built from main working tree at 3fd9ca3 (clean src), CMake Release via scikit-build-core, GCC 13.3
+ngspice: third_party/ngspice47-reference/shared/lib/libngspice.so.0 (archive sha256 894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f)

@@ -1,0 +1,15 @@
+fixtures main 67359 branch 67359 common 67359
+neospice values bit-identical: 58821
+neospice values changed: 3
+neospice success/failure-class changes: 2
+status transitions (variant, main -> branch):
+  isolated_driven  BOTH_FAIL    -> MISMATCH     1
+  isolated_driven  NEO_ONLY     -> MISMATCH     2
+  primary          NEO_ONLY     -> MISMATCH     1
+largest value changes (relative):
+   8.21e-16 i(l.x1.l1[43])           isolated_driven  NEO_ONLY->NEO_ONLY uncategorized/Bordodynovs Electronics Lib/sub/symmetric_line.lib::symmetric_line64
+   8.21e-16 i(l.x1.l1[43])           isolated_driven  NEO_ONLY->NEO_ONLY uncategorized/Bordodynovs Electronics Lib/sub/symmetric_line.lib::symmetric_line256
+   8.21e-16 i(l.x1.l1[43])           isolated_driven  NEO_ONLY->NEO_ONLY uncategorized/Bordodynovs Electronics Lib/sub/symmetric_line.lib::symmetric_line128
+neospice failure changes:
+  primary          timeout -> analysis_error  BOTH_FAIL->BOTH_FAIL uncategorized/spice_complete/burr-brn.lib::opa676m/bb
+  isolated_driven  timeout -> None  BOTH_FAIL->MISMATCH uncategorized/spice_complete/comlin.lib::clc409_cl

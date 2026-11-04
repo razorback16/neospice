@@ -1,0 +1,7 @@
+start 2026-11-03T22:11:46-08:00
+ 22:11:46 up 41 days, 10:36, 15 users,  load average: 22.35, 20.94, 20.87
+git 3fd9ca3963bf3b0da61574a6d3f52456ab62e0b3 dirty-src: 0
+binary a80b81488e13830546f476fea02c8f03460a9c219d81b40d3327f832883a6e0a  /tmp/claude-1000/-home-subhagato-Codes-neospice/1ff33a94-63af-4044-8073-32293524f156/scratchpad/build-i3-stress/neospice_study_repro
+nproc printed 1 because OMP_NUM_THREADS=1 was exported (nproc honors it); the process affinity was all 24 CPUs (mask ffffff). The repro tool reports used=N worker threads.
+end 2026-11-03T22:12:16-08:00
+ 22:12:16 up 41 days, 10:37, 15 users,  load average: 21.33, 20.85, 20.84

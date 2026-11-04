@@ -1,0 +1,11 @@
+#!/bin/bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 SPICE_SCRIPTS=/home/subhagato/Codes/neospice/third_party/ngspice47-reference/shared/share/ngspice/scripts
+cd /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/e7
+for c in tran_diode_rc_grid_24 tran_diode_rc_grid_48 ac_rc_grid_24 ac_rc_grid_48 ac_diode_rc_grid_24 ac_diode_rc_grid_48 noise_rc_grid_24 noise_diode_rc_grid_24 op_ac_opa1632; do
+  uptime >> load.log
+  rm -f $c.base.jsonl $c.branch.jsonl $c.klu.jsonl
+  taskset -c 3 /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/build-8914/tests/bench_comprehensive --case $c --samples 10 --warmup 2 --output $c.base.jsonl > $c.base.log 2>&1
+  taskset -c 3 /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/build-branch/tests/bench_comprehensive --case $c --samples 10 --warmup 2 --output $c.branch.jsonl > $c.branch.log 2>&1
+  BENCH_REF_KLU=1 taskset -c 3 /tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/build-perf/tests/bench_comprehensive --case $c --samples 10 --warmup 2 --output $c.klu.jsonl > $c.klu.log 2>&1
+done
+echo done

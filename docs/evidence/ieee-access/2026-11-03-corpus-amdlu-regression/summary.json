@@ -1,0 +1,154 @@
+{
+ "main": {
+  "complete": true,
+  "completed_fixtures": 67359,
+  "counts_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 2381,
+    "MATCH": 22773,
+    "MISMATCH": 779,
+    "NEO_ONLY": 5861,
+    "NG_ONLY": 657
+   },
+   "primary": {
+    "BOTH_FAIL": 4956,
+    "MATCH": 20117,
+    "MISMATCH": 864,
+    "NEO_ONLY": 3920,
+    "NEO_TRIVIAL": 4510,
+    "NG_ONLY": 541
+   }
+  },
+  "timeout_seconds": 10.0,
+  "jobs": 8,
+  "input_manifest": {
+   "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-freeze/manifest.json",
+   "sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542",
+   "bytes": 99127060
+  },
+  "run_json_sha256": "cd4a3301eba919156a24fbed2b89f6a1ffaa30f61f5688119760013e5c849a1c",
+  "preflight_keys": [
+   "inventory",
+   "probes",
+   "reference_version",
+   "required_reference_version",
+   "reference_version_matches",
+   "passed",
+   "reference_options",
+   "startup_policy",
+   "environment",
+   "platform",
+   "python",
+   "cpu_count",
+   "runner_sources"
+  ],
+  "preflight_reference_version": {
+   "command": [
+    "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+    "--version"
+   ],
+   "returncode": 0,
+   "stdout": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Oct  3 21:31:05 UTC 2026\n******\n",
+   "stderr": ""
+  },
+  "preflight_passed": true,
+  "reference_version_matches": true,
+  "reference_version": {
+   "command": [
+    "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+    "--version"
+   ],
+   "returncode": 0,
+   "stdout": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Oct  3 21:31:05 UTC 2026\n******\n",
+   "stderr": ""
+  },
+  "binaries": {
+   "neospice": {
+    "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/build-main/neospice",
+    "sha256": "4c7abb841e1ec428e535aff1bfd4acf712886e7d90e0abd75c84852c057323bc",
+    "bytes": 5491928
+   },
+   "reference": {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+    "sha256": "260bf69fc604b71f6c2041d672ed9fe78458de5c082a92ade915ff2f67bffa0c",
+    "bytes": 41663296
+   }
+  }
+ },
+ "branch": {
+  "complete": true,
+  "completed_fixtures": 67359,
+  "counts_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 2380,
+    "MATCH": 22773,
+    "MISMATCH": 782,
+    "NEO_ONLY": 5859,
+    "NG_ONLY": 657
+   },
+   "primary": {
+    "BOTH_FAIL": 4956,
+    "MATCH": 20117,
+    "MISMATCH": 865,
+    "NEO_ONLY": 3919,
+    "NEO_TRIVIAL": 4510,
+    "NG_ONLY": 541
+   }
+  },
+  "timeout_seconds": 10.0,
+  "jobs": 8,
+  "input_manifest": {
+   "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-freeze/manifest.json",
+   "sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542",
+   "bytes": 99127060
+  },
+  "run_json_sha256": "44cc8bea0e5d200bf974434fd421a1927c56850233af0dd3c16fc42ca14ad41a",
+  "preflight_keys": [
+   "inventory",
+   "probes",
+   "reference_version",
+   "required_reference_version",
+   "reference_version_matches",
+   "passed",
+   "reference_options",
+   "startup_policy",
+   "environment",
+   "platform",
+   "python",
+   "cpu_count",
+   "runner_sources"
+  ],
+  "preflight_reference_version": {
+   "command": [
+    "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+    "--version"
+   ],
+   "returncode": 0,
+   "stdout": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Oct  3 21:31:05 UTC 2026\n******\n",
+   "stderr": ""
+  },
+  "preflight_passed": true,
+  "reference_version_matches": true,
+  "reference_version": {
+   "command": [
+    "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+    "--version"
+   ],
+   "returncode": 0,
+   "stdout": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Oct  3 21:31:05 UTC 2026\n******\n",
+   "stderr": ""
+  },
+  "binaries": {
+   "neospice": {
+    "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/build-branch/neospice",
+    "sha256": "ba46b11bce96f0983edff6b477a067815dad31f87f4c670d269459e7cfb22d32",
+    "bytes": 5509736
+   },
+   "reference": {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+    "sha256": "260bf69fc604b71f6c2041d672ed9fe78458de5c082a92ade915ff2f67bffa0c",
+    "bytes": 41663296
+   }
+  }
+ }
+}
