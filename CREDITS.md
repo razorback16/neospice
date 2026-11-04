@@ -52,10 +52,12 @@ the ngspice maintainers.
 
 ## Sparse solver lineage
 
-The sparse solver stack (`src/core/neo_solver.cpp`, `amd.cpp`, `btf.cpp`,
-`matching.cpp`) has these sources:
+The sparse solver stack (`src/solver/`, and `src/core/neo_solver.cpp`,
+`amd.cpp`, `btf.cpp`, `matching.cpp`) has these sources:
 
-- **Sparse 1.3** — the NeoSolver sparse-LU factorization is Sparse 1.3-compatible.
+- **Sparse 1.3** — `src/solver/` is a C++ translation of Sparse 1.3, and the
+  NeoSolver adapter (`neo_solver.cpp`) drives it. The Sparse 1.3 copyright and
+  permission notice is in each translated file and in [NOTICE](NOTICE).
   Credit to Kenneth S. Kundert and Alberto Sangiovanni-Vincentelli, "Sparse 1.3"
   (UC Berkeley), the sparse-matrix package used by SPICE3.
 - **SuiteSparse AMD** — `amd.cpp` is a port of AMD by Timothy A. Davis,
