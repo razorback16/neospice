@@ -675,6 +675,12 @@ TEST_F(DiodeValidation, SeparateSidewallTransientNgspice47) {
     expect_tran_matches(*ngspice_, sim_, "diode_sidewall_tran.cir");
 }
 
+TEST_F(DiodeValidation, MergedSidewallTransientNgspice47) {
+    // Without RSW the sidewall charge is part of the bottom junction's charge
+    // and the waveform crosses FCS*VJSW just after a Newton-failure step cut.
+    expect_tran_matches(*ngspice_, sim_, "diode_sidewall_merged_tran.cir");
+}
+
 TEST_F(DiodeValidation, LevelAreaPerimeterScalingACNgspice47) {
     expect_ac_matches(*ngspice_, sim_, "diode_level_geometry.cir");
 }
