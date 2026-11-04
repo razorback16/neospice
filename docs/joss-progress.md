@@ -66,7 +66,7 @@ supported behavior. Final publication evidence must cover the selected release.
 | AMD-LU merge | On local `main`, unpushed | Covered only by the unarchived corpus observation above and by the commit messages' test reports. Push is a user action. | User (push) |
 | Attribution | Open: 7 rows | See the [audit](joss-attribution-audit.md). Closed: AMD BSD-3 text, device headers, compact-model terms, what ships from the KiCad corpus. Open: A1 BTF license label, A2 Sparse 1.3 notice, A3 ngspice Modified BSD text, A4 bundled wheel libraries, A5 vendor models in git and sdist, A6 corpus archive decision, A7 sdist agent files. | Engineering (A1–A4, A7); user (A5, A6) |
 | Research use | Open | Document an actual research workflow and its scientific result. Examples alone do not establish adoption. | User |
-| Eligibility | Evidenced lower bound met; risk remains | The repository has been public at least since 2026-05-02 23:03 UTC (first third-party star) and has not been made private since. Six months were completed on November 2. Risk: commit concentration (about 87% of source insertions before May 3), no July commits, no issues or PRs. See the [history audit](joss-public-history.md). The user's 2026-04-15 claim conflicts with GitHub's 04-18 creation time. | User (clarify); J1 (paper narrative) |
+| Eligibility | Met; development-spread risk remains | Author statement: public since GitHub creation on 2026-04-18 (six months completed 2026-10-18). Third-party evidence: public at least since 2026-05-02 23:03 UTC (first star) and never made private since (six months completed 2026-11-02). Risk: commit concentration (about 87% of source insertions before May 3), no July commits, no issues or PRs. See the [history audit](joss-public-history.md). | User (paper narrative on commit concentration) |
 | Open practice | Two gaps | Add a support channel statement and governance or maintenance expectations. There is no CHANGELOG, and GitHub has no release objects (tags `v0.1.0` and `v0.2.0` exist). | Engineering / user |
 | Installation | Partly done | The PyPI 0.2.0 wheel installs in a clean venv and the README example prints `5.0`. Not yet done: an independent tester, and checks of the final candidate. | User (tester) |
 | Release | Open | Author confirmations, final evidence reconciliation, updated paper rendering. | User / J1 |
@@ -125,7 +125,6 @@ all later revisions:
 Subhagato Dutta, Carnegie Mellon University, ORCID 0009-0007-7724-8863, and use
 of Codex and Claude Code are author-supplied facts. Still pending: research
 use, contributions, AI assistance details, funding and conflicts, human
-review, public-history clarification, the related-publication declaration
-(IEEE Access paper) and an independent installation tester. The
+review and an independent installation tester. The
 [author information](joss-author-information.md) page has a one-pass
 questionnaire.

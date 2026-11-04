@@ -195,10 +195,6 @@ circuits. The DC convergence cascade has no time limit. The benchmark omits
 ngspice's optional KLU solver; uncertified development measurements suggest that
 KLU is faster on at least one large AC workload.
 
-A longer system and evaluation paper on neospice, covering the solver design and
-these measurements in detail, is in preparation for IEEE Access. This paper
-describes the software package.
-
 **Pending author evidence:** replace the demonstrations with the actual research
 workflow and any resulting publication or external use. No outside user,
 publication or completed human review is asserted by this draft.

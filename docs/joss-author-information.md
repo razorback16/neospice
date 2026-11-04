@@ -80,15 +80,11 @@ Confirm or correct each item.
 
 ### 5. Public history and related publications
 
-1. You stated that the repository has been public since 2026-04-15. GitHub
-   records its creation at 2026-04-18 17:59 UTC, and the earliest
-   third-party evidence of visibility is a star on 2026-05-02. Was the code
-   public anywhere before April 18 (another host, an earlier repository
-   name, a deleted repository)? If so, give a link or other evidence.
-   Otherwise, may the papers use April 18 (creation) or May 2 (evidenced)?
-2. List related publications that are published, in review, or nearing
-   submission. The IEEE Access system paper is in preparation; give its
-   status and planned submission date. JOSS asks for this declaration.
+1. **Answered 2026-11-04:** public from the beginning, i.e. since GitHub
+   created the repository on 2026-04-18. See [public history](joss-public-history.md).
+2. **Answered 2026-11-04:** do not mention the IEEE Access draft; it is
+   unsubmitted and may not be accepted. Declare it only if it is submitted
+   before or during the JOSS review.
 3. Most source insertions were committed between April 15 and May 2. What
    should the paper say about this (for example, mechanical translation of
    ngspice device code)?

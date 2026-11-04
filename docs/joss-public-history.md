@@ -8,6 +8,14 @@ before submission, with active development spanning that period**. JOSS checks
 commit distribution automatically. See the
 [requirements checklist](joss-requirements-checklist.md).
 
+## Author statement
+
+On 2026-11-04 the author stated that the repository has been public since
+GitHub created it (2026-04-18 17:59:37 UTC). Development before that was
+local; the first local commit is dated April 15. The third-party records below
+are consistent with this statement but establish public visibility only from
+2026-05-02 23:03 UTC.
+
 ## Repository facts
 
 These are third-party records. They are not author statements. The

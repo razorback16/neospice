@@ -12,19 +12,16 @@ and the YAML/BibTeX structure in the
 It adds two short sections, Functionality and scope, and Quality control. The
 format, [review criteria](https://joss.readthedocs.io/en/latest/review_criteria.html),
 [submission requirements](https://joss.readthedocs.io/en/latest/submitting.html)
-and [AI policy](https://joss.theoj.org/about#ai-usage-policy) were rechecked on
+and [AI policy](https://joss.theoj.org/about#ai-policy) were rechecked on
 November 3, 2026. The body is about 1,700 words, within the 750–1,750 guidance.
 
-## Relation to the IEEE Access paper
+## Related publications
 
-A longer system and evaluation paper is in preparation for IEEE Access
-([`ieee-access/`](ieee-access/)). JOSS asks authors to disclose related
-publications that are published, in review or nearing submission, so
-`paper.md` names it. The two differ in emphasis. This paper describes the
-software package: its purpose, interfaces, scope and quality control. The
-IEEE Access paper covers the solver design and performance evaluation in
-detail. Keep the overlap to short summaries of the same evidence, and update
-the disclosure with the final title and status of the other paper.
+By author decision (2026-11-04), `paper.md` does not mention the IEEE Access
+manuscript in `ieee-access/`: it is a draft that has not been submitted and may
+not be accepted. JOSS asks authors to declare related work that is published,
+in review or nearing submission. If that manuscript is submitted before or
+during the JOSS review, declare it at that point.
 
 ## Bibliography
 
