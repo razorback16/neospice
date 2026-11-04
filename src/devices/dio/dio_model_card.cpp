@@ -8,6 +8,8 @@ namespace neospice {
 std::unique_ptr<DIOModelCard> to_dio_card(const ModelCard& card) {
     auto out = std::make_unique<DIOModelCard>();
     auto& ucb = out->ucb;
+    out->name = card.name;
+    ucb.DIOmodName = out->name.c_str();
 
     namespace S = dio::Shim;
     convert_model_card_params<S::IfParm, S::IfValue>(
@@ -26,20 +28,19 @@ std::unique_ptr<DIOModelCard> to_dio_card(const ModelCard& card) {
                              "(ngspice 47 rejects it)");
         S::IfValue v{};
         v.iValue = level;
-        dio::DIOmParam(DIO_MOD_LEVEL, &v, &ucb);
+        dio::DIOmParam(dio::DIO_MOD_LEVEL, &v, &ucb);
     }
 
-    // PSpice per-device temperature (ngspice rewrites these to temp/tnom on the
-    // model card, inpcompat.c:1014): T_ABS forces the operating temperature of
-    // all instances; T_MEASURED is the parameter-measurement temperature (TNOM).
-    if (card.t_abs) {
-        ucb.DIOtempModel = *card.t_abs + 273.15;
-        ucb.DIOtempModelGiven = 1;
-    }
-    if (card.t_measured) {
-        ucb.DIOnomTemp = *card.t_measured + 273.15;
-        ucb.DIOnomTempGiven = 1;
-    }
+    // PSpice per-device temperature. ngspice 47 inpcompat.c rewrites only the
+    // first of T_ABS, T_REL_GLOBAL and T_MEASURED found on the card, and only
+    // in PSpice compatibility mode. The device applies them when the circuit
+    // mode is known (DIODevice::declare_internal_nodes).
+    if (card.t_abs)
+        out->pspice_t_abs = *card.t_abs;
+    else if (card.t_rel_global)
+        out->pspice_t_rel_global = *card.t_rel_global;
+    else if (card.t_measured)
+        out->pspice_t_measured = *card.t_measured;
 
     return out;
 }

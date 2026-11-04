@@ -1,7 +1,7 @@
 /**********
 Copyright 1990 Regents of the University of California.  All rights reserved.
 Author: 1985 Thomas L. Quarles
-Modified by Paolo Nenzi 2003 and Dietmar Warning 2012
+Modified by Paolo Nenzi 2003, Dietmar Warning 2012 and Arpad Buermen 2025
 **********/
 /*
  */
@@ -13,6 +13,7 @@ Modified by Paolo Nenzi 2003 and Dietmar Warning 2012
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::dio {
@@ -44,6 +45,10 @@ DIOmParam(int param, Shim::IfValue *value, DIOModel *inModel)
         case DIO_MOD_RS:
             model->DIOresist = value->rValue;
             model->DIOresistGiven = TRUE;
+            break;
+        case DIO_MOD_RSW:
+            model->DIOresistSW = value->rValue;
+            model->DIOresistSWGiven = TRUE;
             break;
         case DIO_MOD_TRS:
             model->DIOresistTemp1 = value->rValue;
@@ -113,6 +118,10 @@ DIOmParam(int param, Shim::IfValue *value, DIOModel *inModel)
             model->DIOreverseKneeCurrent = value->rValue;
             model->DIOreverseKneeCurrentGiven = TRUE;
             break;
+        case DIO_MOD_IKP:
+            model->DIOforwardSWKneeCurrent = value->rValue;
+            model->DIOforwardSWKneeCurrentGiven = TRUE;
+            break;
         case DIO_MOD_NBV:
             model->DIObrkdEmissionCoeff = value->rValue;
             model->DIObrkdEmissionCoeffGiven = TRUE;
@@ -137,6 +146,14 @@ DIOmParam(int param, Shim::IfValue *value, DIOModel *inModel)
         case DIO_MOD_EG:
             model->DIOactivationEnergy = value->rValue;
             model->DIOactivationEnergyGiven = TRUE;
+            break;
+        case DIO_MOD_GAP1:
+            model->DIOfirstBGcorrFactor = value->rValue;
+            model->DIOfirstBGcorrFactorGiven = TRUE;
+            break;
+        case DIO_MOD_GAP2:
+            model->DIOsecndBGcorrFactor = value->rValue;
+            model->DIOsecndBGcorrFactorGiven = TRUE;
             break;
         case DIO_MOD_XTI:
             model->DIOsaturationCurrentExp = value->rValue;
@@ -186,10 +203,6 @@ DIOmParam(int param, Shim::IfValue *value, DIOModel *inModel)
             model->DIOfNexp = value->rValue;
             model->DIOfNexpGiven = TRUE;
             break;
-        case DIO_MOD_EF:
-            model->DIOfNfreqExp = value->rValue;
-            model->DIOfNfreqExpGiven = TRUE;
-            break;
         case DIO_MOD_JTUN:
             model->DIOtunSatCur = value->rValue;
             model->DIOtunSatCurGiven = TRUE;
@@ -218,6 +231,18 @@ DIOmParam(int param, Shim::IfValue *value, DIOModel *inModel)
             model->DIObv_max = value->rValue;
             model->DIObv_maxGiven = TRUE;
             break;
+        case DIO_MOD_ID_MAX:
+            model->DIOid_max = value->rValue;
+            model->DIOid_maxGiven = TRUE;
+            break;
+        case DIO_MOD_PD_MAX:
+            model->DIOpd_max = value->rValue;
+            model->DIOpd_maxGiven = TRUE;
+            break;
+        case DIO_MOD_TE_MAX:
+            model->DIOte_max = value->rValue;
+            model->DIOte_maxGiven = TRUE;
+            break;
         case DIO_MOD_ISR:
             model->DIOrecSatCur = value->rValue;
             model->DIOrecSatCurGiven = TRUE;
@@ -226,10 +251,56 @@ DIOmParam(int param, Shim::IfValue *value, DIOModel *inModel)
             model->DIOrecEmissionCoeff = value->rValue;
             model->DIOrecEmissionCoeffGiven = TRUE;
             break;
-        case DIO_MOD_TIKF:
-            model->DIOtikf = value->rValue;
-            model->DIOtikfGiven = TRUE;
+        case DIO_MOD_VP:
+            model->DIOsoftRevRecParam = value->rValue;
+            model->DIOsoftRevRecParamGiven = TRUE;
             break;
+        case  DIO_MOD_RTH0:
+            model->DIOrth0 = value->rValue;
+            model->DIOrth0Given = TRUE;
+            break;
+        case  DIO_MOD_CTH0:
+            model->DIOcth0 = value->rValue;
+            model->DIOcth0Given = TRUE;
+            break;
+
+        case DIO_MOD_LM:
+            model->DIOlengthMetal = value->rValue;
+            model->DIOlengthMetalGiven = TRUE;
+            break;
+        case DIO_MOD_LP:
+            model->DIOlengthPoly = value->rValue;
+            model->DIOlengthPolyGiven = TRUE;
+            break;
+        case DIO_MOD_WM:
+            model->DIOwidthMetal = value->rValue;
+            model->DIOwidthMetalGiven = TRUE;
+            break;
+        case DIO_MOD_WP:
+            model->DIOwidthPoly = value->rValue;
+            model->DIOwidthPolyGiven = TRUE;
+            break;
+        case DIO_MOD_XOM:
+            model->DIOmetalOxideThick = value->rValue * 1e-10; /* Angstrom -> m */
+            model->DIOmetalOxideThickGiven = TRUE;
+            break;
+        case DIO_MOD_XOI:
+            model->DIOpolyOxideThick = value->rValue * 1e-10; /* Angstrom -> m */
+            model->DIOpolyOxideThickGiven = TRUE;
+            break;
+        case DIO_MOD_XM:
+            model->DIOmetalMaskOffset = value->rValue;
+            model->DIOmetalMaskOffsetGiven = TRUE;
+            break;
+        case DIO_MOD_XP:
+            model->DIOpolyMaskOffset = value->rValue;
+            model->DIOpolyMaskOffsetGiven = TRUE;
+            break;
+        case DIO_MOD_XW:
+            model->DIOmaskOffset = value->rValue;
+            model->DIOmaskOffsetGiven = TRUE;
+            break;
+
         case DIO_MOD_D:
             /* no action - we already know we are a diode, but this */
             /* makes life easier for spice-2 like parsers */

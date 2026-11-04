@@ -327,19 +327,24 @@ TEST_F(DiodeValidation, PspiceCompatRsZeroEquilibrium) {
         ".end\n";
 
     auto ckt = sim_.parse(netlist);
-    // PSpice constructs (RES model card) must auto-select compat mode so the
-    // diode RS=0 conductance becomes 1e4 like ngspice-psa.
+    // PSpice constructs (RES model card) must auto-select compat mode. In
+    // ngspice 47 compat mode changes two things here: T_ABS=25 becomes the
+    // DBDMOD instances' default temperature (inpcompat.c), and an RS=0 diode
+    // gets a series resistance only if the diode_rser variable is set
+    // (diosetup.c). It is not set, so DBDMOD has no series conductance. The
+    // hardcoded 1e4 S of older ngspice versions is gone.
     EXPECT_TRUE(ckt.options.pspice_compat)
         << "PSpice-dialect netlist should enable pspice_compat";
 
     auto dc = sim_.run_dc(ckt);
     double v_net2 = dc.voltage("net_2");
 
-    // Verified ngspice -D ngbehavior=psa reference: v(net_2) = -1.00726e-06.
-    EXPECT_NEAR(v_net2, -1.00726e-06, 1e-7)
-        << "v(net_2)=" << v_net2 << " should match ngspice-psa equilibrium "
-        << "(-1.00726e-06); a positive value means the RS=0 compat conductance "
-        << "was not applied";
+    // ngspice 47 -D ngbehavior=psa reference: v(net_2) = 7.949695e-06
+    // (without psa, 7.950208e-06). The earlier -1.00726e-06 reference came
+    // from a pre-47 ngspice that forced a 1e4 S conductance.
+    EXPECT_NEAR(v_net2, 7.949695e-06, 1e-11)
+        << "v(net_2)=" << v_net2 << " should match the ngspice 47 psa "
+        << "equilibrium (7.949695e-06)";
 }
 
 // ============================================================================
@@ -596,4 +601,110 @@ TEST_F(DiodeValidation, Level2ModelRejectedLikeNgspice47) {
     }
     EXPECT_FALSE(reference_solved) << "ngspice 47 now accepts diode level 2";
     EXPECT_THROW((void)sim_.load(path), ParseError);
+}
+
+// ============================================================================
+// ngspice 47 diode re-migration regressions.
+//
+// The diode was translated from a pre-47 ngspice. ngspice 47 folds the
+// instance multiplier M into every scaled term inside the device (IS, JSW,
+// ISR, IKF/IKR/IKP, IBV at level 1, RS/RSW and the capacitances), computes
+// the sidewall current separately from the bottom current (IKF applies only
+// to the bottom, IKP to the sidewall), and adds the separate sidewall
+// junction (RSW), the level 3 metal/poly capacitances, the TLEV=2 bandgap
+// model and soft reverse recovery (VP). Each deck exercises one of these
+// against ngspice 47 at the standard tolerance.
+// ============================================================================
+namespace {
+
+void expect_dc_matches(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto reference = ngspice.run_dc(path);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(reference.node_voltages.size() + reference.branch_currents.size(),
+              cmp.signals.size());
+}
+
+void expect_ac_matches(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto reference = ngspice.run_ac(path);
+    auto ckt = sim.load(path);
+    const auto actual = std::get<ACResult>(sim.run(ckt).analysis);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_ac(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(reference.voltages.size() + reference.currents.size(), cmp.signals.size());
+}
+
+void expect_tran_matches(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto reference = ngspice.run_transient(path);
+    auto ckt = sim.load(path);
+    const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
+    const auto cmp = compare_transient(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(reference.voltages.size() + reference.currents.size(), cmp.signals.size());
+}
+
+} // namespace
+
+TEST_F(DiodeValidation, MultiplierDCNgspice47) {
+    expect_dc_matches(*ngspice_, sim_, "diode_multiplier_dc.cir");
+}
+
+TEST_F(DiodeValidation, MultiplierACNgspice47) {
+    expect_ac_matches(*ngspice_, sim_, "diode_multiplier_ac.cir");
+}
+
+TEST_F(DiodeValidation, MultiplierTransientNgspice47) {
+    expect_tran_matches(*ngspice_, sim_, "diode_multiplier_tran.cir");
+}
+
+TEST_F(DiodeValidation, SidewallDominatedDCNgspice47) {
+    expect_dc_matches(*ngspice_, sim_, "diode_sidewall_dominated.cir");
+}
+
+TEST_F(DiodeValidation, SeparateSidewallACNgspice47) {
+    expect_ac_matches(*ngspice_, sim_, "diode_sidewall_ac.cir");
+}
+
+TEST_F(DiodeValidation, SeparateSidewallTransientNgspice47) {
+    expect_tran_matches(*ngspice_, sim_, "diode_sidewall_tran.cir");
+}
+
+TEST_F(DiodeValidation, LevelAreaPerimeterScalingACNgspice47) {
+    expect_ac_matches(*ngspice_, sim_, "diode_level_geometry.cir");
+}
+
+TEST_F(DiodeValidation, BreakdownAndTemperatureModelsNgspice47) {
+    expect_dc_matches(*ngspice_, sim_, "diode_breakdown_temperature.cir");
+}
+
+TEST_F(DiodeValidation, SoftReverseRecoveryTransientNgspice47) {
+    // ngspice 47 prints the generated recovery-charge node as v(d1#qp).
+    // neospice models the same node (diosetup.c "qp") but keeps it private,
+    // so that one observable is checked as allocation, not as a waveform;
+    // every public signal, including the recovery current i(v1), is compared.
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_soft_recovery_tran.cir";
+    auto reference = ngspice_->run_transient(path);
+    const auto erased = std::erase_if(reference.voltages, [](const auto& item) {
+        return item.first.find("d1#qp") != std::string::npos;
+    });
+    ASSERT_EQ(erased, 1u) << "reference qp node name changed";
+    auto ckt = sim_.load(path);
+    const auto actual = std::get<TransientResult>(sim_.run(ckt).analysis);
+    const auto cmp = compare_transient(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(reference.voltages.size() + reference.currents.size(), cmp.signals.size());
+
+    std::vector<std::string> internal;
+    for (int32_t i = 0; i < ckt.num_nodes(); ++i) {
+        if (ckt.is_internal_node(i)) internal.push_back(ckt.node_name(i));
+    }
+    // Only VP != 0 with TT != 0 creates the node (D2 has no VP).
+    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__D1_qp"), 1);
+    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__D2_qp"), 0);
 }

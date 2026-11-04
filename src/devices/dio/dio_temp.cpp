@@ -5,7 +5,7 @@ Modified: 2000 AlansFixes
 Modified by Paolo Nenzi 2003 and Dietmar Warning 2012
 **********/
 
-    /* perform the temperature update to the diode */
+/* perform the temperature update to the diode */
 
 // Translated to C++ for neospice by tools/ngspice_migrate.
 
@@ -14,272 +14,292 @@ Modified by Paolo Nenzi 2003 and Dietmar Warning 2012
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::dio {
 
 using namespace Shim;
 
-int
-DIOtemp(DIOModel *inModel, Shim::Ckt *ckt)
-{
+void DIOtempUpdate(DIOModel *inModel, DIOInstance *here, double Temp, Shim::Ckt *ckt) {
+
     DIOModel *model = inModel;
     double xfc, xfcs;
-    double vte;
+    double vt, vte, vts, vtt, vtr;
     double cbv;
     double xbv;
     double xcbv;
     double tol;
-    double vt;
     double vtnom;
-    DIOInstance *here;
     int iter;
     double dt;
     double factor;
     double tBreakdownVoltage;
+    double totalSatCur;
+
+    double egfet1,arg1,fact1,pbfact1,pbo,gmaold,pboSW,gmaSWold;
+    double fact2,pbfact,arg,egfet,gmanew,gmaSWnew;
+    double arg1_dT, arg2, arg2_dT;
+    double lnTRatio, egfet_dT = 0.0, arg0, vte_dT, vts_dT, vtt_dT, vtr_dT;
+
+    vt = CONSTKoverQ * Temp;
+    vte = model->DIOemissionCoeff * vt;
+    vte_dT = CONSTKoverQ * model->DIOemissionCoeff;
+    vts = model->DIOswEmissionCoeff * vt;
+    vts_dT = CONSTKoverQ * model->DIOswEmissionCoeff;
+    vtt = model->DIOtunEmissionCoeff * vt;
+    vtt_dT = CONSTKoverQ * model->DIOtunEmissionCoeff;
+    vtr = model->DIOrecEmissionCoeff * vt;
+    vtr_dT = CONSTKoverQ * model->DIOrecEmissionCoeff;
+    vtnom = CONSTKoverQ * model->DIOnomTemp;
+    dt = Temp - model->DIOnomTemp;
+    lnTRatio = log(Temp / model->DIOnomTemp);
+
+    /* Junction grading temperature adjust */
+    factor = 1.0 + (model->DIOgradCoeffTemp1 * dt)
+                 + (model->DIOgradCoeffTemp2 * dt * dt);
+    here->DIOtGradingCoeff = model->DIOgradingCoeff * factor;
+
+    /* this part gets really ugly - I won't even try to
+     * explain these equations */
+    if ((model->DIOtlev == 0) || (model->DIOtlev == 1)) {
+        egfet = 1.16-(7.02e-4*Temp*Temp)/
+                (Temp+1108);
+        egfet1 = 1.16 - (7.02e-4*model->DIOnomTemp*model->DIOnomTemp)/
+                (model->DIOnomTemp+1108);
+    } else {
+        egfet = model->DIOactivationEnergy-(model->DIOfirstBGcorrFactor*Temp*Temp)/
+                (Temp+model->DIOsecndBGcorrFactor);
+        egfet_dT = (model->DIOfirstBGcorrFactor*Temp*Temp)/
+                   ((Temp+model->DIOsecndBGcorrFactor)*(Temp+model->DIOsecndBGcorrFactor))
+                   - 2*model->DIOfirstBGcorrFactor*Temp/(Temp+model->DIOsecndBGcorrFactor);
+        egfet1 = model->DIOactivationEnergy - (model->DIOfirstBGcorrFactor*model->DIOnomTemp*model->DIOnomTemp)/
+                (model->DIOnomTemp+model->DIOsecndBGcorrFactor);
+    }
+    fact2 = Temp/REFTEMP;
+    arg = -egfet/(2*CONSTboltz*Temp) +
+            1.1150877/(CONSTboltz*(REFTEMP+REFTEMP));
+    pbfact = -2*vt*(1.5*log(fact2)+CHARGE*arg);
+    arg1 = -egfet1/(CONSTboltz*2*model->DIOnomTemp) +
+            1.1150877/(2*CONSTboltz*REFTEMP);
+    fact1 = model->DIOnomTemp/REFTEMP;
+    pbfact1 = -2 * vtnom*(1.5*log(fact1)+CHARGE*arg1);
+
+    if (model->DIOtlevc == 0) {
+            pbo = (model->DIOjunctionPot-pbfact1)/fact1;
+            gmaold = (model->DIOjunctionPot-pbo)/pbo;
+            here->DIOtJctCap = here->DIOjunctionCap /
+                    (1+here->DIOtGradingCoeff*
+                    (400e-6*(model->DIOnomTemp-REFTEMP)-gmaold) );
+            here->DIOtJctPot = pbfact+fact2*pbo;
+            gmanew = (here->DIOtJctPot-pbo)/pbo;
+            here->DIOtJctCap *= 1+here->DIOtGradingCoeff*
+                    (400e-6*(Temp-REFTEMP)-gmanew);
+    } else if (model->DIOtlevc == 1) {
+            here->DIOtJctPot = model->DIOjunctionPot - model->DIOtpb*(Temp-REFTEMP);
+            here->DIOtJctCap = here->DIOjunctionCap *
+                    (1+model->DIOcta*(Temp-REFTEMP));
+    }
+
+    if (model->DIOtlevc == 0) {
+            pboSW = (model->DIOjunctionSWPot-pbfact1)/fact1;
+            gmaSWold = (model->DIOjunctionSWPot-pboSW)/pboSW;
+            here->DIOtJctSWCap = here->DIOjunctionSWCap /
+                    (1+model->DIOgradingSWCoeff*
+                    (400e-6*(model->DIOnomTemp-REFTEMP)-gmaSWold) );
+            here->DIOtJctSWPot = pbfact+fact2*pboSW;
+            gmaSWnew = (here->DIOtJctSWPot-pboSW)/pboSW;
+            here->DIOtJctSWCap *= 1+model->DIOgradingSWCoeff*
+                    (400e-6*(Temp-REFTEMP)-gmaSWnew);
+    } else if (model->DIOtlevc == 1) {
+            here->DIOtJctSWPot = model->DIOjunctionSWPot - model->DIOtphp*(Temp-REFTEMP);
+            here->DIOtJctSWCap = here->DIOjunctionSWCap *
+                    (1+model->DIOctp*(Temp-REFTEMP));
+    }
+
+    if ((model->DIOtlev == 0) || (model->DIOtlev == 1)) {
+        arg1 = ((Temp / model->DIOnomTemp) - 1) * model->DIOactivationEnergy / vte;
+        arg1_dT = model->DIOactivationEnergy / (vte*model->DIOnomTemp)
+                  - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vte*Temp);
+        arg2 = model->DIOsaturationCurrentExp / model->DIOemissionCoeff * lnTRatio;
+        arg2_dT = model->DIOsaturationCurrentExp / model->DIOemissionCoeff / Temp;
+        here->DIOtSatCur = model->DIOsatCur * here->DIOarea * here->DIOm * exp(arg1 + arg2);
+        here->DIOtSatCur_dT = here->DIOtSatCur * (arg1_dT + arg2_dT);
+
+        arg1 = ((Temp / model->DIOnomTemp) - 1) * model->DIOactivationEnergy / vts;
+        arg1_dT = model->DIOactivationEnergy / (vts*model->DIOnomTemp)
+                  - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vts*Temp);
+        arg2 = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff * lnTRatio;
+        arg2_dT = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff / Temp;
+        here->DIOtSatSWCur = model->DIOsatSWCur * here->DIOpj * here->DIOm * exp(arg1 + arg2);
+        here->DIOtSatSWCur_dT = here->DIOtSatSWCur * (arg1_dT + arg2_dT);
+
+        arg1 = ((Temp/model->DIOnomTemp)-1) * model->DIOtunEGcorrectionFactor*model->DIOactivationEnergy / vtt;
+        arg1_dT = model->DIOtunEGcorrectionFactor*model->DIOactivationEnergy / (vtt*model->DIOnomTemp)
+                  - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vtt*Temp);
+        arg2 = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff * lnTRatio;
+        arg2_dT = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff / Temp;
+        here->DIOtTunSatCur = model->DIOtunSatCur * here->DIOarea * here->DIOm * exp(arg1 + arg2);
+        here->DIOtTunSatCur_dT = here->DIOtTunSatCur * (arg1_dT + arg2_dT);
+
+        here->DIOtTunSatSWCur = model->DIOtunSatSWCur * here->DIOpj * here->DIOm * exp(arg1 + arg2);
+        here->DIOtTunSatSWCur_dT = here->DIOtTunSatSWCur * (arg1_dT + arg2_dT);
+
+        arg1 = ((Temp / model->DIOnomTemp) - 1) * model->DIOactivationEnergy / vtr;
+        arg1_dT = model->DIOactivationEnergy / (vtr*model->DIOnomTemp)
+                  - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vtr*Temp);
+        arg2 = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff * lnTRatio;
+        arg2_dT = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff / Temp;
+        here->DIOtRecSatCur = model->DIOrecSatCur * here->DIOarea * here->DIOm * exp(arg1 + arg2);
+        here->DIOtRecSatCur_dT = here->DIOtRecSatCur * (arg1_dT + arg2_dT);
+    } else {
+        arg0 = egfet1 / (model->DIOemissionCoeff * vtnom);
+        arg1 = egfet / vte;
+        arg1_dT = (egfet_dT * vte - egfet * vte_dT) / (egfet*egfet);
+        arg2 = model->DIOsaturationCurrentExp / model->DIOemissionCoeff * lnTRatio;
+        arg2_dT = model->DIOsaturationCurrentExp / model->DIOemissionCoeff / Temp;
+        here->DIOtSatCur = model->DIOsatCur * here->DIOarea * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtSatCur_dT = here->DIOtSatCur * (-arg1_dT + arg2_dT);
+
+        arg0 = egfet1 / (model->DIOswEmissionCoeff * vtnom);
+        arg1 = egfet / vts;
+        arg1_dT = (egfet_dT * vts - egfet * vts_dT) / (egfet*egfet);
+        arg2 = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff * lnTRatio;
+        arg2_dT = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff / Temp;
+        here->DIOtSatSWCur = model->DIOsatSWCur * here->DIOpj * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtSatSWCur_dT = here->DIOtSatSWCur * (-arg1_dT + arg2_dT);
+
+        arg0 = model->DIOtunEGcorrectionFactor * egfet1 / (model->DIOtunEmissionCoeff * vtnom);
+        arg1 = model->DIOtunEGcorrectionFactor * egfet / vtt;
+        arg1_dT = model->DIOtunEGcorrectionFactor * (egfet_dT * vtt - egfet * vtt_dT) / (egfet*egfet);
+        arg2 = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff * lnTRatio;
+        arg2_dT = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff / Temp;
+        here->DIOtTunSatCur = model->DIOtunSatCur * here->DIOarea * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtTunSatCur_dT = here->DIOtTunSatCur * (-arg1_dT + arg2_dT);
+
+        here->DIOtTunSatSWCur = model->DIOtunSatSWCur * here->DIOpj * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtTunSatSWCur_dT = here->DIOtTunSatSWCur * (-arg1_dT + arg2_dT);
+
+        arg0 = egfet1 / (model->DIOrecEmissionCoeff * vtnom);
+        arg1 = egfet / vtr;
+        arg1_dT = (egfet_dT * vtr - egfet * vtr_dT) / (egfet*egfet);
+        arg2 = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff * lnTRatio;
+        arg2_dT = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff / Temp;
+        here->DIOtRecSatCur = model->DIOrecSatCur * here->DIOarea * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtRecSatCur_dT = here->DIOtRecSatCur * (-arg1_dT + arg2_dT);
+    }
+
+    xfc=log(1-model->DIOdepletionCapCoeff);
+    xfcs=log(1-model->DIOdepletionSWcapCoeff);
+
+    /* the defintion of f1, just recompute after temperature adjusting
+     * all the variables used in it */
+    here->DIOtF1=here->DIOtJctPot*
+            (1-exp((1-here->DIOtGradingCoeff)*xfc))/
+            (1-here->DIOtGradingCoeff);
+    /* same for Depletion Capacitance */
+    here->DIOtDepCap=model->DIOdepletionCapCoeff*
+            here->DIOtJctPot;
+    here->DIOtDepSWCap=model->DIOdepletionSWcapCoeff*
+            here->DIOtJctSWPot;
+    /* and Vcrit */
+    totalSatCur = here->DIOtSatCur + here->DIOtSatSWCur;
+    if(model->DIOresistSWGiven) {
+        here->DIOtVcrit = vte * log(vte/(CONSTroot2*here->DIOtSatCur));
+        here->DIOtVcritSW = vts * log(vts/(CONSTroot2*here->DIOtSatSWCur));
+    } else {
+        here->DIOtVcrit = vte * log(vte/(CONSTroot2*totalSatCur));
+        here->DIOtVcritSW = vts * log(vts/(CONSTroot2*here->DIOtSatSWCur)); 
+    }
+    /* and now to compute the breakdown voltage, again, using
+     * temperature adjusted basic parameters */
+    if (model->DIObreakdownVoltageGiven){
+        if (model->DIOtlev == 0) {
+            tBreakdownVoltage = model->DIObreakdownVoltage - model->DIOtcv * dt;
+        } else {
+            tBreakdownVoltage = model->DIObreakdownVoltage * (1 - model->DIOtcv * dt);
+        }
+        if (model->DIOlevel == 1) {
+            cbv = here->DIOm * model->DIObreakdownCurrent;
+        } else { /* level=3 */
+            cbv = model->DIObreakdownCurrent * here->DIOarea * here->DIOm;
+        }
+        if (cbv < totalSatCur * tBreakdownVoltage/vt) {
+#ifdef TRACE
+            cbv=totalSatCur * tBreakdownVoltage/vt;
+            Shim::report_error(Shim::ERR_WARNING, "%s: breakdown current increased to %g to resolve", here->DIOname, cbv);
+            Shim::report_error(Shim::ERR_WARNING,
+            "incompatibility with specified saturation current");
+#endif
+            xbv=tBreakdownVoltage;
+        } else {
+            tol=ckt->CKTreltol*cbv;
+            xbv=tBreakdownVoltage-model->DIObrkdEmissionCoeff*vt*log(1+cbv/
+                    totalSatCur);
+            for(iter=0 ; iter < 25 ; iter++) {
+                xbv=tBreakdownVoltage-model->DIObrkdEmissionCoeff*vt*log(cbv/
+                        totalSatCur+1-xbv/vt);
+                xcbv=totalSatCur *
+                     (exp((tBreakdownVoltage-xbv)/(model->DIObrkdEmissionCoeff*vt))-1+xbv/vt);
+                if (fabs(xcbv-cbv) <= tol) goto matched;
+            }
+#ifdef TRACE
+            Shim::report_error(Shim::ERR_WARNING, "%s: unable to match forward and reverse diode regions: bv = %g, ibv = %g", here->DIOname, xbv, xcbv);
+#endif
+        }
+        matched:
+            here->DIOtBrkdwnV = xbv;
+    }
+
+    /* transit time temperature adjust */
+    factor = 1.0 + (model->DIOtranTimeTemp1 * dt)
+                 + (model->DIOtranTimeTemp2 * dt * dt);
+    here->DIOtTransitTime = model->DIOtransitTime * factor;
+
+    /* Series resistance temperature adjust */
+    here->DIOtConductance = model->DIOconductance * here->DIOarea * here->DIOm;
+    if(model->DIOresistGiven && model->DIOresist!=0.0) {
+        factor = 1.0 + (model->DIOresistTemp1) * dt
+                 + (model->DIOresistTemp2 * dt * dt);
+        here->DIOtConductance = model->DIOconductance * here->DIOarea * here->DIOm / factor;
+        here->DIOtConductance_dT = -model->DIOconductance * here->DIOarea * here->DIOm *
+            (model->DIOresistTemp1 + model->DIOresistTemp2 * dt) / (factor*factor);
+    }
+    here->DIOtConductanceSW = model->DIOconductanceSW * here->DIOpj * here->DIOm;
+    if(model->DIOresistSWGiven && model->DIOresistSW!=0.0) {
+        factor = 1.0 + (model->DIOresistTemp1) * dt
+                 + (model->DIOresistTemp2 * dt * dt);
+        here->DIOtConductanceSW = model->DIOconductanceSW * here->DIOpj * here->DIOm / factor;
+        here->DIOtConductanceSW_dT = -model->DIOconductanceSW * here->DIOpj * here->DIOm *
+            (model->DIOresistTemp1 + model->DIOresistTemp2 * dt) / (factor*factor);
+    }
+
+    here->DIOtF2=exp((1+here->DIOtGradingCoeff)*xfc);
+    here->DIOtF3=1-model->DIOdepletionCapCoeff*
+            (1+here->DIOtGradingCoeff);
+    here->DIOtF2SW=exp((1+model->DIOgradingSWCoeff)*xfcs);
+    here->DIOtF3SW=1-model->DIOdepletionSWcapCoeff*
+            (1+model->DIOgradingSWCoeff);
+}
+
+int
+DIOtemp(DIOModel *inModel, Shim::Ckt *ckt)
+{
+    DIOModel *model = inModel;
+    DIOInstance *here;
 
     /*  loop through all the diode models */
-    for( ; model != NULL; model = model->DIOnextModel ) {
-        if(!model->DIOnomTempGiven) {
-            model->DIOnomTemp = ckt->CKTnomTemp;
-        }
-        vtnom = CONSTKoverQ * model->DIOnomTemp;
-        // ngspice 47 preserves the model grading coefficient, including
-        // values above 0.9 used in vendor depletion-capacitance models.
-        /* limit activation energy to min of .1 */
-        if(model->DIOactivationEnergy<.1) {
-            Shim::report_error(Shim::ERR_WARNING,
-                    "%s: activation energy too small, limited to 0.1",
-                    model->DIOmodName);
-            model->DIOactivationEnergy=.1;
-        }
-        /* limit depletion cap coeff to max of .95 */
-        if(model->DIOdepletionCapCoeff>.95) {
-            Shim::report_error(Shim::ERR_WARNING,
-                    "%s: coefficient Fc too large, limited to 0.95",
-                    model->DIOmodName);
-            model->DIOdepletionCapCoeff=.95;
-        }
-        /* limit sidewall depletion cap coeff to max of .95 */
-        if(model->DIOdepletionSWcapCoeff>.95) {
-            Shim::report_error(Shim::ERR_WARNING,
-                    "%s: coefficient Fcs too large, limited to 0.95",
-                    model->DIOmodName);
-            model->DIOdepletionSWcapCoeff=.95;
-        }
-        if((!model->DIOresistGiven) || (model->DIOresist==0)) {
-            // ngspice diosetup.c:199-205: in PSpice/LTspice compat mode (selected via
-            // -D ngbehavior=ps/lt/psa, which the KiCad model test harness uses) ngspice
-            // sets DIOconductance=1e4 (100 microOhm virtual series resistance) for diodes
-            // with RS unspecified/zero, "for improved convergence". DIOposPrimeNode still
-            // collapses onto DIOposNode (gated on DIOresist==0, not the conductance), so
-            // the four gspr stamps algebraically cancel — but in IEEE-754 double the
-            // intermediate gd+gspr swallows the tiny gd=gmin term (1e-12 < ulp(1e4)),
-            // perturbing the Jacobian just enough to select the same near-zero DC
-            // equilibrium as ngspice for undriven TVS networks (GenSemiTVS2 family).
-            // Outside compat mode (plain ngspice / the libngspice unit-test runner) the
-            // value stays 0 so we keep matching ngspice's default behavior too.
-            model->DIOconductance = ckt->CKTpspiceCompat ? 1e4 : 0.0;
-        } else {
-            model->DIOconductance = 1/model->DIOresist;
-        }
-        xfc=log(1-model->DIOdepletionCapCoeff);
-        xfcs=log(1-model->DIOdepletionSWcapCoeff);
+    for( ; model != NULL; model = DIOnextModel(model)) {
 
-        for(here=model->DIOinstances;here;here=here->DIOnextInstance) {
-            double egfet1,arg1,fact1,pbfact1,pbo,gmaold,pboSW,gmaSWold;
-            double fact2,pbfact,arg,egfet,gmanew,gmaSWnew;
-            /* loop through all the instances */
+        /* loop through all the instances */
+        for(here=DIOinstances(model);here;here=DIOnextInstance(here)) {
 
             if(!here->DIOdtempGiven) here->DIOdtemp = 0.0;
 
             if(!here->DIOtempGiven)
-                here->DIOtemp = (model->DIOtempModelGiven
-                                 ? model->DIOtempModel : ckt->CKTtemp)
-                                + here->DIOdtemp;
+                here->DIOtemp = ckt->CKTtemp + here->DIOdtemp;
 
-            dt = here->DIOtemp - model->DIOnomTemp;
-
-            /* Junction grading temperature adjust */
-            factor = 1.0 + (model->DIOgradCoeffTemp1 * dt)
-                         + (model->DIOgradCoeffTemp2 * dt * dt);
-            here->DIOtGradingCoeff = model->DIOgradingCoeff * factor;
-
-            // Match ngspice 47 diotemp.c: no effective-coefficient cap.
-
-            vt = CONSTKoverQ * here->DIOtemp;
-            /* this part gets really ugly - I won't even try to
-             * explain these equations */
-            fact2 = here->DIOtemp/REFTEMP;
-            egfet = 1.16-(7.02e-4*here->DIOtemp*here->DIOtemp)/
-                    (here->DIOtemp+1108);
-            arg = -egfet/(2*CONSTboltz*here->DIOtemp) +
-                    1.1150877/(CONSTboltz*(REFTEMP+REFTEMP));
-            pbfact = -2*vt*(1.5*log(fact2)+CHARGE*arg);
-            egfet1 = 1.16 - (7.02e-4*model->DIOnomTemp*model->DIOnomTemp)/
-                    (model->DIOnomTemp+1108);
-            arg1 = -egfet1/(CONSTboltz*2*model->DIOnomTemp) +
-                    1.1150877/(2*CONSTboltz*REFTEMP);
-            fact1 = model->DIOnomTemp/REFTEMP;
-            pbfact1 = -2 * vtnom*(1.5*log(fact1)+CHARGE*arg1);
-
-            if (model->DIOtlevc == 0) {
-                    pbo = (model->DIOjunctionPot-pbfact1)/fact1;
-                    gmaold = (model->DIOjunctionPot-pbo)/pbo;
-                    here->DIOtJctCap = here->DIOjunctionCap /
-                            (1+here->DIOtGradingCoeff*
-                            (400e-6*(model->DIOnomTemp-REFTEMP)-gmaold) );
-                    here->DIOtJctPot = pbfact+fact2*pbo;
-                    gmanew = (here->DIOtJctPot-pbo)/pbo;
-                    here->DIOtJctCap *= 1+here->DIOtGradingCoeff*
-                            (400e-6*(here->DIOtemp-REFTEMP)-gmanew);
-            } else if (model->DIOtlevc == 1) {
-                    here->DIOtJctPot = model->DIOjunctionPot - model->DIOtpb*(here->DIOtemp-REFTEMP);
-                    here->DIOtJctCap = here->DIOjunctionCap *
-                            (1+model->DIOcta*(here->DIOtemp-REFTEMP));
-            }
-
-            if (model->DIOtlevc == 0) {
-                    pboSW = (model->DIOjunctionSWPot-pbfact1)/fact1;
-                    gmaSWold = (model->DIOjunctionSWPot-pboSW)/pboSW;
-                    here->DIOtJctSWCap = here->DIOjunctionSWCap /
-                            (1+model->DIOgradingSWCoeff*
-                            (400e-6*(model->DIOnomTemp-REFTEMP)-gmaSWold) );
-                    here->DIOtJctSWPot = pbfact+fact2*pboSW;
-                    gmaSWnew = (here->DIOtJctSWPot-pboSW)/pboSW;
-                    here->DIOtJctSWCap *= 1+model->DIOgradingSWCoeff*
-                            (400e-6*(here->DIOtemp-REFTEMP)-gmaSWnew);
-            } else if (model->DIOtlevc == 1) {
-                    here->DIOtJctSWPot = model->DIOjunctionSWPot - model->DIOtphp*(here->DIOtemp-REFTEMP);
-                    here->DIOtJctSWCap = here->DIOjunctionSWCap *
-                            (1+model->DIOctp*(here->DIOtemp-REFTEMP));
-            }
-
-            here->DIOtSatCur = model->DIOsatCur * here->DIOarea * exp(
-                    ((here->DIOtemp/model->DIOnomTemp)-1) *
-                    model->DIOactivationEnergy/(model->DIOemissionCoeff*vt) +
-                    model->DIOsaturationCurrentExp/model->DIOemissionCoeff *
-                    log(here->DIOtemp/model->DIOnomTemp) );
-            here->DIOtSatSWCur = model->DIOsatSWCur * here->DIOpj * exp(
-                    ((here->DIOtemp/model->DIOnomTemp)-1) *
-                    model->DIOactivationEnergy/(model->DIOswEmissionCoeff*vt) +
-                    model->DIOsaturationCurrentExp/model->DIOswEmissionCoeff *
-                    log(here->DIOtemp/model->DIOnomTemp) );
-
-            here->DIOtTunSatCur = model->DIOtunSatCur * here->DIOarea * exp(
-                    ((here->DIOtemp/model->DIOnomTemp)-1) *
-                    model->DIOtunEGcorrectionFactor*model->DIOactivationEnergy/vt +
-                    model->DIOtunSaturationCurrentExp *
-                    log(here->DIOtemp/model->DIOnomTemp) );
-            here->DIOtTunSatSWCur = model->DIOtunSatSWCur * here->DIOpj * exp(
-                    ((here->DIOtemp/model->DIOnomTemp)-1) *
-                    model->DIOtunEGcorrectionFactor*model->DIOactivationEnergy/vt +
-                    model->DIOtunSaturationCurrentExp *
-                    log(here->DIOtemp/model->DIOnomTemp) );
-
-            here->DIOtRecSatCur = model->DIOrecSatCur * here->DIOarea * here->DIOm * exp(
-                    ((here->DIOtemp/model->DIOnomTemp)-1) *
-                    model->DIOactivationEnergy/(model->DIOrecEmissionCoeff*vt) +
-                    model->DIOsaturationCurrentExp/model->DIOrecEmissionCoeff *
-                    log(here->DIOtemp/model->DIOnomTemp) );
-
-            /* the defintion of f1, just recompute after temperature adjusting
-             * all the variables used in it */
-            here->DIOtF1=here->DIOtJctPot*
-                    (1-exp((1-here->DIOtGradingCoeff)*xfc))/
-                    (1-here->DIOtGradingCoeff);
-            /* same for Depletion Capacitance */
-            here->DIOtDepCap=model->DIOdepletionCapCoeff*
-                    here->DIOtJctPot;
-            here->DIOtDepSWCap=model->DIOdepletionSWcapCoeff*
-                    here->DIOtJctSWPot;
-            /* and Vcrit */
-            vte=model->DIOemissionCoeff*vt;
-
-            here->DIOtVcrit = vte * log(vte/(CONSTroot2*here->DIOtSatCur));
-
-            /* limit junction potential to max of 1/FC */
-            if(here->DIOtDepCap > 1.0) {
-                here->DIOtJctPot=1.0/model->DIOdepletionCapCoeff;
-                here->DIOtDepCap=model->DIOdepletionCapCoeff*here->DIOtJctPot;
-                Shim::report_error(Shim::ERR_WARNING,
-                        "%s: junction potential VJ too large, limited to %f",
-                        model->DIOmodName, here->DIOtJctPot);
-            }
-            /* limit sidewall junction potential to max of 1/FCS */
-            if(here->DIOtDepSWCap > 1.0) {
-                here->DIOtJctSWPot=1.0/model->DIOdepletionSWcapCoeff;
-                here->DIOtDepSWCap=model->DIOdepletionSWcapCoeff*here->DIOtJctSWPot;
-                Shim::report_error(Shim::ERR_WARNING,
-                        "%s: junction potential VJS too large, limited to %f",
-                        model->DIOmodName, here->DIOtJctSWPot);
-            }
-
-            /* and now to compute the breakdown voltage, again, using
-             * temperature adjusted basic parameters */
-            if (model->DIObreakdownVoltageGiven){
-                if (model->DIOtlev == 0) {
-                    tBreakdownVoltage = model->DIObreakdownVoltage - model->DIOtcv * dt;
-                } else {
-                    tBreakdownVoltage = model->DIObreakdownVoltage * (1 - model->DIOtcv * dt);
-                }
-                if (model->DIOlevel == 1) {
-                    cbv = model->DIObreakdownCurrent;
-                } else { /* level=3 */
-                    cbv = model->DIObreakdownCurrent * here->DIOarea;
-                }
-                if (cbv < here->DIOtSatCur * tBreakdownVoltage/vt) {
-                    cbv=here->DIOtSatCur * tBreakdownVoltage/vt;
-#ifdef TRACE
-                    Shim::report_error(Shim::ERR_WARNING, "%s: breakdown current increased to %g to resolve", here->DIOname, cbv);
-                    Shim::report_error(Shim::ERR_WARNING,
-                    "incompatibility with specified saturation current");
-#endif
-                    xbv=tBreakdownVoltage;
-                } else {
-                    tol=ckt->CKTreltol*cbv;
-                    xbv=tBreakdownVoltage-model->DIObrkdEmissionCoeff*vt*log(1+cbv/
-                            (here->DIOtSatCur));
-                    iter=0;
-                    for(iter=0 ; iter < 25 ; iter++) {
-                        xbv=tBreakdownVoltage-model->DIObrkdEmissionCoeff*vt*log(cbv/
-                                (here->DIOtSatCur)+1-xbv/vt);
-                        xcbv=here->DIOtSatCur *
-                             (exp((tBreakdownVoltage-xbv)/(model->DIObrkdEmissionCoeff*vt))-1+xbv/vt);
-                        if (fabs(xcbv-cbv) <= tol) goto matched;
-                    }
-#ifdef TRACE
-                    Shim::report_error(Shim::ERR_WARNING, "%s: unable to match forward and reverse diode regions: bv = %g, ibv = %g", here->DIOname, xbv, xcbv);
-#endif
-                }
-                matched:
-                    here->DIOtBrkdwnV = xbv;
-            }
-
-            /* transit time temperature adjust */
-            factor = 1.0 + (model->DIOtranTimeTemp1 * dt)
-                         + (model->DIOtranTimeTemp2 * dt * dt);
-            here->DIOtTransitTime = model->DIOtransitTime * factor;
-
-            /* Series resistance temperature adjust */
-            here->DIOtConductance = model->DIOconductance;
-            if(model->DIOresistGiven && model->DIOresist!=0.0) {
-                factor = 1.0 + (model->DIOresistTemp1) * dt
-                         + (model->DIOresistTemp2 * dt * dt);
-                here->DIOtConductance = model->DIOconductance / factor;
-            }
-
-            /* IKF temperature adjust (PSpice TIKF) */
-            if(model->DIOtikfGiven && here->DIOforwardKneeCurrent > 0.0) {
-                here->DIOforwardKneeCurrent *= (1.0 + model->DIOtikf * dt);
-            }
-
-            here->DIOtF2=exp((1+here->DIOtGradingCoeff)*xfc);
-            here->DIOtF3=1-model->DIOdepletionCapCoeff*
-                    (1+here->DIOtGradingCoeff);
-            here->DIOtF2SW=exp((1+model->DIOgradingSWCoeff)*xfcs);
-            here->DIOtF3SW=1-model->DIOdepletionSWcapCoeff*
-                    (1+model->DIOgradingSWCoeff);
+            DIOtempUpdate(model, here, here->DIOtemp, ckt);
 
         } /* instance */
 

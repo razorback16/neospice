@@ -1,0 +1,28 @@
+Sidewall-dominated diodes (ngspice 47 separate bottom/sidewall currents)
+* ngspice 47 computes the sidewall current separately even without NS,
+* applies IKF only to the bottom current and IKP to the sidewall, and uses
+* the total saturation current for Vcrit and the breakdown fit.
+.model DW1 D IS=1e-16 JSW=1e-13 PJ=10 IKF=1m CJO=0.1p CJSW=3p
+.model DW2 D IS=1e-16 JSW=1e-13 PJ=10 NS=1.4 IKP=2m BV=7 IBV=0.1m
+.model DW3 D IS=1e-16 JSW=1e-13 PJ=10 BV=5 IBV=10u
+.model DW4 D IS=1e-16 JSW=5e-14 NS=1.3 PJ=8 RS=10 RSW=40 IKF=1m IKP=1m
+V1 a1 0 0.9
+R1 a1 d1 100
+D1 d1 0 DW1
+V2 a2 0 0.9
+R2 a2 d2 100
+D2 d2 0 DW2 M=2
+V3 a3 0 -9
+R3 a3 d3 1k
+D3 d3 0 DW2
+V4 a4 0 -6
+R4 a4 d4 10k
+D4 d4 0 DW3
+V5 a5 0 0.95
+R5 a5 d5 50
+D5 d5 0 DW4
+V6 a6 0 -3
+R6 a6 d6 1k
+D6 d6 0 DW4 M=3
+.op
+.end

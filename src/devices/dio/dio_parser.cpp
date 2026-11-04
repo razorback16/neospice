@@ -58,13 +58,12 @@ std::unique_ptr<ParsedElement> parse_diode_element(
         }
         const std::string key = to_lower(tokens[i].substr(0, eq));
         const std::string text = tokens[i].substr(eq + 1);
-        if (key == "lm" || key == "lp" || key == "wm" || key == "wp") {
-            ctx.error("Diode '" + dd->name + "': level 3 metal/poly capacitor geometry (" +
-                      key + ") is not supported");
-            continue;
-        }
         const double v = parse_spice_number(text);
         if (key == "area")      { dd->geom.area = v; dd->geom.area_given = true; }
+        else if (key == "lm")   { dd->geom.lm = v; dd->geom.lm_given = true; }
+        else if (key == "lp")   { dd->geom.lp = v; dd->geom.lp_given = true; }
+        else if (key == "wm")   { dd->geom.wm = v; dd->geom.wm_given = true; }
+        else if (key == "wp")   { dd->geom.wp = v; dd->geom.wp_given = true; }
         else if (key == "pj" || key == "perim") { dd->geom.pj = v; dd->geom.pj_given = true; }
         else if (key == "w")    { dd->geom.w = v; dd->geom.w_given = true; }
         else if (key == "l")    { dd->geom.l = v; dd->geom.l_given = true; }

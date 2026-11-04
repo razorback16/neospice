@@ -67,15 +67,29 @@ DIODevice::make(std::string name,
     inst.DIOlGiven = geom.l_given ? 1 : 0;
     inst.DIOm = geom.m;
     inst.DIOmGiven = geom.m_given ? 1 : 0;
+    inst.DIOlengthMetal = geom.lm;
+    inst.DIOlengthMetalGiven = geom.lm_given ? 1 : 0;
+    inst.DIOlengthPoly = geom.lp;
+    inst.DIOlengthPolyGiven = geom.lp_given ? 1 : 0;
+    inst.DIOwidthMetal = geom.wm;
+    inst.DIOwidthMetalGiven = geom.wm_given ? 1 : 0;
+    inst.DIOwidthPoly = geom.wp;
+    inst.DIOwidthPolyGiven = geom.wp_given ? 1 : 0;
     inst.DIOoff = geom.off ? 1 : 0;
+    // Self-heating (THERMAL) is rejected by the parser: no temperature node.
+    inst.DIOtempNode = 0;
+    inst.DIOthermal = 0;
     if (geom.temp) {
         inst.DIOtemp = *geom.temp + 273.15;
         inst.DIOtempGiven = 1;
+        dev->instance_temp_given_ = true;
     }
     if (geom.dtemp) {
         inst.DIOdtemp = *geom.dtemp;
         inst.DIOdtempGiven = 1;
+        dev->instance_dtemp_given_ = true;
     }
+    dev->card_ = &shared_card;
 
     // Thread onto the shared model's instance list.
     inst.DIOnextInstance = shared_card.ucb.DIOinstances;
@@ -93,9 +107,32 @@ DIODevice::make(std::string name,
 // declare_internal_nodes
 // ---------------------------------------------------------------------------
 void DIODevice::declare_internal_nodes(Circuit& ckt) {
+    // PSpice T_ABS / T_REL_GLOBAL become instance temp/dtemp defaults and
+    // T_MEASURED the model tnom, but only in compatibility mode (ngspice 47
+    // inpcompat.c). Defaults are applied before the instance's own values
+    // (inpdpar.c), so an explicit instance TEMP/DTEMP wins.
+    if (card_) {
+        const bool compat = ckt.options.pspice_compat;
+        if (compat && card_->pspice_t_abs && !instance_temp_given_) {
+            inst_.DIOtemp = *card_->pspice_t_abs + 273.15;
+            inst_.DIOtempGiven = 1;
+        }
+        if (compat && card_->pspice_t_rel_global && !instance_dtemp_given_) {
+            inst_.DIOdtemp = *card_->pspice_t_rel_global;
+            inst_.DIOdtempGiven = 1;
+        }
+        if (compat && card_->pspice_t_measured) {
+            model_->DIOnomTemp = *card_->pspice_t_measured + 273.15;
+            model_->DIOnomTempGiven = 1;
+        }
+    }
     ucb_declare_internal_nodes<Shim::Matrix, Shim::Ckt>(
         ckt, name_,
-        [this](Shim::Matrix& m, Shim::Ckt& c) {
+        [this, &ckt](Shim::Matrix& m, Shim::Ckt& c) {
+            // diosetup.c defaults TNOM from CKTnomTemp and gates the
+            // compatibility-only diode_rser/diode_cj0 defaults.
+            c.CKTnomTemp = ckt.options.tnom;
+            c.CKTpspiceCompat = ckt.options.pspice_compat;
             UCB_SPLICE_INSTANCE(DIO);
             int states = 0;
             int rc = DIOsetup(&m, model_, &c, &states);
@@ -131,6 +168,25 @@ void DIODevice::assign_offsets(const SparsityPattern& pattern) {
     RESOLVE(DIOposPosPtr);
     RESOLVE(DIOnegNegPtr);
     RESOLVE(DIOposPrimePosPrimePtr);
+    RESOLVE(DIOposPosSwPrimePtr);
+    RESOLVE(DIOnegPosSwPrimePtr);
+    RESOLVE(DIOposSwPrimePosPtr);
+    RESOLVE(DIOposSwPrimeNegPtr);
+    RESOLVE(DIOposSwPrimePosSwPrimePtr);
+    RESOLVE(DIOtempPosPtr);
+    RESOLVE(DIOtempPosPrimePtr);
+    RESOLVE(DIOtempNegPtr);
+    RESOLVE(DIOtempTempPtr);
+    RESOLVE(DIOposTempPtr);
+    RESOLVE(DIOposPrimeTempPtr);
+    RESOLVE(DIOnegTempPtr);
+    RESOLVE(DIOtempPosSwPrimePtr);
+    RESOLVE(DIOposSwPrimeTempPtr);
+    RESOLVE(DIOqpQpPtr);
+    RESOLVE(DIOqpPosPrimePtr);
+    RESOLVE(DIOqpNegPtr);
+    RESOLVE(DIOposPrimeQpPtr);
+    RESOLVE(DIOnegQpPtr);
 
 #undef RESOLVE
 }
@@ -256,39 +312,65 @@ void DIODevice::evaluate(const std::vector<double>& voltages,
 }
 
 // ---------------------------------------------------------------------------
-// ac_stamp — G/C matrix split from ngspice dioacld.c
-//
-// Diode AC model:
-//   pos ─── gspr ─── posPrime ─── geq ─── neg
-//                                 capd
-// G matrix: gspr (series conductance), geq (junction small-signal conductance)
-// C matrix: capd (junction + diffusion capacitance, stored in DIOcapCurrent)
+// ac_stamp — ngspice 47 dioacld.c, split into G and C. The C entries are the
+// coefficients of j*omega in the reference's imaginary stamps.
 // ---------------------------------------------------------------------------
 void DIODevice::ac_stamp(const std::vector<double>& /*voltages*/,
                            NumericMatrix& G, NumericMatrix& C) {
-    const double gspr = inst_.DIOtConductance * inst_.DIOarea;
-    const double geq  = state0_[state_base_ + 2];   // DIOconduct
-    const double capd = state0_[state_base_ + 4];   // DIOcapCurrent (stores cap after SMSIG)
-
     auto add_G = [&](int off, double val) { if (off >= 0) G.add(off, val); };
     auto add_C = [&](int off, double val) { if (off >= 0) C.add(off, val); };
+    const double* s0 = state0_;
 
-    add_G(inst_.DIOposPosPtr,               gspr);
-    add_G(inst_.DIOnegNegPtr,               geq);
-    add_G(inst_.DIOposPrimePosPrimePtr,     geq + gspr);
-    add_G(inst_.DIOposPosPrimePtr,          -gspr);
-    add_G(inst_.DIOnegPosPrimePtr,          -geq);
-    add_G(inst_.DIOposPrimePosPtr,          -gspr);
-    add_G(inst_.DIOposPrimeNegPtr,          -geq);
-
-    add_C(inst_.DIOnegNegPtr,               capd);
-    add_C(inst_.DIOposPrimePosPrimePtr,     capd);
-    add_C(inst_.DIOnegPosPrimePtr,          -capd);
-    add_C(inst_.DIOposPrimeNegPtr,          -capd);
+    const double gspr = inst_.DIOtConductance;
+    double geq = s0[inst_.DIOconduct];
+    double xceq = s0[inst_.DIOcapCurrent];   // capacitance after MODEINITSMSIG
+    add_G(inst_.DIOposPosPtr,           gspr);
+    add_G(inst_.DIOnegNegPtr,           geq);
+    add_C(inst_.DIOnegNegPtr,           xceq);
+    add_G(inst_.DIOposPrimePosPrimePtr, geq + gspr);
+    add_C(inst_.DIOposPrimePosPrimePtr, xceq);
+    add_G(inst_.DIOposPosPrimePtr,      -gspr);
+    add_G(inst_.DIOnegPosPrimePtr,      -geq);
+    add_C(inst_.DIOnegPosPrimePtr,      -xceq);
+    add_G(inst_.DIOposPrimePosPtr,      -gspr);
+    add_G(inst_.DIOposPrimeNegPtr,      -geq);
+    add_C(inst_.DIOposPrimeNegPtr,      -xceq);
+    if (model_->DIOresistSWGiven) {
+        const double gsprsw = inst_.DIOtConductanceSW;
+        geq = s0[inst_.DIOconductSW];
+        xceq = s0[inst_.DIOcapCurrentSW];
+        add_G(inst_.DIOposPosPtr,               gsprsw);
+        add_G(inst_.DIOnegNegPtr,               geq);
+        add_C(inst_.DIOnegNegPtr,               xceq);
+        add_G(inst_.DIOposSwPrimePosSwPrimePtr, geq + gsprsw);
+        add_C(inst_.DIOposSwPrimePosSwPrimePtr, xceq);
+        add_G(inst_.DIOposPosSwPrimePtr,        -gsprsw);
+        add_G(inst_.DIOnegPosSwPrimePtr,        -geq);
+        add_C(inst_.DIOnegPosSwPrimePtr,        -xceq);
+        add_G(inst_.DIOposSwPrimePosPtr,        -gsprsw);
+        add_G(inst_.DIOposSwPrimeNegPtr,        -geq);
+        add_C(inst_.DIOposSwPrimeNegPtr,        -xceq);
+    }
+    // Self-heating is rejected at parse time (no temperature node), so the
+    // dioacld.c selfheat block never applies.
+    if (inst_.DIOqpNode > 0 && model_->DIOsoftRevRecParam != 0 &&
+        inst_.DIOtTransitTime != 0) {
+        const double gdres = s0[inst_.DIOresConduct];
+        const double fac = inst_.DIOtTransitTime / model_->DIOsoftRevRecParam;
+        const double dcrrdvd = fac * gdres;
+        add_G(inst_.DIOqpQpPtr, 1 / model_->DIOsoftRevRecParam);
+        add_C(inst_.DIOqpQpPtr, inst_.DIOtTransitTime);
+        add_G(inst_.DIOqpPosPrimePtr, -dcrrdvd);
+        add_G(inst_.DIOqpNegPtr, dcrrdvd);
+        // VCVS gain (1-vp)/tau * j*omega*tau = (1-vp) * j*omega.
+        const double xgain = 1 - model_->DIOsoftRevRecParam;
+        add_C(inst_.DIOposPrimeQpPtr, xgain);
+        add_C(inst_.DIOnegQpPtr, -xgain);
+    }
 }
 
 // ---------------------------------------------------------------------------
-// compute_trunc — LTE on DIOcapCharge (offset 3)
+// compute_trunc — ngspice 47 diotrunc.c
 // ---------------------------------------------------------------------------
 double DIODevice::compute_trunc(const IntegratorCtx& ctx,
                              const SimOptions& opts) const {
@@ -299,24 +381,44 @@ double DIODevice::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    ckt_terr(state_base_ + 3, states, ctx, opts, dt_min);  // DIOcapCharge
+    ckt_terr(inst_.DIOcapCharge, states, ctx, opts, dt_min);
+    if (model_->DIOresistSWGiven)
+        ckt_terr(inst_.DIOcapChargeSW, states, ctx, opts, dt_min);
+    if (model_->DIOsoftRevRecParam != 0 && inst_.DIOtTransitTime != 0)
+        ckt_terr(inst_.DIOsrcapCharge, states, ctx, opts, dt_min);
     return dt_min;
 }
 
 // ---------------------------------------------------------------------------
-// device_converged
+// conv_test — ngspice 47 dioconv.c. Self-heating is never active here, so
+// delTemp is zero.
 // ---------------------------------------------------------------------------
 bool DIODevice::conv_test(const double* rhs_old, int rhs_old_size,
                           const SimOptions& opts) const {
     if (!rhs_old || !state0_) return true;
 
+    const double* s0 = state0_;
+    const double deldelTemp = 0.0 - s0[inst_.DIOdeltemp];
     const double vd = rhs_value(rhs_old, rhs_old_size, inst_.DIOposPrimeNode) -
                       rhs_value(rhs_old, rhs_old_size, inst_.DIOnegNode);
-    const double delvd = vd - state0_[inst_.DIOvoltage];
-    const double cdhat = state0_[inst_.DIOcurrent] + state0_[inst_.DIOconduct] * delvd;
-    const double cd = state0_[inst_.DIOcurrent];
-    const double tol = opts.reltol * std::max(std::abs(cdhat), std::abs(cd)) + opts.abstol;
-    return std::abs(cdhat - cd) <= tol;
+    double delvd = vd - s0[inst_.DIOvoltage];
+    const double cdhat = s0[inst_.DIOcurrent] + s0[inst_.DIOconduct] * delvd +
+                         s0[inst_.DIOdIdio_dT] * deldelTemp;
+    const double cd = s0[inst_.DIOcurrent];
+    double tol = opts.reltol * std::max(std::abs(cdhat), std::abs(cd)) + opts.abstol;
+    if (std::abs(cdhat - cd) > tol) return false;
+
+    if (model_->DIOresistSWGiven) {
+        const double vdsw = rhs_value(rhs_old, rhs_old_size, inst_.DIOposSwPrimeNode) -
+                            rhs_value(rhs_old, rhs_old_size, inst_.DIOnegNode);
+        delvd = vdsw - s0[inst_.DIOvoltageSW];
+        const double cdhatsw = s0[inst_.DIOcurrentSW] + s0[inst_.DIOconductSW] * delvd +
+                               s0[inst_.DIOdIdioSW_dT] * deldelTemp;
+        const double cdsw = s0[inst_.DIOcurrentSW];
+        tol = opts.reltol * std::max(std::abs(cdhatsw), std::abs(cdsw)) + opts.abstol;
+        if (std::abs(cdhatsw - cdsw) > tol) return false;
+    }
+    return true;
 }
 
 bool DIODevice::device_converged() const {
@@ -324,35 +426,62 @@ bool DIODevice::device_converged() const {
 }
 
 // ---------------------------------------------------------------------------
-// query_param — operating-point parameter query
+// query_param — ngspice 47 dioask.c. Values are not rescaled by M.
 // ---------------------------------------------------------------------------
 std::optional<double> DIODevice::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.DIOm;
 
     if (state0_ && state_base_ >= 0) {
-        if (key == "vd" || key == "v")     return state0_[state_base_ + 0];
-        if (key == "id" || key == "c")     return state0_[state_base_ + 1] * m;
-        if (key == "gd" || key == "conduct") return state0_[state_base_ + 2] * m;
-        if (key == "cd" || key == "charge")  return state0_[state_base_ + 3] * m;
-        if (key == "cap" || key == "capcur") return state0_[state_base_ + 4] * m;
+        const double* s0 = state0_;
+        const bool qp = inst_.DIOqpNode > 0 && inst_.DIOtTransitTime != 0;
+        if (key == "vd") return s0[inst_.DIOvoltage];
+        if (key == "id" || key == "c") {
+            double v = s0[inst_.DIOcurrent];
+            if (qp) v += inst_.DIOqpGain * s0[inst_.DIOcqcsr];
+            return v;
+        }
+        if (key == "gd") return s0[inst_.DIOconduct];
+        if (key == "cd") {
+            double v = inst_.DIOcap;
+            if (qp) v += inst_.DIOtTransitTime * s0[inst_.DIOconduct];
+            return v;
+        }
+        if (key == "charge" || key == "qd") {
+            double v = s0[inst_.DIOcapCharge];
+            if (qp) v += inst_.DIOqpGain * s0[inst_.DIOsrcapCharge];
+            return v;
+        }
+        if (key == "capcur") return s0[inst_.DIOcapCurrent];
+        if (key == "p") {
+            const double id = s0[inst_.DIOcurrent];
+            return id * s0[inst_.DIOvoltage] + id * id / inst_.DIOtConductance;
+        }
     }
 
     if (key == "area") return inst_.DIOarea;
-    if (key == "pj")   return inst_.DIOpj;
-    if (key == "m")    return inst_.DIOm;
+    if (key == "pj" || key == "perim") return inst_.DIOpj;
+    if (key == "w") return inst_.DIOw;
+    if (key == "l") return inst_.DIOl;
+    if (key == "m") return inst_.DIOm;
+    if (key == "lm") return inst_.DIOlengthMetal;
+    if (key == "lp") return inst_.DIOlengthPoly;
+    if (key == "wm") return inst_.DIOwidthMetal;
+    if (key == "wp") return inst_.DIOwidthPoly;
+    if (key == "ic") return inst_.DIOinitCond;
+    if (key == "off") return static_cast<double>(inst_.DIOoff);
+    if (key == "temp") return inst_.DIOtemp - 273.15;
+    if (key == "dtemp") return inst_.DIOdtemp;
 
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — diode noise (thermal + shot + flicker)
+// noise_sources — ngspice 47 dionoise.c
 //
-// From ngspice dionoise.c:
-//   1. Series resistance thermal: 4kT * Gconductance * area * m
-//      between pos and posPrime
-//   2. Junction shot noise: 2*q*|Id|  between posPrime and neg
-//   3. Flicker (1/f) noise: KF * |Id/m|^AF / f * m  between posPrime and neg
+//   rs / rsw : thermal, 4kT * DIOtConductance(SW) (already scaled by area
+//              and M), at the instance temperature (NevalSrcInstanceTemp)
+//   id / idsw: shot, 2q|Id|
+//   1/f      : KF * |Id/M|^AF / f * M (ngspice 47 has no EF exponent)
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> DIODevice::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
@@ -360,40 +489,34 @@ std::vector<Device::NoiseSource> DIODevice::noise_sources(
         return {};
 
     std::vector<NoiseSource> sources;
+    const double* s0 = state0_;
 
     const int32_t pos_node       = inst_.DIOposNode      - 1;
-    const int32_t neg_node       = inst_.DIOnegNode       - 1;
-    const int32_t pos_prime_node = inst_.DIOposPrimeNode  - 1;
+    const int32_t neg_node       = inst_.DIOnegNode      - 1;
+    const int32_t pos_prime_node = inst_.DIOposPrimeNode - 1;
 
-    // ngspice dionoise.c: explicit TEMP overrides DTEMP; otherwise thermal
-    // noise uses circuit temperature plus the instance offset.
+    // dtemp = DIOtemp - CKTtemp when TEMP is given, else DIOdtemp.
     const double T = inst_.DIOtempGiven ? inst_.DIOtemp : sim_temp() + inst_.DIOdtemp;
     const double m = inst_.DIOm;
+    constexpr double N_MINLOG = 1e-38;
 
-    // Series resistance thermal noise: S = 4kT * G_series * area * m
-    const double Gs = inst_.DIOtConductance * inst_.DIOarea * m;
-    if (Gs > 0.0) {
-        sources.push_back({pos_prime_node, pos_node,
-                           4.0 * BOLTZMANN * T * Gs});
-    }
+    const auto add_branch = [&](int32_t prime, double g, double id) {
+        if (g > 0.0)
+            sources.push_back({prime, pos_node, 4.0 * BOLTZMANN * T * g});
+        sources.push_back({prime, neg_node, 2.0 * CHARGE_Q * std::abs(id)});
+        const double kf = model_->DIOfNcoef;
+        if (kf > 0.0 && freq > 0.0) {
+            const double flicker = kf *
+                std::exp(model_->DIOfNexp * std::log(std::max(std::abs(id / m), N_MINLOG))) /
+                freq * m;
+            sources.push_back({prime, neg_node, flicker});
+        }
+    };
 
-    // Junction current (from state: DIOcurrent = state_base_ + 1)
-    const double Id = state0_[state_base_ + 1];
-
-    // Shot noise: S = 2*q*|Id|
-    sources.push_back({pos_prime_node, neg_node,
-                       2.0 * CHARGE_Q * std::abs(Id)});
-
-    // Flicker noise: S = KF * |Id/m|^AF / f^EF * m
-    const double KF = model_->DIOfNcoef;
-    const double AF = model_->DIOfNexp;
-    const double EF = model_->DIOfNfreqExp;
-    if (KF > 0.0 && freq > 0.0) {
-        const double Iabs = std::abs(Id / m);
-        double S_flicker = KF * std::pow(std::max(Iabs, 1e-38), AF)
-                         / std::pow(freq, EF) * m;
-        sources.push_back({pos_prime_node, neg_node, S_flicker});
-    }
+    add_branch(pos_prime_node, inst_.DIOtConductance, s0[inst_.DIOcurrent]);
+    if (model_->DIOresistSWGiven)
+        add_branch(inst_.DIOposSwPrimeNode - 1, inst_.DIOtConductanceSW,
+                   s0[inst_.DIOcurrentSW]);
 
     return sources;
 }

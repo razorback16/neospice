@@ -15,39 +15,90 @@ struct DIOModel;
 /**********
 Copyright 1990 Regents of the University of California.  All rights reserved.
 Author: 1985 Thomas L. Quarles
-Modified by Paolo Nenzi 2003 and Dietmar Warning 2012
+Modified by Paolo Nenzi 2003, Dietmar Warning 2012 and Arpad Buermen 2025
 **********/
             /* data structures used to describe diodes */
 
+/* indices to array of diode noise  sources */
+
+enum {
+    DIORSNOIZ = 0,
+    DIOIDNOIZ,
+    DIOFLNOIZ,
+    DIORSSWNOIZ,
+    DIOIDSWNOIZ,
+    DIOFLSWNOIZ,
+    DIOTOTNOIZ,
+    /* finally, the number of noise sources */
+    DIONSRCS
+};
 
 /* information needed per instance */
 
 struct DIOInstance {
-    DIOModel *DIOmodPtr;    /* backpointer to model */
-    DIOInstance *DIOnextInstance;   /* pointer to next instance of 
-                                             * current model*/
-    const char *DIOname;      /* pointer to character string naming this instance */
-    int DIOstate;   /* pointer to start of state vector for diode */
+
+    DIOModel *DIOmodPtr;            /* backpointer to model */
+    DIOInstance *DIOnextInstance;   /* pointer to next instance */
+    const char *DIOname;            /* instance name */
+    int DIOstate;                   /* index into state table */
+
     int DIOposNode;     /* number of positive node of diode */
     int DIOnegNode;     /* number of negative node of diode */
-    int DIOposPrimeNode;    /* number of positive prime node of diode */
+    int DIOtempNode;    /* number of the temperature node of the diode */
+    int DIOposPrimeNode;      /* number of positive prime node of diode */
+    int DIOposSwPrimeNode;    /* number of positive prime node of diode sidewall */
+    int DIOqpNode;            /* number of soft recovery charge node */
 
-    neospice::MatrixOffset DIOposPosPrimePtr{-1};      /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOposPosPrimePtr{-1};      /* pointer to sparse matrix at
                                      * (positive,positive prime) */
-    neospice::MatrixOffset DIOnegPosPrimePtr{-1};      /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOnegPosPrimePtr{-1};      /* pointer to sparse matrix at
                                      * (negative,positive prime) */
-    neospice::MatrixOffset DIOposPrimePosPtr{-1};      /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOposPrimePosPtr{-1};      /* pointer to sparse matrix at
                                      * (positive prime,positive) */
-    neospice::MatrixOffset DIOposPrimeNegPtr{-1};      /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOposPrimeNegPtr{-1};      /* pointer to sparse matrix at
                                      * (positive prime,negative) */
-    neospice::MatrixOffset DIOposPosPtr{-1};   /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOposPosPtr{-1};   /* pointer to sparse matrix at
                              * (positive,positive) */
-    neospice::MatrixOffset DIOnegNegPtr{-1};   /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOnegNegPtr{-1};   /* pointer to sparse matrix at
                              * (negative,negative) */
-    neospice::MatrixOffset DIOposPrimePosPrimePtr{-1}; /* pointer to sparse matrix at 
+    neospice::MatrixOffset DIOposPrimePosPrimePtr{-1}; /* pointer to sparse matrix at
                                      * (positive prime,positive prime) */
+    /* separate sidewall */
+    neospice::MatrixOffset DIOposPosSwPrimePtr{-1};  /* pointer to sparse matrix at
+                                   * (positive,positive prime sidewall) */
+    neospice::MatrixOffset DIOnegPosSwPrimePtr{-1};  /* pointer to sparse matrix at
+                                   * (negative,positive prime sidewall) */
+    neospice::MatrixOffset DIOposSwPrimePosPtr{-1};  /* pointer to sparse matrix at
+                                   * (positive prime sidewall,positive) */
+    neospice::MatrixOffset DIOposSwPrimeNegPtr{-1};  /* pointer to sparse matrix at
+                                   * (positive prime sidewall,negative) */
+    neospice::MatrixOffset DIOposSwPrimePosSwPrimePtr{-1}; /* pointer to sparse matrix at
+                            * (positive prime sidewall,positive prime sidewall) */
+
+    /* self heating */
+    neospice::MatrixOffset DIOtempPosPtr{-1};
+    neospice::MatrixOffset DIOtempPosPrimePtr{-1};
+    neospice::MatrixOffset DIOtempNegPtr{-1};
+    neospice::MatrixOffset DIOtempTempPtr{-1};
+    neospice::MatrixOffset DIOposTempPtr{-1};
+    neospice::MatrixOffset DIOposPrimeTempPtr{-1};
+    neospice::MatrixOffset DIOnegTempPtr{-1};
+    /* separate sidewall */
+    neospice::MatrixOffset DIOtempPosSwPrimePtr{-1};
+    neospice::MatrixOffset DIOposSwPrimeTempPtr{-1};
+
+    /* rev-rec */
+    neospice::MatrixOffset DIOqpQpPtr{-1};
+    neospice::MatrixOffset DIOqpPosPrimePtr{-1};
+    neospice::MatrixOffset DIOqpNegPtr{-1};
+    neospice::MatrixOffset DIOposPrimeQpPtr{-1};
+    neospice::MatrixOffset DIOnegQpPtr{-1};
 
     double DIOcap;   /* stores the diode capacitance */
+    double DIOcapSW; /* stores the diode Sw capacitance */
+
+    /* rev-rec */
+    double DIOqpGain;/* converts iterated diffcharge current */
 
     double *DIOsens; /* stores the perturbed values of geq and ceq in ac
                          sensitivity analyis */
@@ -68,11 +119,22 @@ struct DIOInstance {
     unsigned DIOtempGiven : 1;  /* flag to indicate temperature was specified */
     unsigned DIOdtempGiven : 1; /* flag to indicate dtemp given */
 
+    unsigned DIOlengthMetalGiven : 1; /* Length of metal capacitor (level=3) */
+    unsigned DIOlengthPolyGiven : 1;  /* Length of polysilicon capacitor (level=3) */
+    unsigned DIOwidthMetalGiven : 1;  /* Width of metal capacitor (level=3) */
+    unsigned DIOwidthPolyGiven : 1;   /* Width of polysilicon capacitor (level=3) */
+
     double DIOarea;     /* area factor for the diode */
     double DIOpj;       /* perimeter for the diode */
     double DIOw;        /* width for the diode */
     double DIOl;        /* length for the diode */
     double DIOm;        /* multiplier for the diode */
+    int    DIOthermal;  /* flag indicate self heating on */
+
+    double DIOlengthMetal;   /* Length of metal capacitor (level=3) */
+    double DIOlengthPoly;    /* Length of polysilicon capacitor (level=3) */
+    double DIOwidthMetal;    /* Width of metal capacitor (level=3) */
+    double DIOwidthPoly;     /* Width of polysilicon capacitor (level=3) */
 
     double DIOinitCond;      /* initial condition */
     double DIOtemp;          /* temperature of the instance */
@@ -83,22 +145,29 @@ struct DIOInstance {
     double DIOtJctSWCap;     /* temperature adjusted sidewall junction capacitance */
     double DIOtTransitTime;  /* temperature adjusted transit time */
     double DIOtGradingCoeff; /* temperature adjusted grading coefficient (MJ) */
-    double DIOtConductance;  /* temperature adjusted series conductance */
+    double DIOtConductance;    /* temperature adjusted series conductance */
+    double DIOtConductance_dT; /* temperature adjusted series conductance temperature derivative */
+    double DIOtConductanceSW;    /* temperature adjusted sw series conductance */
+    double DIOtConductanceSW_dT; /* temperature adjusted sw series conductance temperature derivative */
 
-    double DIOtDepCap;  /* temperature adjusted transition point in */
-                        /* the curve matching (Fc * Vj ) */
-    double DIOtDepSWCap;  /* temperature adjusted transition point in */
-                          /* the curve matching (Fcs * Vjs ) */
-    double DIOtSatCur;  /* temperature adjusted saturation current */
-    double DIOtSatSWCur;  /* temperature adjusted side wall saturation current */
-    double DIOtTunSatCur;        /* tunneling saturation current */
-    double DIOtTunSatSWCur;      /* sidewall tunneling saturation current */
-    double DIOtRecSatCur;        /* temperature adjusted recombination saturation current */
+    double DIOtDepCap;       /* temperature adjusted transition point in */
+                             /* the curve matching (Fc * Vj ) */
+    double DIOtDepSWCap;     /* temperature adjusted transition point in */
+                             /* the curve matching (Fcs * Vjs ) */
+    double DIOtSatCur;         /* temperature adjusted saturation current */
+    double DIOtSatCur_dT;      /* temperature adjusted saturation current temperature derivative */
+    double DIOtSatSWCur;       /* temperature adjusted side wall saturation current */
+    double DIOtSatSWCur_dT;    /* temperature adjusted side wall saturation current temperature derivative */
+    double DIOtTunSatCur;      /* tunneling saturation current */
+    double DIOtTunSatCur_dT;   /* tunneling saturation current temperature derivative */
+    double DIOtTunSatSWCur;    /* sidewall tunneling saturation current */
+    double DIOtTunSatSWCur_dT; /* sidewall tunneling saturation current temperature derivative */
 
     double DIOtVcrit;   /* temperature adjusted V crit */
+    double DIOtVcritSW; /* temperature adjusted V crit sidewall*/
     double DIOtF1;      /* temperature adjusted f1 */
     double DIOtBrkdwnV; /* temperature adjusted breakdown voltage */
-    
+
     double DIOtF2;     /* coeff. for capacitance equation precomputation */
     double DIOtF3;     /* coeff. for capacitance equation precomputation */
     double DIOtF2SW;   /* coeff. for capacitance equation precomputation */
@@ -106,8 +175,24 @@ struct DIOInstance {
 
     double DIOforwardKneeCurrent; /* Forward Knee current */
     double DIOreverseKneeCurrent; /* Reverse Knee current */
-    double DIOjunctionCap;     /* geometry adjusted junction capacitance */
-    double DIOjunctionSWCap;     /* geometry adjusted junction sidewall capacitance */
+    double DIOforwardSWKneeCurrent; /* Forward Sw Knee current */
+    double DIOjunctionCap;        /* geometry adjusted junction capacitance */
+    double DIOjunctionSWCap;      /* geometry adjusted junction sidewall capacitance */
+    double DIOtRecSatCur;         /* temperature adjusted recombination saturation current */
+    double DIOtRecSatCur_dT;      /* temperature adjusted recombination saturation current */
+
+    double DIOdIth_dVrs;
+    double DIOdIth_dVrssw;
+    double DIOdIth_dVdio;
+    double DIOdIth_dT;
+    double DIOgcTt;
+    double DIOdIrs_dT;
+    double DIOdIrssw_dT;
+    double DIOdIdio_dT;
+    double DIOdIdioSW_dT;
+
+    double DIOcmetal; /* parasitic metal overlap capacitance */
+    double DIOcpoly;  /* parasitic polysilicon overlap capacitance */
 
 /*
  * naming convention:
@@ -135,53 +220,66 @@ struct DIOInstance {
 
 #endif
 
-/* indices to array of diode noise  sources */
-
-#define DIORSNOIZ    0
-#define DIOIDNOIZ    1
-#define DIOFLNOIZ    2
-#define DIOTOTNOIZ   3
-
-#define DIONSRCS     4
-
 #ifndef NONOISE
      double DIOnVar[NSTATVARS][DIONSRCS];
 #else /* NONOISE */
         double **DIOnVar;
 #endif /* NONOISE */
 
+
+
 };
 
 #define DIOsenGeq DIOsens /* stores the perturbed values of geq */
 #define DIOsenCeq DIOsens + 3 /* stores the perturbed values of ceq */
-#define DIOdphidp DIOsens + 6 
-
+#define DIOdphidp DIOsens + 6
 
 #define DIOvoltage DIOstate
 #define DIOcurrent DIOstate+1
 #define DIOconduct DIOstate+2
-#define DIOcapCharge DIOstate+3
-#define DIOcapCurrent DIOstate+4
-#define DIOsensxp DIOstate+5    /* charge sensitivities and their derivatives.
-                                 * +6 for the derivatives - pointer to the
-                                 * beginning of the array */
+#define DIOvoltageSW DIOstate+3
+#define DIOcurrentSW DIOstate+4
+#define DIOconductSW DIOstate+5
+#define DIOcapCharge DIOstate+6
+#define DIOcapCurrent DIOstate+7
+#define DIOcapChargeSW DIOstate+8
+#define DIOcapCurrentSW DIOstate+9
+
+#define DIOqth DIOstate+10       /* thermal capacitor charge */
+#define DIOcqth DIOstate+11      /* thermal capacitor current */
+#define DIOdeltemp DIOstate+12   /* thermal voltage over rth0 */
+#define DIOdIdio_dT DIOstate+13
+#define DIOdIdioSW_dT DIOstate+14
+/* rev-rec */
+#define DIOsrcapCharge DIOstate+15
+#define DIOsrcapCurrent DIOstate+16
+#define DIOqp DIOstate+17
+#define DIOresCurrent DIOstate+18
+#define DIOresConduct DIOstate+19
+#define DIOcqcsr DIOstate+20
+#define DIOgqcsr DIOstate+21
+
+#define DIOnumStates 22
+
+#define DIOsensxp DIOstate+22    /* charge sensitivities and their derivatives.
+                                  * +23 for the derivatives - pointer to the
+                                  * beginning of the array */
+
+#define DIOnumSenStates 2
 
 
 /* per model data */
 
 struct DIOModel {       /* model structure for a diode */
-    int DIOmodType; /* type index of this device type */
-    DIOModel *DIOnextModel; /* pointer to next possible model in 
-                                     * linked list */
-    DIOInstance * DIOinstances; /* pointer to list of instances 
-                                * that have this model */
-    const char *DIOmodName; /* pointer to character string naming this model */
+
+    int DIOmodType;                 /* type index of this device type */
+    DIOModel *DIOnextModel;         /* pointer to next possible model */
+    DIOInstance *DIOinstances;      /* pointer to list of instances */
+    const char *DIOmodName;         /* model name */
     /* neospice: set when the shared temperature pass must rerun. The first
      * instance evaluated after a reset runs the temperature routine over
      * the whole model, as ngspice's CKTtemp does once; the rest skip it. */
     bool neoTempStale = true;
-
-    /* --- end of generic struct DIOModel --- */
 
     unsigned DIOlevelGiven : 1;
     unsigned DIOsatCurGiven : 1;
@@ -190,6 +288,7 @@ struct DIOModel {       /* model structure for a diode */
     unsigned DIOresistGiven : 1;
     unsigned DIOresistTemp1Given : 1;
     unsigned DIOresistTemp2Given : 1;
+    unsigned DIOresistSWGiven : 1;
     unsigned DIOemissionCoeffGiven : 1;
     unsigned DIOswEmissionCoeffGiven : 1;
     unsigned DIObrkdEmissionCoeffGiven : 1;
@@ -206,10 +305,13 @@ struct DIOModel {       /* model structure for a diode */
     unsigned DIOgradingSWCoeffGiven : 1;
     unsigned DIOforwardKneeCurrentGiven : 1;
     unsigned DIOreverseKneeCurrentGiven : 1;
+    unsigned DIOforwardSWKneeCurrentGiven : 1;
 
     unsigned DIOtlevGiven : 1;
     unsigned DIOtlevcGiven : 1;
     unsigned DIOactivationEnergyGiven : 1;
+    unsigned DIOfirstBGcorrFactorGiven : 1;
+    unsigned DIOsecndBGcorrFactorGiven : 1;
     unsigned DIOsaturationCurrentExpGiven : 1;
     unsigned DIOctaGiven : 1;
     unsigned DIOctpGiven : 1;
@@ -221,10 +323,8 @@ struct DIOModel {       /* model structure for a diode */
     unsigned DIObreakdownCurrentGiven : 1;
     unsigned DIOtcvGiven : 1;
     unsigned DIOnomTempGiven : 1;
-    unsigned DIOtempModelGiven : 1;
     unsigned DIOfNcoefGiven : 1;
     unsigned DIOfNexpGiven : 1;
-    unsigned DIOfNfreqExpGiven : 1;
     unsigned DIOareaGiven : 1;
     unsigned DIOpjGiven : 1;
 
@@ -235,18 +335,36 @@ struct DIOModel {       /* model structure for a diode */
     unsigned DIOtunEGcorrectionFactorGiven : 1;
     unsigned DIOfv_maxGiven : 1;
     unsigned DIObv_maxGiven : 1;
+    unsigned DIOid_maxGiven : 1;
+    unsigned DIOpd_maxGiven : 1;
+    unsigned DIOte_maxGiven : 1;
     unsigned DIOrecSatCurGiven : 1;
     unsigned DIOrecEmissionCoeffGiven : 1;
-    unsigned DIOtikfGiven : 1;
+    unsigned DIOsoftRevRecParamGiven : 1;
+
+    unsigned DIOrth0Given :1;
+    unsigned DIOcth0Given :1;
+
+    unsigned DIOlengthMetalGiven : 1;     /* Length of metal capacitor (level=3) */
+    unsigned DIOlengthPolyGiven : 1;      /* Length of polysilicon capacitor (level=3) */
+    unsigned DIOwidthMetalGiven : 1;      /* Width of metal capacitor (level=3) */
+    unsigned DIOwidthPolyGiven : 1;       /* Width of polysilicon capacitor (level=3) */
+    unsigned DIOmetalOxideThickGiven : 1; /* Thickness of the metal to bulk oxide (level=3) */
+    unsigned DIOpolyOxideThickGiven : 1;  /* Thickness of the polysilicon to bulk oxide (level=3) */
+    unsigned DIOmetalMaskOffsetGiven : 1; /* Masking and etching effects in metal (level=3)") */
+    unsigned DIOpolyMaskOffsetGiven : 1;  /* Masking and etching effects in polysilicon (level=3) */
+    unsigned DIOmaskOffsetGiven : 1;      /* Masking and etching effects (level=3) */
 
     int    DIOlevel;   /* level selector */
     double DIOsatCur;   /* saturation current */
     double DIOsatSWCur;   /* Sidewall saturation current */
 
-    double DIOresist;             /* ohmic series resistance */ 
+    double DIOresist;             /* ohmic series resistance */
     double DIOresistTemp1;        /* series resistance 1st order temp. coeff. */
     double DIOresistTemp2;        /* series resistance 2nd order temp. coeff. */
     double DIOconductance;        /* conductance corresponding to ohmic R */
+    double DIOresistSW;           /* ohmic series resistance sidewall */
+    double DIOconductanceSW;      /* conductance corresponding to ohmic R */
     double DIOemissionCoeff;      /* emission coefficient (N) */
     double DIOswEmissionCoeff;    /* Sidewall emission coefficient (NS) */
     double DIObrkdEmissionCoeff;  /* Breakdown emission coefficient (NBV) */
@@ -263,10 +381,13 @@ struct DIOModel {       /* model structure for a diode */
     double DIOgradingSWCoeff;     /* Sidewall grading coefficient (mjsw) */
     double DIOforwardKneeCurrent; /* Forward Knee current (IKF) */
     double DIOreverseKneeCurrent; /* Reverse Knee current (IKR) */
+    double DIOforwardSWKneeCurrent; /* Forward Sw Knee current (IKP) */
 
     int    DIOtlev; /* Diode temperature equation selector */
     int    DIOtlevc; /* Diode temperature equation selector */
     double DIOactivationEnergy; /* activation energy (EG) */
+    double DIOfirstBGcorrFactor; /* First bandgap correction factor */
+    double DIOsecndBGcorrFactor; /* Second bandgap correction factor */
     double DIOsaturationCurrentExp; /* Saturation current exponential (XTI) */
     double DIOcta; /* Area junction temperature coefficient */
     double DIOctp; /* Perimeter junction temperature coefficient */
@@ -281,10 +402,8 @@ struct DIOModel {       /* model structure for a diode */
     double DIOpj;       /* perimeter for the diode */
 
     double DIOnomTemp;  /* nominal temperature at which parms measured */
-    double DIOtempModel; /* PSpice T_ABS: forced operating temp for all insts (K) */
     double DIOfNcoef;
     double DIOfNexp;
-    double DIOfNfreqExp;
 
     double DIOtunSatCur;        /* tunneling saturation current (JTUN) */
     double DIOtunSatSWCur;      /* sidewall tunneling saturation current (JTUNSW) */
@@ -293,91 +412,136 @@ struct DIOModel {       /* model structure for a diode */
     double DIOtunEGcorrectionFactor; /* EG correction factor for tunneling (KEG) */
     double DIOfv_max; /* maximum voltage in forward direction */
     double DIObv_max; /* maximum voltage in reverse direction */
-    double DIOrecSatCur;        /* recombination saturation current (ISR) */
-    double DIOrecEmissionCoeff; /* recombination emission coefficient (NR) */
-    double DIOtikf;             /* IKF temperature coefficient (TIKF) */
+    double DIOid_max; /* maximum current */
+    double DIOpd_max; /* maximum power dissipation */
+    double DIOte_max; /* maximum temperature */
+    double DIOrecSatCur; /* Recombination saturation current */
+    double DIOrecEmissionCoeff; /* Recombination emission coefficient */
+    double DIOsoftRevRecParam; /* Soft reverse recovery parameter */
+
+    double DIOrth0;
+    double DIOcth0;
+
+    double DIOlengthMetal;     /* Length of metal capacitor (level=3) */
+    double DIOlengthPoly;      /* Length of polysilicon capacitor (level=3) */
+    double DIOwidthMetal;      /* Width of metal capacitor (level=3) */
+    double DIOwidthPoly;       /* Width of polysilicon capacitor (level=3) */
+    double DIOmetalOxideThick; /* Thickness of the metal to bulk oxide (level=3) */
+    double DIOpolyOxideThick;  /* Thickness of the polysilicon to bulk oxide (level=3) */
+    double DIOmetalMaskOffset; /* Masking and etching effects in metal (level=3)") */
+    double DIOpolyMaskOffset;  /* Masking and etching effects in polysilicon (level=3) */
+    double DIOmaskOffset;      /* Masking and etching effects (level=3) */
 
 };
 
 /* device parameters */
-#define DIO_AREA 1 
-#define DIO_IC 2
-#define DIO_OFF 3
-#define DIO_CURRENT 4
-#define DIO_VOLTAGE 5
-#define DIO_CHARGE 6
-#define DIO_CAPCUR 7
-#define DIO_CONDUCT 8
-#define DIO_AREA_SENS 9
-#define DIO_POWER 10
-#define DIO_TEMP 11
-#define DIO_QUEST_SENS_REAL  12
-#define DIO_QUEST_SENS_IMAG  13
-#define DIO_QUEST_SENS_MAG   14
-#define DIO_QUEST_SENS_PH    15
-#define DIO_QUEST_SENS_CPLX  16
-#define DIO_QUEST_SENS_DC    17
-#define DIO_CAP 18
-#define DIO_PJ 19 
-#define DIO_W 20 
-#define DIO_L 21 
-#define DIO_M 22 
-#define DIO_DTEMP 23
+enum {
+    DIO_AREA = 1,
+    DIO_IC,
+    DIO_OFF,
+    DIO_CURRENT,
+    DIO_VOLTAGE,
+    DIO_CHARGE,
+    DIO_CAPCUR,
+    DIO_CONDUCT,
+    DIO_AREA_SENS,
+    DIO_POWER,
+    DIO_TEMP,
+    DIO_QUEST_SENS_REAL,
+    DIO_QUEST_SENS_IMAG,
+    DIO_QUEST_SENS_MAG,
+    DIO_QUEST_SENS_PH,
+    DIO_QUEST_SENS_CPLX,
+    DIO_QUEST_SENS_DC,
+    DIO_CAP,
+    DIO_PJ,
+    DIO_W,
+    DIO_L,
+    DIO_M,
+    DIO_DTEMP,
+    DIO_THERMAL,
+    DIO_LM,
+    DIO_LP,
+    DIO_WM,
+    DIO_WP,
+};
 
 /* model parameters */
-#define DIO_MOD_LEVEL 100
-#define DIO_MOD_IS 101
-#define DIO_MOD_RS 102
-#define DIO_MOD_N 103
-#define DIO_MOD_TT 104
-#define DIO_MOD_CJO 105
-#define DIO_MOD_VJ 106
-#define DIO_MOD_M 107
-#define DIO_MOD_EG 108
-#define DIO_MOD_XTI 109
-#define DIO_MOD_FC 110
-#define DIO_MOD_BV 111
-#define DIO_MOD_IBV 112
-#define DIO_MOD_D 113
-#define DIO_MOD_COND 114
-#define DIO_MOD_TNOM 115
-#define DIO_MOD_KF 116
-#define DIO_MOD_AF 117
-#define DIO_MOD_JSW 118
-#define DIO_MOD_CJSW 119
-#define DIO_MOD_VJSW 120
-#define DIO_MOD_MJSW 121
-#define DIO_MOD_IKF 122
-#define DIO_MOD_IKR 123
-#define DIO_MOD_FCS 124
-#define DIO_MOD_TTT1 125
-#define DIO_MOD_TTT2 126
-#define DIO_MOD_TM1 127
-#define DIO_MOD_TM2 128
-#define DIO_MOD_TRS 129
-#define DIO_MOD_TRS2 130
-#define DIO_MOD_TLEV 131
-#define DIO_MOD_TLEVC 132
-#define DIO_MOD_CTA 133
-#define DIO_MOD_CTP 134
-#define DIO_MOD_TPB 135
-#define DIO_MOD_TPHP 136
-#define DIO_MOD_TCV 137
-#define DIO_MOD_NBV 138
-#define DIO_MOD_AREA 139
-#define DIO_MOD_PJ 140
-#define DIO_MOD_NS 141
-#define DIO_MOD_JTUN 142
-#define DIO_MOD_JTUNSW 143
-#define DIO_MOD_NTUN 144
-#define DIO_MOD_XTITUN 145
-#define DIO_MOD_KEG 146
-#define DIO_MOD_EF 147
-#define DIO_MOD_FV_MAX 148
-#define DIO_MOD_BV_MAX 149
-#define DIO_MOD_ISR 150
-#define DIO_MOD_NR 151
-#define DIO_MOD_TIKF 152
+enum {
+    DIO_MOD_LEVEL = 100,
+    DIO_MOD_IS,
+    DIO_MOD_RS,
+    DIO_MOD_RSW,
+    DIO_MOD_N,
+    DIO_MOD_TT,
+    DIO_MOD_CJO,
+    DIO_MOD_VJ,
+    DIO_MOD_M,
+    DIO_MOD_EG,
+    DIO_MOD_GAP1,
+    DIO_MOD_GAP2,
+    DIO_MOD_XTI,
+    DIO_MOD_FC,
+    DIO_MOD_BV,
+    DIO_MOD_IBV,
+    DIO_MOD_D,
+    DIO_MOD_COND,
+    DIO_MOD_TNOM,
+    DIO_MOD_KF,
+    DIO_MOD_AF,
+    DIO_MOD_JSW,
+    DIO_MOD_CJSW,
+    DIO_MOD_VJSW,
+    DIO_MOD_MJSW,
+    DIO_MOD_IKF,
+    DIO_MOD_IKR,
+    DIO_MOD_IKP,
+    DIO_MOD_FCS,
+    DIO_MOD_TTT1,
+    DIO_MOD_TTT2,
+    DIO_MOD_TM1,
+    DIO_MOD_TM2,
+    DIO_MOD_TRS,
+    DIO_MOD_TRS2,
+    DIO_MOD_TLEV,
+    DIO_MOD_TLEVC,
+    DIO_MOD_CTA,
+    DIO_MOD_CTP,
+    DIO_MOD_TPB,
+    DIO_MOD_TPHP,
+    DIO_MOD_TCV,
+    DIO_MOD_NBV,
+    DIO_MOD_AREA,
+    DIO_MOD_PJ,
+    DIO_MOD_NS,
+    DIO_MOD_JTUN,
+    DIO_MOD_JTUNSW,
+    DIO_MOD_NTUN,
+    DIO_MOD_XTITUN,
+    DIO_MOD_KEG,
+    DIO_MOD_FV_MAX,
+    DIO_MOD_BV_MAX,
+    DIO_MOD_ID_MAX,
+    DIO_MOD_TE_MAX,
+    DIO_MOD_PD_MAX,
+    DIO_MOD_ISR,
+    DIO_MOD_NR,
+    DIO_MOD_VP,
+    DIO_MOD_RTH0,
+    DIO_MOD_CTH0,
+
+    DIO_MOD_LM,
+    DIO_MOD_LP,
+    DIO_MOD_WM,
+    DIO_MOD_WP,
+    DIO_MOD_XOM,
+    DIO_MOD_XOI,
+    DIO_MOD_XM,
+    DIO_MOD_XP,
+    DIO_MOD_XW,
+};
+
+void DIOtempUpdate(DIOModel *inModel, DIOInstance *here, double Temp, Shim::Ckt *ckt);
 
 // --- Parameter tables and dispatchers (defined in devsup/mpar) ------
 namespace Shim { struct IfParm; struct IfValue; }
@@ -387,6 +551,12 @@ extern Shim::IfParm DIOmPTable[];
 extern int DIOmPTSize;
 int DIOmParam(int param, Shim::IfValue *value, DIOModel *model);
 int DIOparam(int param, Shim::IfValue *value, DIOInstance *inst, Shim::IfValue *select);
+
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define DIOnextInstance(inst) ((inst)->DIOnextInstance)
+#define DIOnextModel(mod)     ((mod)->DIOnextModel)
+#define DIOinstances(mod)     ((mod)->DIOinstances)
+#define DIOmodPtr(inst)       ((inst)->DIOmodPtr)
 
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int DIOsetup(Shim::Matrix*, DIOModel*, Shim::Ckt*, int*);

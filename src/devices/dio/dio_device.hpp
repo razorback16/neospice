@@ -8,6 +8,7 @@
 #include "devices/dio/dio_shim.hpp"
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,19 @@ namespace neospice {
 
 struct DIOModelCard : ModelCardRuntime {
     dio::DIOModel ucb{};   // aggregate UCB model fields
+
+    // PSpice per-device temperature metadata. Under PSpice compatibility
+    // ngspice 47 (inpcompat.c) rewrites the first of T_ABS, T_REL_GLOBAL or
+    // T_MEASURED on a .model card to temp, dtemp or tnom. temp and dtemp are
+    // diode instance parameters, so they become instance defaults
+    // (inpgmod.c/inpdpar.c) that an explicit instance value overrides.
+    // Outside compatibility mode ngspice ignores all three.
+    std::optional<double> pspice_t_abs;
+    std::optional<double> pspice_t_rel_global;
+    std::optional<double> pspice_t_measured;
+
+    // Storage for DIOmodName, which the ngspice 47 setup warnings print.
+    std::string name;
 
     DIOModelCard() = default;
     ~DIOModelCard();
@@ -42,6 +56,9 @@ public:
         bool w_given = false;
         bool l_given = false;
         bool m_given = false;
+        // Level 3 metal/poly capacitor geometry (ngspice 47 DIO_LM..DIO_WP).
+        double lm = 0.0, lp = 0.0, wm = 0.0, wp = 0.0;
+        bool lm_given = false, lp_given = false, wm_given = false, wp_given = false;
         bool off = false;            // OFF: junction starts off (MODEINITJCT/INITFIX)
         std::optional<double> temp;  // Instance temperature in degrees Celsius.
         std::optional<double> dtemp; // Offset from circuit/model temperature.
@@ -60,7 +77,7 @@ public:
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
 
-    int32_t state_vars() const override { return 5; }
+    int32_t state_vars() const override { return DIOnumStates; }
     void set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) override;
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
@@ -95,6 +112,10 @@ private:
     mutable bool last_conv_converged_ = true;
 
     bool conv_test(const double* rhs_old, int rhs_old_size, const SimOptions& opts) const;
+
+    DIOModelCard* card_ = nullptr;
+    bool instance_temp_given_ = false;
+    bool instance_dtemp_given_ = false;
 
     int32_t max_neo_node_ = -1;
 

@@ -1,0 +1,10 @@
+Diode soft reverse recovery (ngspice 47 VP with TT, internal qp node)
+.model DRR D IS=1e-12 RS=0.1 TT=200n VP=0.3 CJO=10p
+.model DHR D IS=1e-12 RS=0.1 TT=200n CJO=10p
+V1 in 0 PULSE(2 -10 1u 10n 10n 2u 4u)
+R1 in a 10
+D1 a 0 DRR M=2
+R2 in b 10
+D2 b 0 DHR M=2
+.tran 2n 3u
+.end
