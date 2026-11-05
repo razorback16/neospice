@@ -30,12 +30,13 @@ Evidence abbreviations:
 
 - `E/` = `docs/evidence/`
 - `IA/` = `docs/evidence/ieee-access/`
+- `CO/` = `docs/evidence/corpus/`
 
 ## Summary
 
 | Status | Count |
 |---|---:|
-| citable | 30 |
+| citable | 33 |
 | development-only | 12 |
 | missing | 3 |
 | superseded (do not cite) | 2 |
@@ -98,13 +99,16 @@ and N3 (unvalidated). The Status column gives the exact scope of each row.
 | ID | Claim | Value | Evidence | Revision | Conditions | Status |
 |---|---|---|---|---|---|---|
 | C1 | Frozen corpus size | 34,908 declaration cases, 67,359 fixtures (34,908 primary + 32,451 isolated/driven), 2,073 source files | `docs/kicad-experiment.md`; `E/joss/2026-09-11-checkpoint36-*` | checkpoint 36 | KiCad Spice Library `a8688952…` | **citable** |
-| C2 | Corpus agreement | Primary: MATCH 20,027 (57.4%), conditional on both engines succeeding **94.0%** of 21,300. Driven: **94.6%** of 23,719. 10,121 primary matches are both-trivial | `E/joss/2026-09-11-checkpoint36-corpus-run47-summary.json` | checkpoint 36 working tree (2026-09-11; predates R2 by about 5 weeks) | ngspice 47 CLI, `ngbehavior=psa`, 10 s timeout, 8 jobs | **citable**, at checkpoint 36 and not at R2. Do not pool primary and driven fixtures. |
-| C3 | Corpus at the benchmark revision | primary MATCH 20,117 / MISMATCH 864 / NEO_ONLY 3,920 / NEO_TRIVIAL 4,510 / NG_ONLY 541 / BOTH_FAIL 4,956 | `IA/2026-11-03-corpus-amdlu-regression/summary.json` | `b394d70` (scratch run) | loaded machine, 10 s timeout | development-only. NG_ONLY rose from 224 (ck36) to 541; not triaged. |
+| C1s | Declared scope: PSpice digital primitives out of scope | 2,231 cases excluded (2,231 primary + 2,231 driven fixtures); in scope 32,677 cases, 62,897 fixtures (32,677 primary + 30,220 driven). Criterion `pspice-digital-primitives-v1`, static, implementation `tools/digital_scope.py` sha256 `b609be27…` | `CO/2026-11-04-digital-scope/` (`scope-digital-v1.json`, `data/scoped-summary.json`) | manifest `c2c94732…` (case and fixture IDs identical to checkpoint 36's `b888f92e…`) | no simulator run; the scan flags every fixture neospice b394d70 rejected as digital | **citable**. Every corpus count below is in scope and must disclose the exclusion. |
+| C2 | Corpus agreement (in scope) | Primary: MATCH 19,923 (61.0% of 32,677), conditional on both engines succeeding **95.8%** of 20,789. Driven: **96.6%** of 23,121 (MATCH 22,340 of 30,220). 10,018 primary matches are both-trivial. Unscoped values were 20,027 / 94.0% of 21,300 / 94.6% of 23,719 / 10,121 | `CO/2026-11-04-digital-scope/data/scoped-summary.json` (`checkpoint36`), from `E/joss/2026-09-11-checkpoint36-corpus-run47-records.json.gz` | checkpoint 36 working tree (2026-09-11; predates R2 by about 5 weeks) | ngspice 47 CLI, `ngbehavior=psa`, 10 s timeout, 8 jobs | **citable**, at checkpoint 36 and not at R2. Do not pool primary and driven fixtures. |
+| C2s | Excluded fixtures' former classes (disclosure) | ck36 primary MATCH 104 (103 both-trivial), MISMATCH 407, NEO_ONLY 327, NEO_TRIVIAL 1,292, BOTH_FAIL 101; driven MATCH 107, MISMATCH 491, NEO_ONLY 1,578, BOTH_FAIL 55 | same | checkpoint 36 | – | **citable** as disclosure, never as outcomes |
+| C3 | Corpus at the benchmark revision (in scope) | primary MATCH 20,117 / MISMATCH 864 / NEO_ONLY 3,856 / NEO_TRIVIAL 4,052 / NG_ONLY 30 / BOTH_FAIL 3,758; driven MATCH 22,773 / MISMATCH 779 / NEO_ONLY 5,339 / NG_ONLY 59 / BOTH_FAIL 1,270 | `IA/2026-11-03-corpus-amdlu-regression/summary.json`; `CO/2026-11-04-digital-scope/data/scoped-summary.json` (`run_2026_10_28`) | `b394d70` (scratch run) | loaded machine, 10 s timeout | development-only. The unscoped NG_ONLY rise from 224 to 541 is the digital rejection (triaged in `CO/2026-11-04-ngonly-investigation/`). In scope, NG_ONLY 30/59 equals the set that was already NG_ONLY at ck36. |
 | C4 | AMD-LU changes no corpus result | 58,821 bit-identical; 3 fixtures differ by ≤ 8.2e-16; the 4 status changes are all 10 s ngspice timeouts | `IA/2026-11-03-corpus-amdlu-regression/` | `b394d70` vs about `3fd9ca3` (working tree 21:08, after the commit) | `.op` only, so it cannot gate the tran/AC changes | development-only |
 | C5 | A release-quality corpus run at R2 or HEAD | – | none | – | – | **missing** (the latest complete archived run is checkpoint 36) |
 | N1 | Parse robustness: ngspice 47 aborts on the shipped library, neospice simulates, and the isolated device matches ngspice | **1,854** cases from **17** libraries; **1,825** with no neospice skip/default warning in the isolated deck. About 17 distinct root defects, all outside the target declaration. 6 libraries hold 1,617 of the cases | `IA/2026-11-03-parse-robustness/` (`checkpoint36-summary.json`, classification `.json.gz`, script `IA/scripts/classify_parse_robustness.py`) | checkpoint 36 (identical counts in the `b394d70` dev run) | trivial undriven fixtures and reference timeouts excluded; seeded 20-case hand spot check, 20/20 valid | **citable** |
-| N2 | Share of trivial fixtures, and agreement rate where validatable | 9,280 primary neo-ok/ng-fail; 5,101 (55%) trivial; where validatable, 1,854/1,957 (**94.7%**) agree | same | checkpoint 36 | same | **citable** |
-| N3 | Cases ngspice cannot simulate even after isolation | 6,040 (2,311 with no neospice skip/default warning; 104 libraries) | same | checkpoint 36 | **no reference value**; 3,729 involve neospice skipping or defaulting input; one sample at 637 V | **citable only as an unvalidated count**. Do not present it as correct simulation. |
+| N2 | Share of trivial fixtures, and agreement rate where validatable (in scope) | 7,661 in-scope primary neo-ok/ng-fail; 3,809 (50%) trivial; where validatable, 1,854/1,937 (**95.7%**) agree. Unscoped: 9,280; 5,101 (55%); 1,854/1,957 (94.7%) | same; `CO/2026-11-04-digital-scope/data/robustness-scoped.json` | checkpoint 36 | same | **citable** |
+| N3 | Cases ngspice cannot simulate even after isolation (in scope) | 4,508 from 253 libraries (2,311 with no neospice skip/default warning; 104 libraries). Unscoped: 6,040 | same | checkpoint 36 | **no reference value**; 2,197 in-scope cases (3,729 unscoped) involve neospice skipping or defaulting input; one sample at 637 V | **citable only as an unvalidated count**. Do not present it as correct simulation. |
+| N5 | XSPICE digital code models stay in scope | 153 in-scope cases (six `Digital Logic/` libraries) reach an XSPICE digital `A` device, which neospice drops silently | `CO/2026-11-04-digital-scope/README.md`, `scope-digital-v1.json` (`diagnostics`) | manifest `c2c94732…` | static scan | **citable** as an open defect |
 | N4 | "Of 9,059 NEO_ONLY, 51% trivial, about 95% of the validatable rest genuine" | – | `results/compare_full_certified.json` era (June 2026 harness, ngspice-psa build, older revision) | June 2026 | not the ngspice 47 frozen experiment | superseded by N1/N2. Do not cite. |
 | F1 | Fuzzing found defects | 35 crash + 1 OOM inputs reduce to **8 defects**, all fixed in `f33a3e5`. Rounds: 720,452/119,520, 1,022,126/527,972 and 205,109/68,311 runs; 33/2/0 crashes | `docs/fuzzing.md`, `IA/2026-11-03-fuzzing-archive/` (log status lines, 36 input hashes), commit `f33a3e5` | `906930c` → `f33a3e5` | Clang 18 ASan+UBSan, 12 fork workers | **citable**. The "8" is a manual reduction documented in the commit; the inputs are hashed only (vendor-derived). |
 | F2 | HiSIM-HV transient was entirely broken (NQS-state out-of-bounds read) and is now bit-identical to ngspice on a test transient | – | `docs/fuzzing.md`, commit `f33a3e5`, its regression test | `f33a3e5` | – | **citable** |
@@ -156,3 +160,10 @@ and N3 (unvalidated). The Status column gives the exact scope of each row.
 | `IA/2026-11-03-corpus-amdlu-regression/` | C3, C4 (compact summary of 2026-10-28 scratch runs) |
 | `IA/2026-11-03-fuzzing-archive/` | F1 provenance (log status lines, input hashes) |
 | `IA/scripts/` | `adjoint_scaling.py`, `incremental_resolve.py`, `ngshared.py`, `classify_parse_robustness.py`, `summarize_paired_jsonl.py`, `corpus_diff.py` |
+
+## Evidence directories created on 2026-11-04
+
+| Directory | What |
+|---|---|
+| `CO/2026-11-04-ngonly-investigation/` | C3 NG_ONLY triage |
+| `CO/2026-11-04-digital-scope/` | C1s, C2, C2s, C3, N2, N3, N5 (scope overlay and recomputation; no simulation) |

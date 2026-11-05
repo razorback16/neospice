@@ -110,7 +110,8 @@ ngspice lineage, and its linear-solver layer combines a Markowitz-pivoting
 solver with a minimum-degree-ordered factorization. Verification
 compares every required signal with the reference under explicit rules, uses a
 generated device-by-analysis coverage matrix, runs a frozen corpus of 34,908
-vendor-model declarations as 67,359 fixtures with all outcomes retained, and
+vendor-model declarations as 67,359 fixtures with all outcomes retained (2,231
+cases that use PSpice digital primitives are declared out of scope), and
 applies sanitizer-instrumented fuzzing, which found eight defects. The engine also
 simulates 1,854 validated vendor-model cases that ngspice rejects because of
 defects elsewhere in their libraries. On 34
@@ -180,7 +181,8 @@ ordered left-looking LU factorization under a basin-preserving selection policy.
 (Section~\ref{sec:verification}): required-signal comparison semantics, a
 support matrix generated from the tests themselves, a frozen and hashed corpus
 of 34,908 vendor-model declaration cases executed as 67,359 fixtures with every
-outcome retained, and sanitizer-instrumented fuzzing.
+outcome retained and a declared, versioned scope exclusion for the 2,231 cases
+that use PSpice digital primitives, and sanitizer-instrumented fuzzing.
 \item \textbf{An accuracy-qualified performance evaluation}
 (Section~\ref{sec:performance}): a 34-workload paired benchmark with 30 samples
 per workload in which a single disagreeing pair disqualifies a workload, a
@@ -332,8 +334,8 @@ does not establish full expression or model-language compatibility. It supports 
 and the behavioral and table forms of controlled sources. For the corpus, both
 engines run in ngspice's PSpice-compatibility mode (\code{ngbehavior=psa}). The
 engine has no digital simulator. Following the corpus triage, the parser now
-rejects documented PSpice digital primitives instead of silently dropping them
-(Section~\ref{sec:corpus}). ngspice \code{.control} blocks are skipped, as
+rejects documented PSpice digital primitives instead of silently dropping them,
+and corpus cases that use them are out of scope (Section~\ref{sec:corpusdesign}). ngspice \code{.control} blocks are skipped, as
 ngspice does when it builds a circuit.
 % EVIDENCE: docs/model-card-compatibility.md; docs/capabilities.md (Netlist
 % Features, .control); docs/kicad-experiment.md (ngbehavior=psa);
@@ -541,6 +543,19 @@ commands, statuses, logs and comparison are retained.
 % EVIDENCE: docs/kicad-experiment.md; tools/run_kicad_experiment.py (status
 % definitions, line 189).
 
+\textit{Declared scope.} \neo{} has no digital engine and none is planned, so
+the 2{,}231 cases whose expanded subcircuit hierarchy contains a PSpice digital
+primitive (a \code{U} instance with a primitive keyword) or a digital interface
+device (\code{DGTLNET}) are out of scope and excluded. The criterion is static:
+it reads the fixture netlist and library text and uses no outcome from either
+engine. It is versioned as an overlay that names the frozen manifest by hash and
+records the criterion, the hash of its implementation and the excluded case IDs;
+the runner does not execute excluded fixtures and reports them as one separate
+count, never as an outcome. The in-scope experiment has 32{,}677 cases and
+62{,}897 fixture runs (32{,}677 primary, 30{,}220 driven).
+% EVIDENCE: docs/evidence/corpus/2026-11-04-digital-scope/README.md and
+% scope-digital-v1.json; tools/digital_scope.py.
+
 The corpus has known construct-validity limits that the experiment records rather
 than hides. A generated case includes a whole library and instantiates a name,
 which does not prove which declaration a simulator binds when names repeat. An
@@ -594,46 +609,55 @@ reference signals) on each of its validation, warmup and measured pairs.
 \label{sec:corpus}
 Table~\ref{tab:corpus} and Fig.~\ref{fig:corpus} give the outcomes of the last
 complete corpus run archived in the repository (checkpoint~36, recorded
-September~11, 2026, against ngspice~47). This run predates both the benchmarked
-revision and the parser and solver changes described above, so it describes an
-earlier engine; a fresh corpus run is needed before these counts can describe the
-current one.
+September~11, 2026, against ngspice~47), recomputed under the declared scope
+without new simulation: the 2{,}231 cases that use PSpice digital primitives are
+out of scope and excluded (2{,}231 fixtures in each variant). This run predates
+both the benchmarked revision and the parser and solver changes described above,
+so it describes an earlier engine; a fresh corpus run is needed before these
+counts can describe the current one.
 % EVIDENCE: docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-summary.json;
+% docs/evidence/corpus/2026-11-04-digital-scope/data/scoped-summary.json (checkpoint36);
 % docs/evidence/joss/2026-09-11-validation-36.json (base revision 39bc809, dirty
 % tree reconstructable from the archived patch).
 
 \tableorplaceholder{tables/tab_corpus.tex}{table}{tab:corpus}{Corpus outcomes at
-checkpoint~36 (ngspice~47, \texttt{.op} fixtures).}
+checkpoint~36 under the declared scope (ngspice~47, \texttt{.op} fixtures).}
 
 \begin{figure}[!t]
 \centering
 \figorplaceholder{\columnwidth}{figures/fig_corpus.pdf}{Corpus outcome breakdown by
 variant (checkpoint 36).}
-\caption{Corpus outcome breakdown by variant at checkpoint~36. MATCH counts
-include fixtures where both engines return a trivial (near-zero) solution; these
-are shown separately where the figure distinguishes them.}
+\caption{Corpus outcome breakdown by variant at checkpoint~36 for the in-scope
+fixtures; the 2{,}231 cases that use PSpice digital primitives are out of scope and
+excluded. MATCH counts include fixtures where both engines return a trivial
+(near-zero) solution; these are shown separately where the figure distinguishes
+them.}
 \label{fig:corpus}
 \end{figure}
 
-Of the 34{,}908 primary fixtures, 20{,}027 matched (57.4\%), 1{,}273
-mismatched, 4{,}179 succeeded only in \neo{} with a nontrivial solution, 5{,}101
+Of the 32{,}677 in-scope primary fixtures, 19{,}923 matched (61.0\%), 866
+mismatched, 3{,}852 succeeded only in \neo{} with a nontrivial solution, 3{,}809
 succeeded only in \neo{} with a trivial solution, 224 succeeded only in ngspice,
-and 4{,}104 failed in both. Where both engines succeeded, 94.0\% of the 21{,}300
-primary fixtures and 94.6\% of the 23{,}719 driven fixtures matched. The primary
-matches include 10{,}121 fixtures in which both engines return trivial
+and 4{,}003 failed in both. Where both engines succeeded, 95.8\% of the 20{,}789
+primary fixtures and 96.6\% of the 23{,}121 driven fixtures matched. The primary
+matches include 10{,}018 fixtures in which both engines return trivial
 solutions; such agreement shows that the model parsed, bound and initialized,
 not that its equations were exercised. The driven variants exist for this
-reason: of their 32{,}451 fixtures, 22{,}447 matched, 1{,}272 mismatched, 6{,}902
-succeeded only in \neo{}, 493 only in ngspice, and 1{,}337 failed in both.
-% EVIDENCE: docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-summary.json
-% (counts_by_variant; metrics.conditional_match_fraction 0.9402 and 0.9464;
-% both_successful 21300 and 23719; both_trivial_matches 10121).
+reason: of their 30{,}220 in-scope fixtures, 22{,}340 matched, 781 mismatched,
+5{,}324 succeeded only in \neo{}, 493 only in ngspice, and 1{,}282 failed in both.
+Before the exclusion, checkpoint~36 had classified the excluded primary fixtures
+as 104 MATCH, 407 MISMATCH, 1{,}619 \neo{}-only and 101 BOTH\_FAIL; 103 of the
+104 matches were both trivial.
+% EVIDENCE: docs/evidence/corpus/2026-11-04-digital-scope/data/scoped-summary.json
+% (checkpoint36.counts_by_variant; metrics: conditional_match_fraction 0.9583 and
+% 0.9662, both_successful 20789 and 23121, both_trivial_matches 10018;
+% out_of_scope_prior_status_by_variant; excluded_both_trivial_matches 103).
 
-\textit{Mismatch triage.} The 1{,}273 primary and 1{,}272 driven mismatches
-involve 1{,}802 distinct cases. They were classified against the support matrix,
-not the other way around. Most fall outside the declared scope: 576 primary
-mismatches are behavioral macromodels with no semiconductor model card, led by
-434 metal-oxide varistor models; 441 involve PSpice digital primitives; and 62
+\textit{Mismatch triage.} The 866 in-scope primary and 781 driven mismatches
+were classified against the support matrix, not the other way around. Most fall
+outside the claim: 576 primary mismatches are behavioral macromodels with no
+semiconductor model card, led by 434 metal-oxide varistor models; 34 are analog
+subcircuits in libraries that also define digital models, not yet triaged; and 62
 use models without a verified operating-point cell (mainly JFET level~1 and the
 PSpice voltage switch). Of the 194 in-scope primary mismatches, 181 match when
 the same subcircuit is driven. The in-scope defects reduce to two root causes:
@@ -645,25 +669,30 @@ $g_{\min}$, which marks an ill-posed fixture rather than a model error.
 % EVIDENCE: docs/corpus-mismatch-triage.md (classes table; root causes A, B, C).
 
 The largest single finding was not numerical. ngspice in PSpice mode simulates
-the 441 digital-primitive cases; \neo{}, which has no digital engine, silently
-dropped those cards and returned a successful analog result for a circuit that
-was missing devices. The parser now rejects documented PSpice digital primitives,
-and re-running the 932 affected fixtures rejects 898 of them. The varistor cluster
+PSpice digital primitives; \neo{}, which has no digital engine, silently dropped
+those cards and returned a successful analog result for a circuit that was
+missing devices, which produced 407 of the original 1{,}273 primary mismatches
+and 104 accidental matches. The parser now rejects documented PSpice digital
+primitives, and the cases that use them are out of scope. XSPICE digital code
+models are not covered by this exclusion: 153 in-scope cases in six digital-logic
+libraries reach one, and \neo{} still drops those cards silently, so their
+outcomes remain in the counts as an open defect. The varistor cluster
 was adjudicated earlier as a self-biasing artifact of an older ngspice release;
 that adjudication has not been repeated against ngspice~47, so we report the
 cluster as unadjudicated.
-% EVIDENCE: docs/corpus-mismatch-triage.md (Digital; Unrowed analog).
+% EVIDENCE: docs/corpus-mismatch-triage.md (Digital; Unrowed analog);
+% docs/evidence/corpus/2026-11-04-digital-scope/README.md (XSPICE diagnostic).
 
 \textit{Robustness to library defects.} The fixtures where only \neo{} succeeds
-mix two very different things. Of the 9{,}280 such primary fixtures, 5{,}101
-(55\%) are trivial undriven fixtures. We therefore count a case as a robustness
+mix two very different things. Of the 7{,}661 such in-scope primary fixtures,
+3{,}809 (50\%) are trivial undriven fixtures. We therefore count a case as a robustness
 gain only when ngspice~47 aborts on the library as shipped, \neo{} returns a
 nontrivial operating point, and the same device, extracted with its dependency
 closure and driven by a stimulus, then matches ngspice~47 under
 \eqref{eq:corpus}. That holds for 1{,}854 declaration cases from 17 libraries,
 1{,}825 of them with no \neo{} warning about skipped, ignored or defaulted input in
-the extracted deck. Where a driven reference exists for a primary NEO\_ONLY case,
-1{,}854 of 1{,}957 (94.7\%) agree. The ngspice failures come from about 17
+the extracted deck. Where a driven reference exists for an in-scope primary
+NEO\_ONLY case, 1{,}854 of 1{,}937 (95.7\%) agree. The ngspice failures come from about 17
 constructs, each outside the requested device and each enough to reject a whole
 file: an undefined device type, comment text without a leading asterisk, stray
 binary bytes, an undefined parameter in another subcircuit, unbalanced
@@ -672,13 +701,14 @@ concentrated: six libraries hold 1{,}617 of the cases. A hand check of 20 random
 chosen cases found the failing line in a different declaration in all 20. This is
 robustness to defects in vendor libraries, not an accuracy result. It does not
 validate the undriven primary values, 264 of which include a node above 1~kV (the
-floating-node pattern of root cause~A). A further 6{,}040 cases fail in ngspice
-even after extraction; \neo{} simulates them, but often only after skipping or
+floating-node pattern of root cause~A). A further 4{,}508 in-scope cases fail in
+ngspice even after extraction; \neo{} simulates them, but often only after skipping or
 defaulting input, and without a reference value we claim nothing for them.
 % EVIDENCE: docs/evidence/ieee-access/2026-11-03-parse-robustness/README.md,
 % checkpoint36-summary.json, checkpoint36-classification.json.gz,
 % spotcheck-A-sample20.txt, spotcheck-B-sample15.txt (derived deterministically
-% from docs/evidence/joss/2026-09-11-checkpoint36-full-corpus.tar.gz).
+% from docs/evidence/joss/2026-09-11-checkpoint36-full-corpus.tar.gz);
+% scoped counts: docs/evidence/corpus/2026-11-04-digital-scope/data/robustness-scoped.json.
 
 \subsection{Defects Found by Fuzzing}
 Three fuzzing rounds on October~14, 2026 ran 1.95 million \code{fuzz_parse}
@@ -1126,17 +1156,19 @@ is reported rather than counted as resolved.
 
 \textit{Corpus validity.} Corpus fixtures are minimal operating-point decks, so
 they say nothing about transient, AC or noise behavior. Undriven fixtures can
-agree trivially; 10{,}121 primary matches are both-trivial. Generated cases
+agree trivially; 10{,}018 in-scope primary matches are both-trivial. Generated cases
 instantiate names from whole libraries and do not prove which declaration is bound
 when names repeat. All cases were seen during development and are not hold-out
 data. The archived complete run (checkpoint~36) predates the benchmarked and
 current revisions. A later development run of the release-equivalent source,
 made only as a regression check with a 10~s timeout on a loaded host, counted
-fewer primary mismatches (864) but more NG\_ONLY outcomes (541 primary, 657
-driven) than checkpoint~36; the NG\_ONLY increase has not been triaged, and we
-do not cite that run as a corpus result.
+864 in-scope primary mismatches and 30 primary and 59 driven NG\_ONLY outcomes,
+all of which were already NG\_ONLY at checkpoint~36; without the scope it had
+counted 541 and 657, the increase being the digital-primitive rejection. We do
+not cite that run as a corpus result.
 % EVIDENCE: docs/evidence/ieee-access/2026-11-03-corpus-amdlu-regression/README.md
-% (status counts table and caveats).
+% (status counts table and caveats); docs/evidence/corpus/2026-11-04-ngonly-investigation/;
+% docs/evidence/corpus/2026-11-04-digital-scope/data/scoped-summary.json (run_2026_10_28).
 
 \textit{Benchmark validity.} The 34 workloads were chosen by the author. Twenty-two
 are synthetic, and the population is weighted toward linear and diode circuits,

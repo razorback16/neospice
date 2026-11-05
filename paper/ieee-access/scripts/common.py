@@ -35,6 +35,10 @@ IEEE_EVIDENCE = REPO / "docs/evidence/ieee-access"
 CORPUS_SUMMARY = REPO / "docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-summary.json"
 CORPUS_RECORDS = REPO / "docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-records.json.gz"
 CORPUS_TRIAGE = REPO / "docs/corpus-mismatch-triage.md"
+# Declared scope: PSpice digital primitives are out of scope (2026-11-04).
+CORPUS_SCOPE_DIR = REPO / "docs/evidence/corpus/2026-11-04-digital-scope"
+CORPUS_SCOPE = CORPUS_SCOPE_DIR / "scope-digital-v1.json"
+CORPUS_SCOPED_SUMMARY = CORPUS_SCOPE_DIR / "data/scoped-summary.json"
 RELEASE2_SAMPLES = DATA / "release2-timings.jsonl.gz"
 
 # Okabe-Ito palette.

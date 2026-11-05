@@ -151,16 +151,17 @@ time grids, and AC comparisons use the full complex error. Project policy
 forbids loosening a tolerance to hide a discrepancy.
 
 A corpus experiment covers 34,908 model declarations from the KiCad Spice
-Library [@kicad_spice_library] at a pinned commit. Fixtures are frozen with
-content hashes before either simulator runs. Every case has a primary fixture,
+Library [@kicad_spice_library] at a pinned commit. Fixtures are hash-frozen
+before either simulator runs. Every case has a primary fixture,
 and 32,451 subcircuits also have an isolated, driven variant: 67,359
-operating-point runs, each retaining its outcome, including failures. In the
+operating-point runs, each retaining its outcome. 2,231 cases using PSpice
+digital primitives are out of scope and excluded by a static criterion. In the
 latest full run recorded in the repository (September 2026, before the current
-revision), 20,027 of the 21,300 primary fixtures solved by both engines matched
-within 1e-3 relative error plus 1 µV or 1 nA. The run's summary classifies
-10,121 of those matches as trivial in both engines. Of the 23,719 driven
-variants solved by both, 22,447 matched. Of 194 primary mismatches inside the triage's declared
-scope, 181 match when driven. The corpus covers operating points only.
+revision), 19,923 of the 20,789 in-scope primary fixtures solved by both engines
+matched within 1e-3 relative error plus 1 µV or 1 nA, 10,018 trivially in both
+engines. Of 23,121 driven variants solved by both, 22,340 matched. Of 194
+primary mismatches inside the claimed device scope, 181 match when driven.
+The corpus covers operating points only.
 
 Two libFuzzer targets with address and undefined-behavior sanitizers exercise
 the netlist front end. Their crash and memory-exhaustion inputs reduced to eight

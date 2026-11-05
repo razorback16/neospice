@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """figures/fig_corpus.pdf: KiCad corpus outcomes against ngspice 47.
 
-(a) Outcome shares for the 34,908 primary fixtures and the 32,451
-    isolated-driven fixtures (67,359 fixture runs in total). The two
+(a) Outcome shares for the in-scope fixtures: 32,677 primary and 30,220
+    isolated-driven fixtures (62,897 fixture runs). The 2,231 cases that use
+    PSpice digital primitives are out of scope and excluded (2,231 fixtures in
+    each variant); the title states the count. The two
     populations are drawn separately and never pooled, as
     docs/kicad-experiment.md requires. Matches where both engines return a
     trivial (near-zero) solution are shown separately, using the run's own
     `both_trivial_matches` metric.
-(b) The 1,273 primary mismatches split by the triage classes of
+(b) The 866 in-scope primary mismatches split by the triage classes of
     docs/corpus-mismatch-triage.md.
 
 Inputs and checks are described in corpus_data.py.
@@ -82,7 +84,8 @@ def main():
     ax.set_ylim(-0.45, 1.45)
     ax.set_xlim(0, 100)
     ax.set_xlabel("Share of fixture runs (%)", labelpad=1)
-    ax.set_title(f"(a) Outcomes: {d['n_cases']:,} cases, {d['n_fixtures']:,} fixture runs",
+    ax.set_title(f"(a) Outcomes: {d['n_cases']:,} in-scope cases, {d['n_fixtures']:,} fixture runs\n"
+                 f"({d['excluded_cases']:,} cases with PSpice digital primitives out of scope)",
                  loc="left", fontsize=7.5, x=-0.30)
     handles = [Patch(facecolor=STYLE[s]["color"], hatch=STYLE[s]["hatch"], edgecolor="black",
                      linewidth=0.4, label=cd.STATUS_LABEL[s]) for s in cd.DISPLAY]
@@ -98,14 +101,14 @@ def main():
     bx.set_yticks([0])
     bx.set_yticklabels([f"Primary\nmismatches"], fontsize=6.8)
     bx.set_xticks([])
-    bx.set_title(f"(b) Primary mismatches by triage class ($n$ = {tot:,})", loc="left",
+    bx.set_title(f"(b) In-scope primary mismatches by triage class ($n$ = {tot:,})", loc="left",
                  fontsize=7.5, x=-0.30)
     # Class names under the bar, centred on each segment; a segment too narrow
     # for its name gets the name on a second line, right-aligned.
     left = 0.0
     for c in classes:
         w = 100.0 * c["count"] / tot
-        name = {"Digital (PSpice U devices)": "Digital (PSpice U devices)"}.get(c["cls"], c["cls"])
+        name = c["cls"]
         if w >= 12:
             bx.text(left + w / 2, -0.42, name, ha="center", va="top", fontsize=5.8)
         else:
@@ -133,7 +136,8 @@ def draw_alt(d):
     ax.set_ylim(-0.45, 1.45)
     ax.set_xlim(0, 100)
     ax.set_xlabel("Share of fixture runs (%)", labelpad=1)
-    ax.set_title(f"Outcomes: {d['n_cases']:,} cases, {d['n_fixtures']:,} fixture runs",
+    ax.set_title(f"Outcomes: {d['n_cases']:,} in-scope cases, {d['n_fixtures']:,} fixture runs\n"
+                 f"({d['excluded_cases']:,} cases with PSpice digital primitives out of scope)",
                  loc="left", fontsize=7.5, x=-0.30)
     handles = [Patch(facecolor=STYLE[s]["color"], hatch=STYLE[s]["hatch"], edgecolor="black",
                      linewidth=0.4, label=cd.STATUS_LABEL[s]) for s in order]
