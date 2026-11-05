@@ -197,6 +197,13 @@ void DIOtempUpdate(DIOModel *inModel, DIOInstance *here, double Temp, Shim::Ckt 
     here->DIOtF1=here->DIOtJctPot*
             (1-exp((1-here->DIOtGradingCoeff)*xfc))/
             (1-here->DIOtGradingCoeff);
+    /* neospice: sidewall f1 from VJSW/MJSW/FCS. ngspice 47 dioload.c:559
+     * uses the bottom DIOtF1 for the sidewall charge above FCS*VJSW, which
+     * makes the sidewall charge discontinuous at DIOtDepSWCap unless
+     * VJ=VJSW, M=MJSW and FC=FCS (docs/diode-coolmos-investigation.md). */
+    here->DIOtF1SW=here->DIOtJctSWPot*
+            (1-exp((1-model->DIOgradingSWCoeff)*xfcs))/
+            (1-model->DIOgradingSWCoeff);
     /* same for Depletion Capacitance */
     here->DIOtDepCap=model->DIOdepletionCapCoeff*
             here->DIOtJctPot;

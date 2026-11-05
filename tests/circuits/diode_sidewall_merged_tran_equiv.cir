@@ -1,0 +1,20 @@
+Bug-free ngspice 47 equivalent of diode_sidewall_merged_tran.cir
+* ngspice 47 uses the bottom F1 in the sidewall forward charge
+* (dioload.c:559), so the merged sidewall charge jumps at FCS*VJSW unless
+* VJ=VJSW, M=MJSW and FC=FCS. Here the bottom and sidewall junctions are two
+* diodes behind one explicit series resistor RS/(AREA*M) = 2.5 ohm: DB is DSM
+* without the sidewall; DS is the sidewall (IS=JSW*PJ, N=NS, CJO=CJSW*PJ,
+* VJ=VJSW, M=MJSW, FC=FCS). Without RSW the TT diffusion charge also covers
+* the sidewall current (dioload.c:512 and 584), so DS keeps TT. The merged
+* junction adds GMIN once (dioload.c:512) but two diodes add it twice; RG
+* (-1/GMIN) cancels the second one.
+.model DB D IS=1e-15 CJO=2p TT=5n
+.model DS D IS=5e-13 N=1.3 CJO=20p VJ=1 M=0.33 FC=0.5 TT=5n
+V1 in 0 PULSE(-3 3 10n 1n 1n 50n 100n)
+R1 in a 200
+RS a k 2.5
+D1 k 0 DB M=2
+D1S k 0 DS M=2
+RG k 0 -1e12
+.tran 0.25n 200n
+.end

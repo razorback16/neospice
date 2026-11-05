@@ -166,6 +166,7 @@ struct DIOInstance {
     double DIOtVcrit;   /* temperature adjusted V crit */
     double DIOtVcritSW; /* temperature adjusted V crit sidewall*/
     double DIOtF1;      /* temperature adjusted f1 */
+    double DIOtF1SW;    /* neospice: temperature adjusted sidewall f1 (ngspice 47 reuses DIOtF1, see dio_load.cpp) */
     double DIOtBrkdwnV; /* temperature adjusted breakdown voltage */
 
     double DIOtF2;     /* coeff. for capacitance equation precomputation */

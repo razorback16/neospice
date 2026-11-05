@@ -527,7 +527,9 @@ DIOload(DIOModel *inModel, Shim::Ckt *ckt)
                     deplcapSW = czeroSW*sargSW;
                 } else {
                     czof2SW=czeroSW/here->DIOtF2SW;
-                    deplchargeSW = czeroSW*here->DIOtF1+czof2SW*(here->DIOtF3SW*(vdx-here->DIOtDepSWCap)+
+                    /* neospice: ngspice 47 dioload.c:559 uses the bottom DIOtF1 here (bug);
+                     * the sidewall f1 keeps the charge continuous at DIOtDepSWCap. */
+                    deplchargeSW = czeroSW*here->DIOtF1SW+czof2SW*(here->DIOtF3SW*(vdx-here->DIOtDepSWCap)+
                                    (model->DIOgradingSWCoeff/(here->DIOtJctSWPot+here->DIOtJctSWPot))*(vdx*vdx-here->DIOtDepSWCap*here->DIOtDepSWCap));
                     deplcapSW = czof2SW*(here->DIOtF3SW+model->DIOgradingSWCoeff*vdx/here->DIOtJctSWPot);
                 }
@@ -564,8 +566,12 @@ DIOload(DIOModel *inModel, Shim::Ckt *ckt)
                                 diffcharge + deplcharge + (here->DIOcmetal + here->DIOcpoly)*vd;
                         capd = diffcap + deplcap + here->DIOcmetal + here->DIOcpoly;
                         here->DIOcap = capd;
+                        /* neospice: ngspice 47 dioload.c:596 stores deplcapSW
+                         * (a capacitance) as the sidewall charge, so the RSW
+                         * sidewall branch current is dC/dt instead of dQ/dt.
+                         * Store the charge (docs/diode-coolmos-investigation.md). */
                         *(ckt->CKTstate0 + here->DIOcapChargeSW) =
-                                deplcapSW;
+                                deplchargeSW;
                         capdsw = deplcapSW;
                         here->DIOcapSW = capdsw;
                     }

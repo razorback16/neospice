@@ -338,8 +338,12 @@ DIOsetup(Shim::Matrix *matrix, DIOModel *inModel, Shim::Ckt *ckt, int *states)
             if (model->DIOlevel == 3) {
                 double wm, lm, wp, lp;
                 if((here->DIOwGiven) && (here->DIOlGiven))  {
-                    here->DIOarea = (here->DIOw+model->DIOmaskOffset) * (here->DIOl+model->DIOmaskOffset) * here->DIOm * scale * scale;
-                    here->DIOpj = (2 * (here->DIOw+model->DIOmaskOffset) + 2 * (here->DIOl+model->DIOmaskOffset)) * here->DIOm * scale;
+                    /* neospice: ngspice 47 diosetup.c:336-337 multiplies this area and
+                     * perimeter by DIOm and diotemp.c / the setup scaling below
+                     * multiply by DIOm again, so currents and capacitances
+                     * scale as M^2. Apply M once, like every other path. */
+                    here->DIOarea = (here->DIOw+model->DIOmaskOffset) * (here->DIOl+model->DIOmaskOffset) * scale * scale;
+                    here->DIOpj = (2 * (here->DIOw+model->DIOmaskOffset) + 2 * (here->DIOl+model->DIOmaskOffset)) * scale;
                 }
                 if (here->DIOwidthMetalGiven)
                     wm = here->DIOwidthMetal;

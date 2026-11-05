@@ -1,0 +1,14 @@
+Bug-free ngspice 47 equivalent of diode_sidewall_tran.cir
+* ngspice 47 stores the RSW sidewall capacitance as the sidewall charge
+* (dioload.c:596) and uses the bottom F1 in the sidewall forward charge
+* (dioload.c:559). Here the bottom and sidewall junctions are two diodes,
+* which avoids both: DB is DSW without the sidewall; DS is the sidewall
+* (IS=JSW*PJ, N=NS, CJO=CJSW*PJ, VJ=VJSW, M=MJSW, FC=FCS, RS=RSW/PJ, no TT).
+.model DB D IS=1e-15 RS=5 CJO=2p TT=5n
+.model DS D IS=5e-13 N=1.3 RS=4 CJO=20p VJ=1 M=0.33 FC=0.5
+V1 in 0 PULSE(-3 3 10n 1n 1n 50n 100n)
+R1 in a 200
+D1 a 0 DB M=2
+D1S a 0 DS M=2
+.tran 0.25n 200n
+.end
