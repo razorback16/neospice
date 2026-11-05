@@ -72,7 +72,7 @@ std::string NgspiceRunner::normalize_name(const std::string& name) {
     }
     // Scale/sweep vectors and special names — keep bare
     else if (n == "time" || n == "frequency" || n == "v-sweep" || n == "i-sweep" ||
-             n == "onoise_spectrum" || n == "inoise_spectrum") {
+             n == "temp-sweep" || n == "res-sweep" || n == "onoise_spectrum" || n == "inoise_spectrum") {
         // no wrapping
     }
     // Bare node name — wrap as voltage: "mid" -> "v(mid)"
@@ -144,7 +144,9 @@ DCSweepResult NgspiceRunner::read_dc_sweep() {
                 throw std::runtime_error("Nonfinite DC sweep vector: " + qname);
         }
 
-        if (name == "v-sweep" || name == "i-sweep") {
+        // dctrcurv.c names the coordinate after the swept quantity.
+        if (name == "v-sweep" || name == "i-sweep" || name == "temp-sweep" ||
+            name == "res-sweep") {
             result.sweep_var = name;
             result.sweep_values = std::move(data);
         } else if (name.find("v(") == 0) {

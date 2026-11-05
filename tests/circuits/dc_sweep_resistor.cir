@@ -1,0 +1,10 @@
+DC sweep of a resistance (dctrcurv.c resistor sweep)
+* RL carries TC1 and M, so the swept nominal value is scaled as RESupdate_conduct does.
+.temp 60
+Vcc vcc 0 3
+Rb vcc b 47k
+Q1 c b 0 QMOD
+RL vcc c 100 TC1=2m M=2
+.model QMOD NPN(IS=1e-15 BF=120 VAF=60 RB=30 RC=4 CJE=1p CJC=0.4p)
+.dc RL 100 3k 100
+.end

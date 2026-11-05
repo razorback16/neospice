@@ -1,0 +1,14 @@
+DC sweep: sources without a DC value see CKTtime
+* dctrcurv.c sets CKTtime to the inner sweep value after each point. A source
+* with no DC value is evaluated at CKTtime (vsrcload.c), and B-source TIME is
+* CKTtime (ifeval.c), so each point sees the previous point's sweep value.
+V1 in 0 0
+R1 in 0 1k
+V2 x 0 PULSE(0 1 0.2 0.1 0.1 1 10)
+R2 x 0 1k
+I3 0 z PWL(0 0 1 1m 2 0)
+R3 z 0 1k
+B1 y 0 V=2*time+v(in)
+R4 y 0 1k
+.dc V1 0 1.5 0.1
+.end

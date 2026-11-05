@@ -1,0 +1,14 @@
+DC sweep of the circuit temperature (dctrcurv.c TEMP)
+* Diode, BJT and resistor tempcos; D2 has its own TEMP and stays fixed.
+Vcc vcc 0 5
+R1 vcc a 2k TC1=3m TC2=1e-5
+D1 a 0 DMOD
+R2 vcc b 4.7k
+D2 b 0 DMOD TEMP=50
+Rb vcc bq 220k
+Rc vcc cq 1k
+Q1 cq bq 0 QMOD
+.model DMOD D(IS=1e-14 N=1.05 RS=5 CJO=2p XTI=3 EG=1.11)
+.model QMOD NPN(IS=1e-15 BF=150 VAF=80 XTB=1.5 XTI=3 RB=20 RC=5 RE=1 CJE=1p CJC=0.5p)
+.dc temp -40 125 5
+.end

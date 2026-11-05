@@ -256,17 +256,17 @@ void strip_internal_nodes(Map& m) {
 
 } // namespace
 
-// Disabled: blocked by the DC-sweep driver, not by the MES port.
 // ngspice 47 mesload.c enters the charge block in a DC sweep (MODEDCTRANCURVE)
-// but skips NIintegrate; neospice now does the same. The MES charges are
-// accumulated from CKTstate1 (qgs = qgs1 + 0.5*(...)), and ngspice 47
-// dctrcurv.c rotates the state vectors before every sweep point and starts
-// each later point from MODEINITPRED. src/core/dc.cpp does neither: it keeps
-// one state vector and uses MODEINITFIX. The post-sweep charges therefore
-// differ (qgs 3.04e-12 vs 3.96e-12) and the curves differ by up to 1e-4 at
-// gate forward bias. Enable this test when the sweep driver follows
-// dctrcurv.c (see docs/device-migration-status.md).
-TEST_F(MesValidation, DISABLED_DcSweepEvaluatesChargesWithoutIntegration) {
+// but skips NIintegrate. The MES charges are accumulated from CKTstate1
+// (qgs = qgs1 + 0.5*(...)), so they depend on dctrcurv.c rotating the state
+// vectors before every point and starting each later point from
+// MODEINITPRED. Before the sweep driver followed dctrcurv.c the post-sweep
+// charges differed (qgs 3.04e-12 vs 3.96e-12) and the curves by up to 1e-4.
+// The 1e-6 floor is the one DcOpNmfCommonSource uses: below pinch-off the
+// operating point itself (not the sweep) differs from ngspice 47 by a
+// constant 5e-17 A on i(vdd) = -9.24e-12 A, the roundoff of the 15 mA
+// cancelling Rd terms.
+TEST_F(MesValidation, DcSweepEvaluatesChargesWithoutIntegration) {
     const std::string path = std::string(TEST_CIRCUITS_DIR) + "/mes_dc_sweep_caps.cir";
     auto reference = ngspice_->run_dc_sweep(path);
     const auto charges = mes_reference_values(
@@ -280,7 +280,7 @@ TEST_F(MesValidation, DISABLED_DcSweepEvaluatesChargesWithoutIntegration) {
     const auto run = sim_.run(ckt);
     ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
     const auto cmp = compare_dc_sweep(reference, std::get<DCSweepResult>(run.analysis),
-                                      {1e-9, 1e-15});
+                                      {1e-9, 1e-6});
     EXPECT_TRUE(cmp.passed) << describe_worst(cmp);
 
     const Device* z1 = find_mes(ckt, "z1");

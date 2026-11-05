@@ -1,0 +1,12 @@
+Nested DC sweep: base voltage inside a temperature sweep
+* Each outer temperature step restarts the inner sweep from MODEINITJCT.
+Vcc vcc 0 3
+Vb b 0 0.6
+Rc vcc c 500
+Q1 c b 0 QMOD
+D1 vcc d DMOD
+Rd d 0 1k
+.model QMOD NPN(IS=1e-15 BF=150 VAF=50 IKF=20m RB=40 RE=1 RC=6 XTB=1.5 CJE=1p CJC=0.5p)
+.model DMOD D(IS=1e-14 N=1.1 RS=2)
+.dc Vb 0.6 0.85 0.01 temp -20 100 40
+.end

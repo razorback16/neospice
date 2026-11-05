@@ -139,8 +139,8 @@ TEST_F(JFETValidation, DcSweepEvaluatesChargesWithoutIntegration) {
     auto reference = ngspice_.run_dc_sweep(path);
     const auto charges = ngspice_device_values(
         {{"j1", "qgs"}, {"j1", "qgd"}, {"j1", "cqgs"}, {"j1", "cqgd"}});
-    // The last point leaves depletion charge on both junctions. Before the
-    // ngspice 47 port the charges were never evaluated during a sweep (zero).
+    // The last point leaves charge on both junctions. Before the ngspice 47
+    // port the charges were never evaluated during a sweep (zero).
     ASSERT_GT(std::fabs(charges.at("j1.qgs")), 1e-13);
     ASSERT_GT(std::fabs(charges.at("j1.qgd")), 1e-13);
     strip_internal(reference.voltages);
@@ -151,12 +151,11 @@ TEST_F(JFETValidation, DcSweepEvaluatesChargesWithoutIntegration) {
     ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
     const auto& actual = std::get<DCSweepResult>(run.analysis);
 
-    // neospice starts each sweep point from the previous solution with
-    // MODEINITFIX; ngspice 47 dctrcurv.c rotates the states and starts from
-    // the MODEINITPRED extrapolation. Both stop inside the Newton tolerance,
-    // so the final iterates differ by a few parts in 1e9 (see
-    // docs/device-migration-status.md). The bound covers that divergence only.
-    const auto cmp = compare_dc_sweep(reference, actual, {1e-7, 1e-15});
+    // The sweep runs into gate forward bias. Each point starts from the
+    // dctrcurv.c MODEINITPRED extrapolation of the rotated states; when
+    // neospice started from MODEINITFIX instead, i(vg) was 2.75e-5 off at
+    // 0.7 V and the sweep had to stop at -0.3 V.
+    const auto cmp = compare_dc_sweep(reference, actual, {1e-9, 1e-15});
     EXPECT_TRUE(cmp.passed) << describe(cmp);
 
     const Device* j1 = find_device(ckt, "j1");
@@ -165,7 +164,7 @@ TEST_F(JFETValidation, DcSweepEvaluatesChargesWithoutIntegration) {
         const auto key = id.substr(id.find('.') + 1);
         const auto value = j1->query_param(key);
         ASSERT_TRUE(value.has_value()) << key;
-        expect_close(*value, expected, 1e-7, 1e-24, "@j1[" + key + "]");
+        expect_close(*value, expected, 1e-9, 1e-24, "@j1[" + key + "]");
     }
 }
 

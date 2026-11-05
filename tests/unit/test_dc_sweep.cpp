@@ -78,6 +78,81 @@ TEST(DCSweep, DescendingCurrentSourceMatchesNgspice) {
     }
 }
 
+namespace {
+
+// Runs a .dc fixture through ngspice 47 and neospice and compares every
+// point. The sweep driver follows dctrcurv.c, so the tolerances are tight.
+DCSweepResult expect_sweep_matches_ngspice47(const std::string& file, Tolerance tol,
+                                             const std::string& sweep_var) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + file;
+    NgspiceRunner ngspice;
+    auto reference = ngspice.run_dc_sweep(path);
+    EXPECT_EQ(reference.sweep_var, sweep_var);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    auto run = sim.run(ckt);
+    EXPECT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    if (!std::holds_alternative<DCSweepResult>(run.analysis)) return {};
+    auto actual = std::get<DCSweepResult>(run.analysis);
+    const auto cmp = compare_dc_sweep(reference, actual, tol);
+    EXPECT_TRUE(cmp.passed) << file << ": " << cmp.worst_signal << " error "
+                            << cmp.worst_error;
+    EXPECT_EQ(cmp.signals.size(), reference.voltages.size() + reference.currents.size());
+    return actual;
+}
+
+} // namespace
+
+// .dc TEMP: CKTtemp steps in kelvin, and the coordinate is CKTtemp - 273.15.
+TEST(DCSweep, TemperatureSweepMatchesNgspice47) {
+    auto actual = expect_sweep_matches_ngspice47("dc_sweep_temperature.cir",
+                                                 {1e-12, 1e-15}, "temp-sweep");
+    ASSERT_EQ(actual.sweep_values.size(), 34u);
+    EXPECT_NEAR(actual.sweep_values.front(), -40.0, 1e-12);
+    EXPECT_NEAR(actual.sweep_values.back(), 125.0, 1e-12);
+}
+
+// A resistor sweep sets the nominal resistance; TC1 and M still apply.
+TEST(DCSweep, ResistorSweepMatchesNgspice47) {
+    auto actual = expect_sweep_matches_ngspice47("dc_sweep_resistor.cir",
+                                                 {1e-12, 1e-15}, "res-sweep");
+    ASSERT_EQ(actual.sweep_values.size(), 30u);
+    EXPECT_DOUBLE_EQ(actual.sweep_values.front(), 100.0);
+}
+
+// Each outer temperature step restarts the inner sweep from MODEINITJCT and
+// copies state 0 to state 1 again after its first point.
+TEST(DCSweep, NestedTemperatureSweepMatchesNgspice47) {
+    auto actual = expect_sweep_matches_ngspice47("dc_sweep_nested_temperature.cir",
+                                                 {1e-12, 1e-15}, "v-sweep");
+    EXPECT_EQ(actual.sweep_values.size(), 26u * 4u);
+}
+
+// B-source TIME is CKTtime, which dctrcurv.c sets to the previous point's
+// sweep value; PULSE and PWL sources without a DC value stay at time 0.
+TEST(DCSweep, CktTimeFollowsTheSweepAsInNgspice47) {
+    auto actual = expect_sweep_matches_ngspice47("dc_sweep_ckttime.cir",
+                                                 {1e-12, 1e-15}, "v-sweep");
+    ASSERT_EQ(actual.sweep_values.size(), 16u);
+    const auto& y = actual.voltage("y");
+    EXPECT_NEAR(y[0], 0.0, 1e-15);
+    // Point k sees TIME = 0.1*(k-1), so v(y) = 2*0.1*(k-1) + 0.1*k.
+    EXPECT_NEAR(y[5], 2 * 0.4 + 0.5, 1e-12);
+}
+
+// The swept resistor and the circuit temperature are put back afterwards.
+TEST(DCSweep, ResistorAndTemperatureRestored) {
+    Simulator sim;
+    auto ckt = sim.load(std::string(TEST_CIRCUITS_DIR) + "/dc_sweep_resistor.cir");
+    const double temp = ckt.options.temp;
+    const auto before = sim.run_dc(ckt);
+    sim.run_dc_sweep(ckt, {{"RL", 100, 3000, 100}, {"temp", 0, 100, 50}});
+    EXPECT_DOUBLE_EQ(ckt.options.temp, temp);
+    const auto after = sim.run_dc(ckt);
+    for (const auto& [name, value] : before.node_voltages)
+        EXPECT_DOUBLE_EQ(after.node_voltages.at(name), value) << name;
+}
+
 TEST(DCSweep, FailureStatusAndSourceRestoreInBothErrorModes) {
     for (bool no_throw : {false, true}) {
         Simulator sim;

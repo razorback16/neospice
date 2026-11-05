@@ -18,7 +18,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | Device                | dc_op | dc_sweep | transient | ac  | noise | tf  | sens | pz  | four |
 | --------------------- | ----- | -------- | --------- | --- | ----- | --- | ---- | --- | ---- |
 | B (ASRC)              | V     | -        | -         | V   | -     | -   | -    | -   | -    |
-| BJT (Gummel-Poon)     | V     | ~        | V         | V   | V     | -   | -    | -   | -    |
+| BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
 | BSIM3v32              | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | BSIM4v7               | V*    | -        | V         | V   | -     | -   | -    | -   | -    |
@@ -31,7 +31,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | JFET                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | JFET2                 | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
-| MES                   | V     | -        | V         | V   | V     | -   | -    | -   | -    |
+| MES                   | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS1                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
 | MOS2                  | V*    | V        | -         | V*  | V     | -   | -    | -   | -    |
 | MOS3                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
@@ -92,7 +92,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **75 reference-verified**, 1 exercised only, 2 explicitly rejected, **120 with no coverage**.
+Of 198 cells: **77 reference-verified**, 0 exercised only, 2 explicitly rejected, **119 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -155,6 +155,8 @@ device does not appear as one. Known restrictions:
 | dc_op | `~` | `BJTValidation.PnpCommonEmitter` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_op | `~` | `BJTValidation.TwoBjtsDifferentModels` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_op | `~` | `KiCad_BC547A_Test.DCOperatingPoint` | `tests/unit/test_kicad_bc547a.cpp` |
+| dc_sweep | `V` | `BJTValidation.AreaMultiplierTemperatureSweepMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
+| dc_sweep | `V` | `BJTValidation.TemperatureModelsNestedSweepMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_sweep | `~` | `BJTValidation.NpnIcVceFamily` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | transient | `V` | `BJTValidation.QuasiSaturationTransientMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | transient | `~` | `BJTValidation.CeAmplifierTransient` | `tests/devices/bjt/test_bjt_compare.cpp` |
@@ -314,6 +316,7 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `MesValidation.UnlabeledLeadingValueIsNotArea` | `tests/devices/mes/test_mes_compare.cpp` |
 | dc_op | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | dc_op | `~` | `MesMultiplicity.NoiseSourcesAddForParallelDevices` | `tests/devices/mes/test_mes_compare.cpp` |
+| dc_sweep | `V` | `MesValidation.DcSweepEvaluatesChargesWithoutIntegration` | `tests/devices/mes/test_mes_compare.cpp` |
 | transient | `V` | `MesValidation.SwitchingTransient` | `tests/devices/mes/test_mes_compare.cpp` |
 | transient | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | ac | `V` | `MesValidation.AcNmfCommonSource` | `tests/devices/mes/test_mes_compare.cpp` |

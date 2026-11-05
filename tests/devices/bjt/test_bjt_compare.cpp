@@ -539,6 +539,39 @@ TEST(BJTValidation, TemperatureModelsMatchNgspice47) {
               cmp.signals.size());
 }
 
+// .dc forms of the two fixtures above. The sweep driver follows dctrcurv.c
+// (state rotation, MODEINITPRED, the MODEINITJCT restart when the outer
+// source steps), so the curves agree to the last digit; the BJT charges are
+// evaluated, not integrated, at every point (MODEDCTRANCURVE).
+TEST(BJTValidation, AreaMultiplierTemperatureSweepMatchesNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_area_m_temperature_sweep.cir");
+    const auto expected = ngspice.run_dc_sweep(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis),
+                                      {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+}
+
+TEST(BJTValidation, TemperatureModelsNestedSweepMatchesNgspice47) {
+    NgspiceRunner ngspice;
+    const auto path = bjt_circuit("bjt_temperature_models_sweep.cir");
+    const auto expected = ngspice.run_dc_sweep(path);
+    ASSERT_EQ(expected.sweep_values.size(), 61u * 3u);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis),
+                                      {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+}
+
 // Instance parameters on the .model line become instance defaults
 // (inpgmod.c); the element line overrides them and a leading unlabeled
 // number sets AREA (inp2q.c). M on the .model line is discarded.

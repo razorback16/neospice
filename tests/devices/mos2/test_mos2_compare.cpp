@@ -152,13 +152,12 @@ TEST_F(Mos2Validation, WeakInversionMultiplierMatchesNgspice47) {
     const auto& actual = std::get<DCSweepResult>(run.analysis);
     const auto data_error = validate_dc_sweep_data(expected, actual);
     ASSERT_TRUE(data_error.empty()) << data_error;
-    // Drain currents span 2 pA (subthreshold) to 23 uA. Every point but the
-    // second agrees to <1e-9; the second differs by 3e-14 A (far inside
-    // ngspice's ABSTOL=1e-12) because the DC-sweep predictor step of the
-    // shared engine differs from dctrcurv.c (also seen with LEVEL=3). The
-    // 1e-10 floor (1e-13 A absolute) admits that and nothing near the pre-47
-    // error (35%).
-    const auto cmp = compare_dc_sweep(expected, actual, {1e-3, 1e-10});
+    // Drain currents span 2 pA (subthreshold) to 23 uA. The pre-47 error
+    // was 35%. While the sweep started each point from MODEINITFIX instead
+    // of the dctrcurv.c MODEINITPRED extrapolation, the second point
+    // differed by 3e-14 A (3.2e-4 of the old 1e-10 floor); the sweep now
+    // follows dctrcurv.c and the currents agree to the last digit.
+    const auto cmp = compare_dc_sweep(expected, actual, {1e-9, 1e-15});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
 }
 

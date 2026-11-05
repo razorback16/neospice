@@ -1,0 +1,15 @@
+BJT area/areab/areac/m scaling with instance temperature (DC sweep of the base voltage)
+.temp 40
+.model QN NPN(IS=2e-15 BF=120 NF=1.01 VAF=60 IKF=20m ISE=5e-14 NE=1.6 BR=4 NR=1.02 VAR=20 IKR=5m
++ ISC=1e-13 NC=1.8 RB=80 IRB=200u RBM=8 RE=1.5 RC=12 XTB=1.6 XTI=3.2 EG=1.12 TRE1=2m TRB1=3m TRC1=4m
++ CJE=1p CJC=0.6p CJS=0.4p TNOM=30)
+Vcc vcc 0 3
+Vb b 0 0.78
+Rc1 vcc c1 200
+Rc2 vcc c2 200
+Rc3 vcc c3 200
+Q1 c1 b 0 0 QN AREA=2 AREAB=1.5 AREAC=3 M=2 TEMP=85
+Q2 c2 b 0 0 QN 1.7 DTEMP=-25
+Q3 c3 b 0 0 QN AREAC=0.5 M=3
+.dc Vb 0.5 0.9 0.01
+.end
