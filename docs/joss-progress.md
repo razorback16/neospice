@@ -79,11 +79,13 @@ transient port currents (now at the standard 1e-3/1e-9 tolerance), MOSFET
 instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
 `M=1` and instance geometry.
 
-- **Pre-47 device translations:** the diode, VDMOS (load/setup), JFET, MES,
-  MOS2 and parts of BJT adapters were translated from pre-47 ngspice sources.
-  Known effects: diode `M≠1` and sidewall junctions (0.7–2%), VDMOS body diode
-  (~4e-5), JFET `N` unsupported. Re-migrate them from the pinned 47 source.
-  See [diode](diode-coolmos-investigation.md) and [VDMOS](vdmos-compatibility.md).
+- **Pre-47 device translations:** the diode and VDMOS (load/setup) are
+  re-migrated from the pinned 47 source (2026-11-04). Diode `M≠1`, sidewall
+  junctions and the VDMOS body diode now match ngspice 47. Three proven
+  ngspice 47 diode defects are not copied. See [diode](diode-coolmos-investigation.md)
+  and [VDMOS](vdmos-compatibility.md). The JFET, MES, MOS2 and parts of BJT
+  adapters were translated from pre-47 ngspice sources (JFET `N` unsupported).
+  Re-migrate them from the pinned 47 source.
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
   recorded failures by cause. Re-evaluate them against the final candidate.
 - **RFF70N06:** both engines fail the fixture. The [regression contract](rff70n06-investigation.md)

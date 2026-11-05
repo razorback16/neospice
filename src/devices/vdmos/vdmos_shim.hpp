@@ -21,13 +21,13 @@ namespace neospice::vdmos {
 
 // UCB physical constants (used in temp and load functions).
 #ifndef CONSTKoverQ
-#define CONSTKoverQ 8.6171e-05       // Boltzmann/charge  (eV/K)
+#define CONSTKoverQ (1.38064852e-23/1.6021766208e-19)  // ngspice 47 const.h: CONSTboltz/CHARGE
 #endif
 #ifndef CONSTe
 #define CONSTe 2.7182818284590452354 // Euler's number
 #endif
 #ifndef CONSTboltz
-#define CONSTboltz 1.3806226e-23
+#define CONSTboltz 1.38064852e-23     // ngspice 47 const.h
 #endif
 #ifndef REFTEMP
 #define REFTEMP 300.15

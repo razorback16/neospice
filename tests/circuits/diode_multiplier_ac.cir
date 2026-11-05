@@ -1,0 +1,10 @@
+Diode instance multiplier M in AC (depletion, sidewall and diffusion capacitance)
+.model DC D IS=1e-14 ISR=1e-11 NR=2 RS=3 CJO=5p VJ=0.75 M=0.4 FC=0.5 CJSW=2p PJ=2 MJSW=0.3 TT=5n
+VF inf 0 DC 0.7 AC 1
+RF inf af 200
+DF af 0 DC M=3
+VR inr 0 DC -2 AC 1
+RR inr ar 1k
+DR ar 0 DC M=2.5 AREA=2
+.ac dec 4 1k 1g
+.end

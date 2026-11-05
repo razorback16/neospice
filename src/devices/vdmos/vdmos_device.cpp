@@ -8,6 +8,7 @@
 #include "devices/ucb_device_init.hpp"
 #include "devices/ucb_utils.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
@@ -72,8 +73,10 @@ VDMOSDevice::make(std::string name,
 void VDMOSDevice::declare_internal_nodes(Circuit& ckt) {
     ucb_declare_internal_nodes<Shim::Matrix, Shim::Ckt>(
         ckt, name_,
-        [this](Shim::Matrix& m, Shim::Ckt& c) {
+        [this, &ckt](Shim::Matrix& m, Shim::Ckt& c) {
             UCB_SPLICE_INSTANCE(VDMOS);
+            // vdmosset.c defaults TNOM from CKTnomTemp at setup time.
+            c.CKTnomTemp = ckt.options.tnom;
             int states = 0;
             int rc = VDMOSsetup(&m, model_, &c, &states);
             UCB_UNSPLICE_INSTANCE(VDMOS);
@@ -107,8 +110,6 @@ void VDMOSDevice::assign_offsets(const SparsityPattern& pattern) {
     RESOLVE(VDMOSDPdpPtr);
     RESOLVE(VDMOSSPspPtr);
     RESOLVE(VDMOSDdpPtr);
-    RESOLVE(VDMOSGdpPtr);
-    RESOLVE(VDMOSGspPtr);
     RESOLVE(VDMOSSspPtr);
     RESOLVE(VDMOSDPspPtr);
     RESOLVE(VDMOSDPdPtr);
@@ -130,6 +131,11 @@ void VDMOSDevice::assign_offsets(const SparsityPattern& pattern) {
     RESOLVE(VDIORPrpPtr);
     RESOLVE(VDIOSrpPtr);
     RESOLVE(VDIORPsPtr);
+    RESOLVE(VDIOqpQpPtr);
+    RESOLVE(VDIOqpPosPrimePtr);
+    RESOLVE(VDIOqpNegPtr);
+    RESOLVE(VDIOposPrimeQpPtr);
+    RESOLVE(VDIOnegQpPtr);
     RESOLVE(VDMOSTemptempPtr);
     RESOLVE(VDMOSTempdpPtr);
     RESOLVE(VDMOSTempspPtr);
@@ -141,17 +147,17 @@ void VDMOSDevice::assign_offsets(const SparsityPattern& pattern) {
     RESOLVE(VDMOSTempdPtr);
     RESOLVE(VDIOPosPrimetempPtr);
     RESOLVE(VDMOSDtempPtr);
-    RESOLVE(VDMOStempSPtr);
-    RESOLVE(VDMOSSTempPtr);
+    RESOLVE(VDMOSTempsPtr);
+    RESOLVE(VDMOSStempPtr);
     RESOLVE(VDMOSTcasetcasePtr);
     RESOLVE(VDMOSTcasetempPtr);
     RESOLVE(VDMOSTemptcasePtr);
     RESOLVE(VDMOSTptpPtr);
     RESOLVE(VDMOSTptcasePtr);
     RESOLVE(VDMOSTcasetpPtr);
-    RESOLVE(VDMOSCktTcktTPtr);
-    RESOLVE(VDMOSCktTtpPtr);
-    RESOLVE(VDMOSTpcktTPtr);
+    RESOLVE(VDMOSDevTdevTPtr);
+    RESOLVE(VDMOSDevTtpPtr);
+    RESOLVE(VDMOSTpdevTPtr);
 
 #undef RESOLVE
 }
@@ -204,7 +210,7 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
     SimOptions fallback;
     if (!sim_opts) sim_opts = &fallback;
     ckt.CKTtemp    = sim_opts->temp;
-    ckt.CKTnomTemp = sim_opts->temp;
+    ckt.CKTnomTemp = sim_opts->tnom;
     ckt.CKTgmin    = sim_opts->gmin;
     ckt.CKTreltol  = sim_opts->reltol;
     ckt.CKTabstol  = sim_opts->abstol;
@@ -250,6 +256,9 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
     }
 
     last_noncon_ = ckt.CKTnoncon;
+    last_reltol_ = sim_opts->reltol;
+    last_abstol_ = sim_opts->abstol;
+    last_diode_converged_ = diode_conv_test(ckt.CKTrhsOld, n_ghost);
 
     // Fold ghost rhs contributions back into the real rhs.
     for (int32_t k = 1; k <= max_neo_node_ + 1 && k < n_ghost; ++k) {
@@ -269,7 +278,8 @@ void VDMOSDevice::ac_stamp(const std::vector<double>& /*voltages*/,
 }
 
 // ---------------------------------------------------------------------------
-// compute_trunc
+// compute_trunc — ngspice 47 vdmostrun.c: gate charges, body-diode charge and,
+// with soft reverse recovery, the qp-node charge.
 // ---------------------------------------------------------------------------
 double VDMOSDevice::compute_trunc(const IntegratorCtx& ctx,
                                const SimOptions& opts) const {
@@ -278,45 +288,110 @@ double VDMOSDevice::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    ckt_terr(state_base_ + 4, states, ctx, opts, dt_min);
-    ckt_terr(state_base_ + 7, states, ctx, opts, dt_min);
-    ckt_terr(state_base_ + 12, states, ctx, opts, dt_min);
-    ckt_terr(state_base_ + 15, states, ctx, opts, dt_min);
+    ckt_terr(inst_.VDMOSqgs, states, ctx, opts, dt_min);
+    ckt_terr(inst_.VDMOSqgd, states, ctx, opts, dt_min);
+    ckt_terr(inst_.VDIOcapCharge, states, ctx, opts, dt_min);
+    if (model_->VDIOsoftRevRecParam != 0 && inst_.VDIOtTransitTime != 0)
+        ckt_terr(inst_.VDIOsrcapCharge, states, ctx, opts, dt_min);
     return dt_min;
 }
 
 // ---------------------------------------------------------------------------
-// device_converged
+// Convergence — ngspice 47 vdmosconv.c (called by CKTconvTest under NEWCONV
+// once the node voltages have converged). The channel part reads the new
+// solution (CKTrhs); the body-diode part reads the voltages the load used
+// (CKTrhsOld), so it is evaluated right after the load.
 // ---------------------------------------------------------------------------
+namespace {
+
+double vdmos_solution_value(const std::vector<double>& solution, int node) {
+    if (node <= 0) return 0.0;
+    const int idx = node - 1;
+    if (idx >= static_cast<int>(solution.size())) return 0.0;
+    return solution[idx];
+}
+
+double vdmos_rhs_value(const double* rhs, int size, int node) {
+    if (!rhs || node <= 0 || node >= size) return 0.0;
+    return rhs[node];
+}
+
+} // namespace
+
+bool VDMOSDevice::diode_conv_test(const double* rhs_old, int rhs_old_size) const {
+    if (!rhs_old || !state0_ || !model_) return true;
+    // Self-heating is rejected at parse time, so deldelTemp is zero.
+    const double vd = model_->VDMOStype *
+        (vdmos_rhs_value(rhs_old, rhs_old_size, inst_.VDIOposPrimeNode) -
+         vdmos_rhs_value(rhs_old, rhs_old_size, inst_.VDMOSdNode));
+    const double delvd = vd - state0_[inst_.VDIOvoltage];
+    const double cdhat = state0_[inst_.VDIOcurrent] + state0_[inst_.VDIOconduct] * delvd;
+    const double cd = state0_[inst_.VDIOcurrent];
+    const double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(cd)) + last_abstol_;
+    return !(std::abs(cdhat - cd) > tol);
+}
+
 bool VDMOSDevice::device_converged() const {
     return last_noncon_ == 0;
 }
 
+bool VDMOSDevice::device_converged(const std::vector<double>& solution) const {
+    if (last_noncon_ != 0) return false;
+    if (!state0_ || !model_) return true;
+
+    const double type = static_cast<double>(model_->VDMOStype);
+    const double vgs = type * (vdmos_solution_value(solution, inst_.VDMOSgNodePrime) -
+                               vdmos_solution_value(solution, inst_.VDMOSsNodePrime));
+    const double vds = type * (vdmos_solution_value(solution, inst_.VDMOSdNodePrime) -
+                               vdmos_solution_value(solution, inst_.VDMOSsNodePrime));
+    const double vgd = vgs - vds;
+    const double vgdo = state0_[inst_.VDMOSvgs] - state0_[inst_.VDMOSvds];
+    const double delvgs = vgs - state0_[inst_.VDMOSvgs];
+    const double delvds = vds - state0_[inst_.VDMOSvds];
+    const double delvgd = vgd - vgdo;
+
+    const double cdhat = (inst_.VDMOSmode >= 0)
+        ? inst_.VDMOScd - inst_.VDMOSgm * delvgs + inst_.VDMOSgds * delvds
+        : inst_.VDMOScd - inst_.VDMOSgm * delvgd + inst_.VDMOSgds * delvds;
+    const double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(inst_.VDMOScd)) +
+                       last_abstol_;
+    if (std::abs(cdhat - inst_.VDMOScd) >= tol) return false;
+    return last_diode_converged_;
+}
+
 // ---------------------------------------------------------------------------
-// query_param
+// query_param — ngspice 47 vdmosask.c. The instance multiplier is already
+// folded into the device quantities, so nothing is rescaled here.
 // ---------------------------------------------------------------------------
 std::optional<double> VDMOSDevice::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.VDMOSm;
 
-    // Operating-point quantities (need a completed evaluate + state vector).
     if (state0_ && state_base_ >= 0) {
-        auto st = [this](int rel) { return state0_[state_base_ + rel]; };
-        // State offsets relative to VDMOSstates (see vdmos_def.hpp).
-        constexpr int CAPGS = 3, CQGS = 5, CAPGD = 6, CQGD = 8;
-        if (key == "id")   return inst_.VDMOScd * m;
-        if (key == "is")   return -inst_.VDMOScd * m; // VDMOS: is = -id (ignoring gate)
+        const bool revrec = inst_.VDIOqpNode > 0 && inst_.VDIOtTransitTime != 0;
+        if (key == "id" || key == "cd") return inst_.VDMOScd;
+        if (key == "is")   return -inst_.VDMOScd;
         if (key == "ig")   return 0.0;
-        if (key == "vgs")  return st(0); // VDMOSvgs at offset 0
-        if (key == "vds")  return st(1); // VDMOSvds at offset 1
-        if (key == "cgs")  return 2.0 * st(CAPGS) * m;
-        if (key == "cgd")  return 2.0 * st(CAPGD) * m;
-        if (key == "cds")  return inst_.VDIOcap * m;
-        if (key == "idio") return st(10) * m; // VDIOcurrent at offset 10
-        if (key == "cqgs") return st(CQGS) * m;
-        if (key == "cqgd") return st(CQGD) * m;
-        if (key == "gm")   return inst_.VDMOSgm * m;
-        if (key == "gds")  return inst_.VDMOSgds * m;
+        if (key == "vgs")  return state0_[inst_.VDMOSvgs];
+        if (key == "vds")  return state0_[inst_.VDMOSvds];
+        if (key == "cgs")  return 2.0 * state0_[inst_.VDMOScapgs];
+        if (key == "cgd")  return 2.0 * state0_[inst_.VDMOScapgd];
+        if (key == "cds")  return inst_.VDIOcap;
+        if (key == "idio") {
+            double v = state0_[inst_.VDIOcurrent];
+            if (revrec) v += inst_.VDIOqpGain * state0_[inst_.VDIOcqcsr];
+            return v;
+        }
+        if (key == "qdio") {
+            double v = state0_[inst_.VDIOcapCharge];
+            if (revrec) v += inst_.VDIOqpGain * state0_[inst_.VDIOsrcapCharge];
+            return v;
+        }
+        if (key == "qgs")  return state0_[inst_.VDMOSqgs];
+        if (key == "cqgs") return state0_[inst_.VDMOScqgs];
+        if (key == "qgd")  return state0_[inst_.VDMOSqgd];
+        if (key == "cqgd") return state0_[inst_.VDMOScqgd];
+        if (key == "gm")   return inst_.VDMOSgm;
+        if (key == "gds")  return inst_.VDMOSgds;
         if (key == "von")  return inst_.VDMOSvon;
     }
 
@@ -328,13 +403,13 @@ std::optional<double> VDMOSDevice::query_param(const std::string& name) const {
     if (key == "icvgs")    return inst_.VDMOSicVGS;
     if (key == "thermal")  return static_cast<double>(inst_.VDMOSthermal);
 
-    // Resistances are reported when the corresponding internal node exists.
+    // Resistances are reported only when the internal node exists.
     if (key == "rs") {
-        return (inst_.VDMOSsourceConductance > 0.0)
+        return (inst_.VDMOSsNodePrime != inst_.VDMOSsNode)
                    ? 1.0 / inst_.VDMOSsourceConductance : 0.0;
     }
     if (key == "rd") {
-        return (inst_.VDMOSdrainConductance > 0.0)
+        return (inst_.VDMOSdNodePrime != inst_.VDMOSdNode)
                    ? 1.0 / inst_.VDMOSdrainConductance : 0.0;
     }
 

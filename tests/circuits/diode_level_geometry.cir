@@ -1,0 +1,27 @@
+Area and perimeter scaling of diode levels 1 and 3
+* Level 1: instance AREA/PJ, model AREA/PJ defaults, M on both.
+* Level 3: W/L with the XW mask offset (and M), plus metal and polysilicon
+* overlap capacitances from LM/WM/LP/WP and XOM/XOI/XM/XP.
+.model D1M D IS=1e-14 JSW=1e-13 RS=3 CJO=1p CJSW=0.5p IKF=10m AREA=2 PJ=4
+.model D3M D LEVEL=3 IS=1e-4 JSW=1e-9 RS=1e-3 CJO=1e-4 CJSW=1e-10 XW=1u IBV=1e3 BV=8
++ LM=50u WM=20u XOM=5000 XM=0.5u LP=30u WP=10u XOI=3000 XP=0.2u
+VA1 a1 0 DC 0.8 AC 1
+RA1 a1 d1 100
+DA1 d1 0 D1M AREA=3 PJ=6 M=2
+VA2 a2 0 DC 0.8 AC 1
+RA2 a2 d2 100
+DA2 d2 0 D1M
+VA3 a3 0 DC 0.8 AC 1
+RA3 a3 d3 100
+DA3 d3 0 D3M W=10u L=4u
+VA4 a4 0 DC 0.8 AC 1
+RA4 a4 d4 100
+DA4 d4 0 D3M W=10u L=4u M=2
+VA5 a5 0 DC -1 AC 1
+RA5 a5 d5 100
+DA5 d5 0 D3M W=10u L=4u LM=80u WM=40u
+VA6 a6 0 DC -9 AC 1
+RA6 a6 d6 10k
+DA6 d6 0 D3M W=10u L=4u
+.ac dec 3 10k 1g
+.end

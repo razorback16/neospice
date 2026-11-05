@@ -822,7 +822,6 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     bool tried_delmin = false;   // ngspice: one last try at dt_min before aborting
     // Throttle: one SOA warning per device per simulation.
     std::vector<char> soa_warned(ckt.devices().size(), 0);
-    int order_promote_cooldown = 0;
 
     while (ctrl.current_time() < tstop) {
         if (++total_iterations > kMaxTransientIterations) {
@@ -882,7 +881,9 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
 
         // Newton-Raphson solve
         SimOptions tran_opts = ckt.options;
-        tran_opts.max_iter = ckt.options.itl4;
+        // dctran.c passes CKTtranMaxIter (ITL4) to NIiter, and ngspice 47
+        // NIiter raises any budget below 100 to 100 (niiter.c:38).
+        tran_opts.max_iter = std::max(ckt.options.itl4, 100);
         auto nr = newton_solve(ckt, *solver, solution, tran_opts, newton_workspace);
         if (step_count == 0 && ckt.num_states() > 0) {
             // MODEINITTRAN initializes charge/current history in state1.
@@ -897,7 +898,6 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                 std::cerr << "[tran] NEWTON FAIL sc=" << step_count << " dt=" << dt << " t=" << t << "\n";
             dt /= kNewtonFailureDtFactor;
             ctrl.set_order(1);  // ngspice: drop to backward Euler on Newton failure
-            order_promote_cooldown = 5;
             if (dt < dt_min) {
                 if (!tried_delmin) {
                     dt = dt_min;
@@ -972,12 +972,13 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                                         dt_min * 2.0);
         }
 
-        // LTE-conditioned order promotion (ngspice dctran.c:862-873)
-        if (order_promote_cooldown > 0) --order_promote_cooldown;
+        // LTE-conditioned order promotion (ngspice 47 dctran.c:822-833). After
+        // a Newton-failure cut ngspice tries order 2 again on the very next
+        // accepted point; it has no cool-down.
         // ngspice applies the breakpoint order reduction after considering
         // promotion for the accepted step. Do not immediately undo that
         // reduction: the first step after the corner must use backward Euler.
-        if (ctrl.order() == 1 && step_count >= 2 && order_promote_cooldown == 0 &&
+        if (ctrl.order() == 1 && step_count >= 2 &&
             !ctrl.crossed_source_breakpoint()) {
             ckt.integrator_ctx.order = 2;
             double device_dt_order2 = 1e30;

@@ -25,9 +25,9 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
  * sparse matrix previously provided
  */
 {
+    neospice::NumericMatrix &mat = *ckt->mat;
     VDMOSModel *model = inModel;
     VDMOSInstance *here;
-    neospice::NumericMatrix &mat = *ckt->mat;
     double Beta;
     double arg;
     double cdhat;
@@ -63,25 +63,26 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
     int error;
 
     int selfheat;
-    double rd0T, rd1T, dBeta_dT, dIds_dT;
+    double rd0T, rd1T, dBeta_dT, dIds_dT=0.0;
     double Vrd=0.0, dIth_dVrd=0.0, dIrd_dT=0.0;
-    double drd0T_dT, drd1T_dT, drd_dT, dgdrain_dT=0.0;
-    double dIrd_dgdrain;
+    double drd0T_dT, drd1T_dT, dgdrain_dT=0.0;
+    double rsT, Vrs=0.0, dIth_dVrs=0.0, dIrs_dT=0.0, dgsource_dT=0.0;
     double deldelTemp=0.0, delTemp, delTemp1, Temp, Vds, Vgs;
     double ceqqth=0.0;
     double GmT, gTtg, gTtdp, gTtt, gTtsp, gcTt=0.0;
 
     /*  loop through all the VDMOS device models */
     for (; model != NULL; model = VDMOSnextModel(model)) {
-        /* VDMOS capacitance parameters */
-        const double cgdmin = model->VDMOScgdmin;
-        const double cgdmax = model->VDMOScgdmax;
-        const double a = model->VDMOSa;
-        const double cgs = model->VDMOScgs;
 
         /* loop through all the instances of the model */
         for (here = VDMOSinstances(model); here != NULL;
                 here = VDMOSnextInstance(here)) {
+
+            /* VDMOS capacitance parameters */
+            const double cgdmin = here->VDMOSm * model->VDMOScgdmin;
+            const double cgdmax = here->VDMOSm * model->VDMOScgdmax;
+            const double a = model->VDMOSa;
+            const double cgs = here->VDMOSm * model->VDMOScgs;
 
             Temp = here->VDMOStemp;
             selfheat = (here->VDMOSthermal) && (model->VDMOSrthjcGiven);
@@ -89,16 +90,6 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                 Check_th = 1;
             else
                 Check_th = 0;
-
-            /* FIXME:
-               this is not a fix, but a hack:
-               with selfheat, op and op for ac don't work, NaN in self heating evaluation of
-               first iteration in CKTop(). Calling CKTop() from acan uses flag MODEDCOP,
-               changing this to MODETRANOP, as used by CKTop() called from dctran, then op is o.k.
-            */
-            if (selfheat)
-                if(ckt->CKTmode == 528) /* includes MODEDCOP */
-                    ckt->CKTmode = 544; /* includes MODETRANOP */
 
             /* first, we compute a few useful values - these could be
              * pre-computed, but for historical reasons are still done
@@ -285,7 +276,7 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                 }
                 if (selfheat)
                     delTemp = DEVlimitlog(delTemp,
-                          *(ckt->CKTstate0 + here->VDMOSdelTemp),30,&Check_th);
+                          *(ckt->CKTstate0 + here->VDMOSdelTemp),10,&Check_th);
                 else
                     delTemp = 0.0;
 #endif /*NODELIMITING*/
@@ -293,7 +284,7 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
             }
 
             if (selfheat) {
-                Temp = here->VDMOStemp + delTemp;
+                Temp = delTemp + CONSTCtoK;
                 VDMOStempUpdate(model, here, Temp, ckt);
             } else {
                 Temp = here->VDMOStemp;
@@ -302,17 +293,24 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
 
             /*  Calculate temperature dependent values for self-heating effect  */
             if (selfheat) {
-                double TempRatio = Temp / here->VDMOStemp;
-                Beta = here->VDMOStTransconductance * pow(TempRatio,model->VDMOSmu);
+                Beta = here->VDMOStTransconductance;
                 dBeta_dT = Beta * model->VDMOSmu / Temp;
-                rd0T =  here->VDMOSdrainResistance * pow(TempRatio, model->VDMOStexp0);
-                drd0T_dT = rd0T * model->VDMOStexp0 / Temp;
+                rd0T =  here->VDMOSdrainResistance;
+                if (model->VDMOStexp0Given)
+                    drd0T_dT = rd0T * model->VDMOStexp0 / Temp;
+                else
+                    drd0T_dT = model->VDMOSdrainResistance / here->VDMOSm 
+                               * (model->VDMOStrd1 + 2 * model->VDMOStrd2 * (Temp - model->VDMOStnom));
                 rd1T = 0.0;
                 drd1T_dT = 0.0;
                 if (model->VDMOSqsGiven) {
-                    rd1T = here->VDMOSqsResistance * pow(TempRatio, model->VDMOStexp1);
+                    rd1T = here->VDMOSqsResistance;
                     drd1T_dT = rd1T * model->VDMOStexp1 / Temp;
                 }
+                rsT = 1 / here->VDMOSsourceConductance;
+                double drsT_dT = model->VDMOSsourceResistance / here->VDMOSm 
+                           * (model->VDMOStrs1 + 2 * model->VDMOStrs2 * (Temp - model->VDMOStnom));
+                dgsource_dT = -drsT_dT / (rsT*rsT);
             } else {
                 Beta = here->VDMOStTransconductance;
                 dBeta_dT = 0.0;
@@ -322,6 +320,7 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                 drd1T_dT = 0.0;
                 if (model->VDMOSqsGiven)
                     rd1T = here->VDMOSqsResistance;
+                dgsource_dT = 0.0;
             }
 
             /*
@@ -374,7 +373,6 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                 double betap = Beta*t0/t1;
                 double dbetapdvgs = -Beta*theta*t0/(t1*t1);
                 double dbetapdvds = Beta*lambda/t1;
-                double dbetapdT = dBeta_dT*t0/t1;
 
                 double t2 = exp((vgst-shift)/slope);
                 vgst = slope * log(1 + t2);
@@ -385,14 +383,27 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                     cdrain = betap * vgst*vgst * .5;
                     here->VDMOSgm = betap*vgst*dvgstdvgs + 0.5*dbetapdvgs*vgst*vgst;
                     here->VDMOSgds = .5*dbetapdvds*vgst*vgst;
-                    dIds_dT = dbetapdT * vgst*vgst * .5;
                 }
                 else {
                     /* linear region */
                     cdrain = betap * vdss * (vgst - .5 * vdss);
                     here->VDMOSgm = betap*vdss*dvgstdvgs + vdss*dbetapdvgs*(vgst-.5*vdss);
                     here->VDMOSgds = vdss*dbetapdvds*(vgst-.5*vdss) + betap*mtr*(vgst-.5*vdss) - .5*vdss*betap*mtr;
-                    dIds_dT = dbetapdT * vdss * (vgst - .5 * vdss);
+                }
+                if (selfheat) {
+                    double dvgst_dT = model->VDMOStype * model->VDMOStcvth;
+                    double dvdsat_dT = 0.0;
+                    if (vgst > 0) {
+                        dvdsat_dT = dvgst_dT;
+                    }
+                    double dt1_dT = theta * dvdsat_dT;
+                    double dbetap_dT = t0 * (t1 * dBeta_dT - Beta * dt1_dT) / (t1 * t1);
+                    if (vgst <= vdss) {
+                        dIds_dT = .5 * dbetap_dT * vgst*vgst + betap * vgst * dvgst_dT;
+                    }
+                    else {
+                        dIds_dT = vdss * (dbetap_dT * vgst + betap * dvgst_dT) - dbetap_dT * vdss * .5 * vdss;
+                    }
                 }
             }
 
@@ -424,7 +435,7 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                     *(ckt->CKTrhsOld + here->VDMOSdNode) -
                     *(ckt->CKTrhsOld + here->VDMOSsNode));
                 double rd = rd0T + rd1T * (vdsn / (vdsn + fabs(model->VDMOSqsVoltage)));
-                drd_dT = drd0T_dT + drd1T_dT * (vdsn / (vdsn + fabs(model->VDMOSqsVoltage)));
+                double drd_dT = drd0T_dT + drd1T_dT * (vdsn / (vdsn + fabs(model->VDMOSqsVoltage)));
                 if (rd > 0) {
                     here->VDMOSdrainConductance = 1 / rd + ckt->CKTgmin;
                     dgdrain_dT = -drd_dT / (rd*rd);
@@ -457,16 +468,22 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                                  - here->VDMOSgtempT * delTemp;
 
                 Vrd = *(ckt->CKTrhsOld + here->VDMOSdNode) - *(ckt->CKTrhsOld + here->VDMOSdNodePrime);
-                dIth_dVrd = here->VDMOSdrainConductance * Vrd;
-                dIrd_dgdrain = Vrd;
+                dIth_dVrd = here->VDMOSdrainConductance * 2 * Vrd;
+                double dIrd_dgdrain = Vrd;
                 dIrd_dT = dIrd_dgdrain * dgdrain_dT;
                 here->VDMOScth += here->VDMOSdrainConductance * Vrd*Vrd - dIth_dVrd*Vrd - dIrd_dT*Vrd*delTemp;
+
+                Vrs = *(ckt->CKTrhsOld + here->VDMOSsNode) - *(ckt->CKTrhsOld + here->VDMOSsNodePrime);
+                dIth_dVrs = here->VDMOSsourceConductance * 2 * Vrs;
+                double dIrs_dgsource = Vrs;
+                dIrs_dT = dIrs_dgsource * dgsource_dT;
+                here->VDMOScth += here->VDMOSsourceConductance * Vrs*Vrs - dIth_dVrs*Vrs - dIrs_dT*Vrs*delTemp;
             }
 
             /*
              * vdmos capacitor model
              */
-            if (ckt->CKTmode & (MODETRAN | MODETRANOP | MODEINITSMSIG)) {
+            if (ckt->CKTmode & (MODEDCTRANCURVE | MODETRAN | MODETRANOP | MODEINITSMSIG)) {
                 /*
                  * calculate gate - drain, gate - source capacitors
                  * drain-source capacitor is evaluated with the body diode below
@@ -481,7 +498,11 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
                 DevCapVDMOS(vgd, cgdmin, cgdmax, a, cgs,
                             (ckt->CKTstate0 + here->VDMOScapgs),
                             (ckt->CKTstate0 + here->VDMOScapgd));
-                *(ckt->CKTstate0 + here->VDMOScapth) = model->VDMOScthj; /* always constant */
+                /* Everything is computed for m parallel instances... so scale cthj accordingly
+                 * Also, take into account Meyer numerical integration style and 
+                 * halve the value of cthj that gets stored in the state. 
+                 */
+                *(ckt->CKTstate0 + here->VDMOScapth) =  here->VDMOSm * model->VDMOScthj / 2; /* always constant */
 
                 vgs1 = *(ckt->CKTstate1 + here->VDMOSvgs);
                 vgd1 = vgs1 - *(ckt->CKTstate1 + here->VDMOSvds);
@@ -552,20 +573,24 @@ bypass:
                  *    calculate equivalent conductances and currents for
                  *    vdmos capacitors
                  */
-                error = NIintegrate(ckt, &gcgs, &ceqgs, capgs, here->VDMOSqgs);
-                if (error) return(error);
-                error = NIintegrate(ckt, &gcgd, &ceqgd, capgd, here->VDMOSqgd);
-                if (error) return(error);
-                ceqgs = ceqgs - gcgs*vgs + ckt->CKTag[0] *
-                        *(ckt->CKTstate0 + here->VDMOSqgs);
-                ceqgd = ceqgd - gcgd*vgd + ckt->CKTag[0] *
-                        *(ckt->CKTstate0 + here->VDMOSqgd);
-                if (selfheat)
-                {
-                    error = NIintegrate(ckt, &gcTt, &ceqqth, capth, here->VDMOSqth);
+                 /* no integration, if dc sweep, but keep evaluating capacitances */
+                if (!(ckt->CKTmode & MODEDCTRANCURVE)) {
+                    error = NIintegrate(ckt, &gcgs, &ceqgs, capgs, here->VDMOSqgs);
                     if (error) return(error);
-                    ceqqth = ceqqth - gcTt*delTemp + ckt->CKTag[0] *
-                             *(ckt->CKTstate0 + here->VDMOSqth);
+                    error = NIintegrate(ckt, &gcgd, &ceqgd, capgd, here->VDMOSqgd);
+                    if (error) return(error);
+                    ceqgs = ceqgs - gcgs * vgs + ckt->CKTag[0] *
+                        *(ckt->CKTstate0 + here->VDMOSqgs);
+                    ceqgd = ceqgd - gcgd * vgd + ckt->CKTag[0] *
+                        *(ckt->CKTstate0 + here->VDMOSqgd);
+                    if (selfheat)
+                    {
+                        error = NIintegrate(ckt, &gcTt, &ceqqth, capth, here->VDMOSqth);
+                        if (error) return(error);
+                    }
+                }
+                else {
+                    gcgs = gcgd = ceqgs = ceqgd = 0.;
                 }
             }
 
@@ -612,13 +637,16 @@ bypass:
             *(ckt->CKTrhs + here->VDMOSsNodePrime) +=   cdreq + model->VDMOStype * ceqgs;
             if (selfheat) {
                 *(ckt->CKTrhs + here->VDMOSdNode)      +=  dIrd_dT * delTemp;
+                *(ckt->CKTrhs + here->VDMOSsNode)      +=  dIrs_dT * delTemp;
                 *(ckt->CKTrhs + here->VDMOSdNodePrime) +=  GmT * delTemp - dIrd_dT * delTemp;
-                *(ckt->CKTrhs + here->VDMOSsNodePrime) += -GmT * delTemp;
+                *(ckt->CKTrhs + here->VDMOSsNodePrime) += -GmT * delTemp - dIrs_dT * delTemp;
                 *(ckt->CKTrhs + here->VDMOStempNode)   +=  here->VDMOScth - ceqqth;
-                double vCktTemp = (ckt->CKTtemp-CONSTCtoK); /* ckt temperature */
+                double vDevTemp = (ckt->CKTtemp-CONSTCtoK); /* ckt temperature */
+                if (here->VDMOStempGiven)
+                    vDevTemp = (here->VDMOStemp-CONSTCtoK); /* device temperature */
                 if (ckt->CKTmode & MODETRANOP)
-                    vCktTemp *= ckt->CKTsrcFact;
-                *(ckt->CKTrhs + here->VDMOSvcktTbranch)+= vCktTemp;
+                    vDevTemp *= ckt->CKTsrcFact;
+                *(ckt->CKTrhs + here->VDMOSvdevTbranch)+= vDevTemp;
             }
 
             /*
@@ -652,24 +680,28 @@ bypass:
 
             if (selfheat)
             {
-
+                /* Everything is computed for m parallel instances... so scale gthjc and gthja accordingly
+                 */
+                double gthjc = here->VDMOSm / model->VDMOSrthjc;
+                double gthca = here->VDMOSm / model->VDMOSrthca;
                 mat.add(here->VDMOSDtempPtr, dIrd_dT);
                 mat.add(here->VDMOSDPtempPtr, GmT - dIrd_dT);
-                mat.add(here->VDMOSSPtempPtr, -GmT);
-                mat.add(here->VDMOSGPtempPtr, 0.0);
-                mat.add(here->VDMOSTemptempPtr, -gTtt - dIrd_dT*Vrd + 1/model->VDMOSrthjc + gcTt);
+                mat.add(here->VDMOSStempPtr, dIrs_dT);
+                mat.add(here->VDMOSSPtempPtr, -GmT - dIrs_dT);
+                mat.add(here->VDMOSTemptempPtr, -gTtt - dIrd_dT*Vrd - dIrs_dT*Vrs + gthjc + gcTt);
                 mat.add(here->VDMOSTempgpPtr, -gTtg);
                 mat.add(here->VDMOSTempdPtr, -dIth_dVrd);
+                mat.add(here->VDMOSTempsPtr, -dIth_dVrs);
                 mat.add(here->VDMOSTempdpPtr, -gTtdp + dIth_dVrd);
-                mat.add(here->VDMOSTempspPtr, -gTtsp);
-                mat.add(here->VDMOSTemptcasePtr, -1/model->VDMOSrthjc);
-                mat.add(here->VDMOSTcasetempPtr, -1/model->VDMOSrthjc);
-                mat.add(here->VDMOSTcasetcasePtr, 1/model->VDMOSrthjc + 1/model->VDMOSrthca);
-                mat.add(here->VDMOSTptpPtr, 1/model->VDMOSrthca);
-                mat.add(here->VDMOSTptcasePtr, -1/model->VDMOSrthca);
-                mat.add(here->VDMOSTcasetpPtr, -1/model->VDMOSrthca);
-                mat.add(here->VDMOSCktTtpPtr, 1.0);
-                mat.add(here->VDMOSTpcktTPtr, 1.0);
+                mat.add(here->VDMOSTempspPtr, -gTtsp + dIth_dVrs);
+                mat.add(here->VDMOSTemptcasePtr, -gthjc);
+                mat.add(here->VDMOSTcasetempPtr, -gthjc);
+                mat.add(here->VDMOSTcasetcasePtr, gthjc + gthca);
+                mat.add(here->VDMOSTptpPtr, gthca);
+                mat.add(here->VDMOSTptcasePtr, -gthca);
+                mat.add(here->VDMOSTcasetpPtr, -gthca);
+                mat.add(here->VDMOSDevTtpPtr, 1.0);
+                mat.add(here->VDMOSTpdevTPtr, 1.0);
             }
 
             /* body diode model
@@ -681,18 +713,24 @@ bypass:
             double vtebrk, vbrknp;
             double cdb, cdeq;
             double capd;
-            double gd, gdb, gspr;
+            double gd, gdb, gbpr;
             double delvd;   /* change in diode voltage temporary */
             double evrev;
             double Ith=0.0, dIth_dT=0.0;
             double dIdio_dT=0.0, dIth_dVdio=0.0;
-            double vrs=0.0, dIrs_dT=0.0, dIth_dVrs=0.0;
+            double vrb=0.0, dIrb_dT=0.0, dIth_dVrb=0.0;
+            /* rev-rec */
+            double cdres, gdres;
+            double vqp;
+            double capsr, gqcsr, cqcsr;
 
 #ifndef NOBYPASS
             double tol;     /* temporary for tolerance calculations */
 #endif
 
-            gspr = here->VDIOtConductance;
+            int revrec = ((here->VDIOqpNode > 0) && (model->VDIOsoftRevRecParam!=0) && (here->VDIOtTransitTime!=0));
+
+            gbpr = here->VDIOtConductance;
 
             vt = CONSTKoverQ * Temp;
             vte = model->VDIOn * vt;
@@ -702,13 +740,17 @@ bypass:
             Check_dio = 1;
             if (ckt->CKTmode & MODEINITSMSIG) {
                 vd = *(ckt->CKTstate0 + here->VDIOvoltage);
+                vqp = *(ckt->CKTstate0 + here->VDIOqp);
             } else if (ckt->CKTmode & MODEINITTRAN) {
                 vd = *(ckt->CKTstate1 + here->VDIOvoltage);
+                vqp = *(ckt->CKTstate1 + here->VDIOqp);
             } else if ((ckt->CKTmode & MODEINITJCT) &&
                        (ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)) {
                 vd = here->VDIOinitCond;
+                vqp=0;
             } else if (ckt->CKTmode & MODEINITJCT) {
                 vd = here->VDIOtVcrit;
+                vqp=0;
             } else {
 #ifndef PREDICTOR
                 if (ckt->CKTmode & MODEINITPRED) {
@@ -721,10 +763,20 @@ bypass:
                         *(ckt->CKTstate1 + here->VDIOconduct);
                     *(ckt->CKTstate0 + here->VDIOdIdio_dT) =
                             *(ckt->CKTstate1 + here->VDIOdIdio_dT);
+                    vqp = DEVpred(ckt,here->VDIOqp);
+                    *(ckt->CKTstate0 + here->VDIOresCurrent) =
+                            *(ckt->CKTstate1 + here->VDIOresCurrent);
+                    *(ckt->CKTstate0 + here->VDIOresConduct) =
+                            *(ckt->CKTstate1 + here->VDIOresConduct);
+                    *(ckt->CKTstate0 + here->VDIOcqcsr) =
+                            *(ckt->CKTstate1 + here->VDIOcqcsr);
+                    *(ckt->CKTstate0 + here->VDIOgqcsr) =
+                            *(ckt->CKTstate1 + here->VDIOgqcsr);
                 } else {
 #endif /* PREDICTOR */
                     vd = model->VDMOStype * (*(ckt->CKTrhsOld + here->VDIOposPrimeNode) -
                                              *(ckt->CKTrhsOld + here->VDMOSdNode));
+                    vqp = model->VDMOStype * *(ckt->CKTrhsOld+here->VDIOqpNode);
 #ifndef PREDICTOR
                 }
 #endif /* PREDICTOR */
@@ -753,6 +805,11 @@ bypass:
                                 cd = *(ckt->CKTstate0 + here->VDIOcurrent);
                                 gd = *(ckt->CKTstate0 + here->VDIOconduct);
                                 dIdio_dT= *(ckt->CKTstate0 + here->VDIOdIdio_dT);
+                                vqp= *(ckt->CKTstate0 + here->VDIOqp);
+                                cdres= *(ckt->CKTstate0 + here->VDIOresCurrent);
+                                gdres= *(ckt->CKTstate0 + here->VDIOresConduct);
+                                cqcsr= *(ckt->CKTstate0 + here->VDIOcqcsr);
+                                gqcsr= *(ckt->CKTstate0 + here->VDIOgqcsr);
                                 goto load;
                             }
                         }
@@ -810,6 +867,10 @@ bypass:
 
             cd = cdb + ckt->CKTgmin*vd;
             gd = gdb + ckt->CKTgmin;
+            cdres = cd;
+            gdres = gd;
+            cqcsr = 0;
+            gqcsr = 0;
 
             if ((ckt->CKTmode & (MODEDCTRANCURVE | MODETRAN | MODEAC | MODEINITSMSIG)) ||
                     ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC))) {
@@ -830,14 +891,35 @@ bypass:
                                  (here->VDIOtGradingCoeff / (here->VDIOtJctPot + here->VDIOtJctPot))*(vd*vd - here->VDIOtDepCap*here->VDIOtDepCap));
                     deplcap = czof2*(here->VDIOtF3 + here->VDIOtGradingCoeff*vd / here->VDIOtJctPot);
                 }
-                diffcharge = here->VDIOtTransitTime*cdb;
-                *(ckt->CKTstate0 + here->VDIOcapCharge) =
-                    diffcharge + deplcharge;
 
-                diffcap = here->VDIOtTransitTime*gdb;
-                capd = diffcap + deplcap;
+                if (revrec) {
+                    /*
+                      soft recovery with TT!=0 - add only depletion capacitance.
+                    */
+                    *(ckt->CKTstate0 + here->VDIOcapCharge) = deplcharge;
 
-                here->VDIOcap = capd;
+                    capd = deplcap;
+                    here->VDIOcap = capd;
+                    /*
+                      DIOcap is now equal only to depletion capacitance + overlap capacitance.
+                      Diffusion capacitance is modelled via Qp so there is no clear way to define it here.
+                      Now prepare the charge for the capacitor connected to the QP node 
+                    */
+                    *(ckt->CKTstate0 + here->VDIOsrcapCharge) = here->VDIOtTransitTime * vqp;
+                    capsr = here->VDIOtTransitTime;
+                } else {
+                    /*
+                      no soft recovery due to TT=0
+                    */
+                    diffcharge = here->VDIOtTransitTime*cdb;
+                    diffcap = here->VDIOtTransitTime*gdb;
+                    *(ckt->CKTstate0 + here->VDIOcapCharge) = diffcharge + deplcharge;
+                    capd = diffcap + deplcap;
+                    here->VDIOcap = capd;
+
+                    *(ckt->CKTstate0 + here->VDIOsrcapCharge) = 0;
+                    capsr = 0;
+                }
 
                 /*
                 *   store small-signal parameters
@@ -846,6 +928,7 @@ bypass:
                         (!(ckt->CKTmode & MODEUIC))) {
                     if (ckt->CKTmode & MODEINITSMSIG) {
                         *(ckt->CKTstate0 + here->VDIOcapCurrent) = capd;
+                        *(ckt->CKTstate0 + here->VDIOresConduct) = gdres;
 
                         continue;
                     }
@@ -858,13 +941,31 @@ bypass:
                         *(ckt->CKTstate1 + here->VDIOcapCharge) =
                             *(ckt->CKTstate0 + here->VDIOcapCharge);
                     }
-                    error = NIintegrate(ckt, &geq, &ceq, capd, here->VDIOcapCharge);
-                    if (error) return(error);
-                    gd = gd + geq;
-                    cd = cd + *(ckt->CKTstate0 + here->VDIOcapCurrent);
-                    if (ckt->CKTmode & MODEINITTRAN) {
-                        *(ckt->CKTstate1 + here->VDIOcapCurrent) =
-                            *(ckt->CKTstate0 + here->VDIOcapCurrent);
+                    /* no integration, if dc sweep, but keep evaluating capacitances */
+                    if (!(ckt->CKTmode & MODEDCTRANCURVE)) {
+                        error = NIintegrate(ckt, &geq, &ceq, capd, here->VDIOcapCharge);
+                        if (error) return(error);
+                        gd = gd + geq;
+                        cd = cd + *(ckt->CKTstate0 + here->VDIOcapCurrent);
+                        if (ckt->CKTmode & MODEINITTRAN) {
+                            *(ckt->CKTstate1 + here->VDIOcapCurrent) =
+                                *(ckt->CKTstate0 + here->VDIOcapCurrent);
+                        }
+                        if (revrec) {
+                            /* soft recovery subcircuit */
+                            if (ckt->CKTmode & MODEINITTRAN) {
+                                *(ckt->CKTstate1 + here->VDIOsrcapCharge) =
+                                    *(ckt->CKTstate0 + here->VDIOsrcapCharge);
+                            }
+                            error = NIintegrate(ckt, &geq, &ceq, capsr, here->VDIOsrcapCharge);
+                            if (error) return(error);
+                            gqcsr = geq;
+                            cqcsr = *(ckt->CKTstate0 + here->VDIOsrcapCurrent);
+                            if (ckt->CKTmode & MODEINITTRAN) {
+                                *(ckt->CKTstate1 + here->VDIOsrcapCurrent) =
+                                    *(ckt->CKTstate0 + here->VDIOsrcapCurrent);
+                            }
+                        }
                     }
                 }
             }
@@ -882,59 +983,80 @@ bypass:
             *(ckt->CKTstate0 + here->VDIOcurrent) = cd;
             *(ckt->CKTstate0 + here->VDIOconduct) = gd;
             *(ckt->CKTstate0 + here->VDIOdIdio_dT) = dIdio_dT;
+            *(ckt->CKTstate0 + here->VDIOqp) = vqp;
+            *(ckt->CKTstate0 + here->VDIOresCurrent) = cdres;
+            *(ckt->CKTstate0 + here->VDIOresConduct) = gdres;
+            *(ckt->CKTstate0 + here->VDIOcqcsr) = cqcsr;
+            *(ckt->CKTstate0 + here->VDIOgqcsr) = gqcsr;
 
 #ifndef NOBYPASS
 load:
 #endif
             if (selfheat) {
-                double dIrs_dgspr, dIth_dIrs;
-                vrs = *(ckt->CKTrhsOld + here->VDMOSsNode) - *(ckt->CKTrhsOld + here->VDIOposPrimeNode);
+                double dIrb_dgbpr, dIth_dIrb;
+                vrb = *(ckt->CKTrhsOld + here->VDMOSsNode) - *(ckt->CKTrhsOld + here->VDIOposPrimeNode);
 
-                Ith = vd*cd + vrs*vrs*gspr;
+                Ith = vd*cd + vrb*vrb*gbpr;
 
                 dIth_dVdio = cd + vd*gd;
-                dIth_dVrs = vrs*gspr;
+                dIth_dVrb = vrb*gbpr;
 
-                dIrs_dgspr = vrs;
-                dIrs_dT = dIrs_dgspr * here->VDIOtConductance_dT;
-                dIth_dIrs = vrs;
-                dIth_dT = dIth_dIrs*dIrs_dT + dIdio_dT*vd;
+                dIrb_dgbpr = vrb;
+                dIrb_dT = dIrb_dgbpr * here->VDIOtConductance_dT;
+                dIth_dIrb = vrb;
+                dIth_dT = dIth_dIrb*dIrb_dT + dIdio_dT*vd;
             }
             /*
             *   load current vector
             */
-            cdeq = cd - gd*vd;
-            if (model->VDMOStype == 1) {
-                *(ckt->CKTrhs + here->VDMOSdNode) += cdeq;
-                *(ckt->CKTrhs + here->VDIOposPrimeNode) -= cdeq;
-            } else {
-                *(ckt->CKTrhs + here->VDMOSdNode) -= cdeq;
-                *(ckt->CKTrhs + here->VDIOposPrimeNode) += cdeq;
-            }
+            cdeq = model->VDMOStype * (cd - gd*vd);
+            *(ckt->CKTrhs + here->VDMOSdNode)       += cdeq;
+            *(ckt->CKTrhs + here->VDIOposPrimeNode) -= cdeq;
+
             if (selfheat) {
-                *(ckt->CKTrhs + here->VDIOposPrimeNode) +=  dIdio_dT*delTemp - dIrs_dT*delTemp;
+                *(ckt->CKTrhs + here->VDIOposPrimeNode) +=  dIdio_dT*delTemp - dIrb_dT*delTemp;
                 *(ckt->CKTrhs + here->VDMOSdNode)       += -dIdio_dT*delTemp;
-                *(ckt->CKTrhs + here->VDMOSsNode)       +=  dIrs_dT*delTemp;
-                *(ckt->CKTrhs + here->VDMOStempNode)    +=  Ith - model->VDMOStype*dIth_dVdio*vd - dIth_dVrs*vrs - dIth_dT*delTemp;
+                *(ckt->CKTrhs + here->VDMOSsNode)       +=  dIrb_dT*delTemp;
+                *(ckt->CKTrhs + here->VDMOStempNode)    +=  Ith - model->VDMOStype*dIth_dVdio*vd - dIth_dVrb*vrb - dIth_dT*delTemp;
             }
             /*
             *   load matrix
             */
-            mat.add(here->VDMOSSsPtr, gspr);
+            mat.add(here->VDMOSSsPtr, gbpr);
             mat.add(here->VDMOSDdPtr, gd);
-            mat.add(here->VDIORPrpPtr, (gd + gspr));
-            mat.add(here->VDIOSrpPtr, -gspr);
-            mat.add(here->VDIODrpPtr, -gd);
-            mat.add(here->VDIORPsPtr, -gspr);
-            mat.add(here->VDIORPdPtr, -gd);
+            mat.add(here->VDIORPrpPtr, (gd + gbpr));
+            mat.add(here->VDIOSrpPtr, -(gbpr));
+            mat.add(here->VDIODrpPtr, -(gd));
+            mat.add(here->VDIORPsPtr, -(gbpr));
+            mat.add(here->VDIORPdPtr, -(gd));
             if (selfheat) {
-                mat.add(here->VDMOStempSPtr, -dIth_dVrs);
-                mat.add(here->VDIOTempposPrimePtr, -dIth_dVdio + dIth_dVrs);
+                mat.add(here->VDMOSTempsPtr, -dIth_dVrb);
+                mat.add(here->VDIOTempposPrimePtr, -dIth_dVdio + dIth_dVrb);
                 mat.add(here->VDMOSTempdPtr, dIth_dVdio);
                 mat.add(here->VDMOSTemptempPtr, -dIth_dT);
-                mat.add(here->VDIOPosPrimetempPtr, dIdio_dT - dIrs_dT);
-                mat.add(here->VDMOSSTempPtr, dIrs_dT);
+                mat.add(here->VDIOPosPrimetempPtr, dIdio_dT - dIrb_dT);
+                mat.add(here->VDMOSStempPtr, dIrb_dT);
                 mat.add(here->VDMOSDtempPtr, -dIdio_dT);
+            }
+            if (revrec) {
+                /* QP subcircuit */
+                double fac = here->VDIOtTransitTime / model->VDIOsoftRevRecParam;
+                double dcrrdvd = fac*gdres;
+                double ceqrr = -fac*cdres + cqcsr + dcrrdvd*vd - gqcsr*vqp;
+                double grr = 1/model->VDIOsoftRevRecParam;
+                *(ckt->CKTrhs + here->VDIOqpNode) -= model->VDMOStype * ceqrr;
+                mat.add(here->VDIOqpQpPtr, grr + gqcsr);
+                mat.add(here->VDIOqpPosPrimePtr, -dcrrdvd);
+                mat.add(here->VDIOqpNegPtr, dcrrdvd);
+                /* Contribution to diode current */
+                here->VDIOqpGain = (1 - model->VDIOsoftRevRecParam) / here->VDIOtTransitTime;
+                /* Linear contribution -(1-vp)/tau*ddt(Qp) */
+                double geqrrd = here->VDIOqpGain*gqcsr;
+                double ceqrrd = model->VDMOStype * (here->VDIOqpGain*cqcsr - geqrrd*vqp);
+                *(ckt->CKTrhs + here->VDIOposPrimeNode) += -ceqrrd;
+                *(ckt->CKTrhs + here->VDMOSdNode)       +=  ceqrrd;
+                mat.add(here->VDIOposPrimeQpPtr, geqrrd);
+                mat.add(here->VDIOnegQpPtr, -geqrrd);
             }
         }
     }

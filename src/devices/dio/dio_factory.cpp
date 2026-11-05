@@ -38,6 +38,10 @@ void register_dio(DeviceRegistry& reg) {
             given("w", geom.w, geom.w_given);
             given("l", geom.l, geom.l_given);
             given("m", geom.m, geom.m_given);
+            given("lm", geom.lm, geom.lm_given);
+            given("lp", geom.lp, geom.lp_given);
+            given("wm", geom.wm, geom.wm_given);
+            given("wp", geom.wp, geom.wp_given);
             if (auto it = params.find("off"); it != params.end()) geom.off = it->second != 0.0;
             return DIODevice::make(std::string(name), nodes[0], nodes[1],
                                    geom, *h->card);

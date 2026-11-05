@@ -1,0 +1,30 @@
+Diode instance multiplier M in DC (ngspice 47 folds M into every scaled term)
+* ngspice 47 scales IS, JSW, ISR, IKF, IKR, IBV (level 1), RS and the
+* junction capacitances by M inside the device. Each branch exercises one
+* M-scaled term against an M=1 control.
+.model DM D IS=1e-14 RS=5 N=1.05 ISR=1e-11 NR=2.2 IKF=5m BV=6 IBV=1m NBV=1.3
+.model DS D IS=1e-15 JSW=2e-14 NS=1.2 PJ=3 RS=2
+* Forward, IKF and ISR active.
+V1 a1 0 0.8
+R1 a1 d1 50
+D1 d1 0 DM M=3.5
+V2 a2 0 0.8
+R2 a2 d2 50
+D2 d2 0 DM
+* Low forward bias: recombination current dominates.
+V3 a3 0 0.25
+R3 a3 d3 1k
+D3 d3 0 DM M=2 AREA=1.5
+* Reverse breakdown: IBV scales with M at level 1.
+V4 a4 0 -8
+R4 a4 d4 1k
+D4 d4 0 DM M=2.5
+V5 a5 0 -6.05
+R5 a5 d5 10k
+D5 d5 0 DM M=4
+* Sidewall current with its own emission coefficient.
+V6 a6 0 0.75
+R6 a6 d6 100
+D6 d6 0 DS M=2
+.op
+.end

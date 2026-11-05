@@ -32,6 +32,45 @@ protected:
 };
 
 // ============================================================================
+// Helpers for the ngspice 47 re-migration regressions. They only run
+// neospice: each test makes its own ngspice 47 reference call and comparison,
+// so tools/support_matrix.py attributes the evidence to that test.
+// ============================================================================
+namespace {
+
+std::string circuit_path(const std::string& name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+DCResult neospice_dc(Simulator& sim, const std::string& name) {
+    auto ckt = sim.load(circuit_path(name));
+    return sim.run_dc(ckt);
+}
+
+ACResult neospice_ac(Simulator& sim, const std::string& name) {
+    auto ckt = sim.load(circuit_path(name));
+    auto result = std::get<ACResult>(sim.run(ckt).analysis);
+    EXPECT_TRUE(result.status.converged) << name;
+    return result;
+}
+
+TransientResult neospice_tran(Simulator& sim, const std::string& name) {
+    auto ckt = sim.load(circuit_path(name));
+    return std::get<TransientResult>(sim.run(ckt).analysis);
+}
+
+size_t signal_count(const DCResult& r) {
+    return r.node_voltages.size() + r.branch_currents.size();
+}
+
+template <typename R>
+size_t signal_count(const R& r) {
+    return r.voltages.size() + r.currents.size();
+}
+
+} // namespace
+
+// ============================================================================
 // 1.  DC Sweep — V1 from -1V to +1V through R1 (1k) + D1 to ground
 // ============================================================================
 
@@ -327,19 +366,24 @@ TEST_F(DiodeValidation, PspiceCompatRsZeroEquilibrium) {
         ".end\n";
 
     auto ckt = sim_.parse(netlist);
-    // PSpice constructs (RES model card) must auto-select compat mode so the
-    // diode RS=0 conductance becomes 1e4 like ngspice-psa.
+    // PSpice constructs (RES model card) must auto-select compat mode. In
+    // ngspice 47 compat mode changes two things here: T_ABS=25 becomes the
+    // DBDMOD instances' default temperature (inpcompat.c), and an RS=0 diode
+    // gets a series resistance only if the diode_rser variable is set
+    // (diosetup.c). It is not set, so DBDMOD has no series conductance. The
+    // hardcoded 1e4 S of older ngspice versions is gone.
     EXPECT_TRUE(ckt.options.pspice_compat)
         << "PSpice-dialect netlist should enable pspice_compat";
 
     auto dc = sim_.run_dc(ckt);
     double v_net2 = dc.voltage("net_2");
 
-    // Verified ngspice -D ngbehavior=psa reference: v(net_2) = -1.00726e-06.
-    EXPECT_NEAR(v_net2, -1.00726e-06, 1e-7)
-        << "v(net_2)=" << v_net2 << " should match ngspice-psa equilibrium "
-        << "(-1.00726e-06); a positive value means the RS=0 compat conductance "
-        << "was not applied";
+    // ngspice 47 -D ngbehavior=psa reference: v(net_2) = 7.949695e-06
+    // (without psa, 7.950208e-06). The earlier -1.00726e-06 reference came
+    // from a pre-47 ngspice that forced a 1e4 S conductance.
+    EXPECT_NEAR(v_net2, 7.949695e-06, 1e-11)
+        << "v(net_2)=" << v_net2 << " should match the ngspice 47 psa "
+        << "equilibrium (7.949695e-06)";
 }
 
 // ============================================================================
@@ -596,4 +640,237 @@ TEST_F(DiodeValidation, Level2ModelRejectedLikeNgspice47) {
     }
     EXPECT_FALSE(reference_solved) << "ngspice 47 now accepts diode level 2";
     EXPECT_THROW((void)sim_.load(path), ParseError);
+}
+
+// ============================================================================
+// ngspice 47 diode re-migration regressions.
+//
+// The diode was translated from a pre-47 ngspice. ngspice 47 folds the
+// instance multiplier M into every scaled term inside the device (IS, JSW,
+// ISR, IKF/IKR/IKP, IBV at level 1, RS/RSW and the capacitances), computes
+// the sidewall current separately from the bottom current (IKF applies only
+// to the bottom, IKP to the sidewall), and adds the separate sidewall
+// junction (RSW), the level 3 metal/poly capacitances, the TLEV=2 bandgap
+// model and soft reverse recovery (VP). Each deck exercises one of these
+// against ngspice 47 at the standard tolerance.
+//
+// Three ngspice 47 diode defects are proven with ngspice 47 itself and kept
+// out of neospice (docs/diode-coolmos-investigation.md, "ngspice 47 diode
+// defects"). For decks that hit them, neospice runs the original deck and the
+// reference is ngspice 47 on an equivalent deck that avoids the defect. The
+// original ngspice 47 run must still differ from that equivalent; if it stops
+// differing, ngspice has fixed the defect and the test should go back to
+// direct comparison.
+// ============================================================================
+
+TEST_F(DiodeValidation, MultiplierDCNgspice47) {
+    const auto reference = ngspice_->run_dc(circuit_path("diode_multiplier_dc.cir"));
+    const auto cmp = compare_dc(reference, neospice_dc(sim_, "diode_multiplier_dc.cir"),
+                                {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+}
+
+TEST_F(DiodeValidation, MultiplierACNgspice47) {
+    const auto reference = ngspice_->run_ac(circuit_path("diode_multiplier_ac.cir"));
+    const auto cmp = compare_ac(reference, neospice_ac(sim_, "diode_multiplier_ac.cir"),
+                                {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+}
+
+TEST_F(DiodeValidation, MultiplierTransientNgspice47) {
+    const auto reference = ngspice_->run_transient(circuit_path("diode_multiplier_tran.cir"));
+    const auto cmp = compare_transient(
+        reference, neospice_tran(sim_, "diode_multiplier_tran.cir"), {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+}
+
+TEST_F(DiodeValidation, SidewallDominatedDCNgspice47) {
+    const auto reference = ngspice_->run_dc(circuit_path("diode_sidewall_dominated.cir"));
+    const auto cmp = compare_dc(reference, neospice_dc(sim_, "diode_sidewall_dominated.cir"),
+                                {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+}
+
+TEST_F(DiodeValidation, SeparateSidewallACNgspice47) {
+    const auto reference = ngspice_->run_ac(circuit_path("diode_sidewall_ac.cir"));
+    const auto cmp = compare_ac(reference, neospice_ac(sim_, "diode_sidewall_ac.cir"),
+                                {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+}
+
+TEST_F(DiodeValidation, SeparateSidewallTransientNgspice47) {
+    // ngspice 47 stores the RSW sidewall capacitance as its charge
+    // (dioload.c:596) and uses the bottom F1 in the sidewall forward charge
+    // (dioload.c:559). The reference is the two-diode ngspice 47 equivalent.
+    const auto reference =
+        ngspice_->run_transient(circuit_path("diode_sidewall_tran_equiv.cir"));
+    const auto cmp = compare_transient(
+        reference, neospice_tran(sim_, "diode_sidewall_tran.cir"), {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+
+    const auto defective = ngspice_->run_transient(circuit_path("diode_sidewall_tran.cir"));
+    EXPECT_FALSE(compare_transient(reference, defective, {1e-3, 1e-9}).passed)
+        << "ngspice 47 now matches the bug-free equivalent";
+}
+
+TEST_F(DiodeValidation, MergedSidewallTransientNgspice47) {
+    // Without RSW the sidewall charge is part of the bottom junction's charge
+    // and the waveform crosses FCS*VJSW just after a Newton-failure step cut.
+    // ngspice 47 uses the bottom F1 there (dioload.c:559), so the reference is
+    // the two-diode ngspice 47 equivalent behind an explicit series resistor.
+    // Its node k has no counterpart in the single-diode deck.
+    auto reference =
+        ngspice_->run_transient(circuit_path("diode_sidewall_merged_tran_equiv.cir"));
+    ASSERT_EQ(std::erase_if(reference.voltages,
+                            [](const auto& item) { return item.first == "v(k)"; }),
+              1u)
+        << "equivalent deck node k not found";
+    const auto cmp = compare_transient(
+        reference, neospice_tran(sim_, "diode_sidewall_merged_tran.cir"), {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+
+    const auto defective =
+        ngspice_->run_transient(circuit_path("diode_sidewall_merged_tran.cir"));
+    EXPECT_FALSE(compare_transient(reference, defective, {1e-3, 1e-9}).passed)
+        << "ngspice 47 now matches the bug-free equivalent";
+}
+
+TEST_F(DiodeValidation, LevelAreaPerimeterScalingACNgspice47) {
+    // ngspice 47 applies M twice to a level 3 W/L diode (diosetup.c:336-337
+    // and diotemp.c), so DA4 (M=2) is compared with two parallel M=1 diodes.
+    const auto reference = ngspice_->run_ac(circuit_path("diode_level_geometry_equiv.cir"));
+    const auto cmp = compare_ac(reference, neospice_ac(sim_, "diode_level_geometry.cir"),
+                                {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+
+    const auto defective = ngspice_->run_ac(circuit_path("diode_level_geometry.cir"));
+    EXPECT_FALSE(compare_ac(reference, defective, {1e-3, 1e-9}).passed)
+        << "ngspice 47 now matches the bug-free equivalent";
+}
+
+TEST_F(DiodeValidation, BreakdownAndTemperatureModelsNgspice47) {
+    const auto reference = ngspice_->run_dc(circuit_path("diode_breakdown_temperature.cir"));
+    const auto cmp = compare_dc(
+        reference, neospice_dc(sim_, "diode_breakdown_temperature.cir"), {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signal_count(reference), cmp.signals.size());
+}
+
+TEST_F(DiodeValidation, SoftReverseRecoveryTransientNgspice47) {
+    // ngspice 47 prints the generated recovery-charge node as v(d1#qp).
+    // neospice models the same node (diosetup.c "qp") but keeps it private,
+    // so that one observable is checked as allocation, not as a waveform;
+    // every public signal, including the recovery current i(v1), is compared.
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/diode_soft_recovery_tran.cir";
+    auto reference = ngspice_->run_transient(path);
+    const auto erased = std::erase_if(reference.voltages, [](const auto& item) {
+        return item.first.find("d1#qp") != std::string::npos;
+    });
+    ASSERT_EQ(erased, 1u) << "reference qp node name changed";
+    auto ckt = sim_.load(path);
+    const auto actual = std::get<TransientResult>(sim_.run(ckt).analysis);
+    const auto cmp = compare_transient(reference, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(reference.voltages.size() + reference.currents.size(), cmp.signals.size());
+
+    std::vector<std::string> internal;
+    for (int32_t i = 0; i < ckt.num_nodes(); ++i) {
+        if (ckt.is_internal_node(i)) internal.push_back(ckt.node_name(i));
+    }
+    // Only VP != 0 with TT != 0 creates the node (D2 has no VP).
+    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__D1_qp"), 1);
+    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__D2_qp"), 0);
+}
+
+// ============================================================================
+// Analytic checks for the three ngspice 47 diode defects neospice does not
+// copy. In each deck ngspice 47 gives a non-physical result (measured values
+// in docs/diode-coolmos-investigation.md).
+// ============================================================================
+
+TEST_F(DiodeValidation, SeparateSidewallChargeCurrentIsCdVdt) {
+    // ngspice 47 dioload.c:596 stores the RSW sidewall capacitance as its
+    // charge. On a reverse ramp the sidewall current must be C(V)*dV/dt;
+    // ngspice 47 gives 2.06 uA instead of 5.00 uA at t=0+ and 0.147 uA
+    // instead of 2.60 uA at -5 V.
+    const std::string netlist =
+        "RSW sidewall charge\n"
+        ".model DR D IS=1e-20 JSW=1e-20 CJO=0 CJSW=1e-12 VJSW=0.8 MJSW=0.33 RSW=1e-3 PJ=1\n"
+        "V1 a 0 PWL(0 0 1u -5)\n"
+        "D1 a 0 DR\n"
+        ".tran 10n 1u\n"
+        ".end\n";
+    auto ckt = sim_.parse(netlist);
+    const auto tran = std::get<TransientResult>(sim_.run(ckt).analysis);
+    const auto& v = tran.voltage("a");
+    const auto& i = tran.current("v1");
+    ASSERT_GT(tran.time.size(), 20u);
+    constexpr double slope = -5.0 / 1e-6;
+    for (size_t k = 1; k < tran.time.size(); ++k) {
+        const double c = 1e-12 * std::pow(1.0 - v[k] / 0.8, -0.33);
+        const double expected = -c * slope;  // the source branch current is -I(diode)
+        EXPECT_NEAR(i[k], expected, 2e-3 * std::abs(expected))
+            << "t=" << tran.time[k] << " v=" << v[k];
+    }
+}
+
+TEST_F(DiodeValidation, MergedSidewallChargeIgnoresBottomJunctionShape) {
+    // ngspice 47 dioload.c:559 uses the bottom F1 in the sidewall forward
+    // charge. With CJO=0 the bottom VJ cannot matter, but in ngspice 47 the
+    // VJ=1 diode rings at +-70 uA after crossing FCS*VJSW = 0.2 V while the
+    // VJ=VJSW diode carries the expected 0.40-0.85 uA.
+    const std::string netlist =
+        "sidewall f1\n"
+        ".model DA D IS=1e-30 JSW=1e-30 CJO=0 VJ=1.0 M=0.5 FC=0.5 CJSW=1e-12 VJSW=0.4 MJSW=0.5 FCS=0.5 PJ=1\n"
+        ".model DB D IS=1e-30 JSW=1e-30 CJO=0 VJ=0.4 M=0.5 FC=0.5 CJSW=1e-12 VJSW=0.4 MJSW=0.5 FCS=0.5 PJ=1\n"
+        "V1 a 0 PWL(0 0 1u 0.4)\n"
+        "V2 b 0 PWL(0 0 1u 0.4)\n"
+        "D1 a 0 DA\n"
+        "D2 b 0 DB\n"
+        ".tran 10n 1u\n"
+        ".end\n";
+    auto ckt = sim_.parse(netlist);
+    const auto tran = std::get<TransientResult>(sim_.run(ckt).analysis);
+    const auto& v = tran.voltage("a");
+    const auto& i1 = tran.current("v1");
+    const auto& i2 = tran.current("v2");
+    ASSERT_GT(tran.time.size(), 20u);
+    ASSERT_GT(v.back(), 0.39);
+    for (size_t k = 1; k < tran.time.size(); ++k) {
+        EXPECT_NEAR(i1[k], i2[k], 1e-9 * std::abs(i2[k]) + 1e-18) << "t=" << tran.time[k];
+        EXPECT_LT(std::abs(i1[k]), 1e-6) << "t=" << tran.time[k];
+    }
+}
+
+TEST_F(DiodeValidation, Level3WidthLengthMultiplierAppliedOnce) {
+    // ngspice 47 multiplies the level 3 W/L area and perimeter by M
+    // (diosetup.c:336-337) and scales IS/JSW/CJ by M again in diotemp.c, so
+    // for M=2 ngspice 47 gives 5.872e-08 A against 2 x 1.468e-08 A for two
+    // M=1 instances.
+    const std::string netlist =
+        "level 3 multiplier\n"
+        ".model D3M D LEVEL=3 IS=1e-4 JSW=1e-9 RS=1e-3 CJO=1e-4 CJSW=1e-10 XW=1u\n"
+        "V1 a 0 0.6\n"
+        "V2 b 0 0.6\n"
+        "DM a 0 D3M W=10u L=4u M=2\n"
+        "DP1 b 0 D3M W=10u L=4u\n"
+        "DP2 b 0 D3M W=10u L=4u\n"
+        ".op\n"
+        ".end\n";
+    auto ckt = sim_.parse(netlist);
+    const auto dc = sim_.run_dc(ckt);
+    const double i_m2 = dc.current("v1");
+    const double i_parallel = dc.current("v2");
+    // Newton stops within ABSTOL (1e-12 A) and each instance adds GMIN, so
+    // 1e-11 A bounds the solution noise; the ngspice 47 error is 2.9e-08 A.
+    EXPECT_NEAR(i_parallel, -2.0 * 1.468071e-08, 1e-11);
+    EXPECT_NEAR(i_m2, i_parallel, 1e-11);
 }

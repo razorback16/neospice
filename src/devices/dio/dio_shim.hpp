@@ -31,6 +31,16 @@ namespace neospice::dio {
 #ifndef REFTEMP
 #define REFTEMP 300.15
 #endif
+// ngspice 47 const.h: CONSTepsSiO2 = 3.9 * CONSTepsZero, with
+// CONSTepsZero = 1 / (CONSTmuZero * c^2) and CONSTmuZero = 4*pi*1e-7.
+#ifndef CONSTepsSiO2
+#define CONSTepsSiO2 (3.9 * (1.0 / ((4.0 * 3.1415926535897932384626433832795 * 1E-7) * \
+                                    299792458.0 * 299792458.0)))
+#endif
+// ngspice frontend debug flag; neospice never prints the debug-only notes.
+#ifndef ft_ngdebug
+#define ft_ngdebug false
+#endif
 
 // --- Error codes (subset of UCB sperror.h used by Phase 1a files) -----------
 namespace Shim {
@@ -195,6 +205,7 @@ namespace Shim {
 double DEVlimvds  (double vnew, double vold);
 double DEVpnjlim  (double vnew, double vold, double vt, double vcrit, int *icheck);
 double DEVfetlim  (double vnew, double vold, double vto);
+double DEVlimitlog(double deltemp, double deltemp_old, double LIM_TOL, int *check);
 
 /// Predictor extrapolation: predict a state value from history using
 /// linear extrapolation.  Matches ngspice's DEVpred() in devsup.c.

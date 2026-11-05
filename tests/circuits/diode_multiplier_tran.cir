@@ -1,0 +1,10 @@
+Diode instance multiplier M in transient (switching with stored charge)
+.model DT D IS=1e-14 ISR=2e-11 NR=2 RS=2 CJO=4p VJ=0.7 M=0.45 TT=20n BV=30 IBV=10u
+V1 in 0 PULSE(-5 5 20n 2n 2n 100n 200n)
+R1 in a 100
+D1 a 0 DT M=3
+V2 in2 0 PULSE(5 -5 20n 2n 2n 100n 200n)
+R2 in2 b 100
+D2 b 0 DT M=1.5 AREA=2
+.tran 0.5n 400n
+.end

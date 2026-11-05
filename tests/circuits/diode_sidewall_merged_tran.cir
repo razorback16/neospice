@@ -1,0 +1,10 @@
+Merged sidewall junction (no RSW) in transient, crossing FCS*VJSW
+* The sidewall depletion charge enters its forward (FC) branch at 0.5 V
+* right after a Newton-failure step cut, so the integration-order history
+* after a rejected step is exercised as well.
+.model DSM D IS=1e-15 JSW=1e-13 NS=1.3 PJ=5 RS=5 CJO=2p CJSW=4p MJSW=0.33 TT=5n
+V1 in 0 PULSE(-3 3 10n 1n 1n 50n 100n)
+R1 in a 200
+D1 a 0 DSM M=2
+.tran 0.25n 200n
+.end

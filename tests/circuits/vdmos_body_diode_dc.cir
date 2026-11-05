@@ -1,0 +1,25 @@
+VDMOS body diode forward and reverse (N and P channel, M and RB)
+* The channel is held off (VGS=0) so the body diode carries the current.
+* Forward: drain pulled below source. Reverse: breakdown through BV/IBV/NBV.
+.model DN VDMOS(Vto=2 Kp=1 Rd=10m Rs=10m Is=1e-12 N=1.1 Rb=0.5 BV=40 IBV=1m NBV=1.5 Rds=1meg)
+.model DP VDMOSP(Vto=-2 Kp=1 Rd=10m Rs=10m Is=1e-12 N=1.1 Rb=0.5 BV=40 IBV=1m NBV=1.5)
+* N forward
+Vd1 d1 0 -1.5
+Rl1 d1 x1 1
+M1 x1 0 0 DN
+Vd2 d2 0 -1.5
+Rl2 d2 x2 1
+M2 x2 0 0 DN M=3
+* N reverse into breakdown
+Vd3 d3 0 45
+Rl3 d3 x3 1k
+M3 x3 0 0 DN M=2
+* P forward and reverse
+Vd4 d4 0 1.5
+Rl4 d4 x4 1
+M4 x4 0 0 DP M=2
+Vd5 d5 0 -45
+Rl5 d5 x5 1k
+M5 x5 0 0 DP
+.op
+.end

@@ -56,8 +56,8 @@ Without `UIC`, its history starts from the DC operating point. With `UIC`, it
 uses `IC=` values, defaulting to zero. Tests cover DC, AC, delayed pulses,
 reflections and explicit initial conditions.
 
-[VDMOS](vdmos-compatibility.md) supports DC operating points and sweeps.
-AC, noise and self-heating requests fail explicitly.
+[VDMOS](vdmos-compatibility.md) supports DC operating points, sweeps and
+transient analysis. AC, noise and self-heating requests fail explicitly.
 
 ### Convergence & Numerical Features
 
@@ -136,10 +136,12 @@ its fixture. It passes as a classification test, not as a numerical match.
 
 ### Diode and other device behavior
 
-- Diode grading coefficients retain values above 0.9. Instance `TEMP`/`DTEMP`
-  affect device evaluation and series-resistance noise. Explicit `TEMP=0` applies.
-  Exact `M=1`, registry geometry and wider option coverage still need review.
-  See [diode and CoolMOS findings](diode-coolmos-investigation.md).
+- The diode is migrated from the pinned ngspice 47 source: multiplier `M`,
+  separate sidewall junction (`RSW`), level 3 metal/poly capacitances,
+  `TLEV=2` and soft reverse recovery (`VP`) match ngspice 47. neospice does
+  not copy three proven ngspice 47 diode defects (RSW sidewall charge,
+  sidewall `F1`, level 3 `M` applied twice). See
+  [diode and CoolMOS findings](diode-coolmos-investigation.md).
 - MES keeps `AREA` and `M` independent. Its noise includes series-resistance,
   channel thermal and flicker sources. Tests cover polarity, geometry,
   temperature and prior device-state offsets.
