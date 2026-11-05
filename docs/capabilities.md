@@ -46,7 +46,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | Switches | S (voltage), W (current), with hysteresis |
 | Transmission lines | T (lossless Branin), O (LTRA: RC/RG/LC/RLC) |
 | Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
-| JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES (GaAs NMF/PMF), HFET1 (Curtice cubic), HFET2 (Chalmers) |
+| JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS9 (levels 1/2/3/9) |
 | BSIM bulk | BSIM3v32 (level 49/v3.24), BSIM3 (level 49/v3.3), BSIM4v7 (level 14, AC NQS and correlated gate noise) |
 | SOI/HiSIM | BSIMSOI (levels 10/58, six terminals), HiSIM2 (levels 61/68), HiSIM_HV (level 73, five terminals with self-heating) |
