@@ -1,0 +1,10 @@
+* ngspice 47 resparam.c: a zero resistor becomes RESMIN = 1e-12 ohm, not 1 mOhm
+I1 0 a 1
+R0 a b 0
+R1 b 0 1
+I2 0 c 1k
+R2 c 0 0
+I3 0 d 1
+R3 d 0 1e-15
+.op
+.end

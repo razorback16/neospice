@@ -1,0 +1,7 @@
+* ngspice 47 resnoise.c: thermal noise at the instance TEMP or CKTtemp + DTEMP
+V1 in 0 DC 0 AC 1
+R1 in out 1k temp=150
+R2 out 0 2k dtemp=80
+R3 out 0 3k
+.noise v(out) V1 dec 2 1k 100k
+.end

@@ -10,11 +10,25 @@ Resistor::Resistor(std::string name, int32_t node_pos, int32_t node_neg, double 
     : Device(std::move(name)), np_(node_pos), nn_(node_neg),
       resistance_nom_(resistance), resistance_eff_(resistance)
 {
-    // ngspice (restemp.c) uses the given resistance directly; its 1 mOhm
-    // default applies only when no resistance is specified. Guard only against
-    // a zero/non-finite value to avoid division by zero in the conductance.
-    if (!(std::isfinite(resistance_eff_)) || resistance_eff_ == 0.0)
-        resistance_eff_ = 1e-3;
+    // A given resistance passes through the ngspice 47 resparam.c clamp.
+    resistance_nom_ = resistance_eff_ = clamp_given_resistance(resistance);
+}
+
+double Resistor::clamp_given_resistance(double r) {
+    // ngspice 47 resparam.c (RES_RESIST): |R| below RESMIN = 1e-12 becomes
+    // +/-RESMIN, keeping the sign; 0 becomes +RESMIN. (ngspice 42 turned 0
+    // into 1 mOhm.) The 1 mOhm default of restemp.c applies only when no
+    // resistance is given; see set_resistance_not_given().
+    constexpr double kResMin = 1e-12;
+    if (r >= 0 && r < kResMin) return kResMin;
+    if (r < 0 && r > -kResMin) return -kResMin;
+    return r;
+}
+
+void Resistor::set_resistance_not_given() {
+    // ngspice 47 restemp.c RESupdate_conduct: "resistance too low or not
+    // given, set to 1 mOhm".
+    resistance_nom_ = resistance_eff_ = 1e-3;
 }
 
 void Resistor::stamp_pattern(SparsityBuilder& builder) const {
@@ -59,7 +73,10 @@ void Resistor::ac_stamp(const std::vector<double>& /*voltages*/,
 std::vector<Device::NoiseSource> Resistor::noise_sources(
     double freq, const std::vector<double>& dc_solution) const {
     const double G = 1.0 / resistance_eff_;
-    double spectral_density = 4.0 * BOLTZMANN * sim_temp_ * G;
+    // ngspice 47 resnoise.c: NevalSrcInstanceTemp at CKTtemp + dtemp, where
+    // dtemp is TEMP - CKTtemp when the instance TEMP is given, else DTEMP.
+    const double noise_temp = (temp_ > 0) ? temp_ : sim_temp_ + dtemp_;
+    double spectral_density = 4.0 * BOLTZMANN * noise_temp * G;
 
     // Flicker (1/f) noise: S = Kf * |I_dc|^Af / f
     if (noise_kf != 0.0 && freq > 0.0) {

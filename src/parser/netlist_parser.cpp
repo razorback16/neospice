@@ -2019,6 +2019,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t np = node_raw(tokens[1]);
             int32_t nn = node_raw(tokens[2]);
             double val = 0.0;
+            bool val_given = true;
             size_t model_start = 4;
             std::string resistor_model_key = "__default_r__";
             try {
@@ -2033,14 +2034,17 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (mit != res_models.end()) {
                     resistor_model_key = to_lower(tokens[3]);
                     val = 0.0; // resistance may follow the model name
+                    val_given = false;
                     for (size_t k = 4; k < tokens.size(); ++k) {
                         std::string tl = to_lower(tokens[k]);
                         if (tl.starts_with("r=")) {
-                            try { val = parse_value(tokens[k].substr(2)); } catch (const ParseError&) {}
+                            try { val = parse_value(tokens[k].substr(2)); val_given = true; }
+                            catch (const ParseError&) {}
                             break;
                         }
                         if (tl.find('=') != std::string::npos) continue; // skip TC1=, etc.
-                        try { val = parse_value(tokens[k]); break; } catch (const ParseError&) {}
+                        try { val = parse_value(tokens[k]); val_given = true; break; }
+                        catch (const ParseError&) {}
                     }
                 } else {
                     fprintf(stderr, "Warning: Line %d: Resistor '%s' has unrecognized value/model '%s' — skipping\n",
@@ -2050,6 +2054,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 model_start = 4;
             }
             auto r = std::make_unique<Resistor>(name, np, nn, val);
+            if (!val_given) r->set_resistance_not_given();
 
             // First pass: apply model defaults (if model reference present)
             for (size_t k = 3; k < tokens.size(); ++k) {

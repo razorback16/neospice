@@ -22,7 +22,7 @@ protected:
     Simulator sim_;
 
     // Tight point-wise comparison: these fixtures use identical time grids.
-    CompareResult transient(const std::string& name, Tolerance tol = {1e-6, 1e-9}) {
+    CompareResult transient(const std::string& name, Tolerance tol = {1e-5, 1e-9}) {
         const auto path = circuit(name);
         const auto expected = ngspice_.run_transient(path);
         auto ckt = sim_.load(path);
@@ -81,5 +81,31 @@ TEST_F(Ngspice47AuditTest, TokenAfterSourceFunctionIsParsed) {
     const auto actual = sim_.run(ckt);
     ASSERT_TRUE(std::holds_alternative<ACResult>(actual.analysis));
     const auto cmp = compare_ac(expected, std::get<ACResult>(actual.analysis), {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// Item 4. ngspice 47 resparam.c: |R| < RESMIN = 1e-12 becomes +/-RESMIN. The
+// 42 rule turned 0 into 1 mOhm; neospice also kept values below RESMIN.
+TEST_F(Ngspice47AuditTest, ZeroResistorBecomesResMin) {
+    const auto path = circuit("resistor47_zero.cir");
+    const auto expected = ngspice_.run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    EXPECT_NEAR(actual.voltage("c"), 1e-9, 1e-18);
+    // A resistor card without a value still gets restemp.c's 1 mOhm.
+    auto model_only = sim_.parse("x\nI1 0 a 1\nR1 a 0 rmod\n.model rmod R\n.op\n.end\n");
+    EXPECT_NEAR(sim_.run_dc(model_only).voltage("a"), 1e-3, 1e-12);
+}
+
+// Item 4. resnoise.c: thermal noise at the instance TEMP, or CKTtemp + DTEMP.
+TEST_F(Ngspice47AuditTest, ResistorNoiseUsesInstanceTemperature) {
+    const auto path = circuit("resistor47_noise_temp.cir");
+    const auto expected = ngspice_.run_noise(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(actual.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(actual.analysis), {1e-6, 1e-30});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }

@@ -43,8 +43,14 @@ public:
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return resistance_eff_; }
     bool set_value(double value) override {
-        resistance_nom_ = value; resistance_eff_ = value; return true;
+        resistance_nom_ = resistance_eff_ = clamp_given_resistance(value);
+        return true;
     }
+
+    /// ngspice 47 resparam.c RESMIN clamp for a given resistance value.
+    static double clamp_given_resistance(double r);
+    /// No resistance on the card: ngspice 47 restemp.c uses 1 mOhm.
+    void set_resistance_not_given();
 
     /// Apply temperature-dependent adjustment to effective resistance.
     /// Called once during circuit finalize (or whenever temperature changes).
