@@ -261,15 +261,15 @@ The GAUSS and `OpAmp_BB` failures are fixed in 9ff1b2b and a07783f, so
 primary NG_ONLY drops to 534 without the scope, or 23 in scope. 3 of the 7 fixed fixtures now MATCH and 4 now
 MISMATCH. The evidence README lists four open items. Three are now fixed:
 
-- The DIO `vj` allowlist is fixed in dbcdc71. A diode temperature expression
+- The DIO `vj` allowlist is fixed in 3b3fcef. A diode temperature expression
   is accepted on every parameter that `DIOsetup` does not read.
-- `nds0605` is fixed in fdf62b5. The deferred expression follows the
+- `nds0605` is fixed in b71d70a. The deferred expression follows the
   `INPgetTree` acceptance rule.
-- The `.if` deck (`tswitch`) is fixed in b10b221, which implements
+- The `.if` deck (`tswitch`) is fixed in 67fe7bf, which implements
   `.if/.elseif/.else/.endif`.
 - The DC nonconvergence cases are unchanged and still open.
 
-59e81ed and 54e38bc read model parameters written as `KEY value`, without the
+abfff65 and 125f332 read model parameters written as `KEY value`, without the
 `=`, as ngspice 47 `create_model` does.
 
 These changes were checked with a before/after run on 2026-11-04. The run
