@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace neospice {
@@ -34,6 +35,10 @@ struct ModelCard {
     // Stored lowercase for case-insensitive lookup.  Values are parsed as
     // doubles; integer/flag BSIM4 parameters cast from double at dispatch.
     std::unordered_map<std::string, double> params;
+    // Names that appeared with no value after them. They are stored in
+    // params as 1.0 (a flag); a real or integer parameter of the device
+    // reads 0 instead, as ngspice's INPevaluate does on a missing number.
+    std::unordered_set<std::string> valueless_params;
     // Preserve source order and duplicate assignments. ngspice evaluates
     // deferred temperature expressions after ordinary parameters, in reverse
     // order, so the first temperature assignment takes final precedence.

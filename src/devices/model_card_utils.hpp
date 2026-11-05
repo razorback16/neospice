@@ -108,8 +108,13 @@ void convert_model_card_params(
 
         IfValue v{};
         int dtype = entry->dataType & 0x1F;
+        // A real or integer name with no number after it: INPevaluate fails,
+        // returns 0, and create_model still sets the parameter (inpgmod.c).
+        const bool valueless = card.valueless_params.contains(lkey);
         if (dtype & ucb_if::REAL) {
-            v.rValue = val;
+            v.rValue = valueless ? 0.0 : val;
+        } else if (valueless && (dtype & ucb_if::INTEGER)) {
+            v.iValue = 0;
         } else if (dtype & ucb_if::INTEGER) {
             if (!(val >= std::numeric_limits<int>::min() && val <= std::numeric_limits<int>::max()))
                 throw ParseError("Model '" + card.name + "': integer parameter out of range for '" +

@@ -115,14 +115,51 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
         if (braces || quote) throw ParseError("Model '" + card.name + "': unterminated expression");
         flush();
 
-        // Parse key=value pairs: expect key, =, value.
-        // Bare tokens without '=' are treated as flag parameters (value = 1.0).
-        // This handles LTRA flags like nocontrol, steplimit, lininterp, etc.
-        // After each key=value, check for PSpice DEV/LOT tolerance annotations.
+        // ngspice 47 create_model (inpgmod.c) reads each parameter name with
+        // INPgetTok, which skips '=' as a separator, and then reads the value
+        // with INPgetValue/INPevaluate, which skips a leading '=' as well. The
+        // '=' is therefore optional: "IS=1e-14", "IS 1e-14" and "IS(1e-14)"
+        // are the same assignment. A name that parses as a number is not a
+        // parameter and is dropped without a warning.
+        //
+        // A name with no value after it is kept as a flag (value 1.0, e.g.
+        // LTRA nocontrol, VDMOS pchan) and recorded in valueless_params. For a
+        // real or integer parameter ngspice's INPevaluate fails on the next
+        // token, leaves it unread and stores 0; convert_model_card_params
+        // applies that rule because only the device table knows the type.
+        // After each value, check for PSpice DEV/LOT tolerance annotations.
+        auto is_value_token = [&](const std::string& tok) {
+            if (tok.empty()) return false;
+            const char c0 = tok[0];
+            if (c0 == '{' || c0 == '\'' || c0 == '"') return true;
+            // INPevaluate: optional sign, then a digit or '.'.
+            size_t p = (c0 == '+' || c0 == '-') ? 1 : 0;
+            if (p < tok.size() &&
+                (std::isdigit(static_cast<unsigned char>(tok[p])) || tok[p] == '.'))
+                return true;
+            // A bare .param name is an expression in either form.
+            return params.contains(to_lower(tok));
+        };
+        auto is_numeric_name = [](const std::string& tok) {
+            // create_model: strtod(parm) consumed something -> no message.
+            char* end = nullptr;
+            std::strtod(tok.c_str(), &end);
+            return end != tok.c_str();
+        };
         for (size_t i = 0; i < ptokens.size(); ) {
+            if (ptokens[i] == "=") { ++i; continue; }
             std::string key = to_lower(ptokens[i]);
-            if (i + 2 < ptokens.size() && ptokens[i + 1] == "=") {
-                const auto& value_token = ptokens[i + 2];
+            size_t vi = i + 1;
+            bool had_equals = false;
+            while (vi < ptokens.size() && ptokens[vi] == "=") { ++vi; had_equals = true; }
+            const bool has_value = vi < ptokens.size() &&
+                (had_equals || is_value_token(ptokens[vi]));
+            if (!has_value && is_numeric_name(ptokens[i])) {
+                i += 1;
+                continue;
+            }
+            if (has_value) {
+                const auto& value_token = ptokens[vi];
                 std::string expression = value_token;
                 const bool quoted = expression.size() >= 2 &&
                     ((expression.front() == '\'' && expression.back() == '\'') ||
@@ -140,7 +177,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                             key == "t_rel_global" || key == "t_rel_local")
                             throw ParseError("Model '" + card.name + "': temperature-dependent '" + key + "' is not supported");
                         card.temperature_expressions.emplace_back(key, std::move(expression));
-                        i += 3;
+                        i = vi + 1;
                         continue;
                     }
                     val = eval_expression(expression, {}, true);
@@ -149,7 +186,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                         val = parse_spice_number(value_token);
                     } catch (const ParseError&) {
                         // Non-numeric metadata such as mfg=USSR is not an expression.
-                        i += 3;
+                        i = vi + 1;
                         continue;
                     }
                 }
@@ -160,8 +197,11 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                 // don't know t_abs/t_measured/etc. and would warn "unknown".
                 bool is_temp_meta = (key == "t_measured" || key == "t_abs" ||
                                      key == "t_rel_global" || key == "t_rel_local");
-                if (!is_temp_meta) card.params[key] = val;
-                i += 3;
+                if (!is_temp_meta) {
+                    card.params[key] = val;
+                    card.valueless_params.erase(key);
+                }
+                i = vi + 1;
 
                 if (key == "t_measured")        card.t_measured = val;
                 else if (key == "t_abs")        card.t_abs = val;
@@ -218,6 +258,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
             } else {
                 // Bare token — flag parameter (e.g., nocontrol, steplimit)
                 card.params[key] = 1.0;
+                card.valueless_params.insert(key);
                 i += 1;
             }
         }

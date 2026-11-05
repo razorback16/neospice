@@ -1282,9 +1282,13 @@ ModelCard* NetlistParser::ensure_model(ParseState& state, const std::string& nam
                 // Merge params: start with base, overlay derived.
                 auto merged = base->params;
                 auto expressions = base->temperature_expressions;
+                auto valueless = base->valueless_params;
                 for (const auto& [pk, pv] : card.params) {
                     merged[pk] = pv;
+                    if (!card.valueless_params.contains(pk)) valueless.erase(pk);
+                    else valueless.insert(pk);
                 }
+                card.valueless_params = std::move(valueless);
                 // AKO copies the base assignments before the derived ones.
                 // Preserve that order for the later reverse temperature pass;
                 // neither literals nor later expressions delete earlier ones.

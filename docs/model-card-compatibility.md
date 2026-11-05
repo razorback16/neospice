@@ -9,6 +9,19 @@ signs delimit tokens. Numeric parameters accept commas and optional groups.
 These boundaries follow ngspice 47's `inpdomod.c` and `inpgtok.c`.
 They do not establish complete expression, alias or model-language compatibility.
 
+The `=` between a parameter name and its value is optional, as in ngspice 47
+`create_model` (`inpgmod.c`): `INPgetTok` reads the name, and `INPevaluate`
+reads the value, and both skip `=`, `(` and `,`. `IS 1e-14`, `IS=1e-14` and
+`IS(1e-14)` are the same assignment. The next token is the value when it starts
+with a digit, `.`, a sign followed by a digit, a brace or a quote, or when it is
+a `.param` name. Otherwise the name has no value. It stays a flag (`PCHAN`,
+`NOCONTROL`), and a real or integer device parameter reads 0, because
+`INPevaluate` returns 0 without consuming the next token. A number in the name
+position is dropped without a warning, as `create_model` does.
+`ParserPsaCompare.ModelParametersWithoutEqualsMatchNgspice47` compares
+BJT, JFET and diode cards in this form with ngspice 47 (corpus case
+`Sborka.lib::BFU520W`).
+
 `Parser.ModelParametersBeforeInsideAndAfterParentheses` checks six layouts.
 `BJTParser.MixedModelSyntaxInstantiatesVbicAndMatchesNgspice47` checks a nine-cell
 NPN/PNP fixture with VBIC levels 4/9 and classical BJT levels 0/1/2.
