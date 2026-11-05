@@ -183,6 +183,17 @@ Three analytic tests check the corrected behavior directly:
 - `MergedSidewallChargeIgnoresBottomJunctionShape`
 - `Level3WidthLengthMultiplierAppliedOnce`
 
+Corpus check (2026-11-04, ngspice 47, 60 s timeout on a loaded machine):
+`tools/compare_kicad_models.py --category Diode` gives 852 MATCH and 360
+BOTH_FAIL out of 1212 both before and after the re-migration, with no status
+transitions. All 360 BOTH_FAIL rows are `zener.lib` subcircuits that use an
+undefined model `DR`. The worst diff/tol over all compared signals fell from
+0.0081 (`BAS516`) to 0. That tool skips `VDMOS` models (its `.model` pattern
+reads `VDMOS(KP=...` as the type). A separate operating-point check of all
+825 `MOS.lib` VDMOS models (on-state channel and forward body diode) matched
+ngspice 47 before and after, with the worst diff/tol falling from 0.089 to
+4.6e-11.
+
 ### Remaining
 
 - ngspice 47 applies instance parameters given on a `.model` line as
