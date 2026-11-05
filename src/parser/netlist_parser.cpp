@@ -3,6 +3,7 @@
 #include "parser/tokenizer.hpp"
 #include "parser/subcircuit.hpp"
 #include "parser/subcircuit_expand.hpp"
+#include "parser/conditionals.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
 #include "devices/device_registry.hpp"
@@ -1097,12 +1098,24 @@ void NetlistParser::pass04_collect_globals(ParseState& state) {
 // Pass 0.5: Expand subcircuit instances
 // ---------------------------------------------------------------------------
 void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
+    {
+        int balance = dot_if_balance(state.lines);
+        for (const auto& [name, def] : state.subcircuit_defs)
+            balance += dot_if_balance(def.body);
+        if (balance != 0)
+            std::fprintf(stderr, "Error: Mismatch of .if ... .endif statements!\n"
+                                 "    This may cause subsequent errors.\n");
+    }
     // Expand X instances into primitive element lines.
     // After this step, `lines` contains no X elements.
     // Always call — even when subcircuit_defs is empty — so that X lines
     // referencing undefined subcircuits produce a proper ParseError.
     state.lines = expand_all_instances(state.lines, state.subcircuit_defs,
                                        state.global_params, state.global_nodes);
+    // .if/.elseif/.else/.endif on the flattened deck, as ngspice 47 dotifeval
+    // runs after subcircuit expansion. Top-level conditions use the top-level
+    // parameters; expanded ones were substituted per instance.
+    state.lines = apply_dot_if(std::move(state.lines), state.global_params);
 }
 
 // ---------------------------------------------------------------------------
@@ -4738,8 +4751,8 @@ void NetlistParser::expand_subcircuit_into(
         xline.tokens.push_back(k + "=" + v);
 
     // Expand the X-line into primitive element lines
-    auto expanded_lines = expand_all_instances(
-        {xline}, defs.subcircuit_defs, defs.params, {});
+    auto expanded_lines = apply_dot_if(expand_all_instances(
+        {xline}, defs.subcircuit_defs, defs.params, {}), defs.params);
 
     // Create ParseState targeting caller's circuit; definitions stay read-only.
     ParseState state(ckt, defs.subcircuit_defs);

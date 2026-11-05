@@ -1,4 +1,5 @@
 #include "parser/subcircuit_expand.hpp"
+#include "parser/conditionals.hpp"
 #include "parser/expression.hpp"
 #include "core/types.hpp"
 #include <algorithm>
@@ -1146,6 +1147,22 @@ std::vector<TokenizedLine> expand_instance(
             }
             result.push_back(new_line);
             continue;
+        }
+
+        // numparam conditionals: substitute the condition with this
+        // instance's parameters and keep the control lines for apply_dot_if,
+        // which removes the branches not taken from the flattened deck.
+        switch (dot_if_kind(line.tokens)) {
+        case DotIfKind::If:
+        case DotIfKind::ElseIf:
+            result.push_back(substitute_dot_if(line, params));
+            continue;
+        case DotIfKind::Else:
+        case DotIfKind::EndIf:
+            result.push_back(line);
+            continue;
+        case DotIfKind::None:
+            break;
         }
 
         // Skip other dot commands that aren't element lines

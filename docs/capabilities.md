@@ -71,6 +71,25 @@ transient analysis. AC, noise and self-heating requests fail explicitly.
 
 `.param` expressions, `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T)
 
+`.if(expr)` / `.elseif(expr)` / `.else` / `.endif` follow ngspice 47 numparam.
+The condition is the text between the first `(` and the last `)` of the line.
+Inside a subcircuit it is evaluated with each instance's parameters during
+expansion, and the branches not taken are then removed from the flattened deck,
+as `dotifeval`/`recifeval` (`inp.c`) do. A condition is true for every finite
+nonzero value (recifeval tests `atoi()` of the substituted number). Nested
+blocks are evaluated where they stand. `.param`, `.func` and `.global` lines are
+read in every branch, because ngspice consumes them before the conditional pass;
+for `.param` the last definition wins. A `.if` without parentheses, an undefined
+parameter in a condition, and a control line outside any block are errors, as
+in 47. A missing `.endif` prints the 47 mismatch message and leaves the rest of
+the deck in the open branch. One difference remains: ngspice 47 also evaluates
+brace expressions on top-level lines of a branch not taken, so an undefined
+parameter there is fatal. neospice does not evaluate those lines. It also accepts
+an undefined parameter on an active top-level line with a warning.
+`ParserPsaCompare.TopLevelDotIfMatchesNgspice47`,
+`ParserPsaCompare.SubcircuitDotIfPerInstanceMatchesNgspice47` and
+`ParserPsaCompare.DotIfErrorsFollowNgspice47` cover these cases.
+
 neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
 these blocks, as ngspice does when it builds the circuit, so script lines never
 become circuit elements. An analysis that appears only inside a control block

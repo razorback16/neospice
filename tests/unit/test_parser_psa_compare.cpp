@@ -178,3 +178,121 @@ TEST(ParserPsaCompare, TemperatureExpressionTextInsideParenthesesIsRejected) {
         (void)sim.run_dc(ckt);
     }, std::exception);
 }
+
+// numparam conditionals at the top level. ngspice 47 dotifeval/recifeval
+// (inp.c) take a condition as true when atoi() of the number numparam wrote
+// is nonzero, which holds for every finite nonzero value: 0.5, -0.3 and 1e-20
+// all select the .if branch. .elseif is taken when the earlier conditions
+// are false. The baseline emitted every branch.
+TEST(ParserPsaCompare, TopLevelDotIfMatchesNgspice47) {
+    expect_op_matches_ngspice47("dotif_top", R"(top-level .if
+.param half=0.5 neg=-0.3 tiny=1e-20 zero=0
+V1 in 0 1
+.if (half)
+R1 in a 1k
+.else
+R1 in a 2k
+.endif
+Ra a 0 1k
+.if (neg)
+R2 in b 1k
+.else
+R2 in b 2k
+.endif
+Rb b 0 1k
+.if(tiny)
+R3 in c 1k
+.else
+R3 in c 2k
+.endif
+Rc c 0 1k
+.if (zero)
+R4 in d 1k
+.elseif (half > 0.1)
+R4 in d 3k
+.elseif (half > 0.2)
+R4 in d 5k
+.else
+R4 in d 2k
+.endif
+Rd d 0 1k
+.op
+.end
+)");
+}
+
+// Inside a subcircuit numparam substitutes the condition with each
+// instance's parameters before the conditional pass, and a nested .if is
+// evaluated where it stands. A .model card inside a branch is conditional
+// too (the tswitch.cir pattern). .param lines are numparam's own and are not
+// conditional: both definitions of rv are read and the last one wins.
+TEST(ParserPsaCompare, SubcircuitDotIfPerInstanceMatchesNgspice47) {
+    expect_op_matches_ngspice47("dotif_subckt", R"(per-instance .if
+.param sel=1
+.if (sel == 1)
+.param rv=1k
+.else
+.param rv=5k
+.endif
+V1 in 0 1
+R1 in a {rv}
+Ra a 0 1k
+.subckt cell p n mode=0 inner=0
+.if (mode == 0)
+Rx p n 1k
+.elseif (mode == 1)
+.if (inner)
+Rx p n 2k
+.else
+Rx p n 3k
+.endif
+.else
+Rx p n 4k
+.endif
+.ends
+.subckt sw2 p n on=0
+S1 p n c 0 tsw
+.if(on==0)
+.model tsw sw vt=1 vh=0.02 ron=10 roff=1meg
+Vc c 0 2
+.else
+.model tsw sw vt=1 vh=0.02 ron=1meg roff=10
+Vc c 0 0
+.endif
+.ends
+X1 in b cell mode=0
+Rb b 0 1k
+X2 in c cell mode=1 inner=1
+Rc c 0 1k
+X3 in d cell mode=1 inner=0
+Rd d 0 1k
+X4 in e cell mode=2
+Re e 0 1k
+X5 in f sw2 on=0
+Rf f 0 1k
+X6 in g sw2 on=1
+Rg g 0 1k
+.op
+.end
+)");
+}
+
+// ngspice 47 error behaviour: a .if without parentheses is fatal in
+// inp_dot_if ("Bad sytax"), an undefined parameter in a condition is fatal in
+// numparam, and a control line outside any .if block stays in the deck and is
+// an unimplemented dot command. A missing .endif is only a message; the rest
+// of the deck then belongs to the open branch.
+TEST(ParserPsaCompare, DotIfErrorsFollowNgspice47) {
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    EXPECT_THROW(sim.parse("t\nV1 in 0 1\n.if 1\nR1 in 0 1k\n.endif\n.op\n.end\n"),
+                 std::exception);
+    EXPECT_THROW(sim.parse("t\nV1 in 0 1\n.if (nosuch == 1)\nR1 in 0 1k\n.endif\n"
+                           "R2 in 0 1k\n.op\n.end\n"),
+                 std::exception);
+    EXPECT_THROW(sim.parse("t\nV1 in 0 1\nR1 in 0 1k\n.endif\n.op\n.end\n"),
+                 std::exception);
+    auto ckt = sim.parse("t\nV1 in 0 1\nR1 in a 1k\nRa a 0 1k\n.if (0)\nRb a 0 1k\n");
+    const auto result = sim.run_dc(ckt);
+    EXPECT_NEAR(result.voltage("a"), 0.5, 1e-12);
+}
