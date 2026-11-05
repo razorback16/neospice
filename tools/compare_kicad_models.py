@@ -22,6 +22,7 @@ Usage:
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -47,12 +48,28 @@ RELTOL = 1e-3    # 0.1%
 VNTOL  = 1e-6    # 1 uV
 ABSTOL = 1e-9    # 1 nA (SPICE ITOL default)
 
+# Historical per-simulator wall-clock limit. A loaded machine can push a slow
+# but convergent deck over it, so every results record names the limit used.
+DEFAULT_TIMEOUT_SECONDS = 10.0
+
 
 def case_key(result_or_test):
     """Return the stable identity shared by generated tests and saved rows."""
     if isinstance(result_or_test, dict):
         return (result_or_test['file'], result_or_test['name'])
     return (result_or_test[4], result_or_test[1])
+
+
+def positive_seconds(value):
+    """argparse type for a finite, positive number of seconds."""
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number of seconds: {value!r}')
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError(
+            'timeout must be a positive, finite number of seconds')
+    return seconds
 
 
 def parse_case_selector(value):
@@ -254,7 +271,78 @@ def parse_raw_file(path, require_operating_point=False):
     return parsed[0][2]
 
 
-def run_simulator(netlist_text, sim_bin, is_ngspice=False, timeout=10):
+def source_revision(source, inferred=False):
+    """Record the revision of the source a simulator binary was built from.
+
+    A binary does not identify its own source, so the caller names the tree.
+    For a Git work tree this records ``git describe --always --dirty --tags``,
+    the commit, and whether tracked files are clean. Untracked files are
+    counted separately. A plain file, such as a release archive, is recorded
+    by its SHA-256. ``inferred`` marks a tree guessed from the binary's
+    location rather than named explicitly.
+    """
+    if source is None:
+        return None
+    source = Path(source).resolve()
+    record = dict(path=str(source), inferred=inferred)
+    if source.is_file():
+        record.update(kind='file', sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                      bytes=source.stat().st_size)
+        return record
+    if not source.is_dir():
+        record.update(kind='missing')
+        return record
+
+    def vcs(*args):
+        try:
+            result = subprocess.run(['git', '-C', str(source), *args],
+                                    capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    toplevel = vcs('rev-parse', '--show-toplevel')
+    if toplevel is None:
+        record.update(kind='directory', git=None)
+        return record
+    status = vcs('status', '--porcelain=v1', '--untracked-files=normal')
+    lines = status.splitlines() if status else []
+    tracked = [line for line in lines if not line.startswith('??')]
+    record.update(kind='git', toplevel=toplevel, commit=vcs('rev-parse', 'HEAD'),
+                  describe=vcs('describe', '--always', '--dirty', '--tags', '--abbrev=12'),
+                  clean=None if status is None else not tracked,
+                  tracked_changes=None if status is None else len(tracked),
+                  untracked_files=None if status is None else len(lines) - len(tracked))
+    return record
+
+
+def inferred_source(binary):
+    """The Git work tree containing a binary, as a fallback source guess."""
+    try:
+        result = subprocess.run(['git', '-C', str(Path(binary).resolve().parent),
+                                 'rev-parse', '--show-toplevel'],
+                                capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def run_source_revisions(neo_bin, neospice_source=None, ngspice_source=None):
+    """Source revisions of both binaries for a results record.
+
+    The neospice tree defaults to the Git work tree containing the binary,
+    marked ``inferred``. The reference is never inferred: a release build kept
+    inside another repository would otherwise get that repository's revision.
+    Without ``ngspice_source`` it is identified by its version output and hash.
+    """
+    if neospice_source is None:
+        neo = source_revision(inferred_source(neo_bin), inferred=True)
+    else:
+        neo = source_revision(neospice_source)
+    return dict(neospice=neo, reference=source_revision(ngspice_source))
+
+
+def run_simulator(netlist_text, sim_bin, is_ngspice=False, timeout=DEFAULT_TIMEOUT_SECONDS):
     """Run a simulator on a netlist.
 
     Returns (success, raw_values, stderr_text, elapsed_seconds) where
@@ -552,10 +640,12 @@ def make_isolated_driven_netlist(netlist):
 def run_one_test(args_tuple):
     """Worker function for parallel execution. Returns a result dict."""
     (kind, name, info, netlist, rel_path, neo_bin, ng_bin, ext_only,
-     force_isolated) = args_tuple
+     force_isolated, timeout) = args_tuple
 
-    neo_ok, neo_vals, neo_err, neo_time = run_simulator(netlist, neo_bin, is_ngspice=False)
-    ng_ok, ng_vals, ng_err, ng_time = run_simulator(netlist, ng_bin, is_ngspice=True)
+    neo_ok, neo_vals, neo_err, neo_time = run_simulator(
+        netlist, neo_bin, is_ngspice=False, timeout=timeout)
+    ng_ok, ng_vals, ng_err, ng_time = run_simulator(
+        netlist, ng_bin, is_ngspice=True, timeout=timeout)
 
     # Fallback: if ngspice failed (almost always a whole-library parse abort) on
     # a subckt test, retry with the target isolated into a clean lib and driven.
@@ -574,9 +664,9 @@ def run_one_test(args_tuple):
                     libf = lf.name
                 iso_netlist = iso_netlist.replace('__ISO_LIB__', libf)
                 i_neo_ok, i_neo_vals, i_neo_err, i_neo_t = run_simulator(
-                    iso_netlist, neo_bin, is_ngspice=False)
+                    iso_netlist, neo_bin, is_ngspice=False, timeout=timeout)
                 i_ng_ok, i_ng_vals, i_ng_err, i_ng_t = run_simulator(
-                    iso_netlist, ng_bin, is_ngspice=True)
+                    iso_netlist, ng_bin, is_ngspice=True, timeout=timeout)
                 if i_neo_ok and i_ng_ok:
                     isolated = True
                     netlist = iso_netlist
@@ -673,6 +763,15 @@ def main():
                         help='Save results to JSON file')
     parser.add_argument('--jobs', '-j', type=int, default=8,
                         help='Number of parallel workers (default: 8)')
+    parser.add_argument('--timeout', type=positive_seconds,
+                        default=DEFAULT_TIMEOUT_SECONDS, metavar='SECONDS',
+                        help='Per-simulator wall-clock limit in seconds '
+                             f'(default: {DEFAULT_TIMEOUT_SECONDS:g})')
+    parser.add_argument('--neospice-source', default=None, metavar='DIR',
+                        help='Source tree the neospice binary was built from '
+                             '(default: the Git tree containing the binary)')
+    parser.add_argument('--ngspice-source', default=None, metavar='PATH',
+                        help='Source tree or release archive of the ngspice binary')
     parser.add_argument('--dump-netlist', action='store_true',
                         help='Print netlist for mismatched/failing tests')
     parser.add_argument('--external-only', action='store_true', default=True,
@@ -702,7 +801,9 @@ def main():
 
     print(f"neospice: {neo_bin}")
     print(f"ngspice:  {ng_bin}")
+    print(f"timeout:  {args.timeout:g} s per simulator run")
     print()
+    revisions = run_source_revisions(neo_bin, args.neospice_source, args.ngspice_source)
 
     # Collect test circuits
     if args.baseline:
@@ -799,7 +900,8 @@ def main():
     # Prepare worker args
     ext_only = not args.include_internal
     work_items = [
-        (*t, neo_bin, ng_bin, ext_only, case_key(t) in force_isolated_keys)
+        (*t, neo_bin, ng_bin, ext_only, case_key(t) in force_isolated_keys,
+         args.timeout)
         for t in all_tests
     ]
 
@@ -991,6 +1093,8 @@ def main():
         save_data = {
             'total': total,
             'stats': dict(stats),
+            'timeout_seconds': args.timeout,
+            'source_revisions': revisions,
             'reltol': RELTOL,
             'vntol': VNTOL,
             'abstol': ABSTOL,

@@ -1,0 +1,15 @@
+{
+ "top_level_keys_only_old": [],
+ "top_level_keys_only_new": [],
+ "top_level_changed": {
+  "generator_sha256": {
+   "old": "{\"compare_kicad_models.py\": \"ecb74bf81e679c589ef688d1f4f2bc5b1efeeef5a7683fa59ce5aa44f7db07c2\", \"kicad_experiment.py\": \"d8531b131656de3dd71bf704b836127a7d3557a69c3971961e94012c7bdd3efd\", \"test_kicad_models.py\": \"167db92c3ab3989eb5125dc0f95c340da386ec563cf8c4a739d41cc99a55d654\"}",
+   "new": "{\"compare_kicad_models.py\": \"3a423472274f37709ef840dae238ac6978bb04629c20d39a4a79b3f17fb4811a\", \"kicad_experiment.py\": \"d8531b131656de3dd71bf704b836127a7d3557a69c3971961e94012c7bdd3efd\", \"test_kicad_models.py\": \"167db92c3ab3989eb5125dc0f95c340da386ec563cf8c4a739d41cc99a55d654\"}"
+  }
+ },
+ "cases_old": 34908,
+ "cases_new": 34908,
+ "same_case_ids": true,
+ "per_case_field_changes": {},
+ "cases_with_fixture_id_changes": 0
+}

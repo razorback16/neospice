@@ -19,7 +19,7 @@ import time
 from kicad_experiment import verify, digest, CORPUS_TOKEN, ASSET_TOKEN
 from compare_kicad_models import (
     parse_raw_file, compare_values, is_internal_var, is_trivial_solution,
-    RELTOL, VNTOL, ABSTOL,
+    run_source_revisions, RELTOL, VNTOL, ABSTOL, DEFAULT_TIMEOUT_SECONDS,
 )
 
 
@@ -265,7 +265,8 @@ def bounded_results(pool, execute, work, limit):
                 pass
 
 
-def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=None, jobs=1, timeout=10):
+def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=None, jobs=1,
+                   timeout=DEFAULT_TIMEOUT_SECONDS, neospice_source=None, reference_source=None):
     inputs, corpus, output = [Path(p).resolve() for p in (inputs, corpus, output)]
     neo, reference = [Path(p).resolve() for p in (neo, reference)]
     if output.exists():
@@ -287,7 +288,11 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
     plan = dict(input_manifest=file_record(inputs / 'manifest.json'),
                 selected_cases=[c['case_id'] for c in selected],
                 fixtures=[dict(case_id=r['case_id'], variant=f['variant'], fixture_id=f['fixture_id']) for r,f in work],
-                jobs=jobs, timeout_seconds=timeout, complete=False,
+                jobs=jobs, timeout_seconds=timeout,
+                # A binary does not name its source. Recorded before execution
+                # and rechecked at completion; the binary hash is in preflight.
+                source_revisions=run_source_revisions(neo, neospice_source, reference_source),
+                complete=False,
                 comparison=dict(reltol=RELTOL,vntol=VNTOL,abstol=ABSTOL,
                                 formula='abs(neo-ng) <= reltol*max(abs(neo),abs(ng))+absolute_tolerance',
                                 signals='required generated public nodes/source currents plus all non-internal reference outputs'),
@@ -318,7 +323,13 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
     if completed != len(work):
         raise ValueError('incomplete fixture accounting')
     summary = {variant: dict(sorted(counts[variant].items())) for variant in sorted(counts)}
-    plan.update(complete=True, completed_fixtures=completed, counts_by_variant=summary)
+    # The source tree may move on while a long run executes. That does not
+    # change the hashed binary, so it is recorded rather than rejected.
+    revisions_at_end = run_source_revisions(neo, neospice_source, reference_source)
+    plan.update(complete=True, completed_fixtures=completed, counts_by_variant=summary,
+                source_revisions_unchanged=revisions_at_end == plan['source_revisions'])
+    if revisions_at_end != plan['source_revisions']:
+        plan['source_revisions_at_completion'] = revisions_at_end
     write_json(output / 'run.json', plan)
     write_json(output / 'progress.json', dict(phase='complete', completed_fixtures=completed, total_fixtures=len(work), counts_by_variant=summary))
     return plan
@@ -330,10 +341,16 @@ def main():
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--case-id', action='append', help='Exact frozen declaration ID; default all cases and every planned variant')
     parser.add_argument('--jobs', type=int, default=1)
-    parser.add_argument('--timeout', type=float, default=10)
+    parser.add_argument('--timeout', type=float, default=DEFAULT_TIMEOUT_SECONDS,
+                        help='Per-simulator wall-clock limit in seconds; recorded in run.json')
+    parser.add_argument('--neospice-source', type=Path,
+                        help='Source tree the neospice binary was built from; default: the Git tree containing the binary (recorded as inferred)')
+    parser.add_argument('--ngspice-source', type=Path,
+                        help='Source tree or release archive of the reference binary; never inferred')
     args=parser.parse_args()
     plan=run_experiment(args.inputs,args.corpus,args.output,args.neospice,args.ngspice,args.spinit,
-                        case_ids=args.case_id,jobs=args.jobs,timeout=args.timeout)
+                        case_ids=args.case_id,jobs=args.jobs,timeout=args.timeout,
+                        neospice_source=args.neospice_source,reference_source=args.ngspice_source)
     print(json.dumps({k:plan[k] for k in ('complete','completed_fixtures','counts_by_variant')},indent=2))
 
 

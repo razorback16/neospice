@@ -1,0 +1,18 @@
+A nested subcircuit uses a .model of the subcircuit that encloses it
+* Reduced from the KiCad OpAmp_BB.lib OPA622 macromodels: the nested BC body
+* names PI, which is defined after it in the enclosing OPA622X1 body.
+* ngspice 47 flattens the nested instance into the enclosing body before
+* modtranslate() renames that body's models, so x1.xb.q1 uses x1's PI.
+.subckt outer vcc out
+xb vcc out bias
+.subckt bias top bot
+q1 top top mid pi
+rb mid bot 10k
+.ends bias
+.model pi npn (is=2e-15 bf=80)
+.ends outer
+v1 vcc 0 5
+x1 vcc out outer
+rl out 0 1k
+.op
+.end

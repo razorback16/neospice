@@ -1,0 +1,141 @@
+{
+ "identical_fixture_ids": 67359,
+ "joined_fixtures": 67359,
+ "ng_only_1028_by_cause": {
+  "isolated_driven": {
+   "new:digital_primitive_rejection_a7deb42": 598,
+   "persisting:parse_error:Parse error: Missing closing parenthesis": 2,
+   "persisting:parse_error:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 6,
+   "persisting:unchanged_failure:analysis_error:Simulation error: DC operating point failed to converge": 47,
+   "persisting:unchanged_failure:parse_error:Parse error: Function GAUSS requires 3 argument(..)": 1,
+   "persisting:unchanged_failure:parse_error:Parse error: Unknown parameter 'X' in expression": 1,
+   "persisting:unchanged_failure:timeout:": 2
+  },
+  "primary": {
+   "new:digital_primitive_rejection_a7deb42": 511,
+   "persisting:parse_error:Parse error: Missing closing parenthesis": 1,
+   "persisting:parse_error:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 6,
+   "persisting:unchanged_failure:analysis_error:Simulation error: DC operating point failed to converge": 15,
+   "persisting:unchanged_failure:parse_error:Parse error: Function GAUSS requires 3 argument(..)": 1,
+   "persisting:unchanged_failure:parse_error:Parse error: line N: Q card: cannot determine model name": 1,
+   "persisting:unchanged_failure:parse_error:Parse error: line N: Unknown model 'X' for BJT 'X'": 5,
+   "persisting:unchanged_failure:timeout:": 1
+  }
+ },
+ "ng_only_1028_rerun_status": {
+  "isolated_driven": {
+   "new:digital_primitive_rejection_a7deb42->NG_ONLY (neo parse_error)": 598,
+   "persisting:parse_error:Parse error: Missing closing parenthesis->NG_ONLY (neo parse_error)": 2,
+   "persisting:parse_error:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented->NG_ONLY (neo parse_error)": 6,
+   "persisting:unchanged_failure:analysis_error:Simulation error: DC operating point failed to converge->NG_ONLY (neo analysis_error)": 47,
+   "persisting:unchanged_failure:parse_error:Parse error: Function GAUSS requires 3 argument(..)->NG_ONLY (neo parse_error)": 1,
+   "persisting:unchanged_failure:parse_error:Parse error: Unknown parameter 'X' in expression->NG_ONLY (neo parse_error)": 1,
+   "persisting:unchanged_failure:timeout:->MATCH (neo ok)": 1,
+   "persisting:unchanged_failure:timeout:->NG_ONLY (neo analysis_error)": 1
+  },
+  "primary": {
+   "new:digital_primitive_rejection_a7deb42->NG_ONLY (neo parse_error)": 511,
+   "persisting:parse_error:Parse error: Missing closing parenthesis->NG_ONLY (neo parse_error)": 1,
+   "persisting:parse_error:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented->NG_ONLY (neo parse_error)": 6,
+   "persisting:unchanged_failure:analysis_error:Simulation error: DC operating point failed to converge->NG_ONLY (neo analysis_error)": 15,
+   "persisting:unchanged_failure:parse_error:Parse error: Function GAUSS requires 3 argument(..)->NG_ONLY (neo parse_error)": 1,
+   "persisting:unchanged_failure:parse_error:Parse error: line N: Q card: cannot determine model name->NG_ONLY (neo parse_error)": 1,
+   "persisting:unchanged_failure:parse_error:Parse error: line N: Unknown model 'X' for BJT 'X'->NG_ONLY (neo parse_error)": 5,
+   "persisting:unchanged_failure:timeout:->NG_ONLY (neo analysis_error)": 1
+  }
+ },
+ "rows": 4242,
+ "transitions": {
+  "isolated_driven BOTH_FAIL->NEO_ONLY": 13,
+  "isolated_driven MATCH->NG_ONLY": 107,
+  "isolated_driven MISMATCH->BOTH_FAIL": 1,
+  "isolated_driven MISMATCH->NEO_ONLY": 2,
+  "isolated_driven MISMATCH->NG_ONLY": 491,
+  "isolated_driven NEO_ONLY->BOTH_FAIL": 1056,
+  "isolated_driven NG_ONLY->MATCH": 433,
+  "isolated_driven NG_ONLY->MISMATCH": 1,
+  "isolated_driven NG_ONLY->NG_ONLY": 59,
+  "primary BOTH_FAIL->NEO_ONLY": 2,
+  "primary BOTH_FAIL->NEO_TRIVIAL": 243,
+  "primary MATCH->NG_ONLY": 104,
+  "primary MISMATCH->NEO_ONLY": 2,
+  "primary MISMATCH->NG_ONLY": 407,
+  "primary NEO_ONLY->BOTH_FAIL": 263,
+  "primary NEO_TRIVIAL->BOTH_FAIL": 834,
+  "primary NG_ONLY->MATCH": 194,
+  "primary NG_ONLY->NG_ONLY": 30
+ },
+ "transitions_by_cause": {
+  "isolated_driven BOTH_FAIL->NEO_ONLY": {
+   "parse_fix:Parse error: line N: Model 'X': temperature-dependent MOS3 parameter 'X' is not implemented": 10,
+   "parse_fix:Parse error: line N: Three-terminal M card requires a VDMOS model": 3
+  },
+  "isolated_driven MATCH->NG_ONLY": {
+   "digital_primitive_rejection_a7deb42": 107
+  },
+  "isolated_driven MISMATCH->BOTH_FAIL": {
+   "neospice_timeout_at_10s;reference_timeout_at_10s_under_load": 1
+  },
+  "isolated_driven MISMATCH->NEO_ONLY": {
+   "reference_timeout_at_10s_under_load": 2
+  },
+  "isolated_driven MISMATCH->NG_ONLY": {
+   "digital_primitive_rejection_a7deb42": 491
+  },
+  "isolated_driven NEO_ONLY->BOTH_FAIL": {
+   "digital_primitive_rejection_a7deb42": 1056
+  },
+  "isolated_driven NG_ONLY->MATCH": {
+   "parse_fix:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 2,
+   "parse_fix:Parse error: Unknown parameter 'X' in expression": 3,
+   "parse_fix:Parse error: line N: Model 'X': temperature-dependent MOS3 parameter 'X' is not implemented": 426,
+   "parse_fix:Parse error: line N: Three-terminal M card requires a VDMOS model": 2
+  },
+  "isolated_driven NG_ONLY->MISMATCH": {
+   "parse_fix:Parse error: line N: Model 'X': temperature-dependent MOS3 parameter 'X' is not implemented": 1
+  },
+  "isolated_driven NG_ONLY->NG_ONLY": {
+   "parse_error:Parse error: Missing closing parenthesis": 2,
+   "parse_error:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 6,
+   "unchanged_failure:analysis_error:Simulation error: DC operating point failed to converge": 47,
+   "unchanged_failure:parse_error:Parse error: Function GAUSS requires 3 argument(..)": 1,
+   "unchanged_failure:parse_error:Parse error: Unknown parameter 'X' in expression": 1,
+   "unchanged_failure:timeout:": 2
+  },
+  "primary BOTH_FAIL->NEO_ONLY": {
+   "parse_fix:Parse error: line N: Unknown model 'X' for diode 'X'": 2
+  },
+  "primary BOTH_FAIL->NEO_TRIVIAL": {
+   "parse_fix:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 1,
+   "parse_fix:Parse error: line N: Model 'X': temperature-dependent MOS3 parameter 'X' is not implemented": 242
+  },
+  "primary MATCH->NG_ONLY": {
+   "digital_primitive_rejection_a7deb42": 104
+  },
+  "primary MISMATCH->NEO_ONLY": {
+   "reference_timeout_at_10s_under_load": 2
+  },
+  "primary MISMATCH->NG_ONLY": {
+   "digital_primitive_rejection_a7deb42": 407
+  },
+  "primary NEO_ONLY->BOTH_FAIL": {
+   "digital_primitive_rejection_a7deb42": 263
+  },
+  "primary NEO_TRIVIAL->BOTH_FAIL": {
+   "digital_primitive_rejection_a7deb42": 834
+  },
+  "primary NG_ONLY->MATCH": {
+   "parse_fix:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 1,
+   "parse_fix:Parse error: line N: Model 'X': temperature-dependent MOS3 parameter 'X' is not implemented": 193
+  },
+  "primary NG_ONLY->NG_ONLY": {
+   "parse_error:Parse error: Missing closing parenthesis": 1,
+   "parse_error:Parse error: Model 'X': temperature-dependent DIO parameter 'X' is not implemented": 6,
+   "unchanged_failure:analysis_error:Simulation error: DC operating point failed to converge": 15,
+   "unchanged_failure:parse_error:Parse error: Function GAUSS requires 3 argument(..)": 1,
+   "unchanged_failure:parse_error:Parse error: line N: Q card: cannot determine model name": 1,
+   "unchanged_failure:parse_error:Parse error: line N: Unknown model 'X' for BJT 'X'": 5,
+   "unchanged_failure:timeout:": 1
+  }
+ }
+}

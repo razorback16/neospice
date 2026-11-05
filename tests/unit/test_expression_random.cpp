@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "parser/expression.hpp"
+#include "core/types.hpp"
 #include <cmath>
 #include <numeric>
 #include <unordered_map>
@@ -63,4 +64,18 @@ TEST(ExpressionRandom, AUnifBounded) {
 TEST(ExpressionRandom, GaussZeroSigmaReturnsNominal) {
     double v = eval_expression("gauss(1000, 0.1, 0)", empty_params);
     EXPECT_DOUBLE_EQ(v, 1000.0);
+}
+
+// ngspice 47 numparam (xpressn.c formula()) starts the operands at v=1, w=0:
+// f(u) is f(1,0,u) and f(v,u) is f(v,0,u). A non-positive variation or sigma
+// returns the nominal value.
+TEST(ExpressionRandom, ShortGaussFormsReturnNominalLikeNgspice47) {
+    EXPECT_DOUBLE_EQ(eval_expression("gauss(0.01)", empty_params), 1.0);
+    EXPECT_DOUBLE_EQ(eval_expression("agauss(3)", empty_params), 1.0);
+    EXPECT_DOUBLE_EQ(eval_expression("gauss(5, 0.01)", empty_params), 5.0);
+    EXPECT_DOUBLE_EQ(eval_expression("agauss(1.5, 3)", empty_params), 1.5);
+    EXPECT_DOUBLE_EQ(eval_expression("gauss(2e-14, -0.1, 3)", empty_params), 2e-14);
+    EXPECT_DOUBLE_EQ(eval_expression("agauss(7, 1, -3)", empty_params), 7.0);
+    EXPECT_THROW(eval_expression("gauss()", empty_params), ParseError);
+    EXPECT_THROW(eval_expression("gauss(1, 2, 3, 4)", empty_params), ParseError);
 }

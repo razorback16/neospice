@@ -1,0 +1,103 @@
+{
+ "fixtures": 67359,
+ "outcome_or_value_changes": {
+  "isolated_driven | analysis_error -> timeout": 1,
+  "isolated_driven | ok, values changed": 6,
+  "isolated_driven | parse_error -> analysis_error": 1,
+  "isolated_driven | parse_error -> ok": 1,
+  "primary | analysis_error -> timeout": 1,
+  "primary | parse_error -> analysis_error": 3,
+  "primary | parse_error -> ok": 9
+ },
+ "status_changes_vs_reference": {
+  "isolated_driven BOTH_FAIL -> BOTH_FAIL": 1,
+  "isolated_driven MATCH -> MATCH": 1,
+  "isolated_driven MISMATCH -> MATCH": 1,
+  "isolated_driven MISMATCH -> MISMATCH": 4,
+  "isolated_driven NG_ONLY -> MATCH": 1,
+  "isolated_driven NG_ONLY -> NG_ONLY": 1,
+  "primary BOTH_FAIL -> BOTH_FAIL": 4,
+  "primary BOTH_FAIL -> NEO_ONLY": 1,
+  "primary BOTH_FAIL -> NEO_TRIVIAL": 1,
+  "primary NG_ONLY -> MATCH": 3,
+  "primary NG_ONLY -> MISMATCH": 4
+ },
+ "status_change_examples": {
+  "isolated_driven BOTH_FAIL -> BOTH_FAIL": [
+   "uncategorized/spice_complete/elantec.lib::el4332_el"
+  ],
+  "isolated_driven MATCH -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::mmbr941"
+  ],
+  "isolated_driven MISMATCH -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::lmc555"
+  ],
+  "isolated_driven MISMATCH -> MISMATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa623x2",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa660x2",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa622x2",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa660x1"
+  ],
+  "isolated_driven NG_ONLY -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/TL072-R.sub::tl072-r"
+  ],
+  "isolated_driven NG_ONLY -> NG_ONLY": [
+   "uncategorized/tswitch.cir::tswitch"
+  ],
+  "primary BOTH_FAIL -> BOTH_FAIL": [
+   "uncategorized/spice_complete/elantec.lib::el4332_el",
+   "uncategorized/Bordodynovs Electronics Lib/sub/UCC27712_TRANS_LTspice.lib::ucc27710",
+   "uncategorized/tswitch.cir::tswitch",
+   "uncategorized/Bordodynovs Electronics Lib/sub/LM5145.lib::lm5145_trans"
+  ],
+  "primary BOTH_FAIL -> NEO_ONLY": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::lmc555"
+  ],
+  "primary BOTH_FAIL -> NEO_TRIVIAL": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::mmbr941"
+  ],
+  "primary NG_ONLY -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/TL072-R.sub::tl072-r",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa660x1",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa622x1"
+  ],
+  "primary NG_ONLY -> MISMATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa623x1",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa623x2",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa660x2",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib::opa622x2"
+  ]
+ },
+ "largest_relative_value_changes": [
+  {
+   "rel": 1.999999994907996,
+   "case_id": "case-v1-6ce6b48da1c73d2faf7181464c086bab1845c986ddb8ac5aba3f8a9ddbc19a99",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 0.9999999999970054,
+   "case_id": "case-v1-672f5ca13bd373c82a9611fef58edf311f18435261e388cc82b78935d6edce8d",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 0.963601959582562,
+   "case_id": "case-v1-7d0594258418cb4195b1e04106f143e46d9e637b7641d10c98835ab8830ce2ca",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 0.9015449269531522,
+   "case_id": "case-v1-3777a7bed628f28475db6f4f659a69c15ecacb106291304458e96d34e05250d1",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 0.8552658315799219,
+   "case_id": "case-v1-8315972bed9d78217081a35e1171b48f88262b61ec9e897224b242af1a51ad40",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 0.07961966962705094,
+   "case_id": "case-v1-867192ff7550e3b679b1e0d1106cc73fbc0da15d7499fc77bd1b95b8e6612294",
+   "variant": "isolated_driven"
+  }
+ ]
+}

@@ -1433,3 +1433,77 @@ x1 in out 7404
     EXPECT_EQ(message.find("OPTIONAL:"), std::string::npos) << message;
     EXPECT_EQ(stderr_text.find("failed to evaluate .param"), std::string::npos) << stderr_text;
 }
+
+// KiCad tswitch.cir: a subcircuit-local .model names its .param values in
+// single quotes (ron='ron'). ngspice 47 inp_change_quotes() turns them into
+// braces, so they evaluate in the subcircuit's scope. neospice used to pass
+// the quoted text through expansion and fail with "Unknown parameter 'ron'".
+TEST(SubcircuitExpand, QuotedModelExpressionUsesSubcircuitParamsLikeNgspice47) {
+    const std::string path =
+        std::string(TEST_CIRCUITS_DIR) + "/subckt_quoted_model_param.cir";
+    NgspiceRunner reference;
+    const auto expected = reference.run_dc(path);
+
+    Simulator simulator;
+    auto circuit = simulator.load(path);
+    const auto actual = simulator.run_dc(circuit);
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    // ron=250 with the switch on: 5 V * 1k / 1.25k.
+    EXPECT_NEAR(actual.node_voltages.at("v(mid)"), 4.0, 1e-9);
+}
+
+// KiCad OpAmp_BB.lib: the nested BC subcircuit's Q cards name PI, a .model of
+// the enclosing OPA622X1 body. ngspice 47 subckt.c flattens the nested
+// instance into the enclosing body before modtranslate() renames that body's
+// models, so the reference resolves PI to x1:pi. neospice used to look only
+// in the nested body and the global table.
+TEST(SubcircuitExpand, NestedSubcircuitUsesEnclosingModelLikeNgspice47) {
+    const std::string path =
+        std::string(TEST_CIRCUITS_DIR) + "/subckt_nested_enclosing_model.cir";
+    NgspiceRunner reference;
+    const auto expected = reference.run_dc(path);
+
+    Simulator simulator;
+    auto circuit = simulator.load(path);
+    const auto actual = simulator.run_dc(circuit);
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// A top-level subcircuit does not see the models of the subcircuit that
+// instantiates it: only lexical enclosure makes a model visible.
+TEST(SubcircuitExpand, TopLevelSubcircuitDoesNotSeeCallerModels) {
+    const std::string netlist = wrap(R"(
+.subckt bias top bot
+q1 top top mid pi
+rb mid bot 10k
+.ends bias
+.subckt outer vcc out
+xb vcc out bias
+.model pi npn (is=2e-15 bf=80)
+.ends outer
+v1 vcc 0 5
+x1 vcc out outer
+rl out 0 1k
+.op
+)");
+    NetlistParser parser;
+    EXPECT_THROW((void)parser.parse(netlist), ParseError);
+}
+
+// KiCad TL072-R.sub: BETA={GAUSS(0.01)*200u}. ngspice 47 numparam reads the
+// one- and two-argument forms as f(1,0,u) and f(v,0,u), which return the
+// nominal value. neospice used to reject them as needing three arguments.
+TEST(SubcircuitExpand, ShortGaussFormsInModelCardsMatchNgspice47) {
+    const std::string path =
+        std::string(TEST_CIRCUITS_DIR) + "/model_gauss_short_forms.cir";
+    NgspiceRunner reference;
+    const auto expected = reference.run_dc(path);
+
+    Simulator simulator;
+    auto circuit = simulator.load(path);
+    const auto actual = simulator.run_dc(circuit);
+    const auto cmp = compare_dc(expected, actual, {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
