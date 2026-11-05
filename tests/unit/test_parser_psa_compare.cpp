@@ -78,7 +78,7 @@ void expect_ac_matches_ngspice47(const std::string& name, const std::string& tex
 // ngspice 47 create_model (inpgmod.c) reads a parameter name with INPgetTok
 // and its value with INPevaluate. Both skip '=', '(' and ',' as separators,
 // so "IS 1e-14", "IS=1e-14" and "RB(1.17)" are the same assignment. A token
-// that parses as a number in the name position (the stray "7") is dropped
+// that parses as a number in the name position (the stray "7 8") is dropped
 // silently. A real parameter with no number after it (the trailing RS) is
 // set to 0, not treated as a flag. The baseline read every spaced pair as two
 // flags, leaving IS=BF=...=1 (corpus case Sborka.lib::BFU520W).
@@ -88,7 +88,7 @@ TEST(ParserPsaCompare, ModelParametersWithoutEqualsMatchNgspice47) {
 + IS 71.49E-18 BF 133.81 NF 1.00 VAF 183.69
 + IKF 252.72m ISE 89.4f NE 2.50 RB(1.17) RC=3
 .model JK NJF vto -2 beta 1.09m lambda 0.005 rs 2
-.model DK D IS 1e-14 N 1.05 7 RS
+.model DK D IS 1e-14 N 1.05 7 8 RS
 Vcc c 0 5
 Rc c cq 1k
 Rb c bq 470k

@@ -142,6 +142,12 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
         };
         auto is_numeric_name = [](const std::string& tok) {
             // create_model: strtod(parm) consumed something -> no message.
+            // Only digit-led numbers: no model keyword starts with one, while
+            // strtod would also take the "inf"/"nan" prefix of a name.
+            size_t p = (!tok.empty() && (tok[0] == '+' || tok[0] == '-')) ? 1 : 0;
+            if (p >= tok.size() ||
+                !(std::isdigit(static_cast<unsigned char>(tok[p])) || tok[p] == '.'))
+                return false;
             char* end = nullptr;
             std::strtod(tok.c_str(), &end);
             return end != tok.c_str();
@@ -154,7 +160,9 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
             while (vi < ptokens.size() && ptokens[vi] == "=") { ++vi; had_equals = true; }
             const bool has_value = vi < ptokens.size() &&
                 (had_equals || is_value_token(ptokens[vi]));
-            if (!has_value && is_numeric_name(ptokens[i])) {
+            // The number is not a parameter name, and the token after it is
+            // read as the next name, as create_model does.
+            if (is_numeric_name(ptokens[i])) {
                 i += 1;
                 continue;
             }

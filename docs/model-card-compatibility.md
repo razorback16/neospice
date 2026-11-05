@@ -17,7 +17,8 @@ with a digit, `.`, a sign followed by a digit, a brace or a quote, or when it is
 a `.param` name. Otherwise the name has no value. It stays a flag (`PCHAN`,
 `NOCONTROL`), and a real or integer device parameter reads 0, because
 `INPevaluate` returns 0 without consuming the next token. A number in the name
-position is dropped without a warning, as `create_model` does.
+position is dropped without a warning, as `create_model` does, and the token
+after it is read as the next name.
 `ParserPsaCompare.ModelParametersWithoutEqualsMatchNgspice47` compares
 BJT, JFET and diode cards in this form with ngspice 47 (corpus case
 `Sborka.lib::BFU520W`).
