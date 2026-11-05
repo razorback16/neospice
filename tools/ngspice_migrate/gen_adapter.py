@@ -292,8 +292,9 @@ def _gen_noise_sources(desc, noise_sources: List[Dict]) -> str:
         )
 
     lines = []
-    lines.append('    constexpr double kB = 1.3806226e-23;  // Boltzmann constant')
-    lines.append('    constexpr double q  = 1.602176634e-19; // electron charge')
+    # ngspice 47 const.h CONSTboltz and CHARGE.
+    lines.append('    constexpr double kB = 1.38064852e-23;  // Boltzmann constant')
+    lines.append('    constexpr double q  = 1.6021766208e-19; // electron charge')
     lines.append('    const double T = sim_temp();')
     lines.append(f'    const double m = inst_.{desc.prefix}m;')
     lines.append('    std::vector<NoiseSource> ns;')
