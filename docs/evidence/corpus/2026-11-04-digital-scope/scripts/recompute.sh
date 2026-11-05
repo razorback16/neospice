@@ -28,3 +28,7 @@ python3 "$HERE/scripts/recompute.py" \
     --run1028-tree "$RUN1028_TREE" \
     --corpus "$CORPUS" \
     --out "$HERE/data"
+# 4. The parse-robustness classes under the scope.
+python3 "$HERE/scripts/robustness_scope.py" \
+    "$REPO/docs/evidence/ieee-access/2026-11-03-parse-robustness/checkpoint36-classification.json.gz" \
+    "$HERE/scope-digital-v1.json" "$HERE/data/robustness-scoped.json"

@@ -144,6 +144,22 @@ investigation). That investigation's later fixes (9ff1b2b, a07783f) were
 measured by sweeps of neospice only, not by a corpus run. They would take
 primary in-scope NG_ONLY from 30 to 23.
 
+### Parse-robustness classification (`data/robustness-scoped.json`)
+
+The checkpoint 36 robustness classes come from
+`docs/evidence/ieee-access/2026-11-03-parse-robustness/`. None of the 1,854
+validated cases (class A) is excluded. Under the scope:
+
+- 7,661 primary fixtures succeed only in neospice. 3,809 of them (49.7 %) are
+  trivial. Before the scope the counts were 9,280 and 5,101.
+- 1,854 of 1,937 validatable cases (95.7 %) agree. Before the scope it was
+  1,854 of 1,957. 20 class-D disagreements are excluded.
+- 4,508 cases from 253 libraries fail in ngspice even after extraction
+  (class B). Before the scope it was 6,040. The 2,311 cases with a clean
+  extraction (104 libraries) are all in scope. neospice skipped or defaulted
+  input in 2,197 in-scope class-B cases, against 3,729 before. Every excluded
+  class-B case had such a warning.
+
 ## Validation of the static scan
 
 This check compares the scan with what neospice b394d70 reported in the
@@ -170,11 +186,20 @@ This check compares the scan with what neospice b394d70 reported in the
 
 `docs/corpus-mismatch-triage.md` put 441 primary mismatches in its "Digital"
 class, using a library test. 407 of them are out of scope. The other 34 have
-an analog hierarchy in a library that also contains digital models: 32 in
-`analog.lib` and 2 in `Digio.lib`. Their driven variants are 8 MISMATCH and
-26 NEO_ONLY. The other triage classes (576 + 194 + 62 = 832) contain no
-excluded case. `data/scoped-summary.json` `triage_reconciliation` holds the
-cross-tabulation.
+an analog hierarchy in a library that also contains digital models. A rerun of
+the library test (`recompute.py`) puts 32 of them in `analog.lib` and 2 in
+`Digio.lib`. The triage page said all 34 were in `analog.lib`. Their driven
+variants are 8 MISMATCH and 26 NEO_ONLY.
+
+The page's library classifier is not archived. Its per-library list (dig000
+289, dig874 44, analog 32, cmos 31, dig652 22) is reproduced exactly. With
+dig150 (9), ecl (6), dig250 (6) and Digio (2), it sums to 441. The recomputed
+library test misses only the 9 `dig150.lib` fixtures, whose library defines
+no PSpice digital `.model` card of the listed types. The page's other three
+classes total 576 + 194 + 62 = 832. That equals the number of in-scope primary
+mismatches whose library has no digital model. Under the scope there are 866
+primary mismatches, and 832 + 34 = 866. `data/scoped-summary.json`
+`triage_reconciliation` holds the cross-tabulation.
 
 ## Files
 
@@ -184,8 +209,10 @@ cross-tabulation.
 - `data/excluded-fixtures.csv.gz`: one row for each of the 4,462 excluded
   fixtures. Each row gives the matching card and the fixture's status in
   both archived runs. The status is disclosure only.
-- `scripts/recompute.py`, `scripts/recompute.sh`: the recomputation, in the
-  form that ran.
+- `data/robustness-scoped.json`: the parse-robustness classes under the
+  scope.
+- `scripts/recompute.py`, `scripts/robustness_scope.py`,
+  `scripts/recompute.sh`: the recomputation, in the form that ran.
 
 Inputs that are not in the repository are identified by SHA-256 in
 `data/scoped-summary.json`. These are the 99 MB manifest, the checkpoint 36
