@@ -22,8 +22,11 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
 #include "devices/ltra.hpp"
+#include "devices/resistor.hpp"
+#include "devices/asrc/asrc_device.hpp"
 #include "core/ckt_mode.hpp"
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
 #include <cmath>
 #include <iostream>
@@ -50,7 +53,8 @@ static std::string make_branch_key(const std::string& dname) {
 
 static SimOptions direct_attempt_options(const SimOptions& opts) {
     SimOptions direct_opts = opts;
-    direct_opts.max_iter = opts.itl1;
+    // NIiter raises any iteration limit below 100 to 100 (niiter.c).
+    direct_opts.max_iter = std::max(opts.itl1, 100);
     return direct_opts;
 }
 
@@ -63,6 +67,293 @@ struct DiagonalGminCleanup {
     ~DiagonalGminCleanup() { options.diag_gmin = options.gshunt; }
 };
 } // namespace
+
+// The rest of CKTop (cktop.c) after its first NIiter has failed: dynamic
+// gmin, true gmin, Gillespie source stepping and OPtran, in that order.  The
+// neospice-only aids follow strictly after the whole reference sequence, so
+// a circuit that any reference method solves never reaches them.
+//
+// `base_mode` is the analysis bit CKTop's caller passes in firstmode and
+// continuemode: MODEDCOP for the operating point (dcop.c) and
+// MODEDCTRANCURVE for a DC sweep point (dctrcurv.c).  On entry `result`
+// holds the failed first NIiter; on return it holds the last attempt.
+static void op_fallback_cascade(Circuit& ckt, ISolver& solver,
+                                std::vector<double>& solution,
+                                const std::vector<char>& pinned, int base_mode,
+                                NewtonResult& result, SimStatus& sim_status) {
+    const int32_t n = ckt.num_vars();
+    try {
+        result = gmin_stepping(ckt, solver, solution, ckt.options,
+                               base_mode | MODEINITJCT_BIT,
+                               base_mode | MODEINITFLOAT_BIT);
+        if (ckt.options.verbose)
+            std::cerr << "[dc] dynamic gmin stepping: converged=" << result.converged
+                      << " iters=" << result.iterations
+                      << " residual=" << result.residual << "\n";
+    } catch (const std::runtime_error& e) {
+        result.converged = false;
+        if (ckt.options.verbose)
+            std::cerr << "[dc] true gmin stepping threw: " << e.what() << "\n";
+    }
+    if (result.converged) {
+        sim_status.iterations = result.iterations;
+        sim_status.convergence_method = ConvergenceMethod::GMIN_STEPPING;
+        sim_status.residual = result.residual;
+        sim_status.worst_node_idx = result.worst_node_idx;
+        sim_status.gmin_steps = 1;
+        sim_status.warnings.push_back("dynamic gmin stepping used");
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying true gmin stepping\n";
+        try {
+            result = true_gmin_stepping(ckt, solver, solution, ckt.options,
+                                        base_mode | MODEINITJCT_BIT,
+                                        base_mode | MODEINITFLOAT_BIT);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] true gmin stepping: converged=" << result.converged
+                          << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] gmin stepping threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::GMIN_STEPPING;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.gmin_steps = 1;
+            sim_status.warnings.push_back("true gmin stepping used");
+        }
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying source stepping\n";
+        // 5. Try source stepping
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        try {
+            result = source_stepping(ckt, solver, solution, ckt.options);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] source stepping: converged=" << result.converged
+                          << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] source stepping threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::SOURCE_STEPPING;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.source_steps = 1;
+            sim_status.warnings.push_back("source stepping used");
+        }
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying op-transient (OPtran)\n";
+        // Match CKTop ordering exactly: OPtran follows failed source
+        // stepping immediately and starts from its last accepted state.
+        // Additional neospice-only fallbacks remain available below only
+        // if the reference OPtran path itself fails.
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        try {
+            result = transient_operating_point(ckt, solver, solution, ckt.options);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] op-transient: converged=" << result.converged
+                          << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] op-transient threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            // ngspice returns the final accepted transient point directly;
+            // a subsequent DC solve can select a different operating-point
+            // basin and therefore must not be inserted here.
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::OP_TRANSIENT;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.warnings.push_back("op-transient (OPtran) used");
+        }
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying gain stepping\n";
+        // 5b. Try gain stepping (scales dependent source gains from 0 to 1)
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        try {
+            result = gain_stepping(ckt, solver, solution, ckt.options);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] gain stepping: converged=" << result.converged
+                          << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] gain stepping threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::SOURCE_STEPPING;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.source_steps = 1;
+            sim_status.warnings.push_back("gain stepping used");
+        }
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying pseudo-transient\n";
+        // 6. Try pseudo-transient continuation
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        try {
+            result = pseudo_transient(ckt, solver, solution, ckt.options);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] pseudo-transient: converged=" << result.converged
+                          << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] pseudo-transient threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::PSEUDO_TRANSIENT;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.warnings.push_back("pseudo-transient continuation used");
+        }
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] retrying op-transient from continuation state\n";
+        // A failed reference-order OPtran restores its entry state.  Let
+        // the inexpensive gain/PTC continuations above provide a new seed,
+        // then retry the same physical transient fallback.  This path is
+        // reached only after the reference sequence has already failed.
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        try {
+            result = transient_operating_point(ckt, solver, solution, ckt.options);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] op-transient retry: converged="
+                          << result.converged << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] op-transient retry threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::OP_TRANSIENT;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.warnings.push_back(
+                "op-transient (continuation-seeded retry) used");
+        }
+    }
+    if (!result.converged) {
+        // [3C node-classify fallback] Last resort: retry direct Newton from a
+        // physics-informed guess that seeds power-rail nodes to their rail
+        // voltages.  Placed AFTER the entire existing cascade (incl. OPtran)
+        // so a circuit that converges via any baseline method takes the
+        // identical path and is never perturbed — only genuinely-failing
+        // circuits reach here.  (Inserting it before the cascade flipped the
+        // basin of ~130 op-amp macromodels via stale device limiting-state.)
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying node-classification initial guess\n";
+        auto guess = compute_initial_guess(ckt);
+        for (int32_t i = 0; i < n; ++i)
+            if (pinned[i]) guess[i] = solution[i];
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        NewtonResult nc_result;
+        try {
+            nc_result = newton_solve(ckt, solver, guess,
+                                     direct_attempt_options(ckt.options));
+        } catch (const std::runtime_error& e) {
+            nc_result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] node-classify Newton threw: " << e.what() << "\n";
+        }
+        if (nc_result.converged) {
+            solution = guess;
+            result = nc_result;
+            sim_status.iterations = result.iterations;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.warnings.push_back("node-classification initial guess used");
+        }
+    }
+    if (!result.converged) {
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying variable-gain homotopy\n";
+        // [3B gain-homotopy fallback] Ramp device_gain_fact 0->1 to scale
+        // semiconductor-device nonlinearity (MOSFET/BJT) from ~0 (passive
+        // network) to full. Distinct from gain stepping (which scales E/G/F/H
+        // controlled-source gains via dep_src_fact). Placed after the full
+        // cascade so converging circuits are never perturbed.
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        try {
+            result = variable_gain_homotopy(ckt, solver, solution, ckt.options);
+            if (ckt.options.verbose)
+                std::cerr << "[dc] variable-gain homotopy: converged=" << result.converged
+                          << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] variable-gain homotopy threw: " << e.what() << "\n";
+        }
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.convergence_method = ConvergenceMethod::GAIN_HOMOTOPY;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.warnings.push_back("variable-gain homotopy used");
+        }
+    }
+    if (!result.converged) {
+        // [3D equilibration fallback] Last resort: re-run a direct DC Newton
+        // with row/column matrix equilibration enabled. Equilibration is OFF
+        // for every path above (so converging circuits are bit-identical to
+        // the certified baseline); it only ever runs here, after the full
+        // cascade has failed. It rescales the Jacobian to power-of-2 row/col
+        // norms, cutting the condition number for circuits whose impedances
+        // span many decades (e.g. mOhm sense resistors next to 100 MOhm
+        // feedback nets) — the ~77 "residual-zero" DC failures.
+        if (ckt.options.verbose)
+            std::cerr << "[dc] trying matrix equilibration\n";
+        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+        solver.set_equilibrate(true);
+        try {
+            result = newton_solve(ckt, solver, solution,
+                                  direct_attempt_options(ckt.options));
+            if (ckt.options.verbose)
+                std::cerr << "[dc] matrix equilibration: converged="
+                          << result.converged << " iters=" << result.iterations
+                          << " residual=" << result.residual << "\n";
+        } catch (const std::runtime_error& e) {
+            result.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc] matrix equilibration threw: " << e.what() << "\n";
+        }
+        solver.set_equilibrate(false);
+        if (result.converged) {
+            sim_status.iterations = result.iterations;
+            sim_status.residual = result.residual;
+            sim_status.worst_node_idx = result.worst_node_idx;
+            sim_status.warnings.push_back("matrix equilibration used");
+        }
+    }
+}
 
 static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     auto t_start = std::chrono::steady_clock::now();
@@ -155,277 +446,8 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
         if (ckt.options.verbose)
             std::cerr << "[dc] direct Newton failed (iters=" << result.iterations
                       << " residual=" << result.residual << "), trying dynamic gmin stepping\n";
-        try {
-            result = gmin_stepping(ckt, *solver, solution, ckt.options,
-                                   MODEDCOP_BIT | MODEINITJCT_BIT,
-                                   MODEDCOP_BIT | MODEINITFLOAT_BIT);
-            if (ckt.options.verbose)
-                std::cerr << "[dc] dynamic gmin stepping: converged=" << result.converged
-                          << " iters=" << result.iterations
-                          << " residual=" << result.residual << "\n";
-        } catch (const std::runtime_error& e) {
-            result.converged = false;
-            if (ckt.options.verbose)
-                std::cerr << "[dc] true gmin stepping threw: " << e.what() << "\n";
-        }
-        if (result.converged) {
-            sim_status.iterations = result.iterations;
-            sim_status.convergence_method = ConvergenceMethod::GMIN_STEPPING;
-            sim_status.residual = result.residual;
-            sim_status.worst_node_idx = result.worst_node_idx;
-            sim_status.gmin_steps = 1;
-            sim_status.warnings.push_back("dynamic gmin stepping used");
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying true gmin stepping\n";
-            try {
-                result = true_gmin_stepping(ckt, *solver, solution, ckt.options,
-                                            MODEDCOP_BIT | MODEINITJCT_BIT,
-                                            MODEDCOP_BIT | MODEINITFLOAT_BIT);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] true gmin stepping: converged=" << result.converged
-                              << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] gmin stepping threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::GMIN_STEPPING;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.gmin_steps = 1;
-                sim_status.warnings.push_back("true gmin stepping used");
-            }
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying source stepping\n";
-            // 5. Try source stepping
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            try {
-                result = source_stepping(ckt, *solver, solution, ckt.options);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] source stepping: converged=" << result.converged
-                              << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] source stepping threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::SOURCE_STEPPING;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.source_steps = 1;
-                sim_status.warnings.push_back("source stepping used");
-            }
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying op-transient (OPtran)\n";
-            // Match CKTop ordering exactly: OPtran follows failed source
-            // stepping immediately and starts from its last accepted state.
-            // Additional neospice-only fallbacks remain available below only
-            // if the reference OPtran path itself fails.
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            try {
-                result = transient_operating_point(ckt, *solver, solution, ckt.options);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] op-transient: converged=" << result.converged
-                              << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] op-transient threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                // ngspice returns the final accepted transient point directly;
-                // a subsequent DC solve can select a different operating-point
-                // basin and therefore must not be inserted here.
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::OP_TRANSIENT;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.warnings.push_back("op-transient (OPtran) used");
-            }
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying gain stepping\n";
-            // 5b. Try gain stepping (scales dependent source gains from 0 to 1)
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            try {
-                result = gain_stepping(ckt, *solver, solution, ckt.options);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] gain stepping: converged=" << result.converged
-                              << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] gain stepping threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::SOURCE_STEPPING;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.source_steps = 1;
-                sim_status.warnings.push_back("gain stepping used");
-            }
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying pseudo-transient\n";
-            // 6. Try pseudo-transient continuation
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            try {
-                result = pseudo_transient(ckt, *solver, solution, ckt.options);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] pseudo-transient: converged=" << result.converged
-                              << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] pseudo-transient threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::PSEUDO_TRANSIENT;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.warnings.push_back("pseudo-transient continuation used");
-            }
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] retrying op-transient from continuation state\n";
-            // A failed reference-order OPtran restores its entry state.  Let
-            // the inexpensive gain/PTC continuations above provide a new seed,
-            // then retry the same physical transient fallback.  This path is
-            // reached only after the reference sequence has already failed.
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            try {
-                result = transient_operating_point(ckt, *solver, solution, ckt.options);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] op-transient retry: converged="
-                              << result.converged << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] op-transient retry threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::OP_TRANSIENT;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.warnings.push_back(
-                    "op-transient (continuation-seeded retry) used");
-            }
-        }
-        if (!result.converged) {
-            // [3C node-classify fallback] Last resort: retry direct Newton from a
-            // physics-informed guess that seeds power-rail nodes to their rail
-            // voltages.  Placed AFTER the entire existing cascade (incl. OPtran)
-            // so a circuit that converges via any baseline method takes the
-            // identical path and is never perturbed — only genuinely-failing
-            // circuits reach here.  (Inserting it before the cascade flipped the
-            // basin of ~130 op-amp macromodels via stale device limiting-state.)
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying node-classification initial guess\n";
-            auto guess = compute_initial_guess(ckt);
-            for (int32_t i = 0; i < n; ++i)
-                if (pinned[i]) guess[i] = solution[i];
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            NewtonResult nc_result;
-            try {
-                nc_result = newton_solve(ckt, *solver, guess,
-                                         direct_attempt_options(ckt.options));
-            } catch (const std::runtime_error& e) {
-                nc_result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] node-classify Newton threw: " << e.what() << "\n";
-            }
-            if (nc_result.converged) {
-                solution = guess;
-                result = nc_result;
-                sim_status.iterations = result.iterations;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.warnings.push_back("node-classification initial guess used");
-            }
-        }
-        if (!result.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying variable-gain homotopy\n";
-            // [3B gain-homotopy fallback] Ramp device_gain_fact 0->1 to scale
-            // semiconductor-device nonlinearity (MOSFET/BJT) from ~0 (passive
-            // network) to full. Distinct from gain stepping (which scales E/G/F/H
-            // controlled-source gains via dep_src_fact). Placed after the full
-            // cascade so converging circuits are never perturbed.
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            try {
-                result = variable_gain_homotopy(ckt, *solver, solution, ckt.options);
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] variable-gain homotopy: converged=" << result.converged
-                              << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] variable-gain homotopy threw: " << e.what() << "\n";
-            }
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.convergence_method = ConvergenceMethod::GAIN_HOMOTOPY;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.warnings.push_back("variable-gain homotopy used");
-            }
-        }
-        if (!result.converged) {
-            // [3D equilibration fallback] Last resort: re-run a direct DC Newton
-            // with row/column matrix equilibration enabled. Equilibration is OFF
-            // for every path above (so converging circuits are bit-identical to
-            // the certified baseline); it only ever runs here, after the full
-            // cascade has failed. It rescales the Jacobian to power-of-2 row/col
-            // norms, cutting the condition number for circuits whose impedances
-            // span many decades (e.g. mOhm sense resistors next to 100 MOhm
-            // feedback nets) — the ~77 "residual-zero" DC failures.
-            if (ckt.options.verbose)
-                std::cerr << "[dc] trying matrix equilibration\n";
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            solver->set_equilibrate(true);
-            try {
-                result = newton_solve(ckt, *solver, solution,
-                                      direct_attempt_options(ckt.options));
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] matrix equilibration: converged="
-                              << result.converged << " iters=" << result.iterations
-                              << " residual=" << result.residual << "\n";
-            } catch (const std::runtime_error& e) {
-                result.converged = false;
-                if (ckt.options.verbose)
-                    std::cerr << "[dc] matrix equilibration threw: " << e.what() << "\n";
-            }
-            solver->set_equilibrate(false);
-            if (result.converged) {
-                sim_status.iterations = result.iterations;
-                sim_status.residual = result.residual;
-                sim_status.worst_node_idx = result.worst_node_idx;
-                sim_status.warnings.push_back("matrix equilibration used");
-            }
-        }
+        op_fallback_cascade(ckt, *solver, solution, pinned, MODEDCOP_BIT,
+                            result, sim_status);
         if (!result.converged) {
             // 8. All failed
             sim_status.converged = false;
@@ -510,26 +532,55 @@ DCResult re_solve_dc(Circuit& ckt) {
 
 // ---------------------------------------------------------------------------
 // DC Sweep
+//
+// A translation of DCtrCurv (ngspice 47 src/spicelib/analysis/dctrcurv.c).
+// The order of operations matters to devices that keep state:
+//
+//  - CKTdelta and CKTdeltaOld[0..6] are set to the inner step, CKTorder to 1
+//    and CKTtime to 0, so DEVpred's extrapolation factor is 1.
+//  - The state vectors are rotated before every point.
+//  - The first point, and the first point after an outer source steps, is
+//    solved from MODEINITJCT; every later point starts from MODEINITPRED.
+//  - Each point gets one NIiter with the ITL2 limit (floored at 100, as
+//    NIiter does).  Only if it fails does the full CKTop sequence run, from
+//    MODEINITJCT with the ITL1 limit.
+//  - After the first point of each inner sweep, state 0 is copied to state 1.
+//  - After each point CKTtime becomes the inner sweep value; devices see it
+//    while the next point is solved.
+//
+// Voltage sources, current sources, resistors and the circuit temperature
+// can be swept, as in 47.  The sweep coordinate of each point is CKTtime as
+// CKTdump writes it: the inner value, in degrees Celsius for TEMP.
 // ---------------------------------------------------------------------------
 
-static std::vector<double> make_sweep_values(double start, double stop, double step) {
-    if (!std::isfinite(start) || !std::isfinite(stop) || !std::isfinite(step) || step == 0.0)
+namespace {
+
+constexpr double kCelsiusToKelvin = 273.15;  // CONSTCtoK
+
+enum class SweepKind { Vsource, Isource, Resistor, Temperature };
+
+struct SweepLevel {
+    SweepKind kind = SweepKind::Vsource;
+    std::string name;
+    Device* device = nullptr;
+    double start = 0.0;
+    double stop = 0.0;
+    double step = 0.0;
+    double saved = 0.0;        // TRCVvSave
+    bool saved_given = false;  // TRCVgSave
+};
+
+void validate_sweep_range(const DCSweepParam& p) {
+    if (!std::isfinite(p.start) || !std::isfinite(p.stop) || !std::isfinite(p.step) ||
+        p.step == 0.0)
         throw std::invalid_argument("DC sweep requires finite endpoints and a finite nonzero step");
-    if ((stop > start && step < 0) || (stop < start && step > 0))
+    if ((p.stop > p.start && p.step < 0) || (p.stop < p.start && p.step > 0))
         throw std::invalid_argument("DC sweep step points away from stop");
-    std::vector<double> vals;
-    // Retain the existing endpoint rounding allowance and incremental grid.
-    const long double limit = static_cast<long double>(stop) + step * 1e-9L;
-    for (double v = start; step > 0 ? v <= limit : v >= limit;) {
-        vals.push_back(v);
-        if (step > 0 ? v >= stop : v <= stop) break;
-        const double next = v + step;
-        if (next == v)
-            throw std::invalid_argument("DC sweep step is too small to advance the source value");
-        v = next;
-    }
-    return vals;
+    if (p.start + p.step == p.start)
+        throw std::invalid_argument("DC sweep step is too small to advance the source value");
 }
+
+} // namespace
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params) {
     DiagonalGminCleanup diagonal_cleanup{ckt.options};
@@ -537,106 +588,217 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     if (params.empty() || params.size() > 2) {
         throw std::invalid_argument("DC sweep requires one or two sweep parameters");
     }
+    for (const auto& p : params) validate_sweep_range(p);
+    if (params.size() == 2 && to_lower(params[0].source_name) == to_lower(params[1].source_name))
+        throw std::invalid_argument("DC sweep sources must be distinct");
 
     const int32_t n         = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
 
-    // Find source pointers by name (VSource or ISource)
-    // ngspice sweeps the first source fastest (inner = params[0]).
-    auto find_source = [&](const std::string& name) -> Device* {
-        std::string lname = to_lower(name);
+    // Look the names up in dctrcurv.c's order: resistor, voltage source,
+    // current source, then the reserved name TEMP.  params[0] is the inner
+    // (fastest) sweep, as TRCVvName[0] is in ngspice.
+    std::vector<SweepLevel> levels;
+    for (const auto& p : params) {
+        SweepLevel level;
+        level.name = to_lower(p.source_name);
+        level.start = p.start;
+        level.stop = p.stop;
+        level.step = p.step;
         for (auto& dev : ckt.devices()) {
-            if (auto* vs = dynamic_cast<VSource*>(dev.get())) {
-                if (to_lower(vs->name()) == lname) return vs;
-            }
-            if (auto* is = dynamic_cast<ISource*>(dev.get())) {
-                if (to_lower(is->name()) == lname) return is;
+            if (to_lower(dev->name()) != level.name) continue;
+            if (dynamic_cast<Resistor*>(dev.get())) {
+                level.kind = SweepKind::Resistor;
+                level.device = dev.get();
+                break;
             }
         }
-        return nullptr;
-    };
+        if (!level.device) {
+            for (auto& dev : ckt.devices()) {
+                if (to_lower(dev->name()) != level.name) continue;
+                if (dynamic_cast<VSource*>(dev.get())) {
+                    level.kind = SweepKind::Vsource;
+                    level.device = dev.get();
+                    break;
+                }
+                if (dynamic_cast<ISource*>(dev.get())) {
+                    level.kind = SweepKind::Isource;
+                    level.device = dev.get();
+                    break;
+                }
+            }
+        }
+        if (!level.device) {
+            if (level.name != "temp")
+                throw std::invalid_argument("DC sweep: source '" + p.source_name + "' not found");
+            level.kind = SweepKind::Temperature;
+        }
+        levels.push_back(level);
+    }
+    const int nest_level = static_cast<int>(levels.size()) - 1;
 
-    auto get_dc_value = [](Device* dev) -> double {
-        if (auto* vs = dynamic_cast<VSource*>(dev)) return vs->dc_value();
-        if (auto* is = dynamic_cast<ISource*>(dev)) return is->dc_value();
+    // Swept values live where dctrcurv.c keeps them: VSRCdcValue,
+    // ISRCdcValue, RESresist (the nominal resistance) and CKTtemp (kelvin).
+    auto value_of = [&](const SweepLevel& level) -> double {
+        switch (level.kind) {
+        case SweepKind::Vsource:  return static_cast<VSource*>(level.device)->dc_value();
+        case SweepKind::Isource:  return static_cast<ISource*>(level.device)->dc_value();
+        case SweepKind::Resistor: return static_cast<Resistor*>(level.device)->resistance_nom();
+        case SweepKind::Temperature: return ckt.options.temp - kCelsiusToKelvin;
+        }
         return 0.0;
     };
-
-    auto set_dc_value = [](Device* dev, double v) {
-        if (auto* vs = dynamic_cast<VSource*>(dev)) vs->set_dc_value(v);
-        else if (auto* is = dynamic_cast<ISource*>(dev)) is->set_dc_value(v);
+    // RESupdate_conduct: the conductance follows the new nominal resistance
+    // at the present temperature.
+    auto set_resistance = [&](Resistor* r, double value) {
+        r->set_value(value);
+        r->process_temperature(ckt.options.temp, ckt.options.tnom);
+    };
+    // CKTtemp (and inp_evaluate_temper) at the new circuit temperature.
+    auto set_temperature = [&](double kelvin) {
+        ckt.options.temp = kelvin;
+        ckt.prepare_temperature(ckt.options.temp, ckt.options.tnom);
+    };
+    auto set_start = [&](SweepLevel& level) {
+        switch (level.kind) {
+        case SweepKind::Vsource:
+            static_cast<VSource*>(level.device)->set_dc_value(level.start);
+            break;
+        case SweepKind::Isource:
+            static_cast<ISource*>(level.device)->set_dc_value(level.start);
+            break;
+        case SweepKind::Resistor:
+            set_resistance(static_cast<Resistor*>(level.device), level.start);
+            break;
+        case SweepKind::Temperature:
+            set_temperature(level.start + kCelsiusToKelvin);
+            break;
+        }
     };
 
-    Device* src0 = find_source(params[0].source_name);
-    if (!src0) {
-        throw std::invalid_argument("DC sweep: source '" +
-                                    params[0].source_name + "' not found");
-    }
+    // CKTtime is what behavioral sources read as TIME (ifeval.c).  Voltage
+    // and current sources do not see it: in MODEDC their waveforms are
+    // evaluated at time 0 (vsrcload.c, isrcload.c).
+    std::vector<ASRCDevice*> asources;
+    for (auto& dev : ckt.devices())
+        if (auto* bs = dynamic_cast<ASRCDevice*>(dev.get())) asources.push_back(bs);
+    struct SourceTime {
+        std::vector<ASRCDevice*>& b;
+        double saved;
+    } saved_time{asources, ckt.integrator_ctx.current_time};
+    auto set_ckt_time = [&](double t) {
+        ckt.integrator_ctx.current_time = t;
+        for (auto* bs : asources) bs->set_time(t);
+    };
 
-    Device* src1 = nullptr;
-    if (params.size() >= 2) {
-        src1 = find_source(params[1].source_name);
-        if (!src1) {
-            throw std::invalid_argument("DC sweep: source '" +
-                                        params[1].source_name + "' not found");
+    // Save the swept quantities and put them back however the sweep ends,
+    // as the "all done, lets put everything back" block does.
+    for (auto& level : levels) {
+        switch (level.kind) {
+        case SweepKind::Vsource: {
+            auto* vs = static_cast<VSource*>(level.device);
+            level.saved = vs->dc_value();
+            level.saved_given = vs->dc_given();
+            break;
         }
-        if (src0 == src1)
-            throw std::invalid_argument("DC sweep sources must be distinct");
-    }
-
-    // Save original DC values so we can restore them after sweep
-    const double orig_val0 = get_dc_value(src0);
-    const double orig_val1 = src1 ? get_dc_value(src1) : 0.0;
-    struct SourceValueGuard {
-        Device* first;
-        Device* second;
-        double first_value;
-        double second_value;
-        void (*set)(Device*, double);
-        ~SourceValueGuard() {
-            set(first, first_value);
-            if (second) set(second, second_value);
+        case SweepKind::Isource: {
+            auto* is = static_cast<ISource*>(level.device);
+            level.saved = is->dc_value();
+            level.saved_given = is->dc_given();
+            break;
         }
-    } restore_sources{src0, src1, orig_val0, orig_val1, +set_dc_value};
-
-    // Build sweep point lists
-    std::vector<double> inner_vals = make_sweep_values(params[0].start,
-                                                       params[0].stop,
-                                                       params[0].step);
-    std::vector<double> outer_vals;
-    if (src1) {
-        outer_vals = make_sweep_values(params[1].start,
-                                      params[1].stop,
-                                      params[1].step);
+        case SweepKind::Resistor:
+            level.saved = static_cast<Resistor*>(level.device)->resistance_nom();
+            break;
+        case SweepKind::Temperature:
+            level.saved = ckt.options.temp;
+            break;
+        }
     }
+    struct RestoreSweep {
+        std::vector<SweepLevel>& levels;
+        SourceTime& times;
+        Circuit& ckt;
+        ~RestoreSweep() {
+            for (auto& level : levels) {
+                switch (level.kind) {
+                case SweepKind::Vsource: {
+                    auto* vs = static_cast<VSource*>(level.device);
+                    vs->set_dc_value(level.saved);
+                    vs->set_dc_given(level.saved_given);
+                    break;
+                }
+                case SweepKind::Isource: {
+                    auto* is = static_cast<ISource*>(level.device);
+                    is->set_dc_value(level.saved);
+                    is->set_dc_given(level.saved_given);
+                    break;
+                }
+                case SweepKind::Resistor: {
+                    auto* r = static_cast<Resistor*>(level.device);
+                    r->set_value(level.saved);
+                    r->process_temperature(ckt.options.temp, ckt.options.tnom);
+                    break;
+                }
+                case SweepKind::Temperature:
+                    ckt.options.temp = level.saved;
+                    break;
+                }
+            }
+            // ngspice leaves CKTtime at the last sweep value.  neospice's
+            // other analyses do not reset source time themselves, so the
+            // sweep does not leak its pseudo-time into them.
+            ckt.integrator_ctx.current_time = times.saved;
+            for (auto* bs : times.b) bs->set_time(times.saved);
+            try {
+                ckt.prepare_temperature(ckt.options.temp, ckt.options.tnom);
+            } catch (...) {
+                // A restore must not throw from a destructor; the next
+                // analysis re-applies the temperature and reports errors.
+            }
+        }
+    };
+    // Resolve every level before the first modification (dctrcurv.c's
+    // "found" loop), then apply the start values.
+    RestoreSweep restore{levels, saved_time, ckt};
+
+    ckt.integrator_ctx.options = &ckt.options;
+    set_ckt_time(0.0);
+    IntegratorCtx& ctx = ckt.integrator_ctx;
+    ctx.delta = levels[0].step;
+    for (int j = 0; j < 7; ++j) ctx.delta_old[j] = ctx.delta;
+    ctx.order = 1;
+    ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
+
+    for (auto& level : levels) {
+        if (level.kind == SweepKind::Vsource)
+            static_cast<VSource*>(level.device)->set_dc_given(true);
+        else if (level.kind == SweepKind::Isource)
+            static_cast<ISource*>(level.device)->set_dc_given(true);
+        set_start(level);
+    }
+    // Invalid model expressions are input errors, not nonconvergence.
+    ckt.prepare_temperature(ckt.options.temp, ckt.options.tnom);
 
     // Result: inner sweep variable is the x-axis (ngspice convention)
     DCSweepResult sweep_result;
     sweep_result.sweep_var = to_lower(params.front().source_name);
 
-    // Pre-initialise voltage/current vectors
-    // Collect node and branch-current names (from a trial DC)
-    // We'll build them on the fly as we iterate
-
-    // Solver and initial solution vector
     auto solver = make_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());
+    NewtonWorkspace workspace(ckt.pattern());
 
-    ckt.integrator_ctx.options = &ckt.options;
-
-    // DC sweep uses MODEDCTRANCURVE (0x40), NOT the full MODEDC mask.
-    // This is the ngspice convention: BSIM4v7's load function checks
-    // MODEDCTRANCURVE to decide whether to compute charges during a DC sweep.
-
-    // Initial guess: zeros
+    // CKTrhsOld at the start.  CKTload enforces .nodeset in MODEINITJCT and
+    // MODEINITFIX; neospice seeds the nodeset values as solve_dc does.  .ic
+    // applies only to MODETRANOP, so it is not used here.
     std::vector<double> solution(n, 0.0);
+    std::vector<char> pinned(n, 0);
     for (auto& [node_id, value] : ckt.nodeset) {
         int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) solution[node_idx] = value;
-    }
-    for (auto& [node_id, value] : ckt.ic) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) solution[node_idx] = value;
+        if (node_idx >= 0 && node_idx < n) {
+            solution[node_idx] = value;
+            pinned[node_idx] = 1;
+        }
     }
 
     // Pre-compute extraction slots once (outside sweep loop)
@@ -668,6 +830,7 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     sweep_result.voltages_dense.resize(num_nodes);
     sweep_result.currents_dense.resize(ckt.devices().size());
 
+    // CKTdump writes CKTrhsOld, the iterate NIiter converged against.
     auto collect_point = [&](double sweep_x) {
         sweep_result.sweep_values.push_back(sweep_x);
         for (std::size_t k = 0; k < sv_slots.size(); ++k)
@@ -688,68 +851,44 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
         }
     };
 
-    // Helper: run Newton at current source settings, using previous solution
-    // as warm start. First point uses INITJCT (junction guess); subsequent
-    // points use INITFIX so BSIM4 reads from the previous converged state.
-    bool first_point = true;
-    auto run_newton = [&]() {
-        int init_bit = first_point ? MODEINITJCT_BIT : MODEINITFIX_BIT;
-        ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | init_bit;
-        auto res = newton_solve(ckt, *solver, solution, ckt.options);
-        if (res.converged) {
-            first_point = false;
-            return true;
+    // One sweep point: NIiter(ckt, CKTdcTrcvMaxIter), then CKTop on failure.
+    auto solve_point = [&]() -> bool {
+        SimOptions point_opts = ckt.options;
+        point_opts.max_iter = std::max(ckt.options.itl2, 100);
+        NewtonResult res;
+        try {
+            res = newton_solve(ckt, *solver, solution, point_opts, workspace);
+        } catch (const std::runtime_error& e) {
+            res.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc-sweep] Newton threw: " << e.what() << "\n";
         }
-        res = gmin_stepping(ckt, *solver, solution, ckt.options,
-                            MODEDCTRANCURVE_BIT | MODEINITJCT_BIT,
-                            MODEDCTRANCURVE_BIT | MODEINITFLOAT_BIT);
-        if (res.converged) {
-            first_point = false;
-            return true;
-        }
+        if (res.converged) return true;
+
+        // CKTop(ckt, MODEDCTRANCURVE|MODEINITJCT, MODEDCTRANCURVE|MODEINITFLOAT,
+        //       CKTdcMaxIter): a first NIiter from junction initialization,
+        // then the gmin, source-stepping and OPtran fallbacks.
+        if (ckt.options.verbose)
+            std::cerr << "[dc-sweep] ITL2 Newton failed (iters=" << res.iterations
+                      << "), running the operating-point sequence\n";
+        SimStatus point_status;
         ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-        res = source_stepping(ckt, *solver, solution, ckt.options);
-        if (res.converged) {
-            first_point = false;
-            return true;
+        try {
+            res = newton_solve(ckt, *solver, solution, direct_attempt_options(ckt.options),
+                               workspace);
+        } catch (const std::runtime_error& e) {
+            res.converged = false;
+            if (ckt.options.verbose)
+                std::cerr << "[dc-sweep] CKTop Newton threw: " << e.what() << "\n";
         }
-        ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-        res = gain_stepping(ckt, *solver, solution, ckt.options);
-        if (res.converged) {
-            first_point = false;
-            return true;
-        }
-        ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-        res = pseudo_transient(ckt, *solver, solution, ckt.options);
-        if (res.converged) {
-            first_point = false;
-            return true;
-        }
-        // Final fallback: OPtran (see solve_dc).  Re-solve one DC Newton from
-        // the relaxed final state so device loads reflect a DC operating point.
-        ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-        res = transient_operating_point(ckt, *solver, solution, ckt.options);
-        if (res.converged) {
-            const std::vector<double> op_solution = solution;
-            ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITFIX_BIT;
-            auto re = newton_solve(ckt, *solver, solution, ckt.options);
-            if (re.converged) res = re;
-            else solution = op_solution;
-            first_point = false;
-            return true;
-        }
-        // [3B gain-homotopy fallback] last resort: ramp device_gain_fact 0->1
-        // (semiconductor nonlinearity). Placed after OPtran so sweep points that
-        // converge via any baseline method take the identical path and are never
-        // perturbed.
-        ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-        res = variable_gain_homotopy(ckt, *solver, solution, ckt.options);
-        if (res.converged) {
-            first_point = false;
-            return true;
-        }
+        if (!res.converged)
+            op_fallback_cascade(ckt, *solver, solution, pinned, MODEDCTRANCURVE_BIT,
+                                res, point_status);
+        if (res.converged) return true;
+
         SimStatus sweep_fail_status;
         sweep_fail_status.converged = false;
+        sweep_fail_status.iterations = res.iterations;
         sweep_fail_status.residual = res.residual;
         sweep_fail_status.worst_node_idx = res.worst_node_idx;
         if (!ckt.options.no_throw) {
@@ -759,23 +898,74 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
         return false;
     };
 
-    if (!src1) {
-        // Single-variable sweep
-        for (double v : inner_vals) {
-            set_dc_value(src0, v);
-            if (!run_newton()) break;
-            collect_point(v);
-        }
-    } else {
-        // Nested sweep: outer = params[1], inner = params[0].
-        for (double vout : outer_vals) {
-            set_dc_value(src1, vout);
-            for (double vin : inner_vals) {
-                set_dc_value(src0, vin);
-                if (!run_newton()) break;
-                collect_point(vin);
+    // dctrcurv.c's stop test: the swept value has passed TRCVvStop by more
+    // than 1e3 * DBL_EPSILON (absolute) in the direction of the step.
+    auto past_stop = [&](const SweepLevel& level) {
+        return std::copysign(1.0, level.step) * (value_of(level) - level.stop) >
+               DBL_EPSILON * 1e+03;
+    };
+
+    int i = 0;
+    bool first_time = true;
+    for (;;) {
+        if (past_stop(levels[i])) {
+            // This level is done: step the next outer one and restart the
+            // inner sweep from junction initialization.
+            ++i;
+            first_time = true;
+            ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
+            if (i > nest_level) break;
+        } else {
+            while (--i >= 0) set_start(levels[i]);
+
+            ckt.rotate_state();
+
+            if (!solve_point()) break;
+
+            ctx.mode = MODEDCTRANCURVE_BIT | MODEINITPRED_BIT;
+            const double sweep_x = value_of(levels[0]);
+            set_ckt_time(sweep_x);
+            collect_point(sweep_x);
+
+            if (first_time) {
+                first_time = false;
+                if (const int32_t ns = ckt.num_states(); ns > 0)
+                    std::copy_n(ckt.state0(), ns, ckt.state1());
             }
-            if (!sweep_result.status.converged) break;
+            i = 0;
+        }
+
+        // nextstep
+        SweepLevel& level = levels[i];
+        const double before = value_of(level);
+        switch (level.kind) {
+        case SweepKind::Vsource: {
+            auto* vs = static_cast<VSource*>(level.device);
+            vs->set_dc_value(vs->dc_value() + level.step);
+            break;
+        }
+        case SweepKind::Isource: {
+            auto* is = static_cast<ISource*>(level.device);
+            is->set_dc_value(is->dc_value() + level.step);
+            break;
+        }
+        case SweepKind::Resistor: {
+            auto* r = static_cast<Resistor*>(level.device);
+            set_resistance(r, r->resistance_nom() + level.step);
+            break;
+        }
+        case SweepKind::Temperature:
+            ckt.options.temp += level.step;
+            break;
+        }
+        // ngspice would loop forever here; neospice rejects the sweep.
+        if (value_of(level) == before)
+            throw std::invalid_argument("DC sweep step is too small to advance the source value");
+        if (level.kind == SweepKind::Temperature) {
+            // The stop test comes first so CKTtemp never sees the step past
+            // the end of the sweep.
+            if (past_stop(level)) continue;
+            set_temperature(ckt.options.temp);
         }
     }
 
