@@ -1,0 +1,10 @@
+* ngspice 47 .options maxord=1: dctran.c never raises the order above backward Euler
+V1 in 0 PULSE(0 1 0.1u 3u 2u 4u 20u)
+R1 in a 1k
+C1 a 0 100p
+L1 a b 10u
+R2 b 0 50
+C2 b 0 47p
+.options method=gear maxord=1
+.tran 100n 20u
+.end

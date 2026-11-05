@@ -1593,6 +1593,20 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                 ckt.options.restart_step_scale = val;
                             } else if (key == "xmu") {
                                 ckt.options.xmu = std::max(0.0, std::min(0.5, val));
+                            } else if (key == "maxord") {
+                                // ngspice 47 cktsopt.c OPT_MAXORD (IF_INTEGER,
+                                // inpgval.c rounds with floor(0.5 + x)).
+                                int maxord = static_cast<int>(std::floor(0.5 + val));
+                                if (maxord < 1) {
+                                    maxord = 1;
+                                    std::fprintf(stderr, "\nWarning -- Option maxord < 1 not "
+                                                 "allowed in ngspice\nSet to 1\n\n");
+                                } else if (maxord > 6) {
+                                    maxord = 6;
+                                    std::fprintf(stderr, "\nWarning -- Option maxord > 6 not "
+                                                 "allowed in ngspice\nSet to 6\n\n");
+                                }
+                                ckt.options.maxord = maxord;
                             }
                         } catch (...) {
                             // Silently ignore non-numeric option values

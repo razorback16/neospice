@@ -48,6 +48,7 @@ struct SimOptions {
     double dep_src_fact = 1.0; // dependent-source gain scaling for gain stepping convergence aid
     double device_gain_fact = 1.0; // semiconductor device-nonlinearity scaling for variable-gain homotopy convergence aid
     double xmu = 0.5;  // .option xmu: integration damping (0=BE, 0.5=trap)
+    int maxord = 2;    // .option maxord (cktsopt.c, 1..6): 1 keeps backward Euler
     bool newtrunc = false; // .option newtrunc: global node-voltage LTE
 
     // PSpice/LTspice compatibility mode (ngspice newcompat.ps || newcompat.lt,

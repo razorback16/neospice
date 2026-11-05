@@ -193,6 +193,32 @@ TEST_F(Ngspice47AuditTest, ResistorNoiseUsesInstanceTemperature) {
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
 
+// Item 7. ngspice 47 dctran.c and optran.c raise the order from 1 to 2 only
+// when maxord > 1, and never above 2, so cktterr.c's order-3 cbrt() branch is
+// not reached by a transient. `.options maxord` was ignored.
+TEST_F(Ngspice47AuditTest, MaxordOneKeepsBackwardEuler) {
+    // The time grids agree point for point. The step times differ only by a
+    // last-bit rounding drift (2.6e-23 s first, at point 23) that this
+    // backward-Euler run carries to ~2.6e-7 V, so the check is the point
+    // count and the absolute error. Without maxord neospice took 317 points
+    // instead of 668 and was 1.3e-3 V off.
+    const auto path = circuit("maxord1_47.cir");
+    const auto expected = ngspice_.run_transient(path);
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    EXPECT_EQ(actual.time.size(), expected.time.size());
+    const auto cmp = compare_transient(expected, actual, Tolerance{});
+    ASSERT_FALSE(cmp.signals.empty());
+    for (const auto& signal : cmp.signals)
+        EXPECT_LT(signal.max_absolute_error, 1e-6) << signal.name;
+    auto clamped = sim_.parse("x\nV1 a 0 1\nR1 a 0 1\n.options maxord=0\n.tran 1n 1u\n.end\n");
+    EXPECT_EQ(clamped.options.maxord, 1);
+    clamped = sim_.parse("x\nV1 a 0 1\nR1 a 0 1\n.options maxord=9\n.tran 1n 1u\n.end\n");
+    EXPECT_EQ(clamped.options.maxord, 6);
+}
+
 // Item 7. ngspice 47 jfet2par.c stores DTEMP in JFET2dtemp (42 wrote it into
 // JFET2temp), and TEMP, DTEMP and OFF reach the device through JFET2pTable.
 TEST_F(Ngspice47AuditTest, Jfet2InstanceTempDtempAndOff) {

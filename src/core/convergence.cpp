@@ -892,7 +892,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
                 continue;
             }
 
-            if (order == 1) {
+            // optran.c:779 does not raise the order when maxord is 1.
+            if (order == 1 && opts.maxord > 1) {
                 const int saved_order = ckt.integrator_ctx.order;
                 ckt.integrator_ctx.order = 2;
                 double order2_dt = std::min(2.0 * dt, dt_max);

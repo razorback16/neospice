@@ -996,7 +996,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         // ngspice applies the breakpoint order reduction after considering
         // promotion for the accepted step. Do not immediately undo that
         // reduction: the first step after the corner must use backward Euler.
-        if (ctrl.order() == 1 && step_count >= 2 &&
+        if (ctrl.order() == 1 && ckt.options.maxord > 1 && step_count >= 2 &&
             !ctrl.crossed_source_breakpoint()) {
             ckt.integrator_ctx.order = 2;
             double device_dt_order2 = 1e30;
