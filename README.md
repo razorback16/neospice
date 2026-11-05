@@ -72,7 +72,7 @@ for the recorded code, timings, and test conditions.
 Our verification harness compares neospice with **ngspice 47** at several levels:
 
 - **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise.
-- **Model libraries:** 34,908 generated KiCad cases, with results and diagnostics for each case.
+- **Model libraries:** 34,908 generated KiCad cases, with results and diagnostics for each case. The 2,231 cases that use PSpice digital primitives are declared out of scope and reported separately.
 - **Browser:** Circuit Lab examples at their default settings and current probes.
 - **Performance:** numerical checks for every measured pair.
 

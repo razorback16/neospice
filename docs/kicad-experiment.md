@@ -135,6 +135,52 @@ not make them untouched hold-outs. A later evaluation split must disclose that
 history and identify any newly designed, previously untested validation inputs.
 
 
+## Declared scope: PSpice digital primitives
+
+neospice has no digital simulation engine, and none is planned. On
+2026-11-04 the author decided to take the fixtures that use PSpice digital
+primitives out of the corpus tests. **2,231 of the 34,908 cases use PSpice
+digital primitives. They are out of scope and excluded: 2,231 primary and
+2,231 isolated driven fixtures.** The in-scope experiment has 32,677 cases and
+62,897 fixture runs: 32,677 primary and 30,220 driven.
+
+The criterion is `pspice-digital-primitives-v1`, implemented in
+`tools/digital_scope.py`. A fixture is out of scope when its expanded
+subcircuit hierarchy contains one of these:
+
+- a `U` instance with a PSpice primitive keyword (neospice's parser set);
+- an `N` or `O` instance with `DGTLNET=`.
+
+The hierarchy is the deck, its includes and every subcircuit body reachable
+through `X` cards. A case is out of scope when any of its fixtures is. The
+test reads only netlist and library text and uses no simulator outcome.
+
+XSPICE `A` devices with digital code models are not in the criterion. They
+reach 153 in-scope cases and remain in the comparison accounting.
+
+The scope is a versioned overlay. It does not edit the frozen manifest:
+
+```sh
+python tools/kicad_experiment.py scope --corpus ... --output /path/to/experiment \
+  --scope scope.json          # writes neospice-kicad-scope-v1
+python tools/kicad_experiment.py verify-scope --corpus ... --output /path/to/experiment \
+  --scope scope.json          # rescans; rejects a stale or edited list
+```
+
+The overlay names the input manifest by SHA-256, here `c2c94732...2ea542`,
+which is unchanged. It records the criterion, the implementation hash and the
+excluded case IDs. The archived overlay for this experiment is
+[`scope-digital-v1.json`](evidence/corpus/2026-11-04-digital-scope/scope-digital-v1.json).
+
+`run_kicad_experiment.py` evaluates the criterion before preflight. It does
+not execute excluded fixtures. It records them in `run.json` as
+`out_of_scope_fixtures` and `out_of_scope_by_variant` (category
+`digital_primitives`), never in `counts_by_variant`. With `--scope FILE`, the
+file must reproduce for the selected cases. `compare_kicad_models.py`
+reports the same fixtures on a separate `OUT_OF_SCOPE` line and in the saved
+`out_of_scope` block. Every corpus summary must state the excluded count
+next to the scoped counts.
+
 ## Execute with retained outcomes
 
 For the required ngspice47 installation:
@@ -288,6 +334,21 @@ Reference acquisition and source hashes are documented in the
 [Checkpoint 29 summary](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-summary.json)
 and its [ledger](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-records.json.gz)
 retain the dated run. The [corpus triage](corpus-mismatch-triage.md) classifies
-checkpoint 36 mismatches. [JOSS progress](joss-progress.md) tracks final-candidate
+checkpoint 36 mismatches.
+
+The [digital scope recomputation](evidence/corpus/2026-11-04-digital-scope/README.md)
+applies the declared scope to checkpoint 36 and to the 2026-10-28 run without
+new simulation. In both runs, 2,231 cases using PSpice digital primitives are
+out of scope and excluded.
+
+| Run | Variant | MATCH | MISMATCH | NEO_ONLY | NEO_TRIVIAL | NG_ONLY | BOTH_FAIL | In scope | Out of scope |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| checkpoint 36 | primary | 19,923 | 866 | 3,852 | 3,809 | 224 | 4,003 | 32,677 | 2,231 |
+| checkpoint 36 | driven | 22,340 | 781 | 5,324 | 0 | 493 | 1,282 | 30,220 | 2,231 |
+| 2026-10-28 | primary | 20,117 | 864 | 3,856 | 4,052 | 30 | 3,758 | 32,677 | 2,231 |
+| 2026-10-28 | driven | 22,773 | 779 | 5,339 | 0 | 59 | 1,270 | 30,220 | 2,231 |
+
+The 2026-10-28 run used a 10 s timeout on a loaded host and is
+development-only. [JOSS progress](joss-progress.md) tracks final-candidate
 validation. Do not pool primary and driven outcomes into one matched-model
 percentage. Minimal OP fixtures do not certify transient, AC or noise behavior.

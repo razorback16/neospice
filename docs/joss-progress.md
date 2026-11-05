@@ -90,10 +90,17 @@ instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
   model selection.
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
   recorded failures by cause. Re-evaluate them against the final candidate.
-  The rise in NG_ONLY from 224 (checkpoint 36) to 541 (2026-10-28) is explained:
-  511 are the deliberate PSpice digital-primitive rejection (`a7deb42`), and 30
-  were NG_ONLY with the same failures at checkpoint 36. None are timeouts or
-  numerical regressions ([investigation](evidence/corpus/2026-11-04-ngonly-investigation/README.md)).
+  2,231 cases that use PSpice digital primitives are out of scope and excluded
+  (author decision, 2026-11-04; static criterion `pspice-digital-primitives-v1`,
+  [scope evidence](evidence/corpus/2026-11-04-digital-scope/README.md)). In
+  scope, checkpoint 36 has 866 primary and 781 driven mismatches, and 224
+  primary and 493 driven NG_ONLY. The 2026-10-28 run has 30 primary and 59
+  driven NG_ONLY in scope. These are the fixtures that were already NG_ONLY at
+  checkpoint 36, and none is a timeout or numerical regression
+  ([investigation](evidence/corpus/2026-11-04-ngonly-investigation/README.md)).
+  The unscoped rise from 224 to 541 was the digital rejection (`a7deb42`).
+  XSPICE digital `A` devices (153 cases) stay in scope. neospice still drops
+  them silently.
 - **RFF70N06:** both engines fail the fixture. The [regression contract](rff70n06-investigation.md)
   classifies it as reference-inconclusive. The underlying convergence diagnosis
   remains open; re-check it after the diode re-migration.
