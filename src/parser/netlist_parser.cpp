@@ -1556,7 +1556,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         // Bare flag options (no '=' sign)
                         std::string flag = to_lower(tokens[i]);
                         if (flag == "interp") ckt.options.interp = true;
-                        else if (flag == "newtrunc") ckt.options.newtrunc = true;
+                        else if (flag == "newtrunc") {
+                            // The ngspice 47 reference is built without
+                            // PREDICTOR, so cktsopt.c ignores the option.
+                            std::fprintf(stderr, "Warning: Option 'newtrunc' ignored,\n"
+                                         "    compilation with preprocessor flag "
+                                         "'PREDICTOR' is required.\n");
+                        }
                         else if (flag == "nonewtrunc") ckt.options.newtrunc = false;
                         else if (flag == "verbose") ckt.options.verbose = true;
                         else if (flag == "nodedamping") ckt.options.node_damping = true;

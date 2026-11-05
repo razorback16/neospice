@@ -232,6 +232,14 @@ TEST_F(Ngspice47AuditTest, TransientClearsIntegrationCoefficients) {
     EXPECT_EQ(ckt.integrator_ctx.ag[1], 0.0);
 }
 
+// Item 7. The pinned ngspice 47 build has no PREDICTOR (config.h), so
+// cktsopt.c ignores `.options newtrunc` with a warning.
+TEST_F(Ngspice47AuditTest, NewtruncIsIgnored) {
+    const auto cmp = transient("newtrunc_ignored47.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    EXPECT_FALSE(sim_.load(circuit("newtrunc_ignored47.cir")).options.newtrunc);
+}
+
 // Item 7. ngspice 47 jfet2par.c stores DTEMP in JFET2dtemp (42 wrote it into
 // JFET2temp), and TEMP, DTEMP and OFF reach the device through JFET2pTable.
 TEST_F(Ngspice47AuditTest, Jfet2InstanceTempDtempAndOff) {
