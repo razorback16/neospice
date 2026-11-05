@@ -431,4 +431,12 @@ JFET2Device::query_param(const std::string& name) const {
     return std::nullopt;
 }
 
+// ---------------------------------------------------------------------------
+// set_instance_param -- ngspice 47 JFET2param through JFET2pTable
+// ---------------------------------------------------------------------------
+bool JFET2Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(jfet2::JFET2pTable, jfet2::JFET2pTSize, jfet2::JFET2param,
+                                  &inst_, key, value);
+}
+
 } // namespace neospice

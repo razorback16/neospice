@@ -192,3 +192,14 @@ TEST_F(Ngspice47AuditTest, ResistorNoiseUsesInstanceTemperature) {
     const auto cmp = compare_noise(expected, std::get<NoiseResult>(actual.analysis), {1e-6, 1e-30});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
+
+// Item 7. ngspice 47 jfet2par.c stores DTEMP in JFET2dtemp (42 wrote it into
+// JFET2temp), and TEMP, DTEMP and OFF reach the device through JFET2pTable.
+TEST_F(Ngspice47AuditTest, Jfet2InstanceTempDtempAndOff) {
+    const auto path = circuit("jfet2_47_instance_temp.cir");
+    const auto expected = ngspice_.run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
