@@ -61,6 +61,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_noise_temp.cpp`
 - `tests/unit/test_paired_measurement.cpp`
 - `tests/unit/test_parallel_sweep.cpp`
+- `tests/unit/test_parser_psa_compare.cpp`
 - `tests/unit/test_rff70n06.cpp`
 - `tests/unit/test_subcircuit_expand.cpp`
 - `tests/unit/test_ths4131.cpp`
