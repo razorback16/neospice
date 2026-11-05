@@ -16,7 +16,11 @@ import re
 import subprocess
 import time
 
-from kicad_experiment import verify, digest, CORPUS_TOKEN, ASSET_TOKEN
+from kicad_experiment import (
+    verify, digest, CORPUS_TOKEN, ASSET_TOKEN, scan_cases, excluded_case_ids,
+    load_scope, verify_scope, DIGITAL_CATEGORY, OUT_OF_SCOPE_LABEL,
+)
+import digital_scope
 from compare_kicad_models import (
     parse_raw_file, compare_values, is_internal_var, is_trivial_solution,
     run_source_revisions, RELTOL, VNTOL, ABSTOL, DEFAULT_TIMEOUT_SECONDS,
@@ -222,7 +226,7 @@ def preflight(output, neo, reference, spinit, env, timeout):
                   startup_policy='Explicit system spinit via SPICE_SCRIPTS; personal/local spiceinit disabled with -n; system startup still loaded',
                   environment={k:env[k] for k in ('SPICE_SCRIPTS','OPENBLAS_NUM_THREADS','OMP_NUM_THREADS','LC_ALL')},
                   platform=platform.platform(), python=platform.python_version(), cpu_count=os.cpu_count(),
-                  runner_sources={p.name: file_record(p) for p in [Path(__file__), Path(__file__).with_name('compare_kicad_models.py'), Path(__file__).with_name('kicad_experiment.py')]})
+                  runner_sources={p.name: file_record(p) for p in [Path(__file__), Path(__file__).with_name('compare_kicad_models.py'), Path(__file__).with_name('kicad_experiment.py'), Path(__file__).with_name('digital_scope.py')]})
     write_json(output / 'preflight.json', record)
     if not record['passed']:
         raise ValueError('runtime preflight failed; no corpus fixtures executed')
@@ -265,8 +269,33 @@ def bounded_results(pool, execute, work, limit):
                 pass
 
 
+def plan_scope(corpus, inputs, selected, scope_path=None):
+    """Apply the declared scope before any simulator runs.
+
+    The static criterion is always evaluated on the selected cases. A scope
+    file, when given, must name this input manifest and its full exclusion list
+    must reproduce from the inputs. Returns (excluded case IDs, run.json record).
+    """
+    scan = scan_cases(corpus, inputs, selected)
+    excluded = set(excluded_case_ids(scan))
+    record = dict(schema='neospice-kicad-scope-v1', category=DIGITAL_CATEGORY,
+                  label=OUT_OF_SCOPE_LABEL[DIGITAL_CATEGORY],
+                  criterion_id=digital_scope.CRITERION_ID, criterion=digital_scope.CRITERION,
+                  implementation_sha256=digital_scope.implementation_sha256(), scope_file=None)
+    if scope_path is not None:
+        scope = load_scope(scope_path)
+        verify_scope(corpus, inputs, scope, rescan=False)
+        recorded = {c for e in scope['exclusions'] for c in e['case_ids']}
+        selected_ids = {c['case_id'] for c in selected}
+        if recorded & selected_ids != excluded:
+            raise ValueError('scope file exclusions do not reproduce for the selected cases')
+        record['scope_file'] = file_record(scope_path)
+    return excluded, record
+
+
 def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=None, jobs=1,
-                   timeout=DEFAULT_TIMEOUT_SECONDS, neospice_source=None, reference_source=None):
+                   timeout=DEFAULT_TIMEOUT_SECONDS, neospice_source=None, reference_source=None,
+                   scope=None):
     inputs, corpus, output = [Path(p).resolve() for p in (inputs, corpus, output)]
     neo, reference = [Path(p).resolve() for p in (neo, reference)]
     if output.exists():
@@ -280,7 +309,16 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
     selected = [c for c in manifest['cases'] if c['case_id'] in wanted]
     if not wanted or {c['case_id'] for c in selected} != wanted:
         raise ValueError('selection is empty or contains unknown case IDs')
-    work = [(row, item) for row in selected for item in row['fixtures']]
+    excluded, scope_record = plan_scope(corpus, inputs, selected, scope)
+    # Out-of-scope fixtures are not executed and never receive a comparison status.
+    out_of_scope = [dict(case_id=r['case_id'], variant=f['variant'], fixture_id=f['fixture_id'],
+                         category=DIGITAL_CATEGORY)
+                    for r in selected if r['case_id'] in excluded for f in r['fixtures']]
+    out_counts = {}
+    for item in out_of_scope:
+        out_counts.setdefault(item['variant'], Counter())[item['category']] += 1
+    out_counts = {v: dict(sorted(c.items())) for v, c in sorted(out_counts.items())}
+    work = [(row, item) for row in selected if row['case_id'] not in excluded for item in row['fixtures']]
     # Validate generated public observables for the entire selected plan first.
     for row, item in work:
         expected_observables((inputs / item['assets']['netlist']['path']).read_text())
@@ -288,6 +326,8 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
     plan = dict(input_manifest=file_record(inputs / 'manifest.json'),
                 selected_cases=[c['case_id'] for c in selected],
                 fixtures=[dict(case_id=r['case_id'], variant=f['variant'], fixture_id=f['fixture_id']) for r,f in work],
+                scope=scope_record, out_of_scope_fixtures=out_of_scope,
+                out_of_scope_by_variant=out_counts,
                 jobs=jobs, timeout_seconds=timeout,
                 # A binary does not name its source. Recorded before execution
                 # and rechecked at completion; the binary hash is in preflight.
@@ -298,7 +338,8 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
                                 signals='required generated public nodes/source currents plus all non-internal reference outputs'),
                 timing_scope='subprocess wall time, startup included; concurrent throughput run, not performance evidence')
     write_json(output / 'run.json', plan)
-    write_json(output / 'progress.json', dict(phase='preflight', completed_fixtures=0, total_fixtures=len(work)))
+    write_json(output / 'progress.json', dict(phase='preflight', completed_fixtures=0, total_fixtures=len(work),
+                                              out_of_scope_by_variant=out_counts))
     env = runtime_environment(spinit)
     runtime = preflight(output, neo, reference, spinit, env, timeout)
     write_json(output / 'progress.json', dict(phase='running', completed_fixtures=0, total_fixtures=len(work)))
@@ -311,7 +352,7 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
             counts.setdefault(result['variant'], Counter())[result['status']] += 1
             completed += 1
             if completed % 100 == 0:
-                write_json(output / 'progress.json', dict(phase='running', completed_fixtures=completed, total_fixtures=len(work), counts_by_variant=counts))
+                write_json(output / 'progress.json', dict(phase='running', completed_fixtures=completed, total_fixtures=len(work), counts_by_variant=counts, out_of_scope_by_variant=out_counts))
     # Refuse to label a run complete if inputs/runtime changed during execution.
     verify(corpus, inputs)
     if file_record(inputs / 'manifest.json') != plan['input_manifest']:
@@ -331,7 +372,7 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
     if revisions_at_end != plan['source_revisions']:
         plan['source_revisions_at_completion'] = revisions_at_end
     write_json(output / 'run.json', plan)
-    write_json(output / 'progress.json', dict(phase='complete', completed_fixtures=completed, total_fixtures=len(work), counts_by_variant=summary))
+    write_json(output / 'progress.json', dict(phase='complete', completed_fixtures=completed, total_fixtures=len(work), counts_by_variant=summary, out_of_scope_by_variant=out_counts))
     return plan
 
 
@@ -347,11 +388,15 @@ def main():
                         help='Source tree the neospice binary was built from; default: the Git tree containing the binary (recorded as inferred)')
     parser.add_argument('--ngspice-source', type=Path,
                         help='Source tree or release archive of the reference binary; never inferred')
+    parser.add_argument('--scope', type=Path,
+                        help='Scope overlay from kicad_experiment.py scope; its exclusions must reproduce. '
+                             'Without it the same static criterion is still applied and recorded.')
     args=parser.parse_args()
     plan=run_experiment(args.inputs,args.corpus,args.output,args.neospice,args.ngspice,args.spinit,
                         case_ids=args.case_id,jobs=args.jobs,timeout=args.timeout,
-                        neospice_source=args.neospice_source,reference_source=args.ngspice_source)
-    print(json.dumps({k:plan[k] for k in ('complete','completed_fixtures','counts_by_variant')},indent=2))
+                        neospice_source=args.neospice_source,reference_source=args.ngspice_source,
+                        scope=args.scope)
+    print(json.dumps({k:plan[k] for k in ('complete','completed_fixtures','counts_by_variant','out_of_scope_by_variant')},indent=2))
 
 
 if __name__=='__main__':
