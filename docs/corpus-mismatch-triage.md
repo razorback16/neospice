@@ -199,3 +199,41 @@ fixtures from MISMATCH to MATCH (`TS46x`, `TS97x`, `TS95X`) and 1 from BOTH_FAIL
 to MATCH (`TSH70`). That last transition needs the reference to change outcome,
 so it is probably a reference timeout in the loaded baseline pass. No fixture
 regressed, and NG_ONLY stayed at 6.
+
+## NG_ONLY after checkpoint 36 (2026-10-28 run)
+
+The 2026-10-28 run of `main` (b394d70) used the same frozen corpus, with
+identical fixture ids, and the same ngspice 47 build. In that run, the primary
+NG_ONLY count rose from 224 to 541. The investigation is archived in
+[`evidence/corpus/2026-11-04-ngonly-investigation/`](evidence/corpus/2026-11-04-ngonly-investigation/README.md).
+
+- **511 primary (and 598 driven) fixtures are the digital rejection described
+  above.** The cause is a7deb42, which landed after checkpoint 36. Of the 511,
+  407 were MISMATCH before and 104 were MATCH. The MATCH results were
+  accidental agreement on circuits with their digital cards dropped. The same
+  commit moved 1,097 primary NEO_ONLY and NEO_TRIVIAL fixtures to BOTH_FAIL.
+- **30 primary fixtures were already NG_ONLY at checkpoint 36, with the same
+  failure.**
+  - 15 do not converge at the DC operating point.
+  - 6 hit the `fairch.lib` DIO `vj` temperature-expression rejection.
+  - 6 are in `OpAmp_BB` and fail on model-name scoping.
+  - 1 fails on a short-form GAUSS.
+  - 1 is the `nds0605` vendor typo.
+  - 1 is `lm339_jim`. It timed out at 10 s. At 120 s it does not converge at
+    the DC operating point.
+- 194 primary fixtures moved from NG_ONLY to MATCH, through the MOS3
+  temperature-parameter and M-card parse fixes.
+
+None of the 541 is a timeout or load artifact. A rerun of every NG_ONLY
+fixture used current main, a 120 s timeout and `--jobs 2`, and left them
+unchanged. None is a numerical regression. Reference values are bit-identical
+for all 45,731 fixtures where ngspice succeeds in both runs.
+
+The GAUSS and `OpAmp_BB` failures are fixed in 9ff1b2b and a07783f, so
+primary NG_ONLY drops to 534. 3 of the 7 fixed fixtures now MATCH and 4 now
+MISMATCH. The remaining open items are listed in the evidence README:
+
+- the DIO `vj` allowlist (diode device)
+- `nds0605`
+- the one `.if` deck (`tswitch`)
+- the unchanged DC nonconvergence cases

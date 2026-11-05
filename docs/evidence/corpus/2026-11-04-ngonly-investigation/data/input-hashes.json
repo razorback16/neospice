@@ -1,0 +1,86 @@
+{
+ "run_2026_10_28_main": {
+  "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-run-main",
+  "cases_tree_sha256": "5e931915a9b3d55a14338fb57e850940132538ac5fc2cbe1545c906188837207",
+  "cases_files": 645910,
+  "cases_bytes": 1128518490,
+  "tree_digest_method": "sha256 over lines \"<relative path> <file sha256>\\n\" for every file under cases/, sorted by path",
+  "run.json_sha256": "cd4a3301eba919156a24fbed2b89f6a1ffaa30f61f5688119760013e5c849a1c",
+  "preflight.json_sha256": "c6b4cd39f494b7d2e256d39bcd8f700c3f8252993c804009fa3cdf0a94624d0e"
+ },
+ "checkpoint36_records": {
+  "path": "/home/subhagato/Codes/neospice/docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-records.json.gz",
+  "sha256": "8572c8f05e40acbd8a15a8dd8018627b2b04bbd58b5a15c8bbff82501a3d00bf",
+  "bytes": 37254053
+ },
+ "checkpoint36_archive": {
+  "path": "/home/subhagato/Codes/neospice/docs/evidence/joss/2026-09-11-checkpoint36-full-corpus.tar.gz",
+  "sha256": "4b9442145b09994bd91a858c238c09794d51433ae1453f57ac921b0f7f0fa143",
+  "bytes": 175596917
+ },
+ "freeze_manifest_c2c94732": {
+  "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-freeze/manifest.json",
+  "sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542",
+  "bytes": 99127060
+ },
+ "checkpoint36_manifest_b888f92e": {
+  "path": "/home/subhagato/Codes/neospice/docs/evidence/joss/2026-09-10-kicad-input-manifest-v1.json.gz",
+  "sha256": "2fba0c0d028c1ab249c98065a550ca9d03f19a20ce0f83569e57d5e62cd4b933",
+  "bytes": 12868551
+ },
+ "ngspice47_cli": {
+  "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+  "sha256": "260bf69fc604b71f6c2041d672ed9fe78458de5c082a92ade915ff2f67bffa0c",
+  "bytes": 41663296
+ },
+ "ngspice47_archive": {
+  "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/ngspice-47.tar.gz",
+  "sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
+  "bytes": 13105136
+ },
+ "checkpoint36_ngspice47_cli": {
+  "path": "/tmp/neospice-joss-ng47-cli/install/bin/ngspice",
+  "sha256": "cc5f68e0f77db433cdaddae4df27f2ce4a8e9805893a0928a6bb3e4cba94ba06",
+  "source": "checkpoint 36 preflight.json inventory"
+ },
+ "checkpoint36_neospice": {
+  "sha256": "d985059dc2874cfc02589c482a6c5c1147c3a2070c3eb263633d73d6a34ab05d",
+  "source": "checkpoint 36 preflight.json inventory"
+ },
+ "run_2026_10_28_neospice_b394d70": {
+  "sha256": "4c7abb841e1ec428e535aff1bfd4acf712886e7d90e0abd75c84852c057323bc",
+  "source": "2026-10-28 preflight.json inventory"
+ },
+ "ledger_ck36.jsonl.gz": {
+  "sha256": "cdb2cf0d12c5054dba7c647378af6346e16c612c6c905975d7e5ab702ff7d4f0",
+  "bytes": 7054955,
+  "note": "not copied; regenerate with the scripts"
+ },
+ "ledger_main1028.jsonl.gz": {
+  "sha256": "8f70802004c55102c0ceaa244704ebfb15bbc9f69ca07c622555fe1c165e7b39",
+  "bytes": 7123091,
+  "note": "not copied; regenerate with the scripts"
+ },
+ "ledger_sweep-15f1551.jsonl.gz": {
+  "sha256": "e9ce8f027606cdf011992c44a7bf3106a343d0f0ccb28dbf10cbe8495956c246",
+  "bytes": 9262316,
+  "note": "not copied; regenerate with the scripts"
+ },
+ "ledger_sweep-fix1.jsonl.gz": {
+  "sha256": "3dd46d8da8fe9ae254307bde638009afbfb6f78b354e6f5aad24829f02a9985e",
+  "bytes": 9278836,
+  "note": "not copied; regenerate with the scripts"
+ },
+ "binary_neospice-15f1551": {
+  "sha256": "1b2e54131de39601d882cd6c2af19797597664c1848a88d765b3f368f1a78b53",
+  "bytes": 5579344
+ },
+ "binary_neospice-fix1": {
+  "sha256": "14185d23f84a55669c8a82413cadb5181f76510bbf94ab4c54e46b0e41f0f2b0",
+  "bytes": 5598512
+ },
+ "binary_neospice-39bc809": {
+  "sha256": "dc073ff6164862968c2444b099a60813ea9e5e4fd94281957a7d9a9ac14e6cb2",
+  "bytes": 5086696
+ }
+}

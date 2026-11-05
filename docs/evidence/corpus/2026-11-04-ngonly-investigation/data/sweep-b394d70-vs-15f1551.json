@@ -1,0 +1,192 @@
+{
+ "fixtures": 67359,
+ "outcome_or_value_changes": {
+  "isolated_driven | analysis_error -> timeout": 3,
+  "isolated_driven | ok -> parse_error": 1,
+  "isolated_driven | ok, values changed": 287,
+  "isolated_driven | timeout -> analysis_error": 2,
+  "isolated_driven | timeout -> ok": 2,
+  "primary | analysis_error -> timeout": 3,
+  "primary | ok -> parse_error": 1,
+  "primary | ok, values changed": 570,
+  "primary | timeout -> analysis_error": 3,
+  "primary | timeout -> ok": 1
+ },
+ "status_changes_vs_reference": {
+  "isolated_driven BOTH_FAIL -> BOTH_FAIL": 4,
+  "isolated_driven BOTH_FAIL -> NEO_ONLY": 1,
+  "isolated_driven MATCH -> MATCH": 260,
+  "isolated_driven MISMATCH -> MATCH": 3,
+  "isolated_driven MISMATCH -> MISMATCH": 5,
+  "isolated_driven NEO_ONLY -> BOTH_FAIL": 1,
+  "isolated_driven NEO_ONLY -> NEO_ONLY": 19,
+  "isolated_driven NG_ONLY -> MATCH": 1,
+  "isolated_driven NG_ONLY -> NG_ONLY": 1,
+  "primary BOTH_FAIL -> BOTH_FAIL": 5,
+  "primary BOTH_FAIL -> NEO_ONLY": 1,
+  "primary MATCH -> MATCH": 543,
+  "primary NEO_ONLY -> BOTH_FAIL": 1,
+  "primary NEO_ONLY -> NEO_ONLY": 26,
+  "primary NEO_TRIVIAL -> NEO_TRIVIAL": 1,
+  "primary NG_ONLY -> NG_ONLY": 1
+ },
+ "status_change_examples": {
+  "isolated_driven BOTH_FAIL -> BOTH_FAIL": [
+   "uncategorized/spice_complete/elantec.lib::el4332_el",
+   "uncategorized/spice_complete/stmicro.lib::ts924_st",
+   "uncategorized/spice_complete/stmicro.lib::ts925_st",
+   "uncategorized/spice_complete/stmicro.lib::ts922_st"
+  ],
+  "isolated_driven BOTH_FAIL -> NEO_ONLY": [
+   "uncategorized/spice_complete/comlin.lib::clc409_cl"
+  ],
+  "isolated_driven MATCH -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::2n4188",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::c232b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::s2800b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr1906-8",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr225-8fp",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr22-8",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr225-4fp",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr1906-2",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr3935-6a",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr231f3",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::2n4443",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::mcr3935-7"
+  ],
+  "isolated_driven MISMATCH -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::ts95x",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib::ts97x",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib::ts46x"
+  ],
+  "isolated_driven MISMATCH -> MISMATCH": [
+   "Manufacturer/Linear Technology Corporation/LinearTech.lib::lt1210",
+   "uncategorized/spice_complete/lin_tech.lib::lt1210/lt",
+   "uncategorized/spice_complete/LTC_ampliop.lib::lt1210",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Ltc_Old_Big.lib::lt1210",
+   "uncategorized/spice_complete/linear.lib::lt1210_lt"
+  ],
+  "isolated_driven NEO_ONLY -> BOTH_FAIL": [
+   "uncategorized/spice_complete/GenSemiTVS2.lib::1_5ke200ca"
+  ],
+  "isolated_driven NEO_ONLY -> NEO_ONLY": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4001b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4071b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/symmetric_line.lib::symmetric_line64",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4011b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::mic1557",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4093b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::si9987",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4070b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4030b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/symmetric_line.lib::symmetric_line256",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4000b_inv",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4000b"
+  ],
+  "isolated_driven NG_ONLY -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib::tsh70"
+  ],
+  "isolated_driven NG_ONLY -> NG_ONLY": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib::lm339_jim"
+  ],
+  "primary BOTH_FAIL -> BOTH_FAIL": [
+   "uncategorized/spice_complete/elantec.lib::el4332_el",
+   "uncategorized/spice_complete/burr-brn.lib::opa676m/bb",
+   "uncategorized/spice_complete/stmicro.lib::ts924_st",
+   "uncategorized/spice_complete/stmicro.lib::ts925_st",
+   "uncategorized/spice_complete/stmicro.lib::ts922_st"
+  ],
+  "primary BOTH_FAIL -> NEO_ONLY": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib::tsh70"
+  ],
+  "primary MATCH -> MATCH": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::2n4188",
+   "uncategorized/Bordodynovs Electronics Lib/sub/TRIAC_q.lib::hut_3tb40",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::lx807dt",
+   "uncategorized/Bordodynovs Electronics Lib/sub/tectriac.lib::q2006l4",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::q6008rh4",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::q4008vh4",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::q6004d3",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::c232b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::l4n3",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::l4004v8",
+   "uncategorized/Bordodynovs Electronics Lib/sub/thyristr.lib::s2800b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_TRIAC.lib::l6004l8"
+  ],
+  "primary NEO_ONLY -> BOTH_FAIL": [
+   "uncategorized/spice_complete/GenSemiTVS2.lib::1_5ke200ca"
+  ],
+  "primary NEO_ONLY -> NEO_ONLY": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4001b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4071b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4011b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib::ts92x",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::mic1557",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4093b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::si9987",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4070b",
+   "uncategorized/Bordodynovs Electronics Lib/sub/HEF4000.lib::hef4030b",
+   "uncategorized/spice_complete/LTC_ampliop.lib::lt1210",
+   "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib::ts95x",
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::ts95x"
+  ],
+  "primary NEO_TRIVIAL -> NEO_TRIVIAL": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib::vp2450"
+  ],
+  "primary NG_ONLY -> NG_ONLY": [
+   "uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib::lm339_jim"
+  ]
+ },
+ "largest_relative_value_changes": [
+  {
+   "rel": 1.9199034494939835,
+   "case_id": "case-v1-ba0eea76ad09f1658afb62a1786b43c6512bf6c4178a26fc6243568b067c9c89",
+   "variant": "primary"
+  },
+  {
+   "rel": 1.9199034494939835,
+   "case_id": "case-v1-ba0eea76ad09f1658afb62a1786b43c6512bf6c4178a26fc6243568b067c9c89",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 1.8845800960031014,
+   "case_id": "case-v1-feca0e0e499ba7ea56ef9b9cdc35a51d69857b3c358a0b50e1e07271701310d6",
+   "variant": "primary"
+  },
+  {
+   "rel": 1.8845800960031014,
+   "case_id": "case-v1-feca0e0e499ba7ea56ef9b9cdc35a51d69857b3c358a0b50e1e07271701310d6",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 1.8442210694987402,
+   "case_id": "case-v1-fe3968a01e9840f8d768f807a8f450e6f33fb4e6967d4b475f270b1c7ca1b935",
+   "variant": "primary"
+  },
+  {
+   "rel": 1.8442210694987402,
+   "case_id": "case-v1-fe3968a01e9840f8d768f807a8f450e6f33fb4e6967d4b475f270b1c7ca1b935",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 1.1083368652680043,
+   "case_id": "case-v1-f91a7e79b0fdd520298b997ebe922fd65e13ed45ad9f0c896c16c0a5cb29457e",
+   "variant": "primary"
+  },
+  {
+   "rel": 1.1083368652680043,
+   "case_id": "case-v1-f91a7e79b0fdd520298b997ebe922fd65e13ed45ad9f0c896c16c0a5cb29457e",
+   "variant": "isolated_driven"
+  },
+  {
+   "rel": 1.1047156483940443,
+   "case_id": "case-v1-c271fd2308a1588e1bf11a0d3e1ada031fd881344039a48bb7f423a028626ca0",
+   "variant": "primary"
+  },
+  {
+   "rel": 1.1047156483940443,
+   "case_id": "case-v1-c271fd2308a1588e1bf11a0d3e1ada031fd881344039a48bb7f423a028626ca0",
+   "variant": "isolated_driven"
+  }
+ ]
+}

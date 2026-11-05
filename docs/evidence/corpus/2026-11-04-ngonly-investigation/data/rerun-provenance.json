@@ -1,0 +1,560 @@
+{
+ "input_manifest": {
+  "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-freeze/manifest.json",
+  "sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542",
+  "bytes": 99127060
+ },
+ "selection": {
+  "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/1ff33a94-63af-4044-8073-32293524f156/scratchpad/work/rerun-fixtures.json",
+  "sha256": "9dfb61787aa88ec13d13ff42047728d2a5e1190f4aa7e5f0ff6a171ac4c1ace3",
+  "bytes": 334136
+ },
+ "jobs": 2,
+ "timeout_seconds": 120.0,
+ "source_revisions": {
+  "neospice": {
+   "path": "/home/subhagato/Codes/neospice/.claude/worktrees/agent-acac2479373fcbe85",
+   "inferred": false,
+   "kind": "git",
+   "toplevel": "/home/subhagato/Codes/neospice/.claude/worktrees/agent-acac2479373fcbe85",
+   "commit": "068063c933745cfdbb3b81bc686baf3f1b0dbeeb",
+   "describe": "v0.2.0-36-g068063c93374",
+   "clean": true,
+   "tracked_changes": 0,
+   "untracked_files": 0
+  },
+  "reference": {
+   "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/ngspice-47.tar.gz",
+   "inferred": false,
+   "kind": "file",
+   "sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
+   "bytes": 13105136
+  }
+ },
+ "uptime_start": "15:18:54 up 42 days,  3:43, 14 users,  load average: 13.86, 13.99, 13.71",
+ "started_utc": "2026-11-04T23:18:54Z",
+ "complete": true,
+ "note": "Exact-fixture rerun using run_kicad_experiment.py preflight/run_fixture/compare_outcomes",
+ "completed_fixtures": 1957,
+ "wall_seconds": 3237.3,
+ "uptime_end": "16:12:51 up 42 days,  4:37, 14 users,  load average: 50.25, 57.96, 51.43",
+ "periodic_load": [
+  {
+   "completed": 100,
+   "elapsed_s": 363.5,
+   "uptime": "15:24:57 up 42 days,  3:49, 14 users,  load average: 16.15, 14.71, 14.09"
+  },
+  {
+   "completed": 200,
+   "elapsed_s": 640.6,
+   "uptime": "15:29:34 up 42 days,  3:54, 14 users,  load average: 33.99, 26.00, 19.00"
+  },
+  {
+   "completed": 300,
+   "elapsed_s": 882.1,
+   "uptime": "15:33:36 up 42 days,  3:58, 14 users,  load average: 52.33, 38.14, 25.32"
+  },
+  {
+   "completed": 400,
+   "elapsed_s": 1110.7,
+   "uptime": "15:37:24 up 42 days,  4:02, 14 users,  load average: 39.23, 39.90, 28.99"
+  },
+  {
+   "completed": 500,
+   "elapsed_s": 1110.7,
+   "uptime": "15:37:24 up 42 days,  4:02, 14 users,  load average: 39.23, 39.90, 28.99"
+  },
+  {
+   "completed": 600,
+   "elapsed_s": 1231.0,
+   "uptime": "15:39:25 up 42 days,  4:04, 14 users,  load average: 32.98, 37.33, 29.38"
+  },
+  {
+   "completed": 700,
+   "elapsed_s": 1231.1,
+   "uptime": "15:39:25 up 42 days,  4:04, 14 users,  load average: 32.98, 37.33, 29.38"
+  },
+  {
+   "completed": 800,
+   "elapsed_s": 1352.5,
+   "uptime": "15:41:26 up 42 days,  4:06, 14 users,  load average: 32.94, 36.07, 29.94"
+  },
+  {
+   "completed": 900,
+   "elapsed_s": 1480.9,
+   "uptime": "15:43:35 up 42 days,  4:08, 14 users,  load average: 32.25, 34.76, 30.24"
+  },
+  {
+   "completed": 1000,
+   "elapsed_s": 1595.4,
+   "uptime": "15:45:29 up 42 days,  4:10, 14 users,  load average: 29.44, 32.91, 30.09"
+  },
+  {
+   "completed": 1100,
+   "elapsed_s": 1718.6,
+   "uptime": "15:47:32 up 42 days,  4:12, 14 users,  load average: 33.15, 32.78, 30.38"
+  },
+  {
+   "completed": 1200,
+   "elapsed_s": 1960.3,
+   "uptime": "15:51:34 up 42 days,  4:16, 14 users,  load average: 68.92, 47.28, 36.37"
+  },
+  {
+   "completed": 1300,
+   "elapsed_s": 2083.9,
+   "uptime": "15:53:38 up 42 days,  4:18, 14 users,  load average: 58.58, 49.41, 38.44"
+  },
+  {
+   "completed": 1400,
+   "elapsed_s": 2475.8,
+   "uptime": "16:00:09 up 42 days,  4:25, 14 users,  load average: 46.96, 50.20, 43.23"
+  },
+  {
+   "completed": 1500,
+   "elapsed_s": 2619.0,
+   "uptime": "16:02:33 up 42 days,  4:27, 14 users,  load average: 39.06, 46.84, 43.07"
+  },
+  {
+   "completed": 1600,
+   "elapsed_s": 2620.0,
+   "uptime": "16:02:34 up 42 days,  4:27, 14 users,  load average: 39.06, 46.84, 43.07"
+  },
+  {
+   "completed": 1700,
+   "elapsed_s": 2747.8,
+   "uptime": "16:04:42 up 42 days,  4:29, 14 users,  load average: 46.10, 45.70, 43.06"
+  },
+  {
+   "completed": 1800,
+   "elapsed_s": 3110.8,
+   "uptime": "16:10:45 up 42 days,  4:35, 14 users,  load average: 61.47, 62.27, 51.68"
+  },
+  {
+   "completed": 1900,
+   "elapsed_s": 3236.0,
+   "uptime": "16:12:50 up 42 days,  4:37, 14 users,  load average: 50.25, 57.96, 51.43"
+  }
+ ],
+ "source_revisions_at_completion": {
+  "neospice": {
+   "path": "/home/subhagato/Codes/neospice/.claude/worktrees/agent-acac2479373fcbe85",
+   "inferred": false,
+   "kind": "git",
+   "toplevel": "/home/subhagato/Codes/neospice/.claude/worktrees/agent-acac2479373fcbe85",
+   "commit": "a07783f7fe4ed11c4d9df8612442b7d51e89b61b",
+   "describe": "v0.2.0-38-ga07783f7fe4e",
+   "clean": true,
+   "tracked_changes": 0,
+   "untracked_files": 1
+  },
+  "reference": {
+   "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/ngspice-47.tar.gz",
+   "inferred": false,
+   "kind": "file",
+   "sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
+   "bytes": 13105136
+  }
+ },
+ "counts": {
+  "isolated_driven/BOTH_FAIL": 34,
+  "isolated_driven/MATCH": 434,
+  "isolated_driven/MISMATCH": 2,
+  "isolated_driven/NEO_ONLY": 13,
+  "isolated_driven/NG_ONLY": 656,
+  "primary/BOTH_FAIL": 58,
+  "primary/MATCH": 194,
+  "primary/MISMATCH": 1,
+  "primary/NEO_ONLY": 6,
+  "primary/NEO_TRIVIAL": 18,
+  "primary/NG_ONLY": 541
+ },
+ "fixtures_count": 1957,
+ "preflight_inventory": {
+  "neospice": {
+   "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/1ff33a94-63af-4044-8073-32293524f156/scratchpad/bin/neospice-15f1551",
+   "sha256": "1b2e54131de39601d882cd6c2af19797597664c1848a88d765b3f368f1a78b53",
+   "bytes": 5579344
+  },
+  "reference": {
+   "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+   "sha256": "260bf69fc604b71f6c2041d672ed9fe78458de5c082a92ade915ff2f67bffa0c",
+   "bytes": 41663296
+  },
+  "startup_and_codemodels": [
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/share/ngspice/scripts/spinit",
+    "sha256": "a68ed411d4ab94d2bcf41e69cdae8f31e2767ec918ec52cd84394c433ce63a9a",
+    "bytes": 2109
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/spice2poly.cm",
+    "sha256": "f63da382487d1dc2a2fa910bdd29f5cf48d82ab776828dc2da9c8dc96e16e2a8",
+    "bytes": 192352
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/analog.cm",
+    "sha256": "6770371b1add314cee29dc11c878619759ab2a7a9080fe98bacc28b74f67d7be",
+    "bytes": 802048
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/digital.cm",
+    "sha256": "4eeddd070ee8c5f1392f211c6c8ec4764b864ff3d85950880ed78bf2ceac4a15",
+    "bytes": 1081816
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/xtradev.cm",
+    "sha256": "948d9e91314d4e5418c291f77f615f8da5516258c8647aff84c3d322f131a89c",
+    "bytes": 476992
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/xtraevt.cm",
+    "sha256": "3bd7cf094b07dbc82163781c69fea6e09fdf5c0bba6c6eccb7245abab314b871",
+    "bytes": 259912
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/table.cm",
+    "sha256": "12961d5c0e6d363711cc948cfda0fa3f16e9f47297bae88b2aae65b8c75ff4dc",
+    "bytes": 299288
+   },
+   {
+    "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/tlines.cm",
+    "sha256": "5cb29ebf9d3f37344c0de8af2369631271e8604302782d041a300886fec425b0",
+    "bytes": 323040
+   }
+  ],
+  "linked_libraries": {
+   "/tmp/claude-1000/-home-subhagato-Codes-neospice/1ff33a94-63af-4044-8073-32293524f156/scratchpad/bin/neospice-15f1551": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+     "sha256": "d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb",
+     "bytes": 183024
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libgfortran.so.5.0.0",
+     "sha256": "342618ccfebe840446e4ef2b7893f4161b2084845e570f42d68a70bfde58a58d",
+     "bytes": 3263912
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33",
+     "sha256": "1fd75fe70354a416d75aef22bcae68c47bd25d20e2d0568c30b1a9838cf62f11",
+     "bytes": 2592224
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so",
+     "sha256": "bfc7492adbf84a8f567720a9e1fae2afc18f3d817da233e7f4d453683485308e",
+     "bytes": 37555760
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libFLAC.so.12.1.0",
+     "sha256": "03f99851a828586d74e06f62d098025271b19aeba9fe781a31b2d90dc57e723b",
+     "bytes": 407648
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+     "sha256": "d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb",
+     "bytes": 183024
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0",
+     "sha256": "135f3c8f006d2fe5e68e51281c7974cb991a03de3bfb3593d68d174dfcf854d1",
+     "bytes": 352304
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libmp3lame.so.0.0.0",
+     "sha256": "14b664b4af2fe18975adb3c06c0369b436dd6504ce421736649c0415447c9d00",
+     "bytes": 297032
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libmpg123.so.0.48.2",
+     "sha256": "af6e041af88719710b77d83b7deb8ecbe10bdf67a255fcadcfae7eec1d19eea6",
+     "bytes": 376344
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libogg.so.0.8.5",
+     "sha256": "1017f00b886f340acede53689da1267398e1297a20e8208db69ead7ab0fc3b6d",
+     "bytes": 34808
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libopus.so.0.9.0",
+     "sha256": "63ddaf057d71c53090607e0467eb308640c3b39b0f189e5b937e9c397be2f676",
+     "bytes": 387368
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libsamplerate.so.0.2.2",
+     "sha256": "d18228ce734852b424a7baa27d0edf5bfb5aaff6de7a2b541a97c94985586bd3",
+     "bytes": 1497776
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libsndfile.so.1.0.37",
+     "sha256": "3b9c4be9dab1c1fa6c0d9b9936946f07f02525f93b43fb1ee2112dd3fe70858d",
+     "bytes": 545896
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33",
+     "sha256": "1fd75fe70354a416d75aef22bcae68c47bd25d20e2d0568c30b1a9838cf62f11",
+     "bytes": 2592224
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libvorbis.so.0.4.9",
+     "sha256": "ba08466742bf3f502d3a47699c321d99fdcb9628aaa8b4356cb6394cfe8a4113",
+     "bytes": 182344
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libvorbisenc.so.2.0.12",
+     "sha256": "f62e5237a789185d6a08c66745b585edd9e1c6956c16ee34d98ad6435efc7881",
+     "bytes": 694408
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/spice2poly.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/analog.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/digital.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/xtradev.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/xtraevt.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/table.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ],
+   "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/lib/ngspice/tlines.cm": [
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+     "sha256": "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+     "bytes": 2129424
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+     "sha256": "fce00b6f25f459cf4ae0b7fae4257909a1a8a86f9149e7c029a5d617baf1ccd0",
+     "bytes": 952616
+    },
+    {
+     "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+     "sha256": "c20a2dc8917c755f02b94049356320fe1f62ac7d9f8994731f807d9df39302da",
+     "bytes": 236616
+    }
+   ]
+  },
+  "note": "Inventory of static codemodel paths, not a trace of loaded modules; OSDI branch is not certified by this preflight"
+ },
+ "progress_loads": [
+  {
+   "completed": 100,
+   "elapsed_s": 363.5,
+   "uptime": "15:24:57 up 42 days,  3:49, 14 users,  load average: 16.15, 14.71, 14.09"
+  },
+  {
+   "completed": 200,
+   "elapsed_s": 640.6,
+   "uptime": "15:29:34 up 42 days,  3:54, 14 users,  load average: 33.99, 26.00, 19.00"
+  },
+  {
+   "completed": 300,
+   "elapsed_s": 882.1,
+   "uptime": "15:33:36 up 42 days,  3:58, 14 users,  load average: 52.33, 38.14, 25.32"
+  },
+  {
+   "completed": 400,
+   "elapsed_s": 1110.7,
+   "uptime": "15:37:24 up 42 days,  4:02, 14 users,  load average: 39.23, 39.90, 28.99"
+  },
+  {
+   "completed": 500,
+   "elapsed_s": 1110.7,
+   "uptime": "15:37:24 up 42 days,  4:02, 14 users,  load average: 39.23, 39.90, 28.99"
+  },
+  {
+   "completed": 600,
+   "elapsed_s": 1231.0,
+   "uptime": "15:39:25 up 42 days,  4:04, 14 users,  load average: 32.98, 37.33, 29.38"
+  },
+  {
+   "completed": 700,
+   "elapsed_s": 1231.1,
+   "uptime": "15:39:25 up 42 days,  4:04, 14 users,  load average: 32.98, 37.33, 29.38"
+  },
+  {
+   "completed": 800,
+   "elapsed_s": 1352.5,
+   "uptime": "15:41:26 up 42 days,  4:06, 14 users,  load average: 32.94, 36.07, 29.94"
+  },
+  {
+   "completed": 900,
+   "elapsed_s": 1480.9,
+   "uptime": "15:43:35 up 42 days,  4:08, 14 users,  load average: 32.25, 34.76, 30.24"
+  },
+  {
+   "completed": 1000,
+   "elapsed_s": 1595.4,
+   "uptime": "15:45:29 up 42 days,  4:10, 14 users,  load average: 29.44, 32.91, 30.09"
+  },
+  {
+   "completed": 1100,
+   "elapsed_s": 1718.6,
+   "uptime": "15:47:32 up 42 days,  4:12, 14 users,  load average: 33.15, 32.78, 30.38"
+  },
+  {
+   "completed": 1200,
+   "elapsed_s": 1960.3,
+   "uptime": "15:51:34 up 42 days,  4:16, 14 users,  load average: 68.92, 47.28, 36.37"
+  },
+  {
+   "completed": 1300,
+   "elapsed_s": 2083.9,
+   "uptime": "15:53:38 up 42 days,  4:18, 14 users,  load average: 58.58, 49.41, 38.44"
+  },
+  {
+   "completed": 1400,
+   "elapsed_s": 2475.8,
+   "uptime": "16:00:09 up 42 days,  4:25, 14 users,  load average: 46.96, 50.20, 43.23"
+  },
+  {
+   "completed": 1500,
+   "elapsed_s": 2619.0,
+   "uptime": "16:02:33 up 42 days,  4:27, 14 users,  load average: 39.06, 46.84, 43.07"
+  },
+  {
+   "completed": 1600,
+   "elapsed_s": 2620.0,
+   "uptime": "16:02:34 up 42 days,  4:27, 14 users,  load average: 39.06, 46.84, 43.07"
+  },
+  {
+   "completed": 1700,
+   "elapsed_s": 2747.8,
+   "uptime": "16:04:42 up 42 days,  4:29, 14 users,  load average: 46.10, 45.70, 43.06"
+  },
+  {
+   "completed": 1800,
+   "elapsed_s": 3110.8,
+   "uptime": "16:10:45 up 42 days,  4:35, 14 users,  load average: 61.47, 62.27, 51.68"
+  },
+  {
+   "completed": 1900,
+   "elapsed_s": 3236.0,
+   "uptime": "16:12:50 up 42 days,  4:37, 14 users,  load average: 50.25, 57.96, 51.43"
+  }
+ ],
+ "run.json_sha256": "740584b11a2f11dbec70786d960853f2b93fd9949279feb92132255dbab5bb27"
+}
