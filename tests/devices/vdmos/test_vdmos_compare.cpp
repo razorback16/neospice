@@ -27,6 +27,34 @@ protected:
     Simulator sim_;
 };
 
+// Helpers for the ngspice 47 re-migration regressions. They only run
+// neospice: each test makes its own ngspice 47 reference call and comparison,
+// so tools/support_matrix.py attributes the evidence to that test.
+namespace {
+
+std::string circuit_path(const std::string& name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+template <class Map>
+void erase_generated_nodes(Map& voltages) {
+    std::erase_if(voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+}
+
+DCResult neospice_dc(Simulator& sim, const std::string& name) {
+    auto ckt = sim.load(circuit_path(name));
+    return sim.run_dc(ckt);
+}
+
+TransientResult neospice_tran(Simulator& sim, const std::string& name) {
+    auto ckt = sim.load(circuit_path(name));
+    return std::get<TransientResult>(sim.run(ckt).analysis);
+}
+
+} // namespace
+
 TEST_F(VDMOSValidation, TerminalFormsBindAndMatchNgspice47) {
     const auto path = std::string(TEST_CIRCUITS_DIR) + "/vdmos_terminal_forms.cir";
     auto ckt = sim_.load(path);
@@ -462,61 +490,55 @@ TEST_F(VDMOSValidation, PchanFlagSelectsPChannelLikeNgspice47) {
 // terms. The DC decks compare at a reference-identical tolerance: the pre-47
 // translation left a forward body diode 2-4e-5 away from ngspice 47.
 // ============================================================================
-namespace {
+// The generated #gate/#body_diode nodes ngspice 47 prints have private
+// neospice counterparts (GeneratedInternalNodesAreModeledButPrivate), so the
+// comparisons below drop them from the reference.
+// ============================================================================
 
-template <class Result>
-void erase_generated_nodes(Result& result) {
-    std::erase_if(result.node_voltages, [](const auto& item) {
-        return item.first.find('#') != std::string::npos;
-    });
-}
-
-void expect_vdmos_dc_matches(NgspiceRunner& ngspice, Simulator& sim,
-                             const std::string& name, Tolerance tol) {
-    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
-    auto expected = ngspice.run_dc(path);
-    erase_generated_nodes(expected);
-    auto ckt = sim.load(path);
-    const auto actual = sim.run_dc(ckt);
-    const auto cmp = compare_dc(expected, actual, tol);
+TEST_F(VDMOSValidation, BodyDiodeForwardReverseNgspice47) {
+    auto expected = ngspice_->run_dc(circuit_path("vdmos_body_diode_dc.cir"));
+    erase_generated_nodes(expected.node_voltages);
+    const auto cmp = compare_dc(expected, neospice_dc(sim_, "vdmos_body_diode_dc.cir"),
+                                {1e-7, 1e-12});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
               cmp.signals.size());
 }
 
-void expect_vdmos_tran_matches(NgspiceRunner& ngspice, Simulator& sim,
-                               const std::string& name) {
-    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
-    auto expected = ngspice.run_transient(path);
-    std::erase_if(expected.voltages, [](const auto& item) {
-        return item.first.find('#') != std::string::npos;
-    });
-    auto ckt = sim.load(path);
-    const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
-    const auto cmp = compare_transient(expected, actual, {1e-3, 1e-9});
+TEST_F(VDMOSValidation, QuasiSaturationNgspice47) {
+    auto expected = ngspice_->run_dc(circuit_path("vdmos_quasi_saturation.cir"));
+    erase_generated_nodes(expected.node_voltages);
+    const auto cmp = compare_dc(expected, neospice_dc(sim_, "vdmos_quasi_saturation.cir"),
+                                {1e-7, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+TEST_F(VDMOSValidation, TemperatureBodyDiodeAndResistancesNgspice47) {
+    auto expected = ngspice_->run_dc(circuit_path("vdmos_temperature_body_diode.cir"));
+    erase_generated_nodes(expected.node_voltages);
+    const auto cmp = compare_dc(
+        expected, neospice_dc(sim_, "vdmos_temperature_body_diode.cir"), {1e-7, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+TEST_F(VDMOSValidation, TransientGateAndBodyDiodeChargeNgspice47) {
+    auto expected = ngspice_->run_transient(circuit_path("vdmos_transient_charge.cir"));
+    erase_generated_nodes(expected.voltages);
+    const auto cmp = compare_transient(
+        expected, neospice_tran(sim_, "vdmos_transient_charge.cir"), {1e-3, 1e-9});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
 }
 
-} // namespace
-
-TEST_F(VDMOSValidation, BodyDiodeForwardReverseNgspice47) {
-    expect_vdmos_dc_matches(*ngspice_, sim_, "vdmos_body_diode_dc.cir", {1e-7, 1e-12});
-}
-
-TEST_F(VDMOSValidation, QuasiSaturationNgspice47) {
-    expect_vdmos_dc_matches(*ngspice_, sim_, "vdmos_quasi_saturation.cir", {1e-7, 1e-12});
-}
-
-TEST_F(VDMOSValidation, TemperatureBodyDiodeAndResistancesNgspice47) {
-    expect_vdmos_dc_matches(*ngspice_, sim_, "vdmos_temperature_body_diode.cir",
-                            {1e-7, 1e-12});
-}
-
-TEST_F(VDMOSValidation, TransientGateAndBodyDiodeChargeNgspice47) {
-    expect_vdmos_tran_matches(*ngspice_, sim_, "vdmos_transient_charge.cir");
-}
-
 TEST_F(VDMOSValidation, BodyDiodeSoftReverseRecoveryNgspice47) {
-    expect_vdmos_tran_matches(*ngspice_, sim_, "vdmos_soft_recovery_tran.cir");
+    auto expected = ngspice_->run_transient(circuit_path("vdmos_soft_recovery_tran.cir"));
+    erase_generated_nodes(expected.voltages);
+    const auto cmp = compare_transient(
+        expected, neospice_tran(sim_, "vdmos_soft_recovery_tran.cir"), {1e-3, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
 }

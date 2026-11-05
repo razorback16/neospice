@@ -32,7 +32,8 @@ device models, and interactive design tools.
 - **Analyses:** DC operating point and sweeps, transient, AC, noise, transfer
   function, sensitivity, pole-zero, Fourier/THD, and measurements.
 - **Devices:** passives, sources, switches, transmission lines, diodes, BJTs,
-  JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS DC models.
+  JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS DC and transient
+  models.
 - **Netlists:** parameters, expressions, functions, subcircuits, model libraries,
   waveforms, `.step`, `.measure`, and SPICE raw output.
 - **Automation:** parallel sweeps, seeded Monte Carlo, DC adjoint gradients,

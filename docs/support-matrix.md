@@ -38,7 +38,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS9                  | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| VDMOS                 | V     | V        | -         | X   | X     | -   | -    | -   | -    |
+| VDMOS                 | V     | V        | V         | X   | X     | -   | -    | -   | -    |
 
 ### What this table does not cover
 
@@ -92,7 +92,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **66 reference-verified**, 3 exercised only, 2 explicitly rejected, **127 with no coverage**.
+Of 198 cells: **67 reference-verified**, 3 exercised only, 2 explicitly rejected, **126 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -204,21 +204,32 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `DiodeValidation.BreakdownAndTemperatureModelsNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `V` | `DiodeValidation.InstanceGeometryOperatingPointNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `V` | `DiodeValidation.Level2ModelRejectedLikeNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| dc_op | `V` | `DiodeValidation.MultiplierDCNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `V` | `DiodeValidation.RegistryGeometryMatchesNetlistNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| dc_op | `V` | `DiodeValidation.SidewallDominatedDCNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `V` | `NgspiceCompareTest.DiodeDC` | `tests/devices/dio/test_dio_compare.cpp` |
 | dc_op | `~` | `DiodeValidation.ForwardKneeAboveEpsminActive` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `~` | `DiodeValidation.ForwardKneeBelowEpsminDisabled` | `tests/devices/dio/test_dio_validation.cpp` |
+| dc_op | `~` | `DiodeValidation.Level3WidthLengthMultiplierAppliedOnce` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_op | `~` | `DiodeValidation.PspiceCompatRsZeroEquilibrium` | `tests/devices/dio/test_dio_validation.cpp` |
 | dc_sweep | `V` | `DiodeValidation.DCSweepNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `DiodeValidation.GradingCoefficientOneTransientFailsInBothEngines` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `DiodeValidation.GradingCoefficientTransientNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
+| transient | `V` | `DiodeValidation.MergedSidewallTransientNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| transient | `V` | `DiodeValidation.MultiplierTransientNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| transient | `V` | `DiodeValidation.SeparateSidewallTransientNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| transient | `V` | `DiodeValidation.SoftReverseRecoveryTransientNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `DiodeValidation.TransientSwitchingNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | transient | `V` | `NgspiceCompareTest.DiodeRectifierTransient` | `tests/devices/dio/test_dio_compare.cpp` |
 | ac | `V` | `DiodeValidation.ACResponseNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | ac | `V` | `DiodeValidation.GradingCoefficientACNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | ac | `V` | `DiodeValidation.GradingCoefficientOneACNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
+| ac | `V` | `DiodeValidation.LevelAreaPerimeterScalingACNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| ac | `V` | `DiodeValidation.MultiplierACNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
+| ac | `V` | `DiodeValidation.SeparateSidewallACNgspice47` | `tests/devices/dio/test_dio_validation.cpp` |
 | ac | `~` | `DiodeValidation.GradingCoefficientCapacitanceAnalytic` | `tests/devices/dio/test_dio_validation.cpp` |
 | noise | `V` | `DiodeValidation.InstanceTemperatureNoiseNgspice` | `tests/devices/dio/test_dio_validation.cpp` |
 | noise | `V` | `NgspiceCompareTest.DiodeNoise` | `tests/devices/dio/test_dio_compare.cpp` |
@@ -364,6 +375,7 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `VDMOSValidation.BodyDiodeForwardReverseNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.GeneratedInternalNodesAreModeledButPrivate` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.InstanceTemperatureMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.MobilityReductionUsesOverdriveNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
@@ -372,10 +384,14 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `VDMOSValidation.NmosOperatingPoint` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.PchanFlagSelectsPChannelLikeNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.PmosOperatingPoint` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| dc_op | `V` | `VDMOSValidation.QuasiSaturationNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.SelfHeatingFailsExplicitlyAndOnlyThatForm` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.SubcircuitModelScopeMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| dc_op | `V` | `VDMOSValidation.TemperatureBodyDiodeAndResistancesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.TerminalFormsBindAndMatchNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_sweep | `V` | `VDMOSValidation.NmosIvCurveSweep` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| transient | `V` | `VDMOSValidation.BodyDiodeSoftReverseRecoveryNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| transient | `V` | `VDMOSValidation.TransientGateAndBodyDiodeChargeNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | ac | `X` | `VDMOSValidation.RejectsUnsupportedAC` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | noise | `X` | `VDMOSValidation.RejectsUnsupportedNoise` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 

@@ -15,6 +15,13 @@ explicitly with a finite residual. A change in either outcome fails the test
 and requires review. If ngspice 47 converges, restore a numerical comparison
 using `abs(neo-ng) <= 1e-3*abs(ng)+1e-6 V`.
 
+Re-checked on 2026-11-04 after the diode and VDMOS re-migration from the
+pinned ngspice 47 source (see [diode findings](diode-coolmos-investigation.md)):
+both engines still fail, so the contract is unchanged. The fixture's diodes
+(`DBDMOD`, `DBREAKKMOD`, `DPLCAPMOD`) use neither `RSW`, level 3 geometry nor a
+sidewall junction, so the three ngspice 47 diode defects neospice does not
+copy do not apply.
+
 ## Remaining diagnosis
 
 Reduce the direct Newton, continuation-state transfer, and transient
