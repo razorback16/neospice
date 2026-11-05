@@ -1,0 +1,11 @@
+* ngspice 47 SFFM: delay, phases, MDI clamp, defaults and the zero output before TD
+V1 a 0 SFFM(0.5 1 100k 5 10k 2u 30 -45)
+R1 a 0 1k
+V2 b 0 SFFM(0.5 1 100k 50 10k)
+R2 b 0 1k
+V3 c 0 SFFM(0.25 1)
+R3 c 0 1k
+I1 0 d SFFM(0.5m 1m 100k -2 10k 3u 0 90)
+R4 d 0 1k
+.tran 20n 50u
+.end

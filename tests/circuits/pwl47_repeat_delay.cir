@@ -1,0 +1,15 @@
+* ngspice 47 PWL td= and r= on voltage and current sources
+V1 a 0 PWL(0 0 1u 1 2u 0.5 3u 0) r=1u td=2u
+R1 a ao 1k
+C1 ao 0 1n
+V2 b 0 PWL(0 0 1u 1 2u 0) r=0
+R2 b bo 1k
+C2 bo 0 1n
+I1 0 c PWL(0 0 1u 1m 2u 0.5m 3u 0) r=1u td=2u
+R3 c 0 1k
+C3 c 0 1n
+I2 0 d PWL(0 0 1u 1m 2u 0) td=1.5u
+R4 d 0 1k
+C4 d 0 1n
+.tran 0.05u 12u
+.end

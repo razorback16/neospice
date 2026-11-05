@@ -124,6 +124,7 @@ add_executable(neospice_tests
     unit/test_topology.cpp
     unit/test_src_fact.cpp
     unit/test_adaptive_ptc.cpp
+    unit/test_ngspice47_audit.cpp
     framework/ngspice_runner.cpp
     framework/comparator.cpp
 )

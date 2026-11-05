@@ -321,5 +321,16 @@ TEST(PulseSource, AcceptedCornerScheduleRespectsSpacingAndResetsForReuse) {
         EXPECT_EQ(source.accept_pulse_breakpoint(0, 0.01), 2);
     };
     check(voltage);
-    check(current);
+    // ngspice 47 ISRCaccept keeps the older rule: corners are requested only
+    // at breakpoints (CKTbreak) that coincide with a corner.
+    current.set_pulse(p);
+    current.resolve_defaults(0.1, 30);
+    EXPECT_EQ(current.accept_pulse_breakpoint(0, 0.01, true), 2);
+    EXPECT_FALSE(current.accept_pulse_breakpoint(1, 0.01, true));
+    EXPECT_FALSE(current.accept_pulse_breakpoint(2, 0.01, false));
+    EXPECT_EQ(current.accept_pulse_breakpoint(2, 0.01, true), 3);
+    EXPECT_EQ(current.accept_pulse_breakpoint(3, 0.01, true), 6);
+    EXPECT_EQ(current.accept_pulse_breakpoint(6, 0.01, true), 7);
+    EXPECT_EQ(current.accept_pulse_breakpoint(7, 0.01, true), 12);
+    EXPECT_EQ(current.accept_pulse_breakpoint(12, 0.01, true), 13);
 }

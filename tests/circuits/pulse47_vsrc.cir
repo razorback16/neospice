@@ -1,0 +1,12 @@
+* ngspice 47 PULSE: exactly five values give PW = 0; PW = 0 stays 0
+V1 a 0 PULSE(0 5 1u 1u 2u)
+R1 a ao 1k
+C1 ao 0 1n
+V2 b 0 PULSE(0 5 1u 1u 1u 0 5u)
+R2 b bo 1k
+C2 bo 0 1n
+V3 c 0 PULSE(0 5 1u 1u 1u 1u 4u 2)
+R3 c co 1k
+C3 co 0 1n
+.tran 0.1u 20u
+.end

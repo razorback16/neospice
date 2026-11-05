@@ -1,0 +1,85 @@
+// ngspice 47 comparisons for the November 2026 translation-audit findings
+// (docs/device-migration-status.md): items that followed ngspice 42 or
+// differed from both versions.
+#include <gtest/gtest.h>
+#include "api/neospice.hpp"
+#include "framework/ngspice_runner.hpp"
+#include "framework/comparator.hpp"
+#include <string>
+#include <variant>
+
+using namespace neospice;
+
+namespace {
+
+std::string circuit(const std::string& name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+class Ngspice47AuditTest : public ::testing::Test {
+protected:
+    NgspiceRunner ngspice_;
+    Simulator sim_;
+
+    // Tight point-wise comparison: these fixtures use identical time grids.
+    CompareResult transient(const std::string& name, Tolerance tol = {1e-6, 1e-9}) {
+        const auto path = circuit(name);
+        const auto expected = ngspice_.run_transient(path);
+        auto ckt = sim_.load(path);
+        const auto actual = sim_.run(ckt);
+        EXPECT_TRUE(std::holds_alternative<TransientResult>(actual.analysis));
+        return compare_transient(expected, std::get<TransientResult>(actual.analysis), tol);
+    }
+};
+
+}  // namespace
+
+// Item 1. ngspice 47 vsrcload.c: exactly five values give PW = 0, an explicit
+// PW = 0 stays 0 (42 used CKTfinalTime for both), and the eighth value is the
+// number of pulses. VSRCaccept schedules the corners.
+TEST_F(Ngspice47AuditTest, VoltagePulseWidthRulesAndPulseCount) {
+    const auto cmp = transient("pulse47_vsrc.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// Item 1. isrcload.c has the same parameter rules. ISRCaccept keeps the older
+// corner rule (CKTbreak and SAMETIME with TIMETOL*PW); with PW = 0 it is exact.
+TEST_F(Ngspice47AuditTest, CurrentPulseWidthRulesAndCornerSchedule) {
+    const auto cmp = transient("pulse47_isrc.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// Item 2. ngspice 47 SFFM: TD, PHASEM and PHASEC, the MDI clamp to [0, FC/FM],
+// the 5/T, 90 and 500/T defaults, and zero output until TD has passed.
+TEST_F(Ngspice47AuditTest, SffmDelayPhasesAndModulationIndexClamp) {
+    const auto cmp = transient("sffm47.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// Item 3. vsrc/isrc PWL `td=` and `r=` (vsrcpar.c, vsrcload.c, vsrcacct.c).
+TEST_F(Ngspice47AuditTest, PwlRepeatAndDelayOnVoltageAndCurrentSources) {
+    const auto cmp = transient("pwl47_repeat_delay.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+TEST_F(Ngspice47AuditTest, PwlRepeatMustMatchATimePointBeforeTheLast) {
+    // vsrcpar.c returns E_PARMVAL for both cases.
+    EXPECT_THROW(sim_.parse("x\nV1 a 0 PWL(0 0 1u 1) r=1u\nR1 a 0 1\n.tran 1n 1u\n.end\n"),
+                 ParseError);
+    EXPECT_THROW(sim_.parse("x\nI1 a 0 PWL(0 0 1u 1 2u 0) r=0.5u\nR1 a 0 1\n.tran 1n 1u\n.end\n"),
+                 ParseError);
+    // r < -0.5 disables repetition.
+    EXPECT_NO_THROW(sim_.parse("x\nV1 a 0 PWL(0 0 1u 1) r=-1\nR1 a 0 1\n.tran 1n 1u\n.end\n"));
+}
+
+// The token after a source function's closing parenthesis was dropped, so a
+// trailing `AC 1` (or `r=`/`td=`) was lost.
+TEST_F(Ngspice47AuditTest, TokenAfterSourceFunctionIsParsed) {
+    const auto path = circuit("source_after_paren_ac.cir");
+    const auto expected = ngspice_.run_ac(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(actual.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(actual.analysis), {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}

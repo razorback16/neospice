@@ -16,6 +16,7 @@ void ISource::set_ac(double mag, double phase_deg) {
 
 void ISource::set_pulse(PulseParams p) {
     func_  = SourceFunction::PULSE;
+    pulse_spec_ = p;
     pulse_ = p;
 }
 
@@ -36,6 +37,7 @@ void ISource::set_exp(ExpParams p) {
 
 void ISource::set_sffm(SffmParams p) {
     func_ = SourceFunction::SFFM;
+    sffm_spec_ = p;
     sffm_ = p;
 }
 
@@ -45,12 +47,11 @@ void ISource::set_am(AmParams p) {
 }
 
 void ISource::resolve_defaults(double tstep, double tstop) {
-    pulse_next_request_ = 0.0;
+    pwl_break_time_ = 0.0;
+    tstop_ = tstop;
     if (func_ == SourceFunction::PULSE) {
-        if (pulse_.tr <= 0) pulse_.tr = tstep;
-        if (pulse_.tf <= 0) pulse_.tf = tstep;
-        if (pulse_.pw <= 0) pulse_.pw = tstop;
-        if (pulse_.per <= 0) pulse_.per = tstop;
+        // ngspice 47 vsrcload.c/isrcload.c: see PulseParams::resolved().
+        pulse_ = pulse_spec_.resolved(tstep, tstop);
     } else if (func_ == SourceFunction::SIN) {
         if (sin_.freq <= 0) sin_.freq = (tstop > 0) ? 1.0 / tstop : 0.0;
     } else if (func_ == SourceFunction::EXP) {
@@ -61,9 +62,7 @@ void ISource::resolve_defaults(double tstep, double tstop) {
         if (exp_.td2  <= 0) exp_.td2  = exp_.td1 + tstep;
         if (exp_.tau2 <= 0) exp_.tau2 = tstep;
     } else if (func_ == SourceFunction::SFFM) {
-        // ngspice (vsrcload.c): FC/FS default to 1/tstop when 0 or unspecified.
-        if (sffm_.fc <= 0) sffm_.fc = (tstop > 0) ? 1.0 / tstop : 0.0;
-        if (sffm_.fs <= 0) sffm_.fs = (tstop > 0) ? 1.0 / tstop : 0.0;
+        sffm_ = sffm_spec_.resolved(tstop);
     } else if (func_ == SourceFunction::AM) {
         // Preserve omitted frequencies so a subsequent .tran duration can
         // resolve its own defaults; explicit zero/negative values stay given.
@@ -90,22 +89,9 @@ double ISource::value_at(double t) const {
                            * std::exp(-s.theta * dt);
     }
 
-    case SourceFunction::PWL: {
-        const auto& pts = pwl_.points;
-        if (pts.empty()) return dc_value_;
-        if (t <= pts.front().first) return pts.front().second;
-        if (t >= pts.back().first) return pts.back().second;
-        size_t hi = 0;
-        for (hi = 1; hi < pts.size(); ++hi) {
-            if (pts[hi].first >= t) break;
-        }
-        size_t lo = hi - 1;
-        double t0 = pts[lo].first, v0 = pts[lo].second;
-        double t1 = pts[hi].first, v1 = pts[hi].second;
-        if (t1 == t0) return v1;
-        double frac = (t - t0) / (t1 - t0);
-        return v0 + (v1 - v0) * frac;
-    }
+    case SourceFunction::PWL:
+        if (pwl_.points.empty()) return dc_value_;
+        return pwl_.value_at(t);
 
     case SourceFunction::EXP: {
         const auto& e = exp_;
@@ -119,11 +105,8 @@ double ISource::value_at(double t) const {
         }
     }
 
-    case SourceFunction::SFFM: {
-        const auto& s = sffm_;
-        return s.vo + s.va * std::sin(2.0 * M_PI * s.fc * t
-                                      + s.mdi * std::sin(2.0 * M_PI * s.fs * t));
-    }
+    case SourceFunction::SFFM:
+        return sffm_.value_at(t);
 
     case SourceFunction::AM:
         return am_.value_at(t, am_tstop_);

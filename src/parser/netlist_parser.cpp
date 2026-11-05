@@ -315,10 +315,13 @@ std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
     std::string content = joined.substr(open + 1, close - open - 1);
 
     // Advance idx past the token containing ')'
+    // Count the joining spaces from the first token, not from the advancing
+    // idx; otherwise the token after ')' (for example `AC` or `r=`) is lost.
     size_t chars_consumed = 0;
-    for (size_t i = idx; i < tokens.size(); ++i) {
+    const size_t first = idx;
+    for (size_t i = first; i < tokens.size(); ++i) {
         chars_consumed += tokens[i].size();
-        if (i > idx) chars_consumed += 1; // space
+        if (i > first) chars_consumed += 1; // space
         idx = i + 1;
         if (chars_consumed > close) break;
     }
@@ -372,6 +375,34 @@ static void parse_poly_coeffs(const std::vector<std::string>& tokens, size_t& id
             try { coeffs.push_back(parse_spice_number(tok)); } catch (...) { break; }
         }
     }
+}
+
+// Match `key=value`, `key= value`, `key =value` or `key = value` for one of
+// `keys` at tokens[i]. On a match, advance i past the value and return the
+// lowercase key and the value token.
+static std::optional<std::pair<std::string, std::string>> source_keyed_value(
+        const std::vector<std::string>& tokens, size_t& i,
+        std::initializer_list<const char*> keys) {
+    const std::string lower = to_lower(tokens[i]);
+    for (const char* key_cstr : keys) {
+        const std::string key = key_cstr;
+        if (!lower.starts_with(key)) continue;
+        std::string rest = tokens[i].substr(key.size());
+        size_t next = i + 1;
+        if (rest.empty()) {
+            if (next >= tokens.size() || !tokens[next].starts_with("=")) continue;
+            rest = tokens[next++];
+        }
+        if (!rest.starts_with("=")) continue;
+        rest.erase(0, 1);
+        if (rest.empty()) {
+            if (next >= tokens.size()) continue;
+            rest = tokens[next++];
+        }
+        i = next;
+        return std::make_pair(key, rest);
+    }
+    return std::nullopt;
 }
 
 ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_t start_idx,
@@ -429,6 +460,9 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 5) spec.pulse.tf  = vals[4];
             if (vals.size() >= 6) spec.pulse.pw  = vals[5];
             if (vals.size() >= 7) spec.pulse.per = vals[6];
+            if (vals.size() >= 8) spec.pulse.np  = vals[7];
+            // ngspice 47 defaults depend on the number of values given.
+            spec.pulse.nvals = static_cast<int>(vals.size());
         } else if (lower == "sin" || lower.substr(0, 3) == "sin") {
             auto vals = parse_paren_params(tokens, i, params);
             spec.func = SourceFunction::SIN;
@@ -461,6 +495,10 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 3) spec.sffm.fc  = vals[2];
             if (vals.size() >= 4) spec.sffm.mdi = vals[3];
             if (vals.size() >= 5) spec.sffm.fs  = vals[4];
+            if (vals.size() >= 6) spec.sffm.td  = vals[5];
+            if (vals.size() >= 7) spec.sffm.phasem = vals[6];
+            if (vals.size() >= 8) spec.sffm.phasec = vals[7];
+            spec.sffm.nvals = static_cast<int>(vals.size());
         } else if (lower == "am" || lower.substr(0, 2) == "am") {
             auto vals = parse_paren_params(tokens, i, params);
             if (vals.size() < 2) throw ParseError("AM requires output and modulation offsets");
@@ -473,6 +511,18 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 6) spec.am.td = vals[5];
             if (vals.size() >= 7) spec.am.phasem = vals[6];
             if (vals.size() >= 8) spec.am.phasec = vals[7];
+        } else if (const auto keyed = source_keyed_value(tokens, i, {"r", "td"})) {
+            // ngspice 47 vsrc.c/isrc.c instance parameters `r` and `td`
+            // (PWL repeat and delay). They apply in card order, so `r`
+            // before the PWL values is ignored, as in vsrcpar.c.
+            const double value = source_value(keyed->second);
+            if (keyed->first == "td") {
+                spec.pwl.rdelay = value;
+            } else if (spec.func == SourceFunction::PWL) {
+                const auto error = spec.pwl.set_repeat(value);
+                if (!error.empty())
+                    throw ParseError("PWL source: " + error + " (r=" + keyed->second + ")");
+            }
         } else {
             // Try to parse as a bare DC value (no "DC" keyword).
             // ngspice treats a bare leading numeric value as VSRCdcGiven=TRUE.

@@ -1,0 +1,15 @@
+* ngspice 47 current-source PULSE: PW rules and the ISRCaccept corner rule
+I1 0 a PULSE(0 1m 1u 1u 2u)
+R1 a 0 1k
+C1 a 0 1n
+I2 0 b PULSE(0 1m 1u 1u 1u 0 5u)
+R2 b 0 1k
+C2 b 0 1n
+I3 0 c PULSE(0 1m 1u 1u 1u 1u 4u 2)
+R3 c 0 1k
+C3 c 0 1n
+I4 0 d PULSE(0 1m 0 1u 1u 2u 6u)
+R4 d 0 1k
+C4 d 0 1n
+.tran 0.1u 20u
+.end

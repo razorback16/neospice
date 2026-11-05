@@ -178,14 +178,18 @@ double TimeStepController::next_breakpoint_gap() const {
     return tstop_ - time_;
 }
 
-double TimeStepController::clamp_to_breakpoint(double proposed_dt) const {
+double TimeStepController::clamp_to_breakpoint(double proposed_dt, bool* hits_breakpoint) const {
+    if (hits_breakpoint) *hits_breakpoint = false;
     // ngspice 47 dctran.c: retain the stop time as the final breakpoint and
     // balance the last two steps before a corner. Do not enlarge a proposal
     // merely because it lands close to that corner.
     const double bp = breakpoints_.empty()
         ? tstop_ : std::min(*breakpoints_.begin(), tstop_);
     const double t_next = time_ + proposed_dt;
-    if (t_next > bp) return bp - time_;
+    if (t_next > bp) {
+        if (hits_breakpoint) *hits_breakpoint = true;
+        return bp - time_;
+    }
 
     // A proposal already at the requested stop must not be halved repeatedly.
     if (!almost_equal_ulps(t_next, tstop_, 100) && time_ + 1.9 * proposed_dt > bp)
