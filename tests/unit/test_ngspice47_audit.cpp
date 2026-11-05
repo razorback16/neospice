@@ -5,6 +5,7 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include <cmath>
 #include <string>
 #include <variant>
 
@@ -97,6 +98,21 @@ TEST_F(Ngspice47AuditTest, ZeroResistorBecomesResMin) {
     // A resistor card without a value still gets restemp.c's 1 mOhm.
     auto model_only = sim_.parse("x\nI1 0 a 1\nR1 a 0 rmod\n.model rmod R\n.op\n.end\n");
     EXPECT_NEAR(sim_.run_dc(model_only).voltage("a"), 1e-3, 1e-12);
+}
+
+// Item 5. ngspice 47 b4v7.c has the instance parameter `dtemp` (stored, not
+// used); `temp` is still not a BSIM4v7 instance parameter.
+TEST_F(Ngspice47AuditTest, Bsim4v7AcceptsInstanceDtemp) {
+    const auto path = circuit("bsim4v7_dtemp47.cir");
+    const auto expected = ngspice_.run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    EXPECT_GT(std::abs(actual.current("vd")), 1e-4);
+    EXPECT_THROW(sim_.parse("x\nVD d 0 1\nM1 d d 0 0 nch W=1u L=0.1u temp=60\n"
+                            ".model nch nmos level=14 version=4.7\n.op\n.end\n"),
+                 ParseError);
 }
 
 // Item 4. resnoise.c: thermal noise at the instance TEMP, or CKTtemp + DTEMP.

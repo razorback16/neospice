@@ -62,6 +62,7 @@ IOP( "rbpd", BSIM4v7_RBPD,  IF_REAL   , "Body resistance"),
 IOP( "delvto", BSIM4v7_DELVTO,  IF_REAL   , "Zero bias threshold voltage variation"),
 IOP( "xgw",  BSIM4v7_XGW, IF_REAL, "Distance from gate contact center to device edge"),
 IOP( "ngcon", BSIM4v7_NGCON, IF_REAL, "Number of gate contacts"),
+IOPU( "dtemp", BSIM4v7_DTEMP, IF_REAL,    "Instance temperature difference"),
 
 
 IOP( "trnqsmod", BSIM4v7_TRNQSMOD, IF_INTEGER, "Transient NQS model selector"),

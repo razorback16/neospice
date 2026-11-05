@@ -151,6 +151,10 @@ Shim::IfValue *select)
             here->BSIM4v7ngcon = value->rValue;
             here->BSIM4v7ngconGiven = TRUE;
             break;
+        case BSIM4v7_DTEMP:
+            here->BSIM4v7dtemp = value->rValue;
+            here->BSIM4v7dtempGiven = TRUE;
+            break;
         case BSIM4v7_TRNQSMOD:
             here->BSIM4v7trnqsMod = value->iValue;
             here->BSIM4v7trnqsModGiven = TRUE;

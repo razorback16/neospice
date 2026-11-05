@@ -224,7 +224,7 @@ void apply_mos_instance_options(Dev& dev, const ParsedMosfet& m) {
         if (!dev.set_instance_param(key, value)) {
             throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" + m.name +
                              "': unknown parameter (" + key +
-                             ") for this model level (ngspice 47 rejects it)");
+                             ") for this model level; it is not an instance parameter of this model in ngspice 47");
         }
     }
 }
