@@ -1,0 +1,8 @@
+* ngspice 47 accepts and stores BSIM4v7 instance dtemp; the model does not use it
+VD d 0 1.0
+VG g 0 0.8
+M1 d g 0 0 nch W=1u L=0.1u dtemp=40
+M2 d g 0 0 nch W=1u L=0.1u
+.model nch nmos level=14 version=4.7
+.op
+.end

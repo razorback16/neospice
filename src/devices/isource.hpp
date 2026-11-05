@@ -57,14 +57,16 @@ public:
     /// Return source breakpoints in (tstart, tstop].
     std::vector<double> get_breakpoints(double tstart, double tstop) const;
 
-    /// Request the next PULSE corner after an accepted point. Reset on each
-    /// resolve_defaults() so a reused circuit starts with a fresh schedule.
-    std::optional<double> accept_pulse_breakpoint(double t, double min_break) {
-        if (func_ != SourceFunction::PULSE || pulse_.per <= 0 || t < pulse_next_request_)
-            return std::nullopt;
-        const double next = pulse_.next_breakpoint(t, min_break);
-        pulse_next_request_ = next - min_break;
-        return next;
+    /// Request the next PULSE or PWL corner after an accepted point. PWL
+    /// follows the same rule as VSRCaccept. For PULSE, ngspice 47 ISRCaccept
+    /// still uses the older rule (see PulseParams::isrc_breakpoint):
+    /// `at_break` is ngspice's CKTbreak, set when the accepted step was cut to
+    /// land on a breakpoint and at the initial t = 0 point.
+    std::optional<double> accept_pulse_breakpoint(double t, double min_break, bool at_break) {
+        if (func_ == SourceFunction::PWL)
+            return pwl_.next_breakpoint(t, min_break, pwl_break_time_, tstop_);
+        if (func_ != SourceFunction::PULSE) return std::nullopt;
+        return pulse_.isrc_breakpoint(t, at_break);
     }
 
     /// Return the source function type (DC, PULSE, SIN, etc.).
@@ -90,12 +92,15 @@ private:
 
     // Transient
     SourceFunction func_ = SourceFunction::DC;
-    PulseParams    pulse_;
-    double pulse_next_request_ = 0.0;
+    PulseParams    pulse_spec_;  // card values
+    PulseParams    pulse_;       // resolved for the current .tran
+    double pwl_break_time_ = 0.0;  // ISRCbreak_time (zero-initialized)
+    double tstop_ = 0.0;
     SinParams      sin_;
     PwlParams      pwl_;
     ExpParams      exp_;
-    SffmParams     sffm_;
+    SffmParams     sffm_spec_;  // card values
+    SffmParams     sffm_;       // resolved for the current .tran
     AmParams       am_;
     double         am_tstop_ = 0.0;
     double         current_time_ = 0.0;

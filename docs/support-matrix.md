@@ -54,6 +54,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_gradient.cpp`
 - `tests/unit/test_kicad_lm358_ns.cpp`
 - `tests/unit/test_kicad_opa1632.cpp`
+- `tests/unit/test_ngspice47_audit.cpp`
 - `tests/unit/test_ngspice_compare.cpp`
 - `tests/unit/test_noise.cpp`
 - `tests/unit/test_noise_flicker.cpp`

@@ -1,0 +1,10 @@
+* ngspice 47 built without PREDICTOR ignores .options newtrunc (cktsopt.c)
+V1 in 0 SIN(0 2 10MEG)
+R1 in a 1k
+D1 a b dmod
+C1 b 0 10p
+R2 b 0 10k
+.model dmod D is=1e-14 cjo=1p
+.options newtrunc
+.tran 1n 300n
+.end

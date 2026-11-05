@@ -315,10 +315,13 @@ std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
     std::string content = joined.substr(open + 1, close - open - 1);
 
     // Advance idx past the token containing ')'
+    // Count the joining spaces from the first token, not from the advancing
+    // idx; otherwise the token after ')' (for example `AC` or `r=`) is lost.
     size_t chars_consumed = 0;
-    for (size_t i = idx; i < tokens.size(); ++i) {
+    const size_t first = idx;
+    for (size_t i = first; i < tokens.size(); ++i) {
         chars_consumed += tokens[i].size();
-        if (i > idx) chars_consumed += 1; // space
+        if (i > first) chars_consumed += 1; // space
         idx = i + 1;
         if (chars_consumed > close) break;
     }
@@ -372,6 +375,34 @@ static void parse_poly_coeffs(const std::vector<std::string>& tokens, size_t& id
             try { coeffs.push_back(parse_spice_number(tok)); } catch (...) { break; }
         }
     }
+}
+
+// Match `key=value`, `key= value`, `key =value` or `key = value` for one of
+// `keys` at tokens[i]. On a match, advance i past the value and return the
+// lowercase key and the value token.
+static std::optional<std::pair<std::string, std::string>> source_keyed_value(
+        const std::vector<std::string>& tokens, size_t& i,
+        std::initializer_list<const char*> keys) {
+    const std::string lower = to_lower(tokens[i]);
+    for (const char* key_cstr : keys) {
+        const std::string key = key_cstr;
+        if (!lower.starts_with(key)) continue;
+        std::string rest = tokens[i].substr(key.size());
+        size_t next = i + 1;
+        if (rest.empty()) {
+            if (next >= tokens.size() || !tokens[next].starts_with("=")) continue;
+            rest = tokens[next++];
+        }
+        if (!rest.starts_with("=")) continue;
+        rest.erase(0, 1);
+        if (rest.empty()) {
+            if (next >= tokens.size()) continue;
+            rest = tokens[next++];
+        }
+        i = next;
+        return std::make_pair(key, rest);
+    }
+    return std::nullopt;
 }
 
 ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_t start_idx,
@@ -429,6 +460,9 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 5) spec.pulse.tf  = vals[4];
             if (vals.size() >= 6) spec.pulse.pw  = vals[5];
             if (vals.size() >= 7) spec.pulse.per = vals[6];
+            if (vals.size() >= 8) spec.pulse.np  = vals[7];
+            // ngspice 47 defaults depend on the number of values given.
+            spec.pulse.nvals = static_cast<int>(vals.size());
         } else if (lower == "sin" || lower.substr(0, 3) == "sin") {
             auto vals = parse_paren_params(tokens, i, params);
             spec.func = SourceFunction::SIN;
@@ -461,6 +495,10 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 3) spec.sffm.fc  = vals[2];
             if (vals.size() >= 4) spec.sffm.mdi = vals[3];
             if (vals.size() >= 5) spec.sffm.fs  = vals[4];
+            if (vals.size() >= 6) spec.sffm.td  = vals[5];
+            if (vals.size() >= 7) spec.sffm.phasem = vals[6];
+            if (vals.size() >= 8) spec.sffm.phasec = vals[7];
+            spec.sffm.nvals = static_cast<int>(vals.size());
         } else if (lower == "am" || lower.substr(0, 2) == "am") {
             auto vals = parse_paren_params(tokens, i, params);
             if (vals.size() < 2) throw ParseError("AM requires output and modulation offsets");
@@ -473,6 +511,18 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 6) spec.am.td = vals[5];
             if (vals.size() >= 7) spec.am.phasem = vals[6];
             if (vals.size() >= 8) spec.am.phasec = vals[7];
+        } else if (const auto keyed = source_keyed_value(tokens, i, {"r", "td"})) {
+            // ngspice 47 vsrc.c/isrc.c instance parameters `r` and `td`
+            // (PWL repeat and delay). They apply in card order, so `r`
+            // before the PWL values is ignored, as in vsrcpar.c.
+            const double value = source_value(keyed->second);
+            if (keyed->first == "td") {
+                spec.pwl.rdelay = value;
+            } else if (spec.func == SourceFunction::PWL) {
+                const auto error = spec.pwl.set_repeat(value);
+                if (!error.empty())
+                    throw ParseError("PWL source: " + error + " (r=" + keyed->second + ")");
+            }
         } else {
             // Try to parse as a bare DC value (no "DC" keyword).
             // ngspice treats a bare leading numeric value as VSRCdcGiven=TRUE.
@@ -1506,7 +1556,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         // Bare flag options (no '=' sign)
                         std::string flag = to_lower(tokens[i]);
                         if (flag == "interp") ckt.options.interp = true;
-                        else if (flag == "newtrunc") ckt.options.newtrunc = true;
+                        else if (flag == "newtrunc") {
+                            // The ngspice 47 reference is built without
+                            // PREDICTOR, so cktsopt.c ignores the option.
+                            std::fprintf(stderr, "Warning: Option 'newtrunc' ignored,\n"
+                                         "    compilation with preprocessor flag "
+                                         "'PREDICTOR' is required.\n");
+                        }
                         else if (flag == "nonewtrunc") ckt.options.newtrunc = false;
                         else if (flag == "verbose") ckt.options.verbose = true;
                         else if (flag == "nodedamping") ckt.options.node_damping = true;
@@ -1543,6 +1599,20 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                 ckt.options.restart_step_scale = val;
                             } else if (key == "xmu") {
                                 ckt.options.xmu = std::max(0.0, std::min(0.5, val));
+                            } else if (key == "maxord") {
+                                // ngspice 47 cktsopt.c OPT_MAXORD (IF_INTEGER,
+                                // inpgval.c rounds with floor(0.5 + x)).
+                                int maxord = static_cast<int>(std::floor(0.5 + val));
+                                if (maxord < 1) {
+                                    maxord = 1;
+                                    std::fprintf(stderr, "\nWarning -- Option maxord < 1 not "
+                                                 "allowed in ngspice\nSet to 1\n\n");
+                                } else if (maxord > 6) {
+                                    maxord = 6;
+                                    std::fprintf(stderr, "\nWarning -- Option maxord > 6 not "
+                                                 "allowed in ngspice\nSet to 6\n\n");
+                                }
+                                ckt.options.maxord = maxord;
                             }
                         } catch (...) {
                             // Silently ignore non-numeric option values
@@ -1969,6 +2039,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t np = node_raw(tokens[1]);
             int32_t nn = node_raw(tokens[2]);
             double val = 0.0;
+            bool val_given = true;
             size_t model_start = 4;
             std::string resistor_model_key = "__default_r__";
             try {
@@ -1983,14 +2054,17 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (mit != res_models.end()) {
                     resistor_model_key = to_lower(tokens[3]);
                     val = 0.0; // resistance may follow the model name
+                    val_given = false;
                     for (size_t k = 4; k < tokens.size(); ++k) {
                         std::string tl = to_lower(tokens[k]);
                         if (tl.starts_with("r=")) {
-                            try { val = parse_value(tokens[k].substr(2)); } catch (const ParseError&) {}
+                            try { val = parse_value(tokens[k].substr(2)); val_given = true; }
+                            catch (const ParseError&) {}
                             break;
                         }
                         if (tl.find('=') != std::string::npos) continue; // skip TC1=, etc.
-                        try { val = parse_value(tokens[k]); break; } catch (const ParseError&) {}
+                        try { val = parse_value(tokens[k]); val_given = true; break; }
+                        catch (const ParseError&) {}
                     }
                 } else {
                     fprintf(stderr, "Warning: Line %d: Resistor '%s' has unrecognized value/model '%s' — skipping\n",
@@ -2000,6 +2074,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 model_start = 4;
             }
             auto r = std::make_unique<Resistor>(name, np, nn, val);
+            if (!val_given) r->set_resistance_not_given();
 
             // First pass: apply model defaults (if model reference present)
             for (size_t k = 3; k < tokens.size(); ++k) {

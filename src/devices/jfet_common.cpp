@@ -147,6 +147,13 @@ void resolve_jfets(
             if (j.ic_vds_given || j.ic_vgs_given) {
                 dev->set_ic(j.ic_vds, j.ic_vds_given, j.ic_vgs, j.ic_vgs_given);
             }
+            // ngspice 47 applies TEMP, DTEMP and OFF through JFET2pTable.
+            for (const auto& [key, value] : j.instance_options) {
+                if (!dev->set_instance_param(key, value)) {
+                    throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" +
+                                     j.name + "': unknown parameter (" + key + ")");
+                }
+            }
             ckt.add_device(std::move(dev));
         } else {
             // Standard JFET (level 1 or unspecified)

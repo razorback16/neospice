@@ -85,10 +85,10 @@ instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
   two VBIC noise defects are not copied
   ([diode](diode-coolmos-investigation.md), [VBIC](vbic-compatibility.md)). The
   DC sweep loop now follows `dctrcurv.c` (2026-11-04). The
-  [migration audit](device-migration-status.md) lists remaining pre-47 code:
-  PULSE/SFFM and
-  current-source PWL rules, zero-value resistors, BSIM4v7 `dtemp`, and Z-card
-  model selection.
+  [migration audit](device-migration-status.md) records the source,
+  resistor, BSIM4v7 `dtemp`, Z-card and integration-option fixes
+  (2026-11-04). Still open: B-source `hertz` in AC and noise (no
+  per-frequency operating-point re-solve).
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
   recorded failures by cause. Re-evaluate them against the final candidate.
   2,231 cases that use PSpice digital primitives are out of scope and excluded

@@ -102,28 +102,28 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | Device | neospice file | Upstream file | dist42 | dist47 | Verdict | Missing ngspice 47 hunks |
 |---|---|---|---|---|---|---|
 | BSIM3 | bsim3_devsup.cpp | b3.c | 19 | 22 | pre-47 (table) | `icvgs`, `icvds` and `icvbs` instance entries |
-| BSIM4v7 | bsim4v7_devsup.cpp | b4v7.c | 23 | 31 | pre-47 | `dtemp` instance entry; `vgsteff`, `vdseff`, `cgso`, `cgdo`, `cgbo`, `weff` and `leff` output entries |
-| BSIM4v7 | bsim4v7_param.cpp | b4v7par.c | 19 | 23 | pre-47 | `BSIM4v7_DTEMP` case |
-| BSIM4v7 | bsim4v7_setup.cpp | b4v7set.c | 94 | 96 | pre-47 | `dtemp` default of 0 |
-| BSIM4v7 | bsim4v7_def.hpp | bsim4v7def.h | 201 | 211 | pre-47 | `dtemp` field and `Given` bit; `BSIM4v7_DTEMP` and the 1400–1406 output IDs |
-| BSIM4v7 | bsim4v7_device.cpp (query) | b4v7ask.c | — | — | pre-47 | `dtemp` and the new output queries |
-| HFET1 | hfet1_load.cpp | hfetload.c | 10 | 12 | pre-47 | `MODEDCTRANCURVE` in the charge condition; `NIintegrate` skip during DC sweeps |
+| BSIM4v7 | bsim4v7_devsup.cpp | b4v7.c | 23 | 31 | pre-47 (outputs) | `vgsteff`, `vdseff`, `cgso`, `cgdo`, `cgbo`, `weff` and `leff` output entries. The `dtemp` instance entry is ported. The 42 and 47 instance entries `mulu0`, `wnflag` and `delvt0` are also missing |
+| BSIM4v7 | bsim4v7_param.cpp | b4v7par.c | 19 | 23 | 47 | None |
+| BSIM4v7 | bsim4v7_setup.cpp | b4v7set.c | 94 | 96 | 47 | None |
+| BSIM4v7 | bsim4v7_def.hpp | bsim4v7def.h | 201 | 211 | pre-47 (outputs) | The 1400–1406 output IDs. The `dtemp` field, `Given` bit and `BSIM4v7_DTEMP` are ported |
+| BSIM4v7 | bsim4v7_device.cpp (query) | b4v7ask.c | — | — | pre-47 | `dtemp` and the new output queries. `dtemp` is stored, as in 47, but cannot be queried |
+| HFET1 | hfet1_load.cpp | hfetload.c | 10 | 12 | 47 | None. The DC-sweep charge hunks are ported |
 | HFET1 | (KLU binding) | hfetinit.c | — | — | n/a | `HFETAbindCSCComplex` binding name |
-| HFET2 | hfet2_load.cpp | hfet2load.c | 9 | 11 | pre-47 | Same two DC-sweep hunks as HFET1 |
+| HFET2 | hfet2_load.cpp | hfet2load.c | 9 | 11 | 47 | None. The DC-sweep charge hunks are ported |
 | HiSIM2 | hisim2_load.cpp, hisim2_eval.cpp | hsm2ld.c, hsm2eval.c | 238, 599 | 241, 599 | 47 (equivalent) | None. Upstream only split a declaration and fixed a comment |
 | HiSIM_HV | hisimhv_load.cpp, hisimhv_eval.cpp | hsmhvld.c / hsmhv2ld.c, eval | 299 / 934 | 302 / 937 | 47 (equivalent) | None. Same declaration and comment changes |
-| JFET2 | jfet2_load.cpp | jfet2load.c | 20 | 22 | pre-47 | `MODEDCTRANCURVE` in the charge condition; `NIintegrate` skip during DC sweeps |
-| JFET2 | jfet2_param.cpp | jfet2par.c | 4 | 6 | pre-47 | `DTEMP` writes `JFET2dtemp` and sets its `Given` bit. 42 wrote it into `JFET2temp`. No effect in neospice yet: the J-card parser does not pass instance `TEMP`, `DTEMP` or `OFF` to level 2 |
+| JFET2 | jfet2_load.cpp | jfet2load.c | 20 | 22 | 47 | None. The DC-sweep charge hunks are ported |
+| JFET2 | jfet2_param.cpp | jfet2par.c | 4 | 6 | 47 | None. `DTEMP` writes `JFET2dtemp`, and the J-card parser passes `TEMP`, `DTEMP` and `OFF` to level 2 through `JFET2pTable` |
 | MOS1, MOS3, MOS9 | devsup, def, mpar, setup, device (noise, query, convTest, trunc) | mos1/3/9 `*.c`, `*noi.c`, `*ask.c`, `*conv.c`, `*trunc.c` | — | — | 47 (re-migrated) | Only the `mos1mask.c`/`mos3mask.c` model queries (`nlev`, `gdsnoi`, `af`, `kf`); neospice has no model-query interface |
 | VBIC | (see the VBIC section below) | | | | 47 (re-migrated) | |
 | ASRC | asrc_device.cpp | asrcconv.c | — | — | 47 | The convergence test uses the new solution, as 47's `CKTrhs` does |
 | ASRC | asrc_device.cpp | asrcask.c, asrctemp.c | — | — | n/a | No output-current query. The temp change only affects a message |
-| VSRC | vsource.cpp | vsrcload.c, vsrcacct.c | 337, 233 | 355, 239 | mixed | PULSE `PW`; the 47 SFFM form |
+| VSRC | vsource.cpp | vsrcload.c, vsrcacct.c | 337, 233 | 355, 239 | 47 | None. PULSE `PW` and pulse count, SFFM and PWL `td=`/`r=` follow 47 |
 | VSRC | vsource.cpp | vsrcpar.c, vsrcask.c, vsrc.c, vsrcdefs.h | — | — | n/a | SOUND/FILE sources and vector queries |
-| ISRC | isource.cpp | isrcload.c, isrcacct.c | 309, 231 | 335, 254 | mixed | PULSE `PW`; SFFM; PWL `td=` and `r=` |
-| ISRC | isource.cpp, isource.hpp | isrcpar.c, isrc.c, isrcdefs.h | 162, 128, 84 | 182, 128, 90 | pre-47 | `td` and `r` parameters and their state |
-| RES | resistor.cpp | resparam.c | 56 | 62 | pre-47 | RESMIN = 1e-12 clamp. neospice turns a zero resistor into 1 mΩ, the 42 rule |
-| RES | resistor.cpp | resnoise.c | 86 | 89 | pre-47 | Thermal noise at the instance `TEMP` or `DTEMP` |
+| ISRC | isource.cpp | isrcload.c, isrcacct.c | 309, 231 | 335, 254 | 47 | None. `ISRCaccept` keeps its older PULSE corner rule (`CKTbreak` and `SAMETIME`), as 47 does |
+| ISRC | isource.cpp, isource.hpp | isrcpar.c, isrc.c, isrcdefs.h | 162, 128, 84 | 182, 128, 90 | 47 | None |
+| RES | resistor.cpp | resparam.c | 56 | 62 | 47 | None. A given |R| < 1e-12 becomes ±1e-12 Ω. A card without a value keeps the 1 mΩ from restemp.c |
+| RES | resistor.cpp | resnoise.c | 86 | 89 | 47 | None |
 | RES, CAP, IND | resistor.cpp, capacitor.cpp, inductor.cpp | restemp.c, captemp.c, indtemp.c | — | — | n/a | Only a message is silenced during sensitivity analysis |
 | TRA | tline.cpp | traacct.c | 207 | 207 | 47 | None |
 
@@ -147,18 +147,18 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 
 | Upstream file | neospice location | dist42 | dist47 | Verdict | Missing ngspice 47 hunks |
 |---|---|---|---|---|---|
-| cktterr.c | ckt_terr.hpp; copies in capacitor.cpp and inductor.cpp | 65 | 67 | pre-47 | Gear order 3 uses `cbrt(del)` (47:72-75). Only rounding changes |
+| cktterr.c | ckt_terr.hpp; copies in capacitor.cpp and inductor.cpp | 65 | 67 | 47 | None. The order-3 `cbrt` branch is ported, but a transient never reaches it: dctran.c raises the order only from 1 to 2 |
 | niinteg.c, nicomcof.c | ni_integrate.hpp | 43 | 43 | unchanged upstream | — |
-| ckttrunc.c | transient.cpp, timestep.cpp | 709 | 711 | default path matches; `newtrunc` differs from both | The reference build has no `PREDICTOR`, so 47 ignores `.option newtrunc`. neospice runs its own node LTE when it is set |
+| ckttrunc.c | transient.cpp, timestep.cpp | 709 | 711 | 47 | None. The reference build has no `PREDICTOR`, so 47 ignores `.option newtrunc`; neospice now ignores it with the same warning |
 | niconv.c | newton.cpp | 247 | 247 | 47 | — |
 | niiter.c | newton.cpp | 359 | 359 | equivalent | Bookkeeping only |
 | dctrcurv.c | dc.cpp | 516 | 516 | 47 (re-translated) | XSPICE event-driven path, sensitivity, pause/resume and `hs` compatibility are not ported. See the DC sweep finding below |
 | cktop.c | convergence.cpp | 857 | 857 | 47 | — |
 | dcop.c | dc.cpp | 542 | 532 | n/a | Final-reload failure handling only |
-| optran.c | convergence.cpp | 930 | 933 | mixed | `CKTag[]` is not cleared when OPtran finishes (47:487) |
-| dctran.c | transient.cpp, timestep.cpp | 809 | 793 | mostly 47 | `CKTag[]` is not cleared after transient (47:452, 47:911) |
+| optran.c | convergence.cpp | 930 | 933 | 47 | None. `CKTag[]` is cleared when OPtran finishes, and `maxord` gates the order raise |
+| dctran.c | transient.cpp, timestep.cpp | 809 | 793 | 47 | None. `CKTag[]` is cleared before the OP, at the end and on "Timestep too small"; `.options maxord=1` keeps backward Euler |
 | acan.c | freq_utils.hpp | 281 | 264 | 47 | — |
-| noisean.c | noise.cpp | 287 | 305 | pre-47 | Re-solving the operating point at each frequency when a source uses `hertz` (47:371-429). AC lacks the same step (acan.c:251-300), which already existed in 42 |
+| noisean.c | noise.cpp | 287 | 305 | pre-47 | Re-solving the operating point at each frequency when a source uses `hertz` (47:371-429). AC lacks the same step (acan.c:251-300), which already existed in 42. neospice evaluates a B-source's AC derivatives once, so any `hertz`-dependent B-source is wrong in AC and noise: for `V = V(a)*(1+hertz/1meg)`, `v(b)` at 10 MHz is 10 V off |
 | nevalsrc.c | noise.cpp | 178 | 177 | n/a | S-parameter branch only |
 | pzan.c, nipzmeth.c | pz.cpp | 132, 276 | 133, 276 | differs from both | neospice is not a port of the Muller method |
 
@@ -205,40 +205,29 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
    a second time; the `mos1ask.c`/`mos3ask.c`/`mos9ask.c` queries are also
    unscaled. The neospice-only MOS1 `TRANOP` convergence-test skip was removed
    (47 `mos1conv.c` has none); MOS9 gained its 47 `mos9conv.c` test.
-4. **BSIM4v7 `DTEMP` rejected.** ngspice 47 accepts the instance `dtemp` on
-   BSIM4v7, stores it and does not use it. The MOSFET parser in neospice
-   refuses the deck with "unknown parameter (dtemp) ... (ngspice 47 rejects
-   it)".
-5. **Sources.**
-   - PULSE with five values or with `PW=0`: 47 uses PW = 0. neospice uses
-     `tstop`, the 42 rule.
-   - SFFM lacks the 47 `TD`, phase and `MDI`-clamp arguments, uses different
-     defaults, and outputs `VO` rather than 0 at t ≤ TD.
-   - Current-source PWL ignores `td=` and `r=`.
-6. **Resistors.**
-   - A zero resistor becomes 1 mΩ instead of 1e-12 Ω.
-   - Resistor noise ignores the instance `TEMP` and `DTEMP`.
-7. **Z-card model selection (differs from 42 and 47).** In ngspice, the model
-   level alone selects the device for any `NMF`, `PMF`, `NHFET` or `PHFET`
-   card:
-   - levels 0–1 (the default) select MES;
-   - levels 2–4 select MESA;
-   - levels 5 and 6 select HFET1 and HFET2.
-
-   neospice selects by type name: `NMF`/`PMF` always use MES, and
-   `NHFET`/`PHFET` default to HFET1. As a result:
-   - an `nhfet` card without `LEVEL` gives `i(vd)` = -4.63e-3 in neospice and
-     -1.29e-3 (MES) in 47;
-   - an `nmf LEVEL=5` card gives the reverse.
-
-   MESA is not implemented.
+4. **BSIM4v7 `DTEMP`, sources, resistors and the Z card (fixed November
+   2026).** These now follow ngspice 47 and have comparisons in
+   `tests/unit/test_ngspice47_audit.cpp`:
+   - BSIM4v7 accepts and stores the instance `dtemp`;
+   - PULSE with five values or `PW=0` uses PW = 0, and the eighth value is the
+     number of pulses;
+   - SFFM has `TD`, the phases, the `MDI` clamp and the 47 defaults;
+   - PWL `td=` and `r=` work on voltage and current sources;
+   - a zero resistor becomes 1e-12 Ω, and resistor noise uses the instance
+     temperature;
+   - the Z-card device follows `LEVEL` only. Levels 2–4 (MESA) fail with a
+     clear error, because MESA is not implemented.
+5. **Integration options (fixed November 2026).** `.options maxord` is read,
+   `CKTag` is cleared after a transient and after OPtran, and
+   `.options newtrunc` is ignored as in the reference build.
+6. **`hertz` in AC and noise (open).** See the `noisean.c` row in the analysis
+   table.
+7. **Parse fix.** The token after a source function's closing parenthesis
+   was lost, so `PULSE(...) AC 1` had no AC magnitude.
 8. **VBIC (fixed).** The breakdown term, the `Irci` gmin current, the 0.1 Ω
    resistance clamp, the `.options tnom` dependence, the missing convergence
    test, the missing AC overlap capacitances, the noise temperature and `M`,
    and the query scaling are fixed by the 47 re-migration.
-9. **Gear order 3, `CKTag` reset and noise `hertz` re-solve.** The first only
-   changes results by rounding. The other two only matter in uncommon flows;
-   see the analysis table.
 
 Other open differences:
 

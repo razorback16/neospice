@@ -268,7 +268,8 @@ double Inductor::compute_trunc(const IntegratorCtx& ctx,
         factor = (ctx.integrate_method == 1) ? 0.2222222222 : 0.08333333333;
     double del = opts.trtol * tol / std::max(opts.abstol, factor * std::abs(dd2));
     if (ctx.order == 2) del = std::sqrt(del);
-    else if (ctx.order > 2) del = std::exp(std::log(del) / ctx.order);
+    else if (ctx.order == 3) del = std::cbrt(del);
+    else if (ctx.order > 3) del = std::exp(std::log(del) / ctx.order);
     return del;
 }
 

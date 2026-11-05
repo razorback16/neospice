@@ -54,6 +54,8 @@ public:
                          const SimOptions& opts) const override;
     bool device_converged() const override;
     std::optional<double> query_param(const std::string& name) const override;
+    /// ngspice 47 JFET2param through JFET2pTable (TEMP, DTEMP, OFF, ...).
+    bool set_instance_param(std::string_view key, double value) override;
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

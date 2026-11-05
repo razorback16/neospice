@@ -892,7 +892,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
                 continue;
             }
 
-            if (order == 1) {
+            // optran.c:779 does not raise the order when maxord is 1.
+            if (order == 1 && opts.maxord > 1) {
                 const int saved_order = ckt.integrator_ctx.order;
                 ckt.integrator_ctx.order = 2;
                 double order2_dt = std::min(2.0 * dt, dt_max);
@@ -938,6 +939,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     ckt.integrator_ctx.current_time = saved_time;
 
     if (time >= op_final - 1e-18) {
+        // optran.c:487 clears CKTag when the transient OP has finished.
+        ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
         return {true, total_iterations, last_result.residual, last_result.worst_node_idx};
     }
 

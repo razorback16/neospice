@@ -4,6 +4,7 @@
 #include <cmath>
 #include <complex>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace neospice {
@@ -16,11 +17,41 @@ enum class SourceFunction { DC, PULSE, SIN, PWL, EXP, SFFM, AM };
 
 struct PulseParams {
     double v1 = 0, v2 = 0, td = 0, tr = -1, tf = -1, pw = -1, per = -1;
+    /// Number of values given on the card (ngspice VSRCfunctionOrder). The
+    /// ngspice 47 defaults depend on it: exactly five values give PW = 0.
+    int nvals = 7;
+    /// Eighth value. Outside ngbehavior=xs, ngspice 47 reads it as the number
+    /// of pulses; zero or less means an unlimited train.
+    double np = 0;
+    /// Resolved end of the pulse train (PHASE * PER), relative to TD.
+    double tmax = 1e99;
 
-    // After resolve_defaults(): preserve ngspice VSRC/ISRC period reduction,
+    /// ngspice 47 vsrcload.c/isrcload.c parameter limits, applied to the raw
+    /// card values:
+    ///   TR, TF <= 0 or omitted -> CKTstep
+    ///   exactly five values    -> PW = 0
+    ///   PW < 0 or omitted      -> CKTfinalTime
+    ///   PER <= 0 or omitted    -> CKTfinalTime
+    PulseParams resolved(double tstep, double tstop) const {
+        PulseParams r = *this;
+        r.td = nvals > 2 ? td : 0.0;
+        r.tr = nvals > 3 && tr > 0.0 ? tr : tstep;
+        r.tf = nvals > 4 && tf > 0.0 ? tf : tstep;
+        if (nvals == 5)
+            r.pw = 0.0;
+        else
+            r.pw = nvals > 5 && pw >= 0.0 ? pw : tstop;
+        r.per = nvals > 6 && per > 0.0 ? per : tstop;
+        r.np = nvals > 7 ? np : 0.0;
+        r.tmax = r.np > 0.0 ? r.np * r.per : 1e99;
+        return r;
+    }
+
+    // After resolved(): preserve ngspice VSRC/ISRC period reduction,
     // endpoint ordering and arithmetic order, including near-zero ramps.
     double value_at(double t) const {
         double local = t - td;
+        if (local > tmax) return v1;
         if (per > 0 && local > per)
             local -= per * std::floor(local / per);
         if (local <= 0 || local >= tr + pw + tf) return v1;
@@ -30,10 +61,12 @@ struct PulseParams {
         return v2 + (v1 - v2) * (local - (tr + pw)) / tf;
     }
 
-    // ngspice VSRC/ISRCaccept: calculate the next corner from the accepted
+    // ngspice 47 VSRCaccept: calculate the next corner from the accepted
     // time, preserving floating-point operation order and minimum spacing.
+    // Returns NaN once the pulse train has ended.
     double next_breakpoint(double t, double min_break) const {
         double local = t - td;
+        if (local > tmax) return std::nan("");
         if (per > 0 && local >= per)
             local -= per * std::floor(local / per);
         const double adjusted = local + min_break;
@@ -45,6 +78,42 @@ struct PulseParams {
         else wait = per - local;
         return t + wait;
     }
+
+    // ngspice 47 ISRCaccept keeps the older corner rule. A corner is
+    // requested only when the accepted point is a breakpoint (CKTbreak) and
+    // lies within TIMETOL*PW of a pulse corner. With PW = 0 the comparison is
+    // exact, so ngspice 47 may stop scheduling corners; this is reproduced.
+    std::optional<double> isrc_breakpoint(double t, bool at_break) const {
+        if (!at_break) return std::nullopt;
+        constexpr double kTimeTol = 1e-7;
+        const auto same = [this](double a, double b) {
+            return std::fabs(a - b) <= kTimeTol * pw;
+        };
+        double time = t - td;
+        const double tshift = td;
+        double basetime = 0;
+        if (time > tmax) return std::nullopt;
+        if (time >= per) {
+            basetime = per * std::floor(time / per);
+            time -= basetime;
+        }
+        if (time <= 0.0 || time >= tr + pw + tf) {
+            if (same(time, 0.0)) return basetime + tr + tshift;
+            if (same(tr + pw + tf, time)) return basetime + per + tshift;
+            if (time == -tshift) return basetime + tshift;
+            if (same(per, time)) return basetime + tshift + tr + per;
+        } else if (time >= tr && time <= tr + pw) {
+            if (same(time, tr)) return basetime + tshift + tr + pw;
+            if (same(tr + pw, time)) return basetime + tshift + tr + pw + tf;
+        } else if (time > 0 && time < tr) {
+            if (same(time, 0)) return basetime + tshift + tr;
+            if (same(time, tr)) return basetime + tshift + tr + pw;
+        } else {
+            if (same(time, tr + pw)) return basetime + tshift + tr + pw + tf;
+            if (same(time, tr + pw + tf)) return basetime + tshift + per;
+        }
+        return std::nullopt;
+    }
 };
 
 struct SinParams {
@@ -53,6 +122,83 @@ struct SinParams {
 
 struct PwlParams {
     std::vector<std::pair<double, double>> points;  // (time, value) pairs
+    /// ngspice 47 `td=` (VSRCrdelay/ISRCrdelay): shifts the whole waveform.
+    double rdelay = 0.0;
+    /// ngspice 47 `r=`: repeat from the point at this time to the last point.
+    bool r_given = false;
+    size_t r_index = 0;  // VSRCrBreakpt / 2
+
+    /// ngspice 47 vsrcpar.c/isrcpar.c VSRC_R: r < -0.5 disables repetition;
+    /// otherwise r must equal a given time point before the last one.
+    /// Returns an error message, or an empty string on success.
+    std::string set_repeat(double r) {
+        if (r < -0.5 || points.empty()) {
+            r_given = false;
+            return {};
+        }
+        r_given = true;
+        for (r_index = 0; r_index < points.size(); ++r_index)
+            if (r == points[r_index].first) break;
+        if (r_index == points.size()) r_index = points.size() - 1;
+        if (r >= points.back().first)
+            return "repeat start time value must be smaller than final time point given";
+        if (r != points[r_index].first)
+            return "repeat start time value does not match any time point given";
+        return {};
+    }
+
+    /// Map an absolute time onto the waveform, applying the delay and the
+    /// repeat interval. Returns false once a non-repeating waveform ends.
+    bool local_time(double t, double& time) const {
+        time = t - rdelay;
+        const double end_time = points.back().first;
+        if (time > end_time) {
+            if (!r_given) return false;
+            const double start = points[r_index].first;
+            const double period = end_time - start;
+            time -= start;
+            time -= period * std::floor(time / period);
+            time += start;
+        }
+        return true;
+    }
+
+    /// ngspice 47 vsrcload.c/isrcload.c PWL evaluation.
+    double value_at(double t) const {
+        if (t - rdelay <= points.front().first) return points.front().second;
+        double time;
+        if (!local_time(t, time)) return points.back().second;
+        for (size_t i = 1; i < points.size(); ++i) {
+            if (points[i].first >= time) {
+                time -= points[i - 1].first;
+                time /= points[i].first - points[i - 1].first;
+                return points[i - 1].second +
+                       time * (points[i].second - points[i - 1].second);
+            }
+        }
+        return points.back().second;
+    }
+
+    /// ngspice 47 VSRCaccept/ISRCaccept PWL corner scheduling. `break_time`
+    /// is VSRCbreak_time; `tstop` is CKTfinalTime.
+    std::optional<double> next_breakpoint(double t, double min_break,
+                                          double& break_time, double tstop) const {
+        if (points.empty() || t < break_time) return std::nullopt;
+        double time;
+        if (!local_time(t, time)) {
+            break_time = tstop;
+            return std::nullopt;
+        }
+        const double atime = time + min_break;
+        for (const auto& point : points) {
+            if (point.first > atime) {
+                const double next = t + point.first - time;
+                break_time = next - min_break;
+                return next;
+            }
+        }
+        return std::nullopt;
+    }
 };
 
 struct ExpParams {
@@ -60,7 +206,37 @@ struct ExpParams {
 };
 
 struct SffmParams {
+    // ngspice 47 order: VO VA FC MDI FM TD PHASEM PHASEC. `fs` is FM.
     double vo = 0, va = 0, fc = -1, mdi = 0, fs = -1;
+    double td = 0, phasem = 0, phasec = 0;
+    /// Number of values given (ngspice VSRCfunctionOrder); omission and zero differ.
+    int nvals = 5;
+
+    /// ngspice 47 vsrcload.c/isrcload.c defaults and the modulation-index clamp:
+    /// FC omitted -> 5/CKTfinalTime; MDI omitted -> 90; FM omitted or 0 ->
+    /// 500/CKTfinalTime; MDI is limited to [0, FC/FM].
+    SffmParams resolved(double tstop) const {
+        SffmParams r = *this;
+        r.fc = nvals > 2 ? fc : 5. / tstop;
+        r.mdi = nvals > 3 ? mdi : 90.0;
+        r.fs = nvals > 4 && fs != 0.0 ? fs : 500. / tstop;
+        r.td = nvals > 5 ? td : 0.0;
+        r.phasem = nvals > 6 ? phasem : 0.0;
+        r.phasec = nvals > 7 ? phasec : 0.0;
+        if (r.mdi > r.fc / r.fs) r.mdi = r.fc / r.fs;
+        else if (r.mdi < 0) r.mdi = 0;
+        return r;
+    }
+
+    /// After resolved(). ngspice 47 outputs 0, not VO, until TD has passed.
+    double value_at(double t) const {
+        const double time = t - td;
+        if (time <= 0) return 0;
+        const double pc = phasec * M_PI / 180.0;
+        const double pm = phasem * M_PI / 180.0;
+        return vo + va * std::sin((2.0 * M_PI * fc * time + pc) +
+                                  mdi * std::sin(2.0 * M_PI * fs * time + pm));
+    }
 };
 
 struct AmParams {
@@ -140,12 +316,16 @@ public:
     /// Return source breakpoints in (tstart, tstop].
     std::vector<double> get_breakpoints(double tstart, double tstop) const;
 
-    /// Request the next PULSE corner after an accepted point. Reset on each
-    /// resolve_defaults() so a reused circuit starts with a fresh schedule.
+    /// Request the next PULSE or PWL corner after an accepted point (ngspice
+    /// 47 VSRCaccept). Reset on each resolve_defaults() so a reused circuit
+    /// starts with a fresh schedule.
     std::optional<double> accept_pulse_breakpoint(double t, double min_break) {
+        if (func_ == SourceFunction::PWL)
+            return pwl_.next_breakpoint(t, min_break, pwl_break_time_, tstop_);
         if (func_ != SourceFunction::PULSE || pulse_.per <= 0 || t < pulse_next_request_)
             return std::nullopt;
         const double next = pulse_.next_breakpoint(t, min_break);
+        if (std::isnan(next)) return std::nullopt;
         pulse_next_request_ = next - min_break;
         return next;
     }
@@ -182,12 +362,16 @@ private:
 
     // Transient
     SourceFunction func_ = SourceFunction::DC;
-    PulseParams    pulse_;
+    PulseParams    pulse_spec_;  // card values
+    PulseParams    pulse_;       // resolved for the current .tran
     double pulse_next_request_ = 0.0;
+    double pwl_break_time_ = -1.0;  // VSRCbreak_time (vsrcset.c)
+    double tstop_ = 0.0;
     SinParams      sin_;
     PwlParams      pwl_;
     ExpParams      exp_;
-    SffmParams     sffm_;
+    SffmParams     sffm_spec_;  // card values
+    SffmParams     sffm_;       // resolved for the current .tran
     AmParams       am_;
     double         am_tstop_ = 0.0;
     double         current_time_ = 0.0;

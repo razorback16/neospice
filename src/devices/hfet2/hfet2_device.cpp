@@ -356,6 +356,9 @@ HFET2Device::query_param(const std::string& name) const {
         if (key == "gds")  return state0_[inst_.HFET2state + 6] * m;  // HFET2gds
         if (key == "ggs")  return state0_[inst_.HFET2state + 7] * m;  // HFET2ggs
         if (key == "ggd")  return state0_[inst_.HFET2state + 8] * m;  // HFET2ggd
+        // hfet2ask.c HFET2_QGS / HFET2_QGD
+        if (key == "qgs")  return state0_[inst_.HFET2qgs] * m;
+        if (key == "qgd")  return state0_[inst_.HFET2qgd] * m;
     }
 
     // --- Geometry (not scaled by m) ---

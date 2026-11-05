@@ -110,16 +110,19 @@ static TimeStepController::BreakpointType classify_source(SourceFunction func) {
     }
 }
 
-// Collect fixed source corners. PULSE schedules its next corner at acceptance.
+// Collect fixed source corners. PULSE and PWL schedule their next corner at
+// acceptance, as ngspice 47 VSRCaccept/ISRCaccept do.
 static void collect_breakpoints(Circuit& ckt, TimeStepController& ctrl, double tstop) {
     for (auto& dev : ckt.devices()) {
         if (auto* vs = dynamic_cast<VSource*>(dev.get())) {
-            if (vs->source_function() == SourceFunction::PULSE) continue;
+            if (vs->source_function() == SourceFunction::PULSE ||
+                vs->source_function() == SourceFunction::PWL) continue;
             auto type = classify_source(vs->source_function());
             auto bps = vs->get_breakpoints(0.0, tstop);
             for (double bp : bps) ctrl.add_source_breakpoint(bp, type);
         } else if (auto* is = dynamic_cast<ISource*>(dev.get())) {
-            if (is->source_function() == SourceFunction::PULSE) continue;
+            if (is->source_function() == SourceFunction::PULSE ||
+                is->source_function() == SourceFunction::PWL) continue;
             auto type = classify_source(is->source_function());
             auto bps = is->get_breakpoints(0.0, tstop);
             for (double bp : bps) ctrl.add_source_breakpoint(bp, type);
@@ -416,6 +419,10 @@ static void fill_integrator_context(Circuit& ckt, double dt, int step_count,
 // Helper: Clean up transient state on all devices
 // ===================================================================
 static void cleanup_transient_devices(Circuit& ckt) {
+    // ngspice 47 dctran.c clears the integration coefficients on the final
+    // return and on "Timestep too small" (lines 452 and 911), so a later
+    // analysis on this circuit does not see the last transient step.
+    ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
     for (auto& dev : ckt.devices()) {
         if (auto* cap = dynamic_cast<Capacitor*>(dev.get()))
             cap->clear_transient();
@@ -567,14 +574,18 @@ static void update_source_time(const CachedDevicePtrs& c, double t) {
     for (auto* bs : c.asrc) bs->set_time(t);
 }
 
+// `at_break` is ngspice's CKTbreak: true at t = 0 and when the accepted step
+// was cut to land on a breakpoint. ngspice 47 VSRCaccept ignores it;
+// ISRCaccept only schedules PULSE corners when it is set.
 static void accept_pulse_breakpoints(const CachedDevicePtrs& c,
-                                      TimeStepController& ctrl, double min_break) {
+                                      TimeStepController& ctrl, double min_break,
+                                      bool at_break) {
     const double t = ctrl.current_time();
     for (auto* source : c.vsrc)
         if (const auto next = source->accept_pulse_breakpoint(t, min_break))
             ctrl.add_source_breakpoint(*next);
     for (auto* source : c.isrc)
-        if (const auto next = source->accept_pulse_breakpoint(t, min_break))
+        if (const auto next = source->accept_pulse_breakpoint(t, min_break, at_break))
             ctrl.add_source_breakpoint(*next);
 }
 
@@ -609,6 +620,8 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     ckt.integrator_ctx.options = &ckt.options;
     ckt.integrator_ctx.current_time = 0.0;
     ckt.integrator_ctx.delta = 0.0;
+    // dctran.c:317 clears CKTag before the transient operating point.
+    ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
     const bool use_gear = (ckt.options.method == "gear");
 
     // ---------------------------------------------------------------
@@ -770,7 +783,12 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     const double min_break = 10.0 * dt_min;
     ctrl.init(tstep, tstop, max_step, min_break);
     collect_breakpoints(ckt, ctrl, tstop);
-    accept_pulse_breakpoints(cached, ctrl, min_break);
+    // dctran.c sets CKTbreak before accepting the t = 0 point.
+    accept_pulse_breakpoints(cached, ctrl, min_break, true);
+    // CKTbreak for the step being attempted. ngspice sets it once per accepted
+    // point, when the next delta is cut to a breakpoint; a rejected retry keeps it.
+    bool ckt_break = false;
+    bool ckt_break_pending = true;
 
     const bool interp = ckt.options.interp;
     // Like ngspice outitf.c, interpolation changes output only. It must not
@@ -850,7 +868,12 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         dt = std::min(dt, dt_max);
         dt = std::max(dt, dt_min);
         double unclamped_dt = dt;
-        dt = ctrl.clamp_to_breakpoint(dt);
+        bool hits_breakpoint = false;
+        dt = ctrl.clamp_to_breakpoint(dt, &hits_breakpoint);
+        if (ckt_break_pending) {
+            ckt_break = hits_breakpoint;
+            ckt_break_pending = false;
+        }
         if (dt < unclamped_dt - 1e-18)
             saved_delta = unclamped_dt;
         dt = ctrl.clamp_to_end(dt);
@@ -949,7 +972,8 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         ctrl.advance(dt);
         // Register the following corner before selecting the restart step,
         // which is bounded by the distance to that next corner.
-        accept_pulse_breakpoints(cached, ctrl, min_break);
+        accept_pulse_breakpoints(cached, ctrl, min_break, ckt_break);
+        ckt_break_pending = true;
         ctrl.discard_reached_breakpoints();
         ctrl.set_dt(dt);
         step_count++;
@@ -978,7 +1002,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         // ngspice applies the breakpoint order reduction after considering
         // promotion for the accepted step. Do not immediately undo that
         // reduction: the first step after the corner must use backward Euler.
-        if (ctrl.order() == 1 && step_count >= 2 &&
+        if (ctrl.order() == 1 && ckt.options.maxord > 1 && step_count >= 2 &&
             !ctrl.crossed_source_breakpoint()) {
             ckt.integrator_ctx.order = 2;
             double device_dt_order2 = 1e30;

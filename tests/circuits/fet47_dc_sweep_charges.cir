@@ -1,0 +1,15 @@
+* ngspice 47 HFET1, HFET2 and JFET2 evaluate their charges in a DC sweep
+* (MODEDCTRANCURVE) but do not integrate them
+Vdd vdd 0 2
+Vg g 0 0
+R1 vdd d1 100
+Z1 d1 g 0 H1 L=1u W=20u
+R2 vdd d2 100
+Z2 d2 g 0 H2 L=1u W=20u
+R3 vdd d3 100
+J3 d3 g 0 J2 area=2
+.model H1 nhfet level=5 rd=10 rs=10 lambda=0.1
+.model H2 nhfet level=6 rd=10 rs=10 lambda=0.1
+.model J2 njf level=2 vto=-1.5 beta=2m rd=5 rs=5 cgs=2p cgd=1p
+.dc Vg -1 0.5 0.05
+.end

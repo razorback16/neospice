@@ -1,0 +1,6 @@
+* The token after a source function's closing parenthesis is still parsed
+V1 a 0 PULSE(0 5 1u 1u 1u 5u 10u) AC 1
+R1 a b 1k
+C1 b 0 1n
+.ac dec 5 1k 10meg
+.end

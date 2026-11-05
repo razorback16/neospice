@@ -114,6 +114,7 @@ struct BSIM4v7Instance {
     double BSIM4v7delvto;
     double BSIM4v7xgw;
     double BSIM4v7ngcon;
+    double BSIM4v7dtemp;  // ngspice 47: stored, not used by the model
 
      /* added here to account stress effect instance dependence */
     double BSIM4v7u0temp;
@@ -298,6 +299,7 @@ struct BSIM4v7Instance {
     unsigned BSIM4v7delvtoGiven   :1;
     unsigned BSIM4v7xgwGiven   :1;
     unsigned BSIM4v7ngconGiven   :1;
+    unsigned BSIM4v7dtempGiven : 1;
     unsigned BSIM4v7icVDSGiven :1;
     unsigned BSIM4v7icVGSGiven :1;
     unsigned BSIM4v7icVBSGiven :1;
@@ -2756,6 +2758,7 @@ struct BSIM4v7Model {
 #define BSIM4v7_SCC                 36
 #define BSIM4v7_SC                  37
 #define BSIM4v7_M                   38
+#define BSIM4v7_DTEMP               41
 
 /* Global parameters */
 #define BSIM4v7_MOD_TEMPEOT         65

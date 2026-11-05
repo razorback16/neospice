@@ -33,7 +33,9 @@ public:
     /// Drop breakpoints the current time has effectively reached, as ngspice
     /// 47 dctran.c does before each step.
     void discard_reached_breakpoints();
-    double clamp_to_breakpoint(double proposed_dt) const;
+    /// `hits_breakpoint` reports ngspice's CKTbreak: the step was cut to end
+    /// exactly on the next breakpoint (including the stop time).
+    double clamp_to_breakpoint(double proposed_dt, bool* hits_breakpoint = nullptr) const;
     double clamp_to_end(double proposed_dt) const;
 
     /// True if the last advance() consumed one or more SOURCE breakpoints.

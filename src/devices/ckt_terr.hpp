@@ -77,7 +77,9 @@ inline void ckt_terr(int qcap, const double* const* states,
     double del = opts.trtol * tol / std::max(opts.abstol, factor * std::abs(diff[0]));
     if (order == 2)
         del = std::sqrt(del);
-    else if (order > 2)
+    else if (order == 3)
+        del = std::cbrt(del);  // ngspice 47 cktterr.c
+    else if (order > 3)
         del = std::exp(std::log(del) / order);
 
     timeStep = std::min(timeStep, del);

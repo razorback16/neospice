@@ -419,6 +419,9 @@ JFET2Device::query_param(const std::string& name) const {
         if (key == "gds")  return state0_[inst_.JFET2state + 6] * m;
         if (key == "ggs")  return state0_[inst_.JFET2state + 7] * m;
         if (key == "ggd")  return state0_[inst_.JFET2state + 8] * m;
+        // jfet2ask.c JFET2_QGS / JFET2_QGD
+        if (key == "qgs")  return state0_[inst_.JFET2qgs] * m;
+        if (key == "qgd")  return state0_[inst_.JFET2qgd] * m;
     }
 
     // --- Geometry (not scaled by m) ---
@@ -426,6 +429,14 @@ JFET2Device::query_param(const std::string& name) const {
     if (key == "m")    return inst_.JFET2m;
 
     return std::nullopt;
+}
+
+// ---------------------------------------------------------------------------
+// set_instance_param -- ngspice 47 JFET2param through JFET2pTable
+// ---------------------------------------------------------------------------
+bool JFET2Device::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(jfet2::JFET2pTable, jfet2::JFET2pTSize, jfet2::JFET2param,
+                                  &inst_, key, value);
 }
 
 } // namespace neospice
