@@ -376,7 +376,10 @@ examples/tlv3201.txt
            https://www.mikrocontroller.net/attachment/412280/TLV3201.txt.
            How this copy was obtained is not recorded.
   Terms:   the TI header has a copyright line and an "as is" disclaimer and
-           no license. No explicit redistribution grant. Unresolved.
+           no license. No explicit redistribution grant. neospice added a
+           delimited comment block at the top of the file that records this
+           provenance and quotes the TI Terms of Use; the TI text is
+           unchanged.
 
 tests/circuits/opa1632.lib
   Holder:  presumed Texas Instruments Incorporated (a TI part, in TI's
@@ -391,8 +394,10 @@ tests/circuits/opa1632.lib
            https://www.ti.com/lit/zip/sboc064), whose header reads
            "(C) Copyright 2009 Texas Instruments Incorporated. All rights
            reserved." The TI revision of this copy is not established.
-  Terms:   none in the file, and none could be established. No explicit
-           redistribution grant. Unresolved.
+  Terms:   none in the original file. No explicit redistribution grant.
+           neospice added a delimited comment block at the top of the file
+           that records this provenance and quotes the TI Terms of Use; the
+           model text is unchanged.
 
 tests/circuits/bc547a.lib
   Holder:  the parameters are the Philips Semiconductors BC547A model

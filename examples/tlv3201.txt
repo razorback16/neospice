@@ -1,3 +1,38 @@
+******************************************************************************
+* BEGIN NOTICE ADDED BY NEOSPICE - not part of the Texas Instruments file.
+* Added 2026-11-04. The original file follows, unchanged, after END NOTICE.
+*
+* Source: an earlier TI TLV3201 model ("Released by: WEBENCH Design Center,
+*   Texas Instruments Inc.", version 1.0, 01JUN2012). ti.com no longer
+*   offers this version; the current TLV3201 models are SBOMBT6 and
+*   SBOM757B. A copy is posted at
+*   https://www.mikrocontroller.net/attachment/412280/TLV3201.txt.
+* Copyright holder: Texas Instruments Incorporated (see the TI header).
+* Terms: TI's Online Terms of Use govern materials from ti.com:
+*   https://www.ti.com/legal/terms-conditions/terms-of-use.html
+*   (effective March 27, 2025; retrieved 2026-11-04). Quoted:
+*   Section 4: "Subject to any Service Terms that may apply, TI grants you
+*   permission to download, reproduce, display, and distribute TI Services
+*   solely for non-commercial or personal use, provided that you do not
+*   modify such TI Services, and provided further that you retain all
+*   copyright and proprietary notices as they appear in such TI Services."
+*   Section 7: "Any software that is made available to download from TI
+*   Services ("Software") is copyrighted. Use of this Software is governed
+*   by the license terms that accompany or are included with such Software
+*   ("License Terms"). [...] The following terms shall apply to Software
+*   for which there are no accompanying or included terms: Evaluation,
+*   Development and Demonstration Software License Agreement."
+*   That agreement (https://www.ti.com/lit/ml/sszo061/sszo061.pdf) states:
+*   "THIS AGREEMENT DOES NOT CONVEY ANY LICENSE TO USE THE LICENSED
+*   MATERIALS IN PRODUCTION, OR TO DISTRIBUTE THE LICENSED MATERIALS TO ANY
+*   THIRD PARTY."
+*   TI does not state which of these provisions applies to simulation
+*   models. TI grants no explicit redistribution license for this file.
+* neospice includes this file only for non-commercial testing and
+* benchmarking. The file is not covered by the neospice license, and it is
+* not sold, loaned, rented, leased or licensed. See NOTICE.
+* END NOTICE ADDED BY NEOSPICE
+******************************************************************************
 *TLV3201
 *****************************************************************************
 * (C) Copyright 2012 Texas Instruments Incorporated. All rights reserved.                                            
