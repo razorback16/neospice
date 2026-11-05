@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <complex>
+#include <stdexcept>
 #include <string>
 #include <algorithm>
 
@@ -31,6 +32,52 @@ protected:
     std::unique_ptr<NgspiceRunner> ngspice_;
     Simulator sim_;
 };
+
+namespace {
+
+std::string mos1_circuit(const std::string& name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+// neospice result of the deck's own .noise analysis.
+NoiseResult mos1_neospice_noise(Simulator& sim, const std::string& path) {
+    auto ckt = sim.load(path);
+    auto run = sim.run(ckt);
+    if (!std::holds_alternative<NoiseResult>(run.analysis))
+        throw std::runtime_error(path + ": neospice produced no noise result");
+    return std::get<NoiseResult>(std::move(run.analysis));
+}
+
+// Operating-point instance queries (mos1ask.c) of the MOS1 device in `path`
+// against ngspice 47's `.save @m1[...]` vectors of the same `.op`, relative
+// limit 1e-6. Returns the mismatches; empty when every key agrees. The
+// capacitance keys are left out by the callers: ngspice 47 dcop.c reloads the
+// devices with MODEINITSMSIG before dumping the operating point, which
+// neospice's .op does not do, so the Meyer and junction capacitances are only
+// evaluated for AC/transient.
+std::string mos1_query_mismatches(const DCResult& reference, Simulator& sim,
+                                 const std::string& path,
+                                 const std::vector<std::string>& keys) {
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    if (!actual.status.converged) return "neospice .op did not converge";
+    const Device* dev = nullptr;
+    for (auto& d : ckt.devices())
+        if (dynamic_cast<const MOS1Device*>(d.get())) dev = d.get();
+    if (!dev) return "no MOS1 device";
+    std::string bad;
+    for (const auto& key : keys) {
+        const auto it = reference.node_voltages.find("v(@m1[" + key + "])");
+        if (it == reference.node_voltages.end()) { bad += key + ": not saved; "; continue; }
+        const auto value = dev->query_param(key);
+        if (!value) { bad += key + ": no neospice query; "; continue; }
+        if (std::abs(*value - it->second) > 1e-6 * std::abs(it->second) + 1e-30)
+            bad += key + ": " + std::to_string(*value) + " vs " + std::to_string(it->second) + "; ";
+    }
+    return bad;
+}
+
+} // namespace
 
 // ============================================================================
 // 1.  DC Operating Point — NMOS common-source with Rd=1k, Vgs=2V, Vdd=5V
@@ -468,78 +515,74 @@ TEST_F(MOS1Validation, InstanceDtempOnBsim3RejectedLikeNgspice47) {
 // ngspice 47 noise re-migration checks (mos1noi.c)
 // ============================================================================
 
-namespace {
-// Output and input noise of `name` against ngspice 47, relative limit 1e-3 at
-// every frequency.
-void expect_mos1_noise_matches(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
-    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
-    const auto expected = ngspice.run_noise(path);
-    auto ckt = sim.load(path);
-    const auto run = sim.run(ckt);
-    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis)) << name;
-    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-3, 1e-30});
-    EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
-}
-
-// Operating-point instance queries. The capacitance keys are left out: ngspice
-// 47 dcop.c reloads the devices once more with MODEINITSMSIG before dumping
-// the operating point, which neospice's .op does not do, so the Meyer and
-// junction capacitances are only evaluated for AC/transient.
-// (mos1ask.c) against ngspice 47's
-// `.save @m1[...]` vectors of the same `.op`.
-void expect_mos1_queries_match(NgspiceRunner& ngspice, Simulator& sim, const std::string& name,
-                             const std::vector<std::string>& keys) {
-    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
-    const auto expected = ngspice.run_dc(path);
-    auto ckt = sim.load(path);
-    const auto actual = sim.run_dc(ckt);
-    ASSERT_TRUE(actual.status.converged);
-    MOS1Device* dev = nullptr;
-    for (auto& d : ckt.devices())
-        if (auto* m = dynamic_cast<MOS1Device*>(d.get())) dev = m;
-    ASSERT_NE(dev, nullptr);
-    std::string saved;
-    for (const auto& [n, v] : expected.node_voltages) saved += n + " ";
-    for (const auto& key : keys) {
-        const auto it = expected.node_voltages.find("v(@m1[" + key + "])");
-        ASSERT_NE(it, expected.node_voltages.end()) << key << " not in: " << saved;
-        const auto value = dev->query_param(key);
-        ASSERT_TRUE(value.has_value()) << key;
-        EXPECT_NEAR(*value, it->second, 1e-6 * std::abs(it->second) + 1e-30) << key;
-    }
-}
-} // namespace
 
 // NLEV=0: M*KF*|Id/M|^AF / (f*Leff^2*COX), thermal sources at TEMP+DTEMP with
 // M already in the conductances (the pre-47 adapter used 300.15 K and counted
 // M twice).
 TEST_F(MOS1Validation, NoiseNlev0MatchesNgspice47) {
-    expect_mos1_noise_matches(*ngspice_, sim_, "mos1_noise_nlev0.cir");
+    {
+        const auto path = mos1_circuit("mos1_noise_nlev0.cir");
+        const auto expected = ngspice_->run_noise(path);
+        const auto cmp = compare_noise(expected, mos1_neospice_noise(sim_, path),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << "mos1_noise_nlev0.cir: " << cmp.worst_signal << ": "
+                                << cmp.worst_error;
+    }
 }
 
 // NLEV=1 with no TOX: COX of the assumed TOX=1e-7.
 TEST_F(MOS1Validation, NoiseNlev1MatchesNgspice47) {
-    expect_mos1_noise_matches(*ngspice_, sim_, "mos1_noise_nlev1.cir");
+    {
+        const auto path = mos1_circuit("mos1_noise_nlev1.cir");
+        const auto expected = ngspice_->run_noise(path);
+        const auto cmp = compare_noise(expected, mos1_neospice_noise(sim_, path),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << "mos1_noise_nlev1.cir: " << cmp.worst_signal << ": "
+                                << cmp.worst_error;
+    }
 }
 
 // Default NLEV=2: KF*gm^2/(M*f^AF*W*Leff*COX). The pre-47 formula
 // KF*|Id|^AF/(f*W*Leff*COX^2) is orders of magnitude off.
 TEST_F(MOS1Validation, NoiseNlev2DefaultMatchesNgspice47) {
-    expect_mos1_noise_matches(*ngspice_, sim_, "mos1_noise_nlev2.cir");
+    {
+        const auto path = mos1_circuit("mos1_noise_nlev2.cir");
+        const auto expected = ngspice_->run_noise(path);
+        const auto cmp = compare_noise(expected, mos1_neospice_noise(sim_, path),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << "mos1_noise_nlev2.cir: " << cmp.worst_signal << ": "
+                                << cmp.worst_error;
+    }
 }
 
 // NLEV=3 channel noise with GDSNOI in the linear region, NMOS and PMOS.
 TEST_F(MOS1Validation, NoiseNlev3GdsnoiMatchesNgspice47) {
-    expect_mos1_noise_matches(*ngspice_, sim_, "mos1_noise_nlev3.cir");
-    expect_mos1_noise_matches(*ngspice_, sim_, "mos1_noise_pmos_nlev3.cir");
+    {
+        const auto path = mos1_circuit("mos1_noise_nlev3.cir");
+        const auto expected = ngspice_->run_noise(path);
+        const auto cmp = compare_noise(expected, mos1_neospice_noise(sim_, path),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << "mos1_noise_nlev3.cir: " << cmp.worst_signal << ": "
+                                << cmp.worst_error;
+    }
+    {
+        const auto path = mos1_circuit("mos1_noise_pmos_nlev3.cir");
+        const auto expected = ngspice_->run_noise(path);
+        const auto cmp = compare_noise(expected, mos1_neospice_noise(sim_, path),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << "mos1_noise_pmos_nlev3.cir: " << cmp.worst_signal << ": "
+                                << cmp.worst_error;
+    }
 }
 
 // mos1ask.c returns the M-scaled instance values unscaled. "cgs"/"cgd" are
 // the first table entries (MOS1_CGS/MOS1_CGD, no overlap).
 TEST_F(MOS1Validation, InstanceQueriesMatchNgspice47) {
-    expect_mos1_queries_match(*ngspice_, sim_, "mos1_query_multiplier.cir",
+    const auto path = mos1_circuit("mos1_query_multiplier.cir");
+    const auto expected = ngspice_->run_dc(path);
+    EXPECT_EQ(mos1_query_mismatches(expected, sim_, path,
         {"id", "gm", "gds", "gmb", "gbd", "gbs", "ibd", "ibs", "is", "ib", "ig",
          "vgs", "vds", "vbs", "vbd", "von",
          "vdsat", "rd", "rs", "sourceconductance", "drainconductance", "cbd0",
-         "cbs0", "cbdsw0", "cbssw0", "temp", "dtemp", "m", "w", "l"});
+         "cbs0", "cbdsw0", "cbssw0", "temp", "dtemp", "m", "w", "l"}), "");
 }
