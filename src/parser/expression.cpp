@@ -57,6 +57,13 @@ public:
         return result;
     }
 
+    // Parse one complete top-level expression and leave the rest unread,
+    // as ngspice's INPgetTree grammar does (see eval_temperature_expression).
+    double parse_prefix() {
+        skip_ws();
+        return parse_logical_or();
+    }
+
 private:
     const std::string& expr_;
     const std::unordered_map<std::string, double>& params_;
@@ -715,6 +722,27 @@ double eval_expression(const std::string& expr,
     std::string e = strip_braces(expr);
     ExprParser parser(e, params, strict_unknown);
     return parser.parse();
+}
+
+double eval_temperature_expression(const std::string& expr,
+                                   const std::unordered_map<std::string, double>& params) {
+    // The value token's outer braces delimit the expression (numparam braces);
+    // they do not group it. Remove one enclosing pair when it spans the token.
+    std::string body = expr;
+    size_t first = body.find_first_not_of(" \t");
+    size_t last = body.find_last_not_of(" \t");
+    if (first != std::string::npos && body[first] == '{' && body[last] == '}') {
+        int depth = 0;
+        size_t close = std::string::npos;
+        for (size_t i = first; i <= last; ++i) {
+            if (body[i] == '{') ++depth;
+            else if (body[i] == '}' && --depth == 0) { close = i; break; }
+        }
+        if (close == last) body = body.substr(first + 1, last - first - 1);
+    }
+    std::string e = strip_braces(body);
+    ExprParser parser(e, params, true);
+    return parser.parse_prefix();
 }
 
 bool has_temperature_identifier(const std::string& expression) {

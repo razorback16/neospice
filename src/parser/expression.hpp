@@ -35,6 +35,17 @@ double eval_expression(const std::string& expr,
                        const std::unordered_map<std::string, double>& params,
                        bool strict_unknown = false);
 
+/// Evaluate a deferred model-card TEMPER expression as ngspice 47 does.
+/// inp_parse_temper (inp.c) hands the text inside the value's braces to the
+/// B-source parser INPgetTree. Its grammar ends with `expression: exp
+/// { YYACCEPT; }`, and bison's default reduction accepts as soon as a token
+/// cannot extend the top-level expression, so trailing text at the top level
+/// is ignored without a message: {-1.9(-0.0012*TEMP+1.03)} is -1.9. Text left
+/// inside an open parenthesis or function call is still an error. Unknown
+/// identifiers are errors.
+double eval_temperature_expression(const std::string& expr,
+                                   const std::unordered_map<std::string, double>& params);
+
 /// True for a complete TEMP/TEMPER identifier, not a substring of another name.
 bool has_temperature_identifier(const std::string& expression);
 std::string canonical_temperature_expression(const std::string& expression);

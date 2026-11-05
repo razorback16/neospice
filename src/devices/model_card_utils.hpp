@@ -196,7 +196,7 @@ void convert_model_card_params(
             [model = &ucb, mparam_fn, updates = std::move(updates), name = card.name](double temperature) {
                 const std::unordered_map<std::string, double> parameters{{"temper", temperature}};
                 for (const auto& update : updates) {
-                    const double val = eval_expression(update.expression, parameters, true);
+                    const double val = eval_temperature_expression(update.expression, parameters);
                     if (!std::isfinite(val))
                         throw ParseError("Model '" + name + "': non-finite temperature expression for '" + update.key + "'");
                     IfValue value{};

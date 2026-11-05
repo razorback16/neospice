@@ -134,3 +134,47 @@ TEST(ParserPsaCompare, DiodeSetupParameterTemperatureExpressionIsRejected) {
                            "V1 a 0 1\nR1 a d 1k\nD1 d 0 DM\n.op\n.end\n"),
                  std::exception);
 }
+
+// fairchild_PMOS.lib NDS0605/FAI writes VTO={-1.9{-0.0012*TEMP+1.03}}, with
+// the '*' missing. In PSpice mode ngspice 47 rem_double_braces (inpcompat.c)
+// turns the inner braces into parentheses, and the TEMPER expression goes to
+// the B-source parser, which accepts -1.9 and ignores the rest of the top
+// level without a message (bison default reduction on 'expression: exp').
+// So VTO=-1.9 at any temperature, while KP still follows TEMP.
+TEST(ParserPsaCompare, TemperatureExpressionTrailingTextMatchesNgspice47) {
+    expect_op_matches_ngspice47("nds0605_vto", R"(nested brace typo in a temperature expression
+.temp 40
+.MODEL DMOS PMOS (VTO={-1.9{-0.0012*TEMP+1.03}}  KP={-0.0006*TEMP+0.315}
++   THETA=0.086 VMAX=3.8E5  LEVEL=3)
+M1 d g 0 0 DMOS L=1u W=1u
+vg g 0 -2.5
+rd d ss 100
+vss ss 0 -5
+.op
+.end
+)");
+    // Trailing text after a complete top-level expression is accepted too.
+    expect_op_matches_ngspice47("trailing_number", R"(trailing number in a temperature expression
+.MODEL DMOS PMOS (VTO={-1.9+0.001*TEMP 7} KP=0.3 LEVEL=3)
+M1 d g 0 0 DMOS L=1u W=1u
+vg g 0 -2.5
+rd d ss 100
+vss ss 0 -5
+.op
+.end
+)");
+}
+
+// Inside an open parenthesis the B-source parser has no default reduction,
+// so the same kind of text is a syntax error in ngspice 47 ("YYparse error")
+// and an error in neospice.
+TEST(ParserPsaCompare, TemperatureExpressionTextInsideParenthesesIsRejected) {
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    EXPECT_THROW({
+        auto ckt = sim.parse("paren junk\n.MODEL DMOS PMOS (VTO={-1.9*(0.001*TEMP 1.03)} "
+                             "KP=0.3 LEVEL=3)\nM1 d g 0 0 DMOS L=1u W=1u\nvg g 0 -2.5\n"
+                             "rd d 0 100\n.op\n.end\n");
+        (void)sim.run_dc(ckt);
+    }, std::exception);
+}

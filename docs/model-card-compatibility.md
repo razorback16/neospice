@@ -98,6 +98,21 @@ aliases). These still fail explicitly. All other diode parameters, for example
 at 60 °C. It covers the `fairch.lib` form `VJ={0.7*{-0.0022*TEMP+0.755}}`.
 The other device rows have not had this setup audit.
 
+A deferred expression is read as ngspice 47 reads it. `inp_parse_temper`
+passes the text inside the value's braces to the B-source parser
+`INPgetTree`. That grammar accepts as soon as a token cannot extend the
+top-level expression, and it ignores the rest without a message. In PSpice
+mode `rem_double_braces` (`inpcompat.c`) first turns nested braces into
+parentheses. The vendor typo `VTO={-1.9{-0.0012*TEMP+1.03}}`
+(`fairchild_PMOS.lib` and `fairchild_NMOS.lib` `NDS0605/FAI`) is therefore
+`VTO=-1.9` at every temperature. ngspice 47 prints no warning, so neospice
+prints none. Text left inside an open parenthesis or function call is still a
+syntax error in both. `ParserPsaCompare.TemperatureExpressionTrailingTextMatchesNgspice47`
+and `ParserPsaCompare.TemperatureExpressionTextInsideParenthesesIsRejected`
+check both cases. A constant expression with the same typo is not deferred.
+numparam rejects it in ngspice 47 ("Misplaced operator"), and neospice rejects
+it too.
+
 Other recognized runtime updates fail explicitly. A resistance update may require
 new internal nodes or setup conductances. Static constant expressions use ordinary
 model setup for all model types. This restriction applies to neospice.
