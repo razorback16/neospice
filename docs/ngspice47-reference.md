@@ -14,7 +14,20 @@ unmodified source. It preserves the release's runtime defaults. See
 [building](building.md) for online/offline setup and migration-test commands.
 
 Both builds use `--without-x --with-readline=no --disable-debug` and
-`CFLAGS='-O2 -g'`. The shared build additionally uses `--with-ngshared`.
+`CFLAGS='-O2 -g -ffp-contract=off'`. The shared build additionally uses
+`--with-ngshared`.
+
+`-ffp-contract=off` stops the compiler fusing `a*b + c` into one
+fused multiply-add (FMA). It does not change any ngspice option or model
+equation. Every floating-point operation rounds as the C source is written.
+Without it, the reference changes with the compiler's default target. GCC on
+the Ubuntu 26.04 GitHub runner defaults to x86-64-v3, which has FMA, and
+fuses. For example, `PULSE` period wrapping at `t = 25*PER` then leaves a
+residual of about 5e-20 s instead of 0. On baseline x86-64 there is no FMA,
+so a build with the flag is bit-identical to one without it. neospice is
+compiled with the same flag (top-level `CMakeLists.txt`). Both sides must
+match: on an x86-64-v3 host, pinning only one of the two fails 10 reference
+comparisons, while pinning both passes the full suite.
 XSPICE, KLU, OSDI and OpenMP are enabled by release defaults. Sparse is the
 selected solver unless explicitly changed. Compiled KLU support does not mean
 KLU was used. Stock `spinit` supplies code-model paths and disables its OSDI

@@ -5,6 +5,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Round every floating-point operation as written: no fused multiply-add
+# contraction. GCC defaults to -ffp-contract=fast, so on an FMA-capable
+# default target (e.g. Ubuntu 26.04's x86-64-v3 GCC) results would depend on
+# the build machine. The ngspice 47 reference is built with the same flag;
+# see docs/ngspice47-reference.md.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-ffp-contract=off)
+endif()
+
 if(NOT EMSCRIPTEN)
 # OpenBLAS via pkg-config
 find_package(PkgConfig REQUIRED)

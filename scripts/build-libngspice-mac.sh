@@ -38,8 +38,10 @@ autoreconf -fi
 export PATH="$(brew --prefix)/opt/bison/bin:$PATH"
 
 echo "==> Configuring (--with-ngshared --enable-xspice --enable-cider)..."
-# Use C11 consistently across supported macOS compilers.
-CFLAGS="-std=gnu11 ${CFLAGS:-}" \
+# Use C11 consistently across supported macOS compilers. -ffp-contract=off
+# stops Apple clang fusing a*b+c into FMA on arm64, so the reference rounds
+# as the source is written (see docs/ngspice47-reference.md).
+CFLAGS="-std=gnu11 -ffp-contract=off ${CFLAGS:-}" \
 ./configure \
     --with-ngshared \
     --enable-cider \
