@@ -1,6 +1,9 @@
 #pragma once
 #include "devices/device_registry.hpp"
 #include "devices/jfet/jfet_device.hpp"
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace neospice {
 
@@ -11,6 +14,9 @@ struct ParsedJFET : ParsedElement {
     JFETDevice::Geom geom;
     double ic_vds = 0, ic_vgs = 0;
     bool ic_vds_given = false, ic_vgs_given = false;
+    // Instance TEMP, DTEMP, OFF, IC-VDS and IC-VGS, applied through the
+    // model's ngspice instance table (JFETparam) after construction.
+    std::vector<std::pair<std::string, double>> instance_options;
 };
 
 std::unique_ptr<ParsedElement> parse_jfet_element(

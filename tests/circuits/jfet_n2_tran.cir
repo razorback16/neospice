@@ -1,0 +1,11 @@
+JFET N=2 gate diode transient
+* Gate pulse drives the gate-source junction forward; N=2 sets its current.
+Vd d 0 5
+Rd d dd 1k
+Vg g 0 PULSE(-1.5 0.9 0.2u 50n 50n 1u 2.5u)
+Rg g gi 2k
+J1 dd gi 0 JN2
+.model JN2 NJF VTO=-2 BETA=1e-4 LAMBDA=0.02 IS=1e-9 N=2 RD=10 RS=10
++ CGS=5p CGD=1p PB=0.8
+.tran 10n 5u
+.end

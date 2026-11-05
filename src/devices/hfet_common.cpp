@@ -61,14 +61,22 @@ std::unique_ptr<ParsedElement> parse_hfet_element(
                 }
                 if (icvals.size() >= 1) { z->ic_vds = icvals[0]; z->ic_vds_given = true; }
                 if (icvals.size() >= 2) { z->ic_vgs = icvals[1]; z->ic_vgs_given = true; }
+            } else if (key == "icvds") {
+                z->ic_vds = parse_spice_number(valstr); z->ic_vds_given = true;
+            } else if (key == "icvgs") {
+                z->ic_vgs = parse_spice_number(valstr); z->ic_vgs_given = true;
             }
         } else {
             std::string lower = to_lower(tokens[i]);
-            if (lower == "off") continue;
+            if (lower == "off") {
+                z->off = true;
+                continue;
+            }
             if (!z->area_given) {
                 try {
                     z->area = parse_spice_number(tokens[i]);
                     z->area_given = true;
+                    z->area_from_leading_value = true;
                 } catch (...) {}
             }
         }
@@ -127,7 +135,8 @@ void resolve_hfets(
             }
             MESDevice::Geom geom;
             // ngspice 47: area scales each instance; M counts parallel copies.
-            geom.area = z.area;
+            // INP2Z drops an unlabeled leading value for MES (no AREA).
+            if (!z.area_from_leading_value) geom.area = z.area;
             geom.m = z.m;
             auto dev = MESDevice::make(z.name, nd, ng, ns,
                                        geom, *card_it->second);
@@ -135,6 +144,7 @@ void resolve_hfets(
             if (z.ic_vds_given || z.ic_vgs_given) {
                 dev->set_ic(z.ic_vds, z.ic_vds_given, z.ic_vgs, z.ic_vgs_given);
             }
+            if (z.off) (void)dev->set_instance_param("off", 1.0);
             ckt.add_device(std::move(dev));
         } else if (level == 6) {
             auto card_it = hfet2_cards.find(z.model_name);

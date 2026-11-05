@@ -1,0 +1,12 @@
+MES switching transient
+* NMF common-source stage driven by a gate pulse; CGS/CGD are integrated.
+Vdd vdd 0 3
+Rd vdd d 300
+Vg g 0 PULSE(-1.8 0.3 0.1n 20p 20p 0.5n 1.2n)
+Rg g gi 50
+Z1 d gi 0 MESMOD area=1.5
+Cl d 0 0.2p
+.model MESMOD NMF VTO=-1.3 BETA=1.4e-3 ALPHA=2.5 B=0.3 LAMBDA=0.03 RD=5 RS=5
++ CGS=1p CGD=0.3p PB=0.7 FC=0.5 IS=1e-14
+.tran 5p 3n
+.end

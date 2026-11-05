@@ -28,10 +28,10 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | HFET2                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
 | HiSIM2                | V     | V        | -         | V   | -     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
-| JFET                  | -     | -        | -         | -   | V     | -   | -    | -   | -    |
+| JFET                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | JFET2                 | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
-| MES                   | V     | -        | ~         | V   | V     | -   | -    | -   | -    |
+| MES                   | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | MOS1                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
 | MOS2                  | V*    | -        | -         | V*  | -     | -   | -    | -   | -    |
 | MOS3                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
@@ -92,7 +92,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **66 reference-verified**, 3 exercised only, 2 explicitly rejected, **127 with no coverage**.
+Of 198 cells: **71 reference-verified**, 2 exercised only, 2 explicitly rejected, **123 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -262,8 +262,15 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `JFETValidation.EmissionCoefficientGateCurrentDc` | `tests/devices/jfet/test_jfet_compare.cpp` |
+| dc_op | `V` | `JFETValidation.OffFlagOperatingPoint` | `tests/devices/jfet/test_jfet_compare.cpp` |
+| dc_op | `V` | `JFETValidation.TemperatureParametersAndInstanceTemperature` | `tests/devices/jfet/test_jfet_compare.cpp` |
+| dc_sweep | `V` | `JFETValidation.DcSweepEvaluatesChargesWithoutIntegration` | `tests/devices/jfet/test_jfet_compare.cpp` |
+| transient | `V` | `JFETValidation.EmissionCoefficientGateCurrentTransient` | `tests/devices/jfet/test_jfet_compare.cpp` |
+| ac | `V` | `JFETValidation.AreaAndMultiplierAc` | `tests/devices/jfet/test_jfet_compare.cpp` |
 | noise | `V` | `BJTJFETNoiseNgspiceTest.BJTCENoise` | `tests/unit/test_bjt_jfet_noise.cpp` |
 | noise | `V` | `BJTJFETNoiseNgspiceTest.JFETSourceFollowerNoise` | `tests/unit/test_bjt_jfet_noise.cpp` |
+| noise | `V` | `JFETValidation.NoiseSeriesResistanceNlev3AndInstanceTemperature` | `tests/devices/jfet/test_jfet_compare.cpp` |
 
 #### JFET2
 
@@ -286,10 +293,14 @@ device does not appear as one. Known restrictions:
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
 | dc_op | `V` | `MesValidation.DcOpNmfCommonSource` | `tests/devices/mes/test_mes_compare.cpp` |
+| dc_op | `V` | `MesValidation.OffFlagOperatingPoint` | `tests/devices/mes/test_mes_compare.cpp` |
+| dc_op | `V` | `MesValidation.UnlabeledLeadingValueIsNotArea` | `tests/devices/mes/test_mes_compare.cpp` |
 | dc_op | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | dc_op | `~` | `MesMultiplicity.NoiseSourcesAddForParallelDevices` | `tests/devices/mes/test_mes_compare.cpp` |
+| transient | `V` | `MesValidation.SwitchingTransient` | `tests/devices/mes/test_mes_compare.cpp` |
 | transient | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | ac | `V` | `MesValidation.AcNmfCommonSource` | `tests/devices/mes/test_mes_compare.cpp` |
+| ac | `V` | `MesValidation.AcWithCapacitancesAreaAndMultiplier` | `tests/devices/mes/test_mes_compare.cpp` |
 | ac | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | noise | `V` | `MesValidation.NoiseSpectraAcrossPolarityGeometryAndTemperature` | `tests/devices/mes/test_mes_compare.cpp` |
 

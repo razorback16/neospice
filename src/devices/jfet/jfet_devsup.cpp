@@ -69,15 +69,20 @@ Shim::IfParm JFETmPTable[] = { /* model parameters */
  IOPA("cgd",     JFET_MOD_CGD,    IF_REAL,"G-D junction cap"),
  IOP("pb",      JFET_MOD_PB,      IF_REAL,"Gate junction potential"),
  IOP("is",      JFET_MOD_IS,      IF_REAL,"Gate junction saturation current"),
+ IOP("n", JFET_MOD_N,   IF_REAL, "Emission Coefficient for gate-drain and gate-source diodes"),
  IOP("fc",      JFET_MOD_FC,      IF_REAL,"Forward bias junction fit parm."),
  /* Modification for Sydney University JFET model */
  IOP("b",     JFET_MOD_B,        IF_REAL,"Doping tail parameter"),
  /* end Sydney University mod. */
  IOPU("tnom",   JFET_MOD_TNOM,    IF_REAL,"parameter measurement temperature"),
+ IOP("tcv", JFET_MOD_TCV, IF_REAL, "Threshold voltage temperature coefficient"),
+ IOP("vtotc", JFET_MOD_VTOTC, IF_REAL, "Threshold voltage temperature coefficient alternative"),
+ IOP("bex", JFET_MOD_BEX, IF_REAL, "Mobility temperature exponent"),
+ IOP("betatce", JFET_MOD_BETATCE, IF_REAL, "Mobility temperature exponent alternative"),
+ IOP("xti", JFET_MOD_XTI, IF_REAL, "Gate junction saturation current temperature exponent"),
+ IOP("eg",  JFET_MOD_EG, IF_REAL, "Bandgap voltage"),
  IOP("kf",  JFET_MOD_KF, IF_REAL, "Flicker Noise Coefficient"),
  IOP("af",  JFET_MOD_AF, IF_REAL, "Flicker Noise Exponent"),
- IOP("tcv", JFET_MOD_TCV, IF_REAL, "Threshold voltage temperature coefficient"),
- IOP("bex", JFET_MOD_BEX, IF_REAL, "Mobility temperature exponent"),
  IOP("nlev",JFET_MOD_NLEV, IF_INTEGER, "Noise equation selector"),
  IOP("gdsnoi", JFET_MOD_GDSNOI, IF_REAL, "Channel noise coefficient")
 };

@@ -44,7 +44,7 @@ DEVICE_DIRS = {
     'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim3': 'BSIM3',
     'bsim3v32': 'BSIM3v32', 'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
     'dio': 'Diode', 'hfet1': 'HFET1', 'hfet2': 'HFET2', 'hisim2': 'HiSIM2',
-    'hisimhv': 'HiSIM_HV', 'jfet2': 'JFET2', 'ltra': 'O (LTRA)', 'mes': 'MES',
+    'hisimhv': 'HiSIM_HV', 'jfet': 'JFET', 'jfet2': 'JFET2', 'ltra': 'O (LTRA)', 'mes': 'MES',
     'mos1': 'MOS1', 'mos2': 'MOS2', 'mos3': 'MOS3', 'mos9': 'MOS9',
     'vbic': 'VBIC', 'vdmos': 'VDMOS',
 }
@@ -261,6 +261,9 @@ def collect():
         shared_ref = analyses_in(preamble, reference=True)
         for suite, name, body in tests:
             full = f'{suite}.{name}'
+            # gtest never runs DISABLED_ tests, so they back no cell.
+            if name.startswith('DISABLED_') or suite.startswith('DISABLED_'):
+                continue
             if not asserts(body):
                 if analyses_in(body, reference=True):
                     NON_ASSERTING.append((f'{suite}.{name}', rel))

@@ -11,6 +11,10 @@ struct ParsedHFET : ParsedElement {
     bool length_given = false, width_given = false, m_given = false, area_given = false;
     double ic_vds = 0, ic_vgs = 0;
     bool ic_vds_given = false, ic_vgs_given = false;
+    // ngspice 47 INP2Z applies an unlabeled leading value as AREA except on
+    // MES instances, which ignore it.
+    bool area_from_leading_value = false;
+    bool off = false;
 };
 
 std::unique_ptr<ParsedElement> parse_hfet_element(

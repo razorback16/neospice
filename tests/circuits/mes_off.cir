@@ -1,0 +1,9 @@
+MES OFF instance flag
+* ngspice 47 applies OFF on Z cards: the first Newton iterations hold VGS=VGD=0.
+VDD vdd 0 3.0
+Rd vdd drain 100
+VGS gate 0 -0.5
+Z1 drain gate 0 MESMOD off
+.model MESMOD NMF VTO=-2.0 BETA=2.5e-3 ALPHA=2.0 LAMBDA=0.04 RD=10 RS=10
+.op
+.end

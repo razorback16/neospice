@@ -174,18 +174,15 @@ MESunsetup(MESModel *inModel, Shim::Ckt *ckt)
         for (here = model->MESinstances; here != NULL;
                 here=here->MESnextInstance)
 	{
-	    if (here->MESsourcePrimeNode
-		    && here->MESsourcePrimeNode != here->MESsourceNode)
-	    {
-		Shim::CKTdltNNum(ckt, here->MESsourcePrimeNode);
-		here->MESsourcePrimeNode = 0;
-	    }
-	    if (here->MESdrainPrimeNode
+	    if (here->MESdrainPrimeNode > 0
 		    && here->MESdrainPrimeNode != here->MESdrainNode)
-	    {
 		Shim::CKTdltNNum(ckt, here->MESdrainPrimeNode);
-		here->MESdrainPrimeNode = 0;
-	    }
+            here->MESdrainPrimeNode = 0;
+
+	    if (here->MESsourcePrimeNode > 0
+		    && here->MESsourcePrimeNode != here->MESsourceNode)
+		Shim::CKTdltNNum(ckt, here->MESsourcePrimeNode);
+            here->MESsourcePrimeNode = 0;
 	}
     }
     return 0;

@@ -1,0 +1,9 @@
+JFET OFF instance flag
+* ngspice 47 applies OFF on J cards: the first Newton iterations hold VGS=VGD=0.
+VDD vdd 0 3.0
+Rd vdd drain 100
+VGS gate 0 -0.5
+J1 drain gate 0 JMOD off
+.model JMOD NJF VTO=-2 BETA=1e-4 LAMBDA=0.02 IS=1e-14 RD=10 RS=10
+.op
+.end

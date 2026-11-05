@@ -1,0 +1,10 @@
+JFET N=2 gate diode DC operating point
+* ngspice 47 emission coefficient N scales the gate junction thermal voltage.
+Vd d 0 5
+Vg g 0 0.8
+Rg g gi 1k
+J1 d gi 0 JN2
+.model JN2 NJF VTO=-2 BETA=1e-4 LAMBDA=0.02 IS=1e-9 N=2 RD=10 RS=10
++ CGS=5p CGD=1p
+.op
+.end

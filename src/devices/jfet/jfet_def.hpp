@@ -191,6 +191,8 @@ struct JFETInstance {
 #define JFETqgd JFETstate+11 
 #define JFETcqgd JFETstate+12 
 
+#define JFETnumStates 13
+
 /* per model data */
 
 struct JFETModel {       /* model structure for a jfet */
@@ -218,6 +220,7 @@ struct JFETModel {       /* model structure for a jfet */
     double JFETcapGD;
     double JFETgatePotential;
     double JFETgateSatCurrent;
+    double JFETemissionCoeff;
     double JFETdepletionCapCoeff;
     double JFETfNcoef;
     double JFETfNexp;
@@ -235,7 +238,11 @@ struct JFETModel {       /* model structure for a jfet */
     double JFETtnom;    /* temperature at which parameters were measured */
     double JFETtempModel; /* PSpice T_ABS: forced operating temp for all insts (K) */
     double JFETtcv;
+    double JFETvtotc;
     double JFETbex;
+    double JFETbetatce;
+    double JFETxti;
+    double JFETeg;
 
     unsigned JFETthresholdGiven : 1;
     unsigned JFETbetaGiven : 1;
@@ -246,18 +253,23 @@ struct JFETModel {       /* model structure for a jfet */
     unsigned JFETcapGDGiven : 1;
     unsigned JFETgatePotentialGiven : 1;
     unsigned JFETgateSatCurrentGiven : 1;
+    unsigned JFETemissionCoeffGiven: 1;
     unsigned JFETdepletionCapCoeffGiven : 1;
     /* Modification for Sydney University JFET model */
     unsigned JFETbGiven : 1;
     /* end Sydney University mod */
     unsigned JFETtnomGiven : 1; /* user specified Tnom for model */
     unsigned JFETtempModelGiven : 1; /* PSpice T_ABS given on model */
+    unsigned JFETtcvGiven : 1;
+    unsigned JFETvtotcGiven : 1;
+    unsigned JFETbexGiven : 1;
+    unsigned JFETbetatceGiven : 1;
+    unsigned JFETxtiGiven : 1;
+    unsigned JFETegGiven : 1;
     unsigned JFETfNcoefGiven : 1;
     unsigned JFETfNexpGiven : 1;
     unsigned JFETnlevGiven : 1;
     unsigned JFETgdsnoiGiven : 1;
-    unsigned JFETtcvGiven : 1;
-    unsigned JFETbexGiven : 1;
 
 };
 
@@ -278,29 +290,34 @@ struct JFETModel {       /* model structure for a jfet */
 #define JFET_DTEMP 7
 #define JFET_M 8
 
-/* model parameters */
-#define JFET_MOD_VTO 101
-#define JFET_MOD_BETA 102
-#define JFET_MOD_LAMBDA 103
-#define JFET_MOD_RD 104
-#define JFET_MOD_RS 105
-#define JFET_MOD_CGS 106
-#define JFET_MOD_CGD 107
-#define JFET_MOD_PB 108
-#define JFET_MOD_IS 109
-#define JFET_MOD_FC 110 
-#define JFET_MOD_NJF 111
-#define JFET_MOD_PJF 112
-#define JFET_MOD_TNOM 113
-#define JFET_MOD_KF 114
-#define JFET_MOD_AF 115
-/* Modification for Sydney University JFET model */
-#define JFET_MOD_B 116
-/* end Sydney University mod */
-#define JFET_MOD_TCV 117
-#define JFET_MOD_BEX 118
-#define JFET_MOD_NLEV 119
-#define JFET_MOD_GDSNOI 120
+/* model parameters (ngspice 47 jfetdefs.h enum values) */
+enum {
+    JFET_MOD_VTO = 101,
+    JFET_MOD_BETA,
+    JFET_MOD_LAMBDA,
+    JFET_MOD_RD,
+    JFET_MOD_RS,
+    JFET_MOD_CGS,
+    JFET_MOD_CGD,
+    JFET_MOD_PB,
+    JFET_MOD_IS,
+    JFET_MOD_N,
+    JFET_MOD_FC,
+    JFET_MOD_NJF,
+    JFET_MOD_PJF,
+    JFET_MOD_TNOM,
+    JFET_MOD_B,  /* Modification for Sydney University JFET model */
+    JFET_MOD_TCV,
+    JFET_MOD_VTOTC,
+    JFET_MOD_BEX,
+    JFET_MOD_BETATCE,
+    JFET_MOD_XTI,
+    JFET_MOD_EG,
+    JFET_MOD_KF,
+    JFET_MOD_AF,
+    JFET_MOD_NLEV,
+    JFET_MOD_GDSNOI,
+};
 
 /* device questions */
 #define JFET_DRAINNODE        301
