@@ -70,10 +70,27 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
     // ngspice 47 INPdevParse accepts an unlabeled number only directly after
     // the model name (it becomes "area"); any other bare word must be an
     // instance keyword.
+    // Join "key = value", "key =value" and "key= value" into "key=value"
+    // (INPgetTok treats '=' as a separator).
+    std::vector<std::string> ptoks;
     for (size_t i = param_start; i < tokens.size(); ++i) {
-        auto eq = tokens[i].find('=');
+        const std::string& t = tokens[i];
+        if (t.empty()) continue;
+        if (!ptoks.empty() && t.front() == '=' &&
+            ptoks.back().find('=') == std::string::npos) {
+            ptoks.back() += t;
+        } else if (!ptoks.empty() && ptoks.back().back() == '=' &&
+                   t.find('=') == std::string::npos) {
+            ptoks.back() += t;
+        } else {
+            ptoks.push_back(t);
+        }
+    }
+    for (size_t i = 0; i < ptoks.size(); ++i) {
+        const std::string& tok = ptoks[i];
+        auto eq = tok.find('=');
         if (eq == std::string::npos) {
-            std::string lower = to_lower(tokens[i]);
+            std::string lower = to_lower(tok);
             if (lower == "off") {
                 q->geom.off = true;
                 q->instance_options.emplace_back("off", 1.0);
@@ -82,10 +99,10 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
             bool is_number = false;
             double num = 0.0;
             try {
-                num = parse_spice_number(tokens[i]);
+                num = parse_spice_number(tok);
                 is_number = true;
             } catch (...) {}
-            if (is_number && i == param_start) {
+            if (is_number && i == 0) {
                 q->geom.area = num;
                 q->geom.area_given = true;
                 q->leading_area = num;
@@ -96,14 +113,8 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
             }
             continue;
         }
-        std::string key = to_lower(tokens[i].substr(0, eq));
-        std::string valstr = tokens[i].substr(eq + 1);
-        // Handle "key= <value>" where whitespace split put value in next token
-        if (valstr.empty() && i + 1 < tokens.size() &&
-            tokens[i + 1].find('=') == std::string::npos) {
-            ++i;
-            valstr = tokens[i];
-        }
+        std::string key = to_lower(tok.substr(0, eq));
+        std::string valstr = tok.substr(eq + 1);
         if (key == "ic") {
             // ic=VBE,VCE
             std::vector<double> icvals;
