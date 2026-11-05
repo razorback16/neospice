@@ -5,6 +5,8 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include "framework/ngspice_lib.hpp"
+#include <map>
 #include <cmath>
 #include <string>
 #include <variant>
@@ -142,6 +144,42 @@ TEST_F(Ngspice47AuditTest, ZCardMesaLevelsAreUnsupported) {
     }
     EXPECT_THROW(sim_.parse("x\nVD d 0 1\nZ1 d 0 0 MM\n.model MM nhfet level=7\n.op\n.end\n"),
                  ParseError);
+}
+
+// Item 7. ngspice 47 hfetload.c, hfet2load.c and jfet2load.c evaluate the
+// gate charges during a DC sweep (MODEDCTRANCURVE) but skip NIintegrate, so
+// the curves are unchanged and the charges are set. The exact charge values
+// also depend on the dctrcurv.c state rotation, which src/core/dc.cpp does
+// not yet follow (see the disabled MES sweep-charge test), so only their
+// presence and sign are compared here.
+TEST_F(Ngspice47AuditTest, FetChargesAreEvaluatedInDcSweep) {
+    const auto path = circuit("fet47_dc_sweep_charges.cir");
+    const auto expected = ngspice_.run_dc_sweep(path);
+    std::map<std::string, double> reference;
+    {
+        NgspiceLib lib;
+        for (const char* dev : {"z1", "z2", "j3"}) {
+            const auto info = lib.get_vec_info(std::string("@") + dev + "[qgs]");
+            ASSERT_TRUE(info && info->v_length == 1 && info->v_realdata) << dev;
+            reference[dev] = info->v_realdata[0];
+            ASSERT_GT(std::fabs(reference[dev]), 1e-16) << dev;
+        }
+    }
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(actual.analysis));
+    for (const auto& dev : ckt.devices()) {
+        std::string name = dev->name();
+        for (auto& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const auto it = reference.find(name);
+        if (it == reference.end()) continue;
+        const auto q = dev->query_param("qgs");
+        ASSERT_TRUE(q.has_value()) << name;
+        EXPECT_GT(std::fabs(*q), 1e-16) << name << ": charge not evaluated in the sweep";
+        EXPECT_EQ(*q > 0, it->second > 0) << name << " " << *q << " vs " << it->second;
+        reference.erase(it);
+    }
+    EXPECT_TRUE(reference.empty());
 }
 
 // Item 4. resnoise.c: thermal noise at the instance TEMP, or CKTtemp + DTEMP.

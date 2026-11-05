@@ -401,6 +401,9 @@ HFETADevice::query_param(const std::string& name) const {
         if (key == "gds")  return state0_[inst_.HFETAstate + 7] * m;
         if (key == "ggs")  return state0_[inst_.HFETAstate + 8] * m;
         if (key == "ggd")  return state0_[inst_.HFETAstate + 9] * m;
+        // hfetask.c HFETA_QGS / HFETA_QGD
+        if (key == "qgs")  return state0_[inst_.HFETAqgs] * m;
+        if (key == "qgd")  return state0_[inst_.HFETAqgd] * m;
         if (key == "vds")  return state0_[inst_.HFETAstate + 0] -
                                   state0_[inst_.HFETAstate + 1];
     }

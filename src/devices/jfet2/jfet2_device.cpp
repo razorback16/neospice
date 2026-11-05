@@ -419,6 +419,9 @@ JFET2Device::query_param(const std::string& name) const {
         if (key == "gds")  return state0_[inst_.JFET2state + 6] * m;
         if (key == "ggs")  return state0_[inst_.JFET2state + 7] * m;
         if (key == "ggd")  return state0_[inst_.JFET2state + 8] * m;
+        // jfet2ask.c JFET2_QGS / JFET2_QGD
+        if (key == "qgs")  return state0_[inst_.JFET2qgs] * m;
+        if (key == "qgd")  return state0_[inst_.JFET2qgd] * m;
     }
 
     // --- Geometry (not scaled by m) ---
