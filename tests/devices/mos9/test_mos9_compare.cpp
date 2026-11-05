@@ -7,6 +7,9 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include <vector>
+#include <variant>
+#include "devices/mos9/mos9_device.hpp"
 
 #include <cmath>
 #include <complex>
@@ -142,4 +145,64 @@ TEST_F(MOS9Validation, NmosAcResponse) {
     double phase_low_deg = std::arg(v_drain_ac.front()) * 180.0 / M_PI;
     EXPECT_GT(std::abs(phase_low_deg), 90.0)
         << "CS amp should show inverting phase (|phase| > 90 deg) at low frequency";
+}
+
+// ============================================================================
+// ngspice 47 noise re-migration checks (mos9noi.c)
+// ============================================================================
+
+namespace {
+// Output and input noise of `name` against ngspice 47, relative limit 1e-3 at
+// every frequency.
+void expect_mos9_noise_matches(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto expected = ngspice.run_noise(path);
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis)) << name;
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-3, 1e-30});
+    EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+// Operating-point instance queries. The capacitance keys are left out: ngspice
+// 47 dcop.c reloads the devices once more with MODEINITSMSIG before dumping
+// the operating point, which neospice's .op does not do, so the Meyer and
+// junction capacitances are only evaluated for AC/transient.
+// (mos9ask.c) against ngspice 47's
+// `.save @m1[...]` vectors of the same `.op`.
+void expect_mos9_queries_match(NgspiceRunner& ngspice, Simulator& sim, const std::string& name,
+                             const std::vector<std::string>& keys) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto expected = ngspice.run_dc(path);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    MOS9Device* dev = nullptr;
+    for (auto& d : ckt.devices())
+        if (auto* m = dynamic_cast<MOS9Device*>(d.get())) dev = m;
+    ASSERT_NE(dev, nullptr);
+    std::string saved;
+    for (const auto& [n, v] : expected.node_voltages) saved += n + " ";
+    for (const auto& key : keys) {
+        const auto it = expected.node_voltages.find("v(@m1[" + key + "])");
+        ASSERT_NE(it, expected.node_voltages.end()) << key << " not in: " << saved;
+        const auto value = dev->query_param(key);
+        ASSERT_TRUE(value.has_value()) << key;
+        EXPECT_NEAR(*value, it->second, 1e-6 * std::abs(it->second) + 1e-30) << key;
+    }
+}
+} // namespace
+
+// mos9noi.c: thermal noise at the circuit temperature (NevalSrc, not the
+// instance DTEMP), M already in the conductances, and
+// M*KF*|Id/M|^AF/(f*Weff*Leff*COX^2).
+TEST_F(MOS9Validation, NoiseMultiplierMatchesNgspice47) {
+    expect_mos9_noise_matches(*ngspice_, sim_, "mos9_noise_multiplier.cir");
+}
+
+TEST_F(MOS9Validation, InstanceQueriesMatchNgspice47) {
+    expect_mos9_queries_match(*ngspice_, sim_, "mos9_query_multiplier.cir",
+        {"id", "cd", "gm", "gds", "gmb", "gbd", "gbs", "ibd", "ibs", "is", "ib",
+         "ig", "vgs", "vds", "von", "vdsat",
+         "rd", "rs", "temp", "m"});
 }

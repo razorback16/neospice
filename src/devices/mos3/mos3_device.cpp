@@ -354,7 +354,9 @@ void MOS3Device::ac_stamp(const std::vector<double>& /*voltages*/,
 // ---------------------------------------------------------------------------
 // compute_trunc -- device-specific local truncation error for time stepping
 //
-// Charge offsets: qgs=5, qgd=8, qgb=11, qbd=13, qbs=15
+// ngspice 47 mos3trun.c tests only the three Meyer gate charges (qgs, qgd,
+// qgb). The junction charges qbd/qbs are integrated by MOS3load but do not
+// take part in MOS3trunc's timestep proposal.
 // ---------------------------------------------------------------------------
 double MOS3Device::compute_trunc(const IntegratorCtx& ctx,
                               const SimOptions& opts) const {
@@ -365,7 +367,7 @@ double MOS3Device::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    static const int charge_offsets[] = {5, 8, 11, 13, 15};  // qgs, qgd, qgb, qbd, qbs
+    static const int charge_offsets[] = {5, 8, 11};  // qgs, qgd, qgb
     for (int rel : charge_offsets)
         ckt_terr(state_base_ + rel, states, ctx, opts, dt_min);
     return dt_min;
@@ -405,13 +407,14 @@ bool MOS3Device::device_converged(const std::vector<double>& solution) const {
               inst_.MOS3gm * delvgs + inst_.MOS3gds * delvds
         : inst_.MOS3cd - (inst_.MOS3gbd - inst_.MOS3gmbs) * delvbd -
               inst_.MOS3gm * delvgd + inst_.MOS3gds * delvds;
-    const double cb = inst_.MOS3cbs + inst_.MOS3cbd;
-    const double cbhat = cb + inst_.MOS3gbd * delvbd + inst_.MOS3gbs * delvbs;
-    if (!std::isfinite(cdhat) || !std::isfinite(cbhat)) return false;
+    const double cbhat = inst_.MOS3cbs + inst_.MOS3cbd +
+                         inst_.MOS3gbd * delvbd + inst_.MOS3gbs * delvbs;
     double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(inst_.MOS3cd)) + last_abstol_;
     if (std::abs(cdhat - inst_.MOS3cd) >= tol) return false;
+    const double cb = inst_.MOS3cbs + inst_.MOS3cbd;
     tol = last_reltol_ * std::max(std::abs(cbhat), std::abs(cb)) + last_abstol_;
-    return std::abs(cbhat - cb) <= tol;
+    if (std::abs(cbhat - cb) > tol) return false;
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -426,60 +429,115 @@ void MOS3Device::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// query_param -- post-simulation parameter query
+// query_param -- ngspice 47 mos3ask.c
+//
+// MOS3load already folds the multiplier M into Beta, the overlap and oxide
+// capacitances and the junction saturation currents, and MOS3temp folds it
+// into the series conductances, so the instance values are totals and
+// mos3ask.c returns them unscaled. Keys resolve as ngspice's parmlookup does
+// (the first IF_ASK entry of MOS3pTable with that keyword): "cgs", "cgd" and
+// "cgb" are the MOS3_CAPGx entries, which add the overlap capacitance. The
+// terminal currents are the DC/TRANOP forms of mos3ask.c.
 // ---------------------------------------------------------------------------
 std::optional<double>
 MOS3Device::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.MOS3m;
 
-    // --- Operating-point voltages from state vector ---
-    if (state0_ && state_base_ >= 0) {
-        if (key == "vbd") return state0_[inst_.MOS3states + 0];
-        if (key == "vbs") return state0_[inst_.MOS3states + 1];
-        if (key == "vgs") return state0_[inst_.MOS3states + 2];
-        if (key == "vds") return state0_[inst_.MOS3states + 3];
-    }
-
-    // --- Small-signal parameters (from instance, scaled by m) ---
-    if (key == "id" || key == "cd") return inst_.MOS3cd * m;
-    if (key == "gm")   return inst_.MOS3gm * m;
-    if (key == "gds")  return inst_.MOS3gds * m;
-    if (key == "gmb" || key == "gmbs") return inst_.MOS3gmbs * m;
-    if (key == "gbd")  return inst_.MOS3gbd * m;
-    if (key == "gbs")  return inst_.MOS3gbs * m;
-    if (key == "vth" || key == "von") return inst_.MOS3von;
+    if (key == "temp")  return inst_.MOS3temp - 273.15;  // CONSTCtoK
+    if (key == "dtemp") return inst_.MOS3dtemp;
+    if (key == "m")     return inst_.MOS3m;
+    if (key == "l")     return inst_.MOS3l;
+    if (key == "w")     return inst_.MOS3w;
+    if (key == "as")    return inst_.MOS3sourceArea;
+    if (key == "ad")    return inst_.MOS3drainArea;
+    if (key == "ps")    return inst_.MOS3sourcePerimiter;
+    if (key == "pd")    return inst_.MOS3drainPerimiter;
+    if (key == "nrs")   return inst_.MOS3sourceSquares;
+    if (key == "nrd")   return inst_.MOS3drainSquares;
+    if (key == "off")   return static_cast<double>(inst_.MOS3off);
+    if (key == "icvbs") return inst_.MOS3icVBS;
+    if (key == "icvds") return inst_.MOS3icVDS;
+    if (key == "icvgs") return inst_.MOS3icVGS;
+    if (key == "sourceconductance") return inst_.MOS3sourceConductance;
+    if (key == "drainconductance")  return inst_.MOS3drainConductance;
+    if (key == "rs")
+        return inst_.MOS3sNodePrime != inst_.MOS3sNode
+                   ? 1.0 / inst_.MOS3sourceConductance : 0.0;
+    if (key == "rd")
+        return inst_.MOS3dNodePrime != inst_.MOS3dNode
+                   ? 1.0 / inst_.MOS3drainConductance : 0.0;
+    if (key == "von")   return inst_.MOS3von;
     if (key == "vdsat") return inst_.MOS3vdsat;
+    if (key == "sourcevcrit") return inst_.MOS3sourceVcrit;
+    if (key == "drainvcrit")  return inst_.MOS3drainVcrit;
+    if (key == "id" || key == "cd") return inst_.MOS3cd;
+    if (key == "ibs")   return inst_.MOS3cbs;
+    if (key == "ibd")   return inst_.MOS3cbd;
+    if (key == "gmb" || key == "gmbs") return inst_.MOS3gmbs;
+    if (key == "gm")    return inst_.MOS3gm;
+    if (key == "gds")   return inst_.MOS3gds;
+    if (key == "gbd")   return inst_.MOS3gbd;
+    if (key == "gbs")   return inst_.MOS3gbs;
+    if (key == "cbd")   return inst_.MOS3capbd;
+    if (key == "cbs")   return inst_.MOS3capbs;
+    if (key == "cbd0")  return inst_.MOS3Cbd;
+    if (key == "cbdsw0") return inst_.MOS3Cbdsw;
+    if (key == "cbs0")  return inst_.MOS3Cbs;
+    if (key == "cbssw0") return inst_.MOS3Cbssw;
 
-    // --- Capacitances ---
-    if (key == "cbd" || key == "capbd") return inst_.MOS3capbd * m;
-    if (key == "cbs" || key == "capbs") return inst_.MOS3capbs * m;
-    if (key == "cgs" || key == "capgs") return inst_.MOS3cgs * m;
-    if (key == "cgd" || key == "capgd") return inst_.MOS3cgd * m;
-    if (key == "cgb" || key == "capgb") return inst_.MOS3cgb * m;
-
-    // --- Geometry ---
-    if (key == "w") return inst_.MOS3w;
-    if (key == "l") return inst_.MOS3l;
-    if (key == "m") return inst_.MOS3m;
+    if (!state0_ || state_base_ < 0 || !model_) return std::nullopt;
+    const double* s = state0_;
+    const double weff = inst_.MOS3w + model_->MOS3widthAdjust - 2 * model_->MOS3widthNarrow;
+    if (key == "vbd")  return s[inst_.MOS3vbd];
+    if (key == "vbs")  return s[inst_.MOS3vbs];
+    if (key == "vgs")  return s[inst_.MOS3vgs];
+    if (key == "vds")  return s[inst_.MOS3vds];
+    if (key == "cgs")
+        return 2 * s[inst_.MOS3capgs] +
+               model_->MOS3gateSourceOverlapCapFactor * inst_.MOS3m * weff;
+    if (key == "cgd")
+        return 2 * s[inst_.MOS3capgd] +
+               model_->MOS3gateDrainOverlapCapFactor * inst_.MOS3m * weff;
+    if (key == "cgb")
+        return 2 * s[inst_.MOS3capgb] +
+               model_->MOS3gateBulkOverlapCapFactor * inst_.MOS3m *
+                   (inst_.MOS3l + model_->MOS3lengthAdjust - 2 * model_->MOS3latDiff);
+    if (key == "qgs")  return s[inst_.MOS3qgs];
+    if (key == "cqgs") return s[inst_.MOS3cqgs];
+    if (key == "qgd")  return s[inst_.MOS3qgd];
+    if (key == "cqgd") return s[inst_.MOS3cqgd];
+    if (key == "qgb")  return s[inst_.MOS3qgb];
+    if (key == "cqgb") return s[inst_.MOS3cqgb];
+    if (key == "qbd")  return s[inst_.MOS3qbd];
+    if (key == "cqbd") return s[inst_.MOS3cqbd];
+    if (key == "qbs")  return s[inst_.MOS3qbs];
+    if (key == "cqbs") return s[inst_.MOS3cqbs];
+    if (key == "ib")   return inst_.MOS3cbd + inst_.MOS3cbs - s[inst_.MOS3cqgb];
+    if (key == "ig")   return 0.0;  // DOING_DCOP / TRANOP value
+    if (key == "is")
+        return -inst_.MOS3cd - (inst_.MOS3cbd + inst_.MOS3cbs - s[inst_.MOS3cqgb]);
 
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources -- MOS3 noise contributions
+// noise_sources -- ngspice 47 mos3noi.c
 //
-// Sources (following ngspice mos3noi.c):
-//   1. Drain resistance thermal noise:  S = 4kT * gd   (d <-> dp)
-//   2. Source resistance thermal noise:  S = 4kT * gs   (s <-> sp)
-//   3. Channel thermal noise:            S = 4kT * (2/3) * |gm|   (dp <-> sp)
-//   4. Flicker noise:  S = KF * |Id|^AF / (f * EffW * EffL * Cox^2)
+//   rd, rs: thermal noise of the series conductances (already M-scaled by
+//           MOS3temp) at the instance temperature (NevalSrcInstanceTemp).
+//   id:     channel thermal noise. NLEV < 3: Sid = 2/3 |gm|; NLEV = 3: the
+//           GDSNOI-scaled charge-sheet expression, zero below threshold.
+//   1/f:    flicker noise selected by NLEV (default 2), with the effective
+//           width W - 2*WD. The SPICE3 compatibility branch
+//           (ngbehavior=spice3) is not modelled; neospice runs ngspice's
+//           default behaviour.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> MOS3Device::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double N_MINLOG = 1e-38;
     std::vector<NoiseSource> sources;
 
     // Neospice node indices (ucb-1): -1 is ground.
@@ -488,45 +546,63 @@ std::vector<Device::NoiseSource> MOS3Device::noise_sources(
     const int32_t dp_node = inst_.MOS3dNodePrime - 1;
     const int32_t sp_node = inst_.MOS3sNodePrime - 1;
 
-    const double T = T_NOMINAL;
+    const double dtemp = inst_.MOS3tempGiven ? inst_.MOS3temp - sim_temp()
+                                             : inst_.MOS3dtemp;
+    const double four_kt = 4.0 * BOLTZMANN * (sim_temp() + dtemp);
     const double m = inst_.MOS3m;
+    const double leff = inst_.MOS3l - 2 * model_->MOS3latDiff;
+    const double weff = inst_.MOS3w - 2 * model_->MOS3widthNarrow;
+    const double cox = model_->MOS3oxideCapFactor;
 
-    // 1. Drain series resistance thermal noise
-    if (inst_.MOS3drainConductance > 0.0) {
-        double S_rd = 4.0 * BOLTZMANN * T * inst_.MOS3drainConductance;
-        sources.push_back({d_node, dp_node, m * S_rd});
-    }
+    sources.push_back({dp_node, d_node, four_kt * inst_.MOS3drainConductance});
+    sources.push_back({sp_node, s_node, four_kt * inst_.MOS3sourceConductance});
 
-    // 2. Source series resistance thermal noise
-    if (inst_.MOS3sourceConductance > 0.0) {
-        double S_rs = 4.0 * BOLTZMANN * T * inst_.MOS3sourceConductance;
-        sources.push_back({s_node, sp_node, m * S_rs});
-    }
-
-    // 3. Channel thermal noise
-    double gm = std::abs(inst_.MOS3gm);
-    double S_ch = 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm;
-    sources.push_back({dp_node, sp_node, m * S_ch});
-
-    // 4. Flicker noise
-    double KF = model_->MOS3fNcoef;
-    double AF = model_->MOS3fNexp;
-    double Id = std::abs(inst_.MOS3cd);
-    if (KF > 0.0 && freq > 0.0 && Id > 0.0) {
-        double EffectiveWidth = inst_.MOS3w - 2 * model_->MOS3widthNarrow;
-        double EffectiveLength = inst_.MOS3l - 2 * model_->MOS3latDiff;
-        double coxSquared;
-        if (model_->MOS3oxideCapFactor == 0.0) {
-            // Assume tox = 1e-7 (same as ngspice default)
-            coxSquared = 3.9 * 8.854214871e-12 / 1e-7;
+    double Sid;
+    if (model_->MOS3nlev < 3) {
+        Sid = 2.0 / 3.0 * std::abs(inst_.MOS3gm);
+    } else {
+        const double vds = state0_[inst_.MOS3vds];
+        const double vgs = state0_[inst_.MOS3vgs];
+        const double vgd = vgs - vds;
+        const double vgst = (inst_.MOS3mode == 1 ? vgs : vgd) -
+                            model_->MOS3type * inst_.MOS3von;
+        if (vgst > 0) {
+            double alpha;
+            if (vgst <= (vds * inst_.MOS3mode)) {
+                alpha = 0.0;  // saturation region
+            } else {
+                alpha = 1.0 - (vds * inst_.MOS3mode / (model_->MOS3type * inst_.MOS3vdsat));
+            }
+            const double beta = inst_.MOS3tTransconductance * inst_.MOS3m * inst_.MOS3w / leff;
+            Sid = 2.0 / 3.0 * beta * vgst * (1.0 + alpha + alpha * alpha) / (1.0 + alpha) *
+                  model_->MOS3gdsnoi;
         } else {
-            coxSquared = model_->MOS3oxideCapFactor;
+            Sid = 0.0;  // subthreshold region
         }
-        coxSquared *= coxSquared;
-        double S_fl = KF * std::pow(Id, AF) /
-                      (freq * EffectiveWidth * EffectiveLength * coxSquared);
-        sources.push_back({dp_node, sp_node, m * S_fl});
     }
+    sources.push_back({dp_node, sp_node, four_kt * Sid});
+
+    const double kf = model_->MOS3fNcoef;
+    const double af = model_->MOS3fNexp;
+    double S_fl = 0.0;
+    switch (model_->MOS3nlev) {
+    case 0:
+        S_fl = m * kf * std::exp(af * std::log(std::max(std::abs(inst_.MOS3cd / m), N_MINLOG))) /
+               (freq * leff * leff * cox);
+        break;
+    case 1:
+        S_fl = m * kf * std::exp(af * std::log(std::max(std::abs(inst_.MOS3cd / m), N_MINLOG))) /
+               (freq * weff * leff * cox);
+        break;
+    case 2:
+    case 3:
+        S_fl = kf * inst_.MOS3gm * inst_.MOS3gm / m /
+               (std::pow(freq, af) * weff * leff * cox);
+        break;
+    default:
+        break;
+    }
+    sources.push_back({dp_node, sp_node, S_fl});
 
     return sources;
 }

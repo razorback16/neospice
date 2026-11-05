@@ -1,0 +1,8 @@
+MOS3 noise: NLEV=3 channel noise with GDSNOI, linear region, M=2, TEMP
+.model NM NMOS(LEVEL=3 VTO=0.7 KP=60u GAMMA=0.4 THETA=0.05 ETA=0.02 KAPPA=0.2 XJ=0.3u NFS=1e11 WD=0.2u PHI=0.65 TOX=20n RD=40 RS=30 KF=1e-24 AF=1.1 NLEV=3 GDSNOI=2.5)
+Vdd vdd 0 3
+Vg g 0 DC 2.5 AC 1
+Rl vdd d 20k
+M1 d g 0 0 NM W=10u L=2u M=2 TEMP=80
+.noise V(d) Vg dec 5 10 100meg
+.end

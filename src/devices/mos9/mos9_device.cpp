@@ -207,6 +207,8 @@ void MOS9Device::evaluate(const std::vector<double>& voltages,
     ckt.CKTvoltTol = sim_opts->vntol;
     ckt.CKTbypass  = 0;
     ckt.CKTnoncon  = 0;
+    last_reltol_ = ckt.CKTreltol;
+    last_abstol_ = ckt.CKTabstol;
 
     // State ring.
     ckt.CKTstate0 = state0_;
@@ -352,7 +354,9 @@ void MOS9Device::ac_stamp(const std::vector<double>& /*voltages*/,
 // ---------------------------------------------------------------------------
 // compute_trunc -- device-specific local truncation error for time stepping
 //
-// Charge offsets: qgs=5, qgd=8, qgb=11, qbd=13, qbs=15
+// ngspice 47 mos9trun.c tests only the three Meyer gate charges (qgs, qgd,
+// qgb). The junction charges qbd/qbs are integrated by MOS9load but do not
+// take part in MOS9trunc's timestep proposal.
 // ---------------------------------------------------------------------------
 double MOS9Device::compute_trunc(const IntegratorCtx& ctx,
                               const SimOptions& opts) const {
@@ -363,7 +367,7 @@ double MOS9Device::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    static const int charge_offsets[] = {5, 8, 11, 13, 15};  // qgs, qgd, qgb, qbd, qbs
+    static const int charge_offsets[] = {5, 8, 11};  // qgs, qgd, qgb
     for (int rel : charge_offsets)
         ckt_terr(state_base_ + rel, states, ctx, opts, dt_min);
     return dt_min;
@@ -374,6 +378,52 @@ double MOS9Device::compute_trunc(const IntegratorCtx& ctx,
 // ---------------------------------------------------------------------------
 bool MOS9Device::device_converged() const {
     return last_noncon_ == 0;
+}
+
+// ngspice 47 mos9conv.c (MOS9convTest). NIconvTest calls it (NEWCONV is
+// defined in macros.h) once the node voltages have converged, with the newly
+// solved CKTrhs, i.e. neospice's `solution`. UCB node zero is ground;
+// neospice's solution omits that entry.
+bool MOS9Device::device_converged(const std::vector<double>& solution) const {
+    if (last_noncon_ != 0) return false;
+    if (!state0_ || !model_) return true;
+
+    const auto voltage = [&solution](int node) {
+        return node == 0 ? 0.0 : solution.at(node - 1);
+    };
+    const double type = model_->MOS9type;
+    const double vbs = type * (voltage(inst_.MOS9bNode) - voltage(inst_.MOS9sNodePrime));
+    const double vgs = type * (voltage(inst_.MOS9gNode) - voltage(inst_.MOS9sNodePrime));
+    const double vds = type * (voltage(inst_.MOS9dNodePrime) - voltage(inst_.MOS9sNodePrime));
+    const double vbd = vbs - vds;
+    const double vgd = vgs - vds;
+    const double vgdo = state0_[inst_.MOS9vgs] - state0_[inst_.MOS9vds];
+    const double delvbs = vbs - state0_[inst_.MOS9vbs];
+    const double delvbd = vbd - state0_[inst_.MOS9vbd];
+    const double delvgs = vgs - state0_[inst_.MOS9vgs];
+    const double delvds = vds - state0_[inst_.MOS9vds];
+    const double delvgd = vgd - vgdo;
+
+    double cdhat;
+    if (inst_.MOS9mode >= 0) {
+        cdhat = inst_.MOS9cd - inst_.MOS9gbd * delvbd + inst_.MOS9gmbs * delvbs +
+                inst_.MOS9gm * delvgs + inst_.MOS9gds * delvds;
+    } else {
+        cdhat = inst_.MOS9cd - (inst_.MOS9gbd - inst_.MOS9gmbs) * delvbd -
+                inst_.MOS9gm * delvgd + inst_.MOS9gds * delvds;
+    }
+    const double cbhat = inst_.MOS9cbs + inst_.MOS9cbd +
+                         inst_.MOS9gbd * delvbd + inst_.MOS9gbs * delvbs;
+
+    double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(inst_.MOS9cd)) + last_abstol_;
+    if (std::abs(cdhat - inst_.MOS9cd) >= tol)
+        return false;
+
+    const double cb = inst_.MOS9cbs + inst_.MOS9cbd;
+    tol = last_reltol_ * std::max(std::abs(cbhat), std::abs(cb)) + last_abstol_;
+    if (std::abs(cbhat - cb) > tol)
+        return false;
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -388,60 +438,112 @@ void MOS9Device::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// query_param -- post-simulation parameter query
+// query_param -- ngspice 47 mos9ask.c
+//
+// MOS9load already folds the multiplier M into Beta, the overlap and oxide
+// capacitances and the junction saturation currents, and MOS9temp folds it
+// into the series conductances, so the instance values are totals and
+// mos9ask.c returns them unscaled. Keys resolve as ngspice's parmlookup does
+// (the first IF_ASK entry of MOS9pTable with that keyword): "cgs", "cgd" and
+// "cgb" are the MOS9_CAPGx entries, which add the overlap capacitance. The
+// terminal currents are the DC/TRANOP forms of mos9ask.c.
+// MOS9pTable lists "dtemp", but mos9ask.c has no MOS9_DTEMP case
+// (E_BADPARM), so it is not answered here.
 // ---------------------------------------------------------------------------
 std::optional<double>
 MOS9Device::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.MOS9m;
 
-    // --- Operating-point voltages from state vector ---
-    if (state0_ && state_base_ >= 0) {
-        if (key == "vbd") return state0_[inst_.MOS9states + 0];
-        if (key == "vbs") return state0_[inst_.MOS9states + 1];
-        if (key == "vgs") return state0_[inst_.MOS9states + 2];
-        if (key == "vds") return state0_[inst_.MOS9states + 3];
-    }
-
-    // --- Small-signal parameters (from instance, scaled by m) ---
-    if (key == "id" || key == "cd") return inst_.MOS9cd * m;
-    if (key == "gm")   return inst_.MOS9gm * m;
-    if (key == "gds")  return inst_.MOS9gds * m;
-    if (key == "gmb" || key == "gmbs") return inst_.MOS9gmbs * m;
-    if (key == "gbd")  return inst_.MOS9gbd * m;
-    if (key == "gbs")  return inst_.MOS9gbs * m;
-    if (key == "vth" || key == "von") return inst_.MOS9von;
+    if (key == "temp")  return inst_.MOS9temp - 273.15;  // CONSTCtoK
+    if (key == "m")     return inst_.MOS9m;
+    if (key == "l")     return inst_.MOS9l;
+    if (key == "w")     return inst_.MOS9w;
+    if (key == "as")    return inst_.MOS9sourceArea;
+    if (key == "ad")    return inst_.MOS9drainArea;
+    if (key == "ps")    return inst_.MOS9sourcePerimiter;
+    if (key == "pd")    return inst_.MOS9drainPerimiter;
+    if (key == "nrs")   return inst_.MOS9sourceSquares;
+    if (key == "nrd")   return inst_.MOS9drainSquares;
+    if (key == "off")   return static_cast<double>(inst_.MOS9off);
+    if (key == "icvbs") return inst_.MOS9icVBS;
+    if (key == "icvds") return inst_.MOS9icVDS;
+    if (key == "icvgs") return inst_.MOS9icVGS;
+    if (key == "sourceconductance") return inst_.MOS9sourceConductance;
+    if (key == "drainconductance")  return inst_.MOS9drainConductance;
+    if (key == "rs")
+        return inst_.MOS9sNodePrime != inst_.MOS9sNode
+                   ? 1.0 / inst_.MOS9sourceConductance : 0.0;
+    if (key == "rd")
+        return inst_.MOS9dNodePrime != inst_.MOS9dNode
+                   ? 1.0 / inst_.MOS9drainConductance : 0.0;
+    if (key == "von")   return inst_.MOS9von;
     if (key == "vdsat") return inst_.MOS9vdsat;
+    if (key == "sourcevcrit") return inst_.MOS9sourceVcrit;
+    if (key == "drainvcrit")  return inst_.MOS9drainVcrit;
+    if (key == "id" || key == "cd") return inst_.MOS9cd;
+    if (key == "ibs")   return inst_.MOS9cbs;
+    if (key == "ibd")   return inst_.MOS9cbd;
+    if (key == "gmb" || key == "gmbs") return inst_.MOS9gmbs;
+    if (key == "gm")    return inst_.MOS9gm;
+    if (key == "gds")   return inst_.MOS9gds;
+    if (key == "gbd")   return inst_.MOS9gbd;
+    if (key == "gbs")   return inst_.MOS9gbs;
+    if (key == "cbd")   return inst_.MOS9capbd;
+    if (key == "cbs")   return inst_.MOS9capbs;
+    if (key == "cbd0")  return inst_.MOS9Cbd;
+    if (key == "cbdsw0") return inst_.MOS9Cbdsw;
+    if (key == "cbs0")  return inst_.MOS9Cbs;
+    if (key == "cbssw0") return inst_.MOS9Cbssw;
 
-    // --- Capacitances ---
-    if (key == "cbd" || key == "capbd") return inst_.MOS9capbd * m;
-    if (key == "cbs" || key == "capbs") return inst_.MOS9capbs * m;
-    if (key == "cgs" || key == "capgs") return inst_.MOS9cgs * m;
-    if (key == "cgd" || key == "capgd") return inst_.MOS9cgd * m;
-    if (key == "cgb" || key == "capgb") return inst_.MOS9cgb * m;
-
-    // --- Geometry ---
-    if (key == "w") return inst_.MOS9w;
-    if (key == "l") return inst_.MOS9l;
-    if (key == "m") return inst_.MOS9m;
+    if (!state0_ || state_base_ < 0 || !model_) return std::nullopt;
+    const double* s = state0_;
+    const double weff = inst_.MOS9w + model_->MOS9widthAdjust - 2 * model_->MOS9widthNarrow;
+    if (key == "vbd")  return s[inst_.MOS9vbd];
+    if (key == "vbs")  return s[inst_.MOS9vbs];
+    if (key == "vgs")  return s[inst_.MOS9vgs];
+    if (key == "vds")  return s[inst_.MOS9vds];
+    if (key == "cgs")
+        return 2 * s[inst_.MOS9capgs] +
+               model_->MOS9gateSourceOverlapCapFactor * inst_.MOS9m * weff;
+    if (key == "cgd")
+        return 2 * s[inst_.MOS9capgd] +
+               model_->MOS9gateDrainOverlapCapFactor * inst_.MOS9m * weff;
+    if (key == "cgb")
+        return 2 * s[inst_.MOS9capgb] +
+               model_->MOS9gateBulkOverlapCapFactor * inst_.MOS9m *
+                   (inst_.MOS9l + model_->MOS9lengthAdjust - 2 * model_->MOS9latDiff);
+    if (key == "qgs")  return s[inst_.MOS9qgs];
+    if (key == "cqgs") return s[inst_.MOS9cqgs];
+    if (key == "qgd")  return s[inst_.MOS9qgd];
+    if (key == "cqgd") return s[inst_.MOS9cqgd];
+    if (key == "qgb")  return s[inst_.MOS9qgb];
+    if (key == "cqgb") return s[inst_.MOS9cqgb];
+    if (key == "qbd")  return s[inst_.MOS9qbd];
+    if (key == "cqbd") return s[inst_.MOS9cqbd];
+    if (key == "qbs")  return s[inst_.MOS9qbs];
+    if (key == "cqbs") return s[inst_.MOS9cqbs];
+    if (key == "ib")   return inst_.MOS9cbd + inst_.MOS9cbs - s[inst_.MOS9cqgb];
+    if (key == "ig")   return 0.0;  // DOING_DCOP / TRANOP value
+    if (key == "is")
+        return -inst_.MOS9cd - (inst_.MOS9cbd + inst_.MOS9cbs - s[inst_.MOS9cqgb]);
 
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources -- MOS9 noise contributions
+// noise_sources -- ngspice 47 mos9noi.c
 //
-// Sources (following ngspice mos9noi.c):
-//   1. Drain resistance thermal noise:  S = 4kT * gd   (d <-> dp)
-//   2. Source resistance thermal noise:  S = 4kT * gs   (s <-> sp)
-//   3. Channel thermal noise:            S = 4kT * (2/3) * |gm|   (dp <-> sp)
-//   4. Flicker noise:  S = KF * |Id|^AF / (f * W_eff * m * Leff * Cox^2)
+// Unlike MOS1/2/3, MOS9noise evaluates its thermal sources with NevalSrc, i.e.
+// at the circuit temperature CKTtemp, not the instance TEMP/DTEMP. The
+// conductances and gm already include M. MOS9 has no NLEV: the flicker noise
+// is M*KF*|Id/M|^AF / (f * Weff * Leff * COX^2) with Weff = W - 2*WD.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> MOS9Device::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double N_MINLOG = 1e-38;
     std::vector<NoiseSource> sources;
 
     // Neospice node indices (ucb-1): -1 is ground.
@@ -450,46 +552,21 @@ std::vector<Device::NoiseSource> MOS9Device::noise_sources(
     const int32_t dp_node = inst_.MOS9dNodePrime - 1;
     const int32_t sp_node = inst_.MOS9sNodePrime - 1;
 
-    const double T = T_NOMINAL;
+    const double four_kt = 4.0 * BOLTZMANN * sim_temp();
     const double m = inst_.MOS9m;
 
-    // 1. Drain series resistance thermal noise
-    if (inst_.MOS9drainConductance > 0.0) {
-        double S_rd = 4.0 * BOLTZMANN * T * inst_.MOS9drainConductance;
-        sources.push_back({d_node, dp_node, m * S_rd});
-    }
+    sources.push_back({dp_node, d_node, four_kt * inst_.MOS9drainConductance});
+    sources.push_back({sp_node, s_node, four_kt * inst_.MOS9sourceConductance});
+    sources.push_back({dp_node, sp_node, four_kt * (2.0 / 3.0 * std::abs(inst_.MOS9gm))});
 
-    // 2. Source series resistance thermal noise
-    if (inst_.MOS9sourceConductance > 0.0) {
-        double S_rs = 4.0 * BOLTZMANN * T * inst_.MOS9sourceConductance;
-        sources.push_back({s_node, sp_node, m * S_rs});
-    }
-
-    // 3. Channel thermal noise
-    double gm = std::abs(inst_.MOS9gm);
-    double S_ch = 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm;
-    sources.push_back({dp_node, sp_node, m * S_ch});
-
-    // 4. Flicker noise
-    double KF = model_->MOS9fNcoef;
-    double AF = model_->MOS9fNexp;
-    double Id = std::abs(inst_.MOS9cd);
-    if (KF > 0.0 && freq > 0.0 && Id > 0.0) {
-        // MOS9 uses widthNarrow and latDiff adjustments
-        double EffectiveWidth = inst_.MOS9w - 2 * model_->MOS9widthNarrow;
-        double EffectiveLength = inst_.MOS9l - 2 * model_->MOS9latDiff;
-        double coxSquared;
-        if (model_->MOS9oxideCapFactor == 0.0) {
-            // Assume tox = 1e-7 (same as ngspice)
-            coxSquared = 3.9 * 8.854214871e-12 / 1e-7;
-        } else {
-            coxSquared = model_->MOS9oxideCapFactor;
-        }
-        coxSquared *= coxSquared;
-        double S_fl = KF * std::pow(Id, AF) /
-                      (freq * EffectiveWidth * m * EffectiveLength * coxSquared);
-        sources.push_back({dp_node, sp_node, m * S_fl});
-    }
+    const double S_fl = m * model_->MOS9fNcoef *
+        std::exp(model_->MOS9fNexp *
+                 std::log(std::max(std::abs(inst_.MOS9cd / m), N_MINLOG))) /
+        (freq *
+         (inst_.MOS9w - 2 * model_->MOS9widthNarrow) *
+         (inst_.MOS9l - 2 * model_->MOS9latDiff) *
+         model_->MOS9oxideCapFactor * model_->MOS9oxideCapFactor);
+    sources.push_back({dp_node, sp_node, S_fl});
 
     return sources;
 }

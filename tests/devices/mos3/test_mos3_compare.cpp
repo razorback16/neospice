@@ -7,6 +7,9 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include <vector>
+#include <variant>
+#include "devices/mos3/mos3_device.hpp"
 
 #include <cmath>
 #include <complex>
@@ -387,4 +390,78 @@ TEST_F(MOS3Validation, NmosTransientPulse) {
     ASSERT_GE(idx_high, 0) << "Could not find t=1us time point";
     EXPECT_LT(v_drain[idx_high], 2.0)
         << "V(drain) should be pulled low when gate is high (MOSFET on)";
+}
+
+// ============================================================================
+// ngspice 47 noise re-migration checks (mos3noi.c)
+// ============================================================================
+
+namespace {
+// Output and input noise of `name` against ngspice 47, relative limit 1e-3 at
+// every frequency.
+void expect_mos3_noise_matches(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto expected = ngspice.run_noise(path);
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis)) << name;
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-3, 1e-30});
+    EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+// Operating-point instance queries. The capacitance keys are left out: ngspice
+// 47 dcop.c reloads the devices once more with MODEINITSMSIG before dumping
+// the operating point, which neospice's .op does not do, so the Meyer and
+// junction capacitances are only evaluated for AC/transient.
+// (mos3ask.c) against ngspice 47's
+// `.save @m1[...]` vectors of the same `.op`.
+void expect_mos3_queries_match(NgspiceRunner& ngspice, Simulator& sim, const std::string& name,
+                             const std::vector<std::string>& keys) {
+    const auto path = std::string(TEST_CIRCUITS_DIR) + "/" + name;
+    const auto expected = ngspice.run_dc(path);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    MOS3Device* dev = nullptr;
+    for (auto& d : ckt.devices())
+        if (auto* m = dynamic_cast<MOS3Device*>(d.get())) dev = m;
+    ASSERT_NE(dev, nullptr);
+    std::string saved;
+    for (const auto& [n, v] : expected.node_voltages) saved += n + " ";
+    for (const auto& key : keys) {
+        const auto it = expected.node_voltages.find("v(@m1[" + key + "])");
+        ASSERT_NE(it, expected.node_voltages.end()) << key << " not in: " << saved;
+        const auto value = dev->query_param(key);
+        ASSERT_TRUE(value.has_value()) << key;
+        EXPECT_NEAR(*value, it->second, 1e-6 * std::abs(it->second) + 1e-30) << key;
+    }
+}
+} // namespace
+
+// NLEV=0..3 flicker laws (effective width W-2*WD for NLEV 1..3), NLEV=3
+// GDSNOI channel noise, thermal noise at TEMP/DTEMP, M already in the
+// conductances.
+TEST_F(MOS3Validation, NoiseNlev0MatchesNgspice47) {
+    expect_mos3_noise_matches(*ngspice_, sim_, "mos3_noise_nlev0.cir");
+}
+
+TEST_F(MOS3Validation, NoiseNlev1MatchesNgspice47) {
+    expect_mos3_noise_matches(*ngspice_, sim_, "mos3_noise_nlev1.cir");
+}
+
+TEST_F(MOS3Validation, NoiseNlev2DefaultMatchesNgspice47) {
+    expect_mos3_noise_matches(*ngspice_, sim_, "mos3_noise_nlev2.cir");
+}
+
+TEST_F(MOS3Validation, NoiseNlev3GdsnoiMatchesNgspice47) {
+    expect_mos3_noise_matches(*ngspice_, sim_, "mos3_noise_nlev3.cir");
+}
+
+// mos3ask.c: unscaled instance values; "cgs"/"cgd"/"cgb" include the overlap
+// capacitance over W+XW-2*WD and L+XL-2*LD.
+TEST_F(MOS3Validation, InstanceQueriesMatchNgspice47) {
+    expect_mos3_queries_match(*ngspice_, sim_, "mos3_query_multiplier.cir",
+        {"id", "cd", "gm", "gds", "gmb", "gbd", "gbs", "ibd", "ibs", "is", "ib",
+         "ig", "vgs", "vds", "vbs", "vbd",
+         "von", "vdsat", "rd", "rs", "cbd0", "cbs0", "temp", "dtemp", "m"});
 }

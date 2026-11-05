@@ -1,0 +1,8 @@
+MOS1 noise: PMOS, NLEV=3 in saturation, M=2, DTEMP
+.model PM PMOS(LEVEL=1 VTO=-0.7 KP=25u GAMMA=0.4 PHI=0.65 LAMBDA=0.03 TOX=20n RD=40 RS=30 KF=1e-24 AF=1.1 NLEV=3 GDSNOI=1.7)
+Vdd vdd 0 3
+Vg g 0 DC 1.6 AC 1
+Rl d 0 3k
+M1 d g vdd vdd PM W=20u L=2u M=2 DTEMP=15
+.noise V(d) Vg dec 5 10 100meg
+.end

@@ -153,6 +153,14 @@ MOS1mParam(int param, Shim::IfValue *value, MOS1Model *inModel)
 	    model->MOS1fNexp = value->rValue;
 	    model->MOS1fNexpGiven = TRUE;
 	    break;
+        case MOS1_MOD_NLEV:
+            model->MOS1nlev = value->iValue;
+            model->MOS1nlevGiven = TRUE;
+            break;
+        case MOS1_MOD_GDSNOI:
+            model->MOS1gdsnoi = value->rValue;
+            model->MOS1gdsnoiGiven = TRUE;
+            break;
         default:
             return Shim::E_BADPARM;
     }

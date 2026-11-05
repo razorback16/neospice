@@ -13,7 +13,6 @@
 #include <stdexcept>
 #include <string>
 #include "devices/ckt_terr.hpp"
-#include "core/ckt_mode.hpp"
 
 // Forward declarations for translated UCB functions.
 namespace neospice::mos1 {
@@ -411,25 +410,29 @@ bool MOS1Device::conv_test(const std::vector<double>& solution) const {
                 inst_.MOS1gm * delvgd + inst_.MOS1gds * delvds;
     }
 
-    const double cb = inst_.MOS1cbs + inst_.MOS1cbd;
-    const double cbhat = cb + inst_.MOS1gbd * delvbd + inst_.MOS1gbs * delvbs;
+    const double cbhat = inst_.MOS1cbs + inst_.MOS1cbd +
+                         inst_.MOS1gbd * delvbd + inst_.MOS1gbs * delvbs;
 
     double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(inst_.MOS1cd)) + last_abstol_;
     if (std::abs(cdhat - inst_.MOS1cd) >= tol)
         return false;
 
+    const double cb = inst_.MOS1cbs + inst_.MOS1cbd;
     tol = last_reltol_ * std::max(std::abs(cbhat), std::abs(cb)) + last_abstol_;
-    return std::abs(cbhat - cb) <= tol;
+    if (std::abs(cbhat - cb) > tol)
+        return false;
+    return true;
 }
 
 bool MOS1Device::device_converged() const {
     return last_noncon_ == 0;
 }
 
+// ngspice 47 mos1conv.c (MOS1convTest). NIconvTest calls it (NEWCONV is
+// defined in macros.h) in every analysis mode, TRANOP included, once the node
+// voltages have converged, with the newly solved CKTrhs (neospice's
+// `solution`).
 bool MOS1Device::device_converged(const std::vector<double>& solution) const {
-    if (tls_integrator_ctx &&
-        (tls_integrator_ctx->mode & MODETRANOP_BIT) != 0)
-        return last_noncon_ == 0;
     return last_noncon_ == 0 && conv_test(solution);
 }
 
@@ -445,60 +448,111 @@ void MOS1Device::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// query_param — post-simulation parameter query
+// query_param — ngspice 47 mos1ask.c
+//
+// MOS1load already folds the multiplier M into Beta, the overlap and oxide
+// capacitances and the junction saturation currents, and MOS1temp folds it
+// into the series conductances, so the instance values are totals and
+// mos1ask.c returns them unscaled. Keys resolve as ngspice's parmlookup does:
+// the first IF_ASK entry of MOS1pTable with that keyword wins, so "cgs" and
+// "cgd" are MOS1_CGS/MOS1_CGD (twice the Meyer state, no overlap) and not
+// the later MOS1_CAPGS/MOS1_CAPGD entries. The terminal currents are the
+// DC/TRANOP forms of mos1ask.c (no gate charge current).
 // ---------------------------------------------------------------------------
 std::optional<double>
 MOS1Device::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.MOS1m;
 
-    // --- Operating-point voltages from state vector ---
-    if (state0_ && state_base_ >= 0) {
-        if (key == "vbd") return state0_[inst_.MOS1states + 0];
-        if (key == "vbs") return state0_[inst_.MOS1states + 1];
-        if (key == "vgs") return state0_[inst_.MOS1states + 2];
-        if (key == "vds") return state0_[inst_.MOS1states + 3];
-    }
-
-    // --- Small-signal parameters (from instance, scaled by m) ---
-    if (key == "id" || key == "cd") return inst_.MOS1cd * m;
-    if (key == "gm")   return inst_.MOS1gm * m;
-    if (key == "gds")  return inst_.MOS1gds * m;
-    if (key == "gmb" || key == "gmbs") return inst_.MOS1gmbs * m;
-    if (key == "gbd")  return inst_.MOS1gbd * m;
-    if (key == "gbs")  return inst_.MOS1gbs * m;
-    if (key == "vth" || key == "von") return inst_.MOS1von;
+    if (key == "temp")  return inst_.MOS1temp - 273.15;  // CONSTCtoK
+    if (key == "dtemp") return inst_.MOS1dtemp;
+    if (key == "m")     return inst_.MOS1m;
+    if (key == "l")     return inst_.MOS1l;
+    if (key == "w")     return inst_.MOS1w;
+    if (key == "as")    return inst_.MOS1sourceArea;
+    if (key == "ad")    return inst_.MOS1drainArea;
+    if (key == "ps")    return inst_.MOS1sourcePerimiter;
+    if (key == "pd")    return inst_.MOS1drainPerimiter;
+    if (key == "nrs")   return inst_.MOS1sourceSquares;
+    if (key == "nrd")   return inst_.MOS1drainSquares;
+    if (key == "off")   return static_cast<double>(inst_.MOS1off);
+    if (key == "icvbs") return inst_.MOS1icVBS;
+    if (key == "icvds") return inst_.MOS1icVDS;
+    if (key == "icvgs") return inst_.MOS1icVGS;
+    if (key == "sourceconductance") return inst_.MOS1sourceConductance;
+    if (key == "rs")
+        return inst_.MOS1sNodePrime != inst_.MOS1sNode
+                   ? 1.0 / inst_.MOS1sourceConductance : 0.0;
+    if (key == "drainconductance") return inst_.MOS1drainConductance;
+    if (key == "rd")
+        return inst_.MOS1dNodePrime != inst_.MOS1dNode
+                   ? 1.0 / inst_.MOS1drainConductance : 0.0;
+    if (key == "von")   return inst_.MOS1von;
     if (key == "vdsat") return inst_.MOS1vdsat;
+    if (key == "sourcevcrit") return inst_.MOS1sourceVcrit;
+    if (key == "drainvcrit")  return inst_.MOS1drainVcrit;
+    if (key == "id")    return inst_.MOS1cd;
+    if (key == "ibs")   return inst_.MOS1cbs;
+    if (key == "ibd")   return inst_.MOS1cbd;
+    if (key == "gmb" || key == "gmbs") return inst_.MOS1gmbs;
+    if (key == "gm")    return inst_.MOS1gm;
+    if (key == "gds")   return inst_.MOS1gds;
+    if (key == "gbd")   return inst_.MOS1gbd;
+    if (key == "gbs")   return inst_.MOS1gbs;
+    if (key == "cbd")   return inst_.MOS1capbd;
+    if (key == "cbs")   return inst_.MOS1capbs;
+    if (key == "cbd0")  return inst_.MOS1Cbd;
+    if (key == "cbdsw0") return inst_.MOS1Cbdsw;
+    if (key == "cbs0")  return inst_.MOS1Cbs;
+    if (key == "cbssw0") return inst_.MOS1Cbssw;
 
-    // --- Capacitances ---
-    if (key == "cbd" || key == "capbd") return inst_.MOS1capbd * m;
-    if (key == "cbs" || key == "capbs") return inst_.MOS1capbs * m;
-    if (key == "cgs" || key == "capgs") return inst_.MOS1cgs * m;
-    if (key == "cgd" || key == "capgd") return inst_.MOS1cgd * m;
-    if (key == "cgb" || key == "capgb") return inst_.MOS1cgb * m;
-
-    // --- Geometry ---
-    if (key == "w") return inst_.MOS1w;
-    if (key == "l") return inst_.MOS1l;
-    if (key == "m") return inst_.MOS1m;
+    if (!state0_ || state_base_ < 0 || !model_) return std::nullopt;
+    const double* s = state0_;
+    if (key == "vbd")  return s[inst_.MOS1vbd];
+    if (key == "vbs")  return s[inst_.MOS1vbs];
+    if (key == "vgs")  return s[inst_.MOS1vgs];
+    if (key == "vds")  return s[inst_.MOS1vds];
+    if (key == "cgs")  return 2 * s[inst_.MOS1capgs];
+    if (key == "cgd")  return 2 * s[inst_.MOS1capgd];
+    if (key == "cgb")
+        return 2 * s[inst_.MOS1capgb] +
+               model_->MOS1gateBulkOverlapCapFactor * inst_.MOS1m *
+                   (inst_.MOS1l - 2 * model_->MOS1latDiff);
+    if (key == "qgs")  return s[inst_.MOS1qgs];
+    if (key == "cqgs") return s[inst_.MOS1cqgs];
+    if (key == "qgd")  return s[inst_.MOS1qgd];
+    if (key == "cqgd") return s[inst_.MOS1cqgd];
+    if (key == "qgb")  return s[inst_.MOS1qgb];
+    if (key == "cqgb") return s[inst_.MOS1cqgb];
+    if (key == "qbd")  return s[inst_.MOS1qbd];
+    if (key == "cqbd") return s[inst_.MOS1cqbd];
+    if (key == "qbs")  return s[inst_.MOS1qbs];
+    if (key == "cqbs") return s[inst_.MOS1cqbs];
+    if (key == "ib")   return inst_.MOS1cbd + inst_.MOS1cbs - s[inst_.MOS1cqgb];
+    if (key == "ig")   return 0.0;  // DOING_DCOP / TRANOP value
+    if (key == "is")
+        return -inst_.MOS1cd - (inst_.MOS1cbd + inst_.MOS1cbs - s[inst_.MOS1cqgb]);
 
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — MOS1 noise contributions
+// noise_sources — ngspice 47 mos1noi.c
 //
-// Sources (following ngspice mos1noi.c):
-//   1. Drain resistance thermal noise:  S = 4kT * gd   (d <-> dp)
-//   2. Source resistance thermal noise:  S = 4kT * gs   (s <-> sp)
-//   3. Channel thermal noise:            S = 4kT * (2/3) * |gm|   (dp <-> sp)
-//   4. Flicker noise:  S = KF * |Id|^AF / (f * W * m * Leff * Cox^2)
+//   rd, rs: thermal noise of the series conductances (already M-scaled by
+//           MOS1temp) at the instance temperature (NevalSrcInstanceTemp).
+//   id:     channel thermal noise. NLEV < 3: Sid = 2/3 |gm|; NLEV = 3: the
+//           GDSNOI-scaled charge-sheet expression, zero below threshold.
+//   1/f:    flicker noise selected by NLEV (default 2). COX is the model oxide
+//           capacitance, or that of TOX = 1e-7 when it is zero. The SPICE3
+//           compatibility branch (ngbehavior=spice3) is not modelled; neospice
+//           runs ngspice's default behaviour.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> MOS1Device::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double N_MINLOG = 1e-38;
     std::vector<NoiseSource> sources;
 
     // Neospice node indices (ucb-1): -1 is ground.
@@ -507,44 +561,66 @@ std::vector<Device::NoiseSource> MOS1Device::noise_sources(
     const int32_t dp_node = inst_.MOS1dNodePrime - 1;
     const int32_t sp_node = inst_.MOS1sNodePrime - 1;
 
-    const double T = T_NOMINAL;
+    const double dtemp = inst_.MOS1tempGiven ? inst_.MOS1temp - sim_temp()
+                                             : inst_.MOS1dtemp;
+    const double four_kt = 4.0 * BOLTZMANN * (sim_temp() + dtemp);
     const double m = inst_.MOS1m;
+    const double leff = inst_.MOS1l - 2 * model_->MOS1latDiff;
 
-    // 1. Drain series resistance thermal noise
-    if (inst_.MOS1drainConductance > 0.0) {
-        double S_rd = 4.0 * BOLTZMANN * T * inst_.MOS1drainConductance;
-        sources.push_back({d_node, dp_node, m * S_rd});
-    }
+    double coxSquared = model_->MOS1oxideCapFactor == 0.0
+                            ? 3.9 * 8.854214871e-12 / 1e-7
+                            : model_->MOS1oxideCapFactor;
+    coxSquared *= coxSquared;
 
-    // 2. Source series resistance thermal noise
-    if (inst_.MOS1sourceConductance > 0.0) {
-        double S_rs = 4.0 * BOLTZMANN * T * inst_.MOS1sourceConductance;
-        sources.push_back({s_node, sp_node, m * S_rs});
-    }
+    sources.push_back({dp_node, d_node, four_kt * inst_.MOS1drainConductance});
+    sources.push_back({sp_node, s_node, four_kt * inst_.MOS1sourceConductance});
 
-    // 3. Channel thermal noise
-    double gm = std::abs(inst_.MOS1gm);
-    double S_ch = 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm;
-    sources.push_back({dp_node, sp_node, m * S_ch});
-
-    // 4. Flicker noise
-    double KF = model_->MOS1fNcoef;
-    double AF = model_->MOS1fNexp;
-    double Id = std::abs(inst_.MOS1cd);
-    if (KF > 0.0 && freq > 0.0 && Id > 0.0) {
-        double EffectiveLength = inst_.MOS1l - 2 * model_->MOS1latDiff;
-        double coxSquared;
-        if (model_->MOS1oxideCapFactor == 0.0) {
-            // Assume tox = 1e-7 (same as ngspice)
-            coxSquared = 3.9 * 8.854214871e-12 / 1e-7;
+    double Sid;
+    if (model_->MOS1nlev < 3) {
+        Sid = 2.0 / 3.0 * std::abs(inst_.MOS1gm);
+    } else {
+        const double vds = state0_[inst_.MOS1vds];
+        const double vgs = state0_[inst_.MOS1vgs];
+        const double vgd = vgs - vds;
+        const double vgst = (inst_.MOS1mode == 1 ? vgs : vgd) -
+                            model_->MOS1type * inst_.MOS1von;
+        if (vgst > 0) {
+            double alpha;
+            if (vgst <= (vds * inst_.MOS1mode)) {
+                alpha = 0.0;  // saturation region
+            } else {
+                alpha = 1.0 - (vds * inst_.MOS1mode / (model_->MOS1type * inst_.MOS1vdsat));
+            }
+            const double beta = inst_.MOS1tTransconductance * inst_.MOS1m * inst_.MOS1w / leff;
+            Sid = 2.0 / 3.0 * beta * vgst * (1.0 + alpha + alpha * alpha) / (1.0 + alpha) *
+                  model_->MOS1gdsnoi;
         } else {
-            coxSquared = model_->MOS1oxideCapFactor;
+            Sid = 0.0;  // subthreshold region
         }
-        coxSquared *= coxSquared;
-        double S_fl = KF * std::pow(Id, AF) /
-                      (freq * inst_.MOS1w * m * EffectiveLength * coxSquared);
-        sources.push_back({dp_node, sp_node, m * S_fl});
     }
+    sources.push_back({dp_node, sp_node, four_kt * Sid});
+
+    const double kf = model_->MOS1fNcoef;
+    const double af = model_->MOS1fNexp;
+    double S_fl = 0.0;
+    switch (model_->MOS1nlev) {
+    case 0:
+        S_fl = m * kf * std::exp(af * std::log(std::max(std::abs(inst_.MOS1cd / m), N_MINLOG))) /
+               (freq * leff * leff * std::sqrt(coxSquared));
+        break;
+    case 1:
+        S_fl = m * kf * std::exp(af * std::log(std::max(std::abs(inst_.MOS1cd / m), N_MINLOG))) /
+               (freq * inst_.MOS1w * leff * std::sqrt(coxSquared));
+        break;
+    case 2:
+    case 3:
+        S_fl = kf * inst_.MOS1gm * inst_.MOS1gm / m /
+               (std::pow(freq, af) * inst_.MOS1w * leff * std::sqrt(coxSquared));
+        break;
+    default:
+        break;
+    }
+    sources.push_back({dp_node, sp_node, S_fl});
 
     return sources;
 }
