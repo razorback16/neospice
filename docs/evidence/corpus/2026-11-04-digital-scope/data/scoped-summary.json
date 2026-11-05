@@ -1,0 +1,224 @@
+{
+ "checkpoint36": {
+  "counts_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 1282,
+    "MATCH": 22340,
+    "MISMATCH": 781,
+    "NEO_ONLY": 5324,
+    "NG_ONLY": 493
+   },
+   "primary": {
+    "BOTH_FAIL": 4003,
+    "MATCH": 19923,
+    "MISMATCH": 866,
+    "NEO_ONLY": 3852,
+    "NEO_TRIVIAL": 3809,
+    "NG_ONLY": 224
+   }
+  },
+  "excluded_both_trivial_matches": {
+   "primary": 103
+  },
+  "metrics": {
+   "isolated_driven": {
+    "both_successful": 23121,
+    "both_trivial_matches": 0,
+    "conditional_match_fraction": 0.9662211842048354,
+    "matched_fraction_all": 0.7392455327597618,
+    "total": 30220
+   },
+   "primary": {
+    "both_successful": 20789,
+    "both_trivial_matches": 10018,
+    "conditional_match_fraction": 0.9583433546587138,
+    "matched_fraction_all": 0.6096948924319858,
+    "total": 32677
+   }
+  },
+  "out_of_scope_by_variant": {
+   "isolated_driven": {
+    "digital_primitives": 2231
+   },
+   "primary": {
+    "digital_primitives": 2231
+   }
+  },
+  "out_of_scope_prior_status_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 55,
+    "MATCH": 107,
+    "MISMATCH": 491,
+    "NEO_ONLY": 1578
+   },
+   "primary": {
+    "BOTH_FAIL": 101,
+    "MATCH": 104,
+    "MISMATCH": 407,
+    "NEO_ONLY": 327,
+    "NEO_TRIVIAL": 1292
+   }
+  },
+  "triage_reconciliation": {
+   "isolated_driven_mismatch": {
+    "library_digital=False,excluded=False": 763,
+    "library_digital=False,excluded=True": 9,
+    "library_digital=True,excluded=False": 18,
+    "library_digital=True,excluded=True": 482
+   },
+   "library_digital_in_scope_primary_mismatch": {
+    "count": 34,
+    "driven_status": {
+     "MISMATCH": 8,
+     "NEO_ONLY": 26
+    },
+    "files": {
+     "uncategorized/spice_complete/Digio.lib": 2,
+     "uncategorized/spice_complete/analog.lib": 32
+    }
+   },
+   "primary_mismatch": {
+    "library_digital=False,excluded=False": 832,
+    "library_digital=False,excluded=True": 9,
+    "library_digital=True,excluded=False": 34,
+    "library_digital=True,excluded=True": 398
+   }
+  },
+  "unscoped_counts_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 1337,
+    "MATCH": 22447,
+    "MISMATCH": 1272,
+    "NEO_ONLY": 6902,
+    "NG_ONLY": 493
+   },
+   "primary": {
+    "BOTH_FAIL": 4104,
+    "MATCH": 20027,
+    "MISMATCH": 1273,
+    "NEO_ONLY": 4179,
+    "NEO_TRIVIAL": 5101,
+    "NG_ONLY": 224
+   }
+  }
+ },
+ "criterion": "A fixture is out of scope when its expanded subcircuit hierarchy (the deck, the files it includes, and every subcircuit body reachable through X instances) contains a PSpice digital primitive (a U instance whose primitive keyword is in the neospice keyword set) or a PSpice digital interface device (an N or O instance with a DGTLNET= attribute). A case is out of scope when any of its planned fixtures is. The test reads only the input netlist and library text; no simulator outcome is used.",
+ "criterion_id": "pspice-digital-primitives-v1",
+ "excluded_cases": 2231,
+ "excluded_fixtures_by_variant": {
+  "isolated_driven": 2231,
+  "primary": 2231
+ },
+ "implementation": {
+  "path": "tools/digital_scope.py",
+  "sha256": "b609be271c7fb568d3c38f1509644a8666d614120ba7fb0ff9dd6b937994e656"
+ },
+ "inputs": {
+  "ck36_records": {
+   "bytes": 37254053,
+   "path": "/home/subhagato/Codes/neospice/docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-records.json.gz",
+   "sha256": "8572c8f05e40acbd8a15a8dd8018627b2b04bbd58b5a15c8bbff82501a3d00bf"
+  },
+  "ck36_summary": {
+   "bytes": 400445,
+   "path": "/home/subhagato/Codes/neospice/.claude/worktrees/agent-abbf419ac4c956fb8/docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-summary.json",
+   "sha256": "e942cc7b4edff0e6b9f0fc1653a078ddac824e950b69a12cd682aeec1e315969"
+  },
+  "manifest": {
+   "bytes": 99127060,
+   "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/5f066451-def0-455d-8c0d-1eb7f0de17be/scratchpad/kicad-freeze/manifest.json",
+   "sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542"
+  },
+  "run1028_ledger": {
+   "bytes": 7123091,
+   "path": "/tmp/claude-1000/-home-subhagato-Codes-neospice/1ff33a94-63af-4044-8073-32293524f156/scratchpad/work/main1028.jsonl.gz",
+   "sha256": "8f70802004c55102c0ceaa244704ebfb15bbc9f69ca07c622555fe1c165e7b39"
+  },
+  "run1028_summary": {
+   "bytes": 5940,
+   "path": "/home/subhagato/Codes/neospice/.claude/worktrees/agent-abbf419ac4c956fb8/docs/evidence/ieee-access/2026-11-03-corpus-amdlu-regression/summary.json",
+   "sha256": "60c05b9c99e6fc26ecf5d577f838dd75dc5a22bc35a149965bcb497d62f07169"
+  },
+  "scope": {
+   "bytes": 1148620,
+   "path": "docs/evidence/corpus/2026-11-04-digital-scope/scope-digital-v1.json",
+   "sha256": "ff8e9637c22163365d62c07525ec1219baf91f96d4aeee2e640285686dcf75f8"
+  }
+ },
+ "label": "out of scope: digital primitives",
+ "note": "Out-of-scope fixtures are not a comparison status. out_of_scope_prior_status_by_variant records what the unscoped runs called them, for disclosure only.",
+ "run_2026_10_28": {
+  "counts_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 1270,
+    "MATCH": 22773,
+    "MISMATCH": 779,
+    "NEO_ONLY": 5339,
+    "NG_ONLY": 59
+   },
+   "primary": {
+    "BOTH_FAIL": 3758,
+    "MATCH": 20117,
+    "MISMATCH": 864,
+    "NEO_ONLY": 3856,
+    "NEO_TRIVIAL": 4052,
+    "NG_ONLY": 30
+   }
+  },
+  "flagged_without_neospice_digital_error": {
+   "isolated_driven:BOTH_FAIL:neospice failed earlier: parse_error": 55,
+   "isolated_driven:NEO_ONLY:X instance of the case subcircuit skipped for a port-count mismatch": 522,
+   "primary:BOTH_FAIL:neospice failed earlier: parse_error": 89,
+   "primary:NEO_ONLY:X instance of the case subcircuit skipped for a port-count mismatch": 64,
+   "primary:NEO_TRIVIAL:X instance of the case subcircuit skipped for a port-count mismatch": 458
+  },
+  "jobs": 8,
+  "out_of_scope_by_variant": {
+   "isolated_driven": {
+    "digital_primitives": 2231
+   },
+   "primary": {
+    "digital_primitives": 2231
+   }
+  },
+  "out_of_scope_prior_status_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 1111,
+    "NEO_ONLY": 522,
+    "NG_ONLY": 598
+   },
+   "primary": {
+    "BOTH_FAIL": 1198,
+    "NEO_ONLY": 64,
+    "NEO_TRIVIAL": 458,
+    "NG_ONLY": 511
+   }
+  },
+  "timeout_seconds": 10.0,
+  "unscoped_counts_by_variant": {
+   "isolated_driven": {
+    "BOTH_FAIL": 2381,
+    "MATCH": 22773,
+    "MISMATCH": 779,
+    "NEO_ONLY": 5861,
+    "NG_ONLY": 657
+   },
+   "primary": {
+    "BOTH_FAIL": 4956,
+    "MATCH": 20117,
+    "MISMATCH": 864,
+    "NEO_ONLY": 3920,
+    "NEO_TRIVIAL": 4510,
+    "NG_ONLY": 541
+   }
+  },
+  "validation_against_neospice_messages": {
+   "isolated_driven:static=False,neospice_digital_error=False": 30220,
+   "isolated_driven:static=True,neospice_digital_error=False": 577,
+   "isolated_driven:static=True,neospice_digital_error=True": 1654,
+   "primary:static=False,neospice_digital_error=False": 32677,
+   "primary:static=True,neospice_digital_error=False": 611,
+   "primary:static=True,neospice_digital_error=True": 1620
+  }
+ }
+}

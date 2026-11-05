@@ -13,6 +13,10 @@ Result categories:
   NG_ONLY    — ngspice converges, neospice fails
   BOTH_FAIL  — neither simulator converges
 
+Fixtures whose expanded hierarchy contains a PSpice digital primitive
+(tools/digital_scope.py) are not run. They are reported as a separate
+"out of scope: digital primitives" count, never as one of the classes above.
+
 Usage:
     python3 tools/compare_kicad_models.py [options]
     python3 tools/compare_kicad_models.py --max 100 --verbose
@@ -42,6 +46,27 @@ from test_kicad_models import (
     extract_models, extract_subcircuits, make_model_test,
     make_subcircuit_test, KICAD_LIB
 )
+import digital_scope
+
+OUT_OF_SCOPE_DIGITAL = 'out of scope: digital primitives'
+
+
+def split_out_of_scope(tests, scanner=None):
+    """(in-scope tests, out-of-scope records) by the static digital criterion.
+
+    `tests` are (kind, name, info, netlist, file) tuples. The netlist is read
+    as written; no simulator is run.
+    """
+    scanner = scanner or digital_scope.Scanner(KICAD_LIB)
+    kept, excluded = [], []
+    for test in tests:
+        result = scanner.scan_deck(test[3], Path.cwd())
+        if result['digital']:
+            excluded.append(dict(kind=test[0], name=test[1], info=test[2], file=test[4],
+                                 category='digital_primitives', evidence=result['evidence'][:1]))
+        else:
+            kept.append(test)
+    return kept, excluded
 
 # Standard SPICE tolerances
 RELTOL = 1e-3    # 0.1%
@@ -893,7 +918,11 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
 
+    all_tests, out_of_scope = split_out_of_scope(all_tests)
     total = len(all_tests)
+    if out_of_scope:
+        print(f"{OUT_OF_SCOPE_DIGITAL}: {len(out_of_scope)} test circuits not run "
+              f"(criterion {digital_scope.CRITERION_ID})")
     print(f"Running {total} test circuits through both simulators...")
     print()
 
@@ -972,6 +1001,9 @@ def main():
             pct = 100.0 * stats[status] / total
             bar = '#' * int(pct / 2)
             print(f"  {status:11s}: {stats[status]:5d} / {total}  ({pct:5.1f}%)  {bar}")
+
+    print(f"  {'OUT_OF_SCOPE':11s}: {len(out_of_scope):5d}  ({OUT_OF_SCOPE_DIGITAL}; "
+          f"not run, not in the {total} above)")
 
     match_rate = 100.0 * stats['MATCH'] / total if total else 0
     # NEO_TRIVIAL is excluded from "agreement": it is neither a value match nor a
@@ -1093,6 +1125,13 @@ def main():
         save_data = {
             'total': total,
             'stats': dict(stats),
+            'out_of_scope': {
+                'label': OUT_OF_SCOPE_DIGITAL,
+                'criterion_id': digital_scope.CRITERION_ID,
+                'implementation_sha256': digital_scope.implementation_sha256(),
+                'count': len(out_of_scope),
+                'cases': out_of_scope,
+            },
             'timeout_seconds': args.timeout,
             'source_revisions': revisions,
             'reltol': RELTOL,

@@ -1,0 +1,51 @@
+{
+ "class_b_in_scope": {
+  "cases": 4508,
+  "driven_clean": 2311,
+  "driven_clean_libraries": 104,
+  "driven_dropped": 2197,
+  "libraries": 253
+ },
+ "class_b_out_of_scope": {
+  "cases": 1532,
+  "driven_clean": 0,
+  "driven_clean_libraries": 0,
+  "driven_dropped": 1532,
+  "libraries": 15
+ },
+ "in_scope_class_counts": {
+  "A_validated": 1854,
+  "B_ng_fails_both": 4508,
+  "C_primary_only": 85,
+  "D_disagree": 83,
+  "E_other_neo": 71,
+  "N_driven_only": 771,
+  "T_trivial_other": 46,
+  "T_trivial_valid": 955,
+  "X_timeout": 59
+ },
+ "in_scope_validated_agreement": {
+  "agree": 1854,
+  "fraction": 0.9571502323180175,
+  "validatable": 1937
+ },
+ "input": {
+  "path": "/home/subhagato/Codes/neospice/docs/evidence/ieee-access/2026-11-03-parse-robustness/checkpoint36-classification.json.gz",
+  "sha256": "055a45ddcb84f1e73169d05491916d7024275eb40667cc71931b801d595531de"
+ },
+ "out_of_scope_class_counts": {
+  "B_ng_fails_both": 1532,
+  "D_disagree": 20,
+  "N_driven_only": 46,
+  "T_trivial_other": 64,
+  "T_trivial_valid": 3
+ },
+ "primary_neospice_only_fixtures": {
+  "excluded": 1619,
+  "in_scope": 7661
+ },
+ "primary_neospice_only_trivial": {
+  "excluded": 1292,
+  "in_scope": 3809
+ }
+}

@@ -2,7 +2,10 @@
 """tables/tab_corpus.tex: KiCad corpus outcome counts against ngspice 47.
 
 Same inputs and checks as fig_corpus.py (see corpus_data.py): the
-checkpoint-36 full run, 34,908 declaration cases, 67,359 fixture runs.
+checkpoint-36 full run under the declared scope. 2,231 of the 34,908
+declaration cases use PSpice digital primitives; they are out of scope,
+excluded, and given as one separate row, never as an outcome. The in-scope
+population is 32,677 cases and 62,897 fixture runs.
 Primary and isolated-driven populations are reported in separate columns
 and are not pooled. The matched fraction among fixtures where both engines
 succeed is MATCH / (MATCH + MISMATCH), as in the run's summary metrics.
@@ -41,7 +44,9 @@ def main():
         r"\begin{table}[!t]",
         r"\centering",
         r"\caption{KiCad corpus outcomes against ngspice~47 (full run, checkpoint~36): "
-        f"{d['n_cases']:,} declaration cases, {d['n_fixtures']:,} fixture runs, all \\texttt{{.op}}. "
+        f"{d['n_cases']:,} in-scope declaration cases, {d['n_fixtures']:,} fixture runs, all \\texttt{{.op}}. "
+        f"{d['excluded_cases']:,} cases that use PSpice digital primitives are out of scope and excluded; "
+        r"neospice has no digital engine. "
         r"Primary fixtures wrap the declaration in a bare fixture; isolated-driven fixtures add a stimulus. "
         r"The two populations are not pooled. A trivial solution has all node voltages below the "
         r"corpus threshold.}",
@@ -60,7 +65,9 @@ def main():
         lines.append(f"{ROW_LABEL[s]} & {a:,} & {pct(a, tot['primary'])} & {b:,} & "
                      f"{pct(b, tot['isolated_driven'])} \\\\")
     lines.append(r"\midrule")
-    lines.append(f"Total fixture runs & {tot['primary']:,} & 100.0 & {tot['isolated_driven']:,} & 100.0 \\\\")
+    lines.append(f"Total in-scope fixture runs & {tot['primary']:,} & 100.0 & {tot['isolated_driven']:,} & 100.0 \\\\")
+    lines.append(f"Out of scope: digital primitives & {d['out_of_scope']['primary']:,} & -- & "
+                 f"{d['out_of_scope']['isolated_driven']:,} & -- \\\\")
     both = {v: counts[v]["MATCH"] + counts[v]["MISMATCH"] for v in cd.VARIANTS}
     for v in cd.VARIANTS:
         m = d["metrics"][v]
@@ -75,7 +82,8 @@ def main():
     for v in cd.VARIANTS:
         print(v, {s: disp[v].get(s, 0) for s in cd.DISPLAY}, "both", both[v],
               f"cond.match={counts[v]['MATCH'] / both[v]:.4f}")
-    common.write_table("tab_corpus.tex", "\n".join(lines), [common.CORPUS_SUMMARY, common.CORPUS_RECORDS])
+    common.write_table("tab_corpus.tex", "\n".join(lines), [common.CORPUS_SUMMARY, common.CORPUS_RECORDS,
+                                                            common.CORPUS_SCOPE, common.CORPUS_SCOPED_SUMMARY])
 
 
 def main_alt():
@@ -88,8 +96,9 @@ def main_alt():
         r"\centering",
         r"\caption{KiCad corpus outcomes against ngspice~47 (full run of 2026-10-28, neospice source "
         r"identical to the release revision): "
-        f"{d['n_cases']:,} declaration cases, {d['n_fixtures']:,} fixture runs, all \\texttt{{.op}}, "
+        f"{d['n_cases']:,} in-scope declaration cases, {d['n_fixtures']:,} fixture runs, all \\texttt{{.op}}, "
         f"{d['jobs']} parallel jobs, {d['timeout_s']:.0f}\\,s timeout per fixture on a loaded host. "
+        f"{d['excluded_cases']:,} cases that use PSpice digital primitives are out of scope and excluded. "
         r"Primary and isolated-driven populations are not pooled. For this run the archive records no "
         r"trivial-solution split, so Match includes matches where both solutions are trivial.}",
         r"\label{tab:corpus}",
@@ -108,7 +117,9 @@ def main_alt():
                      f"{pct(b, tot['isolated_driven'])} \\\\")
     lines += [
         r"\midrule",
-        f"Total fixture runs & {tot['primary']:,} & 100.0 & {tot['isolated_driven']:,} & 100.0 \\\\",
+        f"Total in-scope fixture runs & {tot['primary']:,} & 100.0 & {tot['isolated_driven']:,} & 100.0 \\\\",
+        f"Out of scope: digital primitives & {d['out_of_scope']['primary']:,} & -- & "
+        f"{d['out_of_scope']['isolated_driven']:,} & -- \\\\",
         f"Both engines succeed & {both['primary']:,} & {pct(both['primary'], tot['primary'])} & "
         f"{both['isolated_driven']:,} & {pct(both['isolated_driven'], tot['isolated_driven'])} \\\\",
         r"Match among both-succeed & \multicolumn{2}{r}{" + pct(counts['primary']['MATCH'], both['primary']) +
@@ -118,7 +129,8 @@ def main_alt():
     ]
     for v in cd.VARIANTS:
         print(v, dict(counts[v]), "both", both[v], f"cond.match={counts[v]['MATCH'] / both[v]:.4f}")
-    common.write_table("tab_corpus_2026-10-28.tex", "\n".join(lines), [cd.ALT_RUN])
+    common.write_table("tab_corpus_2026-10-28.tex", "\n".join(lines), [cd.ALT_RUN, common.CORPUS_SCOPE,
+                                                                        common.CORPUS_SCOPED_SUMMARY])
 
 
 if __name__ == "__main__":

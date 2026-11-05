@@ -16,6 +16,7 @@ from test_kicad_models import (
     extract_models, extract_subcircuits, make_model_test, make_subcircuit_test,
 )
 from compare_kicad_models import make_isolated_driven_netlist
+import digital_scope
 
 SCHEMA = 'neospice-kicad-inputs-v1'
 CORPUS_REVISION = 'a8688952bcaab19f567bc4db237b60bde03ef310'
@@ -235,12 +236,171 @@ def verify(root, output):
     return manifest
 
 
+# ---------------------------------------------------------------------------
+# Declared scope exclusions.
+#
+# A scope file is a versioned overlay on a frozen input manifest. It names the
+# manifest by SHA-256 and never modifies it, so the original experiment stays
+# reproducible. Each exclusion records a static criterion, the hash of the
+# module that implements it and the exact excluded case IDs. Excluded fixtures
+# are reported as out of scope, never as a comparison outcome.
+# ---------------------------------------------------------------------------
+
+SCOPE_SCHEMA = 'neospice-kicad-scope-v1'
+DIGITAL_CATEGORY = 'digital_primitives'
+OUT_OF_SCOPE_LABEL = {DIGITAL_CATEGORY: 'out of scope: digital primitives'}
+
+
+def scan_cases(corpus, inputs, cases):
+    """{case_id: {variant: criterion result}} for every planned fixture of `cases`."""
+    corpus, inputs = Path(corpus).resolve(), Path(inputs).resolve()
+    scanner = digital_scope.Scanner(corpus, inputs / 'assets')
+    result = {}
+    for row in cases:
+        for item in row['fixtures']:
+            template = (inputs / item['assets']['netlist']['path']).read_text()
+            result.setdefault(row['case_id'], {})[item['variant']] = digital_scope.scan_fixture(
+                scanner, template, CORPUS_TOKEN, corpus, ASSET_TOKEN, inputs / 'assets', inputs)
+    return result
+
+
+def excluded_case_ids(scan):
+    """A case is out of scope when any of its planned fixtures is."""
+    return sorted(c for c, variants in scan.items() if any(r['digital'] for r in variants.values()))
+
+
+def build_scope(corpus, inputs):
+    """Scope overlay for a verified frozen manifest. Runs no simulator."""
+    manifest = verify(corpus, inputs)
+    manifest_sha = digest((Path(inputs) / 'manifest.json').read_bytes())
+    scan = scan_cases(corpus, inputs, manifest['cases'])
+    excluded = set(excluded_case_ids(scan))
+    fixtures, cases, xspice, disagree = Counter(), [], Counter(), 0
+    for row in manifest['cases']:
+        variants = scan[row['case_id']]
+        for variant, r in variants.items():
+            if r['xspice_digital'] and row['case_id'] not in excluded:
+                xspice[variant] += 1
+        if row['case_id'] not in excluded:
+            continue
+        if len({r['digital'] for r in variants.values()}) > 1:
+            disagree += 1
+        for variant in variants:
+            fixtures[variant] += 1
+        primary = variants['primary']
+        cases.append(dict(case_id=row['case_id'], file=row['identity']['file'],
+                          name=row['identity']['name'],
+                          flagged_variants=sorted(v for v, r in variants.items() if r['digital']),
+                          evidence=(primary['evidence'] or next(
+                              r['evidence'] for r in variants.values() if r['digital']))[0]))
+    cases.sort(key=lambda c: c['case_id'])
+    return dict(
+        schema=SCOPE_SCHEMA,
+        base_manifest=dict(schema=manifest['schema'], sha256=manifest_sha,
+                           cases=len(manifest['cases']),
+                           fixtures=sum(len(c['fixtures']) for c in manifest['cases'])),
+        exclusions=[dict(
+            category=DIGITAL_CATEGORY, label=OUT_OF_SCOPE_LABEL[DIGITAL_CATEGORY],
+            criterion_id=digital_scope.CRITERION_ID, criterion=digital_scope.CRITERION,
+            implementation=dict(path='tools/digital_scope.py',
+                                sha256=digital_scope.implementation_sha256()),
+            excluded_cases=len(cases),
+            excluded_fixtures_by_variant=dict(sorted(fixtures.items())),
+            cases_with_variant_disagreement=disagree,
+            case_ids=[c['case_id'] for c in cases],
+            cases=cases)],
+        diagnostics=dict(
+            in_scope_fixtures_with_xspice_digital_code_models=dict(sorted(xspice.items())),
+            note='XSPICE A devices with digital code models are not excluded by this criterion; '
+                 'they remain in the comparison accounting.'),
+        note='Overlay on the frozen manifest named by base_manifest.sha256, which is unchanged. '
+             'Excluded cases are reported as out of scope, never as a comparison status.')
+
+
+def load_scope(path):
+    scope = json.loads(Path(path).read_text())
+    if scope.get('schema') != SCOPE_SCHEMA:
+        raise ValueError('unsupported scope schema')
+    return scope
+
+
+def verify_scope(corpus, inputs, scope, *, rescan=True):
+    """Check a scope overlay against its frozen manifest and, by default, rescan.
+
+    The rescan must reproduce the recorded case IDs with the current criterion
+    implementation, so a stale or edited exclusion list cannot be used.
+    """
+    manifest = verify(corpus, inputs)
+    actual = digest((Path(inputs) / 'manifest.json').read_bytes())
+    if scope['base_manifest']['sha256'] != actual:
+        raise ValueError('scope names a different input manifest')
+    known = {c['case_id'] for c in manifest['cases']}
+    for exclusion in scope['exclusions']:
+        if exclusion['category'] != DIGITAL_CATEGORY:
+            raise ValueError(f"unknown scope category {exclusion['category']}")
+        ids = exclusion['case_ids']
+        if ids != sorted(set(ids)) or not set(ids) <= known or len(ids) != exclusion['excluded_cases']:
+            raise ValueError('scope case IDs are unsorted, duplicated, unknown or miscounted')
+        if exclusion['implementation']['sha256'] != digital_scope.implementation_sha256():
+            raise ValueError('scope was built by a different criterion implementation; rebuild it')
+        if rescan and excluded_case_ids(scan_cases(corpus, inputs, manifest['cases'])) != ids:
+            raise ValueError('scope case IDs do not reproduce from the inputs')
+    return manifest
+
+
+def scope_case_ids(scope):
+    """{case_id: category} for every excluded case."""
+    return {c: e['category'] for e in scope['exclusions'] for c in e['case_ids']}
+
+
+def apply_scope(outcomes, excluded):
+    """Split archived fixture outcomes into in-scope counts and out-of-scope counts.
+
+    `outcomes` are rows with case_id, variant and status. `excluded` maps case
+    IDs to a category. Out-of-scope fixtures are counted by category only; the
+    status they had before the exclusion is kept separately for disclosure.
+    """
+    in_scope, out_of_scope, prior = {}, {}, {}
+    for row in outcomes:
+        variant = row['variant']
+        category = excluded.get(row['case_id'])
+        if category is None:
+            in_scope.setdefault(variant, Counter())[row['status']] += 1
+        else:
+            out_of_scope.setdefault(variant, Counter())[category] += 1
+            prior.setdefault(variant, Counter())[row['status']] += 1
+    plain = lambda d: {k: dict(sorted(v.items())) for k, v in sorted(d.items())}
+    return dict(counts_by_variant=plain(in_scope), out_of_scope_by_variant=plain(out_of_scope),
+                out_of_scope_prior_status_by_variant=plain(prior))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('freeze', 'verify'))
+    parser.add_argument('action', choices=('freeze', 'verify', 'scope', 'verify-scope'))
     parser.add_argument('--corpus', type=Path, required=True, help='pinned KiCad Models directory')
     parser.add_argument('--output', type=Path, required=True, help='new local experiment directory')
+    parser.add_argument('--scope', type=Path,
+                        help='scope overlay to write (scope) or check (verify-scope)')
     args = parser.parse_args()
+    if args.action in ('scope', 'verify-scope'):
+        if args.scope is None:
+            parser.error('--scope is required')
+        if args.action == 'scope':
+            if args.scope.exists():
+                parser.error('--scope output already exists')
+            scope = build_scope(args.corpus, args.output)
+            args.scope.write_text(json.dumps(scope, indent=1, sort_keys=True, allow_nan=False) + '\n')
+        else:
+            scope = load_scope(args.scope)
+            verify_scope(args.corpus, args.output, scope)
+        exclusion = scope['exclusions'][0]
+        print(json.dumps(dict(base_manifest_sha256=scope['base_manifest']['sha256'],
+                              criterion_id=exclusion['criterion_id'],
+                              implementation_sha256=exclusion['implementation']['sha256'],
+                              excluded_cases=exclusion['excluded_cases'],
+                              excluded_fixtures_by_variant=exclusion['excluded_fixtures_by_variant'],
+                              scope_sha256=digest(args.scope.read_bytes())), indent=2))
+        return
     manifest = freeze(args.corpus, args.output) if args.action == 'freeze' else verify(args.corpus, args.output)
     print(json.dumps(dict(cases=len(manifest['cases']),
                           fixtures=sum(len(c['fixtures']) for c in manifest['cases']),

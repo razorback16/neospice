@@ -12,6 +12,17 @@ archive `2026-09-11-checkpoint36-full-corpus.tar.gz`. Every corpus fixture in
 that run is a `.op` deck, so only the `dc_op` column of the [support
 matrix](support-matrix.md) is involved.
 
+**Declared scope.** 2,231 of the 34,908 cases use PSpice digital primitives.
+They are out of scope and excluded: 2,231 primary and 2,231 driven fixtures.
+neospice has no digital engine, and none is planned. The criterion is static
+(`tools/digital_scope.py`, `pspice-digital-primitives-v1`). It reads the
+fixture netlist and library text and uses no simulator outcome. Excluded
+fixtures appear as one "out of scope: digital primitives" count, never as
+an outcome class. The scope overlay and the recomputation are in
+[`evidence/corpus/2026-11-04-digital-scope/`](evidence/corpus/2026-11-04-digital-scope/README.md).
+The in-scope checkpoint 36 population is 32,677 primary and 30,220 driven
+fixtures.
+
 **This classification is against checkpoint 36 and is not a current-state
 report.** Checkpoint 36 predates every phase-3 change. Classification by device
 family and root cause carries forward. Any claim that a cluster is *fixed*
@@ -43,19 +54,30 @@ Deriving it from corpus agreement would make the classification circular.
 
 Subcircuit cases have two planned variants: `primary` (the declaration wrapped in a bare
 fixture) and `isolated_driven` (the same declaration with a stimulus source).
-1,273 primary and 1,272 driven cases mismatch. 743 cases mismatch in both, so
-1,802 distinct cases are involved.
+Under the declared scope, 866 primary and 781 driven fixtures mismatch. Without
+the scope, the counts were 1,273 and 1,272. The 407 primary and 491 driven
+mismatches that use PSpice digital primitives are out of scope and excluded.
 
 | Class | Primary mismatches | Same case, driven variant | Reading |
 | --- | --- | --- | --- |
 | Unrowed analog | 576 | 264 MISMATCH, 290 NEO_ONLY, 21 MATCH, 1 BOTH_FAIL | Outside the claim |
-| Digital (PSpice U devices) | 441 | 415 MISMATCH, 26 NEO_ONLY | Outside the claim, **and silently wrong** |
+| Digital library, analog hierarchy | 34 | 8 MISMATCH, 26 NEO_ONLY | Not triaged |
 | In scope | 194 | 181 MATCH, 9 MISMATCH, 4 absent | Defects to fix |
 | Unverified model | 62 | 55 MISMATCH, 7 MATCH | Outside the claim |
 
+Before the scope, a "Digital (PSpice U devices)" row held 441 primary
+mismatches, found by a library test. 407 of them are out of scope. The other
+34 are analog hierarchies in libraries that also define digital models: 32 in
+`analog.lib` and 2 in `Digio.lib`. The earlier text below says all 34 are in
+`analog.lib`. The 407 excluded fixtures are in `dig000.lib` (289), `dig874.lib`
+(44), `cmos.lib` (31), `dig652.lib` (22), `dig150.lib` (9), `ecl.lib` (6) and
+`dig250.lib` (6). The other three rows contain no excluded case. Their 832
+cases are exactly the in-scope primary mismatches whose library has no digital
+model. The recomputation in `recompute.py` cross-tabulates this.
+
 The decisive column is the third one. **181 of the 194 in-scope primary
 mismatches match when the same subcircuit is driven.** The in-scope population
-that survives a stimulus is nine cases, not 1,273.
+that survives a stimulus is nine cases, not 866.
 
 ## In scope
 
@@ -112,9 +134,13 @@ have no driven variant in the run, so nothing is claimed about them. These are
 recorded as ill-posed fixtures. The comparison tolerance is not changed to
 accommodate them.
 
-## Digital: outside the claim, and silently wrong
+## Digital: out of scope, and silently wrong before a7deb42
 
-441 primary and 491 driven mismatches are classified here as digital, by the
+This section records why the digital fixtures were taken out. They are no
+longer in any outcome count. Under the declared scope, the 407 primary and
+491 driven mismatches below are reported only as out of scope.
+
+At checkpoint 36, 441 primary and 491 driven mismatches were classified as digital, by the
 presence of PSpice digital `.model` types -- `UGATE`, `UEFF`, `UTGATE`, `UGFF`,
 `UIO`, `DINPUT`, `DOUTPUT`, `UPLD` -- anywhere in the library the fixture
 includes, concentrated in `dig000.lib` (289), `dig874.lib` (44), `analog.lib`
@@ -212,6 +238,8 @@ NG_ONLY count rose from 224 to 541. The investigation is archived in
   407 were MISMATCH before and 104 were MATCH. The MATCH results were
   accidental agreement on circuits with their digital cards dropped. The same
   commit moved 1,097 primary NEO_ONLY and NEO_TRIVIAL fixtures to BOTH_FAIL.
+  All of these fixtures are now out of scope (see "Declared scope" above).
+  Under the scope, the 2026-10-28 run has 30 primary and 59 driven NG_ONLY.
 - **30 primary fixtures were already NG_ONLY at checkpoint 36, with the same
   failure.**
   - 15 do not converge at the DC operating point.
@@ -230,7 +258,7 @@ unchanged. None is a numerical regression. Reference values are bit-identical
 for all 45,731 fixtures where ngspice succeeds in both runs.
 
 The GAUSS and `OpAmp_BB` failures are fixed in 9ff1b2b and a07783f, so
-primary NG_ONLY drops to 534. 3 of the 7 fixed fixtures now MATCH and 4 now
+primary NG_ONLY drops to 534 without the scope, or 23 in scope. 3 of the 7 fixed fixtures now MATCH and 4 now
 MISMATCH. The remaining open items are listed in the evidence README:
 
 - the DIO `vj` allowlist (diode device)
