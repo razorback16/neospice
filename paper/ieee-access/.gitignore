@@ -1,0 +1,13 @@
+# IEEE Access template files are not redistributed (Adobe-copyrighted fonts).
+# Install them with fetch_template.sh from the official template zip.
+ieeeaccess.cls
+IEEEtran.cls
+IEEEtran.bst
+spotcolor.sty
+*.fd
+*.map
+*.pfb
+*.tfm
+logo.png
+notaglinelogo.png
+bullet.png

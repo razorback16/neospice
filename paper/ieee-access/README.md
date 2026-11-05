@@ -18,7 +18,7 @@ work in preparation (`neospicejoss` in `refs.bib`).
 |---|---|---|
 | `main.tex` | I1 | Manuscript |
 | `refs.bib` | I1 | Bibliography. Every DOI was resolved through the Crossref API on 2026-11-03, and its metadata was checked. |
-| `ieeeaccess.cls`, `IEEEtran.cls`, `IEEEtran.bst`, `spotcolor.sty`, `*.fd`, `*.map`, `*.pfb`, `*.tfm`, `logo.png`, `notaglinelogo.png`, `bullet.png` | I1 | Unmodified files from the official IEEE Access template (see below) |
+| `ieeeaccess.cls`, `IEEEtran.cls`, `IEEEtran.bst`, `spotcolor.sty`, `*.fd`, `*.map`, `*.pfb`, `*.tfm`, `logo.png`, `notaglinelogo.png`, `bullet.png` | I1 | Unmodified files from the official IEEE Access template. Not committed; install them with `fetch_template.sh` (see below) |
 | `figures/`, `tables/`, `scripts/` | I2 | Generated figures and tables, and the scripts that make them |
 | `claims.md` | I3 | Claim ledger |
 
@@ -30,8 +30,17 @@ These files come from the official IEEE Access LaTeX template,
 `60c7efc9db8ac9e8bdb31c550ad4e03cb6f258a878ececc0bc690b6203e45a67`.
 The download link is behind a Cloudflare check, so it was fetched with a
 browser. The template's sample content (`access.tex`, sample figures, author
-photos) is not copied. The class, style, font and logo files are copied
-unchanged. The template was **not** replaced by IEEEtran journal mode.
+photos) is not used. The template was **not** replaced by IEEEtran journal
+mode.
+
+The class, style, font and logo files are **not committed**: the fonts are
+Adobe-copyrighted and IEEE provides them to authors, not for redistribution.
+Download the zip from the page above, then install the files next to
+`main.tex`; the script checks the SHA-256 above:
+
+```sh
+paper/ieee-access/fetch_template.sh /path/to/ACCESS_latex_template_20260513-1-1.zip
+```
 
 ## Build
 
