@@ -10,6 +10,8 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include "devices/vbic/vbic_device.hpp"
+#include "parser/netlist_parser.hpp"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -292,4 +294,182 @@ TEST_F(VBICValidation, ExcessPhaseNoise) {
         const auto comparison = compare_noise(expected, std::get<NoiseResult>(result.analysis));
         EXPECT_TRUE(comparison.passed) << comparison.worst_signal << " " << comparison.worst_error;
     }
+}
+
+// ============================================================================
+// ngspice 47 re-migration: temperature, multiplier, overlap, self-heating,
+// queries and noise
+// ============================================================================
+
+namespace {
+
+template <typename Result>
+void strip_internal_nodes(Result& r) {
+    std::erase_if(r.voltages, [](const auto& item) { return item.first.find('#') != std::string::npos; });
+    std::erase_if(r.currents, [](const auto& item) { return item.first.find('#') != std::string::npos; });
+}
+
+std::string circuit_path(const std::string& name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+// Largest relative difference of two ngspice output-noise spectra.
+double max_onoise_difference(const NgspiceNoiseResult& a, const NgspiceNoiseResult& b) {
+    double worst = 0.0;
+    const size_t n = std::min(a.onoise_spectrum.size(), b.onoise_spectrum.size());
+    for (size_t i = 0; i < n; ++i) {
+        const double denom = std::max(std::abs(a.onoise_spectrum[i]), 1e-30);
+        worst = std::max(worst, std::abs(a.onoise_spectrum[i] - b.onoise_spectrum[i]) / denom);
+    }
+    return worst;
+}
+
+} // namespace
+
+// TEMP, DTEMP, AREA and M go through the ngspice 47 instance table, TNOM
+// defaults to 27 C regardless of .options tnom (vbicsetup.c), and the
+// quasi-saturation Irci includes vbicload.c's gmin terms.
+TEST_F(VBICValidation, TemperatureMultiplierDcSweepMatchesNgspice47) {
+    const auto path = circuit_path("vbic_temp_multiplier_dc.cir");
+    auto expected = ngspice_->run_dc_sweep(path);
+    strip_internal_nodes(expected);
+    auto circuit = sim_.load(path);
+    const auto result = sim_.run(circuit);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(result.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(result.analysis));
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// vbicacld.c stamps the CBEO/CBCO overlap charges between the external
+// terminals.
+TEST_F(VBICValidation, OverlapCapacitanceAcMatchesNgspice47) {
+    const auto path = circuit_path("vbic_overlap_ac.cir");
+    auto expected = ngspice_->run_ac(path);
+    strip_internal_nodes(expected);
+    auto circuit = sim_.load(path);
+    const auto result = sim_.run(circuit);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(result.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(result.analysis));
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+TEST_F(VBICValidation, TemperatureMultiplierTransientMatchesNgspice47) {
+    const auto path = circuit_path("vbic_temp_multiplier_tran.cir");
+    auto expected = ngspice_->run_transient(path);
+    strip_internal_nodes(expected);
+    auto circuit = sim_.load(path);
+    const auto result = sim_.run(circuit);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(result.analysis));
+    const auto cmp = compare_transient(expected, std::get<TransientResult>(result.analysis));
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// vbicnoise.c: thermal sources at the instance temperature, and no extra M
+// (the load already scales the state by AREA*M).
+TEST_F(VBICValidation, NoiseTemperatureMultiplierMatchesNgspice47) {
+    const auto path = circuit_path("vbic_noise_temp_multiplier.cir");
+    const auto expected = ngspice_->run_noise(path);
+    auto circuit = sim_.load(path);
+    const auto result = sim_.run(circuit);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(result.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(result.analysis), {1e-3, 1e-30});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// Two ngspice 47 vbicnoise.c defects are not copied. Each pair compares
+// neospice on the original deck with ngspice 47 on an equivalent deck that
+// moves the affected resistance outside the model, and checks that ngspice
+// 47 itself still disagrees with its own equivalent deck.
+TEST_F(VBICValidation, NoiseDefectsAreNotCopiedFromNgspice47) {
+    for (const std::string stem : {"vbic_noise_defect_rbp", "vbic_noise_defect_rs"}) {
+        SCOPED_TRACE(stem);
+        const auto original = ngspice_->run_noise(circuit_path(stem + ".cir"));
+        const auto equivalent = ngspice_->run_noise(circuit_path(stem + "_equiv.cir"));
+        EXPECT_GT(max_onoise_difference(equivalent, original), 1e-2)
+            << "ngspice 47 no longer shows the documented defect";
+        auto circuit = sim_.load(circuit_path(stem + ".cir"));
+        const auto result = sim_.run(circuit);
+        ASSERT_TRUE(std::holds_alternative<NoiseResult>(result.analysis));
+        const auto cmp = compare_noise(equivalent, std::get<NoiseResult>(result.analysis),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    }
+}
+
+// vbicask.c: the state values already include AREA*M, so the queries are
+// unscaled. The capacitance and charge keys (cb*, qbe, qbc) are left out:
+// ngspice 47 dcop.c reloads the devices with MODEINITSMSIG before dumping
+// the operating point, which neospice's .op does not do, so they are only
+// evaluated for AC/transient.
+TEST_F(VBICValidation, InstanceQueriesMatchNgspice47) {
+    const auto path = circuit_path("vbic_query_multiplier.cir");
+    const auto expected = ngspice_->run_dc(path);
+    auto circuit = sim_.load(path);
+    const auto actual = sim_.run_dc(circuit);
+    ASSERT_TRUE(actual.status.converged);
+    const Device* dev = circuit.find_device_ptr("Q1");
+    ASSERT_NE(dynamic_cast<const VBICDevice*>(dev), nullptr);
+    std::string saved;
+    for (const auto& [n, v] : expected.node_voltages) saved += n + " ";
+    for (const std::string key : {"ic", "ib", "ie", "is", "vbe", "vbc", "p", "power",
+                                  "beta", "betad", "gm", "go", "gpi", "gmu", "gx",
+                                  "area", "temp", "m"}) {
+        SCOPED_TRACE(key);
+        const auto it = expected.node_voltages.find("v(@q1[" + key + "])");
+        ASSERT_NE(it, expected.node_voltages.end()) << saved;
+        const auto value = dev->query_param(key);
+        ASSERT_TRUE(value.has_value());
+        EXPECT_NEAR(*value, it->second, 1e-6 * std::abs(it->second) + 1e-30);
+    }
+}
+
+// ngspice 47 INP2Q accepts a fifth (thermal) VBIC terminal; with RTH>0 the
+// thermal node carries the temperature rise.
+TEST_F(VBICValidation, SelfHeatingFiveTerminalOperatingPointMatchesNgspice47) {
+    const auto path = circuit_path("vbic_selfheat_dc.cir");
+    auto expected = ngspice_->run_dc(path);
+    std::erase_if(expected.node_voltages,
+                  [](const auto& item) { return item.first.find('#') != std::string::npos; });
+    ASSERT_TRUE(expected.node_voltages.count("v(dt2)") || expected.node_voltages.count("dt2"));
+    auto circuit = sim_.load(path);
+    const auto actual = sim_.run_dc(circuit);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual);
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+TEST_F(VBICValidation, SelfHeatingFiveTerminalAcMatchesNgspice47) {
+    const auto path = circuit_path("vbic_selfheat_ac.cir");
+    auto expected = ngspice_->run_ac(path);
+    strip_internal_nodes(expected);
+    auto circuit = sim_.load(path);
+    const auto result = sim_.run(circuit);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(result.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(result.analysis));
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// INP2Q model_max_numnodes: five nodes only for VBIC (and HICUM); the
+// Gummel-Poon BJT rejects them. VBIC instance keywords come from its own
+// table, so the BJT-only AREAB is an error; a .model TEMP is an instance
+// default (inpgmod.c).
+TEST_F(VBICValidation, QCardNodesAndInstanceTableFollowNgspice47) {
+    const std::string model_vbic = ".model QV NPN(LEVEL=4 IS=1e-16)\n";
+    EXPECT_THROW(sim_.parse("five nodes on a BJT\nVc c 0 1\nVb b 0 0.7\n"
+                            "Q1 c b 0 0 t QB\n.model QB NPN(IS=1e-16)\n.op\n.end\n"),
+                 ParseError);
+    EXPECT_THROW(sim_.parse("BJT-only key on VBIC\nVc c 0 1\nVb b 0 0.7\n"
+                            "Q1 c b 0 QV areab=2\n" + model_vbic + ".op\n.end\n"),
+                 ParseError);
+    auto circuit = sim_.parse("model TEMP default\nVc c 0 1\nVb b 0 0.7\n"
+                              "Q1 c b 0 QW\nQ2 c b 0 QW temp=50\n"
+                              ".model QW NPN(LEVEL=4 IS=1e-16 TEMP=80)\n.op\n.end\n");
+    const auto actual = sim_.run_dc(circuit);
+    ASSERT_TRUE(actual.status.converged);
+    const auto* q1 = circuit.find_device_ptr("Q1");
+    const auto* q2 = circuit.find_device_ptr("Q2");
+    ASSERT_NE(q1, nullptr);
+    ASSERT_NE(q2, nullptr);
+    EXPECT_NEAR(q1->query_param("temp").value_or(0.0), 80.0, 1e-9);
+    EXPECT_NEAR(q2->query_param("temp").value_or(0.0), 50.0, 1e-9);
 }

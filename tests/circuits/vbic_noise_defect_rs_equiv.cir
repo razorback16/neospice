@@ -1,0 +1,17 @@
+VBIC noise with the substrate resistance outside the model
+* Equivalent of vbic_noise_defect_rs.cir: RS=0 in the model and a 500 ohm
+* resistor in the substrate lead (TEMP = TNOM, AREA = M = 1).
+.model QV NPN LEVEL=4 IS=1e-16 NF=1.0 NR=1.0
++ IBEI=1e-18 NEI=1.0 IBEN=1e-15 NEN=2.0
++ IBCI=1e-17 NCI=1.0 IBCN=1e-15 NCN=2.0
++ RBI=50 RBX=10 RCI=20 RCX=10 RS=0 RBP=0.01
++ VEF=100 VER=20 IKF=0.01 IKR=0.01
++ CJE=1e-13 CJC=5e-14 CJCP=2e-12 TF=1e-11
+VC vcc 0 5
+RC vcc out 2k
+VB drive 0 DC 0.8 AC 1
+RB drive b 1k
+Q1 out b 0 s QV
+RS s 0 500
+.noise v(out) VB dec 10 1k 10G
+.end

@@ -24,6 +24,15 @@ namespace neospice {
 
 using namespace neospice::vbic;
 
+namespace {
+
+double rhs_value(const double* rhs, int size, int node) {
+    if (!rhs || node <= 0 || node >= size) return 0.0;
+    return rhs[node];
+}
+
+} // namespace
+
 // ---------------------------------------------------------------------------
 // VBICModelCard destructor
 // ---------------------------------------------------------------------------
@@ -35,27 +44,25 @@ VBICModelCard::~VBICModelCard() = default;
 std::unique_ptr<VBICDevice>
 VBICDevice::make(std::string name,
         int32_t n_coll, int32_t n_base, int32_t n_emit, int32_t n_subs,
-        const Geom& geom, VBICModelCard& shared_card) {
+        int32_t n_temp, bool temp_terminal_given, VBICModelCard& shared_card) {
     std::unique_ptr<VBICDevice> dev(new VBICDevice(std::move(name)));
-    dev->ext_nodes_ = {n_coll, n_base, n_emit, n_subs};
+    if (temp_terminal_given)
+        dev->ext_nodes_ = {n_coll, n_base, n_emit, n_subs, n_temp};
+    else
+        dev->ext_nodes_ = {n_coll, n_base, n_emit, n_subs};
     dev->model_ = &shared_card.ucb;
 
     auto& inst = dev->inst_;
     inst.VBICname = dev->name().c_str();
     inst.VBICmodPtr = dev->model_;
 
-    // Node wiring (UCB convention).
+    // Node wiring (UCB convention). An omitted thermal terminal is ground
+    // (ngspice 47 INP2Q).
     inst.VBICcollNode = neo_to_ucb(n_coll);
     inst.VBICbaseNode = neo_to_ucb(n_base);
     inst.VBICemitNode = neo_to_ucb(n_emit);
     inst.VBICsubsNode = neo_to_ucb(n_subs);
-
-    // Geometry.
-    inst.VBICoff = geom.off;
-    inst.VBICarea = geom.area;
-    inst.VBICareaGiven = geom.area_given ? 1 : 0;
-    inst.VBICm = geom.m;
-    inst.VBICmGiven = geom.m_given ? 1 : 0;
+    inst.VBICtempNode = temp_terminal_given ? neo_to_ucb(n_temp) : 0;
 
     // Thread onto the shared model's instance list.
     inst.VBICnextInstance = shared_card.ucb.VBICinstances;
@@ -64,9 +71,19 @@ VBICDevice::make(std::string name,
     // Remember the widest real node index for ghost array sizing.
     int32_t widest = -1;
     for (int32_t n : {n_coll, n_base, n_emit, n_subs}) if (n > widest) widest = n;
+    if (temp_terminal_given && n_temp > widest) widest = n_temp;
     dev->max_neo_node_ = widest;
 
     return dev;
+}
+
+// ---------------------------------------------------------------------------
+// set_instance_param — ngspice INPdevParse through the VBIC instance table
+// (vbic.c VBICpTable / vbicparam.c).
+// ---------------------------------------------------------------------------
+bool VBICDevice::set_instance_param(std::string_view key, double value) {
+    return set_ucb_instance_param(vbic::VBICpTable, vbic::VBICpTSize, vbic::VBICparam,
+                                  &inst_, key, value);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +110,8 @@ void VBICDevice::stamp_pattern(SparsityBuilder& builder) const {
 }
 
 // ---------------------------------------------------------------------------
-// assign_offsets
+// assign_offsets — every matrix pointer of vbicdefs.h; the ones vbicsetup.c
+// did not allocate (thermal or excess-phase off, unused declarations) stay -1.
 // ---------------------------------------------------------------------------
 void VBICDevice::assign_offsets(const SparsityPattern& pattern) {
     const auto offsets = ucb_compute_offsets(journal_, pattern);
@@ -112,9 +130,11 @@ void VBICDevice::assign_offsets(const SparsityPattern& pattern) {
     RESOLVE(VBICcollCICollCIPtr);
     RESOLVE(VBICbaseBXBaseBXPtr);
     RESOLVE(VBICbaseBIBaseBIPtr);
-    RESOLVE(VBICemitEIEmitEIPtr);
     RESOLVE(VBICbaseBPBaseBPPtr);
+    RESOLVE(VBICemitEIEmitEIPtr);
     RESOLVE(VBICsubsSISubsSIPtr);
+    RESOLVE(VBICemitEIXfPtr);
+    RESOLVE(VBICbaseBIXfPtr);
     RESOLVE(VBICbaseEmitPtr);
     RESOLVE(VBICemitBasePtr);
     RESOLVE(VBICbaseCollPtr);
@@ -146,27 +166,53 @@ void VBICDevice::assign_offsets(const SparsityPattern& pattern) {
     RESOLVE(VBICbaseBICollCIPtr);
     RESOLVE(VBICemitEICollCIPtr);
     RESOLVE(VBICbaseBPCollCIPtr);
+    RESOLVE(VBICsubsSICollCIPtr);
     RESOLVE(VBICbaseBIBaseBXPtr);
     RESOLVE(VBICemitEIBaseBXPtr);
     RESOLVE(VBICbaseBPBaseBXPtr);
     RESOLVE(VBICsubsSIBaseBXPtr);
     RESOLVE(VBICemitEIBaseBIPtr);
     RESOLVE(VBICbaseBPBaseBIPtr);
-    RESOLVE(VBICsubsSICollCIPtr);
     RESOLVE(VBICsubsSIBaseBIPtr);
     RESOLVE(VBICsubsSIBaseBPPtr);
-    if (inst_.VBICexcessPhase) {
-        RESOLVE(VBICcollCIXf2Ptr);
-        RESOLVE(VBICemitEIXf2Ptr);
-        RESOLVE(VBICxf1BaseBIPtr);
-        RESOLVE(VBICxf1EmitEIPtr);
-        RESOLVE(VBICxf1CollCIPtr);
-        RESOLVE(VBICxf1Xf1Ptr);
-        RESOLVE(VBICxf1Xf2Ptr);
-        RESOLVE(VBICxf2Xf1Ptr);
-        RESOLVE(VBICxf2Xf2Ptr);
-    }
-
+    RESOLVE(VBICcollTempPtr);
+    RESOLVE(VBICbaseTempPtr);
+    RESOLVE(VBICemitTempPtr);
+    RESOLVE(VBICsubsTempPtr);
+    RESOLVE(VBICcollCItempPtr);
+    RESOLVE(VBICcollCXtempPtr);
+    RESOLVE(VBICbaseBItempPtr);
+    RESOLVE(VBICbaseBXtempPtr);
+    RESOLVE(VBICbaseBPtempPtr);
+    RESOLVE(VBICemitEItempPtr);
+    RESOLVE(VBICsubsSItempPtr);
+    RESOLVE(VBICtempCollPtr);
+    RESOLVE(VBICtempCollCIPtr);
+    RESOLVE(VBICtempCollCXPtr);
+    RESOLVE(VBICtempBasePtr);
+    RESOLVE(VBICtempBaseBIPtr);
+    RESOLVE(VBICtempBaseBXPtr);
+    RESOLVE(VBICtempBaseBPPtr);
+    RESOLVE(VBICtempEmitPtr);
+    RESOLVE(VBICtempEmitEIPtr);
+    RESOLVE(VBICtempSubsPtr);
+    RESOLVE(VBICtempSubsSIPtr);
+    RESOLVE(VBICtempTempPtr);
+    RESOLVE(VBICxf1Xf1Ptr);
+    RESOLVE(VBICxf1TempPtr);
+    RESOLVE(VBICxf1BaseBIPtr);
+    RESOLVE(VBICxf1EmitEIPtr);
+    RESOLVE(VBICxf1CollCIPtr);
+    RESOLVE(VBICxf1Xf2Ptr);
+    RESOLVE(VBICxf2Xf1Ptr);
+    RESOLVE(VBICxf2TempPtr);
+    RESOLVE(VBICxf2BaseBIPtr);
+    RESOLVE(VBICxf2EmitEIPtr);
+    RESOLVE(VBICxf2CollCIPtr);
+    RESOLVE(VBICxf2Xf2Ptr);
+    RESOLVE(VBICemitXf2Ptr);
+    RESOLVE(VBICemitEIXf2Ptr);
+    RESOLVE(VBICcollCIXf2Ptr);
 #undef RESOLVE
 }
 
@@ -276,7 +322,10 @@ void VBICDevice::evaluate(const std::vector<double>& voltages,
         throw std::runtime_error("VBICload failed with rc=" + std::to_string(rc));
     }
 
+    // Capture the UCB load and convTest convergence flags for device_converged().
     last_noncon_ = ckt.CKTnoncon;
+    const int rhs_old_size = use_shared_arrays ? shared_arrays->size : n_ghost;
+    last_conv_converged_ = conv_test(ckt.CKTrhsOld, rhs_old_size, *sim_opts);
 
     // Private ghost arrays need folding. Shared arrays are folded once
     // by the Newton driver after all UCB-style devices have stamped.
@@ -285,6 +334,73 @@ void VBICDevice::evaluate(const std::vector<double>& voltages,
             if (k - 1 < n_real) rhs[k - 1] += ghost_rhs_[k];
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// conv_test — ngspice 47 vbicconv.c. Runs on CKTrhsOld, the iterate the load
+// just used, exactly as VBICconvTest does inside NIconvTest.
+// ---------------------------------------------------------------------------
+bool VBICDevice::conv_test(const double* rhs_old, int rhs_old_size,
+                           const SimOptions& opts) const {
+    if (!rhs_old || !state0_ || !model_) return true;
+
+    const double type = static_cast<double>(model_->VBICtype);
+    auto v = [&](int node) { return rhs_value(rhs_old, rhs_old_size, node); };
+    const double* s = state0_;
+
+    const double Vbei = type * (v(inst_.VBICbaseBINode) - v(inst_.VBICemitEINode));
+    const double Vbex = type * (v(inst_.VBICbaseBXNode) - v(inst_.VBICemitEINode));
+    const double Vbci = type * (v(inst_.VBICbaseBINode) - v(inst_.VBICcollCINode));
+    const double Vbcx = type * (v(inst_.VBICbaseBINode) - v(inst_.VBICcollCXNode));
+    const double Vbep = type * (v(inst_.VBICbaseBXNode) - v(inst_.VBICbaseBPNode));
+    const double Vrci = type * (v(inst_.VBICcollCXNode) - v(inst_.VBICcollCINode));
+    const double Vrbi = type * (v(inst_.VBICbaseBXNode) - v(inst_.VBICbaseBINode));
+    const double Vrbp = type * (v(inst_.VBICbaseBPNode) - v(inst_.VBICcollCXNode));
+    const double Vbcp = type * (v(inst_.VBICsubsSINode) - v(inst_.VBICbaseBPNode));
+
+    const double delvbei = Vbei - s[inst_.VBICvbei];
+    const double delvbex = Vbex - s[inst_.VBICvbex];
+    const double delvbci = Vbci - s[inst_.VBICvbci];
+    const double delvbcx = Vbcx - s[inst_.VBICvbcx];
+    const double delvbep = Vbep - s[inst_.VBICvbep];
+    const double delvrci = Vrci - s[inst_.VBICvrci];
+    const double delvrbi = Vrbi - s[inst_.VBICvrbi];
+    const double delvrbp = Vrbp - s[inst_.VBICvrbp];
+    const double delvbcp = Vbcp - s[inst_.VBICvbcp];
+
+    const double hats[] = {
+        s[inst_.VBICibe] + s[inst_.VBICibe_Vbei] * delvbei,
+        s[inst_.VBICibex] + s[inst_.VBICibex_Vbex] * delvbex,
+        s[inst_.VBICiciei] + s[inst_.VBICiciei_Vbei] * delvbei +
+            s[inst_.VBICiciei_Vbci] * delvbci,
+        s[inst_.VBICibc] + s[inst_.VBICibc_Vbei] * delvbei +
+            s[inst_.VBICibc_Vbci] * delvbci,
+        s[inst_.VBICibep] + s[inst_.VBICibep_Vbep] * delvbep,
+        s[inst_.VBICirci] + s[inst_.VBICirci_Vrci] * delvrci +
+            s[inst_.VBICirci_Vbcx] * delvbcx + s[inst_.VBICirci_Vbci] * delvbci,
+        s[inst_.VBICirbi] + s[inst_.VBICirbi_Vrbi] * delvrbi +
+            s[inst_.VBICirbi_Vbei] * delvbei + s[inst_.VBICirbi_Vbci] * delvbci,
+        s[inst_.VBICirbp] + s[inst_.VBICirbp_Vrbp] * delvrbp +
+            s[inst_.VBICirbp_Vbep] * delvbep + s[inst_.VBICirbp_Vbci] * delvbci,
+        s[inst_.VBICibcp] + s[inst_.VBICibcp_Vbcp] * delvbcp,
+        s[inst_.VBICiccp] + s[inst_.VBICiccp_Vbep] * delvbep +
+            s[inst_.VBICiccp_Vbci] * delvbci + s[inst_.VBICiccp_Vbcp] * delvbcp,
+    };
+    const double currents[] = {
+        s[inst_.VBICibe], s[inst_.VBICibex], s[inst_.VBICiciei], s[inst_.VBICibc],
+        s[inst_.VBICibep], s[inst_.VBICirci], s[inst_.VBICirbi], s[inst_.VBICirbp],
+        s[inst_.VBICibcp], s[inst_.VBICiccp],
+    };
+    for (int i = 0; i < 10; ++i) {
+        const double tol = opts.reltol *
+            std::max(std::abs(hats[i]), std::abs(currents[i])) + opts.abstol;
+        if (std::abs(hats[i] - currents[i]) > tol) return false;
+    }
+    return true;
+}
+
+bool VBICDevice::device_converged() const {
+    return last_noncon_ == 0 && last_conv_converged_;
 }
 
 // ---------------------------------------------------------------------------
@@ -297,260 +413,335 @@ void VBICDevice::set_ic(double vbe, bool vbe_given,
 }
 
 // ---------------------------------------------------------------------------
-// ac_stamp — linearized small-signal AC stamp (G/C matrix split)
-//
-// Translates ngspice vbicacld.c complex-matrix stamping into separate
-// G (conductance) and C (capacitance) matrices.  The AC solver combines
-// them as (G + jwC) at each frequency point.
-//
-// VBIC state vector layout for conductances and capacitances:
-//   Ibe_Vbei  = state[10]   Ibex_Vbex = state[12]
-//   Itzf_Vbei = state[14]   Itzf_Vbci = state[15]
-//   Itzr_Vbci = state[17]   Itzr_Vbei = state[18]
-//   Ibc_Vbci  = state[20]   Ibc_Vbei  = state[21]
-//   Ibep_Vbep = state[23]
-//   Irci_Vrci = state[25]   Irci_Vbci = state[26]  Irci_Vbcx = state[27]
-//   Irbi_Vrbi = state[29]   Irbi_Vbei = state[30]  Irbi_Vbci = state[31]
-//   Irbp_Vrbp = state[33]   Irbp_Vbep = state[34]  Irbp_Vbci = state[35]
-//   Ibcp_Vbcp = state[55]
-//   Iccp_Vbep = state[57]   Iccp_Vbci = state[58]  Iccp_Vbcp = state[59]
-//   Ircx_Vrcx = state[62]   Irbx_Vrbx = state[63]
-//   Irs_Vrs   = state[64]   Ire_Vre   = state[65]
-//
-// Charge capacitance dQ/dV:
-//   cqbe     = state[37]   cqbeci  = state[38]
-//   cqbex    = state[40]   cqbc    = state[42]
-//   cqbcx    = state[44]   cqbep   = state[46]
-//   cqbepci  = state[47]   cqbcp   = state[61]
+// ac_stamp — ngspice 47 vbicacld.c split into G (real part) and C (imaginary
+// part divided by omega: the stored dQ/dV). The excess-phase and
+// self-heating stamps are included when vbicsetup.c enabled them.
 // ---------------------------------------------------------------------------
 void VBICDevice::ac_stamp(const std::vector<double>& /*voltages*/,
                             NumericMatrix& G, NumericMatrix& C) {
-    auto& inst = inst_;
+    auto& here = inst_;
     if (!state0_ || state_base_ < 0) return;
+    const double* s = state0_;
 
-    // --- Conductance values from state vector ---
-    const double Ibe_Vbei  = state0_[state_base_ + 10];
-    const double Ibex_Vbex = state0_[state_base_ + 12];
-    const double Itzf_Vbei = state0_[state_base_ + 14];
-    const double Itzf_Vbci = state0_[state_base_ + 15];
-    const double Itzr_Vbci = state0_[state_base_ + 17];
-    const double Itzr_Vbei = state0_[state_base_ + 18];
-    const double Ibc_Vbci  = state0_[state_base_ + 20];
-    const double Ibc_Vbei  = state0_[state_base_ + 21];
-    const double Ibep_Vbep = state0_[state_base_ + 23];
-    const double Irci_Vrci = state0_[state_base_ + 25];
-    const double Irci_Vbci = state0_[state_base_ + 26];
-    const double Irci_Vbcx = state0_[state_base_ + 27];
-    const double Irbi_Vrbi = state0_[state_base_ + 29];
-    const double Irbi_Vbei = state0_[state_base_ + 30];
-    const double Irbi_Vbci = state0_[state_base_ + 31];
-    const double Irbp_Vrbp = state0_[state_base_ + 33];
-    const double Irbp_Vbep = state0_[state_base_ + 34];
-    const double Irbp_Vbci = state0_[state_base_ + 35];
-    const double Ibcp_Vbcp = state0_[state_base_ + 55];
-    const double Iccp_Vbep = state0_[state_base_ + 57];
-    const double Iccp_Vbci = state0_[state_base_ + 58];
-    const double Iccp_Vbcp = state0_[state_base_ + 59];
-    const double Ircx_Vrcx = state0_[state_base_ + 62];
-    const double Irbx_Vrbx = state0_[state_base_ + 63];
-    const double Irs_Vrs   = state0_[state_base_ + 64];
-    const double Ire_Vre   = state0_[state_base_ + 65];
+    const double Ibe_Vbei   = s[here.VBICibe_Vbei];
+    const double Ibex_Vbex  = s[here.VBICibex_Vbex];
+    const double Iciei_Vbei = s[here.VBICiciei_Vbei];
+    const double Iciei_Vbci = s[here.VBICiciei_Vbci];
+    const double Iciei_Vrth = s[here.VBICiciei_Vrth];
+    const double Iciei_Vxf2 = s[here.VBICiciei_Vxf2];
+    const double Ibc_Vbci   = s[here.VBICibc_Vbci];
+    const double Ibc_Vbei   = s[here.VBICibc_Vbei];
+    const double Ibep_Vbep  = s[here.VBICibep_Vbep];
+    const double Irci_Vrci  = s[here.VBICirci_Vrci];
+    const double Irci_Vbci  = s[here.VBICirci_Vbci];
+    const double Irci_Vbcx  = s[here.VBICirci_Vbcx];
+    const double Irbi_Vrbi  = s[here.VBICirbi_Vrbi];
+    const double Irbi_Vbei  = s[here.VBICirbi_Vbei];
+    const double Irbi_Vbci  = s[here.VBICirbi_Vbci];
+    const double Irbp_Vrbp  = s[here.VBICirbp_Vrbp];
+    const double Irbp_Vbep  = s[here.VBICirbp_Vbep];
+    const double Irbp_Vbci  = s[here.VBICirbp_Vbci];
+    const double Ibcp_Vbcp  = s[here.VBICibcp_Vbcp];
+    const double Iccp_Vbep  = s[here.VBICiccp_Vbep];
+    const double Iccp_Vbci  = s[here.VBICiccp_Vbci];
+    const double Iccp_Vbcp  = s[here.VBICiccp_Vbcp];
+    const double Ircx_Vrcx  = s[here.VBICircx_Vrcx];
+    const double Irbx_Vrbx  = s[here.VBICirbx_Vrbx];
+    const double Irs_Vrs    = s[here.VBICirs_Vrs];
+    const double Ire_Vre    = s[here.VBICire_Vre];
 
-    // --- Capacitance values (dQ/dV) from state vector ---
-    const double XQbe_Vbei  = state0_[state_base_ + 37];  // cqbe
-    const double XQbe_Vbci  = state0_[state_base_ + 38];  // cqbeci
-    const double XQbex_Vbex = state0_[state_base_ + 40];  // cqbex
-    const double XQbc_Vbci  = state0_[state_base_ + 42];  // cqbc
-    const double XQbcx_Vbcx = state0_[state_base_ + 44];  // cqbcx
-    const double XQbep_Vbep = state0_[state_base_ + 46];  // cqbep
-    const double XQbep_Vbci = state0_[state_base_ + 47];  // cqbepci
-    const double XQbcp_Vbcp = state0_[state_base_ + 61];  // cqbcp
+    const double Ixf1_Vbei  = s[here.VBICixf1_Vbei];
+    const double Ixf1_Vbci  = s[here.VBICixf1_Vbci];
+    const double Ixf1_Vxf1  = s[here.VBICixf1_Vxf1];
+    const double Ixf1_Vxf2  = s[here.VBICixf1_Vxf2];
+    const double Ixf1_Vrth  = s[here.VBICixf1_Vrth];
+    const double Ixf2_Vxf1  = s[here.VBICixf2_Vxf1];
+    const double Ixf2_Vxf2  = s[here.VBICixf2_Vxf2];
 
-    // --- G matrix: real part (conductances) ---
-    // Ibe stamp
-    G.add(inst.VBICbaseBIBaseBIPtr,  Ibe_Vbei);
-    G.add(inst.VBICbaseBIEmitEIPtr, -Ibe_Vbei);
-    G.add(inst.VBICemitEIBaseBIPtr, -Ibe_Vbei);
-    G.add(inst.VBICemitEIEmitEIPtr,  Ibe_Vbei);
-    // Ibex stamp
-    G.add(inst.VBICbaseBXBaseBXPtr,  Ibex_Vbex);
-    G.add(inst.VBICbaseBXEmitEIPtr, -Ibex_Vbex);
-    G.add(inst.VBICemitEIBaseBXPtr, -Ibex_Vbex);
-    G.add(inst.VBICemitEIEmitEIPtr,  Ibex_Vbex);
-    // Itzf stamp
-    if (inst.VBICexcessPhase) {
-        G.add(inst.VBICcollCIXf2Ptr, 1.0);
-        G.add(inst.VBICemitEIXf2Ptr, -1.0);
-        G.add(inst.VBICxf1BaseBIPtr, -Itzf_Vbei - Itzf_Vbci);
-        G.add(inst.VBICxf1EmitEIPtr, Itzf_Vbei);
-        G.add(inst.VBICxf1CollCIPtr, Itzf_Vbci);
-        // ngspice preserves the last load's auxiliary conductances across
-        // small-signal initialization, including after transient OP fallback.
-        G.add(inst.VBICxf1Xf1Ptr, state0_[state_base_ + 72]);
-        G.add(inst.VBICxf1Xf2Ptr, 1.0);
-        G.add(inst.VBICxf2Xf1Ptr, -1.0);
-        G.add(inst.VBICxf2Xf2Ptr, state0_[state_base_ + 73]);
-        C.add(inst.VBICxf1Xf1Ptr, model_->VBICdelayTimeF);
-        C.add(inst.VBICxf2Xf2Ptr, model_->VBICdelayTimeF / 3.0);
-    } else {
-    G.add(inst.VBICcollCIBaseBIPtr,  Itzf_Vbei);
-    G.add(inst.VBICcollCIEmitEIPtr, -Itzf_Vbei);
-    G.add(inst.VBICcollCIBaseBIPtr,  Itzf_Vbci);
-    G.add(inst.VBICcollCICollCIPtr, -Itzf_Vbci);
-    G.add(inst.VBICemitEIBaseBIPtr, -Itzf_Vbei);
-    G.add(inst.VBICemitEIEmitEIPtr,  Itzf_Vbei);
-    G.add(inst.VBICemitEIBaseBIPtr, -Itzf_Vbci);
-    G.add(inst.VBICemitEICollCIPtr,  Itzf_Vbci);
+    // --- The real part ---
+    // Ibe
+    G.add(here.VBICbaseBIBaseBIPtr,  Ibe_Vbei);
+    G.add(here.VBICbaseBIEmitEIPtr, -Ibe_Vbei);
+    G.add(here.VBICemitEIBaseBIPtr, -Ibe_Vbei);
+    G.add(here.VBICemitEIEmitEIPtr,  Ibe_Vbei);
+    // Ibex
+    G.add(here.VBICbaseBXBaseBXPtr,  Ibex_Vbex);
+    G.add(here.VBICbaseBXEmitEIPtr, -Ibex_Vbex);
+    G.add(here.VBICemitEIBaseBXPtr, -Ibex_Vbex);
+    G.add(here.VBICemitEIEmitEIPtr,  Ibex_Vbex);
+    // Iciei
+    G.add(here.VBICcollCIBaseBIPtr,  Iciei_Vbei);
+    G.add(here.VBICcollCIEmitEIPtr, -Iciei_Vbei);
+    G.add(here.VBICcollCIBaseBIPtr,  Iciei_Vbci);
+    G.add(here.VBICcollCICollCIPtr, -Iciei_Vbci);
+    G.add(here.VBICemitEIBaseBIPtr, -Iciei_Vbei);
+    G.add(here.VBICemitEIEmitEIPtr,  Iciei_Vbei);
+    G.add(here.VBICemitEIBaseBIPtr, -Iciei_Vbci);
+    G.add(here.VBICemitEICollCIPtr,  Iciei_Vbci);
+    if (here.VBIC_excessPhase) {
+        G.add(here.VBICcollCIXf2Ptr,  Iciei_Vxf2);
+        G.add(here.VBICemitEIXf2Ptr, -Iciei_Vxf2);
     }
-    // Itzr stamp
-    G.add(inst.VBICemitEIBaseBIPtr,  Itzr_Vbci);
-    G.add(inst.VBICemitEICollCIPtr, -Itzr_Vbci);
-    G.add(inst.VBICemitEIBaseBIPtr,  Itzr_Vbei);
-    G.add(inst.VBICemitEIEmitEIPtr, -Itzr_Vbei);
-    G.add(inst.VBICcollCIBaseBIPtr, -Itzr_Vbci);
-    G.add(inst.VBICcollCICollCIPtr,  Itzr_Vbci);
-    G.add(inst.VBICcollCIBaseBIPtr, -Itzr_Vbei);
-    G.add(inst.VBICcollCIEmitEIPtr,  Itzr_Vbei);
-    // Ibc stamp
-    G.add(inst.VBICbaseBIBaseBIPtr,  Ibc_Vbci);
-    G.add(inst.VBICbaseBICollCIPtr, -Ibc_Vbci);
-    G.add(inst.VBICbaseBIBaseBIPtr,  Ibc_Vbei);
-    G.add(inst.VBICbaseBIEmitEIPtr, -Ibc_Vbei);
-    G.add(inst.VBICcollCIBaseBIPtr, -Ibc_Vbci);
-    G.add(inst.VBICcollCICollCIPtr,  Ibc_Vbci);
-    G.add(inst.VBICcollCIBaseBIPtr, -Ibc_Vbei);
-    G.add(inst.VBICcollCIEmitEIPtr,  Ibc_Vbei);
-    // Ibep stamp
-    G.add(inst.VBICbaseBXBaseBXPtr,  Ibep_Vbep);
-    G.add(inst.VBICbaseBXBaseBPPtr, -Ibep_Vbep);
-    G.add(inst.VBICbaseBPBaseBXPtr, -Ibep_Vbep);
-    G.add(inst.VBICbaseBPBaseBPPtr,  Ibep_Vbep);
-    // Ircx stamp
-    G.add(inst.VBICcollCollPtr,      Ircx_Vrcx);
-    G.add(inst.VBICcollCXCollCXPtr,  Ircx_Vrcx);
-    G.add(inst.VBICcollCXCollPtr,   -Ircx_Vrcx);
-    G.add(inst.VBICcollCollCXPtr,   -Ircx_Vrcx);
-    // Irci stamp
-    G.add(inst.VBICcollCXCollCXPtr,  Irci_Vrci);
-    G.add(inst.VBICcollCXCollCIPtr, -Irci_Vrci);
-    G.add(inst.VBICcollCXBaseBIPtr,  Irci_Vbci);
-    G.add(inst.VBICcollCXCollCIPtr, -Irci_Vbci);
-    G.add(inst.VBICcollCXBaseBIPtr,  Irci_Vbcx);
-    G.add(inst.VBICcollCXCollCXPtr, -Irci_Vbcx);
-    G.add(inst.VBICcollCICollCXPtr, -Irci_Vrci);
-    G.add(inst.VBICcollCICollCIPtr,  Irci_Vrci);
-    G.add(inst.VBICcollCIBaseBIPtr, -Irci_Vbci);
-    G.add(inst.VBICcollCICollCIPtr,  Irci_Vbci);
-    G.add(inst.VBICcollCIBaseBIPtr, -Irci_Vbcx);
-    G.add(inst.VBICcollCICollCXPtr,  Irci_Vbcx);
-    // Irbx stamp
-    G.add(inst.VBICbaseBasePtr,      Irbx_Vrbx);
-    G.add(inst.VBICbaseBXBaseBXPtr,  Irbx_Vrbx);
-    G.add(inst.VBICbaseBXBasePtr,   -Irbx_Vrbx);
-    G.add(inst.VBICbaseBaseBXPtr,   -Irbx_Vrbx);
-    // Irbi stamp
-    G.add(inst.VBICbaseBXBaseBXPtr,  Irbi_Vrbi);
-    G.add(inst.VBICbaseBXBaseBIPtr, -Irbi_Vrbi);
-    G.add(inst.VBICbaseBXBaseBIPtr,  Irbi_Vbei);
-    G.add(inst.VBICbaseBXEmitEIPtr, -Irbi_Vbei);
-    G.add(inst.VBICbaseBXBaseBIPtr,  Irbi_Vbci);
-    G.add(inst.VBICbaseBXCollCIPtr, -Irbi_Vbci);
-    G.add(inst.VBICbaseBIBaseBXPtr, -Irbi_Vrbi);
-    G.add(inst.VBICbaseBIBaseBIPtr,  Irbi_Vrbi);
-    G.add(inst.VBICbaseBIBaseBIPtr, -Irbi_Vbei);
-    G.add(inst.VBICbaseBIEmitEIPtr,  Irbi_Vbei);
-    G.add(inst.VBICbaseBIBaseBIPtr, -Irbi_Vbci);
-    G.add(inst.VBICbaseBICollCIPtr,  Irbi_Vbci);
-    // Ire stamp
-    G.add(inst.VBICemitEmitPtr,      Ire_Vre);
-    G.add(inst.VBICemitEIEmitEIPtr,  Ire_Vre);
-    G.add(inst.VBICemitEIEmitPtr,   -Ire_Vre);
-    G.add(inst.VBICemitEmitEIPtr,   -Ire_Vre);
-    // Irbp stamp
-    G.add(inst.VBICbaseBPBaseBPPtr,  Irbp_Vrbp);
-    G.add(inst.VBICbaseBPCollCXPtr, -Irbp_Vrbp);
-    G.add(inst.VBICbaseBPBaseBXPtr,  Irbp_Vbep);
-    G.add(inst.VBICbaseBPBaseBPPtr, -Irbp_Vbep);
-    G.add(inst.VBICbaseBPBaseBIPtr,  Irbp_Vbci);
-    G.add(inst.VBICbaseBPCollCIPtr, -Irbp_Vbci);
-    G.add(inst.VBICcollCXBaseBPPtr, -Irbp_Vrbp);
-    G.add(inst.VBICcollCXCollCXPtr,  Irbp_Vrbp);
-    G.add(inst.VBICcollCXBaseBXPtr, -Irbp_Vbep);
-    G.add(inst.VBICcollCXBaseBPPtr,  Irbp_Vbep);
-    G.add(inst.VBICcollCXBaseBIPtr, -Irbp_Vbci);
-    G.add(inst.VBICcollCXCollCIPtr,  Irbp_Vbci);
-    // Ibcp stamp
-    G.add(inst.VBICsubsSISubsSIPtr,  Ibcp_Vbcp);
-    G.add(inst.VBICsubsSIBaseBPPtr, -Ibcp_Vbcp);
-    G.add(inst.VBICbaseBPSubsSIPtr, -Ibcp_Vbcp);
-    G.add(inst.VBICbaseBPBaseBPPtr,  Ibcp_Vbcp);
-    // Iccp stamp
-    G.add(inst.VBICbaseBXBaseBXPtr,  Iccp_Vbep);
-    G.add(inst.VBICbaseBXBaseBPPtr, -Iccp_Vbep);
-    G.add(inst.VBICbaseBXBaseBIPtr,  Iccp_Vbci);
-    G.add(inst.VBICbaseBXCollCIPtr, -Iccp_Vbci);
-    G.add(inst.VBICbaseBXSubsSIPtr,  Iccp_Vbcp);
-    G.add(inst.VBICbaseBXBaseBPPtr, -Iccp_Vbcp);
-    G.add(inst.VBICsubsSIBaseBXPtr, -Iccp_Vbep);
-    G.add(inst.VBICsubsSIBaseBPPtr,  Iccp_Vbep);
-    G.add(inst.VBICsubsSIBaseBIPtr, -Iccp_Vbci);
-    G.add(inst.VBICsubsSICollCIPtr,  Iccp_Vbci);
-    G.add(inst.VBICsubsSISubsSIPtr, -Iccp_Vbcp);
-    G.add(inst.VBICsubsSIBaseBPPtr,  Iccp_Vbcp);
-    // Irs stamp
-    G.add(inst.VBICsubsSubsPtr,      Irs_Vrs);
-    G.add(inst.VBICsubsSISubsSIPtr,  Irs_Vrs);
-    G.add(inst.VBICsubsSISubsPtr,   -Irs_Vrs);
-    G.add(inst.VBICsubsSubsSIPtr,   -Irs_Vrs);
+    // Ibc
+    G.add(here.VBICbaseBIBaseBIPtr,  Ibc_Vbci);
+    G.add(here.VBICbaseBICollCIPtr, -Ibc_Vbci);
+    G.add(here.VBICbaseBIBaseBIPtr,  Ibc_Vbei);
+    G.add(here.VBICbaseBIEmitEIPtr, -Ibc_Vbei);
+    G.add(here.VBICcollCIBaseBIPtr, -Ibc_Vbci);
+    G.add(here.VBICcollCICollCIPtr,  Ibc_Vbci);
+    G.add(here.VBICcollCIBaseBIPtr, -Ibc_Vbei);
+    G.add(here.VBICcollCIEmitEIPtr,  Ibc_Vbei);
+    // Ibep
+    G.add(here.VBICbaseBXBaseBXPtr,  Ibep_Vbep);
+    G.add(here.VBICbaseBXBaseBPPtr, -Ibep_Vbep);
+    G.add(here.VBICbaseBPBaseBXPtr, -Ibep_Vbep);
+    G.add(here.VBICbaseBPBaseBPPtr,  Ibep_Vbep);
+    // Rcx
+    G.add(here.VBICcollCollPtr,      Ircx_Vrcx);
+    G.add(here.VBICcollCXCollCXPtr,  Ircx_Vrcx);
+    G.add(here.VBICcollCXCollPtr,   -Ircx_Vrcx);
+    G.add(here.VBICcollCollCXPtr,   -Ircx_Vrcx);
+    // Rci
+    G.add(here.VBICcollCXCollCXPtr,  Irci_Vrci);
+    G.add(here.VBICcollCXCollCIPtr, -Irci_Vrci);
+    G.add(here.VBICcollCXBaseBIPtr,  Irci_Vbci);
+    G.add(here.VBICcollCXCollCIPtr, -Irci_Vbci);
+    G.add(here.VBICcollCXBaseBIPtr,  Irci_Vbcx);
+    G.add(here.VBICcollCXCollCXPtr, -Irci_Vbcx);
+    G.add(here.VBICcollCICollCXPtr, -Irci_Vrci);
+    G.add(here.VBICcollCICollCIPtr,  Irci_Vrci);
+    G.add(here.VBICcollCIBaseBIPtr, -Irci_Vbci);
+    G.add(here.VBICcollCICollCIPtr,  Irci_Vbci);
+    G.add(here.VBICcollCIBaseBIPtr, -Irci_Vbcx);
+    G.add(here.VBICcollCICollCXPtr,  Irci_Vbcx);
+    // Rbx
+    G.add(here.VBICbaseBasePtr,      Irbx_Vrbx);
+    G.add(here.VBICbaseBXBaseBXPtr,  Irbx_Vrbx);
+    G.add(here.VBICbaseBXBasePtr,   -Irbx_Vrbx);
+    G.add(here.VBICbaseBaseBXPtr,   -Irbx_Vrbx);
+    // Rbi
+    G.add(here.VBICbaseBXBaseBXPtr,  Irbi_Vrbi);
+    G.add(here.VBICbaseBXBaseBIPtr, -Irbi_Vrbi);
+    G.add(here.VBICbaseBXBaseBIPtr,  Irbi_Vbei);
+    G.add(here.VBICbaseBXEmitEIPtr, -Irbi_Vbei);
+    G.add(here.VBICbaseBXBaseBIPtr,  Irbi_Vbci);
+    G.add(here.VBICbaseBXCollCIPtr, -Irbi_Vbci);
+    G.add(here.VBICbaseBIBaseBXPtr, -Irbi_Vrbi);
+    G.add(here.VBICbaseBIBaseBIPtr,  Irbi_Vrbi);
+    G.add(here.VBICbaseBIBaseBIPtr, -Irbi_Vbei);
+    G.add(here.VBICbaseBIEmitEIPtr,  Irbi_Vbei);
+    G.add(here.VBICbaseBIBaseBIPtr, -Irbi_Vbci);
+    G.add(here.VBICbaseBICollCIPtr,  Irbi_Vbci);
+    // Re
+    G.add(here.VBICemitEmitPtr,      Ire_Vre);
+    G.add(here.VBICemitEIEmitEIPtr,  Ire_Vre);
+    G.add(here.VBICemitEIEmitPtr,   -Ire_Vre);
+    G.add(here.VBICemitEmitEIPtr,   -Ire_Vre);
+    // Rbp
+    G.add(here.VBICbaseBPBaseBPPtr,  Irbp_Vrbp);
+    G.add(here.VBICbaseBPCollCXPtr, -Irbp_Vrbp);
+    G.add(here.VBICbaseBPBaseBXPtr,  Irbp_Vbep);
+    G.add(here.VBICbaseBPBaseBPPtr, -Irbp_Vbep);
+    G.add(here.VBICbaseBPBaseBIPtr,  Irbp_Vbci);
+    G.add(here.VBICbaseBPCollCIPtr, -Irbp_Vbci);
+    G.add(here.VBICcollCXBaseBPPtr, -Irbp_Vrbp);
+    G.add(here.VBICcollCXCollCXPtr,  Irbp_Vrbp);
+    G.add(here.VBICcollCXBaseBXPtr, -Irbp_Vbep);
+    G.add(here.VBICcollCXBaseBPPtr,  Irbp_Vbep);
+    G.add(here.VBICcollCXBaseBIPtr, -Irbp_Vbci);
+    G.add(here.VBICcollCXCollCIPtr,  Irbp_Vbci);
+    // Ibcp
+    G.add(here.VBICsubsSISubsSIPtr,  Ibcp_Vbcp);
+    G.add(here.VBICsubsSIBaseBPPtr, -Ibcp_Vbcp);
+    G.add(here.VBICbaseBPSubsSIPtr, -Ibcp_Vbcp);
+    G.add(here.VBICbaseBPBaseBPPtr,  Ibcp_Vbcp);
+    // Iccp
+    G.add(here.VBICbaseBXBaseBXPtr,  Iccp_Vbep);
+    G.add(here.VBICbaseBXBaseBPPtr, -Iccp_Vbep);
+    G.add(here.VBICbaseBXBaseBIPtr,  Iccp_Vbci);
+    G.add(here.VBICbaseBXCollCIPtr, -Iccp_Vbci);
+    G.add(here.VBICbaseBXSubsSIPtr,  Iccp_Vbcp);
+    G.add(here.VBICbaseBXBaseBPPtr, -Iccp_Vbcp);
+    G.add(here.VBICsubsSIBaseBXPtr, -Iccp_Vbep);
+    G.add(here.VBICsubsSIBaseBPPtr,  Iccp_Vbep);
+    G.add(here.VBICsubsSIBaseBIPtr, -Iccp_Vbci);
+    G.add(here.VBICsubsSICollCIPtr,  Iccp_Vbci);
+    G.add(here.VBICsubsSISubsSIPtr, -Iccp_Vbcp);
+    G.add(here.VBICsubsSIBaseBPPtr,  Iccp_Vbcp);
+    // Rs
+    G.add(here.VBICsubsSubsPtr,      Irs_Vrs);
+    G.add(here.VBICsubsSISubsSIPtr,  Irs_Vrs);
+    G.add(here.VBICsubsSISubsPtr,   -Irs_Vrs);
+    G.add(here.VBICsubsSubsSIPtr,   -Irs_Vrs);
 
-    // --- C matrix: imaginary part (capacitances) ---
-    // Qbe stamp
-    C.add(inst.VBICbaseBIBaseBIPtr,  XQbe_Vbei);
-    C.add(inst.VBICbaseBIEmitEIPtr, -XQbe_Vbei);
-    C.add(inst.VBICbaseBIBaseBIPtr,  XQbe_Vbci);
-    C.add(inst.VBICbaseBICollCIPtr, -XQbe_Vbci);
-    C.add(inst.VBICemitEIBaseBIPtr, -XQbe_Vbei);
-    C.add(inst.VBICemitEIEmitEIPtr,  XQbe_Vbei);
-    C.add(inst.VBICemitEIBaseBIPtr, -XQbe_Vbci);
-    C.add(inst.VBICemitEICollCIPtr,  XQbe_Vbci);
-    // Qbex stamp
-    C.add(inst.VBICbaseBXBaseBXPtr,  XQbex_Vbex);
-    C.add(inst.VBICbaseBXEmitEIPtr, -XQbex_Vbex);
-    C.add(inst.VBICemitEIBaseBXPtr, -XQbex_Vbex);
-    C.add(inst.VBICemitEIEmitEIPtr,  XQbex_Vbex);
-    // Qbc stamp
-    C.add(inst.VBICbaseBIBaseBIPtr,  XQbc_Vbci);
-    C.add(inst.VBICbaseBICollCIPtr, -XQbc_Vbci);
-    C.add(inst.VBICcollCIBaseBIPtr, -XQbc_Vbci);
-    C.add(inst.VBICcollCICollCIPtr,  XQbc_Vbci);
-    // Qbcx stamp
-    C.add(inst.VBICbaseBIBaseBIPtr,  XQbcx_Vbcx);
-    C.add(inst.VBICbaseBICollCXPtr, -XQbcx_Vbcx);
-    C.add(inst.VBICcollCXBaseBIPtr, -XQbcx_Vbcx);
-    C.add(inst.VBICcollCXCollCXPtr,  XQbcx_Vbcx);
-    // Qbep stamp
-    C.add(inst.VBICbaseBXBaseBXPtr,  XQbep_Vbep);
-    C.add(inst.VBICbaseBXBaseBPPtr, -XQbep_Vbep);
-    C.add(inst.VBICbaseBXBaseBIPtr,  XQbep_Vbci);
-    C.add(inst.VBICbaseBXCollCIPtr, -XQbep_Vbci);
-    C.add(inst.VBICbaseBPBaseBXPtr, -XQbep_Vbep);
-    C.add(inst.VBICbaseBPBaseBPPtr,  XQbep_Vbep);
-    C.add(inst.VBICbaseBPBaseBIPtr, -XQbep_Vbci);
-    C.add(inst.VBICbaseBPCollCIPtr,  XQbep_Vbci);
-    // Qbcp stamp
-    C.add(inst.VBICsubsSISubsSIPtr,  XQbcp_Vbcp);
-    C.add(inst.VBICsubsSIBaseBPPtr, -XQbcp_Vbcp);
-    C.add(inst.VBICbaseBPSubsSIPtr, -XQbcp_Vbcp);
-    C.add(inst.VBICbaseBPBaseBPPtr,  XQbcp_Vbcp);
+    if (here.VBIC_excessPhase) {
+        // Ixf1
+        G.add(here.VBICxf1BaseBIPtr, +Ixf1_Vbei);
+        G.add(here.VBICxf1EmitEIPtr, -Ixf1_Vbei);
+        G.add(here.VBICxf1BaseBIPtr, +Ixf1_Vbci);
+        G.add(here.VBICxf1CollCIPtr, -Ixf1_Vbci);
+        G.add(here.VBICxf1Xf2Ptr,    +Ixf1_Vxf2);
+        G.add(here.VBICxf1Xf1Ptr,    +Ixf1_Vxf1);
+        // Ixf2
+        G.add(here.VBICxf2Xf2Ptr,    +Ixf2_Vxf2);
+        G.add(here.VBICxf2Xf1Ptr,    +Ixf2_Vxf1);
+    }
+
+    if (here.VBIC_selfheat) {
+        // Ibe, Ibex, Iciei, Ibc, Ibep
+        G.add(here.VBICbaseBItempPtr,  here.VBICibe_Vrth);
+        G.add(here.VBICemitEItempPtr, -here.VBICibe_Vrth);
+        G.add(here.VBICbaseBXtempPtr,  here.VBICibex_Vrth);
+        G.add(here.VBICemitEItempPtr, -here.VBICibex_Vrth);
+        G.add(here.VBICcollCItempPtr,  Iciei_Vrth);
+        G.add(here.VBICemitEItempPtr, -Iciei_Vrth);
+        G.add(here.VBICbaseBItempPtr,  here.VBICibc_Vrth);
+        G.add(here.VBICcollCItempPtr, -here.VBICibc_Vrth);
+        G.add(here.VBICbaseBXtempPtr,  here.VBICibep_Vrth);
+        G.add(here.VBICbaseBPtempPtr, -here.VBICibep_Vrth);
+        // Rcx, Irci, Rbx, Irbi, Re, Irbp, Ibcp, Iccp, Rs
+        G.add(here.VBICcollTempPtr,    here.VBICircx_Vrth);
+        G.add(here.VBICcollCXtempPtr, -here.VBICircx_Vrth);
+        G.add(here.VBICcollCXtempPtr,  here.VBICirci_Vrth);
+        G.add(here.VBICcollCItempPtr, -here.VBICirci_Vrth);
+        G.add(here.VBICbaseTempPtr,    here.VBICirbx_Vrth);
+        G.add(here.VBICbaseBXtempPtr, -here.VBICirbx_Vrth);
+        G.add(here.VBICbaseBXtempPtr,  here.VBICirbi_Vrth);
+        G.add(here.VBICbaseBItempPtr, -here.VBICirbi_Vrth);
+        G.add(here.VBICemitTempPtr,    here.VBICire_Vrth);
+        G.add(here.VBICemitEItempPtr, -here.VBICire_Vrth);
+        G.add(here.VBICbaseBPtempPtr,  here.VBICirbp_Vrth);
+        G.add(here.VBICcollCXtempPtr, -here.VBICirbp_Vrth);
+        G.add(here.VBICsubsSItempPtr,  here.VBICibcp_Vrth);
+        G.add(here.VBICbaseBPtempPtr, -here.VBICibcp_Vrth);
+        G.add(here.VBICbaseBXtempPtr,  here.VBICiccp_Vrth);
+        G.add(here.VBICsubsSItempPtr, -here.VBICiccp_Vrth);
+        G.add(here.VBICsubsTempPtr,    here.VBICirs_Vrth);
+        G.add(here.VBICsubsSItempPtr, -here.VBICirs_Vrth);
+        if (here.VBIC_excessPhase)
+            G.add(here.VBICxf1TempPtr, Ixf1_Vrth);
+        // Rth
+        G.add(here.VBICtempTempPtr,  here.VBICirth_Vrth);
+        // Ith
+        G.add(here.VBICtempTempPtr,   -here.VBICith_Vrth);
+        G.add(here.VBICtempBaseBIPtr, -here.VBICith_Vbei);
+        G.add(here.VBICtempEmitEIPtr, +here.VBICith_Vbei);
+        G.add(here.VBICtempBaseBIPtr, -here.VBICith_Vbci);
+        G.add(here.VBICtempCollCIPtr, +here.VBICith_Vbci);
+        G.add(here.VBICtempCollCIPtr, -here.VBICith_Vcei);
+        G.add(here.VBICtempEmitEIPtr, +here.VBICith_Vcei);
+        G.add(here.VBICtempBaseBXPtr, -here.VBICith_Vbex);
+        G.add(here.VBICtempEmitEIPtr, +here.VBICith_Vbex);
+        G.add(here.VBICtempBaseBXPtr, -here.VBICith_Vbep);
+        G.add(here.VBICtempBaseBPPtr, +here.VBICith_Vbep);
+        G.add(here.VBICtempSubsPtr,   -here.VBICith_Vbcp);
+        G.add(here.VBICtempBaseBPPtr, +here.VBICith_Vbcp);
+        G.add(here.VBICtempBaseBXPtr, -here.VBICith_Vcep);
+        G.add(here.VBICtempSubsPtr,   +here.VBICith_Vcep);
+        G.add(here.VBICtempCollCXPtr, -here.VBICith_Vrci);
+        G.add(here.VBICtempCollCIPtr, +here.VBICith_Vrci);
+        G.add(here.VBICtempBaseBIPtr, -here.VBICith_Vbcx);
+        G.add(here.VBICtempCollCXPtr, +here.VBICith_Vbcx);
+        G.add(here.VBICtempBaseBXPtr, -here.VBICith_Vrbi);
+        G.add(here.VBICtempBaseBIPtr, +here.VBICith_Vrbi);
+        G.add(here.VBICtempBaseBPPtr, -here.VBICith_Vrbp);
+        G.add(here.VBICtempCollCXPtr, +here.VBICith_Vrbp);
+        G.add(here.VBICtempCollPtr,   -here.VBICith_Vrcx);
+        G.add(here.VBICtempCollCXPtr, +here.VBICith_Vrcx);
+        G.add(here.VBICtempBasePtr,   -here.VBICith_Vrbx);
+        G.add(here.VBICtempBaseBXPtr, +here.VBICith_Vrbx);
+        G.add(here.VBICtempEmitPtr,   -here.VBICith_Vre);
+        G.add(here.VBICtempEmitEIPtr, +here.VBICith_Vre);
+        G.add(here.VBICtempSubsPtr,   -here.VBICith_Vrs);
+        G.add(here.VBICtempSubsSIPtr, +here.VBICith_Vrs);
+    }
+
+    // --- The complex part (dQ/dV; the AC solver multiplies by omega) ---
+    const double XQbe_Vbei  = s[here.VBICcqbe];
+    const double XQbe_Vbci  = s[here.VBICcqbeci];
+    const double XQbex_Vbex = s[here.VBICcqbex];
+    const double XQbc_Vbci  = s[here.VBICcqbc];
+    const double XQbcx_Vbcx = s[here.VBICcqbcx];
+    const double XQbep_Vbep = s[here.VBICcqbep];
+    const double XQbep_Vbci = s[here.VBICcqbepci];
+    const double XQbcp_Vbcp = s[here.VBICcqbcp];
+    const double XQbeo_Vbe  = s[here.VBICcqbeo];
+    const double XQbco_Vbc  = s[here.VBICcqbco];
+    const double XQxf1_Vxf1 = s[here.VBICcqxf1];
+    const double XQxf2_Vxf2 = s[here.VBICcqxf2];
+    // Qbe
+    C.add(here.VBICbaseBIBaseBIPtr,  XQbe_Vbei);
+    C.add(here.VBICbaseBIEmitEIPtr, -XQbe_Vbei);
+    C.add(here.VBICbaseBIBaseBIPtr,  XQbe_Vbci);
+    C.add(here.VBICbaseBICollCIPtr, -XQbe_Vbci);
+    C.add(here.VBICemitEIBaseBIPtr, -XQbe_Vbei);
+    C.add(here.VBICemitEIEmitEIPtr,  XQbe_Vbei);
+    C.add(here.VBICemitEIBaseBIPtr, -XQbe_Vbci);
+    C.add(here.VBICemitEICollCIPtr,  XQbe_Vbci);
+    // Qbex
+    C.add(here.VBICbaseBXBaseBXPtr,  XQbex_Vbex);
+    C.add(here.VBICbaseBXEmitEIPtr, -XQbex_Vbex);
+    C.add(here.VBICemitEIBaseBXPtr, -XQbex_Vbex);
+    C.add(here.VBICemitEIEmitEIPtr,  XQbex_Vbex);
+    // Qbc
+    C.add(here.VBICbaseBIBaseBIPtr,  XQbc_Vbci);
+    C.add(here.VBICbaseBICollCIPtr, -XQbc_Vbci);
+    C.add(here.VBICcollCIBaseBIPtr, -XQbc_Vbci);
+    C.add(here.VBICcollCICollCIPtr,  XQbc_Vbci);
+    // Qbcx
+    C.add(here.VBICbaseBIBaseBIPtr,  XQbcx_Vbcx);
+    C.add(here.VBICbaseBICollCXPtr, -XQbcx_Vbcx);
+    C.add(here.VBICcollCXBaseBIPtr, -XQbcx_Vbcx);
+    C.add(here.VBICcollCXCollCXPtr,  XQbcx_Vbcx);
+    // Qbep
+    C.add(here.VBICbaseBXBaseBXPtr,  XQbep_Vbep);
+    C.add(here.VBICbaseBXBaseBPPtr, -XQbep_Vbep);
+    C.add(here.VBICbaseBXBaseBIPtr,  XQbep_Vbci);
+    C.add(here.VBICbaseBXCollCIPtr, -XQbep_Vbci);
+    C.add(here.VBICbaseBPBaseBXPtr, -XQbep_Vbep);
+    C.add(here.VBICbaseBPBaseBPPtr,  XQbep_Vbep);
+    C.add(here.VBICbaseBPBaseBIPtr, -XQbep_Vbci);
+    C.add(here.VBICbaseBPCollCIPtr,  XQbep_Vbci);
+    // Qbcp
+    C.add(here.VBICsubsSISubsSIPtr,  XQbcp_Vbcp);
+    C.add(here.VBICsubsSIBaseBPPtr, -XQbcp_Vbcp);
+    C.add(here.VBICbaseBPSubsSIPtr, -XQbcp_Vbcp);
+    C.add(here.VBICbaseBPBaseBPPtr,  XQbcp_Vbcp);
+    // Qbeo (B-E overlap)
+    C.add(here.VBICbaseBasePtr,  XQbeo_Vbe);
+    C.add(here.VBICemitEmitPtr,  XQbeo_Vbe);
+    C.add(here.VBICbaseEmitPtr, -XQbeo_Vbe);
+    C.add(here.VBICemitBasePtr, -XQbeo_Vbe);
+    // Qbco (B-C overlap)
+    C.add(here.VBICbaseBasePtr,  XQbco_Vbc);
+    C.add(here.VBICcollCollPtr,  XQbco_Vbc);
+    C.add(here.VBICbaseCollPtr, -XQbco_Vbc);
+    C.add(here.VBICcollBasePtr, -XQbco_Vbc);
+
+    if (here.VBIC_excessPhase) {
+        C.add(here.VBICxf1Xf1Ptr, +XQxf1_Vxf1);
+        C.add(here.VBICxf2Xf2Ptr, +XQxf2_Vxf2);
+    }
+
+    if (here.VBIC_selfheat) {
+        C.add(here.VBICtempTempPtr,    here.VBICcapcth);
+        C.add(here.VBICbaseBItempPtr,  here.VBICcapqbeth);
+        C.add(here.VBICemitEItempPtr, -here.VBICcapqbeth);
+        C.add(here.VBICbaseBXtempPtr,  here.VBICcapqbexth);
+        C.add(here.VBICemitEItempPtr, -here.VBICcapqbexth);
+        C.add(here.VBICbaseBItempPtr,  here.VBICcapqbcth);
+        C.add(here.VBICcollCItempPtr, -here.VBICcapqbcth);
+        C.add(here.VBICbaseBItempPtr,  here.VBICcapqbcxth);
+        C.add(here.VBICcollCXtempPtr, -here.VBICcapqbcxth);
+        C.add(here.VBICbaseBXtempPtr,  here.VBICcapqbepth);
+        C.add(here.VBICbaseBPtempPtr, -here.VBICcapqbepth);
+        C.add(here.VBICsubsSItempPtr,  here.VBICcapqbcpth);
+        C.add(here.VBICbaseBPtempPtr, -here.VBICcapqbcpth);
+    }
 }
 
 // ---------------------------------------------------------------------------
-// compute_trunc — device-specific local truncation error for time stepping
-//
-// VBIC charge state variables (from NIintegrate calls in load):
-//   qbe  = state[36],  qbex = state[39],  qbc  = state[41]
-//   qbcx = state[43],  qbep = state[45],  qbeo = state[48]
-//   qbco = state[51],  qbcp = state[60]
+// compute_trunc — ngspice 47 vbictrunc.c
 // ---------------------------------------------------------------------------
 double VBICDevice::compute_trunc(const IntegratorCtx& ctx,
                               const SimOptions& opts) const {
@@ -561,196 +752,135 @@ double VBICDevice::compute_trunc(const IntegratorCtx& ctx,
 
     const double* states[] = {state0_, state1_, state2_, state3_};
     double dt_min = 1e30;
-    static const int charge_offsets[] = {36, 39, 41, 43, 45, 48, 51, 60};  // charge states
-    for (int rel : charge_offsets)
-        ckt_terr(state_base_ + rel, states, ctx, opts, dt_min);
+    const int charges[] = {
+        inst_.VBICqbe, inst_.VBICqbex, inst_.VBICqbc, inst_.VBICqbcx,
+        inst_.VBICqbep, inst_.VBICqbeo, inst_.VBICqbco, inst_.VBICqbcp,
+    };
+    for (int q : charges)
+        ckt_terr(q, states, ctx, opts, dt_min);
     return dt_min;
 }
 
 // ---------------------------------------------------------------------------
-// device_converged
-// ---------------------------------------------------------------------------
-bool VBICDevice::device_converged() const {
-    return last_noncon_ == 0;
-}
-
-// ---------------------------------------------------------------------------
-// query_param — post-simulation parameter query
-//
-// State vector layout for operating point parameters:
-//   vbei       = state[0]    vbex  = state[1]
-//   vbci       = state[2]    vbcx  = state[3]
-//   vbep       = state[4]    vrci  = state[5]
-//   vrbi       = state[6]    vrbp  = state[7]
-//   vbcp       = state[8]
-//   ibe        = state[9]    ibe_Vbei   = state[10]
-//   ibex       = state[11]   ibex_Vbex  = state[12]
-//   itzf       = state[13]   itzf_Vbei  = state[14]  itzf_Vbci = state[15]
-//   itzr       = state[16]   itzr_Vbci  = state[17]  itzr_Vbei = state[18]
-//   ibc        = state[19]   ibc_Vbci   = state[20]  ibc_Vbei  = state[21]
-//   ibep       = state[22]   ibep_Vbep  = state[23]
-//   irci       = state[24]
-//   irbi       = state[28]
-//   irbp       = state[32]
-//   ibcp       = state[54]   ibcp_Vbcp  = state[55]
-//   iccp       = state[56]
+// query_param — ngspice 47 vbicask.c. The state values are already scaled
+// by AREA*M in the load, so no multiplier is applied here. Keywords resolve
+// as parmlookup does: the first IF_ASK entry of VBICpTable wins.
 // ---------------------------------------------------------------------------
 std::optional<double>
 VBICDevice::query_param(const std::string& name) const {
     const std::string key = str_tolower(name);
-    const double m = inst_.VBICm;
 
-    // Operating point from state vector
-    if (state0_ && state_base_ >= 0) {
-        if (key == "vbe" || key == "vbei")  return state0_[state_base_ + 0];
-        if (key == "vbex") return state0_[state_base_ + 1];
-        if (key == "vbc" || key == "vbci")  return state0_[state_base_ + 2];
-        if (key == "vbcx") return state0_[state_base_ + 3];
-        if (key == "vbep") return state0_[state_base_ + 4];
+    if (key == "area")  return inst_.VBICarea;
+    if (key == "off")   return static_cast<double>(inst_.VBICoff);
+    if (key == "icvbe") return inst_.VBICicVBE;
+    if (key == "icvce") return inst_.VBICicVCE;
+    if (key == "temp")  return inst_.VBICtemp - 273.15;  // CONSTCtoK
+    if (key == "m")     return inst_.VBICm;
+    if (key == "p" || key == "power") return std::abs(inst_.VBICpower);
+    if (key == "cbe")   return inst_.VBICcapbe;
+    if (key == "cbex")  return inst_.VBICcapbex;
+    if (key == "cbc")   return inst_.VBICcapbc;
+    if (key == "cbcx")  return inst_.VBICcapbcx;
+    if (key == "cbep")  return inst_.VBICcapbep;
+    if (key == "cbcp")  return inst_.VBICcapbcp;
 
-        // Currents (scaled by multiplier)
-        if (key == "ibe")  return state0_[state_base_ + 9] * m;
-        if (key == "ibex") return state0_[state_base_ + 11] * m;
-        if (key == "ic" || key == "itzf")  return state0_[state_base_ + 13] * m;
-        if (key == "itzr") return state0_[state_base_ + 16] * m;
-        if (key == "ibc")  return state0_[state_base_ + 19] * m;
-        if (key == "ibep") return state0_[state_base_ + 22] * m;
-        if (key == "ibcp") return state0_[state_base_ + 54] * m;
-        if (key == "iccp") return state0_[state_base_ + 56] * m;
+    if (!state0_ || state_base_ < 0 || !model_) return std::nullopt;
+    const double* s = state0_;
+    const double type = static_cast<double>(model_->VBICtype);
+    const double ic = type * (s[inst_.VBICiciei] - s[inst_.VBICiccp] - s[inst_.VBICibc]);
+    const double ib = type * (s[inst_.VBICibe] + s[inst_.VBICibc] + s[inst_.VBICibex] +
+                              s[inst_.VBICibep] + s[inst_.VBICiccp]);
+    if (key == "vbe") return s[inst_.VBICvbei];
+    if (key == "vbc") return s[inst_.VBICvbci];
+    if (key == "ic")  return ic;
+    if (key == "ib")  return ib;
+    if (key == "ie")
+        return type * (-s[inst_.VBICibe] - s[inst_.VBICibex] - s[inst_.VBICiciei]);
+    if (key == "is")  return type * (s[inst_.VBICiccp] - s[inst_.VBICibcp]);
+    if (key == "beta" || key == "betad") return ib != 0.0 ? ic / ib : 0.0;
+    if (key == "gm")  return s[inst_.VBICiciei_Vbei];
+    if (key == "go")  return s[inst_.VBICiciei_Vbci];
+    if (key == "gpi") return s[inst_.VBICibe_Vbei];
+    if (key == "gmu") return s[inst_.VBICibc_Vbci];
+    if (key == "gx")  return s[inst_.VBICirbi_Vrbi];
+    if (key == "qbe") return s[inst_.VBICqbe];
+    if (key == "qbc") return s[inst_.VBICqbc];
+    return std::nullopt;
+}
 
-        // Conductances (scaled by multiplier)
-        if (key == "gpi")  return state0_[state_base_ + 10] * m;  // dIbe/dVbei
-        if (key == "gm")   return state0_[state_base_ + 14] * m;  // dItzf/dVbei
-        if (key == "go")   return state0_[state_base_ + 15] * m;  // dItzf/dVbci
-        if (key == "gmu")  return state0_[state_base_ + 20] * m;  // dIbc/dVbci
-
-        // Capacitances
-        if (key == "cbe")  return inst_.VBICcapbe;
-        if (key == "cbex") return inst_.VBICcapbex;
-        if (key == "cbc")  return inst_.VBICcapbc;
-        if (key == "cbcx") return inst_.VBICcapbcx;
-        if (key == "cbep") return inst_.VBICcapbep;
-        if (key == "cbcp") return inst_.VBICcapbcp;
-    }
-
-    // Geometry
-    if (key == "area") return inst_.VBICarea;
-    if (key == "m")    return inst_.VBICm;
-
+std::optional<double> VBICDevice::junction_state(std::string_view key) const {
+    if (!state0_ || state_base_ < 0) return std::nullopt;
+    if (key == "vbei") return state0_[inst_.VBICvbei];
+    if (key == "vbci") return state0_[inst_.VBICvbci];
+    if (key == "vbcx") return state0_[inst_.VBICvbcx];
     return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — VBIC noise contributions (thermal + shot + flicker)
+// noise_sources — ngspice 47 vbicnoise.c: thermal noise of the seven series
+// resistances at the instance temperature (NevalSrcInstanceTemp), shot noise
+// of Iciei, Ibe, Ibep and Iccp (NevalSrc) and flicker noise
+// M*KF*|I/M|^AF/f^BF of Ibe and Ibep. The state currents and conductances
+// already include AREA*M.
 //
-// Sources (following ngspice vbicnoise.c):
-//   1. Thermal noise on Rcx:  collCX  <-> coll     (Ircx_Vrcx conductance)
-//   2. Thermal noise on Rci:  collCX  <-> collCI   (Irci_Vrci conductance)
-//   3. Thermal noise on Rbx:  baseBX  <-> base     (Irbx_Vrbx conductance)
-//   4. Thermal noise on Rbi:  baseBX  <-> baseBI   (Irbi_Vrbi conductance)
-//   5. Thermal noise on Re:   emitEI  <-> emit     (Ire_Vre conductance)
-//   6. Thermal noise on Rbp:  baseBP  <-> collCX   (Irbp_Vrbp conductance)
-//   7. Thermal noise on Rs:   subsSI  <-> subs     (Irs_Vrs conductance)
-//   8. Shot noise on Ic:      collCI  <-> emitEI
-//   9. Shot noise on Ib:      baseBI  <-> emitEI
-//  10. Shot noise on Ibep:    baseBX  <-> baseBP
-//  11. Shot noise on Iccp:    baseBX  <-> subsSI
-//  12. Flicker noise on Ibe:  baseBI  <-> emitEI
-//  13. Flicker noise on Ibep: baseBX  <-> baseBP
+// Two ngspice 47 defects are not copied (docs/vbic-compatibility.md):
+//  * vbicnoise.c places the RBP thermal source between emitEI and emit, the
+//    nodes of RE. Rbp is stamped between baseBP and collCX (vbicload.c,
+//    vbicacld.c), so the source is placed there.
+//  * The VBICTOTNOIZ density omits the RS and ICCP sources while the
+//    integrated noise includes them; neospice sums every source in both.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> VBICDevice::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
+    constexpr double N_MINLOG = 1e-38;
     std::vector<NoiseSource> sources;
+    const double* s = state0_;
 
-    // Neospice node indices (ucb-1): -1 is ground.
-    const int32_t coll_node     = inst_.VBICcollNode     - 1;
-    const int32_t base_node     = inst_.VBICbaseNode     - 1;
-    const int32_t emit_node     = inst_.VBICemitNode     - 1;
-    const int32_t subs_node     = inst_.VBICsubsNode     - 1;
-    const int32_t collCX_node   = inst_.VBICcollCXNode   - 1;
-    const int32_t collCI_node   = inst_.VBICcollCINode   - 1;
-    const int32_t baseBX_node   = inst_.VBICbaseBXNode   - 1;
-    const int32_t baseBI_node   = inst_.VBICbaseBINode   - 1;
-    const int32_t baseBP_node   = inst_.VBICbaseBPNode   - 1;
-    const int32_t emitEI_node   = inst_.VBICemitEINode   - 1;
-    const int32_t subsSI_node   = inst_.VBICsubsSINode   - 1;
+    const int32_t coll_node   = ucb_to_neo(inst_.VBICcollNode);
+    const int32_t base_node   = ucb_to_neo(inst_.VBICbaseNode);
+    const int32_t emit_node   = ucb_to_neo(inst_.VBICemitNode);
+    const int32_t subs_node   = ucb_to_neo(inst_.VBICsubsNode);
+    const int32_t collCX_node = ucb_to_neo(inst_.VBICcollCXNode);
+    const int32_t collCI_node = ucb_to_neo(inst_.VBICcollCINode);
+    const int32_t baseBX_node = ucb_to_neo(inst_.VBICbaseBXNode);
+    const int32_t baseBI_node = ucb_to_neo(inst_.VBICbaseBINode);
+    const int32_t baseBP_node = ucb_to_neo(inst_.VBICbaseBPNode);
+    const int32_t emitEI_node = ucb_to_neo(inst_.VBICemitEINode);
+    const int32_t subsSI_node = ucb_to_neo(inst_.VBICsubsSINode);
 
-    const double T  = T_NOMINAL;
-    const double m  = inst_.VBICm;
+    const double dtemp = inst_.VBICtempGiven ? inst_.VBICtemp - sim_temp()
+                                             : inst_.VBICdtemp;
+    const double four_kt = 4.0 * BOLTZMANN * (sim_temp() + dtemp);
+    const double m = inst_.VBICm;
 
-    // Conductances from state vector
-    const double Ircx_Vrcx = state0_[state_base_ + 62];
-    const double Irci_Vrci = state0_[state_base_ + 25];
-    const double Irbx_Vrbx = state0_[state_base_ + 63];
-    const double Irbi_Vrbi = state0_[state_base_ + 29];
-    const double Ire_Vre   = state0_[state_base_ + 65];
-    const double Irbp_Vrbp = state0_[state_base_ + 33];
-    const double Irs_Vrs   = state0_[state_base_ + 64];
+    // Thermal noise of the series resistances.
+    sources.push_back({collCX_node, coll_node,   four_kt * s[inst_.VBICircx_Vrcx]});
+    sources.push_back({collCX_node, collCI_node, four_kt * s[inst_.VBICirci_Vrci]});
+    sources.push_back({baseBX_node, base_node,   four_kt * s[inst_.VBICirbx_Vrbx]});
+    sources.push_back({baseBX_node, baseBI_node, four_kt * s[inst_.VBICirbi_Vrbi]});
+    sources.push_back({emitEI_node, emit_node,   four_kt * s[inst_.VBICire_Vre]});
+    sources.push_back({baseBP_node, collCX_node, four_kt * s[inst_.VBICirbp_Vrbp]});
+    sources.push_back({subsSI_node, subs_node,   four_kt * s[inst_.VBICirs_Vrs]});
 
-    // DC currents
-    // ngspice 47 uses net delayed transport current for collector shot noise.
-    const double forward = inst_.VBICexcessPhase ?
-        state0_[state_base_ + 67] : state0_[state_base_ + 13];
-    const double Iciei = std::abs(forward - state0_[state_base_ + 16]);
-    const double Ibe  = std::abs(state0_[state_base_ + 9]);
-    const double Ibep = std::abs(state0_[state_base_ + 22]);
-    const double Iccp = std::abs(state0_[state_base_ + 56]);
+    // Shot noise.
+    sources.push_back({collCI_node, emitEI_node, 2.0 * CHARGE_Q * std::abs(s[inst_.VBICiciei])});
+    sources.push_back({baseBI_node, emitEI_node, 2.0 * CHARGE_Q * std::abs(s[inst_.VBICibe])});
+    sources.push_back({baseBX_node, baseBP_node, 2.0 * CHARGE_Q * std::abs(s[inst_.VBICibep])});
+    sources.push_back({baseBX_node, subsSI_node, 2.0 * CHARGE_Q * std::abs(s[inst_.VBICiccp])});
 
-    // 1. Thermal noise on series resistances
-    if (Ircx_Vrcx > 0.0)
-        sources.push_back({collCX_node, coll_node,
-                           m * 4.0 * BOLTZMANN * T * Ircx_Vrcx});
-    if (Irci_Vrci > 0.0)
-        sources.push_back({collCX_node, collCI_node,
-                           m * 4.0 * BOLTZMANN * T * Irci_Vrci});
-    if (Irbx_Vrbx > 0.0)
-        sources.push_back({baseBX_node, base_node,
-                           m * 4.0 * BOLTZMANN * T * Irbx_Vrbx});
-    if (Irbi_Vrbi > 0.0)
-        sources.push_back({baseBX_node, baseBI_node,
-                           m * 4.0 * BOLTZMANN * T * Irbi_Vrbi});
-    if (Ire_Vre > 0.0)
-        sources.push_back({emitEI_node, emit_node,
-                           m * 4.0 * BOLTZMANN * T * Ire_Vre});
-    if (Irbp_Vrbp > 0.0)
-        sources.push_back({baseBP_node, collCX_node,
-                           m * 4.0 * BOLTZMANN * T * Irbp_Vrbp});
-    if (Irs_Vrs > 0.0)
-        sources.push_back({subsSI_node, subs_node,
-                           m * 4.0 * BOLTZMANN * T * Irs_Vrs});
-
-    // 2. Shot noise on collector and base currents
-    sources.push_back({collCI_node, emitEI_node,
-                       m * 2.0 * CHARGE_Q * Iciei});
-    sources.push_back({baseBI_node, emitEI_node,
-                       m * 2.0 * CHARGE_Q * Ibe});
-    if (Ibep > 0.0)
-        sources.push_back({baseBX_node, baseBP_node,
-                           m * 2.0 * CHARGE_Q * Ibep});
-    if (Iccp > 0.0)
-        sources.push_back({baseBX_node, subsSI_node,
-                           m * 2.0 * CHARGE_Q * Iccp});
-
-    // 3. Flicker (1/f) noise on Ibe and Ibep
-    const double KF  = model_->VBICfNcoef;
-    const double AF  = model_->VBICfNexpA;
-    const double BF  = model_->VBICfNexpB;
-
-    if (KF > 0.0 && freq > 0.0) {
-        if (Ibe > 0.0) {
-            double Ibe_per = Ibe / m;
-            double S_flk = m * KF * std::pow(Ibe_per, AF) / std::pow(freq, BF);
-            sources.push_back({baseBI_node, emitEI_node, S_flk});
-        }
-        if (Ibep > 0.0) {
-            double Ibep_per = Ibep / m;
-            double S_flk = m * KF * std::pow(Ibep_per, AF) / std::pow(freq, BF);
-            sources.push_back({baseBX_node, baseBP_node, S_flk});
-        }
-    }
+    // Flicker noise.
+    const double KF = model_->VBICfNcoef;
+    const double AF = model_->VBICfNexpA;
+    const double BF = model_->VBICfNexpB;
+    auto flicker = [&](double current) {
+        return m * KF * std::exp(AF * std::log(std::max(std::abs(current / m), N_MINLOG))) /
+               std::pow(freq, BF);
+    };
+    sources.push_back({baseBI_node, emitEI_node, flicker(s[inst_.VBICibe])});
+    sources.push_back({baseBX_node, baseBP_node, flicker(s[inst_.VBICibep])});
 
     return sources;
 }

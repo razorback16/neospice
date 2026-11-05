@@ -1,0 +1,15 @@
+VBIC instance queries with AREA, M, TEMP and a substrate bias
+.model QV NPN LEVEL=4 IS=1e-16 NF=1.0 NR=1.0
++ IBEI=1e-18 NEI=1.0 IBEN=1e-15 NEN=2.0
++ IBCI=1e-17 NCI=1.0 IBCN=1e-15 NCN=2.0
++ RBI=50 RBX=10 RE=2 RCI=20 RCX=10 RS=5 RBP=8
++ VEF=100 VER=20 IKF=0.01 IKR=0.01
++ IBEIP=1e-19 IBCIP=1e-18 ISP=1e-17 WSP=1
++ CJE=1e-13 CJC=5e-14 TF=1e-11 XIS=3 EA=1.12
+Vc c 0 0.3
+Vb b 0 0.78
+Vs s 0 0.2
+Q1 c b 0 s QV 1.5 m=3 temp=70
+.save all @q1[ic] @q1[ib] @q1[ie] @q1[is] @q1[vbe] @q1[vbc] @q1[p] @q1[power] @q1[beta] @q1[betad] @q1[gm] @q1[go] @q1[gpi] @q1[gmu] @q1[gx] @q1[area] @q1[temp] @q1[m]
+.op
+.end

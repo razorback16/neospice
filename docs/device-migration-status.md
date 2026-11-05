@@ -114,14 +114,8 @@ disabled because of the DC sweep framework difference described below.
 | HiSIM_HV | hisimhv_load.cpp, hisimhv_eval.cpp | hsmhvld.c / hsmhv2ld.c, eval | 299 / 934 | 302 / 937 | 47 (equivalent) | None. Same declaration and comment changes |
 | JFET2 | jfet2_load.cpp | jfet2load.c | 20 | 22 | pre-47 | `MODEDCTRANCURVE` in the charge condition; `NIintegrate` skip during DC sweeps |
 | JFET2 | jfet2_param.cpp | jfet2par.c | 4 | 6 | pre-47 | `DTEMP` writes `JFET2dtemp` and sets its `Given` bit. 42 wrote it into `JFET2temp`. No effect in neospice yet: the J-card parser does not pass instance `TEMP`, `DTEMP` or `OFF` to level 2 |
-| MOS1 | mos1_devsup.cpp, mos1_def.hpp, mos1_mpar.cpp, mos1_setup.cpp | mos1.c, mos1defs.h, mos1mpar.c, mos1set.c | 7, 232, 4, 25 | 10, 236, 10, 29 | pre-47 | `NLEV` (default 2) and `GDSNOI` (default 1) model parameters |
-| MOS1 | mos1_device.cpp (noise) | mos1noi.c | — | — | pre-47, and differs from both for `M`≠1 | See the noise findings below |
-| MOS1 | (no model query) | mos1mask.c | — | — | n/a | `nlev`, `gdsnoi`, `af` and `kf` model queries |
-| MOS3 | mos3 devsup, def, mpar, setup | mos3.c, mos3defs.h, mos3mpar.c, mos3set.c | 9, 247, 4, 22 | 12, 251, 10, 26 | pre-47 | `NLEV` and `GDSNOI`, as for MOS1 |
-| MOS3 | mos3_device.cpp (noise) | mos3noi.c | — | — | pre-47, and differs from both for `M`≠1 | Same as MOS1 |
-| MOS3 | (no model query) | mos3mask.c | — | — | n/a | Variable renames, plus the `nlev`, `gdsnoi`, `af` and `kf` queries |
-| MOS9 | mos9_device.cpp (noise) | mos9noi.c | — | — | differs from both for `M`≠1 | 47 flicker noise is `m·KF·|cd/m|^AF/(f·Weff·Leff·Cox²)` |
-| VBIC | (see the VBIC table below) | | | | | |
+| MOS1, MOS3, MOS9 | devsup, def, mpar, setup, device (noise, query, convTest, trunc) | mos1/3/9 `*.c`, `*noi.c`, `*ask.c`, `*conv.c`, `*trunc.c` | — | — | 47 (re-migrated) | Only the `mos1mask.c`/`mos3mask.c` model queries (`nlev`, `gdsnoi`, `af`, `kf`); neospice has no model-query interface |
+| VBIC | (see the VBIC section below) | | | | 47 (re-migrated) | |
 | ASRC | asrc_device.cpp | asrcconv.c | — | — | 47 | The convergence test uses the new solution, as 47's `CKTrhs` does |
 | ASRC | asrc_device.cpp | asrcask.c, asrctemp.c | — | — | n/a | No output-current query. The temp change only affects a message |
 | VSRC | vsource.cpp | vsrcload.c, vsrcacct.c | 337, 233 | 355, 239 | mixed | PULSE `PW`; the 47 SFFM form |
@@ -135,25 +129,19 @@ disabled because of the DC sweep framework difference described below.
 
 ### VBIC
 
-The VBIC core is a 42-or-older translation. ngspice 47 deleted the
-isothermal kernel `vbic_4T_it_cf_fj`, but `vbic_load.cpp` still evaluates it.
-47 always runs the electro-thermal kernel, with `Vrth=0` when self-heating is
-off. The excess-phase (`TD`) network was added by hand, and it matches the 47
-equations and stamps.
-
-| neospice file | Upstream file | dist42 | dist47 | Verdict | Missing ngspice 47 hunks |
-|---|---|---|---|---|---|
-| vbic_load.cpp | vbicload.c | 3078 | 2432 | pre-47 (the excess-phase block follows 47) | Breakdown term `EBBEatT = exp(-VBBE/(NBBE·Vt))`; neospice uses the `ebbe` parameter, default 0. `gmin·Vbci` and `gmin·Vbcx` are missing from `Irci` (47:766-768). Separate `Itzf`/`Itzr` instead of `Iciei`. `MODEDCTRANCURVE` is missing from the charge condition. neospice has an INITTRAN+UIC `Vbc` override that neither version has. dist47 is lower only because the 42 file contains the extra kernel |
-| vbic_def.hpp | vbicdefs.h | 445 | 549 | pre-47 (structure) | The 47 state map with `iciei`/`ixf`, the `Vrth` and power fields, and the 47 query enum |
-| vbic_devsup.cpp | vbic.c | 36 | 46 | older than 42 | `p`, `power`, `beta` and `betad`. Also the 42 entries `selft`, `tref`, `v0`, `cbe0`, `cbc0`, `qc0`, `xv0`, `bvbe`, `bvbc`, `bvce`, `vsub_max`/`bvsub` and `vbefwd`/`vbcfwd`/`vsubfwd`. Cards that use these aliases lose the values with a warning |
-| vbic_mpar.cpp | vbicmpar.c | 39 | 39 | older than 42 | Resistances are clamped to 0.1 Ω instead of `R_MIN` = 0.01 Ω. Legacy `xrb`/`xrc` also set the internal resistances |
-| vbic_setup.cpp | vbicsetup.c | 122 | 133 | mixed (excess-phase nodes follow 47) | Self-heating selection and the CTH clamp. SOA and `selft` defaults |
-| vbic_temp.cpp | vbictemp.c | 142 | 142 | the kernel matches 42 and 47; the outer function is older | neospice takes `tnom` from `.options tnom`; 47 uses the model default of 27 °C |
-| vbic_param.cpp | vbicparam.c | 4 | 4 | unchanged upstream | — |
-| vbic_device.cpp (AC, PZ) | vbicacld.c, vbicpzld.c | — | — | neospice-specific | The `CBEO`/`CBCO` overlap-capacitance stamps, which 42 and 47 both have |
-| vbic_device.cpp (noise) | vbicnoise.c | — | — | neospice-specific, partly 47 | Uses the nominal 300.15 K instead of `CKTtemp+dtemp`. Applies an extra `M` factor. RBP noise is on the wrong nodes. The total includes RS and ICCP |
-| vbic_device.cpp (query) | vbicask.c | — | — | follows neither | `ic`, `gm`, `go`, `gpi` and `gmu` scaling. Missing `ib`, `ie`, `is`, `p`, `beta`, `gx`, `qbe` and `qbc` |
-| vbic_device.cpp (convergence) | vbicconv.c | — | — | missing | The 47 predicted-current convergence test is not ported |
+VBIC was re-migrated from ngspice 47 with `tools/ngspice_migrate`:
+`vbic_def.hpp`, `vbic_devsup.cpp`, `vbic_mpar.cpp`, `vbic_param.cpp`,
+`vbic_setup.cpp`, `vbic_temp.cpp` and `vbic_load.cpp` are 47 translations.
+The load always runs the 47 electro-thermal kernel (`Vrth=0` without self
+heating), with the 47 breakdown term, the `gmin` terms of `Irci`, the 86-entry
+state map and the native 47 excess-phase network. `R_MIN` is 0.01 Ω and TNOM
+defaults to 27 °C (not `.options tnom`). The adapter ports `vbicacld.c`
+(including the `CBEO`/`CBCO` overlap, excess-phase and self-heating stamps),
+`vbicconv.c`, `vbictrunc.c`, `vbicask.c` (no extra `M`) and `vbicnoise.c` (instance
+temperature, no extra `M`). Instance parameters go through the 47 instance
+table, and the Q-card parser accepts the fifth (thermal) terminal as INP2Q
+does. Two `vbicnoise.c` defects are deliberately not copied; see
+[VBIC compatibility](vbic-compatibility.md).
 
 ### Analysis files
 
@@ -191,19 +179,15 @@ equations and stamps.
    (MES) therefore differ during sweeps. The MES charge-sweep comparison is
    disabled until the sweep matches `dctrcurv.c`. The JFET forward-bias sweep
    also differs: neospice's `i(vg)` is off by 2.75e-5 at 0.7 V.
-2. **MOS1 and MOS3 noise (pre-47).** In 47 the default is `NLEV=2`. Flicker
-   noise is then `KF·gm²/(m·f^AF·W·Leff·Cox)`. neospice still uses the 42
-   formula, `KF·|Id|^AF/(f·W·Leff·Cox²)`.
-   - With `KF=1e-24` and `AF=1.2`, the output noise power at 10 Hz is
-     2.0e-8 V²/Hz in neospice and 7.3e-14 V²/Hz in 47.
-   - 47 also adds the `NLEV=3`/`GDSNOI` channel noise and the instance
-     temperature for the thermal sources. neospice uses 300.15 K for every
-     MOS1, MOS3 and MOS9 noise source.
-3. **MOS1, MOS3 and MOS9 noise with `M`≠1 (differs from both).** `gm`, `cd`
-   and the series conductances already include `M`. neospice multiplies each
-   noise source by `M` again. For a fixture with `M=2` and no `KF` at
-   `.temp 60`, neospice's output noise power is 2.63e-17 V²/Hz. ngspice 47
-   gives 2.28e-17 V²/Hz.
+2. **MOS1 and MOS3 noise (fixed).** The 47 `NLEV`/`GDSNOI` flicker and
+   channel noise and the instance-temperature thermal sources are ported from
+   `mos1noi.c`/`mos3noi.c`; MOS9 follows `mos9noi.c`. Before the fix, an
+   `NLEV=2` fixture with `KF=1e-24` and `AF=1.2` gave 2.0e-8 V²/Hz at 10 Hz in
+   neospice against 7.3e-14 V²/Hz in 47.
+3. **MOS1, MOS3 and MOS9 noise with `M`≠1 (fixed).** `M` is no longer applied
+   a second time; the `mos1ask.c`/`mos3ask.c`/`mos9ask.c` queries are also
+   unscaled. The neospice-only MOS1 `TRANOP` convergence-test skip was removed
+   (47 `mos1conv.c` has none); MOS9 gained its 47 `mos9conv.c` test.
 4. **BSIM4v7 `DTEMP` rejected.** ngspice 47 accepts the instance `dtemp` on
    BSIM4v7, stores it and does not use it. The MOSFET parser in neospice
    refuses the deck with "unknown parameter (dtemp) ... (ngspice 47 rejects
@@ -231,13 +215,10 @@ equations and stamps.
    - an `nmf LEVEL=5` card gives the reverse.
 
    MESA is not implemented.
-8. **VBIC.** These change DC, AC and transient results; see the VBIC table:
-   - the breakdown term;
-   - the `Irci` gmin current;
-   - the 0.1 Ω resistance clamp;
-   - the `.options tnom` dependence;
-   - the missing convergence test;
-   - the missing overlap capacitances in AC.
+8. **VBIC (fixed).** The breakdown term, the `Irci` gmin current, the 0.1 Ω
+   resistance clamp, the `.options tnom` dependence, the missing convergence
+   test, the missing AC overlap capacitances, the noise temperature and `M`,
+   and the query scaling are fixed by the 47 re-migration.
 9. **Gear order 3, `CKTag` reset and noise `hertz` re-solve.** The first only
    changes results by rounding. The other two only matter in uncommon flows;
    see the analysis table.
@@ -267,3 +248,5 @@ The [roadmap](ROADMAP.md) tracks additional models and Verilog-A work.
 |---|---|
 | MOS2 | Re-migrated from 47 (load, tables, constants, noise, trunc, convTest, ask). |
 | BJT | Re-migrated from 47 (temp/area scaling, load, setup, tables, AC excess phase, noise, trunc, ask, SOA, instance table). |
+| MOS1, MOS3, MOS9 | Noise (`NLEV`, `GDSNOI`, instance temperature, single `M`), ask, convTest and trunc re-migrated from 47; the MOS1 `TRANOP` convTest skip removed. |
+| VBIC | Re-migrated from 47 (def, tables, mpar, setup, temp, electro-thermal load, acld, conv, trunc, ask, noise, instance table, five-terminal Q card). |

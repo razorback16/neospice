@@ -127,4 +127,24 @@ double DEVfetlim(double vnew, double vold, double vto) {
     return vnew;
 }
 
+// Logarithmic damping of the per-iteration change of the thermal-node
+// temperature rise beyond LIM_TOL (self-heating). Port of ngspice 47
+// devsup.c:DEVlimitlog, as in the diode shim.
+double DEVlimitlog(double deltemp, double deltemp_old, double LIM_TOL, int *check) {
+    *check = 0;
+    if (std::isnan(deltemp) || std::isnan(deltemp_old)) {
+        deltemp = 0.0;
+        *check = 1;
+        return deltemp;
+    }
+    if (deltemp > deltemp_old + LIM_TOL) {
+        deltemp = deltemp_old + LIM_TOL + std::log10((deltemp - deltemp_old) / LIM_TOL);
+        *check = 1;
+    } else if (deltemp < deltemp_old - LIM_TOL) {
+        deltemp = deltemp_old - LIM_TOL - std::log10((deltemp_old - deltemp) / LIM_TOL);
+        *check = 1;
+    }
+    return deltemp;
+}
+
 } // namespace neospice::vbic

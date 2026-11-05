@@ -1,0 +1,18 @@
+VBIC five-terminal self-heating AC
+* The thermal capacitance CTH and the junction-charge temperature
+* derivatives are stamped on the thermal node (ngspice 47 vbicacld.c).
+.model QH NPN LEVEL=4 IS=1e-16 NF=1.0 NR=1.0
++ IBEI=1e-18 NEI=1.0 IBEN=1e-15 NEN=2.0
++ IBCI=1e-17 NCI=1.0 IBCN=1e-15 NCN=2.0
++ RBI=50 RBX=10 RE=2 RCI=20 RCX=10 RS=5
++ VEF=100 VER=20 IKF=0.01 IKR=0.01
++ CJE=1e-13 CJC=5e-14 TF=1e-11
++ XIS=3 EA=1.12 XRE=1 XRBI=1 XRCI=1 XRCX=1 XRBX=1
++ RTH=2000 CTH=1e-9
+Vcc vcc 0 5
+Rc vcc col 500
+Vb b 0 DC 0.78 AC 1
+Rb b b1 100
+Q1 col b1 0 0 dt QH
+.ac dec 10 1 1e9
+.end

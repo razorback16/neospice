@@ -21,7 +21,7 @@ std::string to_lower(const std::string& s) {
 std::unique_ptr<ParsedElement> parse_bjt_element(
     const std::vector<std::string>& tokens, ParseContext& ctx)
 {
-    // Q name nc nb ne [ns] modelname [area=X] [areab=X] [areac=X] [m=X] [ic=VBE,VCE] [off]
+    // Q name nc nb ne [ns [nt]] modelname [area=X] [areab=X] [areac=X] [m=X] [ic=VBE,VCE] [off]
     if (tokens.size() < 5) {
         ctx.error("Q card requires at least name, nc, nb, ne, model");
         return nullptr;
@@ -33,32 +33,38 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
     q->ne = ctx.node(tokens[3]);
     q->line_number = ctx.line_number;
 
-    // Determine if token[4] is a substrate node or model name.
-    // Heuristic: if token[4] matches a known .model name, treat it as model.
-    // Otherwise treat as substrate node and look for model as next token.
-    std::string tok4 = tokens[4];
-    std::string tok4_lower = to_lower(tok4);
-    // Case-insensitive model name lookup
-    bool is_model_name = false;
-    for (const auto& [mname, _] : ctx.models) {
-        if (to_lower(mname) == tok4_lower) {
-            is_model_name = true;
-            break;
-        }
-    }
+    // ngspice 47 INP2Q: nodes are read until a token names a model (from the
+    // fourth token on), with at most five nodes. Missing substrate and
+    // thermal ports are tied to ground; resolve_bjts rejects a fifth node
+    // for a model that has only four (model_max_numnodes).
+    auto is_model_name = [&](const std::string& tok) {
+        const std::string lower = to_lower(tok);
+        for (const auto& [mname, _] : ctx.models)
+            if (to_lower(mname) == lower) return true;
+        return false;
+    };
+    // Optional ports may use the [node] bracket syntax (ngspice/PSpice), e.g.
+    // "Q1 c b e [4] MODEL". Strip the brackets so it resolves to the real
+    // node instead of a literal "[4]" node.
+    auto port_node = [&](std::string tok) {
+        tok.erase(std::remove(tok.begin(), tok.end(), '['), tok.end());
+        tok.erase(std::remove(tok.begin(), tok.end(), ']'), tok.end());
+        return ctx.node(tok);
+    };
     size_t param_start;
-    if (is_model_name) {
+    if (is_model_name(tokens[4])) {
         q->ns = ctx.node("0");  // default substrate = ground
-        q->model_name = tok4;
+        q->model_name = tokens[4];
         param_start = 5;
+    } else if (tokens.size() >= 7 && !is_model_name(tokens[5]) &&
+               is_model_name(tokens[6])) {
+        q->ns = port_node(tokens[4]);
+        q->nt = port_node(tokens[5]);
+        q->nt_given = true;
+        q->model_name = tokens[6];
+        param_start = 7;
     } else if (tokens.size() >= 6) {
-        // Substrate node, which may use the [node] bracket syntax
-        // (ngspice/PSpice), e.g. "Q1 c b e [4] MODEL". Strip the brackets so
-        // it resolves to the real node instead of a literal "[4]" node.
-        std::string sub_tok = tok4;
-        sub_tok.erase(std::remove(sub_tok.begin(), sub_tok.end(), '['), sub_tok.end());
-        sub_tok.erase(std::remove(sub_tok.begin(), sub_tok.end(), ']'), sub_tok.end());
-        q->ns = ctx.node(sub_tok);
+        q->ns = port_node(tokens[4]);
         q->model_name = tokens[5];
         param_start = 6;
     } else {
@@ -182,6 +188,11 @@ void resolve_bjts(
                              ": unsupported BJT model level " + std::to_string(level) +
                              " for '" + q.model_name + "'");
         }
+        if (q.nt_given && level != 4 && level != 9) {
+            throw ParseError("Line " + std::to_string(q.line_number) + ": Q card '" +
+                             q.name + "': too many nodes for this model type "
+                             "(ngspice 47 INP2Q)");
+        }
         if (level == 4 || level == 9) {
             // VBIC model
             auto card_it = vbic_cards.find(q.model_name);
@@ -189,20 +200,31 @@ void resolve_bjts(
                 try {
                     card_it = vbic_cards.emplace(q.model_name,
                                                   to_vbic_card(it->second)).first;
+                    if (ckt.options.pspice_compat)
+                        apply_vbic_pspice_temperature(it->second, *card_it->second);
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping BJT '%s'\n",
                             q.line_number, e.what(), q.name.c_str());
                     continue;
                 }
             }
-            VBICDevice::Geom vgeom;
-            vgeom.area = q.geom.area;
-            vgeom.area_given = q.geom.area_given;
-            vgeom.m = q.geom.m;
-            vgeom.m_given = q.geom.m_given;
-            vgeom.off = q.geom.off;
             auto dev = VBICDevice::make(q.name, q.nc, q.nb, q.ne, q.ns,
-                                        vgeom, *card_it->second);
+                                        q.nt_given ? q.nt : GROUND_INTERNAL,
+                                        q.nt_given, *card_it->second);
+            // ngspice 47 INPdevParse: .model instance defaults, then the
+            // element-line parameters, then INP2Q's leading area.
+            auto apply = [&](const std::string& key, double value) {
+                if (!dev->set_instance_param(key, value)) {
+                    throw ParseError("Line " + std::to_string(q.line_number) + ": VBIC '" +
+                                     q.name + "': unknown parameter (" + key +
+                                     ") (ngspice 47 rejects it)");
+                }
+            };
+            for (const auto& [key, value] : card_it->second->instance_defaults)
+                apply(key, value);
+            for (const auto& [key, value] : q.instance_options)
+                apply(key, value);
+            if (q.leading_area_given) apply("area", q.leading_area);
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), q.parse_order);
             if (q.ic_vbe_given || q.ic_vce_given) {
                 dev->set_ic(q.ic_vbe, q.ic_vbe_given, q.ic_vce, q.ic_vce_given);

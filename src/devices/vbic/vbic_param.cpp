@@ -17,6 +17,7 @@ Spice3 Implementation: 2003 Dietmar Warning DAnalyse GmbH
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::vbic {
@@ -31,7 +32,7 @@ VBICparam(int param, Shim::IfValue *value, VBICInstance *instPtr, Shim::IfValue 
 
     NG_IGNORE(select);
 
-    switch(param) {
+    switch (param) {
         case VBIC_AREA:
             here->VBICarea = value->rValue;
             here->VBICareaGiven = TRUE;
@@ -60,10 +61,13 @@ VBICparam(int param, Shim::IfValue *value, VBICInstance *instPtr, Shim::IfValue 
             here->VBICmGiven = TRUE;
             break;
         case VBIC_IC :
-            switch(value->v.numValue) {
+            /* FALLTHROUGH added to suppress GCC warning due to
+             * -Wimplicit-fallthrough flag */
+            switch (value->v.numValue) {
                 case 2:
                     here->VBICicVCE = *(value->v.vec.rVec+1);
                     here->VBICicVCEGiven = TRUE;
+                    /* FALLTHROUGH */
                 case 1:
                     here->VBICicVBE = *(value->v.vec.rVec);
                     here->VBICicVBEGiven = TRUE;
