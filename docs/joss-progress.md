@@ -79,15 +79,21 @@ transient port currents (now at the standard 1e-3/1e-9 tolerance), MOSFET
 instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
 `M=1` and instance geometry.
 
-- **Pre-47 device translations:** the diode and VDMOS (load/setup) are
-  re-migrated from the pinned 47 source (2026-11-04). Diode `M≠1`, sidewall
-  junctions and the VDMOS body diode now match ngspice 47. Three proven
-  ngspice 47 diode defects are not copied. See [diode](diode-coolmos-investigation.md)
-  and [VDMOS](vdmos-compatibility.md). The JFET, MES, MOS2 and parts of BJT
-  adapters were translated from pre-47 ngspice sources (JFET `N` unsupported).
-  Re-migrate them from the pinned 47 source.
+- **Pre-47 translations:** the diode, VDMOS, JFET, MES, MOS2 and BJT are
+  re-migrated from the pinned 47 source (2026-11-04) with ngspice 47
+  regression tests. Three proven ngspice 47 diode defects are not copied
+  ([diode](diode-coolmos-investigation.md)). The
+  [migration audit](device-migration-status.md) lists remaining pre-47 code:
+  the DC sweep loop (no state rotation or `MODEINITPRED`, unlike `dctrcurv.c`),
+  MOS1/3/9 noise (42 flicker formula, `M` counted twice), VBIC, PULSE/SFFM and
+  current-source PWL rules, zero-value resistors, BSIM4v7 `dtemp`, and Z-card
+  model selection.
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
   recorded failures by cause. Re-evaluate them against the final candidate.
+  The rise in NG_ONLY from 224 (checkpoint 36) to 541 (2026-10-28) is explained:
+  511 are the deliberate PSpice digital-primitive rejection (`a7deb42`), and 30
+  were NG_ONLY with the same failures at checkpoint 36. None are timeouts or
+  numerical regressions ([investigation](evidence/corpus/2026-11-04-ngonly-investigation/README.md)).
 - **RFF70N06:** both engines fail the fixture. The [regression contract](rff70n06-investigation.md)
   classifies it as reference-inconclusive. The underlying convergence diagnosis
   remains open; re-check it after the diode re-migration.
