@@ -38,6 +38,15 @@ in the design proposals below.
 - Extend regression coverage for temperature, geometry, model options, noise,
   and transient behavior. Keep unsupported requests explicit.
 - Prepare stable 1.0 APIs and reproducible release validation.
+- Done November 4, 2026: re-migrated the diode, VDMOS, JFET, MES, MOS1/2/3/9
+  noise and models, BJT and VBIC from the pinned ngspice 47 source; ported the
+  `dctrcurv.c` DC sweep loop; brought PULSE, SFFM, PWL, resistor, Z-card and
+  integration-option handling to 47. Five proven ngspice 47 defects (three
+  diode, two VBIC noise) are not copied. Next: B-source `hertz` in AC and
+  noise, which needs a per-frequency operating-point re-solve.
+- Done November 4, 2026: declared PSpice digital primitives out of scope for
+  the corpus experiment (2,231 of 34,908 cases, selected from the netlist
+  alone) and explained the NG_ONLY rise (no timeouts or regressions).
 
 The [compatibility triage](corpus-mismatch-triage.md) and
 [JOSS progress](joss-progress.md) retain the detailed findings. Publication
@@ -59,7 +68,13 @@ final measurements, and author review; it is separate from shipping 0.2.0.
   `alter` loop, with bit-identical reproducibility across worker counts.
   [Results](parallel-studies.md#throughput-compared-with-ngspice-47) show a
   per-sample re-setup cost that loses to `alter` on short op-amp solves.
-  Measure incremental-solve latency and add a resident-circuit study mode.
+  Add a resident-circuit study mode.
+- Done November 3, 2026 (development measurements on a loaded host):
+  incremental re-solve latency, adjoint scaling to 201 parameters, and the
+  comparison with ngspice + KLU, archived under `docs/evidence/ieee-access/`.
+  After the release benchmark, a SuiteSparse AMD port and AMD-ordered LU for
+  transient and AC/noise solves target the large-matrix losses to KLU; repeat
+  the release benchmark to certify them.
 
 See [performance comparison](performance-analysis.md) and
 [benchmark methods](benchmark-methods.md).
