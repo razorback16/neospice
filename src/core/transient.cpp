@@ -419,6 +419,10 @@ static void fill_integrator_context(Circuit& ckt, double dt, int step_count,
 // Helper: Clean up transient state on all devices
 // ===================================================================
 static void cleanup_transient_devices(Circuit& ckt) {
+    // ngspice 47 dctran.c clears the integration coefficients on the final
+    // return and on "Timestep too small" (lines 452 and 911), so a later
+    // analysis on this circuit does not see the last transient step.
+    ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
     for (auto& dev : ckt.devices()) {
         if (auto* cap = dynamic_cast<Capacitor*>(dev.get()))
             cap->clear_transient();
@@ -616,6 +620,8 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     ckt.integrator_ctx.options = &ckt.options;
     ckt.integrator_ctx.current_time = 0.0;
     ckt.integrator_ctx.delta = 0.0;
+    // dctran.c:317 clears CKTag before the transient operating point.
+    ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
     const bool use_gear = (ckt.options.method == "gear");
 
     // ---------------------------------------------------------------

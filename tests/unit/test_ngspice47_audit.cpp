@@ -219,6 +219,19 @@ TEST_F(Ngspice47AuditTest, MaxordOneKeepsBackwardEuler) {
     EXPECT_EQ(clamped.options.maxord, 6);
 }
 
+// Item 7. ngspice 47 dctran.c (lines 317, 452, 911) and optran.c (487) clear
+// CKTag[0] and CKTag[1] so a later analysis on the same circuit does not see
+// the last transient step's integration coefficients. No ngspice output
+// exposes CKTag, so this checks the state directly.
+TEST_F(Ngspice47AuditTest, TransientClearsIntegrationCoefficients) {
+    auto ckt = sim_.parse("x\nV1 in 0 PULSE(0 1 1n 1n 1n 5n 10n)\nR1 in a 1k\nC1 a 0 1p\n"
+                          ".tran 0.1n 20n\n.end\n");
+    const auto result = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(result.analysis));
+    EXPECT_EQ(ckt.integrator_ctx.ag[0], 0.0);
+    EXPECT_EQ(ckt.integrator_ctx.ag[1], 0.0);
+}
+
 // Item 7. ngspice 47 jfet2par.c stores DTEMP in JFET2dtemp (42 wrote it into
 // JFET2temp), and TEMP, DTEMP and OFF reach the device through JFET2pTable.
 TEST_F(Ngspice47AuditTest, Jfet2InstanceTempDtempAndOff) {

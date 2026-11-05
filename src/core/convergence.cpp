@@ -939,6 +939,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     ckt.integrator_ctx.current_time = saved_time;
 
     if (time >= op_final - 1e-18) {
+        // optran.c:487 clears CKTag when the transient OP has finished.
+        ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
         return {true, total_iterations, last_result.residual, last_result.worst_node_idx};
     }
 
