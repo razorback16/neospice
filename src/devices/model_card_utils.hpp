@@ -35,9 +35,31 @@ struct ModelCardTypeEntry {
     int         value;       // e.g. 1 for N-type, -1 for P-type
 };
 
-// Runtime updates must reach a device's temperature preprocessing without
-// changing its allocated nodes or leaving setup-derived coefficients stale.
-// Keep this scope explicit until additional model parameters have that path.
+// ngspice 47 accepts a TEMPER expression on any model parameter: inp.c
+// evaluates it once at the end of parsing, before CKTsetup, and again with
+// com_altermod before every analysis (cktdojob.c). neospice applies the value
+// when it prepares a temperature, which is after device setup. That is the
+// same only for a parameter that setup does not read. Runtime updates must
+// reach a device's temperature preprocessing without changing its allocated
+// nodes or leaving setup-derived coefficients stale. A parameter outside this
+// scope fails explicitly.
+//
+// Diode: DIOsetup (diosetup.c) reads only the parameters below beyond filling
+// defaults. They size internal nodes and states (RS, RSW, RTH0, VP with TT),
+// copy area-scaled values into instances (CJO, CJSW, IKF, IKR, IKP, AREA, PJ,
+// the LEVEL=3 geometry), clamp or derive defaults (N for NBV, TLEV for EG),
+// or select the model (LEVEL). Every other diode model parameter is read only
+// by DIOtemp and the load and noise functions, so a deferred value is exact.
+inline bool dio_setup_reads_model_parameter(std::string_view parameter) {
+    static constexpr std::string_view setup_read[] = {
+        "level", "rs", "rsw", "n", "ikf", "ik", "ikr", "ikp", "cjo", "cj0", "cj",
+        "cjp", "cjsw", "area", "pj", "tlev", "tnom", "tref", "tt", "vp", "rth0",
+        "lm", "lp", "wm", "wp", "xom", "xoi", "xm", "xp", "xw", "cond", "d"};
+    for (auto name : setup_read)
+        if (parameter == name) return true;
+    return false;
+}
+
 inline bool supports_model_temperature_expression(std::string_view device,
                                                   std::string_view parameter) {
     if (device == "VDMOS")
@@ -45,7 +67,10 @@ inline bool supports_model_temperature_expression(std::string_view device,
     if (device == "MOS1" || device == "MOS3")
         return parameter == "vto" || parameter == "kp";
     if (device == "BJT") return parameter == "bf";
-    if (device == "DIO") return parameter == "is" || parameter == "bv";
+    // IS is clamped to EPSMIN in setup; a deferred IS skips that clamp, which
+    // only matters for IS below 1e-28 (the existing, tested IS path).
+    if (device == "DIO")
+        return parameter == "is" || !dio_setup_reads_model_parameter(parameter);
     return false;
 }
 

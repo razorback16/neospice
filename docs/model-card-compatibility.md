@@ -83,7 +83,20 @@ Runtime temperature updates support:
 | VDMOS | `VTO`, `KP`, `BV` |
 | MOS1, MOS3 | `VTO`, `KP` |
 | Classical BJT | `BF` |
-| Diode | `IS`, `BV` |
+| Diode | `IS`, and every parameter that `DIOsetup` does not read |
+
+ngspice 47 accepts a `TEMPER` expression on any model parameter. `inp.c`
+evaluates it at the end of parsing, before `CKTsetup`, and `cktdojob.c`
+re-evaluates it with `com_altermod` before each analysis. neospice applies the
+value when it prepares a temperature, after device setup, which is the same
+only for a parameter that setup does not read. For the diode, setup reads
+`LEVEL`, `RS`, `RSW`, `N`, `IKF`, `IKR`, `IKP`, `CJO`, `CJSW`, `AREA`, `PJ`,
+`TLEV`, `TNOM`, `TT`, `VP`, `RTH0` and the `LEVEL=3` geometry (and their
+aliases). These still fail explicitly. All other diode parameters, for example
+`VJ`, `M`, `FC`, `BV` and `IBV`, are exact.
+`ParserPsaCompare.DiodeTemperatureExpressionsMatchNgspice47` checks them in AC
+at 60 °C. It covers the `fairch.lib` form `VJ={0.7*{-0.0022*TEMP+0.755}}`.
+The other device rows have not had this setup audit.
 
 Other recognized runtime updates fail explicitly. A resistance update may require
 new internal nodes or setup conductances. Static constant expressions use ordinary

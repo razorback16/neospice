@@ -12,6 +12,7 @@
 #include <fstream>
 #include <string>
 #include <unistd.h>
+#include <variant>
 
 using namespace neospice;
 
@@ -55,6 +56,23 @@ void expect_op_matches_ngspice47(const std::string& name, const std::string& tex
     std::filesystem::remove(path);
 }
 
+// Run one deck that holds an .ac command through both simulators.
+void expect_ac_matches_ngspice47(const std::string& name, const std::string& text) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_ac(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = std::get<ACResult>(sim.run(ckt).analysis);
+    const auto cmp = compare_ac(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_FALSE(cmp.signals.empty());
+    std::filesystem::remove(path);
+}
+
 } // namespace
 
 // ngspice 47 create_model (inpgmod.c) reads a parameter name with INPgetTok
@@ -83,4 +101,36 @@ D1 dk 0 DK
 .op
 .end
 )");
+}
+
+// fairch.lib writes the diode junction potential as a PSpice TEMP expression,
+// VJ={0.7*{-0.0022*TEMP+0.755}}. ngspice 47 evaluates a TEMPER expression on
+// any model parameter (inp.c, inp_evaluate_temper). VJ only reaches DIOtemp
+// and the junction capacitance, so a deferred value is exact; the baseline
+// rejected it ("temperature-dependent DIO parameter 'vj' not implemented").
+// AC at 60 C checks the value through the depletion capacitance. M, FC and IBV
+// expressions cover other parameters that setup does not read.
+TEST(ParserPsaCompare, DiodeTemperatureExpressionsMatchNgspice47) {
+    expect_ac_matches_ngspice47("dio_temp_expr", R"(diode temperature expressions
+.temp 60
+.MODEL DDS D(BV={20*{0.00075*TEMP+0.98125}} M={0.3+0.001*TEMP} CJO=450p
++ VJ={0.7*{-0.0022*TEMP+0.755}} FC={0.4+0.002*TEMP} IBV={1m*(1+0.01*TEMP)})
+V1 in 0 DC 2 AC 1
+R1 in k 10k
+D1 0 k DDS
+Rb k 0 1meg
+.ac dec 5 1k 10meg
+.end
+)");
+}
+
+// RS sizes an internal node in DIOsetup, so a deferred RS cannot be applied
+// after setup. neospice rejects it explicitly instead of simulating without
+// the series resistance.
+TEST(ParserPsaCompare, DiodeSetupParameterTemperatureExpressionIsRejected) {
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    EXPECT_THROW(sim.parse("diode RS expression\n.model DM D(RS={1+0.01*TEMP})\n"
+                           "V1 a 0 1\nR1 a d 1k\nD1 d 0 DM\n.op\n.end\n"),
+                 std::exception);
 }
