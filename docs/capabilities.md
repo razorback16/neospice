@@ -25,7 +25,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 
 ### Analysis entry points
 
-- **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage/current sources. The first source varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
+- **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
 - **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration
 - **AC Small-Signal** (.ac) — DEC/OCT/LIN frequency sweeps with G/C matrix caching. NQS-compatible via per-frequency device hooks
 - **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support

@@ -83,8 +83,8 @@ instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
   re-migrated from the pinned 47 source (2026-11-04) with ngspice 47
   regression tests. Three proven ngspice 47 diode defects are not copied
   ([diode](diode-coolmos-investigation.md)). The
-  [migration audit](device-migration-status.md) lists remaining pre-47 code:
-  the DC sweep loop (no state rotation or `MODEINITPRED`, unlike `dctrcurv.c`),
+  [migration audit](device-migration-status.md) lists remaining pre-47 code.
+  The DC sweep loop now follows `dctrcurv.c` (2026-11-04). What remains:
   MOS1/3/9 noise (42 flicker formula, `M` counted twice), VBIC, PULSE/SFFM and
   current-source PWL rules, zero-value resistors, BSIM4v7 `dtemp`, and Z-card
   model selection.

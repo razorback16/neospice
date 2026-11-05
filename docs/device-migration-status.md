@@ -93,9 +93,9 @@ JFET level 1 and MES were re-migrated from ngspice 47. They now include:
 - the MES `ic` vector and the Z-card rule that ignores an unlabeled leading
   value.
 
-`tests/devices/jfet` and `tests/devices/mes` hold the comparisons. One test,
-`MesValidation.DISABLED_DcSweepEvaluatesChargesWithoutIntegration`, stays
-disabled because of the DC sweep framework difference described below.
+`tests/devices/jfet` and `tests/devices/mes` hold the comparisons.
+`MesValidation.DcSweepEvaluatesChargesWithoutIntegration` was disabled until
+the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 
 ### Device files
 
@@ -164,7 +164,7 @@ equations and stamps.
 | ckttrunc.c | transient.cpp, timestep.cpp | 709 | 711 | default path matches; `newtrunc` differs from both | The reference build has no `PREDICTOR`, so 47 ignores `.option newtrunc`. neospice runs its own node LTE when it is set |
 | niconv.c | newton.cpp | 247 | 247 | 47 | — |
 | niiter.c | newton.cpp | 359 | 359 | equivalent | Bookkeeping only |
-| dctrcurv.c | dc.cpp | 516 | 516 | differs from both | See the DC sweep finding below |
+| dctrcurv.c | dc.cpp | 516 | 516 | 47 (re-translated) | XSPICE event-driven path, sensitivity, pause/resume and `hs` compatibility are not ported. See the DC sweep finding below |
 | cktop.c | convergence.cpp | 857 | 857 | 47 | — |
 | dcop.c | dc.cpp | 542 | 532 | n/a | Final-reload failure handling only |
 | optran.c | convergence.cpp | 930 | 933 | mixed | `CKTag[]` is not cleared when OPtran finishes (47:487) |
@@ -176,7 +176,7 @@ equations and stamps.
 
 ### Findings that change results
 
-1. **DC sweep state handling (differs from 42 and 47).** In both versions,
+1. **DC sweep state handling (resolved 2026-11-04).** In both versions,
    `dctrcurv.c` does the following:
    - rotates the state vectors before every point;
    - sets `CKTdelta` and `CKTdeltaOld[]` to the sweep step;
@@ -185,12 +185,29 @@ equations and stamps.
    - copies state 0 into state 1 after the first point;
    - restarts with `MODEINITJCT` when an outer nested sweep source steps.
 
-   `src/core/dc.cpp` instead starts each later point from the previous
-   solution with `MODEINITFIX`, never rotates the states, and does not reset
-   when the outer source steps. Device charges that 47 builds from state 1
-   (MES) therefore differ during sweeps. The MES charge-sweep comparison is
-   disabled until the sweep matches `dctrcurv.c`. The JFET forward-bias sweep
-   also differs: neospice's `i(vg)` is off by 2.75e-5 at 0.7 V.
+   `src/core/dc.cpp` used to start each later point from the previous
+   solution with `MODEINITFIX`, never rotated the states, and did not reset
+   when the outer source stepped. It is now a translation of the 47 loop. That
+   covers the ITL2 NIiter per point, the full `CKTop` sequence with
+   `MODEDCTRANCURVE` when that NIiter fails, the stop test, resistor and `TEMP`
+   sweeps, and `CKTtime`, which B sources read as `TIME`. neospice's own
+   convergence aids run only after the whole reference sequence has failed.
+   Errors against 47, before and after:
+
+   | Comparison | Before | After |
+   |---|---|---|
+   | MES sweep with charges | 9.9e-5 on `v(d)` (test disabled) | 5e-11 (1e-6 floor) |
+   | JFET sweep into forward bias | 3.0e-4 on `i(vg)` at 0.75 V | identical |
+   | MOS2 weak inversion, `M=4` | 1.5e-2 on a 2.2 pA `i(vd)` | identical |
+   | BJT `AREA`/`M`/`TEMP`, `Vb` sweep | 1.2e-3 on `i(vb)` | identical |
+   | BJT TLEV models, `Vcc` inside `Vb` | 8.9e-4 on `i(vb)` | identical |
+   | `TEMP`, resistor and nested `TEMP` sweeps | not supported | ≤3e-16 |
+   | B-source `TIME` during a sweep | 65% on `v(y)` | identical |
+
+   The MES floor is the one of its operating-point test. Below pinch-off, the
+   operating point itself differs from 47 by 5e-17 A on a 9.2e-12 A current.
+   The `TEMP` sweep's 3e-16 difference on `i(vcc)` also appears in the
+   operating point at the same temperature.
 2. **MOS1 and MOS3 noise (pre-47).** In 47 the default is `NLEV=2`. Flicker
    noise is then `KF·gm²/(m·f^AF·W·Leff·Cox)`. neospice still uses the 42
    formula, `KF·|Id|^AF/(f·W·Leff·Cox²)`.
