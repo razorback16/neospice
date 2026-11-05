@@ -18,7 +18,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | Device                | dc_op | dc_sweep | transient | ac  | noise | tf  | sens | pz  | four |
 | --------------------- | ----- | -------- | --------- | --- | ----- | --- | ---- | --- | ---- |
 | B (ASRC)              | V     | -        | -         | V   | -     | -   | -    | -   | -    |
-| BJT (Gummel-Poon)     | V     | ~        | ~         | V   | V     | -   | -    | -   | -    |
+| BJT (Gummel-Poon)     | V     | ~        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
 | BSIM3v32              | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | BSIM4v7               | V*    | -        | V         | V   | -     | -   | -    | -   | -    |
@@ -33,7 +33,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | K (mutual inductance) | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
 | MES                   | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | MOS1                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
-| MOS2                  | V*    | -        | -         | V*  | -     | -   | -    | -   | -    |
+| MOS2                  | V*    | V        | -         | V*  | V     | -   | -    | -   | -    |
 | MOS3                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
@@ -92,7 +92,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **72 reference-verified**, 2 exercised only, 2 explicitly rejected, **122 with no coverage**.
+Of 198 cells: **75 reference-verified**, 1 exercised only, 2 explicitly rejected, **120 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -147,18 +147,24 @@ device does not appear as one. Known restrictions:
 | --- | --- | --- | --- |
 | dc_op | `V` | `BJTParser.MixedModelSyntaxInstantiatesVbicAndMatchesNgspice47` | `tests/unit/test_bjt.cpp` |
 | dc_op | `V` | `BJTParser.OffDoesNotDisableBiasedTransistorsNgspice47` | `tests/unit/test_bjt.cpp` |
+| dc_op | `V` | `BJTValidation.AreaMultiplierTemperatureMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
+| dc_op | `V` | `BJTValidation.ModelLineInstanceDefaultsMatchNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
+| dc_op | `V` | `BJTValidation.TemperatureModelsMatchNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_op | `V` | `KiCad_BC547A_Test.NgspiceDCComparison` | `tests/unit/test_kicad_bc547a.cpp` |
 | dc_op | `~` | `BJTValidation.BjtCurrentMirror` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_op | `~` | `BJTValidation.PnpCommonEmitter` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_op | `~` | `BJTValidation.TwoBjtsDifferentModels` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | dc_op | `~` | `KiCad_BC547A_Test.DCOperatingPoint` | `tests/unit/test_kicad_bc547a.cpp` |
 | dc_sweep | `~` | `BJTValidation.NpnIcVceFamily` | `tests/devices/bjt/test_bjt_compare.cpp` |
+| transient | `V` | `BJTValidation.QuasiSaturationTransientMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | transient | `~` | `BJTValidation.CeAmplifierTransient` | `tests/devices/bjt/test_bjt_compare.cpp` |
+| ac | `V` | `BJTValidation.AcExcessPhaseMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | ac | `V` | `KiCad_BC547A_Test.NgspiceACComparison` | `tests/unit/test_kicad_bc547a.cpp` |
 | ac | `~` | `BJTValidation.CeAmplifierAcGainPhase` | `tests/devices/bjt/test_bjt_compare.cpp` |
 | ac | `~` | `KiCad_BC547A_Test.ACResponse` | `tests/unit/test_kicad_bc547a.cpp` |
 | noise | `V` | `BJTJFETNoiseNgspiceTest.BJTCENoise` | `tests/unit/test_bjt_jfet_noise.cpp` |
 | noise | `V` | `BJTJFETNoiseNgspiceTest.JFETSourceFollowerNoise` | `tests/unit/test_bjt_jfet_noise.cpp` |
+| noise | `V` | `BJTValidation.NoiseHotMultiplierMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
 
 #### BSIM3
 
@@ -333,7 +339,11 @@ device does not appear as one. Known restrictions:
 | --- | --- | --- | --- |
 | dc_op | `V` | `Mos2Validation.NmosOperatingPoint` | `tests/devices/mos2/test_mos2_compare.cpp` |
 | dc_op | `V` | `Mos2Validation.PmosOperatingPoint` | `tests/devices/mos2/test_mos2_compare.cpp` |
+| dc_op | `V` | `Mos2Validation.TemperatureWithMultiplierMatchesNgspice47` | `tests/devices/mos2/test_mos2_compare.cpp` |
+| dc_sweep | `V` | `Mos2Validation.WeakInversionMultiplierMatchesNgspice47` | `tests/devices/mos2/test_mos2_compare.cpp` |
 | ac | `V` | `Mos2Validation.NmosAcResponse` | `tests/devices/mos2/test_mos2_compare.cpp` |
+| noise | `V` | `Mos2Validation.NoiseHotMultiplierMatchesNgspice47` | `tests/devices/mos2/test_mos2_compare.cpp` |
+| noise | `V` | `Mos2Validation.NoiseNlevMatchesNgspice47` | `tests/devices/mos2/test_mos2_compare.cpp` |
 
 #### MOS3
 
