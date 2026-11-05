@@ -259,9 +259,37 @@ for all 45,731 fixtures where ngspice succeeds in both runs.
 
 The GAUSS and `OpAmp_BB` failures are fixed in 9ff1b2b and a07783f, so
 primary NG_ONLY drops to 534 without the scope, or 23 in scope. 3 of the 7 fixed fixtures now MATCH and 4 now
-MISMATCH. The remaining open items are listed in the evidence README:
+MISMATCH. The evidence README lists four open items. Three are now fixed:
 
-- the DIO `vj` allowlist (diode device)
-- `nds0605`
-- the one `.if` deck (`tswitch`)
-- the unchanged DC nonconvergence cases
+- The DIO `vj` allowlist is fixed in dbcdc71. A diode temperature expression
+  is accepted on every parameter that `DIOsetup` does not read.
+- `nds0605` is fixed in fdf62b5. The deferred expression follows the
+  `INPgetTree` acceptance rule.
+- The `.if` deck (`tswitch`) is fixed in b10b221, which implements
+  `.if/.elseif/.else/.endif`.
+- The DC nonconvergence cases are unchanged and still open.
+
+59e81ed and 54e38bc read model parameters written as `KEY value`, without the
+`=`, as ngspice 47 `create_model` does.
+
+These changes were checked with a before/after run on 2026-11-04. The run
+used `--timeout 60`, the same ngspice 47 build and 5,259 cases. 2,644 cases
+were from the affected libraries, and 3,000 were a random sample with seed
+20261104. The two sets overlap.
+
+- 7 cases moved from NG_ONLY to MATCH: the six `fairch.lib` `vj` fixtures and
+  `fairchild_PMOS.lib::NDS0605/FAI`.
+- 7 cases moved from MISMATCH to MATCH: `Sborka.lib::BFU520W` and the LT1187
+  and LT1193 cards in `LinearTech.lib`, `LTC_ampliop.lib` and `lin_tech.lib`.
+- 2 cases moved from BOTH_FAIL to MATCH, in their driven variant:
+  `fairchild_NMOS.lib::NDS0605/FAI` and `tswitch`.
+- No case got worse.
+
+Totals moved as follows:
+
+| Status | Before | After |
+|---|---|---|
+| MATCH | 3,802 | 3,818 |
+| MISMATCH | 75 | 68 |
+| NG_ONLY | 62 | 55 |
+| BOTH_FAIL | 765 | 763 |
