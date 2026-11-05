@@ -196,6 +196,14 @@ MOS3mParam(int param, Shim::IfValue *value, MOS3Model *inModel)
 	    model->MOS3fNexp = value->rValue;
 	    model->MOS3fNexpGiven = TRUE;
 	    break;
+        case MOS3_MOD_NLEV:
+            model->MOS3nlev = value->iValue;
+            model->MOS3nlevGiven = TRUE;
+            break;
+        case MOS3_MOD_GDSNOI:
+            model->MOS3gdsnoi = value->rValue;
+            model->MOS3gdsnoiGiven = TRUE;
+            break;
         default:
             return Shim::E_BADPARM;
     }

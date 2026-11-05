@@ -7,9 +7,13 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include <vector>
+#include <variant>
+#include "devices/mos9/mos9_device.hpp"
 
 #include <cmath>
 #include <complex>
+#include <stdexcept>
 #include <string>
 #include <algorithm>
 
@@ -27,6 +31,52 @@ protected:
     std::unique_ptr<NgspiceRunner> ngspice_;
     Simulator sim_;
 };
+
+namespace {
+
+std::string mos9_circuit(const std::string& name) {
+    return std::string(TEST_CIRCUITS_DIR) + "/" + name;
+}
+
+// neospice result of the deck's own .noise analysis.
+NoiseResult mos9_neospice_noise(Simulator& sim, const std::string& path) {
+    auto ckt = sim.load(path);
+    auto run = sim.run(ckt);
+    if (!std::holds_alternative<NoiseResult>(run.analysis))
+        throw std::runtime_error(path + ": neospice produced no noise result");
+    return std::get<NoiseResult>(std::move(run.analysis));
+}
+
+// Operating-point instance queries (mos9ask.c) of the MOS9 device in `path`
+// against ngspice 47's `.save @m1[...]` vectors of the same `.op`, relative
+// limit 1e-6. Returns the mismatches; empty when every key agrees. The
+// capacitance keys are left out by the callers: ngspice 47 dcop.c reloads the
+// devices with MODEINITSMSIG before dumping the operating point, which
+// neospice's .op does not do, so the Meyer and junction capacitances are only
+// evaluated for AC/transient.
+std::string mos9_query_mismatches(const DCResult& reference, Simulator& sim,
+                                 const std::string& path,
+                                 const std::vector<std::string>& keys) {
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    if (!actual.status.converged) return "neospice .op did not converge";
+    const Device* dev = nullptr;
+    for (auto& d : ckt.devices())
+        if (dynamic_cast<const MOS9Device*>(d.get())) dev = d.get();
+    if (!dev) return "no MOS9 device";
+    std::string bad;
+    for (const auto& key : keys) {
+        const auto it = reference.node_voltages.find("v(@m1[" + key + "])");
+        if (it == reference.node_voltages.end()) { bad += key + ": not saved; "; continue; }
+        const auto value = dev->query_param(key);
+        if (!value) { bad += key + ": no neospice query; "; continue; }
+        if (std::abs(*value - it->second) > 1e-6 * std::abs(it->second) + 1e-30)
+            bad += key + ": " + std::to_string(*value) + " vs " + std::to_string(it->second) + "; ";
+    }
+    return bad;
+}
+
+} // namespace
 
 // ============================================================================
 // 1.  DC Operating Point -- NMOS common-source with Rd=1k, Vgs=2V, Vdd=5V
@@ -142,4 +192,32 @@ TEST_F(MOS9Validation, NmosAcResponse) {
     double phase_low_deg = std::arg(v_drain_ac.front()) * 180.0 / M_PI;
     EXPECT_GT(std::abs(phase_low_deg), 90.0)
         << "CS amp should show inverting phase (|phase| > 90 deg) at low frequency";
+}
+
+// ============================================================================
+// ngspice 47 noise re-migration checks (mos9noi.c)
+// ============================================================================
+
+
+// mos9noi.c: thermal noise at the circuit temperature (NevalSrc, not the
+// instance DTEMP), M already in the conductances, and
+// M*KF*|Id/M|^AF/(f*Weff*Leff*COX^2).
+TEST_F(MOS9Validation, NoiseMultiplierMatchesNgspice47) {
+    {
+        const auto path = mos9_circuit("mos9_noise_multiplier.cir");
+        const auto expected = ngspice_->run_noise(path);
+        const auto cmp = compare_noise(expected, mos9_neospice_noise(sim_, path),
+                                       {1e-3, 1e-30});
+        EXPECT_TRUE(cmp.passed) << "mos9_noise_multiplier.cir: " << cmp.worst_signal << ": "
+                                << cmp.worst_error;
+    }
+}
+
+TEST_F(MOS9Validation, InstanceQueriesMatchNgspice47) {
+    const auto path = mos9_circuit("mos9_query_multiplier.cir");
+    const auto expected = ngspice_->run_dc(path);
+    EXPECT_EQ(mos9_query_mismatches(expected, sim_, path,
+        {"id", "cd", "gm", "gds", "gmb", "gbd", "gbs", "ibd", "ibs", "is", "ib",
+         "ig", "vgs", "vds", "von", "vdsat",
+         "rd", "rs", "temp", "m"}), "");
 }

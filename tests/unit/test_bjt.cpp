@@ -29,7 +29,7 @@ TEST(BJTParser, MixedModelSyntaxInstantiatesVbicAndMatchesNgspice47) {
         SCOPED_TRACE(name);
         const auto* device = circuit.find_device_ptr(name);
         ASSERT_NE(dynamic_cast<const VBICDevice*>(device), nullptr);
-        EXPECT_EQ(device->state_vars(), 74);
+        EXPECT_EQ(device->state_vars(), 86);  // ngspice 47 vbicdefs.h VBICnumStates
     }
     // ngspice 47 dispatches levels 0, 1 and 2 to its same BJT kernel.
     for (const std::string name : {"Q_gp0", "Q_gp1", "Q_gp2"}) {
@@ -151,9 +151,11 @@ TEST(BJTParser, VbicCollectorJunctionInitializationNgspice47) {
                     }
                     const auto* transistor = circuit.find_device_ptr("Q1");
                     ASSERT_NE(transistor, nullptr);
-                    const auto vbe = transistor->query_param("vbei");
-                    const auto vbc = transistor->query_param("vbci");
-                    const auto vbcx = transistor->query_param("vbcx");
+                    const auto* vbic = dynamic_cast<const VBICDevice*>(transistor);
+                    ASSERT_NE(vbic, nullptr);
+                    const auto vbe = vbic->junction_state("vbei");
+                    const auto vbc = vbic->junction_state("vbci");
+                    const auto vbcx = vbic->junction_state("vbcx");
                     ASSERT_TRUE(vbe && vbc && vbcx);
                     const double sign = polarity == "NPN" ? 1.0 : -1.0;
                     if (uic) {

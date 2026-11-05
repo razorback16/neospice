@@ -1,0 +1,23 @@
+VBIC five-terminal self-heating operating point
+* The fifth terminal is the thermal node: its voltage is the temperature
+* rise in kelvin (ngspice 47 inp2q.c accepts five nodes for VBIC). Three
+* biases and an M=2 instance share the model card.
+.model QH NPN LEVEL=4 IS=1e-16 NF=1.0 NR=1.0
++ IBEI=1e-18 NEI=1.0 IBEN=1e-15 NEN=2.0
++ IBCI=1e-17 NCI=1.0 IBCN=1e-15 NCN=2.0
++ RBI=50 RBX=10 RE=2 RCI=20 RCX=10 RS=5
++ VEF=100 VER=20 IKF=0.01 IKR=0.01
++ XIS=3 EA=1.12 XRE=1 XRBI=1 XRCI=1 XRCX=1 XRBX=1
++ RTH=2000 CTH=1e-9
+Vb b 0 0.78
+Rb b b1 100
+Vc1 c1 0 1
+Q1 c1 b1 0 0 dt1 QH
+Rdt1 dt1 0 1e6
+Vc2 c2 0 3
+Q2 c2 b1 0 0 dt2 QH
+Vc3 c3 0 5
+Q3 c3 b1 0 0 dt3 QH m=2
+Rdt3 dt3 0 100
+.op
+.end

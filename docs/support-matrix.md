@@ -32,10 +32,10 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | JFET2                 | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
 | MES                   | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| MOS1                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
+| MOS1                  | V*    | V        | V*        | V   | V     | -   | -    | -   | -    |
 | MOS2                  | V*    | V        | -         | V*  | V     | -   | -    | -   | -    |
-| MOS3                  | V*    | V        | V*        | V   | -     | -   | -    | -   | -    |
-| MOS9                  | V     | -        | -         | V   | -     | -   | -    | -   | -    |
+| MOS3                  | V*    | V        | V*        | V   | V     | -   | -    | -   | -    |
+| MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | X   | X     | -   | -    | -   | -    |
@@ -92,7 +92,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **77 reference-verified**, 0 exercised only, 2 explicitly rejected, **119 with no coverage**.
+Of 198 cells: **80 reference-verified**, 0 exercised only, 2 explicitly rejected, **116 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -329,12 +329,17 @@ device does not appear as one. Known restrictions:
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
 | dc_op | `V` | `MOS1Validation.InstanceDtempOnBsim3RejectedLikeNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
+| dc_op | `V` | `MOS1Validation.InstanceQueriesMatchNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_op | `V` | `MOS1Validation.InstanceTemperatureMatchesNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_op | `V` | `MOS1Validation.NmosOperatingPoint` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_op | `V` | `MOS1Validation.PmosOperatingPoint` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | dc_sweep | `V` | `MOS1Validation.NmosIvCurveSweep` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | transient | `V` | `MOS1Validation.NmosTransientPulse` | `tests/devices/mos1/test_mos1_compare.cpp` |
 | ac | `V` | `MOS1Validation.NmosAcResponse` | `tests/devices/mos1/test_mos1_compare.cpp` |
+| noise | `V` | `MOS1Validation.NoiseNlev0MatchesNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
+| noise | `V` | `MOS1Validation.NoiseNlev1MatchesNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
+| noise | `V` | `MOS1Validation.NoiseNlev2DefaultMatchesNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
+| noise | `V` | `MOS1Validation.NoiseNlev3GdsnoiMatchesNgspice47` | `tests/devices/mos1/test_mos1_compare.cpp` |
 
 #### MOS2
 
@@ -352,19 +357,26 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `MOS3Validation.InstanceQueriesMatchNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | dc_op | `V` | `MOS3Validation.NmosOperatingPoint` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | dc_op | `V` | `MOS3Validation.PmosOperatingPoint` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | dc_op | `~` | `MOS3Convergence.RejectsChangedGateAfterSettledOperatingPoint` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | dc_sweep | `V` | `MOS3Validation.NmosIvCurveSweep` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | transient | `V` | `MOS3Validation.NmosTransientPulse` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | ac | `V` | `MOS3Validation.NmosAcResponse` | `tests/devices/mos3/test_mos3_compare.cpp` |
+| noise | `V` | `MOS3Validation.NoiseNlev0MatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
+| noise | `V` | `MOS3Validation.NoiseNlev1MatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
+| noise | `V` | `MOS3Validation.NoiseNlev2DefaultMatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
+| noise | `V` | `MOS3Validation.NoiseNlev3GdsnoiMatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
 
 #### MOS9
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `MOS9Validation.InstanceQueriesMatchNgspice47` | `tests/devices/mos9/test_mos9_compare.cpp` |
 | dc_op | `V` | `MOS9Validation.NmosOperatingPoint` | `tests/devices/mos9/test_mos9_compare.cpp` |
 | ac | `V` | `MOS9Validation.NmosAcResponse` | `tests/devices/mos9/test_mos9_compare.cpp` |
+| noise | `V` | `MOS9Validation.NoiseMultiplierMatchesNgspice47` | `tests/devices/mos9/test_mos9_compare.cpp` |
 
 #### O (LTRA)
 
@@ -384,16 +396,25 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `VBICValidation.InstanceQueriesMatchNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | dc_op | `V` | `VBICValidation.NpnDcOperatingPoint` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | dc_op | `V` | `VBICValidation.PnpDcOperatingPoint` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| dc_op | `V` | `VBICValidation.SelfHeatingFiveTerminalOperatingPointMatchesNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| dc_op | `~` | `VBICValidation.QCardNodesAndInstanceTableFollowNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | dc_sweep | `V` | `VBICValidation.GummelPlot` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| dc_sweep | `V` | `VBICValidation.TemperatureMultiplierDcSweepMatchesNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | transient | `V` | `VBICValidation.ExcessPhaseGear` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | transient | `V` | `VBICValidation.ExcessPhaseTransient` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | transient | `V` | `VBICValidation.ExcessPhaseUIC` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | transient | `V` | `VBICValidation.SwitchingTransient` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| transient | `V` | `VBICValidation.TemperatureMultiplierTransientMatchesNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | ac | `V` | `VBICValidation.AcSmallSignal` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | ac | `V` | `VBICValidation.ExcessPhaseAC` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| ac | `V` | `VBICValidation.OverlapCapacitanceAcMatchesNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| ac | `V` | `VBICValidation.SelfHeatingFiveTerminalAcMatchesNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
 | noise | `V` | `VBICValidation.ExcessPhaseNoise` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| noise | `V` | `VBICValidation.NoiseDefectsAreNotCopiedFromNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
+| noise | `V` | `VBICValidation.NoiseTemperatureMultiplierMatchesNgspice47` | `tests/devices/vbic/test_vbic_compare.cpp` |
 
 #### VDMOS
 

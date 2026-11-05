@@ -24,10 +24,14 @@ void register_vbic(DeviceRegistry& reg) {
            Circuit::ModelCardHolder& holder) -> std::unique_ptr<Device> {
             auto* h = dynamic_cast<Circuit::TypedModelCardHolder<VBICModelCard>*>(&holder);
             if (!h) return nullptr;
-            VBICDevice::Geom geom;
-            if (auto it = params.find("off"); it != params.end()) geom.off = it->second != 0.0;
-            return VBICDevice::make(std::string(name), nodes[0], nodes[1],
-                                    nodes[2], nodes[3], geom, *h->card);
+            const bool has_temp = nodes.size() > 4;
+            auto dev = VBICDevice::make(std::string(name), nodes[0], nodes[1],
+                                        nodes[2], nodes[3],
+                                        has_temp ? nodes[4] : GROUND_INTERNAL,
+                                        has_temp, *h->card);
+            if (auto it = params.find("off"); it != params.end() && it->second != 0.0)
+                dev->set_instance_param("off", 1.0);
+            return dev;
         }
     });
 }

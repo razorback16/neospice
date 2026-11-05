@@ -191,5 +191,6 @@ namespace Shim {
 double DEVlimvds  (double vnew, double vold);
 double DEVpnjlim  (double vnew, double vold, double vt, double vcrit, int *icheck);
 double DEVfetlim  (double vnew, double vold, double vto);
+double DEVlimitlog(double deltemp, double deltemp_old, double LIM_TOL, int *check);
 
 } // namespace neospice::vbic

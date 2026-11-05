@@ -392,6 +392,8 @@ struct MOS1Model {       /* model structure for a resistor */
     double MOS1surfaceMobility; /* input - use tSurfMob */
     double MOS1fNcoef;
     double MOS1fNexp;
+    int MOS1nlev;
+    double MOS1gdsnoi;
 
     unsigned MOS1typeGiven  :1;
     unsigned MOS1latDiffGiven   :1;
@@ -424,6 +426,8 @@ struct MOS1Model {       /* model structure for a resistor */
     unsigned MOS1tnomGiven  :1;
     unsigned MOS1fNcoefGiven  :1;
     unsigned MOS1fNexpGiven   :1;
+    unsigned MOS1nlevGiven   :1;
+    unsigned MOS1gdsnoiGiven   :1;
 
 };
 
@@ -488,6 +492,8 @@ struct MOS1Model {       /* model structure for a resistor */
 #define MOS1_MOD_TNOM 130
 #define MOS1_MOD_KF 131
 #define MOS1_MOD_AF 132
+#define MOS1_MOD_NLEV 134
+#define MOS1_MOD_GDSNOI 135
 #define MOS1_MOD_TYPE 133
 
 /* device questions */

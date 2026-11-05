@@ -47,7 +47,7 @@ appear in negative tests only to check rejection, and in archived evidence.
   biased operating point. See the [initialization contract](capabilities.md#bjt-and-vbic-initialization).
 - Ordinary VBIC initialization reverse-biases the intrinsic base–collector
   junction as in 47. [The VBIC guide](vbic-compatibility.md) also records the
-  delay implementation and thermal-interface limits.
+  delay and self-heating implementation and the ngspice 47 noise defects.
 - UIC startup skips the DC solve and preserves capacitor node initial conditions.
 - Noise uses the common operating-point fallback sequence. VBIC delay noise
   follows the tested NPN/PNP behavior described in the option audit.

@@ -1,6 +1,9 @@
 #pragma once
 #include "devices/model_card_runtime.hpp"
-// Adapter bridging the neospice Device interface to the UCB VBIC code.
+// Adapter bridging the neospice Device interface to the UCB VBIC code
+// translated from ngspice 47 (vbicsetup.c, vbictemp.c, vbicload.c) plus
+// hand ports of vbicacld.c, vbicconv.c, vbictrunc.c, vbicask.c and
+// vbicnoise.c.
 
 #include "devices/device.hpp"
 #include <span>
@@ -8,6 +11,8 @@
 #include "devices/vbic/vbic_shim.hpp"
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,6 +20,11 @@ namespace neospice {
 
 struct VBICModelCard : ModelCardRuntime {
     vbic::VBICModel ucb{};   // aggregate UCB model fields
+
+    /// Settable instance keywords given on the .model line (ngspice 47
+    /// inpgmod.c create_model). Applied to every instance before its own
+    /// element-line parameters.
+    std::vector<std::pair<std::string, double>> instance_defaults;
 
     VBICModelCard() = default;
     ~VBICModelCard();
@@ -28,17 +38,15 @@ struct VBICModelCard : ModelCardRuntime {
 class VBICDevice : public Device {
 public:
     bool is_nonlinear() const override { return true; }
-    struct Geom {
-        double area = 1.0;
-        double m = 1.0;
-        bool area_given = false;
-        bool m_given = false;
-        bool off = false; // Zero junction bias during operating-point initialization.
-    };
 
+    /// Build a VBIC instance. @p n_temp is the optional fifth (thermal)
+    /// terminal; ngspice 47 INP2Q ties an omitted terminal to ground, which
+    /// is what GROUND_INTERNAL gives here. Instance parameters (area, off,
+    /// icvbe, icvce, temp, dtemp, m) are set afterwards through
+    /// set_instance_param(), as INPdevParse does.
     static std::unique_ptr<VBICDevice> make(
         std::string name, int32_t n_coll, int32_t n_base, int32_t n_emit, int32_t n_subs,
-        const Geom& geom, VBICModelCard& shared_card);
+        int32_t n_temp, bool temp_terminal_given, VBICModelCard& shared_card);
 
     // Device interface
     void declare_internal_nodes(Circuit& ckt) override;
@@ -49,16 +57,21 @@ public:
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
 
-    int32_t state_vars() const override { return inst_.VBICexcessPhase ? 74 : 66; }
+    int32_t state_vars() const override { return VBICnumStates; }
     void set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) override;
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
     bool device_converged() const override;
     std::optional<double> query_param(const std::string& name) const override;
+    bool set_instance_param(std::string_view key, double value) override;
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;
     }
+
+    /// neospice diagnostic (not an ngspice query keyword): the stored
+    /// junction voltage "vbei", "vbci" or "vbcx" from state0.
+    std::optional<double> junction_state(std::string_view key) const;
 
     /// Set initial condition voltages (called by parser when ic=VBE,VCE is present).
     void set_ic(double vbe, bool vbe_given, double vce, bool vce_given);
@@ -68,6 +81,8 @@ public:
 
 private:
     explicit VBICDevice(std::string name) : Device(std::move(name)) {}
+
+    bool conv_test(const double* rhs_old, int rhs_old_size, const SimOptions& opts) const;
 
     mutable vbic::VBICInstance inst_{};
     vbic::VBICModel* model_ = nullptr;
@@ -82,6 +97,7 @@ private:
 
     mutable bool temp_done_ = false;
     mutable int last_noncon_ = 0;
+    mutable bool last_conv_converged_ = true;
 
     int32_t max_neo_node_ = -1;
 

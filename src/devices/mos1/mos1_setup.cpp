@@ -93,6 +93,12 @@ MOS1setup(Shim::Matrix *matrix, MOS1Model *inModel, Shim::Ckt *ckt,
 	if(!model->MOS1fNexpGiven) {
 	    model->MOS1fNexp = 1;
 	}
+        if(!model->MOS1nlevGiven) {
+            model->MOS1nlev = 2;
+        }
+        if(!model->MOS1gdsnoiGiven) {
+            model->MOS1gdsnoi = 1;
+        }
 
         /* loop through all the instances of the model */
         for (here = model->MOS1instances; here != NULL ;

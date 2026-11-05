@@ -79,13 +79,14 @@ transient port currents (now at the standard 1e-3/1e-9 tolerance), MOSFET
 instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
 `M=1` and instance geometry.
 
-- **Pre-47 translations:** the diode, VDMOS, JFET, MES, MOS2 and BJT are
-  re-migrated from the pinned 47 source (2026-11-04) with ngspice 47
-  regression tests. Three proven ngspice 47 diode defects are not copied
-  ([diode](diode-coolmos-investigation.md)). The
-  [migration audit](device-migration-status.md) lists remaining pre-47 code.
-  The DC sweep loop now follows `dctrcurv.c` (2026-11-04). What remains:
-  MOS1/3/9 noise (42 flicker formula, `M` counted twice), VBIC, PULSE/SFFM and
+- **Pre-47 translations:** the diode, VDMOS, JFET, MES, MOS1, MOS2, MOS3,
+  MOS9, BJT and VBIC are re-migrated from the pinned 47 source (2026-11-04)
+  with ngspice 47 regression tests. Three proven ngspice 47 diode defects and
+  two VBIC noise defects are not copied
+  ([diode](diode-coolmos-investigation.md), [VBIC](vbic-compatibility.md)). The
+  DC sweep loop now follows `dctrcurv.c` (2026-11-04). The
+  [migration audit](device-migration-status.md) lists remaining pre-47 code:
+  PULSE/SFFM and
   current-source PWL rules, zero-value resistors, BSIM4v7 `dtemp`, and Z-card
   model selection.
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
@@ -111,9 +112,10 @@ instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
   fails only on four near-zero internal nodes, at picovolt level, caused by
   ULP differences at the first transient step. See [validation scope](tlv3201-validation.md).
 - **VBIC and VDMOS:** VDMOS instance TEMP/DTEMP/OFF/IC and PCHAN now follow
-  ngspice 47. VBIC query aliases, multiplier scaling, noise temperature and
-  the thermal terminal remain open. See [VBIC](vbic-compatibility.md) and
-  [VDMOS](vdmos-compatibility.md).
+  ngspice 47. VBIC is re-migrated from ngspice 47, including queries,
+  multiplier scaling, noise temperature and the thermal terminal; two
+  ngspice 47 noise defects are documented and not copied. See
+  [VBIC](vbic-compatibility.md) and [VDMOS](vdmos-compatibility.md).
 - **Sanitizers:** the recorded GCC 14.2 `-O2` run reported a null-store warning
   at thread-local guard resets. `-O0` did not reproduce it. Neither a changed
   TLS model nor UBSan without ASan removed it. A compiler artifact is a

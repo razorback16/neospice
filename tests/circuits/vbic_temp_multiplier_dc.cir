@@ -1,0 +1,25 @@
+VBIC temperature, multiplier and quasi-saturation DC sweep
+* .options tnom does not apply to VBIC: ngspice 47 vbicsetup.c defaults TNOM
+* to 27 C. Instance TEMP, DTEMP, AREA and M go through the instance table.
+.options tnom=50 temp=40
+.model QV NPN LEVEL=4 IS=1e-16 NF=1.0 NR=1.0
++ IBEI=1e-18 NEI=1.0 IBEN=1e-15 NEN=2.0
++ IBCI=1e-17 NCI=1.0 IBCN=1e-15 NCN=2.0
++ RBI=50 RBX=10 RE=2 RCI=20 RCX=10 RS=5 RBP=8
++ VEF=100 VER=20 IKF=0.01 IKR=0.01
++ QCO=1e-15 GAMM=1e-11 VO=1 HRCF=1
++ XRE=1 XRBI=1 XRCI=1 XRS=1 XRBX=1 XRCX=1 XRBP=1 XIS=3 EA=1.12 XII=3 XIN=3
++ IBEIP=1e-19 IBCIP=1e-18 ISP=1e-17 WSP=1
++ AVC1=2 AVC2=15
+Vc c 0 2
+Vb b 0 0.8
+Rb1 b b1 1k
+Q1 c1 b1 0 0 QV temp=75
+Vm1 c c1 0
+Q2 c2 b1 0 0 QV dtemp=20 m=3
+Vm2 c c2 0
+Q3 c3 b1 0 sub QV 2 m=2
+Vm3 c c3 0
+Vsub sub 0 -1
+.dc Vc 0 3 0.05
+.end

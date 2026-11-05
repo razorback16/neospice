@@ -1,0 +1,17 @@
+VBIC switching transient with instance temperature and multiplier
+.options temp=50
+.model QV NPN LEVEL=4 IS=1e-16 NF=1.0 NR=1.0
++ IBEI=1e-18 NEI=1.0 IBEN=1e-15 NEN=2.0
++ IBCI=1e-17 NCI=1.0 IBCN=1e-15 NCN=2.0
++ RBI=50 RBX=10 RE=2 RCI=20 RCX=10 RS=5
++ VEF=100 VER=20 IKF=0.01 IKR=0.01
++ CJE=1e-13 PE=0.75 ME=0.33 CBEO=2e-14 CBCO=3e-14
++ CJC=5e-14 PC=0.75 MC=0.33 CJCP=4e-14
++ TF=1e-10 TR=5e-9 XIS=3 EA=1.12
+Vcc vcc 0 5
+Rc vcc col 1k
+Vin in 0 PULSE(0 2 1n 2n 2n 20n 50n)
+Rb in base 2k
+Q1 col base 0 0 QV temp=85 m=2
+.tran 0.1n 100n
+.end

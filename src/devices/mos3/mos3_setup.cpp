@@ -144,6 +144,12 @@ MOS3setup(Shim::Matrix *matrix, MOS3Model *inModel, Shim::Ckt *ckt, int *states)
 	if(!model->MOS3fNexpGiven) {
 	    model->MOS3fNexp = 1;
 	}
+        if(!model->MOS3nlevGiven) {
+            model->MOS3nlev = 2;
+        }
+        if(!model->MOS3gdsnoiGiven) {
+            model->MOS3gdsnoi = 1;
+        }
 
         /* loop through all the instances of the model */
         for (here = model->MOS3instances; here != NULL ;

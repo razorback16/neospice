@@ -409,6 +409,8 @@ struct MOS3Model {       /* model structure for a resistor */
     double MOS3kappa;   /* kappa */
     double MOS3fNcoef;
     double MOS3fNexp;
+    int MOS3nlev;
+    double MOS3gdsnoi;
 
     unsigned MOS3typeGiven  :1;
     unsigned MOS3latDiffGiven   :1;
@@ -451,6 +453,8 @@ struct MOS3Model {       /* model structure for a resistor */
     unsigned MOS3tnomGiven :1;  /* Tnom was given? */
     unsigned MOS3fNcoefGiven :1;
     unsigned MOS3fNexpGiven :1;
+    unsigned MOS3nlevGiven   :1;
+    unsigned MOS3gdsnoiGiven   :1;
 
 };
 
@@ -586,6 +590,8 @@ struct MOS3Model {       /* model structure for a resistor */
 #define MOS3_MOD_TNOM 141
 #define MOS3_MOD_KF 142
 #define MOS3_MOD_AF 143
+#define MOS3_MOD_NLEV 149
+#define MOS3_MOD_GDSNOI 150
 #define MOS3_MOD_TYPE 144
 
 #define MOS3_MOD_XL 145
