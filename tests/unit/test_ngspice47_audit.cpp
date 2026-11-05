@@ -115,6 +115,35 @@ TEST_F(Ngspice47AuditTest, Bsim4v7AcceptsInstanceDtemp) {
                  ParseError);
 }
 
+// Item 6. ngspice 47 inpdomod.c selects the Z-card device by LEVEL only, for
+// any NMF, PMF, NHFET or PHFET card. A type name the selected device does not
+// know is an ignored flag, so the polarity stays N.
+TEST_F(Ngspice47AuditTest, ZCardDeviceFollowsLevelOnly) {
+    const auto path = circuit("zcard47_level_selection.cir");
+    const auto expected = ngspice_.run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+TEST_F(Ngspice47AuditTest, ZCardMesaLevelsAreUnsupported) {
+    for (const char* level : {"2", "3", "4"}) {
+        SCOPED_TRACE(level);
+        const std::string deck = std::string("x\nVD d 0 1\nZ1 d 0 0 MM\n.model MM nmf level=") +
+                                 level + "\n.op\n.end\n";
+        try {
+            sim_.parse(deck);
+            ADD_FAILURE() << "LEVEL " << level << " must not be simulated as another model";
+        } catch (const ParseError& error) {
+            EXPECT_NE(std::string(error.what()).find("MESA is not implemented"), std::string::npos)
+                << error.what();
+        }
+    }
+    EXPECT_THROW(sim_.parse("x\nVD d 0 1\nZ1 d 0 0 MM\n.model MM nhfet level=7\n.op\n.end\n"),
+                 ParseError);
+}
+
 // Item 4. resnoise.c: thermal noise at the instance TEMP, or CKTtemp + DTEMP.
 TEST_F(Ngspice47AuditTest, ResistorNoiseUsesInstanceTemperature) {
     const auto path = circuit("resistor47_noise_temp.cir");

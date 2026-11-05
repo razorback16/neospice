@@ -89,8 +89,7 @@ void resolve_hfets(
     const std::unordered_map<std::string, ModelCard>& models,
     Circuit& ckt, ParseContext& ctx)
 {
-    // Resolve deferred HFETs (Z elements with nhfet/phfet)
-    // LEVEL=5 or default -> HFET1, LEVEL=6 -> HFET2
+    // Resolve deferred Z elements (MES, HFET1, HFET2) by model LEVEL.
     std::unordered_map<std::string, std::unique_ptr<MESModelCard>> mes_cards;
     std::unordered_map<std::string, std::unique_ptr<HFETAModelCard>> hfet1_cards;
     std::unordered_map<std::string, std::unique_ptr<HFET2ModelCard>> hfet2_cards;
@@ -112,21 +111,55 @@ void resolve_hfets(
             throw ParseError("Line " + std::to_string(z.line_number) +
                 ": Z card references unknown model type '" + it->second.type + "'");
         }
-        int level = 5; // default: HFET1
+        // ngspice 47 inpdomod.c selects the device by LEVEL alone for any
+        // NMF, PMF, NHFET or PHFET card (INPfindLev: default 1, rounded,
+        // out-of-range values become 1): 0-1 MES, 2-4 MESA, 5 HFET1, 6 HFET2.
+        int level = 1;
         auto lvl_it = it->second.params.find("level");
         if (lvl_it != it->second.params.end()) {
-            level = model_level_value(lvl_it->second);
+            const double rounded = lvl_it->second + 0.5;
+            level = (rounded > -2147483648.0 && rounded < 2147483648.0)
+                ? static_cast<int>(rounded) : 1;
+            if (level < 0 || level > 99) level = 1;
+        }
+        if (level >= 2 && level <= 4) {
+            throw ParseError("Line " + std::to_string(z.line_number) +
+                ": Z card '" + z.name + "': model '" + z.model_name + "' has LEVEL=" +
+                std::to_string(level) + ", which ngspice 47 simulates with the MESA "
+                "model; MESA is not implemented in neospice");
+        }
+        if (level > 6) {
+            throw ParseError("Line " + std::to_string(z.line_number) +
+                ": Z card '" + z.name + "': model '" + z.model_name + "' has LEVEL=" +
+                std::to_string(level) + "; ngspice 47 supports only mesfet levels "
+                "1-4 and hfet levels 5-6");
+        }
+        const bool mes = level <= 1;
+        // create_model passes the type name to the selected device as a flag
+        // parameter. MES knows only nmf/pmf and HFET1/2 only nhfet/phfet; any
+        // other name is "unrecognized parameter - ignored", which leaves the
+        // default N polarity (messetup.c, hfetsetup.c, hfet2 model default).
+        ModelCard card = it->second;
+        const bool type_known = mes ? (model_type == "nmf" || model_type == "pmf")
+                                    : (model_type == "nhfet" || model_type == "phfet");
+        if (!type_known) {
+            fprintf(stderr, "Warning: Line %d: model '%s': unrecognized parameter (%s) - "
+                    "ignored for LEVEL=%d; using N polarity\n", z.line_number,
+                    z.model_name.c_str(), model_type.c_str(), level);
+            card.type = mes ? "nmf" : "nhfet";
+        } else {
+            card.type = model_type;
         }
         int32_t nd = z.nd;
         int32_t ng = z.ng;
         int32_t ns = z.ns;
 
-        if (model_type == "nmf" || model_type == "pmf") {
+        if (mes) {
             auto card_it = mes_cards.find(z.model_name);
             if (card_it == mes_cards.end()) {
                 try {
                     card_it = mes_cards.emplace(z.model_name,
-                                                to_mes_card(it->second)).first;
+                                                to_mes_card(card)).first;
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping HFET '%s'\n",
                             z.line_number, e.what(), z.name.c_str());
@@ -151,7 +184,7 @@ void resolve_hfets(
             if (card_it == hfet2_cards.end()) {
                 try {
                     card_it = hfet2_cards.emplace(z.model_name,
-                                                  to_hfet2_card(it->second)).first;
+                                                  to_hfet2_card(card)).first;
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping HFET '%s'\n",
                             z.line_number, e.what(), z.name.c_str());
@@ -168,12 +201,12 @@ void resolve_hfets(
             }
             ckt.add_device(std::move(dev));
         } else {
-            // LEVEL=5 or default -> HFET1
+            // LEVEL=5 -> HFET1
             auto card_it = hfet1_cards.find(z.model_name);
             if (card_it == hfet1_cards.end()) {
                 try {
                     card_it = hfet1_cards.emplace(z.model_name,
-                                                  to_hfet1_card(it->second)).first;
+                                                  to_hfet1_card(card)).first;
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping HFET '%s'\n",
                             z.line_number, e.what(), z.name.c_str());

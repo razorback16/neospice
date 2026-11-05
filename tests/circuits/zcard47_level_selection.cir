@@ -1,0 +1,20 @@
+* ngspice 47 inpdomod.c: the Z-card device follows LEVEL only
+* nhfet/phfet without LEVEL are MES (N polarity); nmf/pmf LEVEL=5/6 are HFET1/2
+VG g 0 0.3
+.model HDEF nhfet rd=60 rs=60 lambda=0.17
+.model HP phfet vto=-1 rd=40 rs=40
+.model M5 nmf level=5 rd=60 rs=60 lambda=0.17
+.model P6 pmf level=6 rd=60 rs=60
+.model H5 phfet level=5 rd=60 rs=60
+VD1 d1 0 1.0
+Z1 d1 g 0 HDEF
+VD2 d2 0 1.0
+Z2 d2 g 0 HP
+VD3 d3 0 1.0
+Z3 d3 g 0 M5
+VD4 d4 0 1.0
+Z4 d4 g 0 P6
+VD5 d5 0 -1.0
+Z5 d5 g 0 H5
+.op
+.end
