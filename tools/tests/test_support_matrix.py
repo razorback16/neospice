@@ -52,11 +52,16 @@ def test_audit_test_that_cannot_fail_is_excluded():
     assert any('BSIM4v7_DC_Audit_BiasRegions' in n for n, _ in sm.NON_ASSERTING)
 
 
-def test_bjt_compare_file_does_not_confer_reference_coverage():
-    # tests/devices/bjt/test_bjt_compare.cpp never calls ngspice despite its
-    # name; BJT's transient and sweep coverage is self-consistency only.
-    assert not CELLS['BJT (Gummel-Poon)']['transient'].get('V')
-    assert CELLS['BJT (Gummel-Poon)']['transient'].get('~')
+def test_bjt_compare_file_credits_only_tests_that_call_ngspice():
+    # tests/devices/bjt/test_bjt_compare.cpp mixes ngspice 47 comparisons
+    # (added by the 47 re-migration) with self-consistency tests. Only the
+    # tests that make their own reference call may confer V coverage.
+    transient = CELLS['BJT (Gummel-Poon)']['transient']
+    verified = {name for name, _ in transient.get('V', [])}
+    assert 'BJTValidation.QuasiSaturationTransientMatchesNgspice47' in verified
+    assert 'BJTValidation.CeAmplifierTransient' not in verified
+    assert any(name == 'BJTValidation.CeAmplifierTransient'
+               for name, _ in transient.get('~', []))
 
 
 def test_analyses_with_no_reference_path_have_no_verified_cell():
