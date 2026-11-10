@@ -135,6 +135,7 @@ struct ParseState {
         std::string name;
         int32_t np, nn, ncp, ncn;
         std::string model_name;
+        bool initial_on = false;  // ON / OFF flags (swparam.c)
         int line_number;
         bool library_text = false;  // top-level card of an included file
     };
@@ -144,6 +145,7 @@ struct ParseState {
         int32_t np, nn;
         std::string vsense_name;
         std::string model_name;
+        bool initial_on = false;  // ON / OFF flags (cswparam.c)
         int line_number;
         bool library_text = false;  // top-level card of an included file
     };

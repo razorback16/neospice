@@ -1,0 +1,9 @@
+current source m as ngspice 47 isrcload.c
+I1 0 a DC 1m m=4
+R1 a 0 1k
+I2 0 b 2m m=0.5
+R2 b 0 1k
+I3 0 c PULSE(0 1m 0 1n 1n 1u 2u) DC 0.5m m=2
+R3 c 0 1k
+.op
+.end

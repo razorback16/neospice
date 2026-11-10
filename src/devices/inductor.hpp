@@ -44,24 +44,28 @@ public:
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return inductance_eff_; }
     bool set_value(double value) override {
-        inductance_nom_ = value; inductance_eff_ = value; return true;
+        inductance_nom_ = value; inductance_eff_ = value; ind_given_ = true; return true;
     }
 
-    /// Temperature coefficient setters (instance-level parameters)
-    void set_tc1(double tc1) { tc1_ = tc1; }
-    void set_tc2(double tc2) { tc2_ = tc2; }
-    /// A model with TEMPER expressions, updated before each analysis
-    /// (inp_evaluate_temper). Its TC1 and TC2 apply unless the instance line
-    /// gave them (INDtemp, indtemp.c).
-    void set_temperature_model(const InductorModel* model, bool tc1_given, bool tc2_given) {
-        temperature_model_ = model;
-        tc1_given_ = tc1_given;
-        tc2_given_ = tc2_given;
-    }
+    // Instance parameters (ngspice 47 indparam.c). Each setter marks the
+    // parameter given, as INDparam does.
+    void set_tc1(double tc1) { tc1_ = tc1; tc1_given_ = true; }
+    void set_tc2(double tc2) { tc2_ = tc2; tc2_given_ = true; }
     void set_scale(double s) { scale_ = s; }
     void set_multiplier(double m) { m_ = m; }
-    void set_temp(double t) { temp_ = t; }
+    void set_temp(double kelvin) { temp_ = kelvin; temp_given_ = true; }
     void set_dtemp(double dt) { dtemp_ = dt; }
+    void set_turns(double nt) { nt_ = nt; nt_given_ = true; }
+    /// No inductance on the card: INDtemp takes it from the instance NT or
+    /// the model.
+    void set_inductance_not_given() { ind_given_ = false; }
+
+    /// The model the instance belongs to (INDmodPtr). Without a model card
+    /// the instance uses the default model, InductorModel{}.
+    void set_model(const InductorModel& model) { model_ = model; }
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). It replaces the model given to set_model().
+    void set_temperature_model(const InductorModel* model) { temperature_model_ = model; }
 
     /// Initial condition (IC=) support
     void set_ic(double i) { ic_ = i; }
@@ -91,15 +95,20 @@ private:
     double inductance_nom_;    // original (nominal) inductance
     double inductance_eff_;    // effective value after temperature/scale adjustment
 
+    bool ind_given_ = true;   // INDindGiven
     double tc1_ = 0.0;
     double tc2_ = 0.0;
-    const InductorModel* temperature_model_ = nullptr;
     bool tc1_given_ = false;
     bool tc2_given_ = false;
+    InductorModel model_;
+    const InductorModel* temperature_model_ = nullptr;
     double scale_ = 1.0;
     double m_ = 1.0;          // multiplier (m instances in parallel)
-    double temp_ = -1.0;      // device temperature in K (-1 = use simulation default)
+    double temp_ = 0.0;       // device temperature in K (when temp_given_)
+    bool temp_given_ = false;
     double dtemp_ = 0.0;      // delta temperature in K
+    double nt_ = 0.0;         // number of turns (when nt_given_)
+    bool nt_given_ = false;
     double ic_ = std::numeric_limits<double>::quiet_NaN();  // IC= initial current (NaN = not specified)
     bool transient_ = false;
     double dt_ = 0.0;

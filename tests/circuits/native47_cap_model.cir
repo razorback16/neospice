@@ -1,0 +1,21 @@
+capacitor model geometry and TNOM as ngspice 47 capsetup.c and captemp.c
+.temp 35
+V1 in 0 DC 0 AC 1
+R1 in a 1k
+C1 a 0 cm1 l=20u w=10u
+R2 in b 1k
+C2 b 0 cm2 l=30u
+R3 in c 1k
+C3 c 0 cm3
+R4 in d 1k
+C4 d 0 2n cm3 scale=2 m=2
+R5 in e 1k
+C5 e 0 cm4 l=50u w=40u
+R6 in f 1k
+C6 f 0 1n cm1 tc1=0.003
+.model cm1 c cj=1e-3 cjsw=1e-9 narrow=1u short=2u tnom=50 tc1=0.01
+.model cm2 c thick=10n di=3.9 del=0.5u defw=20u
+.model cm3 c cap=1n tc1=0.02 tnom=10
+.model cm4 c thick=20n capsw=2e-10 tc2=1e-4
+.ac dec 5 1k 100meg
+.end

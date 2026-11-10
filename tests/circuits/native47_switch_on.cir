@@ -1,0 +1,24 @@
+switch ON and OFF flags and default ROFF from gmin as ngspice 47 swload.c and swsetup.c
+.options gmin=1e-9
+V1 in 0 1
+Vc c 0 0.5
+S1 in a c 0 smod ON
+R1 a 0 1k
+S2 in b c 0 smod OFF
+R2 b 0 1k
+S3 in d c 0 smod
+R3 d 0 1k
+Vw w 0 0
+Rw in w 1meg
+W1 in e Vw wmod ON
+R5 e 0 1k
+W2 in f Vw wmod2
+R6 f 0 1k
+S4 in g c 0 smod2 OFF ON
+R7 g 0 1k
+.model smod sw vt=0.4 vh=0.2
+.model smod2 sw vt=0.4 vh=0.2 roff=1e6
+.model wmod csw it=1u ih=-0.5u ron=10
+.model wmod2 csw it=10u ih=1u
+.op
+.end

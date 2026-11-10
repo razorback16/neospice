@@ -1,0 +1,8 @@
+current source m in transient as ngspice 47 isrcload.c
+I1 0 a SIN(0 1m 1k) m=2
+R1 a 0 1k
+C1 a 0 100n
+I2 0 b PULSE(0 1m 0.1m 10u 10u 0.3m 1m) m=3
+R2 b 0 1k
+.tran 10u 2m
+.end

@@ -1,0 +1,9 @@
+resistor AC resistance with temperature, scale and m as ngspice 47 RESacConduct
+V1 in 0 DC 1 AC 1
+R1 in out 1k
+R2 out 0 1k ac=500 m=2 tc1=0.01 temp=50 scale=1.5
+R3 in out2 1k rmod
+R4 out2 0 2k rmod ac=800
+.model rmod r tce=0.3 tnom=20
+.ac lin 1 1 1
+.end

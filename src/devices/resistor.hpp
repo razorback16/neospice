@@ -23,17 +23,39 @@ public:
 
     double resistance() const { return resistance_eff_; }
     double resistance_nom() const { return resistance_nom_; }
-    void set_resistance(double r) { resistance_eff_ = r; }
+    /// Replace the effective resistance (sensitivity perturbation). Setting
+    /// back the value process_temperature() computed restores its exact
+    /// conductances.
+    void set_resistance(double r) {
+        resistance_eff_ = r;
+        if (r == temperature_resistance_) {
+            conduct_ = temperature_conduct_;
+            ac_conduct_ = temperature_ac_conduct_;
+        } else {
+            conduct_ = ac_conduct_ = 1.0 / r;
+        }
+    }
 
-    /// Temperature coefficient setters (instance-level parameters)
-    void set_tc1(double tc1) { tc1_ = tc1; }
-    void set_tc2(double tc2) { tc2_ = tc2; }
-    void set_scale(double s) { scale_ = s; }
+    // Instance parameters (ngspice 47 resparam.c). Each setter marks the
+    // parameter given, as RESparam does; RESupdate_conduct then prefers it
+    // over the model value.
+    void set_tc1(double tc1) { tc1_ = tc1; tc1_given_ = true; }
+    void set_tc2(double tc2) { tc2_ = tc2; tc2_given_ = true; }
+    void set_tce(double tce) { tce_ = tce; tce_given_ = true; }
+    void set_scale(double s) { scale_ = s; scale_given_ = true; }
     void set_multiplier(double m) { m_ = m; }
-    void set_temp(double t) { temp_ = t; }
-    void set_dtemp(double dt) { dtemp_ = dt; }
-    void set_rac(double r) { rac_ = r; }
-    double rac() const { return rac_; }
+    /// TEMP in kelvin. RES_TEMP clamps a value below 1e-6 K to 0 and keeps
+    /// it given.
+    void set_temp(double kelvin) {
+        temp_ = kelvin < 1e-6 ? 0.0 : kelvin;
+        temp_given_ = true;
+    }
+    void set_dtemp(double dt) { dtemp_ = dt; dtemp_given_ = true; }
+    /// The AC resistance (instance parameter AC, RES_ACRESIST).
+    void set_ac_resistance(double r) { ac_resist_ = r; ac_given_ = true; }
+    bool ac_resistance_given() const { return ac_given_; }
+    void set_width(double w) { width_ = w; width_given_ = true; }
+    void set_length(double l) { length_ = l; length_given_ = true; }
 
     int32_t neg_node() const { return nn_; }
 
@@ -41,24 +63,26 @@ public:
     std::optional<double> primary_value() const override { return resistance_eff_; }
     bool set_value(double value) override {
         resistance_nom_ = resistance_eff_ = clamp_given_resistance(value);
+        res_given_ = true;
         return true;
     }
 
     /// ngspice 47 resparam.c RESMIN clamp for a given resistance value.
     static double clamp_given_resistance(double r);
-    /// No resistance on the card: ngspice 47 restemp.c uses 1 mOhm.
+    /// No resistance on the card: RESupdate_conduct takes it from the sheet
+    /// resistance, the model R or 1 mOhm.
     void set_resistance_not_given();
 
-    /// A model with TEMPER expressions, updated before each analysis
-    /// (inp_evaluate_temper). Its TC1, TC2 and RAC apply unless the instance
-    /// line gave them (RESupdate_conduct, restemp.c); KF and AF always do.
-    void set_temperature_model(const ResistorModel* model, bool tc1_given, bool tc2_given,
-                               bool rac_given) {
-        temperature_model_ = model;
-        tc1_given_ = tc1_given;
-        tc2_given_ = tc2_given;
-        rac_given_ = rac_given;
+    /// The model the instance belongs to (RESmodPtr). Without a model card
+    /// the instance uses the default model, ResistorModel{}.
+    void set_model(const ResistorModel& model) {
+        model_ = model;
+        noise_kf = model.kf;
+        noise_af = model.af;
     }
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). It replaces the model given to set_model().
+    void set_temperature_model(const ResistorModel* model) { temperature_model_ = model; }
 
     /// Apply temperature-dependent adjustment to effective resistance.
     /// Called once during circuit finalize (or whenever temperature changes).
@@ -75,17 +99,35 @@ private:
     double resistance_nom_;    // original (nominal) resistance value
     double resistance_eff_;    // effective value after temperature/scale adjustment
 
+    double conduct_ = 0.0;     // RESconduct
+    double ac_conduct_ = 0.0;  // RESacConduct
+    // The values process_temperature() computed (see set_resistance()).
+    double temperature_resistance_ = 0.0;
+    double temperature_conduct_ = 0.0;
+    double temperature_ac_conduct_ = 0.0;
+
+    bool res_given_ = true;    // RESresGiven
     double tc1_ = 0.0;        // temperature coefficient 1 (1/K)
     double tc2_ = 0.0;        // temperature coefficient 2 (1/K^2)
-    double scale_ = 1.0;      // instance scale factor
-    double m_ = 1.0;          // multiplier (m instances in parallel)
-    double temp_ = -1.0;      // device temperature in K (-1 = use simulation default)
-    double dtemp_ = 0.0;      // delta temperature in K
-    double rac_ = -1.0;       // AC resistance (-1 = use DC resistance)
-    const ResistorModel* temperature_model_ = nullptr;
+    double tce_ = 0.0;        // exponential temperature coefficient
     bool tc1_given_ = false;
     bool tc2_given_ = false;
-    bool rac_given_ = false;
+    bool tce_given_ = false;
+    double scale_ = 1.0;      // instance scale factor
+    bool scale_given_ = false;
+    double m_ = 1.0;          // multiplier (m instances in parallel)
+    double temp_ = 0.0;       // device temperature in K (when temp_given_)
+    bool temp_given_ = false;
+    double dtemp_ = 0.0;      // delta temperature in K
+    bool dtemp_given_ = false;
+    double ac_resist_ = 0.0;  // AC resistance (when ac_given_)
+    bool ac_given_ = false;
+    double width_ = 0.0;
+    bool width_given_ = false;
+    double length_ = 0.0;
+    bool length_given_ = false;
+    ResistorModel model_;
+    const ResistorModel* temperature_model_ = nullptr;
 
     MatrixOffset off_pp_ = -1;
     MatrixOffset off_pn_ = -1;

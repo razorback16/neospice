@@ -412,14 +412,14 @@ SwitchModel to_switch_model(const ModelCard& card) {
             else if (key == "von")  { von = val; has_von = true; }
             else if (key == "voff") { voff = val; has_voff = true; }
             else if (key == "ron")  model.Ron  = val;
-            else if (key == "roff") model.Roff = val;
+            else if (key == "roff") { model.Roff = val; model.roff_given = true; }
         } else {
             if      (key == "it")   { model.Vt = val; has_vt = true; }
             else if (key == "ih")   { model.Vh = val; has_vh = true; }
             else if (key == "ion")  { von = val; has_von = true; }
             else if (key == "ioff") { voff = val; has_voff = true; }
             else if (key == "ron")  model.Ron  = val;
-            else if (key == "roff") model.Roff = val;
+            else if (key == "roff") { model.Roff = val; model.roff_given = true; }
         }
     }
 
@@ -445,30 +445,116 @@ SwitchModel to_switch_model(const ModelCard& card) {
 // ---------------------------------------------------------------------------
 // to_resistor_model — parse a .model R card into a ResistorModel.
 // ---------------------------------------------------------------------------
+// The names and aliases of RESmPTable (res/res.c), set as RESmParam
+// (res/resmpar.c) sets them. 47 has no model AC resistance.
 ResistorModel to_resistor_model(const ModelCard& card) {
     ResistorModel m;
     for (const auto& [key, val] : card.params) {
-        if (key == "tc1") m.tc1 = val;
-        else if (key == "tc2") m.tc2 = val;
-        else if (key == "rac") m.rac = val;
+        if (key == "rsh") m.rsh = val;
+        else if (key == "narrow" || key == "dw") m.narrow = val;
+        else if (key == "short" || key == "dlr") m.short_length = val;
+        else if (key == "tc1" || key == "tc1r") { m.tc1 = val; m.tc1_given = true; }
+        else if (key == "tc2" || key == "tc2r") { m.tc2 = val; m.tc2_given = true; }
+        else if (key == "tce") { m.tce = val; m.tce_given = true; }
+        else if (key == "defw" || key == "w") m.defw = val;
+        else if (key == "l") m.defl = val;
         else if (key == "kf") m.kf = val;
         else if (key == "af") m.af = val;
-        else if (key == "tnom") m.tnom = val + 273.15;
+        else if (key == "tnom") { m.tnom = val + 273.15; m.tnom_given = true; }
+        else if (key == "r" || key == "res") {
+            if (val > 0) { m.r = val; m.r_given = true; }
+        }
+        else if (key == "bv_max") m.bv_max = val;
+        else if (key == "lf") m.lf = val;
+        else if (key == "wf") m.wf = val;
+        else if (key == "ef") m.ef = val;
     }
     return m;
 }
 
+// ngspice 47 const.h. CONSTepsZero and CONSTepsSiO2 are evaluated as the
+// macros are written.
+namespace {
+constexpr double kConstPi = 3.1415926535897932384626433832795;
+constexpr double kConstC = 299792458;
+constexpr double kConstMuZero = (4.0 * kConstPi * 1E-7);
+constexpr double kConstEpsZero = (1.0 / (kConstMuZero * kConstC * kConstC));
+constexpr double kConstEpsSiO2 = (3.9 * kConstEpsZero);
+// ind/indsetup.c defines its own PI.
+constexpr double kIndsetupPi = 3.141592654;
+
+// Nagaoka's coefficient from Lundin's handbook formula (ind/indsetup.c).
+double lundin(double l, double csec) {
+    /* x = solenoid diam. / length */
+    double num, den, kk, x, xx, xxxx;
+
+    if (csec < 1e-12 || l < 1e-6) {
+        std::fprintf(stderr, "Warning: coil geometries too small (< 1um length dimensions),\n");
+        std::fprintf(stderr, "    Lundin's correction factor will not be calculated\n");
+        return 1;
+    }
+
+    x = std::sqrt(csec / kIndsetupPi) * 2. / l;
+
+    xx = x * x;
+    xxxx = xx * xx;
+
+    if (x < 1) {
+        num = 1 + 0.383901 * xx + 0.017108 * xxxx;
+        den = 1 + 0.258952 * xx;
+        return num / den - 4 * x / (3 * kIndsetupPi);
+    }
+    else {
+        num = (std::log(4 * x) - 0.5) * (1 + 0.383901 / xx + 0.017108 / xxxx);
+        den = 1 + 0.258952 / xx;
+        kk = 0.093842 / xx + 0.002029 / xxxx - 0.000801 / (xx * xxxx);
+        return 2 * (num / den + kk) / (kIndsetupPi * x);
+    }
+}
+}  // namespace
+
 // ---------------------------------------------------------------------------
 // to_capacitor_model — parse a .model C card into a CapacitorModel.
 // ---------------------------------------------------------------------------
+// The names and aliases of CAPmPTable (cap/cap.c), set as CAPmParam
+// (cap/capmpar.c), then the model part of CAPsetup (cap/capsetup.c).
 CapacitorModel to_capacitor_model(const ModelCard& card) {
     CapacitorModel m;
+    bool cj_given = false, narrow_given = false, short_given = false;
+    bool del_given = false, di_given = false, thick_given = false;
     for (const auto& [key, val] : card.params) {
-        if (key == "tc1") m.tc1 = val;
+        if (key == "tnom") { m.tnom = val + 273.15; m.tnom_given = true; }
+        else if (key == "tc1") m.tc1 = val;
         else if (key == "tc2") m.tc2 = val;
-        else if (key == "vc1") m.vc1 = val;
-        else if (key == "vc2") m.vc2 = val;
-        else if (key == "tnom") m.tnom = val + 273.15;
+        else if (key == "cap") { m.cap = val; m.cap_given = true; }
+        else if (key == "cj" || key == "cox") { m.cj = val; cj_given = true; }
+        else if (key == "cjsw" || key == "capsw") m.cjsw = val;
+        else if (key == "defw" || key == "w") m.defw = val;
+        else if (key == "defl" || key == "l") m.defl = val;
+        else if (key == "narrow") { m.narrow = val; narrow_given = true; }
+        else if (key == "short") { m.short_length = val; short_given = true; }
+        else if (key == "del") { m.del = val; del_given = true; }
+        else if (key == "di") { m.di = val; di_given = true; }
+        else if (key == "thick") { m.thick = val; thick_given = true; }
+        else if (key == "bv_max") m.bv_max = val;
+    }
+
+    if (!cj_given) {
+        if ((thick_given) && (m.thick > 0.0)) {
+            if (di_given)
+                m.cj = (m.di * kConstEpsZero) / m.thick;
+            else
+                m.cj = kConstEpsSiO2 / m.thick;
+        } else {
+            m.cj = 0.0;
+        }
+    }
+
+    if (del_given) {
+        if (!narrow_given)
+            m.narrow = 2 * m.del;
+        if (!short_given)
+            m.short_length = 2 * m.del;
     }
     return m;
 }
@@ -476,13 +562,42 @@ CapacitorModel to_capacitor_model(const ModelCard& card) {
 // ---------------------------------------------------------------------------
 // to_inductor_model — parse a .model L card into an InductorModel.
 // ---------------------------------------------------------------------------
+// The names of INDmPTable (ind/ind.c), set as INDmParam (ind/indmpar.c), then
+// the model part of INDsetup (ind/indsetup.c).
 InductorModel to_inductor_model(const ModelCard& card) {
     InductorModel m;
+    bool ind_given = false, csect_given = false, dia_given = false, length_given = false;
     for (const auto& [key, val] : card.params) {
-        if (key == "tc1") m.tc1 = val;
+        if (key == "ind") { m.ind = val; ind_given = true; }
+        else if (key == "tc1") m.tc1 = val;
         else if (key == "tc2") m.tc2 = val;
-        else if (key == "tnom") m.tnom = val + 273.15;
+        else if (key == "tnom") { m.tnom = val + 273.15; m.tnom_given = true; }
+        else if (key == "csect") { m.csect = val; csect_given = true; }
+        else if (key == "dia") { m.dia = val; dia_given = true; }
+        else if (key == "length") { m.length = val; length_given = true; }
+        else if (key == "nt") m.nt = val;
+        else if (key == "mu") m.mu = val;
     }
+
+    /* diameter takes preference over cross section */
+    if (dia_given) {
+        m.csect = kIndsetupPi * m.dia * m.dia / 4.;
+    }
+
+    /* precompute specific inductance (one turn) */
+    if ((length_given) && (m.length > 0.0)) {
+        m.spec_ind = (m.mu * kConstMuZero * m.csect) / m.length;
+    } else {
+        m.spec_ind = 0.0;
+    }
+
+    /* Lundin's geometry correction factor */
+    if (length_given && (dia_given || csect_given))
+        m.spec_ind *= lundin(m.length, m.csect);
+
+    /* How many turns ? */
+    if (!ind_given)
+        m.ind = m.nt * m.nt * m.spec_ind;
     return m;
 }
 

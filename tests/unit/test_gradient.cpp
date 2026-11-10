@@ -142,7 +142,7 @@ TEST(Gradient, ComplexSingularityIsReportedBeforeSolve) {
 
 TEST(Gradient, ACResistorOverrideAndCoupledInductorRejection) {
     Simulator sim;
-    auto c=sim.parse("RAC\nV1 in 0 DC 1 AC 1\nR1 in out 1k RAC=2k\nR2 out 0 1k\n.op\n.end\n");
+    auto c=sim.parse("RAC\nV1 in 0 DC 1 AC 1\nR1 in out 1k AC=2k\nR2 out 0 1k\n.op\n.end\n");
     auto g=sim.sensitivity_ac(c,{"v(out)"},{"r1"},{100});
     EXPECT_NEAR(g.values[0][0].real(),1.0/3,1e-12);
     EXPECT_EQ(g.jacobian[0][0][0],std::complex<double>{});

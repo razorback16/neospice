@@ -137,6 +137,8 @@ void ISource::evaluate(const std::vector<double>& /*voltages*/,
     }
     if (tls_integrator_ctx && tls_integrator_ctx->options)
         I *= tls_integrator_ctx->options->src_fact;
+    // isrcload.c: the RHS gets m * value.
+    I = m_ * I;
     add_rhs_if_valid(rhs, np_, -I);
     add_rhs_if_valid(rhs, nn_,  I);
 }
@@ -144,7 +146,8 @@ void ISource::evaluate(const std::vector<double>& /*voltages*/,
 void ISource::apply_ac_excitation(std::vector<std::complex<double>>& ac_rhs,
                                   int32_t n) {
     if (ac_mag_ != 0.0) {
-        auto exc = std::polar(ac_mag_, ac_phase_deg_ * (M_PI / 180.0));
+        // isrcacld.c: m * acReal and m * acImag.
+        auto exc = m_ * std::polar(ac_mag_, ac_phase_deg_ * (M_PI / 180.0));
         if (np_ >= 0 && np_ < n) ac_rhs[np_] -= exc;
         if (nn_ >= 0 && nn_ < n) ac_rhs[nn_] += exc;
     }

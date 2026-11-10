@@ -44,24 +44,29 @@ public:
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return m_ * cap_eff_; }
     bool set_value(double value) override {
-        cap_nom_ = value; cap_eff_ = value; return true;
+        cap_nom_ = value; cap_eff_ = value; cap_given_ = true; return true;
     }
 
-    /// Temperature coefficient setters (instance-level parameters)
-    void set_tc1(double tc1) { tc1_ = tc1; }
-    void set_tc2(double tc2) { tc2_ = tc2; }
-    /// A model with TEMPER expressions, updated before each analysis
-    /// (inp_evaluate_temper). Its TC1 and TC2 apply unless the instance line
-    /// gave them (CAPtemp, captemp.c).
-    void set_temperature_model(const CapacitorModel* model, bool tc1_given, bool tc2_given) {
-        temperature_model_ = model;
-        tc1_given_ = tc1_given;
-        tc2_given_ = tc2_given;
-    }
+    // Instance parameters (ngspice 47 capparam.c). Each setter marks the
+    // parameter given, as CAPparam does.
+    void set_tc1(double tc1) { tc1_ = tc1; tc1_given_ = true; }
+    void set_tc2(double tc2) { tc2_ = tc2; tc2_given_ = true; }
     void set_scale(double s) { scale_ = s; }
     void set_multiplier(double m) { m_ = m; }
-    void set_temp(double t) { temp_ = t; }
+    void set_temp(double kelvin) { temp_ = kelvin; temp_given_ = true; }
     void set_dtemp(double dt) { dtemp_ = dt; }
+    void set_width(double w) { width_ = w; width_given_ = true; }
+    void set_length(double l) { length_ = l; length_given_ = true; }
+    /// No capacitance on the card: CAPtemp takes it from the model CAP or
+    /// the model geometry.
+    void set_capacitance_not_given() { cap_given_ = false; }
+
+    /// The model the instance belongs to (CAPmodPtr). Without a model card
+    /// the instance uses the default model, CapacitorModel{}.
+    void set_model(const CapacitorModel& model) { model_ = model; }
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). It replaces the model given to set_model().
+    void set_temperature_model(const CapacitorModel* model) { temperature_model_ = model; }
 
     /// Initial condition (IC=) support
     void set_ic(double v) { ic_ = v; }
@@ -80,15 +85,22 @@ private:
     double cap_nom_;       // original (nominal) capacitance
     double cap_eff_;       // one device after temperature/scale adjustment (CAPcapac, no m)
 
+    bool cap_given_ = true;  // CAPcapGiven
     double tc1_ = 0.0;
     double tc2_ = 0.0;
-    const CapacitorModel* temperature_model_ = nullptr;
     bool tc1_given_ = false;
     bool tc2_given_ = false;
+    CapacitorModel model_;
+    const CapacitorModel* temperature_model_ = nullptr;
     double scale_ = 1.0;
     double m_ = 1.0;      // multiplier (m instances in parallel)
-    double temp_ = -1.0;  // device temperature in K (-1 = use simulation default)
+    double temp_ = 0.0;   // device temperature in K (when temp_given_)
+    bool temp_given_ = false;
     double dtemp_ = 0.0;  // delta temperature in K
+    double width_ = 0.0;
+    bool width_given_ = false;
+    double length_ = 0.0;
+    bool length_given_ = false;
     double ic_ = std::numeric_limits<double>::quiet_NaN();  // IC= initial voltage (NaN = not specified)
     bool transient_ = false;
     double dt_ = 0.0;

@@ -1,0 +1,21 @@
+inductor model inductance, turns and geometry as ngspice 47 indsetup.c and indtemp.c
+.temp 45
+V1 in 0 DC 0 AC 1
+R1 in a 1
+L1 a 0 lm1
+R2 in b 1
+L2 b 0 lm2 nt=10
+R3 in c 1
+L3 c 0 lm3
+R4 in d 1
+L4 d 0 2u lm1 scale=2 m=2
+R5 in e 1
+L5 e 0 lm4 nt=5
+R6 in f 1
+L6 f 0 lm3 nt=4 tc1=0.005
+.model lm1 l ind=1u tnom=10 tc1=0.01
+.model lm2 l dia=1m length=5m mu=2
+.model lm3 l nt=20 csect=1e-6 length=2m
+.model lm4 l dia=8m length=1m tc2=1e-4
+.ac dec 5 1k 100meg
+.end

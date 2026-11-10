@@ -12,6 +12,7 @@ Resistor::Resistor(std::string name, int32_t node_pos, int32_t node_neg, double 
 {
     // A given resistance passes through the ngspice 47 resparam.c clamp.
     resistance_nom_ = resistance_eff_ = clamp_given_resistance(resistance);
+    conduct_ = ac_conduct_ = 1.0 / resistance_eff_;
 }
 
 double Resistor::clamp_given_resistance(double r) {
@@ -26,9 +27,11 @@ double Resistor::clamp_given_resistance(double r) {
 }
 
 void Resistor::set_resistance_not_given() {
-    // ngspice 47 restemp.c RESupdate_conduct: "resistance too low or not
-    // given, set to 1 mOhm".
+    // RESresGiven stays false; RESupdate_conduct (restemp.c) chooses the
+    // value. Until then it is the last fallback, 1 mOhm.
+    res_given_ = false;
     resistance_nom_ = resistance_eff_ = 1e-3;
+    conduct_ = ac_conduct_ = 1.0 / resistance_eff_;
 }
 
 void Resistor::stamp_pattern(SparsityBuilder& builder) const {
@@ -52,7 +55,7 @@ void Resistor::evaluate(const std::vector<double>& /*voltages*/,
         if (ic->options) sim_temp_ = ic->options->temp;
     }
 
-    const double g = 1.0 / resistance_eff_;
+    const double g = conduct_;
     add_if_valid(mat, off_pp_,  g);
     add_if_valid(mat, off_pn_, -g);
     add_if_valid(mat, off_np_, -g);
@@ -61,9 +64,8 @@ void Resistor::evaluate(const std::vector<double>& /*voltages*/,
 
 void Resistor::ac_stamp(const std::vector<double>& /*voltages*/,
                         NumericMatrix& G, NumericMatrix& /*C*/) {
-    // Use RAC for AC analysis when set, otherwise fall back to DC resistance
-    double r = (rac_ > 0.0) ? rac_ : resistance_eff_;
-    const double g = 1.0 / r;
+    // resacld.c: RESacConduct when AC is given, else RESconduct.
+    const double g = ac_conduct_;
     add_if_valid(G, off_pp_,  g);
     add_if_valid(G, off_pn_, -g);
     add_if_valid(G, off_np_, -g);
@@ -75,7 +77,7 @@ std::vector<Device::NoiseSource> Resistor::noise_sources(
     const double G = 1.0 / resistance_eff_;
     // ngspice 47 resnoise.c: NevalSrcInstanceTemp at CKTtemp + dtemp, where
     // dtemp is TEMP - CKTtemp when the instance TEMP is given, else DTEMP.
-    const double noise_temp = (temp_ > 0) ? temp_ : sim_temp_ + dtemp_;
+    const double noise_temp = temp_given_ ? temp_ : sim_temp_ + dtemp_;
     double spectral_density = 4.0 * BOLTZMANN * noise_temp * G;
 
     // Flicker (1/f) noise: S = Kf * |I_dc|^Af / f
@@ -93,29 +95,64 @@ std::vector<Device::NoiseSource> Resistor::noise_sources(
 }
 
 void Resistor::process_temperature(double sim_temp, double sim_tnom) {
+    const ResistorModel& model = temperature_model_ ? *temperature_model_ : model_;
     if (temperature_model_) {
-        const ResistorModel& model = *temperature_model_;
-        if (!tc1_given_) tc1_ = model.tc1;
-        if (!tc2_given_) tc2_ = model.tc2;
-        if (!rac_given_ && model.rac > 0.0) rac_ = model.rac;
         noise_kf = model.kf;
         noise_af = model.af;
     }
-    // Follows ngspice restemp.c exactly:
-    //   difference = (device_temp + dtemp) - tnom
-    //   factor = 1 + tc1*diff + tc2*diff^2
-    //   conduct = 1/(resist * factor * scale)
-    double tnom = sim_tnom;
-    double temp = (temp_ > 0) ? temp_ : sim_temp;
-    // If temp was explicitly given, dtemp is ignored (ngspice behavior)
-    double dtemp = (temp_ > 0) ? 0.0 : dtemp_;
-    double difference = (temp + dtemp) - tnom;
-    double factor = 1.0 + tc1_ * difference + tc2_ * difference * difference;
-    resistance_eff_ = resistance_nom_ * factor * scale_ / m_;
+    // RESsetup (ressetup.c): model TNOM defaults to CKTnomTemp; instance W
+    // and L default to the model DEFW and DEFL.
+    const double tnom = model.tnom_given ? model.tnom : sim_tnom;
+    const double width = width_given_ ? width_ : model.defw;
+    const double length = length_given_ ? length_ : model.defl;
+
+    // REStemp (restemp.c): an instance TEMP overrides DTEMP.
+    const double temp = temp_given_ ? temp_ : sim_temp;
+    const double dtemp = temp_given_ ? 0.0 : (dtemp_given_ ? dtemp_ : 0.0);
+
+    // RESupdate_conduct (restemp.c), line for line.
+    if (!res_given_) {
+        if (length * width * model.rsh > 0.0) {
+            resistance_nom_ = (length - 2 * model.short_length) /
+                              (width - 2 * model.narrow) * model.rsh;
+        } else if (model.r_given) {
+            resistance_nom_ = model.r;
+        } else {
+            resistance_nom_ = 1e-03;
+        }
+    }
+
+    const double difference = (temp + dtemp) - tnom;
+
+    // Instance TC1, TC2 and TCE override the model parameters.
+    const double tc1 = tc1_given_ ? tc1_ : model.tc1;
+    const double tc2 = tc2_given_ ? tc2_ : model.tc2;
+    const double tce = tce_given_ ? tce_ : model.tce;
+
+    double factor;
+    if (tce_given_ || model.tce_given)
+        factor = std::pow(1.01, tce * difference);
+    else
+        factor = (((tc2 * difference) + tc1) * difference) + 1.0;
+
+    const double scale = scale_given_ ? scale_ : 1.0;
+
+    conduct_ = m_ / (resistance_nom_ * factor * scale);
+    if (ac_given_)
+        ac_conduct_ = m_ / (ac_resist_ * factor * scale);
+    else
+        ac_conduct_ = conduct_;
+
+    resistance_eff_ = resistance_nom_ * factor * scale / m_;
     // Guard only against a zero/non-finite value (division-by-zero); keep
     // legitimately-specified small resistances, matching ngspice restemp.c.
-    if (!(std::isfinite(resistance_eff_)) || resistance_eff_ == 0.0)
+    if (!(std::isfinite(resistance_eff_)) || resistance_eff_ == 0.0) {
         resistance_eff_ = 1e-3;
+        conduct_ = ac_conduct_ = 1.0 / resistance_eff_;
+    }
+    temperature_resistance_ = resistance_eff_;
+    temperature_conduct_ = conduct_;
+    temperature_ac_conduct_ = ac_conduct_;
 }
 
 } // namespace neospice

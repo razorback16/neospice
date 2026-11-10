@@ -1,0 +1,13 @@
+bare AC keyword and current source m as ngspice 47 vsrctemp.c, isrctemp.c and isrcacld.c
+V1 a 0 AC
+R1 a 0 1k
+V2 b 0 DC 1 AC
+R2 b 0 1k
+I1 0 c AC DC 1m
+R3 c 0 1k
+I2 0 d DC 1m AC 2 45 m=3
+R4 d 0 1k
+V3 e 0 AC 0.5
+R5 e 0 1k
+.ac lin 1 1k 1k
+.end

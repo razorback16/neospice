@@ -130,7 +130,7 @@ double dc_derivative(const Parameter& parameter, const std::vector<double>& x,
     }
     if (auto* source = dynamic_cast<ISource*>(&device)) {
         if (!source->dc_given() && source->source_function() != SourceFunction::DC) return 0;
-        return -difference(adjoint,device)*source_scale;
+        return -difference(adjoint,device)*source_scale*source->multiplier();
     }
     return 0; // C and L values do not change DC equations
 }
@@ -139,7 +139,7 @@ Complex ac_derivative(const Parameter& parameter, const std::vector<Complex>& x,
                       const std::vector<Complex>& adjoint, double omega) {
     auto& device = *parameter.device;
     if (auto* r = dynamic_cast<Resistor*>(&device)) {
-        if (r->rac() > 0) return 0;
+        if (r->ac_resistance_given()) return 0;
         double coefficient = ratio(r->resistance(),r->resistance_nom(),parameter.name);
         if (r->resistance() == 0) throw std::invalid_argument("Zero effective resistance");
         return difference(adjoint,device)*difference(x,device)*coefficient/(r->resistance()*r->resistance());
@@ -155,7 +155,8 @@ Complex ac_derivative(const Parameter& parameter, const std::vector<Complex>& x,
         magnitude = v->ac_mag(); phase = v->ac_phase_rad(); transfer = at(adjoint,v->branch_index());
     } else {
         auto* i = dynamic_cast<ISource*>(&device);
-        magnitude = i->ac_mag(); phase = i->ac_phase_rad(); transfer = -difference(adjoint,device);
+        magnitude = i->ac_mag(); phase = i->ac_phase_rad();
+        transfer = -difference(adjoint,device)*i->multiplier();
     }
     Complex derivative = std::polar(1.0,phase);
     if (parameter.property == "ac_phase") derivative *= Complex(0,magnitude*std::numbers::pi/180.0);

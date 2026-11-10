@@ -52,6 +52,41 @@ The internal C++ `AmParams` structure now uses `vo`, `vmo`, `vma`, optional
 or positional aggregates needs the same conversion. This is a candidate API
 change, not a claim of backward compatibility.
 
+## Native passive, source and switch cards
+
+The R, C, L, V, I, S and W cards read the ngspice 47 parameter tables, and
+setup and temperature processing use the 47 presence (`Given`) flags:
+
+- R: `RESupdate_conduct` (restemp.c). A card without a value uses
+  `(L - 2*SHORT) / (W - 2*NARROW) * RSH` when that product is positive (W and
+  L default to the model `DEFW`/`W` and `L`, 10u), else the model `R`/`RES`,
+  else 1 mΩ. Instance or model `TCE` selects `1.01^(TCE*dT)` over the
+  `TC1`/`TC2` polynomial. `dT` uses the model `TNOM` (default `.options
+  tnom`). `AC=` gives `m / (AC * factor * SCALE)`. An instance `TEMP` at or
+  below -273.15 °C is 0 K and still given.
+- C: `CAPsetup` and `CAPtemp`. Without a value the capacitance is the model
+  `CAP`, or `CJ*(W-NARROW)*(L-SHORT) + CJSW*2*((L-SHORT)+(W-NARROW))` with `W`
+  defaulting to `DEFW` (10u) and `L` to 0. `CJ` (`COX`) defaults to
+  `DI*eps0/THICK` or `epsSiO2/THICK`; `DEL` sets unset `NARROW` and `SHORT`.
+  The model `TNOM` applies.
+- L: `INDsetup` and `INDtemp`. Without a value the inductance is
+  `specInd * NT^2` for an instance `NT`, else the model `IND`, else
+  `specInd * NT_model^2`, with `specInd = MU*mu0*CSECT/LENGTH` (CSECT from
+  `DIA`) times Lundin's factor. The model `TNOM` applies.
+- V and I: `AC` with no magnitude gives magnitude 1, phase 0 (vsrctemp.c,
+  isrctemp.c); a keyword after `AC` is not consumed. I takes `M=`, which
+  multiplies the DC, transient and AC values (isrcload.c, isrcacld.c).
+- S and W: the `ON` and `OFF` flags set the initial state (the last one
+  wins). A model without `ROFF` has the off conductance `CKTgmin`, the
+  `.options gmin` value at setup (swsetup.c, cswsetup.c). The PSpice
+  `VON`/`VOFF` form keeps the pswitch default `r_off = 1e12`.
+
+`TEMPER` expressions on these model cards are re-evaluated before each
+analysis, and the setup derivations above (CJ, NARROW/SHORT from DEL, the
+specific inductance) are recomputed with them; 47 computes them once at
+setup. `NativePassive47Test.*` in `tests/unit/test_native_passive47.cpp`
+compares each item with ngspice 47.
+
 ## AC frequency grids
 
 For a DEC AC sweep covering less than one decade, the candidate uses the fixed
@@ -226,8 +261,10 @@ definition, so they read as top-level circuit. That happens in
 `Ltc_Old_Big.lib`, where `XLT1797` follows `.ENDS LT1800MD`. Every circuit that
 includes the text uses those cards, so this is an error for all of them.
 
-**Named extensions.** `RAC=` on a resistor is a neospice extension that
-ngspice 47 rejects. Keywords that ngspice 47 accepts but neospice does not
+**Named extensions.** There are none on the native R card: the AC
+resistance is the ngspice 47 instance parameter `AC=`, and `RAC=` is rejected
+with `unknown parameter (rac)` as in 47 (a `.model` card ignores `RAC`).
+Keywords that ngspice 47 accepts but neospice does not
 implement are still accepted, for example `noisy` on a constant R and `bv_max` on R. A transmission
 line without `TD=` or `F=` uses the ngspice 47 defaults `NL=0.25` and
 `F=1e9`.

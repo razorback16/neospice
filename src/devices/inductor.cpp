@@ -275,23 +275,37 @@ double Inductor::compute_trunc(const IntegratorCtx& ctx,
 }
 
 void Inductor::process_temperature(double sim_temp, double sim_tnom) {
-    if (temperature_model_) {
-        if (!tc1_given_) tc1_ = temperature_model_->tc1;
-        if (!tc2_given_) tc2_ = temperature_model_->tc2;
+    const InductorModel& model = temperature_model_ ? *temperature_model_ : model_;
+    // INDsetup (indsetup.c): model TNOM defaults to CKTnomTemp. INDtemp
+    // (indtemp.c) follows, line for line.
+    const double tnom = model.tnom_given ? model.tnom : sim_tnom;
+    const double temp = temp_given_ ? temp_ : sim_temp;
+    const double dtemp = temp_given_ ? 0.0 : dtemp_;
+
+    double induct;
+    if (!ind_given_) { /* No instance inductance given */
+        if (nt_given_)
+            induct = model.spec_ind * nt_ * nt_;
+        else
+            induct = model.ind;
+        inductance_nom_ = induct;
     }
-    // Follows ngspice indtemp.c exactly:
-    //   difference = (device_temp + dtemp) - tnom
-    //   factor = 1 + tc1*diff + tc2*diff^2
-    //   induct = induct * factor * scale
-    double tnom = sim_tnom;
-    double temp = (temp_ > 0) ? temp_ : sim_temp;
-    double dtemp = (temp_ > 0) ? 0.0 : dtemp_;
-    double difference = (temp + dtemp) - tnom;
-    double factor = 1.0 + tc1_ * difference + tc2_ * difference * difference;
+    else
+        induct = inductance_nom_; /* reset inductance to instance value */
+
+    const double difference = (temp + dtemp) - tnom;
+
+    /* instance parameters tc1 and tc2 will override
+       model parameters tc1 and tc2 */
+    const double tc1 = tc1_given_ ? tc1_ : model.tc1;
+    const double tc2 = tc2_given_ ? tc2_ : model.tc2;
+
+    const double factor = 1.0 + tc1*difference + tc2*difference*difference;
+
     // The m parallel devices are folded in once here: inductance_eff_ is
     // indload.c's newmind = INDinduct / INDm, used by the load, the flux
     // state, the AC stamp (indacld.c) and the legacy companion model.
-    inductance_eff_ = inductance_nom_ * factor * scale_ / m_;
+    inductance_eff_ = induct * factor * scale_ / m_;
 }
 
 void Inductor::set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) {

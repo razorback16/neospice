@@ -308,6 +308,14 @@ R1 n1 0 1k foo=1
 .op
 .end
 )", "unknown parameter (foo)", "unknown parameter (foo)");
+    // The AC resistance is the instance parameter AC (respar.c); RAC is not a
+    // resistor parameter in ngspice 47.
+    expect_both_reject("r_rac", R"(R with rac
+V1 n1 0 1
+R1 n1 0 1k rac=500
+.op
+.end
+)", "unknown parameter (rac)", "unknown parameter (rac)");
     expect_both_reject("d_thermal", R"(diode thermal=1
 V1 n1 0 1
 R1 n1 n2 1k

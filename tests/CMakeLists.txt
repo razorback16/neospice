@@ -128,6 +128,7 @@ add_executable(neospice_tests
     unit/test_adaptive_ptc.cpp
     unit/test_ngspice47_audit.cpp
     unit/test_input_error_parity.cpp
+    unit/test_native_passive47.cpp
     framework/ngspice_runner.cpp
     framework/comparator.cpp
 )

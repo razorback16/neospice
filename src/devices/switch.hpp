@@ -16,7 +16,11 @@ struct SwitchModel {
     double Vt  = 0.0;    // threshold voltage (SW) / threshold current (CSW)
     double Vh  = 0.0;    // hysteresis voltage (SW) / hysteresis current (CSW)
     double Ron  = 1.0;   // on-state resistance (Ohm)
-    double Roff = 1e12;  // off-state resistance (Ohm) — ngspice default
+    // Off-state resistance. The PSpice pswitch default is 1e12 (ifspec.ifs
+    // r_off). A native SW or CSW without ROFF has the off conductance
+    // CKTgmin instead (swsetup.c, cswsetup.c).
+    double Roff = 1e12;
+    bool roff_given = false;
     bool smooth = false;  // PSpice-style smooth transition (Von/Voff specified)
     double Von  = 0.0;   // control value for full ON (PSpice)
     double Voff = 0.0;   // control value for full OFF (PSpice)
@@ -94,13 +98,24 @@ public:
     void process_temperature(double, double) override {
         if (temperature_model_) model_ = *temperature_model_;
     }
+    /// CKTgmin at setup: the off conductance of a native switch without
+    /// ROFF (SW_OFF_CONDUCTANCE, CSW_OFF_CONDUCTANCE).
+    void set_default_off_conductance(double g) { default_off_conductance_ = g; }
 
 private:
     int32_t np_, nn_;       // output nodes
     int32_t ncp_, ncn_;     // control voltage nodes
     SwitchModel model_;
     const SwitchModel* temperature_model_ = nullptr;
+    double default_off_conductance_ = 1e-12;
     bool initial_on_;
+
+    // SWoffConduct / CSWoffConduct of the native model; the pswitch
+    // translation always has an ROFF.
+    double off_conductance() const {
+        return (model_.roff_given || model_.smooth) ? 1.0 / model_.Roff
+                                                    : default_off_conductance_;
+    }
 
     SwitchState current_state_;
     SwitchState previous_state_;
@@ -166,13 +181,24 @@ public:
     void process_temperature(double, double) override {
         if (temperature_model_) model_ = *temperature_model_;
     }
+    /// CKTgmin at setup: the off conductance of a native switch without
+    /// ROFF (SW_OFF_CONDUCTANCE, CSW_OFF_CONDUCTANCE).
+    void set_default_off_conductance(double g) { default_off_conductance_ = g; }
 
 private:
     int32_t np_, nn_;       // output nodes
     const VSource* sense_;  // sensing VSource (non-owning)
     SwitchModel model_;
     const SwitchModel* temperature_model_ = nullptr;
+    double default_off_conductance_ = 1e-12;
     bool initial_on_;
+
+    // SWoffConduct / CSWoffConduct of the native model; the pswitch
+    // translation always has an ROFF.
+    double off_conductance() const {
+        return (model_.roff_given || model_.smooth) ? 1.0 / model_.Roff
+                                                    : default_off_conductance_;
+    }
 
     SwitchState current_state_;
     SwitchState previous_state_;

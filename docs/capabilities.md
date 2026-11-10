@@ -39,11 +39,11 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 
 | Category | Devices |
 | --- | --- |
-| Passives | R (TC, RAC, thermal/flicker noise), C, L, K (mutual) |
-| Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM) |
+| Passives | R (TC1/TC2/TCE, model TNOM, AC resistance `AC=`, sheet resistance with W/L and model R, thermal/flicker noise), C (model CAP or CJ/CJSW geometry, model TNOM), L (model IND or turns `NT` with the solenoid geometry, model TNOM), K (mutual). See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
+| Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM; bare `AC` is magnitude 1; I takes `M`) |
 | Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device. E/G `FREQ {expr} [=] [MAG\|DB\|RAD\|DEG\|R_I] table` (Touchstone converters) is lowered as `replace_freq` does: an XSPICE `xfer` A device (DC and transient gain `table[0].real`, AC gain interpolated from the table), with a B source when the expression is not a node or `v(node[,node])` |
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE |
-| Switches | S (voltage), W (current), with hysteresis |
+| Switches | S (voltage), W (current), with hysteresis, `ON`/`OFF` initial state and the `gmin` default off conductance |
 | Transmission lines | T (lossless Branin), O (LTRA: RC/RG/LC/RLC) |
 | Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
@@ -210,7 +210,7 @@ is not run. Put it on a dot line, such as `.tran`, instead.
 
 - **Expression derivatives** in B-source expressions. Stateful functions such as DDT have separate history and derivative rules.
 - **IDT()** function in B-sources (time integral with initial condition)
-- **RAC** parameter on resistors (separate AC resistance)
+- **AC resistance** on resistors (`AC=`, as ngspice 47; it follows the temperature factor, `SCALE` and `M`)
 - **AC G/C pre-caching** with NQS device hooks (matrices built once, per-frequency corrections via `ac_stamp_freq()`)
 - **3 LTE reference modes** (inspired by Xyce's NEWLTE)
 

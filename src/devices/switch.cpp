@@ -174,7 +174,7 @@ VSwitch::VSwitch(std::string name,
     , current_state_(initial_on ? SwitchState::HYST_ON : SwitchState::HYST_OFF)
     , previous_state_(current_state_)
 {
-    last_g_ = switch_is_on(current_state_) ? (1.0 / model_.Ron) : (1.0 / model_.Roff);
+    last_g_ = switch_is_on(current_state_) ? (1.0 / model_.Ron) : off_conductance();
 }
 
 void VSwitch::stamp_pattern(SparsityBuilder& builder) const {
@@ -273,7 +273,7 @@ void VSwitch::evaluate(const std::vector<double>& voltages,
             previous_state_ = current_state_;
 
         g = switch_is_on(current_state_) ? (1.0 / model_.Ron)
-                                         : (1.0 / model_.Roff);
+                                         : off_conductance();
     }
     last_g_ = g;
 
@@ -366,7 +366,7 @@ CSwitch::CSwitch(std::string name,
     if (!sense_)
         throw std::invalid_argument("CSwitch: sense pointer must not be null");
 
-    last_g_ = switch_is_on(current_state_) ? (1.0 / model_.Ron) : (1.0 / model_.Roff);
+    last_g_ = switch_is_on(current_state_) ? (1.0 / model_.Ron) : off_conductance();
 }
 
 void CSwitch::stamp_pattern(SparsityBuilder& builder) const {
@@ -423,7 +423,7 @@ void CSwitch::evaluate(const std::vector<double>& voltages,
             previous_state_ = current_state_;
 
         g = switch_is_on(current_state_) ? (1.0 / model_.Ron)
-                                         : (1.0 / model_.Roff);
+                                         : off_conductance();
     }
     last_g_ = g;
 

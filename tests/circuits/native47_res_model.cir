@@ -1,0 +1,25 @@
+resistor sheet, model R, TNOM, TCE and TEMP as ngspice 47 restemp.c
+.temp 40
+V1 in 0 DC 1
+R1 in n1 1k tce=0.5 temp=50
+V11 n1 0 0
+R2 in n2 rmod l=20u w=2u
+V12 n2 0 0
+R3 in n3 rmod2
+V13 n3 0 0
+R4 in n4 2k rmod3
+V14 n4 0 0
+R5 in n5 1k tc1=1m temp=-274
+V15 n5 0 0
+R6 in n6 rmod4
+V16 n6 0 0
+R7 in n7 rmod2 tc1=0.01 tce=0.1
+V17 n7 0 0
+R8 in n8 3k rmod3 tc1=0.002 tc2=1e-5 dtemp=5
+V18 n8 0 0
+.model rmod r rsh=100 narrow=0.5u short=1u tnom=50 tc1=0.01
+.model rmod2 r res=2k tce=0.2
+.model rmod3 r tc1=0.01 tnom=10
+.model rmod4 r rsh=50 w=4u l=40u dw=1u dlr=2u
+.op
+.end

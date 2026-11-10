@@ -292,23 +292,48 @@ void Capacitor::apply_ic_override() {
 }
 
 void Capacitor::process_temperature(double sim_temp, double sim_tnom) {
-    if (temperature_model_) {
-        if (!tc1_given_) tc1_ = temperature_model_->tc1;
-        if (!tc2_given_) tc2_ = temperature_model_->tc2;
+    const CapacitorModel& model = temperature_model_ ? *temperature_model_ : model_;
+    // CAPsetup (capsetup.c): model TNOM defaults to CKTnomTemp, instance L
+    // to 0. CAPtemp (captemp.c) follows, line for line. CAPcapac is one
+    // device's capacitance. CAPm is applied once, where the device is loaded
+    // (capload.c, capacld.c), so the stored charge CAPqcap = CAPcapac * vcap
+    // is also per device.
+    const double tnom = model.tnom_given ? model.tnom : sim_tnom;
+    const double temp = temp_given_ ? temp_ : sim_temp;
+    const double dtemp = temp_given_ ? 0.0 : dtemp_;
+    const double width = width_given_ ? width_ : model.defw;
+    const double length = length_given_ ? length_ : 0.0;
+
+    double capac;
+    if (!cap_given_) { /* No instance capacitance given */
+        if (!model.cap_given) { /* No model capacitange given */
+            capac =
+                model.cj *
+                (width - model.narrow) *
+                (length - model.short_length) +
+                model.cjsw * 2 * (
+                    (length - model.short_length) +
+                    (width - model.narrow));
+        }
+        else {
+            capac = model.cap;
+        }
+        cap_nom_ = capac;
     }
-    // Follows ngspice captemp.c exactly:
-    //   difference = (device_temp + dtemp) - tnom
-    //   factor = 1 + tc1*diff + tc2*diff^2
-    //   capac = capac * factor * scale
-    // CAPcapac is one device's capacitance. CAPm is applied once, where the
-    // device is loaded (capload.c, capacld.c), so the stored charge
-    // CAPqcap = CAPcapac * vcap is also per device.
-    double tnom = sim_tnom;
-    double temp = (temp_ > 0) ? temp_ : sim_temp;
-    double dtemp = (temp_ > 0) ? 0.0 : dtemp_;
-    double difference = (temp + dtemp) - tnom;
-    double factor = 1.0 + tc1_ * difference + tc2_ * difference * difference;
-    cap_eff_ = cap_nom_ * factor * scale_;
+    else
+        capac = cap_nom_; /* reset capacitance to instance value */
+
+    const double difference = (temp + dtemp) - tnom;
+
+    /* instance parameters tc1 and tc2 will override
+       model parameters tc1 and tc2 */
+    const double tc1 = tc1_given_ ? tc1_ : model.tc1;
+    const double tc2 = tc2_given_ ? tc2_ : model.tc2;
+
+    const double factor = 1.0 + tc1*difference +
+                          tc2*difference*difference;
+
+    cap_eff_ = capac * factor * scale_;
 }
 
 void Capacitor::set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) {

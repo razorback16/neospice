@@ -31,6 +31,10 @@ public:
     /// the DC operating point and DC-transfer-curve solves use dc_value_ rather
     /// than the transient waveform's time=0 value.
     void set_dc_given(bool b) { dc_given_ = b; }
+    /// ISRC_M, the parallel multiplier (isrcpar.c). isrcload.c and
+    /// isrcacld.c multiply the source value by it.
+    void set_multiplier(double m) { m_ = m; }
+    double multiplier() const { return m_; }
     bool dc_given() const { return dc_given_; }
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
@@ -85,6 +89,7 @@ private:
     int32_t nn_;       // negative node (conventional current enters here)
     double  dc_value_;
     bool    dc_given_ = false;  // ngspice ISRCdcGiven
+    double  m_ = 1.0;           // ngspice ISRCmValue
 
     // AC
     double ac_mag_       = 0.0;

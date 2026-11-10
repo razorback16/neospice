@@ -126,8 +126,12 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | VSRC | vsource.cpp | vsrcload.c, vsrcacct.c | 337, 233 | 355, 239 | 47 | None. PULSE `PW` and pulse count, SFFM and PWL `td=`/`r=` follow 47 |
 | VSRC | vsource.cpp | vsrcpar.c, vsrcask.c, vsrc.c, vsrcdefs.h | — | — | n/a | SOUND/FILE sources and vector queries |
 | ISRC | isource.cpp | isrcload.c, isrcacct.c | 309, 231 | 335, 254 | 47 | None. `ISRCaccept` keeps its older PULSE corner rule (`CKTbreak` and `SAMETIME`), as 47 does |
-| ISRC | isource.cpp, isource.hpp | isrcpar.c, isrc.c, isrcdefs.h | 162, 128, 84 | 182, 128, 90 | 47 | None |
-| RES | resistor.cpp | resparam.c | 56 | 62 | 47 | None. A given |R| < 1e-12 becomes ±1e-12 Ω. A card without a value keeps the 1 mΩ from restemp.c |
+| ISRC | isource.cpp, isource.hpp | isrcpar.c, isrc.c, isrcdefs.h | 162, 128, 84 | 182, 128, 90 | 47 | None. `M` multiplies the load and AC values (isrcload.c, isrcacld.c); `AC` without a magnitude is 1 (isrctemp.c) |
+| RES | resistor.cpp | resparam.c | 56 | 62 | 47 | None. A given |R| < 1e-12 becomes ±1e-12 Ω. A card without a value takes the sheet resistance, the model R or 1 mΩ (restemp.c). `TEMP` below 1e-6 K is 0 K and given |
+| RES | resistor.cpp, model_cards.cpp | restemp.c (RESupdate_conduct), ressetup.c, resmpar.c, res.c | — | — | 47 | None. `TCE`, model `TNOM`, `RSH`/`NARROW`/`SHORT`/`DEFW`/`DEFL` with instance `W`/`L`, model `R`, and `AC=` with the temperature factor, `SCALE` and `M`. `.options scale` (W and L scaling) is not read |
+| CAP | capacitor.cpp, model_cards.cpp | captemp.c, capsetup.c, capmpar.c, cap.c | — | — | 47 | None. Model `CAP`, `CJ`/`CJSW` geometry with `THICK`/`DI`/`DEL`, instance `W`/`L` and model `TNOM` |
+| IND | inductor.cpp, model_cards.cpp | indtemp.c, indsetup.c (Lundin), indmpar.c, ind.c | — | — | 47 | None. Model `IND`, `CSECT`/`DIA`/`LENGTH`/`MU`/`NT`, instance `NT` and model `TNOM` |
+| SW, CSW | switch.cpp, netlist_parser.cpp, model_cards.cpp | swparam.c, cswparam.c, swsetup.c, cswsetup.c | — | — | 47 | None for the `ON`/`OFF` flags and the `CKTgmin` default off conductance. The state machine is a separate item |
 | RES | resistor.cpp | resnoise.c | 86 | 89 | 47 | None |
 | RES, CAP, IND | resistor.cpp, capacitor.cpp, inductor.cpp | restemp.c, captemp.c, indtemp.c | — | — | n/a | Only a message is silenced during sensitivity analysis |
 | TRA | tline.cpp | traacct.c | 207 | 207 | 47 | None |
@@ -236,6 +240,19 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
    resistance clamp, the `.options tnom` dependence, the missing convergence
    test, the missing AC overlap capacitances, the noise temperature and `M`,
    and the query scaling are fixed by the 47 re-migration.
+
+9. **Native passive, source and switch parameters (fixed November 2026).**
+   The R, C, L, V, I, S and W cards read the parameters of the 47 tables, and
+   their setup and temperature code is translated from `restemp.c`,
+   `capsetup.c`/`captemp.c`, `indsetup.c`/`indtemp.c`, `vsrctemp.c`,
+   `isrctemp.c`/`isrcload.c`/`isrcacld.c` and `swsetup.c`/`cswsetup.c` with
+   the presence flags (see [native cards](source-compatibility.md#native-passive-source-and-switch-cards)).
+   Before the fix, a resistor with only a sheet-resistance model was 1 mΩ,
+   `TCE` and every model `TNOM` were ignored, `AC=` was dropped (only the
+   non-47 `RAC=` was read), a C or L card with a model and no value was
+   rejected, a bare `AC` gave no excitation, `I ... M=4` gave 1×, `S ... ON`
+   started off, and the default `ROFF` was 1e12 Ω whatever `gmin` was.
+   `tests/unit/test_native_passive47.cpp` compares each item with ngspice 47.
 
 Other open differences:
 

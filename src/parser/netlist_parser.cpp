@@ -590,8 +590,13 @@ std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
 struct ParsedSourceSpec {
     double dc_val = 0.0;
     bool   dc_given = false;  // ngspice VSRCdcGiven: explicit "DC x" or bare leading value
+    // vsrcpar.c / isrcpar.c: VSRCacGiven, VSRCacMGiven. vsrctemp.c and
+    // isrctemp.c make an AC without a magnitude magnitude 1, phase 0.
+    bool ac_given = false;
+    bool ac_mag_given = false;
     double ac_mag = 0.0;
     double ac_phase = 0.0;
+    double m = 1.0;  // ISRC_M, the current source multiplier (isrcpar.c)
     SourceFunction func = SourceFunction::DC;
     PulseParams pulse;
     SinParams sin;
@@ -661,7 +666,8 @@ static std::optional<std::pair<std::string, std::string>> source_keyed_value(
 }
 
 ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_t start_idx,
-                                   const std::unordered_map<std::string, double>* params = nullptr) {
+                                   const std::unordered_map<std::string, double>* params = nullptr,
+                                   bool current_source = false) {
     ParsedSourceSpec spec;
     size_t i = start_idx;
     const auto source_value = [&](const std::string& token) {
@@ -718,30 +724,30 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
                 ++i;
             }
         } else if (lower == "ac") {
+            // VSRC_AC / ISRC_AC is IF_REALVEC: INPgetValue reads the numbers
+            // that follow, none, one (magnitude) or two (and phase), and
+            // stops at the first token that is not one.
             ++i;
-            if (i < tokens.size()) {
-                spec.ac_mag = checked_source_value(tokens[i], "AC magnitude");
-                ++i;
-            }
-            if (i < tokens.size()) {
-                std::string next_lower = to_lower(tokens[i]);
-                // Check if next token is a number (AC phase) or a keyword
-                if (next_lower != "dc" && next_lower != "pulse" && next_lower != "sin" &&
-                    next_lower != "pwl" && next_lower != "exp" && next_lower != "sffm" &&
-                    next_lower != "am" &&
-                    next_lower.find('(') == std::string::npos) {
-                    if (is_expression_token(tokens[i])) {
-                        spec.ac_phase = checked_source_value(tokens[i], "AC phase");
-                        ++i;
-                    } else {
-                        try {
-                            spec.ac_phase = source_value(tokens[i]);
-                            ++i;
-                        } catch (const ParseError&) {
-                            // Not a number, leave it for next iteration
-                        }
-                    }
+            spec.ac_given = true;
+            const auto ac_number = [&](double& out, const char* what) {
+                if (i >= tokens.size()) return false;
+                if (is_expression_token(tokens[i])) {
+                    out = checked_source_value(tokens[i], what);
+                    ++i;
+                    return true;
                 }
+                if (tokens[i].find('(') != std::string::npos) return false;
+                try {
+                    out = parse_spice_number(tokens[i]);
+                    ++i;
+                    return true;
+                } catch (const ParseError&) {
+                    return false;  // a keyword: leave it for the next iteration
+                }
+            };
+            if (ac_number(spec.ac_mag, "AC magnitude")) {
+                spec.ac_mag_given = true;
+                ac_number(spec.ac_phase, "AC phase");
             }
         } else if (lower == "pulse" || lower.substr(0, 5) == "pulse") {
             // PULSE(...) — could be "PULSE(..." or "PULSE" "(" ...
@@ -805,6 +811,11 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 6) spec.am.td = vals[5];
             if (vals.size() >= 7) spec.am.phasem = vals[6];
             if (vals.size() >= 8) spec.am.phasec = vals[7];
+        } else if (const auto keyed = current_source
+                                          ? source_keyed_value(tokens, i, {"m"})
+                                          : std::nullopt) {
+            // ISRC_M (isrc.c, isrcpar.c). A voltage source has no M.
+            spec.m = checked_source_value(keyed->second, "M");
         } else if (const auto keyed = source_keyed_value(tokens, i, {"r", "td"})) {
             // ngspice 47 vsrc.c/isrc.c instance parameters `r` and `td`
             // (PWL repeat and delay). They apply in card order, so `r`
@@ -3384,7 +3395,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             auto r = std::make_unique<Resistor>(name, np, nn, val);
             if (!val_given) r->set_resistance_not_given();
 
-            // First pass: apply model defaults (if model reference present)
+            // The model the instance belongs to (INP2R INPgetMod). Its
+            // parameters apply in RESupdate_conduct unless the instance
+            // gives them.
             std::string resistor_card_key;
             for (size_t k = 3; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
@@ -3393,41 +3406,33 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     if (mit != res_models.end()) {
                         resistor_model_key = tok_lower;
                         resistor_card_key = tok_lower;
-                        const auto& rm = mit->second;
-                        r->set_tc1(rm.tc1);
-                        r->set_tc2(rm.tc2);
-                        if (rm.rac > 0.0) r->set_rac(rm.rac);
-                        if (rm.kf != 0.0) r->noise_kf = rm.kf;
-                        if (rm.af != 1.0) r->noise_af = rm.af;
+                        r->set_model(mit->second);
                     }
                 }
             }
 
-            // Second pass: apply instance params (override model)
+            // Instance parameters: RESpTable (res/res.c), set as RESparam.
             const size_t r_limit = check_instance_keywords(
                 line, 4, {"resistance", "r", "ac", "temp", "dtemp", "l", "w", "m", "tc", "tc1",
-                          "tc2", "tce", "bv_max", "scale", "noisy", "noise", "rac"});
-            bool tc1_given = false, tc2_given = false, rac_given = false;
+                          "tc2", "tce", "bv_max", "scale", "noisy", "noise"});
             for (size_t k = 4; k < r_limit; ++k) {
                 std::string tok = to_lower(tokens[k]);
                 if (tok.starts_with("tc=")) {
                     // RESpTable "tc" is tc1. inp2r.c reads "tc=a b" as
                     // "tc=a tc2=b" when two numbers follow.
                     r->set_tc1(parse_spice_number(tok.substr(3)));
-                    tc1_given = true;
                     if (k + 1 < r_limit && !tokens[k + 1].empty() &&
                         (tokens[k + 1][0] == '+' || tokens[k + 1][0] == '-' ||
                          std::isdigit(static_cast<unsigned char>(tokens[k + 1][0]))) &&
                         tokens[k + 1].find('=') == std::string::npos) {
                         r->set_tc2(parse_spice_number(tokens[++k]));
-                        tc2_given = true;
                     }
                 } else if (tok.starts_with("tc1=")) {
                     r->set_tc1(parse_spice_number(tok.substr(4)));
-                    tc1_given = true;
                 } else if (tok.starts_with("tc2=")) {
                     r->set_tc2(parse_spice_number(tok.substr(4)));
-                    tc2_given = true;
+                } else if (tok.starts_with("tce=")) {
+                    r->set_tce(parse_spice_number(tok.substr(4)));
                 } else if (tok.starts_with("scale="))
                     r->set_scale(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("m="))
@@ -3436,17 +3441,19 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     r->set_temp(parse_spice_number(tok.substr(5)) + 273.15);
                 else if (tok.starts_with("dtemp="))
                     r->set_dtemp(parse_spice_number(tok.substr(6)));
-                else if (tok.starts_with("rac=")) {
-                    r->set_rac(parse_spice_number(tok.substr(4)));
-                    rac_given = true;
-                }
+                else if (tok.starts_with("ac="))
+                    r->set_ac_resistance(parse_spice_number(tok.substr(3)));
+                else if (tok.starts_with("w="))
+                    r->set_width(parse_spice_number(tok.substr(2)));
+                else if (tok.starts_with("l="))
+                    r->set_length(parse_spice_number(tok.substr(2)));
             }
             // Made once the card has been read, so a card taken back from
             // library text leaves no model to evaluate.
             if (!resistor_card_key.empty())
                 if (const auto* model = temperature_model(
                         state, "r", ensure_model(state, resistor_card_key), &to_resistor_model))
-                    r->set_temperature_model(model, tc1_given, tc2_given, rac_given);
+                    r->set_temperature_model(model);
             auto [setup_it, inserted] = state.setup_model_order.emplace(
                 "r:" + resistor_model_key, state.next_setup_model_order);
             if (inserted)
@@ -3464,48 +3471,59 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             std::string name = tokens[0];
             int32_t np = node_raw(tokens[1]);
             int32_t nn = node_raw(tokens[2]);
-            double val;
+            // INP2C (inp2c.c): an optional value, then an optional model name,
+            // then the instance parameters, the first of which may be a bare
+            // value (INPdevParse's leading number).
+            double val = 0.0;
+            bool val_given = true;
+            size_t c_param_start = 4;
+            std::string capacitor_card_key;
             try {
                 if (const std::string* v = assignment_value(tokens[3], {"c", "cap", "capacitance"}))
                     val = parse_value(*v);
                 else
                     val = parse_value(tokens[3]);
             } catch (const ParseError& value_error) {
-                card_error("Line %d: Capacitor '%s' has unrecognized value '%s': %s",
-                           line.line_number, name.c_str(), tokens[3].c_str(),
-                           value_error.what());
+                if (!cap_models.count(to_lower(tokens[3])))
+                    card_error("Line %d: Capacitor '%s' has unrecognized value '%s': %s",
+                               line.line_number, name.c_str(), tokens[3].c_str(),
+                               value_error.what());
+                val_given = false;
+                if (tokens.size() > 4 && tokens[4].find('=') == std::string::npos) {
+                    try {
+                        val = parse_value(tokens[4]);
+                        val_given = true;
+                        c_param_start = 5;
+                    } catch (const ParseError&) {
+                    }
+                }
             }
             auto c = std::make_unique<Capacitor>(name, np, nn, val);
+            if (!val_given) c->set_capacitance_not_given();
 
-            // First pass: apply model defaults (if model reference present)
-            std::string capacitor_card_key;
-            for (size_t k = 4; k < tokens.size(); ++k) {
+            // The model the instance belongs to (INP2C INPgetMod).
+            for (size_t k = 3; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = cap_models.find(tok_lower);
                     if (mit != cap_models.end()) {
                         capacitor_card_key = tok_lower;
-                        const auto& cm = mit->second;
-                        c->set_tc1(cm.tc1);
-                        c->set_tc2(cm.tc2);
+                        c->set_model(mit->second);
                     }
                 }
             }
 
-            // Second pass: apply instance params (override model)
+            // Instance parameters: CAPpTable (cap/cap.c), set as CAPparam.
             const size_t c_limit = check_instance_keywords(
-                line, 4, {"capacitance", "cap", "c", "ic", "temp", "dtemp", "w", "l", "m", "tc1",
-                          "tc2", "bv_max", "scale"});
-            bool c_tc1_given = false, c_tc2_given = false;
-            for (size_t k = 4; k < c_limit; ++k) {
+                line, c_param_start, {"capacitance", "cap", "c", "ic", "temp", "dtemp", "w", "l",
+                                      "m", "tc1", "tc2", "bv_max", "scale"});
+            for (size_t k = c_param_start; k < c_limit; ++k) {
                 std::string tok = to_lower(tokens[k]);
-                if (tok.starts_with("tc1=")) {
+                if (tok.starts_with("tc1="))
                     c->set_tc1(parse_spice_number(tok.substr(4)));
-                    c_tc1_given = true;
-                } else if (tok.starts_with("tc2=")) {
+                else if (tok.starts_with("tc2="))
                     c->set_tc2(parse_spice_number(tok.substr(4)));
-                    c_tc2_given = true;
-                } else if (tok.starts_with("scale="))
+                else if (tok.starts_with("scale="))
                     c->set_scale(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("m="))
                     c->set_multiplier(parse_spice_number(tok.substr(2)));
@@ -3515,11 +3533,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     c->set_dtemp(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("ic="))
                     c->set_ic(parse_spice_number(tok.substr(3)));
+                else if (tok.starts_with("w="))
+                    c->set_width(parse_spice_number(tok.substr(2)));
+                else if (tok.starts_with("l="))
+                    c->set_length(parse_spice_number(tok.substr(2)));
             }
             if (!capacitor_card_key.empty())
                 if (const auto* model = temperature_model(
                         state, "c", ensure_model(state, capacitor_card_key), &to_capacitor_model))
-                    c->set_temperature_model(model, c_tc1_given, c_tc2_given);
+                    c->set_temperature_model(model);
             ckt.add_device(std::move(c));
 
         } else if (elem_type == 'l') {
@@ -3534,23 +3556,25 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t np = node_raw(tokens[1]);
             int32_t nn = node_raw(tokens[2]);
 
-            double val;
+            // INP2L (inp2l.c): an optional value, then an optional model name,
+            // then the instance parameters, the first of which may be a bare
+            // value (INPdevParse's leading number).
+            double val = 0.0;
+            bool val_given = true;
             size_t param_start;
             std::string tok3_lower = to_lower(tokens[3]);
             auto model_it = ind_models.find(tok3_lower);
             if (model_it != ind_models.end()) {
-                if (tokens.size() < 5) {
-                    card_error("Line %d: Inductor with model requires a value", line.line_number);
-                    continue;
+                val_given = false;
+                param_start = 4;
+                if (tokens.size() > 4 && tokens[4].find('=') == std::string::npos) {
+                    try {
+                        val = parse_value(tokens[4]);
+                        val_given = true;
+                        param_start = 5;
+                    } catch (const ParseError&) {
+                    }
                 }
-                try {
-                    val = parse_value(tokens[4]);
-                } catch (const ParseError& value_error) {
-                    card_error("Line %d: Inductor '%s' has unrecognized value '%s': %s",
-                               line.line_number, name.c_str(), tokens[4].c_str(),
-                               value_error.what());
-                }
-                param_start = 5;
             } else {
                 try {
                     if (const std::string* v = assignment_value(tokens[3], {"l", "inductance"}))
@@ -3565,16 +3589,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 param_start = 4;
             }
             auto l = std::make_unique<Inductor>(name, np, nn, val);
+            if (!val_given) l->set_inductance_not_given();
 
-            // First pass: apply model defaults (if model reference present)
-            // Check tokens[3] (already checked above) and also scan remaining
-            // tokens for bare model names.
+            // The model the instance belongs to (INP2L INPgetMod): tokens[3]
+            // or a bare model name after the value.
             std::string inductor_card_key;
             if (model_it != ind_models.end()) {
                 inductor_card_key = tok3_lower;
-                const auto& im = model_it->second;
-                l->set_tc1(im.tc1);
-                l->set_tc2(im.tc2);
+                l->set_model(model_it->second);
             }
             for (size_t k = param_start; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
@@ -3582,27 +3604,22 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     auto mit = ind_models.find(tok_lower);
                     if (mit != ind_models.end()) {
                         inductor_card_key = tok_lower;
-                        const auto& im = mit->second;
-                        l->set_tc1(im.tc1);
-                        l->set_tc2(im.tc2);
+                        l->set_model(mit->second);
                     }
                 }
             }
 
-            // Second pass: apply instance params (override model)
+            // Instance parameters: INDpTable (ind/ind.c), set as INDparam.
             const size_t l_limit = check_instance_keywords(
                 line, param_start, {"inductance", "ic", "temp", "dtemp", "m", "tc1", "tc2",
                                     "scale", "nt"});
-            bool l_tc1_given = false, l_tc2_given = false;
             for (size_t k = param_start; k < l_limit; ++k) {
                 std::string tok = to_lower(tokens[k]);
-                if (tok.starts_with("tc1=")) {
+                if (tok.starts_with("tc1="))
                     l->set_tc1(parse_spice_number(tok.substr(4)));
-                    l_tc1_given = true;
-                } else if (tok.starts_with("tc2=")) {
+                else if (tok.starts_with("tc2="))
                     l->set_tc2(parse_spice_number(tok.substr(4)));
-                    l_tc2_given = true;
-                } else if (tok.starts_with("scale="))
+                else if (tok.starts_with("scale="))
                     l->set_scale(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("m="))
                     l->set_multiplier(parse_spice_number(tok.substr(2)));
@@ -3612,11 +3629,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     l->set_dtemp(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("ic="))
                     l->set_ic(parse_spice_number(tok.substr(3)));
+                else if (tok.starts_with("nt="))
+                    l->set_turns(parse_spice_number(tok.substr(3)));
             }
             if (!inductor_card_key.empty())
                 if (const auto* model = temperature_model(
                         state, "l", ensure_model(state, inductor_card_key), &to_inductor_model))
-                    l->set_temperature_model(model, l_tc1_given, l_tc2_given);
+                    l->set_temperature_model(model);
             ckt.add_device(std::move(l));
 
         } else if (elem_type == 'v') {
@@ -3632,9 +3651,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             ParsedSourceSpec spec = parse_source_spec(tokens, 3, &state.params);
             auto vs = std::make_unique<VSource>(name, np, nn, spec.dc_val);
             vs->set_dc_given(spec.dc_given);
-            if (spec.ac_mag != 0.0 || spec.ac_phase != 0.0) {
-                vs->set_ac(spec.ac_mag, spec.ac_phase);
-            }
+            if (spec.ac_given)
+                vs->set_ac(spec.ac_mag_given ? spec.ac_mag : 1.0, spec.ac_phase);
             if (spec.func == SourceFunction::PULSE) vs->set_pulse(spec.pulse);
             else if (spec.func == SourceFunction::SIN) vs->set_sin(spec.sin);
             else if (spec.func == SourceFunction::PWL) vs->set_pwl(spec.pwl);
@@ -3652,12 +3670,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t np = node_raw(tokens[1]);
             int32_t nn = node_raw(tokens[2]);
 
-            ParsedSourceSpec spec = parse_source_spec(tokens, 3, &state.params);
+            ParsedSourceSpec spec = parse_source_spec(tokens, 3, &state.params, true);
             auto is = std::make_unique<ISource>(name, np, nn, spec.dc_val);
             is->set_dc_given(spec.dc_given);
-            if (spec.ac_mag != 0.0 || spec.ac_phase != 0.0) {
-                is->set_ac(spec.ac_mag, spec.ac_phase);
-            }
+            is->set_multiplier(spec.m);
+            if (spec.ac_given)
+                is->set_ac(spec.ac_mag_given ? spec.ac_mag : 1.0, spec.ac_phase);
             if (spec.func == SourceFunction::PULSE) is->set_pulse(spec.pulse);
             else if (spec.func == SourceFunction::SIN) is->set_sin(spec.sin);
             else if (spec.func == SourceFunction::PWL) is->set_pwl(spec.pwl);
@@ -4600,6 +4618,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             sd.ncp        = node_raw(s_ncp);
             sd.ncn        = node_raw(s_ncn);
             sd.model_name = tokens[s_model_idx];
+            // SWpTable flags ON and OFF (sw/sw.c); the last one wins
+            // (swparam.c sets or clears SWzero_stateGiven).
+            for (size_t k = s_model_idx + 1; k < tokens.size(); ++k) {
+                const std::string flag = to_lower(tokens[k]);
+                if (flag == "on") sd.initial_on = true;
+                else if (flag == "off") sd.initial_on = false;
+            }
             sd.line_number = line.line_number;
             sd.library_text = unused_library_card(line);
             deferred_vswitches.push_back(std::move(sd));
@@ -4622,6 +4647,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             wd.nn          = node_raw(w_nn);
             wd.vsense_name = w_vsense;
             wd.model_name  = tokens[w_scan.resume_token_index()];
+            // CSWpTable flags ON and OFF (csw/csw.c), as for S.
+            for (size_t k = w_scan.resume_token_index() + 1; k < tokens.size(); ++k) {
+                const std::string flag = to_lower(tokens[k]);
+                if (flag == "on") wd.initial_on = true;
+                else if (flag == "off") wd.initial_on = false;
+            }
             wd.line_number = line.line_number;
             wd.library_text = unused_library_card(line);
             deferred_cswitches.push_back(std::move(wd));
@@ -5057,7 +5088,11 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             continue;
         }
         SwitchModel sm = to_switch_model(it->second);
-        auto vswitch = std::make_unique<VSwitch>(sd.name, sd.np, sd.nn, sd.ncp, sd.ncn, sm);
+        auto vswitch = std::make_unique<VSwitch>(sd.name, sd.np, sd.nn, sd.ncp, sd.ncn, sm,
+                                                 sd.initial_on);
+        // Every .options card has been read in pass 2, so this is the
+        // CKTgmin that SWsetup sees.
+        vswitch->set_default_off_conductance(ckt.options.gmin);
         vswitch->set_temperature_model(
             temperature_model(state, "sw", &it->second, &to_switch_model));
         ckt.add_device(std::move(vswitch));
@@ -5120,7 +5155,8 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 "' is controlled by '" + wd.vsense_name +
                 "', an E, H or B branch; neospice supports only a V source as W control");
         }
-        auto cswitch = std::make_unique<CSwitch>(wd.name, wd.np, wd.nn, vs, sm);
+        auto cswitch = std::make_unique<CSwitch>(wd.name, wd.np, wd.nn, vs, sm, wd.initial_on);
+        cswitch->set_default_off_conductance(ckt.options.gmin);
         cswitch->set_temperature_model(
             temperature_model(state, "csw", &it->second, &to_switch_model));
         ckt.add_device(std::move(cswitch));

@@ -23,7 +23,10 @@ TEST(SwitchModel, DefaultsSW) {
     EXPECT_DOUBLE_EQ(m.Vt,   0.0);
     EXPECT_DOUBLE_EQ(m.Vh,   0.0);
     EXPECT_DOUBLE_EQ(m.Ron,  1.0);
-    EXPECT_DOUBLE_EQ(m.Roff, 1e12);  // ngspice default
+    // Without ROFF a native switch conducts CKTgmin when off (swsetup.c);
+    // 1e12 is the pswitch default.
+    EXPECT_DOUBLE_EQ(m.Roff, 1e12);
+    EXPECT_FALSE(m.roff_given);
 }
 
 TEST(SwitchModel, DefaultsCSW) {
@@ -34,7 +37,10 @@ TEST(SwitchModel, DefaultsCSW) {
     EXPECT_DOUBLE_EQ(m.Vt,   0.0);
     EXPECT_DOUBLE_EQ(m.Vh,   0.0);
     EXPECT_DOUBLE_EQ(m.Ron,  1.0);
-    EXPECT_DOUBLE_EQ(m.Roff, 1e12);  // ngspice default
+    // Without ROFF a native switch conducts CKTgmin when off (swsetup.c);
+    // 1e12 is the pswitch default.
+    EXPECT_DOUBLE_EQ(m.Roff, 1e12);
+    EXPECT_FALSE(m.roff_given);
 }
 
 // ===========================================================================
@@ -64,7 +70,7 @@ struct UnitTestIntegratorGuard {
 
 TEST(VSwitch, Construction) {
     SwitchModel m;
-    m.name = "S1"; m.Vt = 1.0; m.Vh = 0.1; m.Ron = 10.0; m.Roff = 1e6;
+    m.name = "S1"; m.Vt = 1.0; m.Vh = 0.1; m.Ron = 10.0; m.Roff = 1e6; m.roff_given = true;
     VSwitch sw("S1", 0, GROUND_INTERNAL, 2, GROUND_INTERNAL, m);
     EXPECT_EQ(sw.name(), "S1");
     EXPECT_DOUBLE_EQ(sw.model().Vt, 1.0);
@@ -75,7 +81,7 @@ TEST(VSwitch, Construction) {
 
 TEST(VSwitch, StampPatternPartialGround) {
     SwitchModel m;
-    m.Ron = 1.0; m.Roff = 1e6;
+    m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
     // np=0, nn=GROUND; only (0,0) is stamped
     VSwitch sw("S1", 0, GROUND_INTERNAL, 2, GROUND_INTERNAL, m);
     SparsityBuilder builder(3);
@@ -86,7 +92,7 @@ TEST(VSwitch, StampPatternPartialGround) {
 
 TEST(VSwitch, StampPatternAllTerminals) {
     SwitchModel m;
-    m.Ron = 1.0; m.Roff = 1e6;
+    m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
     // np=0, nn=1
     VSwitch sw("S1", 0, 1, 2, GROUND_INTERNAL, m);
     SparsityBuilder builder(3);
@@ -97,7 +103,7 @@ TEST(VSwitch, StampPatternAllTerminals) {
 
 TEST(VSwitch, EvaluateOffState) {
     SwitchModel m;
-    m.Vt = 1.0; m.Vh = 0.1; m.Ron = 1.0; m.Roff = 1e6;
+    m.Vt = 1.0; m.Vh = 0.1; m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
 
     // np=0, nn=1; control: nc+=2, nc-=ground
     VSwitch sw("S1", 0, 1, 2, GROUND_INTERNAL, m);
@@ -126,7 +132,7 @@ TEST(VSwitch, EvaluateOffState) {
 
 TEST(VSwitch, EvaluateOnState) {
     SwitchModel m;
-    m.Vt = 1.0; m.Vh = 0.1; m.Ron = 1.0; m.Roff = 1e6;
+    m.Vt = 1.0; m.Vh = 0.1; m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
 
     // Use initial_on=true so that in init mode with ctrl >> Vt+Vh we get REALLY_ON
     VSwitch sw("S1", 0, 1, 2, GROUND_INTERNAL, m, /*initial_on=*/true);
@@ -157,7 +163,7 @@ TEST(VSwitch, EvaluateHysteresisRegion) {
     // With Vh > 0, control voltage between Vt-Vh and Vt+Vh should stay
     // in the initial state (HYST_OFF for default off)
     SwitchModel m;
-    m.Vt = 1.0; m.Vh = 0.5; m.Ron = 1.0; m.Roff = 1e6;
+    m.Vt = 1.0; m.Vh = 0.5; m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
 
     VSwitch sw("S1", 0, 1, 2, GROUND_INTERNAL, m);
     SparsityBuilder builder(3);
@@ -187,7 +193,7 @@ TEST(VSwitch, PSpiceSmoothModelLimitsBothAnalogInputs) {
     m.Von = 0.5;
     m.Voff = 1.2;
     m.Ron = 1e-3;
-    m.Roff = 1e7;
+    m.Roff = 1e7; m.roff_given = true;
     m.control_input_resistance = 1e12;
 
     VSwitch sw("S1", 0, 1, 2, GROUND_INTERNAL, m);
@@ -231,14 +237,14 @@ TEST(VSwitch, PSpiceSmoothModelLimitsBothAnalogInputs) {
 
 TEST(CSwitch, ConstructorThrowsOnNullVSource) {
     SwitchModel m;
-    m.Ron = 1.0; m.Roff = 1e6;
+    m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
     EXPECT_THROW(CSwitch("W1", 0, 1, nullptr, m), std::invalid_argument);
 }
 
 TEST(CSwitch, Construction) {
     SwitchModel m;
     m.name = "WMOD"; m.is_voltage_controlled = false;
-    m.Vt = 0.01; m.Vh = 0.005; m.Ron = 1.0; m.Roff = 1e6;
+    m.Vt = 0.01; m.Vh = 0.005; m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
     VSource vsense("Vsense", 2, GROUND_INTERNAL, 0.0);
     vsense.set_branch_index(2);
     CSwitch csw("W1", 0, 1, &vsense, m);
@@ -249,7 +255,7 @@ TEST(CSwitch, Construction) {
 
 TEST(CSwitch, EvaluateOffState) {
     SwitchModel m;
-    m.Vt = 0.01; m.Vh = 0.005; m.Ron = 1.0; m.Roff = 1e6;
+    m.Vt = 0.01; m.Vh = 0.005; m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
 
     VSource vsense("Vsense", 2, GROUND_INTERNAL, 0.0);
     vsense.set_branch_index(2);
@@ -278,7 +284,7 @@ TEST(CSwitch, EvaluateOffState) {
 
 TEST(CSwitch, EvaluateOnState) {
     SwitchModel m;
-    m.Vt = 0.01; m.Vh = 0.005; m.Ron = 1.0; m.Roff = 1e6;
+    m.Vt = 0.01; m.Vh = 0.005; m.Ron = 1.0; m.Roff = 1e6; m.roff_given = true;
 
     VSource vsense("Vsense", 2, GROUND_INTERNAL, 0.0);
     vsense.set_branch_index(2);
