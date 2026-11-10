@@ -199,7 +199,7 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
         }
         bool verify = false;
         int samples = 30, warmup = 3;
-        std::string output, filter;
+        std::string output, filter, solver = "sparse";
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             if (arg == "--verify-only") verify = true;
@@ -207,8 +207,11 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
             else if (i + 1 < argc && arg == "--samples") samples = std::stoi(argv[++i]);
             else if (i + 1 < argc && arg == "--warmup") warmup = std::stoi(argv[++i]);
             else if (i + 1 < argc && arg == "--case") filter = argv[++i];
-            else throw std::runtime_error("Usage: paired benchmark --output FILE [--verify-only] [--samples N] [--warmup N] [--case ID]");
+            else if (i + 1 < argc && arg == "--reference-solver") solver = argv[++i];
+            else throw std::runtime_error("Usage: paired benchmark --output FILE [--verify-only] [--samples N] [--warmup N] [--case ID] [--reference-solver sparse|klu]");
         }
+        if (solver != "sparse" && solver != "klu")
+            throw std::runtime_error("--reference-solver must be sparse or klu");
         if (output.empty() || samples < 1 || warmup < 0)
             throw std::runtime_error("An output file and valid sample counts are required");
         if (!filter.empty() && std::none_of(workloads.begin(), workloads.end(), [&](const auto& w) { return w.id == filter; }))
@@ -236,7 +239,7 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
         out << "{\"type\":\"metadata\",\"schema\":1,\"verify_only\":" << (verify ? "true" : "false")
             << ",\"samples\":" << (verify ? 0 : samples) << ",\"warmup\":" << (verify ? 0 : warmup)
             << ",\"reference_version\":" << quote(version) << ",\"reference_settings\":" << quote(settings)
-            << ",\"population\":[";
+            << ",\"reference_solver\":" << quote(solver) << ",\"population\":[";
         bool first_workload = true;
         for (const auto& w : workloads) {
             if (!filter.empty() && w.id != filter) continue;
@@ -266,7 +269,10 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
                         [&] { circuit.reset(); }); };
                     auto reference = [&] { return bench::measure(
                         [&] {
-                            try { ng.load(std::string(TEST_CIRCUITS_DIR) + '/' + w.file); }
+                            // `option klu` selects ngspice's KLU solver for this circuit;
+                            // the default is ngspice's Sparse 1.3. Nothing else changes.
+                            try { ng.load(std::string(TEST_CIRCUITS_DIR) + '/' + w.file);
+                                  if (solver == "klu") ng.command("option klu"); }
                             catch (...) { diagnostics += ng.diagnostics(); throw; }
                             diagnostics += ng.diagnostics();
                         },

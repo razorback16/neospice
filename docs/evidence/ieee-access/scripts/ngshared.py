@@ -6,6 +6,7 @@ run synchronously in the calling thread (no `bg_*` commands are used).
 """
 import ctypes
 import os
+import sys
 
 
 class _Complex(ctypes.Structure):
@@ -84,5 +85,11 @@ class NgShared:
 
 
 def default_libpath(repo):
-    return os.path.join(repo, "third_party", "ngspice47-reference", "shared", "lib",
-                        "libngspice.so.0")
+    name = "libngspice.0.dylib" if sys.platform == "darwin" else "libngspice.so.0"
+    return os.path.join(repo, "third_party", "ngspice47-reference", "shared", "lib", name)
+
+
+def cpu_affinity():
+    """Sorted CPU ids this process may use; None where the OS has no affinity API (macOS)."""
+    getter = getattr(os, "sched_getaffinity", None)
+    return sorted(getter(0)) if getter else None

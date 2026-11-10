@@ -7,13 +7,15 @@ uses three warmups and 30 measured pairs per workload.
 
 ## Workloads and boundaries
 
-The comprehensive harness declares **34 workloads**. Twelve cover DC, AC,
+The comprehensive harness declares **42 workloads**: the original 34 plus eight
+transistor-level BSIM-class workloads (below). The recorded October 15 results
+still cover the original 34. Of those 34, twelve cover DC, AC,
 transient, noise, sweeps, and combined OP/AC workflows, including amplifier
 macromodels. Both engines receive the same commands and analysis parameters.
 Combined OP/AC cases explicitly execute and validate both results.
 `Simulator::run()` otherwise returns only the last analysis result.
 
-The other 22 workloads cover larger generated circuits. Failures remain in
+The other 22 of the original 34 cover larger generated circuits. Failures remain in
 the declared population:
 
 - Eight DC cases preserve every size and electrical topology from
@@ -63,6 +65,48 @@ ngspice initializes its requested AC analysis. These interface differences must
 accompany any phase comparison. Loading is not labeled equivalent completed
 setup, and these measurements cannot isolate numerical solver cost.
 
+### Transistor-level BSIM workloads (declared 2026-11-09)
+
+Eight workloads time BSIM-class transistor models, the main product of the
+ngspice 47 migration. They were declared, with the fixture hashes in
+`tests/circuits/paired/manifest.json`, before any `--measure` run of them.
+`python tools/generate_paired_circuits.py --check` verifies the fixtures.
+
+| Workload | Fixture | Analysis | Model |
+|---|---|---|---|
+| `tran_bsim4_inv_chain_8`, `tran_bsim4_inv_chain_32` | `paired/bsim4_inv_chain_{8,32}.cir` | `tran 20p 100n` | BSIM4v7 (`level=14 version=4.7`) |
+| `tran_bsim3_inv_chain_8`, `tran_bsim3_inv_chain_32` | `paired/bsim3_inv_chain_{8,32}.cir` | `tran 20p 100n` | BSIM3 v3.3 (`level=49 version=3.3`) |
+| `op_ac_bsim4_opamp`, `tran_bsim4_opamp` | `paired/bsim4_opamp_follower.cir` | `op; ac dec 10 1 1e9`, `tran 5n 4u` | BSIM4v7 |
+| `op_ac_bsim3_opamp`, `tran_bsim3_opamp` | `paired/bsim3_opamp_follower.cir` | same | BSIM3 v3.3 |
+
+The inverter chains are PULSE-driven, not free-running, so edge positions do not
+depend on timestep history. The op-amp is a two-stage Miller CMOS amplifier in a
+closed-loop unity-gain follower. Model cards come from cards that already pass
+the device-level reference tests. BSIM4 cards pin `version=4.7`, so both engines
+instantiate the same model version.
+
+Selection record. The first candidate set failed `--verify-only` against
+ngspice 47 and was changed, with no change to any tolerance or ngspice option.
+The first chains used rails at 0 V, 100 ps edges and 5 fF loads. Rail nodes and
+`i(vdd)` rested at nV/nA levels, below the `1e-9` floor, where neither engine
+reproduces the other to `1e-3`, and edge interpolation added more. The final
+chains use a 0.3 V low rail, 10 k bleed resistors, 1 ns edges and 200 fF loads.
+The first op-amp transient failed on the input gate current (about 3 nA), then
+on its 10 ns input edge. The final op-amp has a 10 k input resistor and 100 ns
+edges. The first op-amp `op_ac` fixtures already passed. All eight final
+workloads pass `--verify-only` (worst normalized error 4.5e-4 on
+`tran_bsim4_inv_chain_32`, the largest of the eight). Rejected candidates are not
+workloads in this population.
+
+### Reference solver column
+
+`--reference-solver sparse|klu` (default `sparse`) selects ngspice's linear
+solver for the reference side only, using `option klu` after each load. It
+changes nothing else. The runner records the choice in the manifest and checks
+the reference diagnostics for the matching `Using ... as Direct Linear Solver`
+line. Run the two columns as separate output directories. ngspice 47 rejects
+`noise` under KLU, so noise workloads are recorded as failures in that column.
+
 ## Validation and sampling
 
 The screening threshold is fixed at relative `1e-3` with denominator floor
@@ -107,9 +151,10 @@ python tools/summarize_paired_benchmark.py verify.jsonl --output verify-summary.
 Timing requires `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`. The harness also
 sets ngspice `num_threads=1` and records its version and settings. This is a
 separately labeled benchmark configuration, not the stock corpus configuration.
-Reference diagnostics identify the active linear solver. The existing fixtures
-use default Sparse, with no KLU option. Do not switch reference solvers or
-numerical options to turn a failed comparison into a timing result.
+Reference diagnostics identify the active linear solver. The default column uses
+Sparse. A KLU column is a separately declared run (`--reference-solver klu`).
+Do not switch reference solvers or numerical options to turn a failed
+comparison into a timing result.
 
 Run performance sampling only after competing corpus/build jobs finish:
 
@@ -224,7 +269,7 @@ provenance work.
 ## Shared driver and THS4131 population
 
 `tests/bench/paired_benchmark.hpp` supplies the common paired driver.
-`bench_comprehensive` declares 34 workloads. `bench_ths4131` uses the same driver with a separate
+`bench_comprehensive` declares 42 workloads. `bench_ths4131` uses the same driver with a separate
 five-workflow declaration: OP, AC DEC10, and OP+AC DEC10/100/1000, all using the
 original THS4131 circuit and 1 Hz–100 MHz sweep range. Returned AC grids have
 81, 801 or 8,001 frequencies as applicable. Loading is part of each qualified

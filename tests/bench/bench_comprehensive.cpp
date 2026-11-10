@@ -40,6 +40,16 @@ const std::vector<Workload> workloads = {
     {"ac_diode_rc_grid_48", "paired/diode_rc_grid_48.cir", "ac dec 10 1 1e6", Workload::AC, 10, 1, 1e6},
     {"tran_diode_rc_grid_48", "paired/diode_rc_grid_48.cir", "tran 1e-6 5e-4", Workload::TRAN, 0, 1e-6, 5e-4},
     {"noise_diode_rc_grid_24", "paired/diode_rc_grid_24.cir", "noise v(out) v1 dec 10 1 1e6", Workload::NOISE, 10, 1, 1e6},
+    // Transistor-level BSIM-class population, declared 2026-11-09 before any
+    // timing was taken. Fixtures come from tools/generate_paired_circuits.py.
+    {"tran_bsim4_inv_chain_8", "paired/bsim4_inv_chain_8.cir", "tran 2e-11 1e-7", Workload::TRAN, 0, 2e-11, 1e-7},
+    {"tran_bsim4_inv_chain_32", "paired/bsim4_inv_chain_32.cir", "tran 2e-11 1e-7", Workload::TRAN, 0, 2e-11, 1e-7},
+    {"tran_bsim3_inv_chain_8", "paired/bsim3_inv_chain_8.cir", "tran 2e-11 1e-7", Workload::TRAN, 0, 2e-11, 1e-7},
+    {"tran_bsim3_inv_chain_32", "paired/bsim3_inv_chain_32.cir", "tran 2e-11 1e-7", Workload::TRAN, 0, 2e-11, 1e-7},
+    {"op_ac_bsim4_opamp", "paired/bsim4_opamp_follower.cir", "op; ac dec 10 1 1e9", Workload::OP_AC, 10, 1, 1e9},
+    {"tran_bsim4_opamp", "paired/bsim4_opamp_follower.cir", "tran 5e-9 4e-6", Workload::TRAN, 0, 5e-9, 4e-6},
+    {"op_ac_bsim3_opamp", "paired/bsim3_opamp_follower.cir", "op; ac dec 10 1 1e9", Workload::OP_AC, 10, 1, 1e9},
+    {"tran_bsim3_opamp", "paired/bsim3_opamp_follower.cir", "tran 5e-9 4e-6", Workload::TRAN, 0, 5e-9, 4e-6},
 };
 
 int main(int argc, char** argv) { return run(workloads, argc, argv); }

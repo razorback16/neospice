@@ -18,6 +18,14 @@
       8,
       24,
       48
+    ],
+    "mos_models": [
+      "bsim4",
+      "bsim3"
+    ],
+    "inverter_chain_stages": [
+      8,
+      32
     ]
   },
   "fixtures": {
@@ -76,6 +84,30 @@
     "diode_rc_grid_48.cir": {
       "bytes": 197989,
       "sha256": "8fee87967e763386d16ac578662b74ec3f78fa5fa2459f0320ff32914e27945c"
+    },
+    "bsim4_inv_chain_8.cir": {
+      "bytes": 960,
+      "sha256": "52717572eaae436a610f5ba4f75953f02b231988b52fc703d88b39442344538c"
+    },
+    "bsim4_inv_chain_32.cir": {
+      "bytes": 3156,
+      "sha256": "e635fc0c0273578b8f71d81758e854efb191dc3a98d0862716d71d983181c73e"
+    },
+    "bsim4_opamp_follower.cir": {
+      "bytes": 606,
+      "sha256": "81b7c0c3616f438b04ab45f75e0b30c4e2be29622f9dca660f46c09e4eec78be"
+    },
+    "bsim3_inv_chain_8.cir": {
+      "bytes": 1732,
+      "sha256": "9e0828d9e1ac4ab45dcea6a47c9dc70f9da71905d5bb9b218c15c02f17ed4a14"
+    },
+    "bsim3_inv_chain_32.cir": {
+      "bytes": 3928,
+      "sha256": "9ae692c54d31e561150e6abfe0a3a285b825ee2b53a48eff31c2bc2e2359f341"
+    },
+    "bsim3_opamp_follower.cir": {
+      "bytes": 1378,
+      "sha256": "413aa589c50c21122daf70ac91f23e3ed967a813145b099e42e12b1f9fe7f33d"
     }
   }
 }

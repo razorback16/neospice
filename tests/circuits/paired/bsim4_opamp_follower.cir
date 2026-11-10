@@ -1,0 +1,20 @@
+* BSIM4 two-stage CMOS op-amp, unity-gain follower
+VDD vdd 0 DC 1.8
+VIN inp 0 DC 0.9 AC 1 PULSE(0.7 1.1 0.2u 100n 100n 1u 2u)
+RIN inp 0 10k
+IB vdd nb 50u
+M8 nb nb 0 0 NMOD W=10u L=0.5u
+M5 tail nb 0 0 NMOD W=20u L=0.5u
+M1 d1 out tail 0 NMOD W=20u L=0.5u
+M2 d2 inp tail 0 NMOD W=20u L=0.5u
+M3 d1 d1 vdd vdd PMOD W=40u L=0.5u
+M4 d2 d1 vdd vdd PMOD W=40u L=0.5u
+M6 out d2 vdd vdd PMOD W=160u L=0.5u
+M7 out nb 0 0 NMOD W=100u L=0.5u
+CC d2 z 1p
+RZ z out 1k
+CLOAD out 0 2p
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model PMOD PMOS LEVEL=14 VERSION=4.7 VTH0=-0.4 U0=0.02 TOXE=2e-9
+.op
+.end

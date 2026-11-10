@@ -72,7 +72,7 @@ def main():
         "ngspice_library": ngshared.default_libpath(REPO),
         "neospice_module": ns.__file__,
         "host": platform.node(), "python": sys.version.split()[0],
-        "affinity": sorted(os.sched_getaffinity(0)),
+        "affinity": ngshared.cpu_affinity(),
         "rows": [],
     }
 

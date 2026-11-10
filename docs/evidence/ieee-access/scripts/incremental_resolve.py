@@ -62,7 +62,7 @@ def main():
     report = {"script": "docs/evidence/ieee-access/scripts/incremental_resolve.py",
               "reps": reps, "ngspice_version_banner": [l for l in banner.split("stdout") if "ngspice-" in l],
               "neospice_module": ns.__file__, "host": platform.node(),
-              "affinity": sorted(os.sched_getaffinity(0)), "rows": []}
+              "affinity": ngshared.cpu_affinity(), "rows": []}
 
     for name, rel, analysis, elem, v0, v1, probe in CASES:
         path = os.path.join(CIRCUITS, rel)

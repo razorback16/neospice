@@ -195,11 +195,25 @@ def runtime_files(spinit):
     return files
 
 
+def ninja_commands(build, binary):
+    """Compile and link commands that ninja runs for one benchmark executable."""
+    target = binary.relative_to(build).as_posix()
+    text = command(['ninja', '-C', str(build), '-t', 'commands', target])
+    return '\n'.join(line for line in text.splitlines()
+                     if binary.name in line and ('-c ' in line or ' -o ' in line))
+
+
 def inventory(repo, build, binary, fixtures, spinit):
-    build_files = [build / 'CMakeCache.txt',
-                   build / f'tests/CMakeFiles/{binary.name}.dir/flags.make',
-                   build / f'tests/CMakeFiles/{binary.name}.dir/link.txt',
-                   build / 'src/libneospice_lib.a']
+    flags_make = build / f'tests/CMakeFiles/{binary.name}.dir/flags.make'
+    ninja = not flags_make.is_file() and (build / 'build.ninja').is_file()
+    if ninja:
+        # Ninja builds have no flags.make/link.txt: record the target's exact
+        # compile and link commands as reported by ninja itself.
+        build_files = [build / 'CMakeCache.txt', build / 'build.ninja', build / 'src/libneospice_lib.a']
+    else:
+        build_files = [build / 'CMakeCache.txt', flags_make,
+                       build / f'tests/CMakeFiles/{binary.name}.dir/link.txt',
+                       build / 'src/libneospice_lib.a']
     cache = build_files[0].read_text()
     compiler = re.search(r'^CMAKE_CXX_COMPILER:[^=]+=(.*)$', cache, re.M)
     if not compiler:
@@ -222,7 +236,8 @@ def inventory(repo, build, binary, fixtures, spinit):
             'fixtures': fixture_closure(fixtures), 'libraries': linked_libraries(binary),
             'startup_and_code_models': runtime_files(spinit), 'user_initialization_candidates': user_init,
             'compiler': dict(file=file_record(compiler[1]), version=command([compiler[1], '--version'])),
-            'build': {str(p): dict(file_record(p), **({'text': p.read_text()} if p.suffix in ('.txt', '.make') else {})) for p in build_files}}
+            'build': {**{str(p): dict(file_record(p), **({'text': p.read_text()} if p.suffix in ('.txt', '.make') else {})) for p in build_files},
+                      **({'ninja_commands:' + binary.name: {'text': ninja_commands(build, binary)}} if ninja else {})}}
 
 
 def system_observation():
@@ -291,7 +306,12 @@ def check_tlv_evidence(row):
         raise ValueError('TLV3201 informational waveform evidence missing')
 
 
-def check_protocol(records, description, version, verify, samples, warmup, case=None, spinit=None):
+SOLVER_DIAGNOSTICS = {'sparse': 'Using SPARSE 1.3 as Direct Linear Solver',
+                      'klu': 'Using KLU as Direct Linear Solver'}
+
+
+def check_protocol(records, description, version, verify, samples, warmup, case=None, spinit=None,
+                   solver='sparse'):
     result = summarize(records)
     meta = result['metadata']
     expected = [w['id'] for w in description['workloads'] if case is None or w['id'] == case]
@@ -311,6 +331,8 @@ def check_protocol(records, description, version, verify, samples, warmup, case=
         raise ValueError('Executed workload population differs from the binary description')
     if meta['verify_only'] != verify or meta['samples'] != (0 if verify else samples) or meta['warmup'] != (0 if verify else warmup):
         raise ValueError('Executed sample policy differs from the requested policy')
+    if meta.get('reference_solver', 'sparse') != solver:
+        raise ValueError('Executed reference solver differs from the requested solver')
     if not re.search(r'\bngspice-' + re.escape(str(version)) + r'\b', meta.get('reference_version', '')):
         raise ValueError('Reference version differs from the requested baseline')
     if not re.search(r'\bnum_threads\s+1\s*\n', meta.get('reference_settings', '')):
@@ -330,8 +352,11 @@ def check_protocol(records, description, version, verify, samples, warmup, case=
             if row['comparison']['worst_error'] > meta['relative_tolerance']:
                 raise ValueError('Accepted pair exceeds its qualification threshold')
             text = row.get('reference_diagnostics', '')
-            if 'Using SPARSE 1.3 as Direct Linear Solver' not in text:
-                raise ValueError('Active default Sparse solver is not confirmed')
+            if SOLVER_DIAGNOSTICS[solver] not in text:
+                raise ValueError(f'Active {solver} reference solver is not confirmed')
+            other = [v for k, v in SOLVER_DIAGNOSTICS.items() if k != solver]
+            if any(v in text for v in other):
+                raise ValueError(f'Reference reports a solver other than the requested {solver}')
     return result
 
 
@@ -387,7 +412,9 @@ def run(args):
             argv.append('--verify-only')
         if args.case:
             argv += ['--case', args.case]
-        state.update(phase='running', command=argv,
+        if args.reference_solver != 'sparse':
+            argv += ['--reference-solver', args.reference_solver]
+        state.update(phase='running', command=argv, reference_solver=args.reference_solver,
                      environment={key: env[key] for key in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'SPICE_SCRIPTS')})
         save()
         with (output / 'stdout.log').open('x') as stdout, (output / 'stderr.log').open('x') as stderr:
@@ -399,7 +426,8 @@ def run(args):
         check_immutable(before, after)
         records = [json.loads(line) for line in (output / 'pairs.jsonl').read_text().splitlines()]
         result = check_protocol(records, description, args.reference_version, args.verify_only,
-                                args.samples, args.warmup, args.case, spinit)
+                                args.samples, args.warmup, args.case, spinit,
+                                args.reference_solver)
         expected_return = 0 if all(c['accepted'] for c in result['cases']) else 1
         if process.returncode != expected_return:
             raise ValueError('Process exit status contradicts the recorded results')
@@ -433,6 +461,8 @@ def main():
     parser.add_argument('--samples', type=int, default=30)
     parser.add_argument('--warmup', type=int, default=3)
     parser.add_argument('--case')
+    parser.add_argument('--reference-solver', choices=('sparse', 'klu'), default='sparse',
+                        help="ngspice linear solver: default Sparse 1.3, or KLU via 'option klu'")
     parser.add_argument('--timeout', type=float, default=3600)
     args = parser.parse_args()
     if args.samples < 1 or args.warmup < 0 or args.timeout <= 0:
