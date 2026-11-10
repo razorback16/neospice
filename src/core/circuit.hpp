@@ -163,6 +163,11 @@ public:
     NodeId node(const std::string& name);
 
     int32_t num_nodes() const { return next_node_; }
+
+    /// Remove the nodes created since num_nodes() was `count`, before
+    /// finalize(). The parser uses it to take back a card it ignores after it
+    /// has named the card's nodes; no device may refer to those nodes.
+    void discard_nodes_from(int32_t count);
     int32_t num_vars() const  { return num_vars_; }
     bool is_voltage_variable(int32_t idx) const {
         return idx >= 0 && idx < next_node_ &&

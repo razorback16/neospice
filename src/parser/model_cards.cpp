@@ -225,7 +225,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                 if (!value.expression.empty()) {
                     if (key == "level" || key == "t_measured" || key == "t_abs" ||
                         key == "t_rel_global" || key == "t_rel_local")
-                        throw ParseError("Model '" + card.name + "': temperature-dependent '" + key + "' is not supported");
+                        throw UnsupportedInputError("Model '" + card.name + "': temperature-dependent '" + key + "' is not supported");
                     card.temperature_expressions.emplace_back(key, value.expression);
                     i = vi + 1;
                     continue;
@@ -382,7 +382,7 @@ int detect_mosfet_level(const ModelCard& card) {
 // ---------------------------------------------------------------------------
 SwitchModel to_switch_model(const ModelCard& card) {
     if (!card.temperature_expressions.empty())
-        throw ParseError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
+        throw UnsupportedInputError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
     SwitchModel model;
     model.name = card.name;
 
@@ -442,7 +442,7 @@ SwitchModel to_switch_model(const ModelCard& card) {
 // ---------------------------------------------------------------------------
 ResistorModel to_resistor_model(const ModelCard& card) {
     if (!card.temperature_expressions.empty())
-        throw ParseError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
+        throw UnsupportedInputError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
     ResistorModel m;
     for (const auto& [key, val] : card.params) {
         if (key == "tc1") m.tc1 = val;
@@ -460,7 +460,7 @@ ResistorModel to_resistor_model(const ModelCard& card) {
 // ---------------------------------------------------------------------------
 CapacitorModel to_capacitor_model(const ModelCard& card) {
     if (!card.temperature_expressions.empty())
-        throw ParseError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
+        throw UnsupportedInputError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
     CapacitorModel m;
     for (const auto& [key, val] : card.params) {
         if (key == "tc1") m.tc1 = val;
@@ -477,7 +477,7 @@ CapacitorModel to_capacitor_model(const ModelCard& card) {
 // ---------------------------------------------------------------------------
 InductorModel to_inductor_model(const ModelCard& card) {
     if (!card.temperature_expressions.empty())
-        throw ParseError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
+        throw UnsupportedInputError("Model '" + card.name + "': temperature expressions for this model type are not implemented");
     InductorModel m;
     for (const auto& [key, val] : card.params) {
         if (key == "tc1") m.tc1 = val;

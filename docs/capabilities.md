@@ -90,6 +90,12 @@ an undefined parameter on an active top-level line with a warning.
 `ParserPsaCompare.SubcircuitDotIfPerInstanceMatchesNgspice47` and
 `ParserPsaCompare.DotIfErrorsFollowNgspice47` cover these cases.
 
+A card at the top level of an included file that cannot be built (vendor
+prose without `*`, ASCII-art pin diagrams, DOS end-of-file bytes) is ignored
+with a warning. ngspice 47 rejects the whole deck for such a line. The same
+card in the deck itself or in an instantiated subcircuit is an error, as in 47.
+See "Input errors" in docs/source-compatibility.md.
+
 A `.param` whose value names `temper` becomes a function of the simulation
 temperature, as ngspice 47 `inp_fix_temper_in_param` makes it one. Each
 `.param` or `.func` that uses it on the lines of the same subcircuit body is

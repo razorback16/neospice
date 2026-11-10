@@ -53,6 +53,14 @@ std::string input_error_card(const std::string& message);
 TokenizedLine input_error_line(const std::string& message, int line_number);
 std::optional<std::string> input_error_message(const TokenizedLine& line);
 
+/// The same record for one element card that cannot be built, put in place of
+/// `card` (for example a malformed behavioral R or C card). It keeps the
+/// card's line number and library_text, because such a card at the top level
+/// of an included file is unused library text, not a defect of used input.
+/// input_error_message() also returns its message.
+TokenizedLine card_error_line(const std::string& message, const TokenizedLine& card);
+bool is_card_error_line(const TokenizedLine& line);
+
 /// Store a completed .subckt definition in the definitions of one scope.
 /// `declared` holds the names already declared in that scope. As in ngspice 47
 /// add_subckt() (inpcom.c), a later definition of a declared name is renamed

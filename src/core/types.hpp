@@ -123,4 +123,11 @@ enum class SpiceDialect { AUTO, NGSPICE, PSPICE };
 class ParseError : public std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+
+/// Valid input that neospice cannot simulate (a device type, code model or
+/// feature it does not implement). Unlike other parse errors it is never
+/// tolerated in unused library text, because ngspice 47 may build the card.
+class UnsupportedInputError : public ParseError {
+    using ParseError::ParseError;
+};
 } // namespace neospice

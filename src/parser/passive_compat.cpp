@@ -203,6 +203,7 @@ TokenizedLine card(const std::string& text, const TokenizedLine& from) {
     TokenizedLine line;
     line.line_number = from.line_number;
     line.designator_pos = 0;
+    line.library_text = from.library_text;
     // The B card parser removes the white space around '=' as 47's
     // inp_bsource_compat does; doing it here as well lets the R card of the
     // noise network read "tc1= 1.0e-03" as one assignment, as INPdevParse
@@ -244,10 +245,10 @@ void behavioral_passive_compat(std::vector<TokenizedLine>& lines) {
         }
         const std::size_t brace = rest.find('{');
         if (brace == kNpos) {
-            out.push_back(input_error_line(
+            out.push_back(card_error_line(
                 std::string("mal formed ") + (type == 'r' ? "resistor instance R: " : "capacitor instance C: ") +
                     text + " ({...} or '...' around equation's right hand side are missing!)",
-                line.line_number));
+                line));
             continue;
         }
         const std::string equation = brace_group(rest, brace).value_or("(null)");

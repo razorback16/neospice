@@ -109,6 +109,13 @@ static std::vector<std::string> split_tokens(const std::string& line, size_t pos
     return tokens;
 }
 
+// A kLibraryTextBegin or kLibraryTextEnd line (trailing white space and CR
+// already removed).
+static bool is_library_marker(const std::string& line) {
+    return !line.empty() && line[0] == '\x01' &&
+           (line == kLibraryTextBegin || line == kLibraryTextEnd);
+}
+
 // Determine whether the first line should be skipped as a title line.
 // In SPICE, the first line of a netlist is the title. However, for single-
 // statement inputs (e.g. a single device line), we do not skip it.
@@ -123,7 +130,7 @@ static bool should_skip_title(const std::string& netlist) {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) {
             line.pop_back();
         }
-        if (line.empty()) continue;
+        if (line.empty() || is_library_marker(line)) continue;
         // Skip past leading whitespace: a '+' continuation marker may be
         // indented (matching the main tokenize loop), and such a line is not a
         // standalone statement for title-detection purposes.
@@ -159,7 +166,24 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
         return true;
     };
 
+    // Depth of the included files around the current line.
+    int library_depth = 0;
+
     while (std::getline(stream, raw_line)) {
+        if (!raw_line.empty() && raw_line[0] == '\x01') {
+            std::string marker = raw_line;
+            while (!marker.empty() && (marker.back() == '\r' || marker.back() == ' ' ||
+                                       marker.back() == '\t'))
+                marker.pop_back();
+            if (marker == kLibraryTextBegin) {
+                ++library_depth;
+                continue;
+            }
+            if (marker == kLibraryTextEnd) {
+                library_depth = library_depth > 0 ? library_depth - 1 : 0;
+                continue;
+            }
+        }
         line_num++;
 
         if (first_line && skip_title) {
@@ -226,6 +250,7 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
         }
 
         current.line_number = line_num;
+        current.library_text = library_depth > 0;
         current.tokens = split_tokens(raw_line);
     }
 

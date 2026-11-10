@@ -162,6 +162,18 @@ NodeId Circuit::node(const std::string& name) {
     return NodeId{idx};
 }
 
+void Circuit::discard_nodes_from(int32_t count) {
+    if (finalized_)
+        throw std::logic_error("Cannot remove nodes after circuit is finalized");
+    if (count < 0 || count > next_node_)
+        throw std::out_of_range("Circuit::discard_nodes_from: count out of range");
+    for (int32_t i = count; i < next_node_; ++i) node_map_.erase(node_names_[i]);
+    node_names_.resize(count);
+    internal_nodes_.resize(count);
+    early_branch_variables_.resize(count);
+    next_node_ = count;
+}
+
 std::string Circuit::node_name(int32_t idx) const {
     if (idx < 0 || idx >= static_cast<int32_t>(node_names_.size())) {
         throw std::out_of_range("Circuit::node_name: index out of range");

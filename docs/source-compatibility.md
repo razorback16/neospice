@@ -154,8 +154,30 @@ defective text. neospice does not.
 
 **What "used" means.** Reachability follows what is actually instantiated:
 
-- All text of the deck being simulated is used. Text included at top level
-  (`.include`, the selected `.lib` section) is used.
+- All text of the deck being simulated is used.
+- A card at the top level of an included file (`.include`, the selected
+  `.lib` section, at any include depth) is used if it can be built. If it
+  cannot be built, it is library text: neospice prints a warning naming the
+  card and the error, ignores the card, and continues. Vendor libraries hold
+  such text at their top level: prose without a leading `*` (`This file
+  contain the following models`, `ohms.`, `subcircuit`), ASCII-art pin
+  diagrams (`|  |  |`), and DOS end-of-file bytes. These lines read as
+  T, O, S, B or E cards with missing fields, or as unknown device types.
+  The rule covers every error found while the card is read, and the S, W, O
+  and K lookups made after all cards are read (unknown model, wrong model
+  type, missing inductor or control source). Nodes that only the ignored
+  card named are removed again (an S, W, O or K card ignored at lookup time
+  leaves its nodes unconnected; they settle at 0 V). The rule tolerates a
+  defective real element at the top level of an included file too. That
+  card is dropped with a warning, not reported as an error. Put circuit
+  elements in the deck or in a subcircuit to get the error.
+- Exceptions: a card that neospice cannot simulate but ngspice 47 may build
+  stays fatal everywhere. Examples are an XSPICE A card with its model, a
+  PSpice digital primitive, and an N, P, U or Y card that names a defined
+  `.model`. An N, P, U or Y card that names no defined `.model` cannot be
+  built by 47 either (`inp2n.c`, `inp2p.c`, `inp2u.c`, `inp2y.c`), so it is
+  ignored like other library text. X cards, `.include` and `.lib` failures,
+  and `.subckt`/`.ends` defects keep the rules below.
 - The body of a subcircuit is used only when an X card that is reached
   instantiates it, directly or through other subcircuits. Nested definitions
   follow the same rule.
@@ -204,6 +226,14 @@ line without `TD=` or `F=` uses the ngspice 47 defaults `NL=0.25` and
 through the ngspice 47 CLI and through neospice. It asserts that both reject
 the deck, and that a valid companion deck gives the same operating point in
 both. It also checks the tolerated cases.
+`InputErrorParity.TopLevelLibraryTextTolerated` puts each kind of library
+text line at the top level of an included file and of a `.lib` section. It
+asserts that ngspice 47 rejects the deck and that neospice gives 47's
+operating point for the deck without the line. It also asserts that both
+reject the same line in the deck itself and in an instantiated subcircuit
+body. `InputErrorParity.UnsupportedLibraryCardStaysFatal` checks that a URC
+card with its model, which 47 builds, stays fatal at the top level of an
+included file.
 
 ## UTF-8 byte-order mark
 

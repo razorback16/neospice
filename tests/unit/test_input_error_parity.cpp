@@ -534,6 +534,132 @@ X1 n1 n2 div
     }
 }
 
+// Text at the top level of an included file that cannot be built as a card:
+// vendor-library prose without a '*', ASCII-art pin diagrams, DOS end-of-file
+// bytes. ngspice 47 rejects the whole deck for each of these lines wherever
+// it is. neospice rejects it in the deck itself and in an instantiated
+// subcircuit body, as 47 does. At the top level of an included file it is
+// library text the circuit does not use: neospice warns, ignores the card and
+// solves the circuit to 47's operating point for the deck without the line.
+namespace {
+struct LibraryTextCase {
+    const char* name;
+    const char* line;
+    const char* ng_in_deck;  // ngspice 47 message when the deck holds the line
+    const char* ng_in_body;  // ngspice 47 message when an instantiated body holds it
+    const char* ours;        // neospice parse error in both places
+};
+
+const LibraryTextCase kLibraryTextCases[] = {
+    // burrbn.lib / maxim.lib pin diagrams
+    {"ascii_art", "                 |  |   |  |     |", "unknown device type",
+     "unknown device type", "unknown device type '|'"},
+    // LTC_ampliop.lib: DOS end-of-file bytes after the last model
+    {"dos_eof", "\x1a\x1a\x1a\x1a", "unknown device type", "unknown device type",
+     "unknown device type"},
+    // vishay.lib line 1
+    {"t_prose", "This file contain the following P-spice models", "unknown parameter (p)",
+     "unknown parameter (p)", "missing Z0="},
+    // onsemi.lib: a comment wrapped onto its own line
+    {"s_short", "subcircuit", "Unable to find definition of model", "too few nodes",
+     "S element requires name"},
+    // elantec.lib
+    {"o_short", "ohms.", "Unable to find definition of model", "too few nodes",
+     "O element requires name"},
+    // fairchild_NMOS.lib
+    {"b_prose", " BSS123 ELECTRICAL MODEL (SOT-23 Single N-Ch DMOS)", "mal formed B source instance",
+     "mal formed B source instance", "B element requires V={expr} or I={expr}"},
+    // OpAmp_ST.lib: the tail of a wrapped comment
+    {"e_short", "es.", "bad syntax of line", "bad syntax of line", "bad syntax of line"},
+    // motorsen.lib / msensor.lib
+    {"v_short", "   voltage.", "Not enough parameters for v source",
+     "Not enough parameters for v source", "VSource requires name"},
+    // Cree_Shottky.lib: a pasted simulator message (resolved after all cards)
+    {"w_prose", "Warning: Multiple definitions of model \"x\" Type: Diode",
+     "Unable to find definition of model model", "Unable to find definition of model model",
+     "W element references unknown model 'model'"},
+    {"s_prose", "Some switch text here and more words", "Unable to find definition of model more",
+     "Unable to find definition of model more", "S element references unknown model 'more'"},
+    {"k_prose", "Keep in mind the coupling", "unknown parameter (coupling)",
+     "unknown parameter (coupling)", "invalid coupling coefficient"},
+    {"r_prose", "Rated values at the time zero", "mal formed resistor instance",
+     "mal formed resistor instance", "mal formed resistor instance"},
+    // A device type neospice does not implement, naming no .model: 47 cannot
+    // build it either.
+    {"y_prose", "Your model here", "model name is not found", "too few nodes",
+     "has type 'y'"},
+};
+
+// ngspice 47 produced no operating point for the deck.
+void expect_ngspice47_rejects(const std::string& path) {
+    const std::string ng = ngspice47_batch(path);
+    EXPECT_EQ(ng.find("Node                                  Voltage"), std::string::npos)
+        << "ngspice 47 produced an operating point:\n" << ng;
+}
+} // namespace
+
+TEST(InputErrorParity, TopLevelLibraryTextTolerated) {
+    const std::string divider = ".subckt div a b\nR1 a b 1k\nR2 b 0 3k\n.ends\n";
+    const std::string clean =
+        "library text\n" + divider + "V1 n1 0 1\nX1 n1 n2 div\nR9 n2 0 1k\n.op\n.end\n";
+    for (const auto& c : kLibraryTextCases) {
+        SCOPED_TRACE(c.name);
+        const std::string lib = std::string("lib_text_") + c.name + "_47.lib";
+        write_file(lib, std::string("* vendor library\n") + c.line + "\n" + divider);
+        const std::string defective = "library text\n.include " + lib +
+                                      "\nV1 n1 0 1\nX1 n1 n2 div\nR9 n2 0 1k\n.op\n.end\n";
+        // The deliberate difference: 47 stops on the unused library text.
+        expect_ngspice47_rejects(write_deck(std::string("lib_text_47_") + c.name, defective));
+        expect_unused_defect_tolerated(std::string("lib_text_") + c.name, defective, clean);
+
+        // The same line in the deck itself is used input: fatal, as in 47.
+        expect_both_reject(std::string("deck_text_") + c.name,
+                           std::string("deck text\n") + c.line +
+                               "\nV1 n1 0 1\nR1 n1 n2 1k\nR2 n2 0 3k\n.op\n.end\n",
+                           c.ng_in_deck, c.ours);
+        // In the body of an instantiated subcircuit, also from an included
+        // file, it is used input too.
+        expect_both_reject(std::string("body_text_") + c.name,
+                           std::string("body text\n.subckt div a b\n") + c.line +
+                               "\nR1 a b 1k\nR2 b 0 3k\n.ends\nV1 n1 0 1\nX1 n1 n2 div\n.op\n.end\n",
+                           c.ng_in_body, c.ours);
+        const std::string body_lib = std::string("lib_body_") + c.name + "_47.lib";
+        write_file(body_lib, std::string(".subckt div a b\n") + c.line +
+                                 "\nR1 a b 1k\nR2 b 0 3k\n.ends\n");
+        expect_both_reject(std::string("lib_body_text_") + c.name,
+                           "body text\n.include " + body_lib +
+                               "\nV1 n1 0 1\nX1 n1 n2 div\n.op\n.end\n",
+                           c.ng_in_body, c.ours);
+    }
+
+    // A .lib section is included text as well.
+    write_file("lib_text_section_47.lib", std::string(".lib typ\n") + "This file contain models\n" +
+                                              divider + ".endl typ\n");
+    const std::string section = "library text\n.lib lib_text_section_47.lib typ\n"
+                                "V1 n1 0 1\nX1 n1 n2 div\nR9 n2 0 1k\n.op\n.end\n";
+    expect_ngspice47_rejects(write_deck("lib_text_section_47", section));
+    expect_unused_defect_tolerated("lib_text_section", section, clean);
+}
+
+// A card neospice cannot simulate is never ignored, because ngspice 47 may
+// build it: here a URC line with its model, at the top level of an included
+// file. 47 solves this deck; neospice rejects it rather than drop the device.
+TEST(InputErrorParity, UnsupportedLibraryCardStaysFatal) {
+    write_file("lib_urc_47.lib", ".subckt div a b\nR1 a b 1k\nR2 b 0 3k\n.ends\n"
+                                 "U1 n2 0 0 urcm l=1u\n.model urcm urc\n");
+    const auto path = write_deck("lib_urc", "unsupported library card\n.include lib_urc_47.lib\n"
+                                            "V1 n1 0 1\nX1 n1 n2 div\n.op\n.end\n");
+    EXPECT_NE(ngspice47_batch(path).find("Node                                  Voltage"),
+              std::string::npos);
+    Simulator sim;
+    try {
+        auto ckt = sim.load(path);
+        ADD_FAILURE() << "neospice dropped a URC card ngspice 47 builds";
+    } catch (const ParseError& e) {
+        EXPECT_NE(std::string(e.what()).find("has type 'u'"), std::string::npos) << e.what();
+    }
+}
+
 // ngspice 47 inp_read strips a UTF-8 byte order mark from the start of every
 // line it reads, in the main deck and in every included file.
 TEST(InputErrorParity, Utf8ByteOrderMark) {

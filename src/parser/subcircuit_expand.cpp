@@ -14,6 +14,7 @@ namespace {
 // The message travels hex-encoded in a single token so that no tokenizer or
 // preprocessing step can split or rewrite it.
 constexpr const char* kInputErrorKeyword = ".neospice_input_error";
+constexpr const char* kCardErrorKeyword = ".neospice_card_error";
 } // namespace
 
 std::string input_error_card(const std::string& message) {
@@ -35,8 +36,20 @@ TokenizedLine input_error_line(const std::string& message, int line_number) {
     return line;
 }
 
+TokenizedLine card_error_line(const std::string& message, const TokenizedLine& card) {
+    TokenizedLine line = input_error_line(message, card.line_number);
+    line.tokens[0] = kCardErrorKeyword;
+    line.library_text = card.library_text;
+    return line;
+}
+
+bool is_card_error_line(const TokenizedLine& line) {
+    return line.tokens.size() == 2 && line.tokens[0] == kCardErrorKeyword;
+}
+
 std::optional<std::string> input_error_message(const TokenizedLine& line) {
-    if (line.tokens.size() != 2 || line.tokens[0] != kInputErrorKeyword)
+    if (line.tokens.size() != 2 ||
+        (line.tokens[0] != kInputErrorKeyword && line.tokens[0] != kCardErrorKeyword))
         return std::nullopt;
     const std::string& h = line.tokens[1];
     auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };

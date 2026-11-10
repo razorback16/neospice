@@ -59,6 +59,78 @@ static void card_error(const char* fmt, ...) {
     throw ParseError(buf);
 }
 
+// A card at the top level of a file read through .include or .lib. If it
+// cannot be built, it is library text that the circuit does not use, so the
+// error is a warning and the card is ignored (docs/source-compatibility.md,
+// "Input errors"). Cards of the deck itself and cards of an instantiated
+// subcircuit body (hierarchical names) stay fatal.
+static bool unused_library_card(const TokenizedLine& line) {
+    return line.library_text && line.designator_pos == 0;
+}
+
+static void warn_unused_library_card(const std::string& error) {
+    std::fprintf(stderr,
+                 "Warning: %s — ignored: the card is at the top level of an included "
+                 "file and cannot be built\n",
+                 error.c_str());
+}
+
+// What pass 2 has built before a card, so that a top-level library card that
+// fails part way through can be taken back. A card that already added a
+// device is not taken back; its error stays fatal.
+namespace {
+struct CardCheckpoint {
+    int32_t nodes = 0;
+    std::size_t devices = 0;
+    std::size_t ccvs = 0, cccs = 0, poly_ccvs = 0, poly_cccs = 0, coupled = 0;
+    std::size_t vswitches = 0, cswitches = 0, ltras = 0, asrcs = 0;
+    std::unordered_map<char, std::size_t> parsed;
+};
+} // namespace
+
+static CardCheckpoint card_checkpoint(const ParseState& state) {
+    CardCheckpoint cp;
+    cp.nodes = state.ckt.num_nodes();
+    cp.devices = state.ckt.devices().size();
+    cp.ccvs = state.deferred_ccvs.size();
+    cp.cccs = state.deferred_cccs.size();
+    cp.poly_ccvs = state.deferred_poly_ccvs.size();
+    cp.poly_cccs = state.deferred_poly_cccs.size();
+    cp.coupled = state.deferred_coupled_inductors.size();
+    cp.vswitches = state.deferred_vswitches.size();
+    cp.cswitches = state.deferred_cswitches.size();
+    cp.ltras = state.deferred_ltras.size();
+    cp.asrcs = state.deferred_asrcs.size();
+    for (const auto& [prefix, elements] : state.parsed_elements)
+        cp.parsed[prefix] = elements.size();
+    return cp;
+}
+
+template <typename T>
+static void truncate_to(std::vector<T>& v, std::size_t n) {
+    if (v.size() > n) v.erase(v.begin() + static_cast<std::ptrdiff_t>(n), v.end());
+}
+
+// Take back what the card added since `cp`. Returns false if it cannot.
+static bool restore_card_checkpoint(ParseState& state, const CardCheckpoint& cp) {
+    if (state.ckt.devices().size() != cp.devices) return false;
+    truncate_to(state.deferred_ccvs, cp.ccvs);
+    truncate_to(state.deferred_cccs, cp.cccs);
+    truncate_to(state.deferred_poly_ccvs, cp.poly_ccvs);
+    truncate_to(state.deferred_poly_cccs, cp.poly_cccs);
+    truncate_to(state.deferred_coupled_inductors, cp.coupled);
+    truncate_to(state.deferred_vswitches, cp.vswitches);
+    truncate_to(state.deferred_cswitches, cp.cswitches);
+    truncate_to(state.deferred_ltras, cp.ltras);
+    truncate_to(state.deferred_asrcs, cp.asrcs);
+    for (auto& [prefix, elements] : state.parsed_elements) {
+        const auto it = cp.parsed.find(prefix);
+        truncate_to(elements, it == cp.parsed.end() ? 0 : it->second);
+    }
+    state.ckt.discard_nodes_from(cp.nodes);
+    return true;
+}
+
 // ngspice 47 INPdevParse (spicelib/parser/inpdpar.c) looks every keyword
 // after the device value up in the device's instance parameter table and
 // fails the card with "unknown parameter (name)" when it is absent. These
@@ -1310,6 +1382,7 @@ static void split_multi_inductor_k(std::vector<TokenizedLine>& lines) {
                 TokenizedLine pair;
                 pair.line_number = line.line_number;
                 pair.designator_pos = line.designator_pos;
+                pair.library_text = line.library_text;
                 pair.tokens = {tokens[0] + "_" + std::to_string(a + 1) + "_" +
                                    std::to_string(b + 1),
                                tokens[1 + a], tokens[1 + b], tokens.back()};
@@ -1345,8 +1418,17 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
 
     // Extract the title (first non-empty line) before tokenization discards it.
     {
-        auto nl = trimmed.find('\n');
-        std::string first_line = (nl != std::string::npos) ? trimmed.substr(0, nl) : trimmed;
+        // A library-text marker is not netlist text (tokenize() skips it too).
+        size_t title_start = 0;
+        while (trimmed.compare(title_start, 1, "\x01") == 0) {
+            const auto marker_end = trimmed.find('\n', title_start);
+            if (marker_end == std::string::npos) { title_start = trimmed.size(); break; }
+            title_start = marker_end + 1;
+        }
+        auto nl = trimmed.find('\n', title_start);
+        std::string first_line = (nl != std::string::npos)
+                                     ? trimmed.substr(title_start, nl - title_start)
+                                     : trimmed.substr(title_start);
         while (!first_line.empty() && (first_line.back() == '\r' || first_line.back() == ' ' || first_line.back() == '\t'))
             first_line.pop_back();
         std::transform(first_line.begin(), first_line.end(), first_line.begin(),
@@ -1651,6 +1733,12 @@ void NetlistParser::pass0_extract_subcircuits(
             depth--;
         }
 
+        // A card inside a definition is used when the definition is
+        // instantiated, whichever file holds it; only top-level cards of an
+        // included file keep library_text.
+        for (auto& [name, def] : subcircuit_defs)
+            for (auto& body_line : def.body) body_line.library_text = false;
+
         lines = std::move(remaining_lines);
     }
 }
@@ -1767,9 +1855,19 @@ void NetlistParser::pass04_collect_globals(ParseState& state) {
 void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
     // A defect recorded in top-level text (an unresolved include, say) is in
     // input the circuit uses. Defects inside definitions fail on instantiation.
+    // A card at the top level of an included file that cannot be built is
+    // library text the circuit does not use: it is ignored with a warning.
     for (const auto& line : state.lines)
-        if (const auto msg = input_error_message(line))
-            throw ParseError("Line " + std::to_string(line.line_number) + ": " + *msg);
+        if (const auto msg = input_error_message(line)) {
+            const std::string error = "Line " + std::to_string(line.line_number) + ": " + *msg;
+            if (!(is_card_error_line(line) && line.library_text)) throw ParseError(error);
+            warn_unused_library_card(error);
+        }
+    state.lines.erase(std::remove_if(state.lines.begin(), state.lines.end(),
+                                     [](const TokenizedLine& line) {
+                                         return is_card_error_line(line) && line.library_text;
+                                     }),
+                      state.lines.end());
     {
         int balance = dot_if_balance(state.lines);
         for (const auto& [name, def] : state.subcircuit_defs)
@@ -2294,10 +2392,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         }
     }
 
-    for (const auto& line : state.lines) {
+    // The body of this loop is one try block: a card at the top level of an
+    // included file that cannot be built is taken back and ignored (see
+    // unused_library_card). The body keeps its indentation.
+    CardCheckpoint checkpoint;
+    for (const auto& line : state.lines) try {
         if (line.tokens.empty()) continue;
         const auto& tokens = line.tokens;
         std::string first = to_lower(tokens[0]);
+        if (unused_library_card(line) && first[0] != '.') checkpoint = card_checkpoint(state);
 
         // Dot commands
         if (first[0] == '.') {
@@ -2898,14 +3001,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // The keyword test leaves other `u` cards to the general
                 // rejection below.
                 if (elem_type == 'n' && has_digital_net_attribute(tokens)) {
-                    throw ParseError(
+                    throw UnsupportedInputError(
                         "Line " + std::to_string(line.line_number) +
                         ": digital interface device '" + tokens[0] +
                         "' is not supported; neospice has no digital simulation "
                         "engine. See docs/capabilities.md.");
                 }
                 if (elem_type == 'u' && is_digital_primitive_card(tokens)) {
-                    throw ParseError(
+                    throw UnsupportedInputError(
                         "Line " + std::to_string(line.line_number) +
                         ": digital primitive '" + tokens[0] + "' (" + tokens[1] +
                         ") is not supported; neospice has no digital simulation "
@@ -2933,7 +3036,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     const auto& card = rit->second.tokens;
                     const std::string code_model =
                         card.size() > 2 ? card[2].substr(0, card[2].find('(')) : "";
-                    throw ParseError(
+                    throw UnsupportedInputError(
                         where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
                         "', code model '" + code_model +
                         "') is not supported; neospice has no XSPICE code models and no "
@@ -2949,12 +3052,21 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     continue;
                 // ngspice 47 builds these device types (inppas2.c); neospice
                 // has no implementation, so the deck cannot run as written.
+                // 47 needs a .model for each of them (inp2n.c "could not find
+                // a valid modelname", inp2p.c and inp2y.c "model name is not
+                // found", inp2u.c INPgetMod). A card that names no defined
+                // model is one 47 cannot build either, so it is an ordinary
+                // card error rather than missing neospice support.
                 static const std::string unimplemented = "npuy";
                 if (unimplemented.find(elem_type) != std::string::npos) {
-                    throw ParseError(
+                    const std::string message =
                         "Line " + std::to_string(line.line_number) +
                         ": device '" + tokens[0] + "' has type '" + elem_type +
-                        "', which neospice does not implement.");
+                        "', which neospice does not implement.";
+                    for (size_t k = 1; k < tokens.size(); ++k)
+                        if (state.model_raw.count(to_lower(tokens[k])))
+                            throw UnsupportedInputError(message);
+                    throw ParseError(message);
                 }
                 throw ParseError(
                     "Line " + std::to_string(line.line_number) +
@@ -4025,6 +4137,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     kd.l2_name = ind_names[b];
                     kd.coupling = coupling;
                     kd.line_number = line.line_number;
+                    kd.library_text = unused_library_card(line);
                     deferred_coupled_inductors.push_back(std::move(kd));
                 }
             }
@@ -4148,6 +4261,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     catch (...) {}
                 }
             }
+            ol.library_text = unused_library_card(line);
             deferred_ltras.push_back(std::move(ol));
 
         } else if (elem_type == 's') {
@@ -4183,6 +4297,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             sd.ncn        = node_raw(s_ncn);
             sd.model_name = tokens[s_model_idx];
             sd.line_number = line.line_number;
+            sd.library_text = unused_library_card(line);
             deferred_vswitches.push_back(std::move(sd));
 
         } else if (elem_type == 'w') {
@@ -4204,6 +4319,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             wd.vsense_name = w_vsense;
             wd.model_name  = tokens[w_scan.resume_token_index()];
             wd.line_number = line.line_number;
+            wd.library_text = unused_library_card(line);
             deferred_cswitches.push_back(std::move(wd));
 
         } else if (elem_type == 'b') {
@@ -4497,6 +4613,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
 
         }
         // Ignore unknown lines
+    } catch (const UnsupportedInputError&) {
+        throw;
+    } catch (const ParseError& e) {
+        if (!unused_library_card(line) || line.tokens.empty() || line.tokens[0][0] == '.' ||
+            !restore_card_checkpoint(state, checkpoint))
+            throw;
+        warn_unused_library_card(e.what());
     }
 }
 
@@ -4577,7 +4700,15 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
 
 
     // Resolve deferred coupled inductors (K elements) — find inductor devices by name.
-    for (const auto& kd : deferred_coupled_inductors) {
+    // A top-level card of an included file that cannot be resolved here is
+    // ignored as unused library text, as in pass 2. Its nodes stay as
+    // unconnected nodes, which finalize() pins to 0 V.
+    // Called from a catch handler: `throw;` rethrows the error being handled.
+    auto tolerate = [](bool library_text, const ParseError& e) {
+        if (!library_text || dynamic_cast<const UnsupportedInputError*>(&e)) throw;
+        warn_unused_library_card(e.what());
+    };
+    for (const auto& kd : deferred_coupled_inductors) try {
         Inductor* l1 = nullptr;
         Inductor* l2 = nullptr;
         for (auto& dev : ckt.devices()) {
@@ -4600,10 +4731,12 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             continue;
         }
         ckt.add_device(std::make_unique<CoupledInductor>(kd.name, l1, l2, kd.coupling));
+    } catch (const ParseError& e) {
+        tolerate(kd.library_text, e);
     }
 
     // Resolve deferred VSwitch (S elements)
-    for (const auto& sd : deferred_vswitches) {
+    for (const auto& sd : deferred_vswitches) try {
         auto it = models.find(sd.model_name);
         if (it == models.end()) {
             auto it2 = models.find(to_lower(sd.model_name));
@@ -4622,10 +4755,12 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         SwitchModel sm = to_switch_model(it->second);
         ckt.add_device(std::make_unique<VSwitch>(
             sd.name, sd.np, sd.nn, sd.ncp, sd.ncn, sm));
+    } catch (const ParseError& e) {
+        tolerate(sd.library_text, e);
     }
 
     // Resolve deferred CSwitch (W elements)
-    for (const auto& wd : deferred_cswitches) {
+    for (const auto& wd : deferred_cswitches) try {
         auto it = models.find(wd.model_name);
         if (it == models.end()) {
             auto it2 = models.find(to_lower(wd.model_name));
@@ -4674,16 +4809,19 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 throw ParseError("Line " + std::to_string(wd.line_number) + ": " +
                                  to_lower(wd.name) + ": unknown controlling source " +
                                  want);
-            card_error("Line %d: W element '%s' is controlled by '%s', an E, H or B "
-                       "branch; neospice supports only a V source as W control",
-                       wd.line_number, wd.name.c_str(), wd.vsense_name.c_str());
+            throw UnsupportedInputError(
+                "Line " + std::to_string(wd.line_number) + ": W element '" + wd.name +
+                "' is controlled by '" + wd.vsense_name +
+                "', an E, H or B branch; neospice supports only a V source as W control");
         }
         ckt.add_device(std::make_unique<CSwitch>(wd.name, wd.np, wd.nn, vs, sm));
+    } catch (const ParseError& e) {
+        tolerate(wd.library_text, e);
     }
 
     // Resolve deferred LTRA (O elements) — lossy transmission lines
     std::unordered_map<std::string, std::shared_ptr<LTRAModel>> ltra_models;
-    for (const auto& ol : deferred_ltras) {
+    for (const auto& ol : deferred_ltras) try {
         auto it = models.find(ol.model_name);
         if (it == models.end()) {
             auto it2 = models.find(to_lower(ol.model_name));
@@ -4749,6 +4887,10 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         if (ol.ic_i2_given) ltra_dev->set_ic_i2(ol.ic_i2);
 
         ckt.add_device(std::move(ltra_dev));
+    } catch (const ParseError& e) {
+        // A model that failed its setup is not kept for later cards.
+        if (ol.library_text) ltra_models.erase(ol.model_name);
+        tolerate(ol.library_text, e);
     }
 
     // Resolve deferred ASRC (B elements) — find the branch for each I() ref.
@@ -5190,8 +5332,11 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                     expanded = filtered.str();
                 }
 
-                result << expanded;
+                // Mark the included text, so that a card at its top level that
+                // cannot be built is ignored as unused library text.
+                result << kLibraryTextBegin << '\n' << expanded;
                 if (!expanded.empty() && expanded.back() != '\n') result << '\n';
+                result << kLibraryTextEnd << '\n';
             } catch (const ParseError& e) {
                 result << input_error_card(std::string("Could not find include file ") +
                                            filename + " (" + e.what() + ")")
@@ -5264,8 +5409,9 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                         std::string expanded = resolve_includes(section_content, lib_base_dir, include_stack);
                         include_stack.erase(canonical_str);
 
-                        result << expanded;
+                        result << kLibraryTextBegin << '\n' << expanded;
                         if (!expanded.empty() && expanded.back() != '\n') result << '\n';
+                        result << kLibraryTextEnd << '\n';
                     }
                 } catch (const ParseError& e) {
                     result << input_error_card(e.what()) << '\n';

@@ -125,6 +125,7 @@ struct ParseState {
         std::string l2_name;
         double coupling;
         int line_number;
+        bool library_text = false;  // top-level card of an included file
     };
 
     struct DeferredVSwitch {
@@ -132,6 +133,7 @@ struct ParseState {
         int32_t np, nn, ncp, ncn;
         std::string model_name;
         int line_number;
+        bool library_text = false;  // top-level card of an included file
     };
 
     struct DeferredCSwitch {
@@ -140,6 +142,7 @@ struct ParseState {
         std::string vsense_name;
         std::string model_name;
         int line_number;
+        bool library_text = false;  // top-level card of an included file
     };
 
     struct DeferredLTRA {
@@ -147,6 +150,7 @@ struct ParseState {
         int32_t p1p, p1n, p2p, p2n;
         std::string model_name;
         int line_number;
+        bool library_text = false;  // top-level card of an included file
         // Initial conditions
         double ic_v1 = 0.0, ic_i1 = 0.0, ic_v2 = 0.0, ic_i2 = 0.0;
         bool ic_v1_given = false, ic_i1_given = false;
