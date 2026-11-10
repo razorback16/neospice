@@ -8,7 +8,7 @@
 #include "devices/asrc/asrc_device.hpp"
 #include "devices/asrc/expression_ast.hpp"
 #include "devices/device_registry.hpp"
-#include "devices/vcvs_nonlinear.hpp"  // for TablePoint
+#include "devices/vcvs_nonlinear.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -176,28 +176,6 @@ struct ParseState {
         int reciprocm = 0;
     };
 
-    struct DeferredTableVCCS {
-        std::string name;
-        int32_t np, nn;
-        asrc::CompiledExpression expr;
-        std::vector<int32_t> node_indices;
-        std::vector<int32_t> node_indices2;
-        std::vector<std::string> vsrc_names;
-        std::vector<TablePoint> table_points;
-        int line_number;
-    };
-
-    struct DeferredTableVCVS {
-        std::string name;
-        int32_t np, nn;
-        asrc::CompiledExpression expr;
-        std::vector<int32_t> node_indices;
-        std::vector<int32_t> node_indices2;
-        std::vector<std::string> vsrc_names;
-        std::vector<TablePoint> table_points;
-        int line_number;
-    };
-
     // Deferred element vectors
     std::vector<DeferredCCVS> deferred_ccvs;
     std::vector<DeferredCCCS> deferred_cccs;
@@ -208,8 +186,6 @@ struct ParseState {
     std::vector<DeferredCSwitch> deferred_cswitches;
     std::vector<DeferredLTRA> deferred_ltras;
     std::vector<DeferredASRC> deferred_asrcs;
-    std::vector<DeferredTableVCCS> deferred_table_vccs;
-    std::vector<DeferredTableVCVS> deferred_table_vcvs;
 
     // DeviceRegistry parsed elements
     std::unordered_map<char, std::vector<std::unique_ptr<ParsedElement>>> parsed_elements;

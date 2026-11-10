@@ -1479,6 +1479,125 @@ Ro4 o4 0 1k
 )", {"v(g1_int1)", "v(e1_int1)", "v(e1_int2)", "i(ae1)", "i(be1)"});
 }
 
+// ---------------------------------------------------------------------------
+// E/G TABLE. ngspice 47 inp_compat lowers "Exxx n1 n2 TABLE {expr} = pairs"
+// to "Exxx n1 n2 Exxx_int1 0 1", a B source "bExxx Exxx_int2 0 v = expr" and
+// an XSPICE pwl A instance from Exxx_int2 to Exxx_int1 (input_domain=0.1,
+// fraction=TRUE, limit=TRUE); G takes the multiplier after "m=", and a single
+// pair becomes a V source on Exxx_int1. The A device reads its input through
+// MIFload (state 1 on the first iteration of a time point) and limits it in
+// cm_pwl, and its presence lowers trtol to 1.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::filesystem::path write_table_deck(const std::string& name, const std::string& text) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_table_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    return path;
+}
+
+// The internal nodes of the lowered cards; neospice keeps them out of its
+// results as it does for E/G VALUE.
+template <typename Map>
+void erase_table_internal_nodes(Map& signals) {
+    for (auto it = signals.begin(); it != signals.end();) {
+        const auto& n = it->first;
+        const bool internal = n.find("_int1)") != std::string::npos ||
+                              n.find("_int2)") != std::string::npos;
+        it = internal ? signals.erase(it) : std::next(it);
+    }
+}
+
+void expect_table_tran_matches_ngspice47(const std::string& name, const std::string& text) {
+    const auto path = write_table_deck(name, text);
+    NgspiceRunner ngspice;
+    auto expected = ngspice.run_transient(path.string());
+    erase_table_internal_nodes(expected.voltages);
+    Simulator sim;
+    auto ckt = sim.load(path.string());
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    EXPECT_EQ(expected.time.size(), actual.time.size());
+    const auto cmp = compare_transient(expected, actual, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+// TIME reaches the A device through the B output node, one Newton iteration
+// late at each time point, so the reported points near a breakpoint are the
+// linearisation of the smoothed corner at the previous time.
+TEST_F(NgspiceCompareTest, TimeDrivenEAndGTableTransientMatchNgspice47) {
+    expect_table_tran_matches_ngspice47("time", R"(E and G TABLE driven by TIME
+E1 a 0 TABLE {TIME} = (0,0) (1m,1) (2m,-1) (3m,0.5)
+R1 a b 1k
+C1 b 0 100n
+G1 0 c TABLE {TIME*1k} = (0,0) (1,1m) (2,-1m) (3,0.5m) m=2
+R3 c 0 1k
+E2 d 0 TABLE {V(b)} = (-1,-2) (0,0) (1,1)
+R4 d 0 1k
+E5 e 0 TABLE {V(a)} = (0,0.7)
+R5 e 0 1k
+.tran 10u 4m
+.end
+)");
+}
+
+// A fast input step drives the pwl input across several short segments, so
+// cm_pwl's last_x_value limiting sets the iteration count and time steps.
+TEST_F(NgspiceCompareTest, StepDrivenEAndGTableTransientMatchNgspice47) {
+    expect_table_tran_matches_ngspice47("step", R"(E and G TABLE with a fast input step
+V1 in 0 PULSE(0 4 1u 10n 10n 5u 10u)
+R1 in 0 1k
+E1 a 0 TABLE {V(in)} = (0,0) (0.1,0.05) (0.2,0.2) (0.3,0.25) (0.5,1) (1,1.2) (2,3) (3,3.1) (4,2)
+R2 a b 1k
+C2 b 0 1n
+G1 0 c TABLE {V(in,0)*2} = (0,0) (1,1m) (2,3m) (4,-1m) (8,2m)
+R3 c 0 1k
+.tran 20n 20u
+.end
+)");
+}
+
+// Operating point and AC gain of the lowered cards, including G m= and a
+// single-pair table, with the control inside a smoothed corner.
+TEST_F(NgspiceCompareTest, EAndGTableOperatingPointAndAcMatchNgspice47) {
+    const auto path = write_table_deck("opac", R"(E and G TABLE operating point and AC
+V1 in 0 DC 1.02 AC 1
+R1 in 0 1k
+E1 a 0 TABLE {V(in)} = (0,0) (1,2) (2,1)
+R2 a 0 1k
+G1 0 b TABLE {V(in)*1k} = (0,0) (1k,1m) (2k,3m) m=3
+R3 b 0 1k
+G2 0 c TABLE {V(a)} = (0,2m)
+R4 c 0 1k
+.op
+.ac dec 5 10 1e5
+.end
+)");
+    NgspiceRunner ngspice;
+    auto expected = ngspice.run_dc(path.string());
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    erase_table_internal_nodes(expected.node_voltages);
+    Simulator sim;
+    auto ckt = sim.load(path.string());
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+
+    auto expected_ac = ngspice.run_ac(path.string());
+    erase_table_internal_nodes(expected_ac.voltages);
+    const auto actual_ac = sim.run_ac(ckt, ACMode::DEC, 5, 10, 1e5);
+    const auto ac = compare_ac(expected_ac, actual_ac, {1e-9, 1e-15});
+    EXPECT_TRUE(ac.passed) << ac.worst_signal << ": " << ac.worst_error;
+    std::filesystem::remove(path);
+}
+
 // 47 converts a probe only after an arithmetic character, '{', '=' or
 // white space; after ',' the resistor stays a control that has no branch.
 TEST_F(NgspiceCompareTest, CurrentProbeAfterCommaIsRejectedLikeNgspice47) {

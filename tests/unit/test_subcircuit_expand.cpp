@@ -1196,8 +1196,8 @@ TEST(SubcircuitExpand, TableInSubcktWithFuncReEmits) {
     // subst nodes/params -> re-split). The regression was that the re-split
     // glued the TABLE control expression and every (x,y) point into ONE token,
     // so the TABLE form was skipped with "requires control expression and table
-    // points". The TABLE here uses a plain V(a,c) control (the form neospice's
-    // TableVCVS evaluates), letting us assert both that the source survived and
+    // points". The TABLE here uses a plain V(a,c) control, letting us assert
+    // both that the source survived and
     // that it evaluates correctly through the re-emission path.
     std::string netlist =
         "Test netlist\n"

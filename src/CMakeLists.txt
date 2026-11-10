@@ -59,6 +59,7 @@ add_library(neospice_lib
     devices/vccs.cpp
     devices/vcvs_nonlinear.cpp
     devices/vccs_nonlinear.cpp
+    devices/xspice_pwl.cpp
     devices/ccvs.cpp
     devices/cccs.cpp
     devices/ccvs_nonlinear.cpp

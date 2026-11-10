@@ -24,6 +24,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/vcvs.hpp"
 #include "devices/ccvs.hpp"
 #include "devices/vcvs_nonlinear.hpp"
+#include "devices/xspice_pwl.hpp"
 #include "devices/tline.hpp"
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
@@ -240,8 +241,8 @@ static ExtractionSlots build_extraction_slots(const Circuit& ckt, int32_t num_no
             add_slot(h->branch_index(), dev->branch_current_key());
         else if (auto* enl = dynamic_cast<const NonlinearVCVS*>(dev.get()))
             add_slot(enl->branch_index(), dev->branch_current_key());
-        else if (auto* etbl = dynamic_cast<const TableVCVS*>(dev.get()))
-            add_slot(etbl->branch_index(), dev->branch_current_key());
+        else if (auto* apwl = dynamic_cast<const XspicePwl*>(dev.get()))
+            add_slot(apwl->branch_index(), dev->branch_current_key());
         else if (auto* bs = dynamic_cast<const ASRCDevice*>(dev.get())) {
             if (bs->mode() == ASRCDevice::Mode::VOLTAGE)
                 add_slot(bs->branch_index(), dev->branch_current_key());

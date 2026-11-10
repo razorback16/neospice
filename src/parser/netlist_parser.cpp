@@ -29,6 +29,7 @@
 #include "devices/vccs_nonlinear.hpp"
 #include "devices/ccvs_nonlinear.hpp"
 #include "devices/cccs_nonlinear.hpp"
+#include "devices/xspice_pwl.hpp"
 #include "devices/tline.hpp"
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
@@ -2053,8 +2054,6 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     auto& deferred_cswitches = state.deferred_cswitches;
     auto& deferred_ltras = state.deferred_ltras;
     auto& deferred_asrcs = state.deferred_asrcs;
-    auto& deferred_table_vccs = state.deferred_table_vccs;
-    auto& deferred_table_vcvs = state.deferred_table_vcvs;
 
     using DeferredCCVS = ParseState::DeferredCCVS;
     using DeferredCCCS = ParseState::DeferredCCCS;
@@ -2076,6 +2075,143 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             return eval_expression(expr, state.params);
         }
         return parse_spice_number(token);
+    };
+
+    // E/G TABLE {expr} = (x0,y0) (x1,y1) ...: lower the card the way ngspice
+    // 47 inp_compat does (frontend/inpcom.c, E at 6219-6340, G at 6498-6640):
+    //
+    //   Exxx n1 n2 Exxx_int1 0 1            (Gxxx n1 n2 Gxxx_int1 0 m)
+    //   bExxx Exxx_int2 0 v = expr
+    //   aExxx %v(Exxx_int2) %v(Exxx_int1) xfer_Exxx
+    //   .model xfer_Exxx pwl(x_array=[..] y_array=[..]
+    //                        input_domain=0.1 fraction=TRUE limit=TRUE)
+    //
+    // A single pair (x0,y0) becomes "vExxx Exxx_int1 0 y0" instead of the B
+    // and A lines. For G, 47 takes everything after the first "m=" as the
+    // multiplier, and replaces '[', ']' and '%' of the name with '_' in the
+    // internal node and A instance names.
+    auto lower_table_card = [&](const TokenizedLine& line, const std::string& name,
+                                int32_t np, int32_t nn, size_t kw_tok,
+                                bool is_g) {
+        const size_t dpos = line.designator_pos;
+        std::string stok = name;
+        if (is_g)
+            for (char& c : stok)
+                if (c == '[' || c == ']' || c == '%') c = '_';
+
+        std::string text;
+        for (size_t i = kw_tok; i < line.tokens.size(); ++i) {
+            if (!text.empty()) text += ' ';
+            text += line.tokens[i];
+        }
+        double m = 1.0;
+        if (is_g) {
+            const std::string lower = to_lower(text);
+            const size_t m_at = lower.find("m=");
+            if (m_at != std::string::npos) {
+                std::string m_text = text.substr(m_at + 2);
+                text.erase(m_at);
+                while (!m_text.empty() &&
+                       std::isspace(static_cast<unsigned char>(m_text.back())))
+                    m_text.pop_back();
+                m = parse_value(m_text);
+            }
+        }
+        TableCard table_card =
+            read_table_card({text}, 0, line.line_number);
+        std::vector<TablePoint> pts = parse_table_points(table_card.points);
+        if (pts.empty()) {
+            card_error("Line %d: TABLE %s: no table points found",
+                       line.line_number, is_g ? "VCCS" : "VCVS");
+            return;
+        }
+
+        const auto local_name = [&](char designator, const std::string& base) {
+            std::string out = base.substr(0, dpos) + designator + base.substr(dpos);
+            if (dpos != 0)
+                state.hierarchical_designators[to_lower(out)] = dpos;
+            return out;
+        };
+
+        const int32_t int1 = node_raw(stok + "_int1");
+        ckt.mark_internal_node(int1);
+        if (is_g)
+            ckt.add_device(std::make_unique<VCCS>(name, np, nn, int1,
+                                                  GROUND_INTERNAL, m));
+        else
+            ckt.add_device(std::make_unique<VCVS>(name, np, nn, int1,
+                                                  GROUND_INTERNAL, m));
+
+        if (pts.size() == 1) {
+            ckt.add_device(std::make_unique<VSource>(
+                local_name('v', name), int1, GROUND_INTERNAL, pts[0].y));
+            return;
+        }
+
+        std::string ctrl_expr = expand_funcs(table_card.control, func_defs);
+        ctrl_expr = subst_param_names(ctrl_expr, state.params);
+        asrc::CompiledExpression compiled;
+        try {
+            compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
+        } catch (const ParseError& e) {
+            card_error("Line %d: TABLE %s expression error: %s", line.line_number,
+                       is_g ? "VCCS" : "VCVS", e.what());
+            return;
+        }
+
+        // The B card names its output node before its expression is parsed.
+        const int32_t int2 = node_raw(stok + "_int2");
+        ckt.mark_internal_node(int2);
+
+        const auto& refs = compiled.var_refs();
+        const int nv = compiled.num_vars();
+        std::vector<int32_t> idx1(nv, -1);
+        std::vector<int32_t> idx2(nv, -1);
+        std::vector<std::string> vsrc_names(nv);
+        for (int i = 0; i < nv; ++i) {
+            const auto& ref = refs[i];
+            switch (ref.kind) {
+            case asrc::VarKind::NODE_VOLTAGE:
+                // TIME/TEMPER/HERTZ are simulator variables, not nodes.
+                if (ref.name1 == "__time__" || ref.name1 == "__temper__" ||
+                    ref.name1 == "__hertz__")
+                    idx1[i] = -2;
+                else
+                    idx1[i] = (ref.name1 == "0") ? GROUND_INTERNAL
+                                                 : node_raw(ref.name1);
+                break;
+            case asrc::VarKind::DIFF_VOLTAGE:
+                idx1[i] = (ref.name1 == "0") ? GROUND_INTERNAL : node_raw(ref.name1);
+                idx2[i] = (ref.name2 == "0") ? GROUND_INTERNAL : node_raw(ref.name2);
+                break;
+            case asrc::VarKind::BRANCH_CURRENT:
+                vsrc_names[i] = ref.name1;
+                break;
+            }
+        }
+
+        DeferredASRC bd;
+        bd.name = local_name('b', name);
+        bd.np = int2;
+        bd.nn = GROUND_INTERNAL;
+        bd.mode = ASRCDevice::Mode::VOLTAGE;
+        bd.expr = std::move(compiled);
+        bd.node_indices = std::move(idx1);
+        bd.node_indices2 = std::move(idx2);
+        bd.vsrc_names = std::move(vsrc_names);
+        bd.line_number = line.line_number;
+        deferred_asrcs.push_back(std::move(bd));
+
+        std::vector<double> xs, ys;
+        xs.reserve(pts.size());
+        ys.reserve(pts.size());
+        for (const auto& p : pts) {
+            xs.push_back(p.x);
+            ys.push_back(p.y);
+        }
+        ckt.add_device(std::make_unique<XspicePwl>(
+            local_name('a', stok), int2, GROUND_INTERNAL, int1, GROUND_INTERNAL,
+            std::move(xs), std::move(ys), 0.1, true, true));
     };
 
     // The value of a key=value token whose key is one of `keys` (any case),
@@ -3232,114 +3368,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
 
             } else if (tok3 == "table" || tok3.substr(0, 6) == "table{" ||
                        tok3.substr(0, 6) == "table=") {
-                // TABLE {expr} [=] (x1,y1) (x2,y2) ..., read as one statement
-                // (see read_table_card): the control may be glued to the
-                // keyword, to '=' or to the points, or hold nested braces.
-                TableCard table_card =
-                    read_table_card(tokens, 3 - e_tok_offset, line.line_number);
-                std::string ctrl_expr = std::move(table_card.control);
-                // Detect a SIMPLE bare V(node)/V(n1,n2) control (the whole control
-                // is exactly one V() term) vs a compound EXPRESSION control such as
-                // {(V(inp)-V(inm))*5000}. The compound case must evaluate the full
-                // expression each Newton iteration (ngspice rewrites E/G TABLE into
-                // an XSPICE pwl code model fed by the expression value), not collapse
-                // to a single node pair — see vcvs_nonlinear TableVCVS expr ctor.
-                std::string ctrl_lower = to_lower(ctrl_expr);
-                bool is_simple_v = false;
-                int32_t ctrl_pos = GROUND_INTERNAL, ctrl_neg = GROUND_INTERNAL;
-                if (ctrl_lower.size() > 3 && ctrl_lower[0] == 'v' && ctrl_lower[1] == '(') {
-                    size_t close = ctrl_lower.find(')');
-                    if (close != std::string::npos && close == ctrl_lower.size() - 1) {
-                        is_simple_v = true;
-                        std::string node_name = ctrl_expr.substr(2, close - 2);
-                        // Support differential: V(n1,n2)
-                        size_t comma = node_name.find(',');
-                        if (comma != std::string::npos) {
-                            ctrl_pos = node_raw(node_name.substr(0, comma));
-                            ctrl_neg = node_raw(node_name.substr(comma + 1));
-                        } else {
-                            ctrl_pos = node_raw(node_name);
-                            // ctrl_neg stays GROUND_INTERNAL
-                        }
-                    }
-                }
-                std::vector<TablePoint> pts = parse_table_points(table_card.points);
-                if (pts.empty()) {
-                    card_error("Line %d: TABLE VCVS: no table points found", line.line_number);
-                    continue;
-                }
-
-                if (is_simple_v) {
-                    ckt.add_device(std::make_unique<TableVCVS>(
-                        name, np, nn, ctrl_pos, ctrl_neg, std::move(pts)));
-                } else {
-                    // Compound expression control — compile and defer for I()
-                    // (branch-current) resolution, exactly like the G/TABLE path.
-                    ctrl_expr = expand_funcs(ctrl_expr, func_defs);
-                    ctrl_expr = subst_param_names(ctrl_expr, state.params);
-                    asrc::CompiledExpression compiled;
-                    try {
-                        compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
-                    } catch (const ParseError& e) {
-                        card_error("Line %d: TABLE VCVS expression error: %s", line.line_number, e.what());
-                        continue;
-                    }
-                    const auto& refs = compiled.var_refs();
-                    int nv = compiled.num_vars();
-                    std::vector<int32_t> t_node_indices(nv, -1);
-                    std::vector<int32_t> t_node_indices2(nv, -1);
-                    std::vector<std::string> t_vsrc_names(nv);
-
-                    for (int i = 0; i < nv; ++i) {
-                        const auto& ref = refs[i];
-                        // Special simulator variables (TIME/TEMPER/HERTZ) are
-                        // surfaced by the ASRC compiler as NODE_VOLTAGE refs with
-                        // sentinel names.  They are NOT circuit nodes — route them
-                        // to the -2 sentinel so the device injects the live value
-                        // (mirrors the E/G VALUE paths); creating a literal
-                        // '__time__'/'__temper__'/'__hertz__' node would leave a
-                        // floating one-terminal node and break DC convergence
-                        // (e.g. fairch.lib 'E_rjc ... table {TIME} = ...').
-                        if (ref.kind == asrc::VarKind::NODE_VOLTAGE &&
-                            (ref.name1 == "__time__" ||
-                             ref.name1 == "__temper__" ||
-                             ref.name1 == "__hertz__")) {
-                            t_node_indices[i] = -2;
-                            continue;
-                        }
-                        switch (ref.kind) {
-                        case asrc::VarKind::NODE_VOLTAGE: {
-                            std::string lname = ref.name1;
-                            t_node_indices[i] = (lname == "0")
-                                ? GROUND_INTERNAL : node_raw(lname);
-                            break;
-                        }
-                        case asrc::VarKind::DIFF_VOLTAGE: {
-                            std::string ln1 = ref.name1, ln2 = ref.name2;
-                            t_node_indices[i]  = (ln1 == "0")
-                                ? GROUND_INTERNAL : node_raw(ln1);
-                            t_node_indices2[i] = (ln2 == "0")
-                                ? GROUND_INTERNAL : node_raw(ln2);
-                            break;
-                        }
-                        case asrc::VarKind::BRANCH_CURRENT:
-                            t_vsrc_names[i] = ref.name1;
-                            break;
-                        }
-                    }
-
-                    ParseState::DeferredTableVCVS td;
-                    td.name = name;
-                    td.np = np;
-                    td.nn = nn;
-                    td.expr = std::move(compiled);
-                    td.node_indices = std::move(t_node_indices);
-                    td.node_indices2 = std::move(t_node_indices2);
-                    td.vsrc_names = std::move(t_vsrc_names);
-                    td.table_points = std::move(pts);
-                    td.line_number = line.line_number;
-                    deferred_table_vcvs.push_back(std::move(td));
-                }
+                lower_table_card(line, name, np, nn, 3 - e_tok_offset, false);
 
             } else if (tok3 == "value" || tok3.substr(0, 6) == "value=" ||
                        tok3.substr(0, 6) == "value{") {
@@ -3628,109 +3657,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
 
             } else if (tok3g == "table" || tok3g.substr(0, 6) == "table{" ||
                        tok3g.substr(0, 6) == "table=") {
-                // TABLE {expr} [=] (x,y) ..., read as one statement by the
-                // same reader as the E card (see read_table_card).
-                TableCard table_card =
-                    read_table_card(tokens, 3 - g_tok_offset, line.line_number);
-                std::string ctrl_expr = std::move(table_card.control);
-                std::string ctrl_lower = to_lower(ctrl_expr);
-
-                // Detect simple V(node) or V(n1,n2) vs complex expression
-                bool is_simple_v = false;
-                int32_t ctrl_pos = GROUND_INTERNAL, ctrl_neg = GROUND_INTERNAL;
-                if (ctrl_lower.size() > 3 && ctrl_lower[0] == 'v' && ctrl_lower[1] == '(') {
-                    size_t close = ctrl_lower.find(')');
-                    if (close != std::string::npos && close == ctrl_lower.size() - 1) {
-                        is_simple_v = true;
-                        std::string node_name = ctrl_expr.substr(2, close - 2);
-                        size_t comma = node_name.find(',');
-                        if (comma != std::string::npos) {
-                            ctrl_pos = node_raw(node_name.substr(0, comma));
-                            ctrl_neg = node_raw(node_name.substr(comma + 1));
-                        } else {
-                            ctrl_pos = node_raw(node_name);
-                        }
-                    }
-                }
-
-                std::vector<TablePoint> pts = parse_table_points(table_card.points);
-                if (pts.empty()) {
-                    card_error("Line %d: TABLE VCCS: no table points found", line.line_number);
-                    continue;
-                }
-
-                if (is_simple_v) {
-                    ckt.add_device(std::make_unique<TableVCCS>(
-                        name, np, nn, ctrl_pos, ctrl_neg, std::move(pts)));
-                } else {
-                    // Complex expression — compile and defer for I() resolution.
-                    // Parameters are substituted as on the E card: a nested
-                    // {K} group reaches here as (K).
-                    ctrl_expr = expand_funcs(ctrl_expr, func_defs);
-                    ctrl_expr = subst_param_names(ctrl_expr, state.params);
-                    asrc::CompiledExpression compiled;
-                    try {
-                        compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
-                    } catch (const ParseError& e) {
-                        card_error("Line %d: TABLE VCCS expression error: %s", line.line_number, e.what());
-                        continue;
-                    }
-                    const auto& refs = compiled.var_refs();
-                    int nv = compiled.num_vars();
-                    std::vector<int32_t> t_node_indices(nv, -1);
-                    std::vector<int32_t> t_node_indices2(nv, -1);
-                    std::vector<std::string> t_vsrc_names(nv);
-
-                    for (int i = 0; i < nv; ++i) {
-                        const auto& ref = refs[i];
-                        // Special simulator variables (TIME/TEMPER/HERTZ) are
-                        // surfaced by the ASRC compiler as NODE_VOLTAGE refs with
-                        // sentinel names.  They are NOT circuit nodes — route them
-                        // to the -2 sentinel so the device injects the live value
-                        // (mirrors the E/G VALUE paths); creating a literal
-                        // '__time__'/'__temper__'/'__hertz__' node would leave a
-                        // floating one-terminal node and break DC convergence
-                        // (e.g. fairch.lib 'E_rjc ... table {TIME} = ...').
-                        if (ref.kind == asrc::VarKind::NODE_VOLTAGE &&
-                            (ref.name1 == "__time__" ||
-                             ref.name1 == "__temper__" ||
-                             ref.name1 == "__hertz__")) {
-                            t_node_indices[i] = -2;
-                            continue;
-                        }
-                        switch (ref.kind) {
-                        case asrc::VarKind::NODE_VOLTAGE: {
-                            std::string lname = ref.name1;
-                            t_node_indices[i] = (lname == "0")
-                                ? GROUND_INTERNAL : node_raw(lname);
-                            break;
-                        }
-                        case asrc::VarKind::DIFF_VOLTAGE: {
-                            std::string ln1 = ref.name1, ln2 = ref.name2;
-                            t_node_indices[i]  = (ln1 == "0")
-                                ? GROUND_INTERNAL : node_raw(ln1);
-                            t_node_indices2[i] = (ln2 == "0")
-                                ? GROUND_INTERNAL : node_raw(ln2);
-                            break;
-                        }
-                        case asrc::VarKind::BRANCH_CURRENT:
-                            t_vsrc_names[i] = ref.name1;
-                            break;
-                        }
-                    }
-
-                    ParseState::DeferredTableVCCS td;
-                    td.name = name;
-                    td.np = np;
-                    td.nn = nn;
-                    td.expr = std::move(compiled);
-                    td.node_indices = std::move(t_node_indices);
-                    td.node_indices2 = std::move(t_node_indices2);
-                    td.vsrc_names = std::move(t_vsrc_names);
-                    td.table_points = std::move(pts);
-                    td.line_number = line.line_number;
-                    deferred_table_vccs.push_back(std::move(td));
-                }
+                lower_table_card(line, name, np, nn, 3 - g_tok_offset, true);
 
             } else if (tok3g == "value" || tok3g.substr(0, 6) == "value=" ||
                        tok3g.substr(0, 6) == "value{") {
@@ -4589,8 +4516,6 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
     auto& deferred_cswitches = state.deferred_cswitches;
     auto& deferred_ltras = state.deferred_ltras;
     auto& deferred_asrcs = state.deferred_asrcs;
-    auto& deferred_table_vccs = state.deferred_table_vccs;
-    auto& deferred_table_vcvs = state.deferred_table_vcvs;
     auto& parsed_elements = state.parsed_elements;
 
     // F, H, F POLY and H POLY controls. ngspice 47 resolves each control at
@@ -4992,84 +4917,6 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         ckt.add_device(std::move(asrc_dev));
     }
 
-    // Resolve deferred TABLE VCCS (expression-controlled)
-    for (auto& td : deferred_table_vccs) {
-        const auto& refs = td.expr.var_refs();
-        int nv = td.expr.num_vars();
-        std::vector<const VSource*> vsource_ptrs(nv, nullptr);
-
-        bool table_ok = true;
-        for (int i = 0; i < nv; ++i) {
-            if (refs[i].kind == asrc::VarKind::BRANCH_CURRENT &&
-                !td.vsrc_names[i].empty()) {
-                const VSource* vs = nullptr;
-                for (const auto& dev : ckt.devices()) {
-                    if (auto* v = dynamic_cast<const VSource*>(dev.get())) {
-                        if (to_lower(v->name()) == to_lower(td.vsrc_names[i])) {
-                            vs = v;
-                            break;
-                        }
-                    }
-                }
-                if (!vs) {
-                    card_error("Line %d: TABLE VCCS '%s' references unknown voltage source '%s' in I()",
-                            td.line_number, td.name.c_str(), td.vsrc_names[i].c_str());
-                    table_ok = false;
-                    break;
-                }
-                vsource_ptrs[i] = vs;
-            }
-        }
-        if (!table_ok) continue;
-
-        ckt.add_device(std::make_unique<TableVCCS>(
-            td.name, td.np, td.nn,
-            std::move(td.expr),
-            std::move(td.node_indices),
-            std::move(td.node_indices2),
-            std::move(vsource_ptrs),
-            std::move(td.table_points)));
-    }
-
-    // Resolve deferred TABLE VCVS (expression-controlled) — mirror of VCCS above.
-    for (auto& td : deferred_table_vcvs) {
-        const auto& refs = td.expr.var_refs();
-        int nv = td.expr.num_vars();
-        std::vector<const VSource*> vsource_ptrs(nv, nullptr);
-
-        bool table_ok = true;
-        for (int i = 0; i < nv; ++i) {
-            if (refs[i].kind == asrc::VarKind::BRANCH_CURRENT &&
-                !td.vsrc_names[i].empty()) {
-                const VSource* vs = nullptr;
-                for (const auto& dev : ckt.devices()) {
-                    if (auto* v = dynamic_cast<const VSource*>(dev.get())) {
-                        if (to_lower(v->name()) == to_lower(td.vsrc_names[i])) {
-                            vs = v;
-                            break;
-                        }
-                    }
-                }
-                if (!vs) {
-                    card_error("Line %d: TABLE VCVS '%s' references unknown voltage source '%s' in I()",
-                            td.line_number, td.name.c_str(), td.vsrc_names[i].c_str());
-                    table_ok = false;
-                    break;
-                }
-                vsource_ptrs[i] = vs;
-            }
-        }
-        if (!table_ok) continue;
-
-        ckt.add_device(std::make_unique<TableVCVS>(
-            td.name, td.np, td.nn,
-            std::move(td.expr),
-            std::move(td.node_indices),
-            std::move(td.node_indices2),
-            std::move(vsource_ptrs),
-            std::move(td.table_points)));
-    }
-
     // Bind the F/H controls now that every branch provider is in the circuit.
     // CKTfndBranch asks only the devices that implement DEVfindBranch: the
     // independent V source, linear E (VCVS) and H (CCVS) sources, and B
@@ -5084,7 +4931,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             if (to_lower(dev->name()) != key) continue;
             const Device* d = dev.get();
             if (dynamic_cast<const VSource*>(d) || dynamic_cast<const VCVS*>(d) ||
-                dynamic_cast<const CCVS*>(d) || dynamic_cast<const TableVCVS*>(d))
+                dynamic_cast<const CCVS*>(d))
                 return d;
             if (auto* b = dynamic_cast<const ASRCDevice*>(d);
                 b && b->mode() == ASRCDevice::Mode::VOLTAGE)
