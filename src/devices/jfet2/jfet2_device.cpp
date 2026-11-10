@@ -323,22 +323,24 @@ double JFET2Device::compute_trunc(const IntegratorCtx& ctx,
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — JFET2 noise contributions
+// noise_sources — ngspice 47 jfet2noi.c (N_CALC, N_DENS)
 //
-// From jfet2noi.c:
-//   1. Rd thermal noise: drain_prime <-> drain
-//   2. Rs thermal noise: source_prime <-> source
-//   3. Channel thermal noise: 4kT*(2/3)*gm (drain_prime <-> source_prime)
-//   4. Flicker noise: KF*|Id|^AF/f (drain_prime <-> source_prime)
+//   _rd:     THERMNOISE drainPrime <-> drain, drainConduct * area * m
+//   _rs:     THERMNOISE sourcePrime <-> source, sourceConduct * area * m
+//   _id:     THERMNOISE drainPrime <-> sourcePrime, 2/3 * m * |gm|
+//   _1overf: m * KF * exp(AF * log(MAX(|cd|, N_MINLOG))) / f
+//
+// NevalSrc uses the circuit temperature. Every source is evaluated without a
+// guard on KF, cd or the conductances, as 47 does, so AF = 0 with cd = 0 still
+// gives m * KF / f.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> JFET2Device::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0)
         return {};
 
-    std::vector<NoiseSource> sources;
-
-    const double T = sim_temp();
+    constexpr double N_MINLOG = 1e-38;  // noisedef.h
+    const double fourkT = 4.0 * BOLTZMANN * sim_temp();
     const double m = inst_.JFET2m;
 
     // Neospice node indices (ucb-1): -1 is ground.
@@ -347,36 +349,22 @@ std::vector<Device::NoiseSource> JFET2Device::noise_sources(
     const int32_t drain_prime_node   = inst_.JFET2drainPrimeNode  - 1;
     const int32_t source_prime_node  = inst_.JFET2sourcePrimeNode - 1;
 
-    // DC operating point from state vector.
-    const double gm = std::abs(state0_[state_base_ + 5]);  // JFET2gm
-    const double Id = std::abs(state0_[state_base_ + 3]);  // JFET2cd
+    const double gm = state0_[inst_.JFET2state + 5];  // JFET2gm
+    const double cd = state0_[inst_.JFET2state + 3];  // JFET2cd
 
-    // 1. Rd thermal noise
-    const double Gd = model_->JFET2drainConduct * inst_.JFET2area;
-    if (Gd > 0.0) {
-        sources.push_back({drain_prime_node, drain_node,
-                           m * 4.0 * BOLTZMANN * T * Gd});
-    }
-
-    // 2. Rs thermal noise
-    const double Gs = model_->JFET2sourceConduct * inst_.JFET2area;
-    if (Gs > 0.0) {
-        sources.push_back({source_prime_node, source_node,
-                           m * 4.0 * BOLTZMANN * T * Gs});
-    }
-
-    // 3. Channel thermal noise: 4kT*(2/3)*|gm|
+    std::vector<NoiseSource> sources;
+    sources.reserve(4);
+    sources.push_back({drain_prime_node, drain_node,
+                       fourkT * model_->JFET2drainConduct * inst_.JFET2area * m});
+    sources.push_back({source_prime_node, source_node,
+                       fourkT * model_->JFET2sourceConduct * inst_.JFET2area * m});
     sources.push_back({drain_prime_node, source_prime_node,
-                       m * 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm});
-
-    // 4. Flicker noise: KF * |Id|^AF / f
-    const double KF = model_->JFET2fNcoef;
-    const double AF = model_->JFET2fNexp;
-    if (KF > 0.0 && freq > 0.0 && Id > 0.0) {
-        double S_flicker = KF * std::pow(Id, AF) / freq;
-        sources.push_back({drain_prime_node, source_prime_node, m * S_flicker});
-    }
-
+                       fourkT * (2.0 / 3.0 * m * std::fabs(gm))});
+    sources.push_back({drain_prime_node, source_prime_node,
+                       m * model_->JFET2fNcoef *
+                           std::exp(model_->JFET2fNexp *
+                                    std::log(std::max(std::fabs(cd), N_MINLOG))) /
+                           freq});
     return sources;
 }
 

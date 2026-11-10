@@ -72,39 +72,42 @@ void Resistor::ac_stamp(const std::vector<double>& /*voltages*/,
     add_if_valid(G, off_nn_,  g);
 }
 
+// ngspice 47 resnoise.c (N_CALC, N_DENS). A resistor with NOISY=0 is skipped.
+//   thermal: NevalSrcInstanceTemp(THERMNOISE, RESconduct, dtemp), where dtemp
+//            is TEMP - CKTtemp when the instance TEMP is given, else DTEMP.
+//   flicker: RESm * KF * |REScurrent / RESm|^AF / (RESeffNoiseArea * f^EF),
+//            with REScurrent = (V+ - V-) * RESconduct (resload.c) at the
+//            operating point.
 std::vector<Device::NoiseSource> Resistor::noise_sources(
     double freq, const std::vector<double>& dc_solution) const {
-    const double G = 1.0 / resistance_eff_;
-    // ngspice 47 resnoise.c: NevalSrcInstanceTemp at CKTtemp + dtemp, where
-    // dtemp is TEMP - CKTtemp when the instance TEMP is given, else DTEMP.
-    const double noise_temp = temp_given_ ? temp_ : sim_temp_ + dtemp_;
-    double spectral_density = 4.0 * BOLTZMANN * noise_temp * G;
+    if (!noisy_) return {};
+    const ResistorModel& model = temperature_model_ ? *temperature_model_ : model_;
+    const double dtemp = temp_given_ ? temp_ - sim_temp_ : dtemp_;
+    const double thermal = 4.0 * BOLTZMANN * (sim_temp_ + dtemp) * conduct_;
 
-    // Flicker (1/f) noise: S = Kf * |I_dc|^Af / f
-    if (noise_kf != 0.0 && freq > 0.0) {
-        const double v_np = (np_ >= 0) ? dc_solution[np_] : 0.0;
-        const double v_nn = (nn_ >= 0) ? dc_solution[nn_] : 0.0;
-        const double i_dc = (v_np - v_nn) / resistance_eff_;
-        const double i_abs = std::abs(i_dc);
-        const double i_af = (i_abs > 0.0 || noise_af == 0.0)
-                            ? std::pow(i_abs, noise_af) : 0.0;
-        spectral_density += noise_kf * i_af / freq;
-    }
+    const double v_np = (np_ >= 0) ? dc_solution[np_] : 0.0;
+    const double v_nn = (nn_ >= 0) ? dc_solution[nn_] : 0.0;
+    const double current = (v_np - v_nn) * conduct_;
+    const double flicker = m_ * model.kf * std::pow(std::fabs(current / m_), model.af) /
+                           (eff_noise_area_ * std::pow(freq, model.ef));
 
-    return {{np_, nn_, spectral_density}};
+    return {{np_, nn_, thermal}, {np_, nn_, flicker}};
 }
 
 void Resistor::process_temperature(double sim_temp, double sim_tnom) {
     const ResistorModel& model = temperature_model_ ? *temperature_model_ : model_;
-    if (temperature_model_) {
-        noise_kf = model.kf;
-        noise_af = model.af;
-    }
     // RESsetup (ressetup.c): model TNOM defaults to CKTnomTemp; instance W
     // and L default to the model DEFW and DEFL.
     const double tnom = model.tnom_given ? model.tnom : sim_tnom;
     const double width = width_given_ ? width_ : model.defw;
     const double length = length_given_ ? length_ : model.defl;
+    // RESsetup: RESeffNoiseArea from the instance geometry when W or L is
+    // given on the instance, else 1.
+    if (width_given_ || length_given_)
+        eff_noise_area_ = std::pow(length - 2 * model.short_length, model.lf) *
+                          std::pow(width - 2 * model.narrow, model.wf);
+    else
+        eff_noise_area_ = 1.0;
 
     // REStemp (restemp.c): an instance TEMP overrides DTEMP.
     const double temp = temp_given_ ? temp_ : sim_temp;

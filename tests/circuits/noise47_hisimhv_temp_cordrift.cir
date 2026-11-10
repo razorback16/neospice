@@ -1,0 +1,10 @@
+HiSIM_HV noise at .temp 75 with CORDRIFT=1 (hsmhv2noi.c)
+* The noise temperature is CKTtemp; CORDRIFT=1 adds the .rd and .rs sources.
+Vdd vdd 0 3.3
+Vin gate 0 1.5 AC 1
+Rd vdd drain 1k
+M1 drain gate 0 0 NMOD W=10u L=5u m=2
+.model NMOD NMOS LEVEL=73 CORSRD=0 CORDRIFT=1 RDRIFT=1e3 COTHRML=1 COIGN=1
+.temp 75
+.noise V(drain) Vin dec 3 100 1g
+.end

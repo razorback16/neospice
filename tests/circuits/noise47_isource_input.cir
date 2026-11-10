@@ -1,0 +1,10 @@
+Current source as the noise input (noisean.c, isrcacld.c)
+* ISRCacLoad drives m * 1 A under MODEACNOISE, so the gain is in V/A and
+* inoise is a current density.
+I1 0 out DC 1m AC 1 m=2
+R1 out 0 1k
+C1 out 0 1n
+R2 out a 2k
+C2 a 0 2n
+.noise v(a) I1 dec 3 1k 10meg
+.end

@@ -418,6 +418,17 @@ void VSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
     }
 }
 
+// swnoise.c SWnoise (N_CALC, N_DENS): NevalSrc THERMNOISE between the output
+// nodes with the on conductance for any nonzero integer state, else the off
+// conductance.
+std::vector<Device::NoiseSource> VSwitch::noise_sources(
+        double /*freq*/, const std::vector<double>& /*dc_solution*/) const {
+    if (model_.smooth) return {};
+    const int current_state = static_cast<int>(state0_[kSwitchState]);
+    const double g = current_state ? (1.0 / model_.Ron) : off_conductance();
+    return {{np_, nn_, 4.0 * BOLTZMANN * sim_temp_ * g}};
+}
+
 // ===========================================================================
 // CSwitch — Current-controlled switch
 // ===========================================================================
@@ -508,6 +519,15 @@ void CSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
     add_if_valid(G, off_pn_, -g);
     add_if_valid(G, off_np_, -g);
     add_if_valid(G, off_nn_,  g);
+}
+
+// cswnoise.c CSWnoise (N_CALC, N_DENS), as SWnoise.
+std::vector<Device::NoiseSource> CSwitch::noise_sources(
+        double /*freq*/, const std::vector<double>& /*dc_solution*/) const {
+    if (model_.smooth) return {};
+    const int current_state = static_cast<int>(state0_[kSwitchState]);
+    const double g = current_state ? (1.0 / model_.Ron) : off_conductance();
+    return {{np_, nn_, 4.0 * BOLTZMANN * sim_temp_ * g}};
 }
 
 // ===========================================================================

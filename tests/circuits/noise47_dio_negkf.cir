@@ -1,0 +1,8 @@
+Diode flicker noise with a negative KF (dionoise.c)
+* 47 adds the flicker density without a guard on KF, so it is negative here.
+V1 vin 0 DC 5 AC 1
+R1 vin a 5k
+D1 a 0 DMOD m=2
+.model DMOD D IS=1e-14 RS=10 N=1.05 KF=-1e-18 AF=1.2
+.noise v(a) V1 dec 3 10 100k
+.end

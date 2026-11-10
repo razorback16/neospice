@@ -1,0 +1,9 @@
+BSIMSOI noise, fnoiMod 1 in triode with a small EM (b4soinoi.c)
+* T0 < 1, so DelClm = litl*log(T0) is negative; 47 keeps it.
+Vdd vdd 0 0.1
+Vin gate 0 1.2 AC 1
+Rd vdd drain 100
+M1 drain gate 0 0 0 0 NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=10 FNOIMOD=1 EM=1e3
+.noise v(drain) Vin dec 3 10 10meg
+.end

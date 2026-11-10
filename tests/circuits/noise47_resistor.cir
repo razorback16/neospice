@@ -1,0 +1,11 @@
+Resistor thermal and flicker noise (resnoise.c, ressetup.c)
+* R1: M=2 with W and L on the instance, so RESeffNoiseArea uses LF and WF,
+* and the flicker density uses REScurrent/M and EF. R2 and R3 are noiseless.
+V1 in 0 DC 2 AC 1
+R1 in out 1k RMOD w=2u l=10u m=2
+R2 out 0 1k noisy=0
+R3 out 0 2k noise=0
+R4 out 0 3k
+.model RMOD R kf=1e-21 af=1.5 ef=1.2 lf=0.8 wf=1.1 narrow=0.1u short=0.5u
+.noise v(out) V1 dec 3 10 100k
+.end

@@ -1,0 +1,10 @@
+BSIM4v7 noise, tnoiMod 2 with ctnoi > 1 (b4v7noi.c)
+* 47 does not clamp ctnoi, so 1 - ctnoi^2 is negative in the .id part.
+VDD vdd 0 DC 1.8
+VG gate 0 DC 0.9 AC 1
+RD vdd drain 1k
+M1 drain gate 0 0 NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
++ TNOIMOD=2 RNOIC=1.5
+.noise v(drain) VG dec 3 1k 100g
+.end

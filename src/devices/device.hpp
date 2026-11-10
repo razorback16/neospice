@@ -272,6 +272,16 @@ public:
         return {};
     }
 
+    /// Output noise density (V^2/Hz) of terms that read the adjoint solution
+    /// directly, as an ngspice noise routine does with CKTrhs/CKTirhs and
+    /// CKTomega (for example the HiSIM2 induced gate noise of hsm2noi.c).
+    /// `adjoint` holds (re, im) per variable, as the solver returns it.
+    virtual double adjoint_noise_density(
+        double /*freq*/, const std::vector<double>& /*dc_solution*/,
+        std::span<const double> /*adjoint*/) const {
+        return 0.0;
+    }
+
     struct SoaResult {
         bool ok = true;
         const char* param_name = "";  // static string

@@ -28,7 +28,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 - **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
 - **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration
 - **AC Small-Signal** (.ac) — DEC/OCT/LIN frequency sweeps with G/C matrix caching. NQS-compatible via per-frequency device hooks
-- **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support
+- **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines
 - **Transfer Function** (.tf) — gain + input/output impedance
 - **Sensitivity** (.sens): finite-difference DC derivatives for effective resistor resistance and independent-source DC values. Semiconductor model parameters and AC sensitivity are unsupported. Failed baselines or perturbations stop analysis. With `no_throw`, results contain failure status and completed entries only. Check `status.converged` before using them. Parameters restore after analysis, and the perturbed operating-point cache clears.
 - **Pole-Zero** (.pz) — transfer function poles and zeros
@@ -39,17 +39,17 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 
 | Category | Devices |
 | --- | --- |
-| Passives | R (TC1/TC2/TCE, model TNOM, AC resistance `AC=`, sheet resistance with W/L and model R, thermal/flicker noise), C (model CAP or CJ/CJSW geometry, model TNOM), L (model IND or turns `NT` with the solenoid geometry, model TNOM), K (mutual: M from the temperature-processed inductances, mutual flux and UIC IC= in the inductor flux state). See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
+| Passives | R (TC1/TC2/TCE, model TNOM, AC resistance `AC=`, sheet resistance with W/L and model R, thermal/flicker noise from `resnoise.c` with `NOISY`/`NOISE`, `LF`/`WF`/`EF` and the W/L noise area), C (model CAP or CJ/CJSW geometry, model TNOM), L (model IND or turns `NT` with the solenoid geometry, model TNOM), K (mutual: M from the temperature-processed inductances, mutual flux and UIC IC= in the inductor flux state). See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
 | Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM; bare `AC` is magnitude 1; I takes `M`). TRNOISE, TRRANDOM and EXTERNAL are refused with an error, and the `ngbehavior=xs` PULSE phase is not available. See [source waveforms](source-compatibility.md#source-waveform-defaults-and-source-stepping) |
 | Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device. E/G `FREQ {expr} [=] [MAG\|DB\|RAD\|DEG\|R_I] table` (Touchstone converters) is lowered as `replace_freq` does: an XSPICE `xfer` A device (DC and transient gain `table[0].real`, AC gain interpolated from the table), with a B source when the expression is not a node or `v(node[,node])` |
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE |
-| Switches | S (voltage), W (current), with the 47 hysteresis state machines, step truncation and AC state, `ON`/`OFF` initial state and the `gmin` default off conductance. See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
+| Switches | S (voltage), W (current), with the 47 hysteresis state machines, step truncation and AC state, `ON`/`OFF` initial state, the `gmin` default off conductance and the `swnoise.c`/`cswnoise.c` thermal noise of the present state. See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
 | Transmission lines | T (lossless, ngspice 47 TRA), O (LTRA: RC/RG/LC/RLC, `.options trytocompact`) |
 | Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS9 (levels 1/2/3/9) |
 | BSIM bulk | BSIM3v32 (level 49/v3.24), BSIM3 (level 49/v3.3), BSIM4v7 (level 14, AC NQS and correlated gate noise) |
-| SOI/HiSIM | BSIMSOI (levels 10/58, six terminals), HiSIM2 (levels 61/68), HiSIM_HV (level 73, five terminals with self-heating) |
+| SOI/HiSIM | BSIMSOI (levels 10/58, six terminals), HiSIM2 (levels 61/68, induced gate noise), HiSIM_HV (level 73, five terminals with self-heating) |
 
 The lossless T line uses delayed-wave port equations with branch currents.
 Without `UIC`, its history starts from the DC operating point. With `UIC`, it
@@ -294,7 +294,7 @@ its fixture. It passes as a classification test, not as a numerical match.
   sidewall `F1`, level 3 `M` applied twice). See
   [diode and CoolMOS findings](diode-coolmos-investigation.md).
 - MES keeps `AREA` and `M` independent. Its noise includes series-resistance,
-  channel thermal and flicker sources. Tests cover polarity, geometry,
+  channel thermal and flicker sources, evaluated as `mesnoise.c` does. Tests cover polarity, geometry,
   temperature and prior device-state offsets.
 - AM sources and AC frequency grids follow ngspice 47.
   See [source compatibility](source-compatibility.md).

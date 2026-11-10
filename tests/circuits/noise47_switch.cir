@@ -1,0 +1,17 @@
+SW and CSW thermal noise (swnoise.c, cswnoise.c)
+* S1 and W1 are on, S2 is off with ROFF, S3 is off with the CKTgmin default.
+V1 in 0 DC 0 AC 1
+R1 in out 1k
+VC c 0 2
+S1 out 0 c 0 SWON
+S2 out 0 c 0 SWOFF
+S3 out 0 c 0 SWDEF
+I1 0 cx DC 1m
+VS cx 0 0
+W1 out 0 VS CSWON
+.model SWON SW vt=1 vh=0.1 ron=2k roff=1meg
+.model SWOFF SW vt=5 vh=0.1 ron=10 roff=5k
+.model SWDEF SW vt=5 vh=0.1 ron=10
+.model CSWON CSW it=0.5m ih=0.1m ron=3k roff=1meg
+.noise v(out) V1 dec 3 10 100k
+.end

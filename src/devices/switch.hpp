@@ -85,6 +85,11 @@ public:
                   NumericMatrix& mat, std::span<double> rhs) override;
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
+    /// swnoise.c / cswnoise.c: THERMNOISE of the AC conductance at the
+    /// circuit temperature. The pswitch translation (an XSPICE code model)
+    /// has no noise.
+    std::vector<NoiseSource> noise_sources(
+        double freq, const std::vector<double>& dc_solution) const override;
     bool device_converged() const override {
         return model_.smooth ? !inputs_limited_ : !state_changed_;
     }
@@ -170,6 +175,11 @@ public:
                   NumericMatrix& mat, std::span<double> rhs) override;
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
+    /// swnoise.c / cswnoise.c: THERMNOISE of the AC conductance at the
+    /// circuit temperature. The pswitch translation (an XSPICE code model)
+    /// has no noise.
+    std::vector<NoiseSource> noise_sources(
+        double freq, const std::vector<double>& dc_solution) const override;
     bool device_converged() const override { return !state_changed_; }
     bool matrix_structure_changed() const override { return state_changed_; }
     double compute_trunc(const IntegratorCtx& ctx,

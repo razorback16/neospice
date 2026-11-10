@@ -69,6 +69,8 @@ public:
 
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    double adjoint_noise_density(double freq, const std::vector<double>& dc_solution,
+                                 std::span<const double> adjoint) const override;
 
     /// Set initial condition voltages on the underlying UCB instance.
     /// Called by the parser after make() when ic=VDS,VGS,VBS is present.

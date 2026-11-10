@@ -375,15 +375,22 @@ std::optional<double> MESDevice::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — series resistance, channel thermal and flicker noise
+// noise_sources — ngspice 47 mesnoise.c (N_CALC, N_DENS)
+//
+//   rd, rs: THERMNOISE of drainConduct/sourceConduct * area * m
+//   id:     THERMNOISE drainPrime <-> sourcePrime, 2/3 * m * |gm|
+//   1overf: m * KF * exp(AF * log(MAX(|cd|, N_MINLOG))) / f
+//
+// NevalSrc uses the circuit temperature. No source is skipped on KF, cd or
+// the conductances, as in 47.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> MESDevice::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
     if (!state0_ || state_base_ < 0) return {};
 
-    std::vector<NoiseSource> ns;
+    constexpr double N_MINLOG = 1e-38;  // noisedef.h
     const double m = inst_.MESm;
-    const double T = sim_temp();
+    const double fourkT = 4.0 * BOLTZMANN * sim_temp();
 
     const int32_t drain_node        = inst_.MESdrainNode       - 1;
     const int32_t source_node       = inst_.MESsourceNode      - 1;
@@ -391,31 +398,22 @@ std::vector<Device::NoiseSource> MESDevice::noise_sources(
     const int32_t source_prime_node = inst_.MESsourcePrimeNode - 1;
 
     const int sb = inst_.MESstate;
-    const double gm = std::abs(state0_[sb + 5]);
-    const double cd = std::abs(state0_[sb + 3]);
+    const double gm = state0_[sb + 5];  // MESgm
+    const double cd = state0_[sb + 3];  // MEScd
 
-    const double gdpr = model_->MESdrainConduct * inst_.MESarea;
-    const double gspr = model_->MESsourceConduct * inst_.MESarea;
-
-    if (gdpr > 0.0) {
-        ns.push_back({drain_prime_node, drain_node,
-                      m * 4.0 * BOLTZMANN * T * gdpr});
-    }
-    if (gspr > 0.0) {
-        ns.push_back({source_prime_node, source_node,
-                      m * 4.0 * BOLTZMANN * T * gspr});
-    }
-
+    std::vector<NoiseSource> ns;
+    ns.reserve(4);
+    ns.push_back({drain_prime_node, drain_node,
+                  fourkT * model_->MESdrainConduct * inst_.MESarea * m});
+    ns.push_back({source_prime_node, source_node,
+                  fourkT * model_->MESsourceConduct * inst_.MESarea * m});
     ns.push_back({drain_prime_node, source_prime_node,
-                  m * 4.0 * BOLTZMANN * T * (2.0 / 3.0) * gm});
-
-    const double KF = model_->MESfNcoef;
-    const double AF = model_->MESfNexp;
-    if (KF > 0.0 && freq > 0.0 && cd > 0.0) {
-        ns.push_back({drain_prime_node, source_prime_node,
-                      m * KF * std::pow(cd, AF) / freq});
-    }
-
+                  fourkT * (2.0 / 3.0 * m * std::fabs(gm))});
+    ns.push_back({drain_prime_node, source_prime_node,
+                  m * model_->MESfNcoef *
+                      std::exp(model_->MESfNexp *
+                               std::log(std::max(std::fabs(cd), N_MINLOG))) /
+                      freq});
     return ns;
 }
 

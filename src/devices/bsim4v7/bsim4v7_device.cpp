@@ -1112,487 +1112,354 @@ BSIM4v7Device::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — BSIM4v7 noise model
+// noise_sources / correlated_noise_sources — ngspice 47 b4v7noi.c
+// (BSIM4v7noise, N_CALC / N_DENS), translated line for line.
 //
-// Implements the dominant noise sources from b4v7noi.c:
-//   1. Channel thermal noise  (tnoiMod 0, 1, or 2)
-//   2. Flicker (1/f) noise    (fnoiMod 0 = simple KF/AF model,
-//                              fnoiMod 1 = unified NOIA/NOIB/NOIC model)
-//   3. Drain/source series resistance thermal noise (if rdsMod == 0)
-//   4. Gate resistance thermal noise (if rgateMod > 0)
-//   5. Body resistance thermal noise (if rbodyMod > 0)
-//
-// Gate-induced correlated noise (CORLNOIZ, tnoiMod 2) is handled by
-// correlated_noise_sources() which returns CorrelatedNoiseSource entries.
+// bsim4v7_noise_eval evaluates every density the way BSIM4v7noise does,
+// without guards that 47 does not have: THERMNOISE at CKTtemp, SHOTNOISE
+// 2q|I|, the flicker source as the N_GAIN-scaled factor, and for tnoiMod 2
+// the uncorrelated .id part plus the NevalSrc2 .corl pair (phase pi/2).
 // ---------------------------------------------------------------------------
-// Minimum for log()  — mirrors N_MINLOG in ngspice
-static constexpr double NOISE_MINLOG = 1e-38;
+namespace {
+
+constexpr double N_MINLOG = 1e-38;  // noisedef.h
+
+// WDL: 1/f noise model has been smoothed out and enhanced with
+// bulk charge effect as well as physical N* equ. and necessary
+// conversion into the SI unit system.
+double Eval1ovFNoise(double Vds, const BSIM4v7Model *model,
+                     const BSIM4v7Instance *here, double freq, double temp)
+{
+    const bsim4SizeDependParam *pParam;
+    double cd, esat, DelClm, EffFreq, N0, Nl, Leff, Leffsq;
+    double T0=0.0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Ssi;
+
+    pParam = here->pParam;
+    cd = fabs(here->BSIM4v7cd);
+    Leff = pParam->BSIM4v7leff - 2.0 * model->BSIM4v7lintnoi;
+    Leffsq = Leff * Leff;
+    esat = 2.0 * here->BSIM4v7vsattemp / here->BSIM4v7ueff;
+    if(model->BSIM4v7em<=0.0) DelClm = 0.0; /* flicker noise modified -JX  */
+    else {
+            T0 = ((((Vds - here->BSIM4v7Vdseff) / pParam->BSIM4v7litl)
+                       + model->BSIM4v7em) / esat);
+            DelClm = pParam->BSIM4v7litl * log (std::max(T0, N_MINLOG));
+            if (DelClm < 0.0)        DelClm = 0.0;  /* bugfix */
+    }
+    EffFreq = pow(freq, model->BSIM4v7ef);
+    T1 = CHARGE_Q * CHARGE_Q * BOLTZMANN * cd * temp * here->BSIM4v7ueff;
+    T2 = 1.0e10 * EffFreq * here->BSIM4v7Abulk * model->BSIM4v7coxe * Leffsq;
+    N0 = model->BSIM4v7coxe * here->BSIM4v7Vgsteff / CHARGE_Q;
+    Nl = model->BSIM4v7coxe * here->BSIM4v7Vgsteff
+       * (1.0 - here->BSIM4v7AbovVgst2Vtm * here->BSIM4v7Vdseff) / CHARGE_Q;
+
+    T3 = model->BSIM4v7oxideTrapDensityA
+       * log(std::max(((N0 + here->BSIM4v7nstar) / (Nl + here->BSIM4v7nstar)), N_MINLOG));
+    T4 = model->BSIM4v7oxideTrapDensityB * (N0 - Nl);
+    T5 = model->BSIM4v7oxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
+
+    T6 = BOLTZMANN * temp * cd * cd;
+    T7 = 1.0e10 * EffFreq * Leffsq * pParam->BSIM4v7weff * here->BSIM4v7nf;
+    T8 = model->BSIM4v7oxideTrapDensityA + model->BSIM4v7oxideTrapDensityB * Nl
+       + model->BSIM4v7oxideTrapDensityC * Nl * Nl;
+    T9 = (Nl + here->BSIM4v7nstar) * (Nl + here->BSIM4v7nstar);
+    Ssi = T1 / T2 * (T3 + T4 + T5) + T6 / T7 * DelClm * T8 / T9;
+    return Ssi;
+}
+
+// One instance of BSIM4v7noise N_DENS. `params` receive the NevalSrc
+// arguments (conductance, current or flicker factor); the caller turns them
+// into densities.
+void bsim4v7_noise_eval(const BSIM4v7Model *model, const BSIM4v7Instance *here,
+                        const double *state0, double freq, double CKTtemp,
+                        std::vector<Device::NoiseSource> *sources,
+                        std::vector<Device::CorrelatedNoiseSource> *corr)
+{
+    const bsim4SizeDependParam *pParam = here->pParam;
+    double T0, T1, T2, T3, T4, T5, T6, T7, T8, T10, T11;
+    double Vds, Ssi, Swi;
+    double tmp=0.0, gdpr, gspr, npart_theta=0.0, npart_beta=0.0, igsquare, bodymode;
+    /* tnoiMod=2 (v4.7) */
+    double eta, Leff, Lvsat, gamma, delta, epsilon, GammaGd0=0.0;
+    double npart_c, sigrat=0.0, C0, omega, ctnoi=0.0;
+    const double m = here->BSIM4v7m;
+    const double fourkT = 4.0 * BOLTZMANN * CKTtemp;
+    const double twoq = 2.0 * CHARGE_Q;
+
+    const int32_t dNodePrime = ucb_to_neo(here->BSIM4v7dNodePrime);
+    const int32_t sNodePrime = ucb_to_neo(here->BSIM4v7sNodePrime);
+    const int32_t dNode      = ucb_to_neo(here->BSIM4v7dNode);
+    const int32_t sNode      = ucb_to_neo(here->BSIM4v7sNode);
+    const int32_t gNodePrime = ucb_to_neo(here->BSIM4v7gNodePrime);
+    const int32_t gNodeExt   = ucb_to_neo(here->BSIM4v7gNodeExt);
+    const int32_t gNodeMid   = ucb_to_neo(here->BSIM4v7gNodeMid);
+    const int32_t bNodePrime = ucb_to_neo(here->BSIM4v7bNodePrime);
+    const int32_t bNode      = ucb_to_neo(here->BSIM4v7bNode);
+    const int32_t sbNode     = ucb_to_neo(here->BSIM4v7sbNode);
+    const int32_t dbNode     = ucb_to_neo(here->BSIM4v7dbNode);
+
+    auto therm = [&](int32_t n1, int32_t n2, double param) {
+        if (sources) sources->push_back({n1, n2, fourkT * param});
+    };
+    auto shot = [&](int32_t n1, int32_t n2, double param) {
+        if (sources) sources->push_back({n1, n2, twoq * fabs(param)});
+    };
+
+    if (model->BSIM4v7tnoiMod == 0)
+    {   if (model->BSIM4v7rdsMod == 0)
+        {   gspr = here->BSIM4v7sourceConductance;
+            gdpr = here->BSIM4v7drainConductance;
+            if (here->BSIM4v7grdsw > 0.0)
+                tmp = 1.0 / here->BSIM4v7grdsw; /* tmp used below */
+            else
+                tmp = 0.0;
+        }
+        else
+        {   gspr = here->BSIM4v7gstot;
+            gdpr = here->BSIM4v7gdtot;
+            tmp = 0.0;
+        }
+    }
+    else if(model->BSIM4v7tnoiMod == 1)
+    {   T5 = here->BSIM4v7Vgsteff / here->BSIM4v7EsatL;
+        T5 *= T5;
+        npart_beta = model->BSIM4v7rnoia * (1.0 + T5
+                   * model->BSIM4v7tnoia * pParam->BSIM4v7leff);
+        npart_theta = model->BSIM4v7rnoib * (1.0 + T5
+                    * model->BSIM4v7tnoib * pParam->BSIM4v7leff);
+        if(npart_theta > 0.9)
+           npart_theta = 0.9;
+        if(npart_theta > 0.9 * npart_beta)
+           npart_theta = 0.9 * npart_beta; //4.6.2
+
+        if (model->BSIM4v7rdsMod == 0)
+        {   gspr = here->BSIM4v7sourceConductance;
+            gdpr = here->BSIM4v7drainConductance;
+        }
+        else
+        {   gspr = here->BSIM4v7gstot;
+            gdpr = here->BSIM4v7gdtot;
+        }
+
+        if (state0[here->BSIM4v7vds] >= 0.0)
+            gspr = gspr * (1.0 + npart_theta * npart_theta * gspr
+                 / here->BSIM4v7IdovVds);
+        else
+            gdpr = gdpr * (1.0 + npart_theta * npart_theta * gdpr
+                 / here->BSIM4v7IdovVds);
+    }
+    else
+    {   /* tnoiMod=2 (v4.7) */
+        if (model->BSIM4v7rdsMod == 0)
+        {   gspr = here->BSIM4v7sourceConductance;
+            gdpr = here->BSIM4v7drainConductance;
+        }
+        else
+        {   gspr = here->BSIM4v7gstot;
+            gdpr = here->BSIM4v7gdtot;
+        }
+    }
+
+    therm(dNodePrime, dNode, gdpr * m);
+    therm(sNodePrime, sNode, gspr * m);
+
+    if (here->BSIM4v7rgateMod == 1)
+    {   therm(gNodePrime, gNodeExt, here->BSIM4v7grgeltd * m);
+    }
+    else if (here->BSIM4v7rgateMod == 2)
+    {
+      T0 = 1.0 + here->BSIM4v7grgeltd/here->BSIM4v7gcrg;
+      T1 = T0 * T0;
+        therm(gNodePrime, gNodeExt, here->BSIM4v7grgeltd * m / T1);
+    }
+    else if (here->BSIM4v7rgateMod == 3)
+    {   therm(gNodeMid, gNodeExt, here->BSIM4v7grgeltd * m);
+    }
+
+    bodymode = 5;
+    if (here->BSIM4v7rbodyMod == 2)
+    {   if( ( !model->BSIM4v7rbps0Given) ||
+          ( !model->BSIM4v7rbpd0Given) )
+            bodymode = 1;
+        else
+        if( (!model->BSIM4v7rbsbx0Given && !model->BSIM4v7rbsby0Given) ||
+            (!model->BSIM4v7rbdbx0Given && !model->BSIM4v7rbdby0Given) )
+            bodymode = 3;
+    }
+
+    if (here->BSIM4v7rbodyMod)
+    {
+      if(bodymode == 5)
+        {
+          therm(bNodePrime, sbNode, here->BSIM4v7grbps * m);
+          therm(bNodePrime, dbNode, here->BSIM4v7grbpd * m);
+          therm(bNodePrime, bNode, here->BSIM4v7grbpb * m);
+          therm(bNode, sbNode, here->BSIM4v7grbsb * m);
+          therm(bNode, dbNode, here->BSIM4v7grbdb * m);
+        }
+      if(bodymode == 3)
+        {
+          therm(bNodePrime, sbNode, here->BSIM4v7grbps * m);
+          therm(bNodePrime, dbNode, here->BSIM4v7grbpd * m);
+          therm(bNodePrime, bNode, here->BSIM4v7grbpb * m);
+        }
+      if(bodymode == 1)
+        {
+          therm(bNodePrime, bNode, here->BSIM4v7grbpb * m);
+        }
+    }
+
+    if(model->BSIM4v7tnoiMod == 2)
+    {
+        eta = 1.0 - here->BSIM4v7Vdseff * here->BSIM4v7AbovVgst2Vtm;
+        T0 = 1.0 - eta;
+        T1 = 1.0 + eta;
+        T2 = T1 + 2.0 * here->BSIM4v7Abulk * model->BSIM4v7vtm / here->BSIM4v7Vgsteff;
+        Leff = pParam->BSIM4v7leff;
+        Lvsat = Leff * (1.0 + here->BSIM4v7Vdseff / here->BSIM4v7EsatL);
+        T6 = Leff / Lvsat;
+
+        T5 = here->BSIM4v7Vgsteff / here->BSIM4v7EsatL;
+        T5 = T5 * T5;
+        gamma = T6 * (0.5 * T1 + T0 * T0 / (6.0 * T2));
+        T3 = T2 * T2;
+        T4 = T0 * T0;
+        T5 = T3 * T3;
+        delta = (T1 / T3 - (5.0 * T1 + T2) * T4 / (15.0 * T5) + T4 * T4 / (9.0 * T5 * T2)) / (6.0 * T6 * T6 * T6);
+        T7 = T0 / T2;
+        epsilon = (T7 - T7 * T7 * T7 / 3.0) / (6.0 * T6);
+
+        T8 = here->BSIM4v7Vgsteff / here->BSIM4v7EsatL;
+        T8 *= T8;
+        npart_c = model->BSIM4v7rnoic * (1.0 + T8
+                * model->BSIM4v7tnoic * Leff);
+        ctnoi = epsilon / sqrt(gamma * delta)
+            * (2.5316 * npart_c);
+
+        npart_beta = model->BSIM4v7rnoia * (1.0 + T8
+            * model->BSIM4v7tnoia * Leff);
+        npart_theta = model->BSIM4v7rnoib * (1.0 + T8
+            * model->BSIM4v7tnoib * Leff);
+        gamma = gamma * (3.0 * npart_beta * npart_beta);
+        delta = delta * (3.75 * npart_theta * npart_theta);
+
+        GammaGd0 = gamma * here->BSIM4v7noiGd0;
+        C0 = here->BSIM4v7Coxeff * pParam->BSIM4v7weffCV * here->BSIM4v7nf * pParam->BSIM4v7leffCV;
+        T0 = C0 / here->BSIM4v7noiGd0;
+        sigrat = T0 * sqrt(delta / gamma);
+    }
+    switch(model->BSIM4v7tnoiMod)
+    {  case 0:
+            T0 = here->BSIM4v7ueff * fabs(here->BSIM4v7qinv);
+            T1 = T0 * tmp + pParam->BSIM4v7leff
+               * pParam->BSIM4v7leff;
+            therm(dNodePrime, sNodePrime,
+                  (T0 / T1) * model->BSIM4v7ntnoi * m);
+            break;
+       case 1:
+            T0 = here->BSIM4v7gm + here->BSIM4v7gmbs + here->BSIM4v7gds;
+            T0 *= T0;
+            igsquare = npart_theta * npart_theta * T0 / here->BSIM4v7IdovVds;
+            T1 = npart_beta * (here->BSIM4v7gm
+               + here->BSIM4v7gmbs) + here->BSIM4v7gds;
+            T2 = T1 * T1 / here->BSIM4v7IdovVds;
+            therm(dNodePrime, sNodePrime, (T2 - igsquare) * m);
+            break;
+        case 2:
+            T2 = GammaGd0;
+            T3 = ctnoi * ctnoi;
+            T4 = 1.0 - T3;
+            therm(dNodePrime, sNodePrime, T2 * T4 * m);
+
+           /* Evaluate output noise due to two correlated noise sources */
+           omega = 2.0 * M_PI * freq;
+           T5 = omega * sigrat;
+           T6 = T5 * T5;
+           T7 = T6 / (1.0 + T6);
+
+           // NevalSrc2 THERMNOISE: 4kT |sqrt(p1) H1 + sqrt(p2) e^(j phi) H2|^2,
+           // which the solver forms from sqrt(4kT p1) and sqrt(4kT p2).
+           if (corr) {
+               if (here->BSIM4v7mode >= 0)  {
+                   corr->push_back({dNodePrime, sNodePrime, gNodePrime, sNodePrime,
+                                    fourkT * (T2 * T3 * m), fourkT * (T2 * T7 * m),
+                                    0.5 * M_PI});
+               }
+               else
+               {
+                   corr->push_back({sNodePrime, dNodePrime, gNodePrime, dNodePrime,
+                                    fourkT * (T2 * T3 * m), fourkT * (T2 * T7 * m),
+                                    0.5 * M_PI});
+               }
+           }
+           break;
+    }
+
+    double flicker = 1.0;  // NevalSrc N_GAIN, then scaled
+    switch(model->BSIM4v7fnoiMod)
+    {  case 0:
+            flicker *= m * model->BSIM4v7kf
+                  * exp(model->BSIM4v7af
+                  * log(std::max(fabs(here->BSIM4v7cd),
+                  N_MINLOG)))
+                  / (pow(freq, model->BSIM4v7ef)
+                  * pParam->BSIM4v7leff
+                  * pParam->BSIM4v7leff
+                  * model->BSIM4v7coxe);
+            break;
+       case 1:
+            Vds = state0[here->BSIM4v7vds];
+            if (Vds < 0.0)
+                Vds = -Vds;
+
+            Ssi = Eval1ovFNoise(Vds, model, here,
+                freq, CKTtemp);
+            T10 = model->BSIM4v7oxideTrapDensityA
+                * BOLTZMANN * CKTtemp;
+            T11 = pParam->BSIM4v7weff * here->BSIM4v7nf * pParam->BSIM4v7leff
+                * pow(freq, model->BSIM4v7ef) * 1.0e10
+                * here->BSIM4v7nstar * here->BSIM4v7nstar;
+            Swi = T10 / T11 * here->BSIM4v7cd
+                * here->BSIM4v7cd;
+            T1 = Swi + Ssi;
+            if (T1 > 0.0)
+                flicker *= m * (Ssi * Swi) / T1;
+            else
+                flicker *= 0.0;
+            break;
+    }
+    if (sources) sources->push_back({dNodePrime, sNodePrime, flicker});
+
+    if(here->BSIM4v7mode >= 0) {  /* bugfix  */
+        shot(gNodePrime, sNodePrime, m * (here->BSIM4v7Igs + here->BSIM4v7Igcs));
+        shot(gNodePrime, dNodePrime, m * (here->BSIM4v7Igd + here->BSIM4v7Igcd));
+    } else {
+        shot(gNodePrime, sNodePrime, m * (here->BSIM4v7Igs + here->BSIM4v7Igcd));
+        shot(gNodePrime, dNodePrime, m * (here->BSIM4v7Igd + here->BSIM4v7Igcs));
+    }
+    shot(gNodePrime, bNodePrime, m * here->BSIM4v7Igb);
+}
+
+} // namespace
 
 std::vector<Device::NoiseSource>
 BSIM4v7Device::noise_sources(double freq,
                               const std::vector<double>& /*dc_solution*/) const {
-    const auto* model  = model_;
-    const auto& inst   = inst_;
-    const auto* pParam = inst.pParam;
-
-    // Guard: if setup hasn't run yet pParam is null.
-    if (!pParam) return {};
-
-    const double m   = inst.BSIM4v7m;
-    const double kT  = BOLTZMANN * sim_temp_;
-    const double fourKT = 4.0 * kT;
-
-    // Node indices (neospice convention)
-    const int32_t dp_neo = ucb_to_neo(inst.BSIM4v7dNodePrime);
-    const int32_t sp_neo = ucb_to_neo(inst.BSIM4v7sNodePrime);
-    const int32_t d_neo  = ucb_to_neo(inst.BSIM4v7dNode);
-    const int32_t s_neo  = ucb_to_neo(inst.BSIM4v7sNode);
-    const int32_t gp_neo = ucb_to_neo(inst.BSIM4v7gNodePrime);
-    const int32_t ge_neo = ucb_to_neo(inst.BSIM4v7gNodeExt);
-    const int32_t gm_neo = ucb_to_neo(inst.BSIM4v7gNodeMid);
-    const int32_t bp_neo = ucb_to_neo(inst.BSIM4v7bNodePrime);
-    const int32_t b_neo  = ucb_to_neo(inst.BSIM4v7bNode);
-    const int32_t sb_neo = ucb_to_neo(inst.BSIM4v7sbNode);
-    const int32_t db_neo = ucb_to_neo(inst.BSIM4v7dbNode);
-
+    if (!inst_.pParam || !state0_ || state_base_ < 0) return {};
     std::vector<NoiseSource> sources;
     sources.reserve(16);
-
-    // -----------------------------------------------------------------------
-    // 1. Drain / Source series resistance thermal noise
-    // -----------------------------------------------------------------------
-    double gspr, gdpr;
-    if (model->BSIM4v7rdsMod == 0) {
-        gdpr = inst.BSIM4v7drainConductance;
-        gspr = inst.BSIM4v7sourceConductance;
-    } else {
-        gdpr = inst.BSIM4v7gdtot;
-        gspr = inst.BSIM4v7gstot;
-    }
-
-    // tnoiMod=1: modify gspr/gdpr with npart_theta (b4v7noi.c:237-242)
-    double npart_beta = 0.0, npart_theta = 0.0;
-    if (model->BSIM4v7tnoiMod == 1) {
-        double T5_sq = 0.0;
-        if (inst.BSIM4v7EsatL > 0.0) {
-            T5_sq = (inst.BSIM4v7Vgsteff / inst.BSIM4v7EsatL)
-                  * (inst.BSIM4v7Vgsteff / inst.BSIM4v7EsatL);
-        }
-        npart_beta  = model->BSIM4v7rnoia
-                    * (1.0 + T5_sq * model->BSIM4v7tnoia * pParam->BSIM4v7leff);
-        npart_theta = model->BSIM4v7rnoib
-                    * (1.0 + T5_sq * model->BSIM4v7tnoib * pParam->BSIM4v7leff);
-        if (npart_theta > 0.9)
-            npart_theta = 0.9;
-        if (npart_theta > 0.9 * npart_beta)
-            npart_theta = 0.9 * npart_beta;
-
-        const double IdovVds = inst.BSIM4v7IdovVds;
-        if (state0_ && state_base_ >= 0 && IdovVds > 0.0) {
-            if (state0_[state_base_ + 3] >= 0.0)
-                gspr = gspr * (1.0 + npart_theta * npart_theta * gspr / IdovVds);
-            else
-                gdpr = gdpr * (1.0 + npart_theta * npart_theta * gdpr / IdovVds);
-        }
-    }
-
-    if (gdpr > 0.0)
-        sources.push_back({dp_neo, d_neo, fourKT * gdpr * m});
-    if (gspr > 0.0)
-        sources.push_back({sp_neo, s_neo, fourKT * gspr * m});
-
-    // -----------------------------------------------------------------------
-    // 2. Gate resistance thermal noise (rgateMod 1, 2, 3)
-    // -----------------------------------------------------------------------
-    if (inst.BSIM4v7rgateMod == 1) {
-        const double geltd = inst.BSIM4v7grgeltd;
-        if (geltd > 0.0)
-            sources.push_back({gp_neo, ge_neo, fourKT * geltd * m});
-    } else if (inst.BSIM4v7rgateMod == 2) {
-        const double geltd = inst.BSIM4v7grgeltd;
-        const double gcrg  = inst.BSIM4v7gcrg;
-        if (geltd > 0.0 && gcrg > 0.0) {
-            // Effective gate resistance with charge-redistribution correction
-            const double T0 = 1.0 + geltd / gcrg;
-            const double T1 = T0 * T0;
-            sources.push_back({gp_neo, ge_neo, fourKT * (geltd / T1) * m});
-        }
-    } else if (inst.BSIM4v7rgateMod == 3) {
-        const double geltd = inst.BSIM4v7grgeltd;
-        if (geltd > 0.0)
-            sources.push_back({gm_neo, ge_neo, fourKT * geltd * m});
-    }
-
-    // -----------------------------------------------------------------------
-    // 3. Body resistance thermal noise (rbodyMod > 0)
-    // -----------------------------------------------------------------------
-    if (inst.BSIM4v7rbodyMod) {
-        // Determine bodymode from rbodyMod and given parameters
-        int bodymode = 5;
-        if (inst.BSIM4v7rbodyMod == 2) {
-            if (!model->BSIM4v7rbps0Given || !model->BSIM4v7rbpd0Given)
-                bodymode = 1;
-            else if ((!model->BSIM4v7rbsbx0Given && !model->BSIM4v7rbsby0Given) ||
-                     (!model->BSIM4v7rbdbx0Given && !model->BSIM4v7rbdby0Given))
-                bodymode = 3;
-        }
-
-        if (bodymode == 5) {
-            if (inst.BSIM4v7grbps > 0.0)
-                sources.push_back({bp_neo, sb_neo, fourKT * inst.BSIM4v7grbps * m});
-            if (inst.BSIM4v7grbpd > 0.0)
-                sources.push_back({bp_neo, db_neo, fourKT * inst.BSIM4v7grbpd * m});
-            if (inst.BSIM4v7grbpb > 0.0)
-                sources.push_back({bp_neo, b_neo,  fourKT * inst.BSIM4v7grbpb * m});
-            if (inst.BSIM4v7grbsb > 0.0)
-                sources.push_back({b_neo, sb_neo,  fourKT * inst.BSIM4v7grbsb * m});
-            if (inst.BSIM4v7grbdb > 0.0)
-                sources.push_back({b_neo, db_neo,  fourKT * inst.BSIM4v7grbdb * m});
-        } else if (bodymode == 3) {
-            if (inst.BSIM4v7grbps > 0.0)
-                sources.push_back({bp_neo, sb_neo, fourKT * inst.BSIM4v7grbps * m});
-            if (inst.BSIM4v7grbpd > 0.0)
-                sources.push_back({bp_neo, db_neo, fourKT * inst.BSIM4v7grbpd * m});
-            if (inst.BSIM4v7grbpb > 0.0)
-                sources.push_back({bp_neo, b_neo,  fourKT * inst.BSIM4v7grbpb * m});
-        } else { // bodymode == 1
-            if (inst.BSIM4v7grbpb > 0.0)
-                sources.push_back({bp_neo, b_neo,  fourKT * inst.BSIM4v7grbpb * m});
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // 4. Channel thermal noise (tnoiMod 0, 1, or 2)
-    // -----------------------------------------------------------------------
-    double channel_noise = 0.0;
-
-    // NOTE: In ngspice b4v7noi.c, the channel noise conductance G is passed
-    // to NevalSrc(..., THERMNOISE, ..., G*m) which computes PSD = 4kT*G*m.
-    // All cases below compute a conductance G_ch and then set:
-    //   channel_noise = fourKT * G_ch * m   (A^2/Hz)
-    switch (model->BSIM4v7tnoiMod) {
-      case 0: {
-        // b4v7noi.c:427-434: G_ch = (T0/T1) * ntnoi
-        // where T1 = T0*tmp + Leff^2, tmp = 1/grdsw when rdsMod=0
-        const double T0   = inst.BSIM4v7ueff * std::abs(inst.BSIM4v7qinv);
-        const double Leff_ch = pParam->BSIM4v7leff;
-        double tmp = 0.0;
-        if (model->BSIM4v7rdsMod == 0 && inst.BSIM4v7grdsw > 0.0)
-            tmp = 1.0 / inst.BSIM4v7grdsw;
-        const double T1   = T0 * tmp + Leff_ch * Leff_ch;
-        if (T1 > 0.0) {
-            const double G_ch = (T0 / T1) * model->BSIM4v7ntnoi;
-            channel_noise = fourKT * G_ch * m;
-        }
-        break;
-      }
-      case 1: {
-        // b4v7noi.c:436-446: uses npart_beta/npart_theta from above
-        const double IdovVds = inst.BSIM4v7IdovVds;
-        if (std::abs(IdovVds) > 0.0) {
-            const double T0   = inst.BSIM4v7gm + inst.BSIM4v7gmbs + inst.BSIM4v7gds;
-            const double igsq = npart_theta * npart_theta * T0 * T0 / IdovVds;
-            const double T1   = npart_beta * (inst.BSIM4v7gm + inst.BSIM4v7gmbs)
-                              + inst.BSIM4v7gds;
-            const double T2   = T1 * T1 / IdovVds;
-            const double G_ch = std::max(0.0, T2 - igsq);
-            channel_noise = fourKT * G_ch * m;
-        } else {
-            const double G_ch = (2.0 / 3.0)
-                              * (std::abs(inst.BSIM4v7gm) + inst.BSIM4v7gds);
-            channel_noise = fourKT * G_ch * m;
-        }
-        break;
-      }
-      case 2:
-      default: {
-        // tnoiMod 2 (v4.7 holistic model with drain-gate correlation).
-        // Uncorrelated part: GammaGd0 * (1 - ctnoi^2).
-        // Correlated part handled by correlated_noise_sources().
-        if (inst.BSIM4v7noiGd0 > 0.0) {
-            const double Leff  = pParam->BSIM4v7leff;
-            const double EsatL = (inst.BSIM4v7EsatL > 0.0) ? inst.BSIM4v7EsatL : 1e-10;
-            const double Lvsat = Leff * (1.0 + inst.BSIM4v7Vdseff / EsatL);
-            const double T6    = (Lvsat > 0.0) ? Leff / Lvsat : 1.0;
-            const double eta   = 1.0 - inst.BSIM4v7Vdseff * inst.BSIM4v7AbovVgst2Vtm;
-            const double T0v   = 1.0 - eta;
-            const double T1v   = 1.0 + eta;
-            const double T2v   = T1v + 2.0 * inst.BSIM4v7Abulk * model->BSIM4v7vtm
-                                       / std::max(inst.BSIM4v7Vgsteff, 1e-15);
-            const double T8sq  = (inst.BSIM4v7Vgsteff / EsatL)
-                               * (inst.BSIM4v7Vgsteff / EsatL);
-
-            const double gamma_raw = T6 * (0.5 * T1v + T0v * T0v / (6.0 * T2v));
-            const double T3v   = T2v * T2v;
-            const double T4v   = T0v * T0v;
-            const double T5v   = T3v * T3v;
-            const double delta_raw = (T1v / T3v
-                    - (5.0 * T1v + T2v) * T4v / (15.0 * T5v)
-                    + T4v * T4v / (9.0 * T5v * T2v))
-                    / (6.0 * T6 * T6 * T6);
-            const double T7v   = T0v / T2v;
-            const double epsilon = (T7v - T7v * T7v * T7v / 3.0) / (6.0 * T6);
-
-            const double npart_c = model->BSIM4v7rnoic
-                    * (1.0 + T8sq * model->BSIM4v7tnoic * Leff);
-            const double ctnoi_raw = (gamma_raw > 0.0 && delta_raw > 0.0)
-                    ? epsilon / std::sqrt(gamma_raw * delta_raw) * 2.5316 * npart_c
-                    : 0.0;
-            const double ctnoi = std::min(ctnoi_raw, 1.0);
-
-            const double npart_b = model->BSIM4v7rnoia
-                    * (1.0 + T8sq * model->BSIM4v7tnoia * Leff);
-            const double gamma  = gamma_raw * 3.0 * npart_b * npart_b;
-            const double GammaGd0 = gamma * inst.BSIM4v7noiGd0;
-            const double T4_uncorr = 1.0 - ctnoi * ctnoi;
-            channel_noise = fourKT * GammaGd0 * T4_uncorr * m;
-        } else {
-            const double G_ch = (2.0 / 3.0)
-                              * (std::abs(inst.BSIM4v7gm) + inst.BSIM4v7gds);
-            channel_noise = fourKT * G_ch * m;
-        }
-        break;
-      }
-    }
-
-    if (channel_noise > 0.0)
-        sources.push_back({dp_neo, sp_neo, channel_noise});
-
-    // -----------------------------------------------------------------------
-    // 5. Flicker (1/f) noise
-    // -----------------------------------------------------------------------
-    if (freq > 0.0) {
-        double flicker_noise = 0.0;
-        const double cd    = std::abs(inst.BSIM4v7cd);
-        const double Leff  = pParam->BSIM4v7leff;
-        const double Leff2 = Leff * Leff;
-
-        switch (model->BSIM4v7fnoiMod) {
-          case 0: {
-            // Simple KF/AF model (ngspice fnoiMod == 0):
-            //   Sid = kf * |Id|^af / (coxe * Leff^2 * f^ef) * m
-            const double kf   = model->BSIM4v7kf;
-            const double af   = model->BSIM4v7af;
-            const double ef   = model->BSIM4v7ef;
-            const double coxe = model->BSIM4v7coxe;
-            if (kf > 0.0 && coxe > 0.0 && Leff2 > 0.0) {
-                const double cd_safe = std::max(cd, NOISE_MINLOG);
-                flicker_noise = kf * std::pow(cd_safe, af)
-                              / (std::pow(freq, ef) * Leff2 * coxe) * m;
-            }
-            break;
-          }
-          case 1: {
-            // Unified 1/f noise model matching ngspice b4v7noi.c:500-519.
-            // Ssi = Eval1ovFNoise(Vds) — charge-trapping + CLM terms summed
-            // Swi = outer scattering-limited term
-            // Combined: flicker = m * Ssi * Swi / (Ssi + Swi)
-            double Vds_abs = 0.0;
-            if (state0_ && state_base_ >= 0)
-                Vds_abs = std::fabs(state0_[state_base_ + 3]);
-
-            const double ueff    = inst.BSIM4v7ueff;
-            const double Vgsteff = inst.BSIM4v7Vgsteff;
-            const double Vdseff  = inst.BSIM4v7Vdseff;
-            const double coxe    = model->BSIM4v7coxe;
-            const double nstar   = inst.BSIM4v7nstar;
-            const double AbovVgst2Vtm = inst.BSIM4v7AbovVgst2Vtm;
-            const double Abulk   = inst.BSIM4v7Abulk;
-            const double weff    = pParam->BSIM4v7weff;
-            const double nf      = inst.BSIM4v7nf;
-            const double temp    = sim_temp_;
-
-            // Noise effective Leff (b4v7noi.c:50)
-            const double Lnoi  = Leff - 2.0 * model->BSIM4v7lintnoi;
-            const double Lnoi2 = Lnoi * Lnoi;
-
-            // --- Eval1ovFNoise (b4v7noi.c:37-79) ---
-            const double esat = (ueff > 0.0)
-                              ? 2.0 * inst.BSIM4v7vsattemp / ueff : 1e10;
-
-            double DelClm = 0.0;
-            if (model->BSIM4v7em > 0.0) {
-                const double litl = pParam->BSIM4v7litl;
-                if (litl > 0.0 && esat > 0.0) {
-                    const double T0_d = ((Vds_abs - Vdseff) / litl
-                                        + model->BSIM4v7em) / esat;
-                    DelClm = litl * std::log(std::max(T0_d, NOISE_MINLOG));
-                    if (DelClm < 0.0) DelClm = 0.0;
-                }
-            }
-
-            const double EffFreq = std::pow(freq, model->BSIM4v7ef);
-            const double N0 = (coxe > 0.0)
-                            ? coxe * Vgsteff / CHARGE_Q : 0.0;
-            const double Nl = (coxe > 0.0)
-                            ? coxe * Vgsteff * (1.0 - AbovVgst2Vtm * Vdseff)
-                              / CHARGE_Q : 0.0;
-
-            const double T3 = model->BSIM4v7oxideTrapDensityA
-                            * std::log(std::max((N0 + nstar)
-                                / std::max(Nl + nstar, NOISE_MINLOG),
-                                NOISE_MINLOG));
-            const double T4 = model->BSIM4v7oxideTrapDensityB * (N0 - Nl);
-            const double T5 = model->BSIM4v7oxideTrapDensityC
-                            * 0.5 * (N0 * N0 - Nl * Nl);
-
-            // Ssi = both terms summed (b4v7noi.c:77)
-            double Ssi = 0.0;
-            if (EffFreq > 0.0 && Abulk > 0.0 && coxe > 0.0 && Lnoi2 > 0.0) {
-                const double T1 = CHARGE_Q * CHARGE_Q * BOLTZMANN * temp
-                                * cd * ueff;
-                const double T2 = 1.0e10 * EffFreq * Abulk * coxe * Lnoi2;
-                const double T6 = BOLTZMANN * temp * cd * cd;
-                const double T7 = 1.0e10 * EffFreq * Lnoi2 * weff * nf;
-                const double Nls = Nl + nstar;
-                const double T8 = model->BSIM4v7oxideTrapDensityA
-                                + model->BSIM4v7oxideTrapDensityB * Nl
-                                + model->BSIM4v7oxideTrapDensityC * Nl * Nl;
-                const double T9 = Nls * Nls;
-
-                if (T2 > 0.0 && T7 > 0.0 && T9 > 0.0)
-                    Ssi = T1 / T2 * (T3 + T4 + T5)
-                        + T6 / T7 * DelClm * T8 / T9;
-            }
-
-            // --- Outer Swi (b4v7noi.c:507-513) ---
-            // Uses raw Leff (not Lnoi) and nstar^2 (not Nls^2)
-            double Swi = 0.0;
-            if (EffFreq > 0.0 && weff > 0.0 && nf > 0.0
-                && Leff > 0.0 && nstar > 0.0) {
-                const double T10 = model->BSIM4v7oxideTrapDensityA
-                                 * BOLTZMANN * temp;
-                const double T11 = weff * nf * Leff * EffFreq * 1.0e10
-                                 * nstar * nstar;
-                Swi = T10 / T11 * cd * cd;
-            }
-
-            const double T1_tot = Swi + Ssi;
-            if (T1_tot > 0.0)
-                flicker_noise = m * (Ssi * Swi) / T1_tot;
-
-            break;
-          }
-          default:
-            break;
-        }
-
-        if (flicker_noise > 0.0)
-            sources.push_back({dp_neo, sp_neo, flicker_noise});
-    }
-
-    // -----------------------------------------------------------------------
-    // 6. Gate current shot noise (b4v7noi.c:526-548)
-    //    PSD = 2*q*|I| for each gate tunneling path.
-    // -----------------------------------------------------------------------
-    {
-        const double two_q = 2.0 * CHARGE_Q;
-        double Igs_total, Igd_total;
-        if (inst.BSIM4v7mode >= 0) {
-            Igs_total = inst.BSIM4v7Igs + inst.BSIM4v7Igcs;
-            Igd_total = inst.BSIM4v7Igd + inst.BSIM4v7Igcd;
-        } else {
-            Igs_total = inst.BSIM4v7Igs + inst.BSIM4v7Igcd;
-            Igd_total = inst.BSIM4v7Igd + inst.BSIM4v7Igcs;
-        }
-        if (std::fabs(Igs_total) > 0.0)
-            sources.push_back({gp_neo, sp_neo,
-                               two_q * std::fabs(m * Igs_total)});
-        if (std::fabs(Igd_total) > 0.0)
-            sources.push_back({gp_neo, dp_neo,
-                               two_q * std::fabs(m * Igd_total)});
-        if (std::fabs(inst.BSIM4v7Igb) > 0.0)
-            sources.push_back({gp_neo, bp_neo,
-                               two_q * std::fabs(m * inst.BSIM4v7Igb)});
-    }
-
+    bsim4v7_noise_eval(model_, &inst_, state0_, freq, sim_temp_, &sources, nullptr);
     return sources;
 }
 
-// ---------------------------------------------------------------------------
-// correlated_noise_sources — tnoiMod=2 gate-drain correlated noise (CORLNOIZ)
-//
-// Returns the correlated noise pair: drain current noise (dp↔sp) coupled to
-// gate-induced noise (gp↔sp) with π/2 phase.  The frequency-dependent gate
-// noise PSD uses sigrat: T7 = (ω·sigrat)² / (1+(ω·sigrat)²).
-// ---------------------------------------------------------------------------
 std::vector<Device::CorrelatedNoiseSource>
 BSIM4v7Device::correlated_noise_sources(double freq,
                                          const std::vector<double>& /*dc_solution*/) const {
-    const auto* model  = model_;
-    const auto& inst   = inst_;
-    const auto* pParam = inst.pParam;
-    if (!pParam) return {};
-    if (model->BSIM4v7tnoiMod != 2) return {};
-    if (inst.BSIM4v7noiGd0 <= 0.0) return {};
-
-    const double m   = inst.BSIM4v7m;
-    const double kT  = BOLTZMANN * sim_temp_;
-    const double fourKT = 4.0 * kT;
-
-    const double Leff  = pParam->BSIM4v7leff;
-    const double EsatL = (inst.BSIM4v7EsatL > 0.0) ? inst.BSIM4v7EsatL : 1e-10;
-    const double Lvsat = Leff * (1.0 + inst.BSIM4v7Vdseff / EsatL);
-    const double T6    = (Lvsat > 0.0) ? Leff / Lvsat : 1.0;
-    const double eta   = 1.0 - inst.BSIM4v7Vdseff * inst.BSIM4v7AbovVgst2Vtm;
-    const double T0v   = 1.0 - eta;
-    const double T1v   = 1.0 + eta;
-    const double T2v   = T1v + 2.0 * inst.BSIM4v7Abulk * model->BSIM4v7vtm
-                               / std::max(inst.BSIM4v7Vgsteff, 1e-15);
-    const double T8sq  = (inst.BSIM4v7Vgsteff / EsatL)
-                       * (inst.BSIM4v7Vgsteff / EsatL);
-
-    const double gamma_raw = T6 * (0.5 * T1v + T0v * T0v / (6.0 * T2v));
-    const double T3v   = T2v * T2v;
-    const double T4v   = T0v * T0v;
-    const double T5v   = T3v * T3v;
-    const double delta_raw = (T1v / T3v
-            - (5.0 * T1v + T2v) * T4v / (15.0 * T5v)
-            + T4v * T4v / (9.0 * T5v * T2v))
-            / (6.0 * T6 * T6 * T6);
-    const double T7v   = T0v / T2v;
-    const double epsilon = (T7v - T7v * T7v * T7v / 3.0) / (6.0 * T6);
-
-    const double npart_c = model->BSIM4v7rnoic
-            * (1.0 + T8sq * model->BSIM4v7tnoic * Leff);
-    if (gamma_raw <= 0.0 || delta_raw <= 0.0) return {};
-    const double ctnoi_raw = epsilon / std::sqrt(gamma_raw * delta_raw) * 2.5316 * npart_c;
-    const double ctnoi = std::min(ctnoi_raw, 1.0);
-    if (ctnoi * ctnoi < 1e-30) return {};
-
-    const double npart_b   = model->BSIM4v7rnoia
-            * (1.0 + T8sq * model->BSIM4v7tnoia * Leff);
-    const double npart_th  = model->BSIM4v7rnoib
-            * (1.0 + T8sq * model->BSIM4v7tnoib * Leff);
-    const double gamma  = gamma_raw * 3.0 * npart_b * npart_b;
-    const double delta  = delta_raw * 3.75 * npart_th * npart_th;
-    const double GammaGd0 = gamma * inst.BSIM4v7noiGd0;
-
-    const double C0 = inst.BSIM4v7Coxeff * pParam->BSIM4v7weffCV
-                     * inst.BSIM4v7nf * pParam->BSIM4v7leffCV;
-    const double sigrat = (inst.BSIM4v7noiGd0 > 0.0 && gamma > 0.0)
-            ? (C0 / inst.BSIM4v7noiGd0) * std::sqrt(delta / gamma)
-            : 0.0;
-
-    const double omega = 2.0 * M_PI * freq;
-    const double T5_os = omega * sigrat;
-    const double T6_os = T5_os * T5_os;
-    const double T7_os = T6_os / (1.0 + T6_os);
-
-    const double psd1 = fourKT * GammaGd0 * ctnoi * ctnoi * m;
-    const double psd2 = fourKT * GammaGd0 * T7_os * m;
-
-    const int32_t dp_neo = ucb_to_neo(inst.BSIM4v7dNodePrime);
-    const int32_t sp_neo = ucb_to_neo(inst.BSIM4v7sNodePrime);
-    const int32_t gp_neo = ucb_to_neo(inst.BSIM4v7gNodePrime);
-
-    std::vector<CorrelatedNoiseSource> result;
-    if (inst.BSIM4v7mode >= 0) {
-        result.push_back({dp_neo, sp_neo, gp_neo, sp_neo, psd1, psd2, 0.5 * M_PI});
-    } else {
-        result.push_back({sp_neo, dp_neo, gp_neo, dp_neo, psd1, psd2, 0.5 * M_PI});
-    }
-    return result;
+    if (!inst_.pParam || !state0_ || state_base_ < 0) return {};
+    if (model_->BSIM4v7tnoiMod != 2) return {};
+    std::vector<CorrelatedNoiseSource> corr;
+    bsim4v7_noise_eval(model_, &inst_, state0_, freq, sim_temp_, nullptr, &corr);
+    return corr;
 }
 
 // ---------------------------------------------------------------------------

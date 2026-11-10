@@ -3516,6 +3516,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     r->set_width(parse_spice_number(tok.substr(2)));
                 else if (tok.starts_with("l="))
                     r->set_length(parse_spice_number(tok.substr(2)));
+                else if (tok.starts_with("noisy="))
+                    // RES_NOISY is IF_INTEGER: INPgetValue rounds floor(0.5 + x).
+                    r->set_noisy(static_cast<int>(std::floor(0.5 + parse_spice_number(tok.substr(6)))));
+                else if (tok.starts_with("noise="))
+                    r->set_noisy(static_cast<int>(std::floor(0.5 + parse_spice_number(tok.substr(6)))));
             }
             // Made once the card has been read, so a card taken back from
             // library text leaves no model to evaluate.

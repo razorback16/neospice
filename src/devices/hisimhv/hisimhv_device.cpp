@@ -730,101 +730,57 @@ std::optional<double> HSMHVDevice::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — HiSIM_HV noise model
-//
-// Implements noise sources from hsmhvnoi.c:
-//   1. Drain/source series resistance thermal noise
-//   2. Channel thermal noise (HiSIM model)
-//   3. Flicker (1/f) noise (HiSIM model)
-//   4. Induced gate noise (projected onto drain-source, correlated component)
-//   5. Shot noise (Igs, Igd, Igb)
+// noise_sources — ngspice 47 hisimhv2/hsmhv2noi.c (HSMHV2noise, N_CALC /
+// N_DENS), translated line for line. 47 has only the .rd, .rs, .id, .1ovf
+// and .ign sources; each is the N_GAIN density times the factor below, with
+// HiSIM's C_KB (hsmhv2evalenv.h). The noise temperature is CKTtemp, plus
+// DTEMP when given, plus the self-heating rise in state0 deltemp. The
+// instance quantities already include Mfactor (hsmhvld.c, hsmhveval.c).
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource>
 HSMHVDevice::noise_sources(double freq,
                             const std::vector<double>& /*dc_solution*/) const {
-    const auto* model = model_;
-    const auto& inst  = inst_;
+    const HSMHVModel *model = model_;
+    const HSMHVInstance *here = &inst_;
+    if (!state0_ || state_base_ < 0) return {};
 
-    const double TTEMP = (inst.HSMHV_dtemp_Given) ? (sim_temp_ + inst.HSMHV_dtemp)
-                       : sim_temp_;
-    // hsmhv2noi.c multiplies every source by 4 * C_KB * TTEMP, with HiSIM's
-    // own C_KB = 1.3806226e-23 (hsmhv2evalenv.h), not CONSTboltz.
-    constexpr double C_KB_HSMHV = 1.3806226e-23;
-    const double fourKT = 4.0 * C_KB_HSMHV * TTEMP;
+    constexpr double C_KB = 1.3806226e-23;  // hsmhv2evalenv.h
+    double G = 0.0 ;
+    double TTEMP = 0.0 ;
 
-    // Node indices (neospice convention)
-    const int32_t dp_neo = ucb_to_neo(inst.HSMHVdNodePrime);
-    const int32_t sp_neo = ucb_to_neo(inst.HSMHVsNodePrime);
-    const int32_t d_neo  = ucb_to_neo(inst.HSMHVdNode);
-    const int32_t s_neo  = ucb_to_neo(inst.HSMHVsNode);
-    const int32_t gp_neo = ucb_to_neo(inst.HSMHVgNodePrime);
-    const int32_t bp_neo = ucb_to_neo(inst.HSMHVbNodePrime);
+    const int32_t dNodePrime = ucb_to_neo(here->HSMHVdNodePrime);
+    const int32_t sNodePrime = ucb_to_neo(here->HSMHVsNodePrime);
+    const int32_t dNode      = ucb_to_neo(here->HSMHVdNode);
+    const int32_t sNode      = ucb_to_neo(here->HSMHVsNode);
 
     std::vector<NoiseSource> sources;
-    sources.reserve(8);
+    sources.reserve(5);
 
-    // -----------------------------------------------------------------------
-    // 1. Drain / Source series resistance thermal noise
-    //    ngspice: corsrd == 1 || corsrd == 3
-    // -----------------------------------------------------------------------
-    //    HSMHVdrainConductance and HSMHVsourceConductance are Mfactor / R
-    //    (eval code), so they are used without another factor of m.
-    if (model->HSMHV_corsrd == 1 || model->HSMHV_corsrd == 3) {
-        const double gdpr = inst.HSMHVdrainConductance;
-        const double gspr = inst.HSMHVsourceConductance;
+    /* temperature */
+    TTEMP = sim_temp_;  // CKTtemp
+    if ( here->HSMHV_dtemp_Given ) { TTEMP = TTEMP + here->HSMHV_dtemp ; }
+    TTEMP = TTEMP + state0_[here->HSMHVdeltemp] ;
 
-        if (gdpr > 0.0)
-            sources.push_back({dp_neo, d_neo, fourKT * gdpr});
-        if (gspr > 0.0)
-            sources.push_back({sp_neo, s_neo, fourKT * gspr});
+    /* rs/rd thermal noise */
+    if ( model->HSMHV_corsrd == 1 || model->HSMHV_corsrd == 3 ||  model->HSMHV_cordrift == 1 ) {
+      sources.push_back({dNodePrime, dNode, 4 * C_KB * TTEMP * here->HSMHVdrainConductance});
+      sources.push_back({sNodePrime, sNode, 4 * C_KB * TTEMP * here->HSMHVsourceConductance});
     }
 
-    // -----------------------------------------------------------------------
-    // 2. Channel thermal noise (HiSIM model)
-    //    HSMHV_noithrml is already multiplied by Mfactor in eval code.
-    //    Here we use 'inst.HSMHV_noithrml' which is Mfactor * Nthrml,
-    //    so we do NOT multiply by 'm' again (m == Mfactor).
-    // -----------------------------------------------------------------------
-    double channel_noise = fourKT * inst.HSMHV_noithrml;
-    if (channel_noise > 0.0)
-        sources.push_back({dp_neo, sp_neo, channel_noise});
-
-    // -----------------------------------------------------------------------
-    // 3. Flicker (1/f) noise (HiSIM model)
-    //    HSMHV_noiflick is already multiplied by Mfactor in eval code.
-    //    ngspice divides by freq^falph at noise-analysis time.
-    // -----------------------------------------------------------------------
-    if (freq > 0.0 && inst.HSMHV_noiflick != 0.0) {
-        double flicker = inst.HSMHV_noiflick / std::pow(freq, model->HSMHV_falph);
-        if (flicker > 0.0)
-            sources.push_back({dp_neo, sp_neo, flicker});
-    }
-
-    // -----------------------------------------------------------------------
-    // 4. Induced gate noise (projected onto drain-source, correlated part)
-    //    ngspice: noiigate * noicross^2 * freq^2  (between dp and sp)
-    //    HSMHV_noiigate is already multiplied by Mfactor in eval code.
-    // -----------------------------------------------------------------------
-    if (freq > 0.0 && inst.HSMHV_noiigate > 0.0
-        && inst.HSMHV_noicross != 0.0) {
-        double ign = inst.HSMHV_noiigate
-                   * inst.HSMHV_noicross * inst.HSMHV_noicross
-                   * freq * freq;
-        if (ign > 0.0)
-            sources.push_back({dp_neo, sp_neo, ign});
-    }
-
-    // -----------------------------------------------------------------------
-    // 5. Shot noise (gate tunneling: Igs, Igd, Igb)
-    //    HSMHV_igs/igd/igb are already multiplied by Mfactor in eval code.
-    // -----------------------------------------------------------------------
-    const double CHARGE_Q = 1.60217663e-19;
-    if (std::abs(inst.HSMHV_igs) > 0.0)
-        sources.push_back({gp_neo, sp_neo, 2.0 * CHARGE_Q * std::abs(inst.HSMHV_igs)});
-    if (std::abs(inst.HSMHV_igd) > 0.0)
-        sources.push_back({gp_neo, dp_neo, 2.0 * CHARGE_Q * std::abs(inst.HSMHV_igd)});
-    if (std::abs(inst.HSMHV_igb) > 0.0)
-        sources.push_back({gp_neo, bp_neo, 2.0 * CHARGE_Q * std::abs(inst.HSMHV_igb)});
+    switch( model->HSMHV_noise ) {
+    case 1:
+      /* channel thermal noise: HiSIMHV model */
+      G = here->HSMHV_noithrml ;
+      sources.push_back({dNodePrime, sNodePrime, 4 * C_KB * TTEMP * G});
+      /* flicker noise: HiSIM model */
+      sources.push_back({dNodePrime, sNodePrime,
+                         here->HSMHV_noiflick / pow(freq, model->HSMHV_falph)});
+      /* induced gate noise: HiSIM model */
+      sources.push_back({dNodePrime, sNodePrime,
+                         here->HSMHV_noiigate * here->HSMHV_noicross * here->HSMHV_noicross
+                             * freq * freq});
+      break;
+    }  // HSMHV2setup always sets noise = 1.
 
     return sources;
 }

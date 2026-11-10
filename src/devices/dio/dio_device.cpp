@@ -480,22 +480,22 @@ std::vector<Device::NoiseSource> DIODevice::noise_sources(
     const int32_t neg_node       = inst_.DIOnegNode      - 1;
     const int32_t pos_prime_node = inst_.DIOposPrimeNode - 1;
 
-    // dtemp = DIOtemp - CKTtemp when TEMP is given, else DIOdtemp.
-    const double T = inst_.DIOtempGiven ? inst_.DIOtemp : sim_temp() + inst_.DIOdtemp;
+    // dionoise.c: dtemp = DIOtemp - CKTtemp when TEMP is given, else
+    // DIOdtemp; NevalSrcInstanceTemp uses CKTtemp + dtemp. The shot and
+    // flicker sources are evaluated unconditionally, as in 47.
+    const double dtemp = inst_.DIOtempGiven ? inst_.DIOtemp - sim_temp() : inst_.DIOdtemp;
+    const double T = sim_temp() + dtemp;
     const double m = inst_.DIOm;
     constexpr double N_MINLOG = 1e-38;
 
     const auto add_branch = [&](int32_t prime, double g, double id) {
-        if (g > 0.0)
-            sources.push_back({prime, pos_node, 4.0 * BOLTZMANN * T * g});
-        sources.push_back({prime, neg_node, 2.0 * CHARGE_Q * std::abs(id)});
-        const double kf = model_->DIOfNcoef;
-        if (kf > 0.0 && freq > 0.0) {
-            const double flicker = kf *
-                std::exp(model_->DIOfNexp * std::log(std::max(std::abs(id / m), N_MINLOG))) /
-                freq * m;
-            sources.push_back({prime, neg_node, flicker});
-        }
+        sources.push_back({prime, pos_node, 4.0 * BOLTZMANN * T * g});
+        sources.push_back({prime, neg_node, 2.0 * CHARGE_Q * std::fabs(id)});
+        sources.push_back({prime, neg_node,
+                           model_->DIOfNcoef *
+                               std::exp(model_->DIOfNexp *
+                                        std::log(std::max(std::fabs(id / m), N_MINLOG))) /
+                               freq * m});
     };
 
     add_branch(pos_prime_node, inst_.DIOtConductance, s0[inst_.DIOcurrent]);

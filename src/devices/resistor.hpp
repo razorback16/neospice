@@ -17,7 +17,7 @@ public:
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
 
-    /// Thermal noise: 4kT/R (current noise spectral density A²/Hz)
+    /// ngspice 47 resnoise.c thermal and flicker noise.
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
 
@@ -56,6 +56,8 @@ public:
     bool ac_resistance_given() const { return ac_given_; }
     void set_width(double w) { width_ = w; width_given_ = true; }
     void set_length(double l) { length_ = l; length_given_ = true; }
+    /// NOISY / NOISE (RES_NOISY, IF_INTEGER): 0 makes the resistor noiseless.
+    void set_noisy(int noisy) { noisy_ = noisy; }
 
     int32_t neg_node() const { return nn_; }
 
@@ -77,8 +79,6 @@ public:
     /// the instance uses the default model, ResistorModel{}.
     void set_model(const ResistorModel& model) {
         model_ = model;
-        noise_kf = model.kf;
-        noise_af = model.af;
     }
     /// A model with TEMPER expressions, updated before each analysis
     /// (inp_evaluate_temper). It replaces the model given to set_model().
@@ -87,11 +87,6 @@ public:
     /// Apply temperature-dependent adjustment to effective resistance.
     /// Called once during circuit finalize (or whenever temperature changes).
     void process_temperature(double sim_temp, double sim_tnom) override;
-
-    /// Optional flicker (1/f) noise parameters.
-    /// If noise_kf == 0 (default), no flicker noise is added (backward compatible).
-    double noise_kf = 0.0;  // Flicker noise coefficient
-    double noise_af = 1.0;  // Flicker noise current exponent
 
 private:
     int32_t np_;          // positive node (GROUND_INTERNAL = -1 for ground)
@@ -126,6 +121,8 @@ private:
     bool width_given_ = false;
     double length_ = 0.0;
     bool length_given_ = false;
+    int noisy_ = 1;              // RESnoisy (RESsetup default 1)
+    double eff_noise_area_ = 1.0;  // RESeffNoiseArea
     ResistorModel model_;
     const ResistorModel* temperature_model_ = nullptr;
 

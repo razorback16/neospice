@@ -93,7 +93,6 @@ private:
     mutable int last_noncon_ = 0;
     // HSMHVconvTest result for the iterate the last load used.
     mutable bool last_conv_converged_ = true;
-    mutable double sim_temp_ = 300.15;
 
     int32_t max_neo_node_ = -1;
 

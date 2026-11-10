@@ -14,6 +14,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/dc.hpp"
 #include "core/neo_solver.hpp"
 #include "devices/vsource.hpp"
+#include "devices/isource.hpp"
 #include "devices/inductor.hpp"
 #include "core/ckt_mode.hpp"
 #include <algorithm>
@@ -51,24 +52,34 @@ NoiseResult solve_noise(Circuit& ckt,
     }
 
     // ---------------------------------------------------------------
-    // 2. Find the input voltage source and its branch index
+    // 2. Find the input source. ngspice 47 noisean.c accepts a Vsource or
+    //    an Isource; under MODEACNOISE VSRCacLoad drives a unit value at the
+    //    branch equation and ISRCacLoad drives a unit current times the
+    //    source multiplier m between its nodes (isrcacld.c).
     // ---------------------------------------------------------------
     const VSource* input_vs = nullptr;
+    const ISource* input_is = nullptr;
     for (const auto& dev : ckt.devices()) {
+        if (to_lower(dev->name()) != to_lower(input_src)) continue;
         if (auto* vs = dynamic_cast<const VSource*>(dev.get())) {
-            if (to_lower(vs->name()) == to_lower(input_src)) {
-                input_vs = vs;
-                break;
-            }
+            input_vs = vs;
+            break;
+        }
+        if (auto* is = dynamic_cast<const ISource*>(dev.get())) {
+            input_is = is;
+            break;
         }
     }
-    if (!input_vs) {
+    if (!input_vs && !input_is) {
         throw std::runtime_error("Noise analysis: input source '" + input_src + "' not found");
     }
-    int32_t input_branch = input_vs->branch_index();
-    if (input_branch < 0 || input_branch >= n) {
-        throw std::runtime_error("Noise analysis: input source '" + input_src +
-                                 "' has invalid branch index");
+    int32_t input_branch = -1;
+    if (input_vs) {
+        input_branch = input_vs->branch_index();
+        if (input_branch < 0 || input_branch >= n) {
+            throw std::runtime_error("Noise analysis: input source '" + input_src +
+                                     "' has invalid branch index");
+        }
     }
 
     // ---------------------------------------------------------------
@@ -200,9 +211,18 @@ NoiseResult solve_noise(Circuit& ckt,
         }
 
         // ---- Compute gain: Y * x = e_input ----
-        // The input excitation is a unit voltage at the input source's branch equation
+        // The unit input excitation of VSRCacLoad / ISRCacLoad under MODEACNOISE.
         std::fill(rhs_gain.begin(), rhs_gain.end(), 0.0);
-        rhs_gain[2 * input_branch] = 1.0;
+        if (input_vs) {
+            rhs_gain[2 * input_branch] = 1.0;
+        } else {
+            const double m = input_is->multiplier();
+            const int32_t np = input_is->pos_node();
+            const int32_t nn = input_is->neg_node();
+            // Same orientation as ISource::apply_ac_excitation.
+            if (np >= 0 && np < n) rhs_gain[2 * np] -= m * 1.0;
+            if (nn >= 0 && nn < n) rhs_gain[2 * nn] += m * 1.0;
+        }
         solver->solve_complex(rhs_gain);
 
         // Gain from input source to output node
@@ -294,6 +314,16 @@ NoiseResult solve_noise(Circuit& ckt,
             total_output_noise += device_contribution;
 
             if (device_rows[d]) (*device_rows[d])[fi] += device_contribution;
+        }
+
+        // ---- Densities formed from the adjoint directly ----
+        for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
+            if (!device_rows[d]) continue;
+            const double density = ckt.devices()[d]->adjoint_noise_density(
+                freqs[fi], dc_solution, std::span<const double>(rhs_adj));
+            if (density == 0.0) continue;
+            total_output_noise += density;
+            (*device_rows[d])[fi] += density;
         }
 
         noise_result.output_noise_density[fi] = total_output_noise;

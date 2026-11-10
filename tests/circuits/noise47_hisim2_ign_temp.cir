@@ -1,0 +1,10 @@
+HiSIM2 induced gate noise with TEMP and DTEMP (hsm2noi.c)
+* COIGN=1 adds the .ign source and its correlation with the channel noise;
+* the noise temperature is TEMP + DTEMP.
+Vdd vdd 0 1.8
+Vin gate 0 0.9 AC 1
+Rd vdd drain 1k
+M1 drain gate 0 0 NMOD W=10u L=1u temp=60 dtemp=15
+.model NMOD NMOS LEVEL=68 TOX=3.0e-9 NSUBC=5.0e17 VFBC=-1.0 COTHRML=1 COIGN=1
+.noise v(drain) Vin dec 3 1meg 100g
+.end

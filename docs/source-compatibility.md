@@ -322,7 +322,9 @@ includes the text uses those cards, so this is an error for all of them.
 resistance is the ngspice 47 instance parameter `AC=`, and `RAC=` is rejected
 with `unknown parameter (rac)` as in 47 (a `.model` card ignores `RAC`).
 Keywords that ngspice 47 accepts but neospice does not
-implement are still accepted, for example `noisy` on a constant R and `bv_max` on R.
+implement are still accepted, for example `bv_max` on R. `noisy` (or `noise`)
+on a constant R is honored: `noisy=0` removes the resistor's noise sources, as
+in `resnoise.c`.
 
 **Transmission lines.** The T card reads the ngspice 47 TRApTable keywords:
 `Z0` (or `ZO`), `TD`, `F`, `NL`, `V1`, `I1`, `V2`, `I2`, `IC=v1,i1,v2,i2`,

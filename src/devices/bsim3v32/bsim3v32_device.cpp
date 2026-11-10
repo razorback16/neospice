@@ -723,169 +723,263 @@ BSIM3v32Device::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources -- BSIM3v32 noise model
+// noise_sources -- ngspice 47 b3v32noi.c (BSIM3v32noise, N_CALC / N_DENS)
 //
-// Implements noise sources from b3v32noi.c:
-//   1. Drain/source series resistance thermal noise
-//   2. Channel thermal noise (noiMod 1-4)
-//   3. Flicker (1/f) noise
+// Translated line for line. NevalSrc evaluates THERMNOISE at CKTtemp; the
+// flicker source is the N_GAIN-scaled density. The channel thermal and the
+// flicker formulas follow the model version: the 3.2.4 forms only when
+// intVersion == BSIM3v32V324, the older forms (StrongInversionNoiseEvalOld
+// with the von + 0.1 / Slimit split) otherwise.
 // ---------------------------------------------------------------------------
-static constexpr double NOISE_MINLOG = 1e-38;
+namespace {
+
+constexpr double N_MINLOG = 1e-38;  // noisedef.h
+
+double StrongInversionNoiseEvalNew(double Vds, const BSIM3v32Model *model,
+                                   const BSIM3v32Instance *here, double freq, double temp)
+{
+    const bsim3v32SizeDependParam *pParam;
+    double cd, esat, DelClm, EffFreq, N0, Nl;
+    double T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Ssi;
+
+    pParam = here->pParam;
+    cd = fabs(here->BSIM3v32cd);
+    esat = 2.0 * pParam->BSIM3v32vsattemp / here->BSIM3v32ueff;
+    if(model->BSIM3v32em<=0.0) DelClm = 0.0;
+    else {
+            T0 = ((((Vds - here->BSIM3v32Vdseff) / pParam->BSIM3v32litl)
+                    + model->BSIM3v32em) / esat);
+            DelClm = pParam->BSIM3v32litl * log (std::max(T0, N_MINLOG));
+    }
+    EffFreq = pow(freq, model->BSIM3v32ef);
+    T1 = CHARGE_Q * CHARGE_Q * 8.62e-5 * cd * temp * here->BSIM3v32ueff;
+    T2 = 1.0e8 * EffFreq * here->BSIM3v32Abulk * model->BSIM3v32cox
+       * pParam->BSIM3v32leff * pParam->BSIM3v32leff;
+    N0 = model->BSIM3v32cox * here->BSIM3v32Vgsteff / CHARGE_Q;
+    Nl = model->BSIM3v32cox * here->BSIM3v32Vgsteff
+              * (1.0 - here->BSIM3v32AbovVgst2Vtm * here->BSIM3v32Vdseff) / CHARGE_Q;
+
+    T3 = model->BSIM3v32oxideTrapDensityA
+       * log(std::max(((N0 + 2.0e14) / (Nl + 2.0e14)), N_MINLOG));
+    T4 = model->BSIM3v32oxideTrapDensityB * (N0 - Nl);
+    T5 = model->BSIM3v32oxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
+
+    T6 = 8.62e-5 * temp * cd * cd;
+    T7 = 1.0e8 * EffFreq * pParam->BSIM3v32leff
+       * pParam->BSIM3v32leff * pParam->BSIM3v32weff;
+    T8 = model->BSIM3v32oxideTrapDensityA + model->BSIM3v32oxideTrapDensityB * Nl
+       + model->BSIM3v32oxideTrapDensityC * Nl * Nl;
+    T9 = (Nl + 2.0e14) * (Nl + 2.0e14);
+
+    Ssi = T1 / T2 * (T3 + T4 + T5) + T6 / T7 * DelClm * T8 / T9;
+    return Ssi;
+}
+
+// The code for releases BSIM3V32, BSIM3V322 and BSIM3V323.
+double StrongInversionNoiseEvalOld(double vgs, double vds, const BSIM3v32Model *model,
+                                   const BSIM3v32Instance *here, double freq, double temp)
+{
+  const bsim3v32SizeDependParam *pParam;
+  double cd, esat, DelClm, EffFreq, N0, Nl, Vgst;
+  double T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Ssi;
+
+  pParam = here->pParam;
+  cd = fabs (here->BSIM3v32cd);
+
+  /* Added revision dependent code */
+  if (model->BSIM3v32intVersion < BSIM3v32V323)
+  {
+    if (vds > here->BSIM3v32vdsat)
+    {
+      esat = 2.0 * pParam->BSIM3v32vsattemp / here->BSIM3v32ueff;
+      T0 = ((((vds - here->BSIM3v32vdsat) / pParam->BSIM3v32litl) +
+             model->BSIM3v32em) / esat);
+      DelClm = pParam->BSIM3v32litl * log (std::max (T0, N_MINLOG));
+    }
+    else
+      DelClm = 0.0;
+  }
+  else
+  {
+    if (model->BSIM3v32em <= 0.0)        /* flicker noise modified -JX */
+      DelClm = 0.0;
+    else if (vds > here->BSIM3v32vdsat)
+    {
+      esat = 2.0 * pParam->BSIM3v32vsattemp / here->BSIM3v32ueff;
+      T0 = ((((vds - here->BSIM3v32vdsat) / pParam->BSIM3v32litl) +
+             model->BSIM3v32em) / esat);
+      DelClm = pParam->BSIM3v32litl * log (std::max (T0, N_MINLOG));
+    }
+    else
+      DelClm = 0.0;
+  }
+
+  EffFreq = pow (freq, model->BSIM3v32ef);
+  T1 = CHARGE_Q * CHARGE_Q * 8.62e-5 * cd * temp * here->BSIM3v32ueff;
+  T2 = 1.0e8 * EffFreq * model->BSIM3v32cox
+     * pParam->BSIM3v32leff * pParam->BSIM3v32leff;
+
+  Vgst = vgs - here->BSIM3v32von;
+  N0 = model->BSIM3v32cox * Vgst / CHARGE_Q;
+  if (N0 < 0.0)
+      N0 = 0.0;
+  Nl = model->BSIM3v32cox * (Vgst - std::min (vds, here->BSIM3v32vdsat)) / CHARGE_Q;
+  if (Nl < 0.0)
+      Nl = 0.0;
+
+  T3 = model->BSIM3v32oxideTrapDensityA
+     * log (std::max (((N0 + 2.0e14) / (Nl + 2.0e14)), N_MINLOG));
+  T4 = model->BSIM3v32oxideTrapDensityB * (N0 - Nl);
+  T5 = model->BSIM3v32oxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
+
+  T6 = 8.62e-5 * temp * cd * cd;
+  T7 = 1.0e8 * EffFreq * pParam->BSIM3v32leff
+     * pParam->BSIM3v32leff * pParam->BSIM3v32weff;
+  T8 = model->BSIM3v32oxideTrapDensityA + model->BSIM3v32oxideTrapDensityB * Nl
+     + model->BSIM3v32oxideTrapDensityC * Nl * Nl;
+  T9 = (Nl + 2.0e14) * (Nl + 2.0e14);
+
+  Ssi = T1 / T2 * (T3 + T4 + T5) + T6 / T7 * DelClm * T8 / T9;
+
+  return Ssi;
+}
+
+} // namespace
 
 std::vector<Device::NoiseSource>
 BSIM3v32Device::noise_sources(double freq,
                                const std::vector<double>& /*dc_solution*/) const {
-    const auto* model = model_;
-    const auto& inst  = inst_;
-    const auto* pParam = inst.pParam;
+    const BSIM3v32Model *model = model_;
+    const BSIM3v32Instance *here = &inst_;
+    const bsim3v32SizeDependParam *pParam = here->pParam;
 
-    // Guard: if setup hasn't run yet pParam is null.
-    if (!pParam) return {};
+    // Setup has not run yet.
+    if (!pParam || !state0_ || state_base_ < 0) return {};
 
-    const double m     = inst.BSIM3v32m;
-    const double kT    = BOLTZMANN * sim_temp_;
-    const double fourKT = 4.0 * kT;
+    const double CKTtemp = sim_temp_;
+    const double fourkT = 4.0 * BOLTZMANN * CKTtemp;  // NevalSrc THERMNOISE
+    const double m = here->BSIM3v32m;
+    double vgs, vds, Slimit;
+    double T1, T10, T11;
+    double Ssi, Swi;
 
-    // Node indices (neospice convention)
-    const int32_t dp_neo = ucb_to_neo(inst.BSIM3v32dNodePrime);
-    const int32_t sp_neo = ucb_to_neo(inst.BSIM3v32sNodePrime);
-    const int32_t d_neo  = ucb_to_neo(inst.BSIM3v32dNode);
-    const int32_t s_neo  = ucb_to_neo(inst.BSIM3v32sNode);
+    const int32_t dp = ucb_to_neo(here->BSIM3v32dNodePrime);
+    const int32_t sp = ucb_to_neo(here->BSIM3v32sNodePrime);
+    const int32_t d  = ucb_to_neo(here->BSIM3v32dNode);
+    const int32_t s  = ucb_to_neo(here->BSIM3v32sNode);
 
     std::vector<NoiseSource> sources;
     sources.reserve(4);
 
-    // -----------------------------------------------------------------------
-    // 1. Drain / Source series resistance thermal noise
-    // -----------------------------------------------------------------------
-    const double gdpr = inst.BSIM3v32drainConductance;
-    const double gspr = inst.BSIM3v32sourceConductance;
+    /* .rd, .rs */
+    sources.push_back({dp, d, fourkT * (here->BSIM3v32drainConductance * m)});
+    sources.push_back({sp, s, fourkT * (here->BSIM3v32sourceConductance * m)});
 
-    if (gdpr > 0.0)
-        sources.push_back({dp_neo, d_neo, fourKT * gdpr * m});
-    if (gspr > 0.0)
-        sources.push_back({sp_neo, s_neo, fourKT * gspr * m});
-
-    // -----------------------------------------------------------------------
-    // 2. Channel thermal noise (noiMod dependent)
-    // -----------------------------------------------------------------------
-    double channel_noise = 0.0;
-
-    switch (model->BSIM3v32noiMod) {
-      case 1:
-      case 3: {
-        // SPICE2 thermal: 2/3 * |gm + gds + gmbs|
-        const double G_ch = 2.0 / 3.0 * std::abs(inst.BSIM3v32gm + inst.BSIM3v32gds
-                                                    + inst.BSIM3v32gmbs);
-        channel_noise = fourKT * G_ch * m;
-        break;
-      }
-      case 2:
-      case 4:
-      default: {
-        // BSIM3v32 thermal noise (v3.2.4 form):
-        // ueff * |qinv| / (Leff^2 + ueff*|qinv|*rds)
-        const double Leff = pParam->BSIM3v32leff;
-        const double Leff2 = Leff * Leff;
-        const double ueff = inst.BSIM3v32ueff;
-        const double qinv_abs = std::abs(inst.BSIM3v32qinv);
-        const double rds = inst.BSIM3v32rds;
-        double G_ch = 0.0;
-        double denom = Leff2 + ueff * qinv_abs * rds;
-        if (denom > 0.0)
-            G_ch = ueff * qinv_abs / denom;
-        channel_noise = fourKT * G_ch * m;
-        break;
-      }
-    }
-
-    if (channel_noise > 0.0)
-        sources.push_back({dp_neo, sp_neo, channel_noise});
-
-    // -----------------------------------------------------------------------
-    // 3. Flicker (1/f) noise
-    // -----------------------------------------------------------------------
-    if (freq > 0.0) {
-        double flicker_noise = 0.0;
-        const double cd     = std::abs(inst.BSIM3v32cd);
-        const double Leff   = pParam->BSIM3v32leff;
-
-        switch (model->BSIM3v32noiMod) {
-          case 1:
-          case 4: {
-            // SPICE2 1/f noise: kf * |Id|^af / (f^ef * Leff^2 * cox)
-            if (model->BSIM3v32kf > 0.0 && model->BSIM3v32cox > 0.0 && Leff > 0.0) {
-                flicker_noise = m * model->BSIM3v32kf
-                    * std::exp(model->BSIM3v32af * std::log(std::max(cd, NOISE_MINLOG)))
-                    / (std::pow(freq, model->BSIM3v32ef) * Leff * Leff * model->BSIM3v32cox);
+    /* .id */
+    switch( model->BSIM3v32noiMod )
+    {  case 1:
+       case 3:
+            sources.push_back({dp, sp, fourkT *
+                               ((2.0 / 3.0 * fabs(here->BSIM3v32gm
+                               + here->BSIM3v32gds
+                               + here->BSIM3v32gmbs)) * m)});
+            break;
+       case 2:
+       case 4:
+            /* Added revision dependent code */
+            if (model->BSIM3v32intVersion == BSIM3v32V324)
+            {
+              sources.push_back({dp, sp, fourkT *
+                               (m * here->BSIM3v32ueff
+                               * fabs(here->BSIM3v32qinv)
+                               / (pParam->BSIM3v32leff * pParam->BSIM3v32leff
+                                + here->BSIM3v32ueff * fabs(here->BSIM3v32qinv)
+                                * here->BSIM3v32rds))});    /* bugfix */
+            }
+            else
+            {        /* for all versions lower then 3.2.4 */
+              sources.push_back({dp, sp, fourkT *
+                               (m * here->BSIM3v32ueff
+                               * fabs(here->BSIM3v32qinv
+                               / (pParam->BSIM3v32leff
+                               * pParam->BSIM3v32leff)))});
             }
             break;
-          }
-          case 2:
-          case 3: {
-            // BSIM3v32 1/f noise: StrongInversionNoiseEval + weak-inversion term
-            double vds = 0.0;
-            if (state0_ && state_base_ >= 0)
-                vds = std::abs(state0_[state_base_ + 3]);
-
-            // StrongInversionNoiseEvalNew (v3.2.4)
-            double esat = (pParam->BSIM3v32vsattemp > 0.0 && inst.BSIM3v32ueff > 0.0)
-                         ? 2.0 * pParam->BSIM3v32vsattemp / inst.BSIM3v32ueff : 1e10;
-
-            double DelClm = 0.0;
-            if (model->BSIM3v32em > 0.0 && pParam->BSIM3v32litl > 0.0 && esat > 0.0) {
-                double T0 = ((vds - inst.BSIM3v32Vdseff) / pParam->BSIM3v32litl
-                              + model->BSIM3v32em) / esat;
-                DelClm = pParam->BSIM3v32litl * std::log(std::max(T0, NOISE_MINLOG));
-                if (DelClm < 0.0) DelClm = 0.0;
-            }
-
-            double EffFreq = std::pow(freq, model->BSIM3v32ef);
-            const double CHARGE_Q = 1.60217663e-19;
-            double T1 = CHARGE_Q * CHARGE_Q * 8.62e-5 * cd * sim_temp_ * inst.BSIM3v32ueff;
-            double T2 = 1.0e8 * EffFreq * inst.BSIM3v32Abulk * model->BSIM3v32cox
-                       * pParam->BSIM3v32leff * pParam->BSIM3v32leff;
-            double N0 = model->BSIM3v32cox * inst.BSIM3v32Vgsteff / CHARGE_Q;
-            double Nl = model->BSIM3v32cox * inst.BSIM3v32Vgsteff
-                       * (1.0 - inst.BSIM3v32AbovVgst2Vtm * inst.BSIM3v32Vdseff) / CHARGE_Q;
-
-            double T3 = model->BSIM3v32oxideTrapDensityA
-                       * std::log(std::max((N0 + 2.0e14) / (Nl + 2.0e14), NOISE_MINLOG));
-            double T4 = model->BSIM3v32oxideTrapDensityB * (N0 - Nl);
-            double T5 = model->BSIM3v32oxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
-
-            double T6 = 8.62e-5 * sim_temp_ * cd * cd;
-            double T7 = 1.0e8 * EffFreq * pParam->BSIM3v32leff
-                       * pParam->BSIM3v32leff * pParam->BSIM3v32weff;
-            double T8 = model->BSIM3v32oxideTrapDensityA
-                       + model->BSIM3v32oxideTrapDensityB * Nl
-                       + model->BSIM3v32oxideTrapDensityC * Nl * Nl;
-            double T9 = (Nl + 2.0e14) * (Nl + 2.0e14);
-
-            double Ssi = 0.0;
-            if (T2 > 0.0)
-                Ssi = T1 / T2 * (T3 + T4 + T5);
-            if (T7 > 0.0 && T9 > 0.0)
-                Ssi += T6 / T7 * DelClm * T8 / T9;
-
-            // Weak-inversion scattering term
-            double T10 = model->BSIM3v32oxideTrapDensityA * 8.62e-5 * sim_temp_;
-            double T11 = pParam->BSIM3v32weff * pParam->BSIM3v32leff
-                        * std::pow(freq, model->BSIM3v32ef) * 4.0e36;
-            double Swi = 0.0;
-            if (T11 > 0.0)
-                Swi = T10 / T11 * cd * cd;
-
-            double T1_tot = Swi + Ssi;
-            if (T1_tot > 0.0)
-                flicker_noise = m * (Ssi * Swi) / T1_tot;
-            break;
-          }
-        }
-
-        if (flicker_noise > 0.0)
-            sources.push_back({dp_neo, sp_neo, flicker_noise});
+       // 47 has no other case and leaves the .id density unset.
     }
+
+    /* .1overf: the N_GAIN density times the factor below */
+    double flicker = 1.0;
+    switch( model->BSIM3v32noiMod )
+    {  case 1:
+       case 4:
+            flicker *= m * model->BSIM3v32kf
+                  * exp(model->BSIM3v32af
+                  * log(std::max(fabs(here->BSIM3v32cd),
+                  N_MINLOG)))
+                  / (pow(freq, model->BSIM3v32ef)
+                  * pParam->BSIM3v32leff
+                  * pParam->BSIM3v32leff
+                  * model->BSIM3v32cox);
+            break;
+       case 2:
+       case 3:
+            vgs = state0_[here->BSIM3v32vgs];
+            vds = state0_[here->BSIM3v32vds];
+            if (vds < 0.0)
+            {   vds = -vds;
+                vgs = vgs + vds;
+            }
+            /* Added revision dependent code */
+            if (model->BSIM3v32intVersion == BSIM3v32V324)
+            {
+              Ssi = StrongInversionNoiseEvalNew(vds, model,
+                            here, freq, CKTtemp);
+              T10 = model->BSIM3v32oxideTrapDensityA
+                  * 8.62e-5 * CKTtemp;
+              T11 = pParam->BSIM3v32weff
+                  * pParam->BSIM3v32leff
+                  * pow(freq, model->BSIM3v32ef)
+                  * 4.0e36;
+              Swi = T10 / T11 * here->BSIM3v32cd
+                  * here->BSIM3v32cd;
+              T1 = Swi + Ssi;
+              if (T1 > 0.0)
+                  flicker *= m * (Ssi * Swi) / T1;
+              else
+                  flicker *= 0.0;
+            }
+            else
+            {        /* for all versions lower then 3.2.4 */
+              if (vgs >= here->BSIM3v32von + 0.1)
+                {
+                  Ssi = StrongInversionNoiseEvalOld(vgs, vds, model,
+                              here, freq, CKTtemp);
+                  flicker *= m * Ssi;
+                }
+              else
+                {
+                  T10 = model->BSIM3v32oxideTrapDensityA
+                        * 8.62e-5 * CKTtemp;
+                  T11 = pParam->BSIM3v32weff
+                        * pParam-> BSIM3v32leff
+                        * pow (freq, model->BSIM3v32ef)
+                        * 4.0e36;
+                  Swi = T10 / T11 * here->BSIM3v32cd * here->BSIM3v32cd;
+
+                  Slimit = StrongInversionNoiseEvalOld(
+                       here->BSIM3v32von + 0.1, vds, model,
+                       here, freq, CKTtemp);
+                  T1 = Swi + Slimit;
+                  if (T1 > 0.0)
+                      flicker *= m * (Slimit * Swi) / T1;
+                  else
+                      flicker *= 0.0;
+                }
+            }
+            break;
+    }
+    sources.push_back({dp, sp, flicker});
 
     return sources;
 }

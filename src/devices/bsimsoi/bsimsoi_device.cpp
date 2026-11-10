@@ -504,330 +504,313 @@ std::optional<double> B4SOIDevice::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — ported from ngspice b4soinoi.c
+// noise_sources — ngspice 47 b4soinoi.c (B4SOInoise, N_CALC / N_DENS),
+// translated line for line: THERMNOISE at CKTtemp (scaled by tempRatioSH
+// where 47 does), SHOTNOISE 2q|I|, and the flicker source as the
+// N_GAIN-scaled factor. 47 has no clamps on DelClm, the .id conductance or
+// the Ssi terms, and recomputes npart_theta/npart_beta unclamped for the
+// tnoiMod 1 channel noise.
 // ---------------------------------------------------------------------------
-static constexpr double NOISE_MINLOG = 1e-38;
+namespace {
+
+constexpr double N_MINLOG = 1e-38;  // noisedef.h
+
+double B4SOIEval1ovFNoise(double vds, const B4SOIModel *model,
+                          const B4SOIInstance *here, double freq, double temp)
+{
+    const b4soiSizeDependParam *pParam;
+    double cd, esat, DelClm, EffFreq, N0, Nl;
+    double T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, Ssi;
+
+    pParam = here->pParam;
+    cd = fabs(here->B4SOIcd);
+    esat = 2.0 * here->B4SOIvsattemp / here->B4SOIueff;
+/* v2.2.3 bug fix */
+    if(model->B4SOIem<=0.0) DelClm = 0.0;
+    else {
+            T0 = ((((vds - here->B4SOIVdseff) / pParam->B4SOIlitl)
+                + model->B4SOIem) / esat);
+            DelClm = pParam->B4SOIlitl * log (std::max(T0, N_MINLOG));
+    }
+
+    EffFreq = pow(freq, model->B4SOIef);
+    T1 = CHARGE_Q * CHARGE_Q * BOLTZMANN * cd * temp * here->B4SOIueff;
+    T2 = 1.0e10 * EffFreq * here->B4SOIAbulk * model->B4SOIcox
+       * pParam->B4SOIleff * pParam->B4SOIleff;
+
+/* v2.2.3 bug fix */
+    N0 = model->B4SOIcox * here->B4SOIVgsteff / CHARGE_Q;
+    Nl = model->B4SOIcox * here->B4SOIVgsteff
+         * (1.0 - here->B4SOIAbovVgst2Vtm * here->B4SOIVdseff) / CHARGE_Q;
+
+    T3 = model->B4SOIoxideTrapDensityA
+       * log(std::max(((N0 + here->B4SOInstar) / (Nl + here->B4SOInstar)), N_MINLOG));
+    T4 = model->B4SOIoxideTrapDensityB * (N0 - Nl);
+    T5 = model->B4SOIoxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
+
+    T6 = BOLTZMANN * temp * cd * cd;
+    T7 = 1.0e10 * EffFreq * pParam->B4SOIleff
+       * pParam->B4SOIleff * pParam->B4SOIweff * here->B4SOInf;
+    T8 = model->B4SOIoxideTrapDensityA + model->B4SOIoxideTrapDensityB * Nl
+       + model->B4SOIoxideTrapDensityC * Nl * Nl;
+    T9 = (Nl + here->B4SOInstar) * (Nl + here->B4SOInstar);
+
+    Ssi = T1 / T2 * (T3 + T4 + T5) + T6 / T7 * DelClm * T8 / T9;
+
+    return Ssi;
+}
+
+} // namespace
 
 std::vector<Device::NoiseSource> B4SOIDevice::noise_sources(
         double freq, const std::vector<double>& /*dc_solution*/) const {
-    const auto* model = model_;
-    const auto& inst  = inst_;
-    const auto* pParam = inst.pParam;
+    const B4SOIModel *model = model_;
+    const B4SOIInstance *here = &inst_;
+    const b4soiSizeDependParam *pParam = here->pParam;
 
-    if (!pParam) return {};
+    if (!pParam || !state0_) return {};
 
-    const double m   = inst.B4SOIm;
-    const double kT  = BOLTZMANN * sim_temp_;
-    const double fourKT = 4.0 * kT;
+    const double CKTtemp = sim_temp_;
+    const double fourkT = 4.0 * BOLTZMANN * CKTtemp;
+    const double twoq = 2.0 * CHARGE_Q;
+    double vgs, vds;
+    double T0, T1, T2, T5, T10, T11;
+    double Ssi, Swi;
+    double npart_theta, npart_beta, igsquare, esat;
+    double gspr, gdpr;
+    double tempRatioSH, Vdseffovcd;
+    const double m = here->B4SOIm;
 
-    // Node indices (neospice convention)
-    const int32_t dp_neo = ucb_to_neo(inst.B4SOIdNodePrime);
-    const int32_t sp_neo = ucb_to_neo(inst.B4SOIsNodePrime);
-    const int32_t d_neo  = ucb_to_neo(inst.B4SOIdNode);
-    const int32_t s_neo  = ucb_to_neo(inst.B4SOIsNode);
-    const int32_t g_neo  = ucb_to_neo(inst.B4SOIgNode);
-    const int32_t ge_neo = ucb_to_neo(inst.B4SOIgNodeExt);
-    const int32_t gm_neo = ucb_to_neo(inst.B4SOIgNodeMid);
-    const int32_t b_neo  = ucb_to_neo(inst.B4SOIbNode);
-    const int32_t p_neo  = ucb_to_neo(inst.B4SOIpNode);
-    const int32_t sb_neo = ucb_to_neo(inst.B4SOIsbNode);
-    const int32_t db_neo = ucb_to_neo(inst.B4SOIdbNode);
+    const int32_t dNodePrime = ucb_to_neo(here->B4SOIdNodePrime);
+    const int32_t sNodePrime = ucb_to_neo(here->B4SOIsNodePrime);
+    const int32_t dNode      = ucb_to_neo(here->B4SOIdNode);
+    const int32_t sNode      = ucb_to_neo(here->B4SOIsNode);
+    const int32_t gNode      = ucb_to_neo(here->B4SOIgNode);
+    const int32_t gNodeExt   = ucb_to_neo(here->B4SOIgNodeExt);
+    const int32_t gNodeMid   = ucb_to_neo(here->B4SOIgNodeMid);
+    const int32_t bNode      = ucb_to_neo(here->B4SOIbNode);
+    const int32_t pNode      = ucb_to_neo(here->B4SOIpNode);
+    const int32_t sbNode     = ucb_to_neo(here->B4SOIsbNode);
+    const int32_t dbNode     = ucb_to_neo(here->B4SOIdbNode);
 
     std::vector<NoiseSource> sources;
     sources.reserve(16);
+    auto therm = [&](int32_t n1, int32_t n2, double param) {
+        sources.push_back({n1, n2, fourkT * param});
+    };
+    auto shot = [&](int32_t n1, int32_t n2, double param) {
+        sources.push_back({n1, n2, twoq * fabs(param)});
+    };
 
-    // --- Self-heating temperature ratio ---
-    double tempRatioSH = 1.0;
-    if ((model->B4SOIshMod == 1) && (inst.B4SOIrth0 != 0.0))
-        tempRatioSH = inst.B4SOITempSH / sim_temp_;
+    /*v4.2 implementing SH temp */
+    if ((model->B4SOIshMod == 1) && (here->B4SOIrth0 != 0.0))
+        tempRatioSH = here->B4SOITempSH / CKTtemp;
+    else
+        tempRatioSH = 1.0;
 
-    // --- Vdseff/cd ratio with limit ---
-    double Vdseffovcd = 1.0e9;
-    if (inst.B4SOIcd != 0.0) {
-        Vdseffovcd = inst.B4SOIVdseff / inst.B4SOIcd;
-        if (Vdseffovcd >= 1.0e9) Vdseffovcd = 1.0e9;
+    /*v4.2 implementing limit on Vdseffovcd*/
+    if (here->B4SOIcd != 0)
+    {
+        Vdseffovcd = here->B4SOIVdseff / here->B4SOIcd;
+        if (Vdseffovcd >= 1.0e9) Vdseffovcd = 1.0e9 ;
+    }
+    else
+        Vdseffovcd = 1.0e9;
+
+    if (model->B4SOItnoiMod != 1)
+    {   if (model->B4SOIrdsMod == 0)
+        {   gspr = here->B4SOIsourceConductance;
+            gdpr = here->B4SOIdrainConductance;
+        }
+        else
+        {   gspr = here->B4SOIgstot;
+            gdpr = here->B4SOIgdtot;
+        }
+    }
+    else
+    {
+        esat = 2.0 * here->B4SOIvsattemp / here->B4SOIueff;
+        T5 = here->B4SOIVgsteff / esat
+           / pParam->B4SOIleff;
+        T5 *= T5;
+        npart_beta = model->B4SOIrnoia * (1.0 +
+                       T5 * model->B4SOItnoia *
+                       pParam->B4SOIleff);
+        npart_theta = model->B4SOIrnoib * (1.0 +
+                        T5 * model->B4SOItnoib *
+                        pParam->B4SOIleff);
+        /* v4.2 bugfix: implement bugfix from bsim4.6.2 */
+        if(npart_theta > 0.9)
+           npart_theta = 0.9;
+        if(npart_theta > 0.9 * npart_beta)
+           npart_theta = 0.9 * npart_beta;
+
+        if (model->B4SOIrdsMod == 0)
+        {   gspr = here->B4SOIsourceConductance;
+            gdpr = here->B4SOIdrainConductance;
+        }
+        else
+        {   gspr = here->B4SOIgstot;
+            gdpr = here->B4SOIgdtot;
+        }
+
+        if ( state0_[here->B4SOIvds] >= 0.0 )
+            gspr = gspr * (1.0 + npart_theta
+                 * npart_theta * gspr
+                 / here->B4SOIidovVds);
+        else
+            gdpr = gdpr * (1.0 + npart_theta
+                 * npart_theta * gdpr
+                 / here->B4SOIidovVds);
     }
 
-    // -----------------------------------------------------------------------
-    // 1. Drain / Source series resistance thermal noise
-    // -----------------------------------------------------------------------
-    double gspr, gdpr;
-    double npart_beta = 0.0, npart_theta = 0.0;
+    therm(dNodePrime, dNode, gdpr * tempRatioSH * m); /* v4.2 self-heating temp */
+    therm(sNodePrime, sNode, gspr * tempRatioSH * m); /* v4.2 self-heating temp */
 
-    if (model->B4SOItnoiMod != 1) {
-        // tnoiMod 0 or 2
-        if (model->B4SOIrdsMod == 0) {
-            gspr = inst.B4SOIsourceConductance;
-            gdpr = inst.B4SOIdrainConductance;
-        } else {
-            gspr = inst.B4SOIgstot;
-            gdpr = inst.B4SOIgdtot;
+    if (here->B4SOIrgateMod == 1)
+    {   therm(gNode, gNodeExt, here->B4SOIgrgeltd * tempRatioSH * m);
+    }
+    else if (here->B4SOIrgateMod == 2)        /*v4.2*/
+    {
+      T0 = 1.0 + here->B4SOIgrgeltd/here->B4SOIgcrg;
+      T1 = T0 * T0;
+        therm(gNode, gNodeExt, here->B4SOIgrgeltd/T1 * tempRatioSH * m);
+    }
+    else if (here->B4SOIrgateMod == 3)
+    {   therm(gNodeMid, gNodeExt, here->B4SOIgrgeltd * tempRatioSH * m);
+    }
+
+    if (here->B4SOIrbodyMod)
+    {
+        therm(bNode, sbNode, here->B4SOIgrbsb * m);
+        therm(bNode, dbNode, here->B4SOIgrbdb * tempRatioSH * m); /* v4.2 self-heating temp */
+    }
+
+    if (here->B4SOIbodyMod == 1)
+    {
+        therm(bNode, pNode,
+              tempRatioSH / (here->B4SOIrbodyext + /* v4.2 self-heating temp */
+               pParam->B4SOIrbody) * m);
+    }
+
+    switch( model->B4SOItnoiMod )
+    {
+       case 0:
+            therm(dNodePrime, sNodePrime,
+                  (here->B4SOIueff
+                  * fabs(here->B4SOIqinv
+                  / (pParam->B4SOIleff
+                  * pParam->B4SOIleff
+                  + here->B4SOIueff*fabs
+                    (here->B4SOIqinv)
+                  *  here->B4SOIrds)))
+                  * tempRatioSH /* v4.2 self-heating temp */
+                  * model->B4SOIntnoi * m );
+            break;
+/* v2.2.3 bug fix */
+       case 1:
+            T0 = here->B4SOIgm + here->B4SOIgmbs +
+                 here->B4SOIgds;
+            T0 *= T0;
+            esat = 2.0 * here->B4SOIvsattemp /
+                   here->B4SOIueff;
+            T5 = here->B4SOIVgsteff / esat /
+                 pParam->B4SOIleff;
+            T5 *= T5;
+            npart_beta = model->B4SOIrnoia * (1.0 +
+                       T5 * model->B4SOItnoia *
+                       pParam->B4SOIleff);
+            npart_theta = model->B4SOIrnoib * (1.0 +
+                        T5 * model->B4SOItnoib *
+                        pParam->B4SOIleff);
+            igsquare = npart_theta * npart_theta * T0 * Vdseffovcd;
+            T1 = npart_beta * (here->B4SOIgm
+               + here->B4SOIgmbs) + here->B4SOIgds;
+            T2 = T1 * T1 * Vdseffovcd;
+            therm(dNodePrime, sNodePrime,
+                  (T2 - igsquare) * tempRatioSH * m); /* v4.2 self-heating temp */
+            break;
+       case 2:
+            therm(dNodePrime, sNodePrime,
+                  model->B4SOIntnoi *
+                  tempRatioSH * /* v4.2 self-heating temp */
+                  (2.0 / 3.0 * fabs(here->B4SOIgm
+                  + here->B4SOIgds
+                  + here->B4SOIgmbs)) * m);
+            break;
+    }
+
+    double flicker = 1.0;  // NevalSrc N_GAIN, then scaled
+    switch( model->B4SOIfnoiMod )
+    {  case 0:
+         if (model->B4SOIw0flk > 0) { /* v4.0 */
+            flicker *= m * here->B4SOInf
+            * pParam->B4SOIweff/model->B4SOIw0flk
+            * model->B4SOIkf * exp(model->B4SOIaf
+            * log(std::max(fabs(here->B4SOIcd
+            / pParam->B4SOIweff / here->B4SOInf
+            * model->B4SOIw0flk), N_MINLOG)))
+            / (pow(freq, model->B4SOIef)
+            * pow(pParam->B4SOIleff,
+              model->B4SOIbf) * model->B4SOIcox);
+            break;
+         }
+        else {
+            flicker *=
+            m * model->B4SOIkf * exp(model->B4SOIaf
+            * log(std::max(fabs(here->B4SOIcd), N_MINLOG)))
+            / (pow(freq, model->B4SOIef)
+            * pow(pParam->B4SOIleff,
+            model->B4SOIbf) * model->B4SOIcox);
+            break;
         }
-    } else {
-        // tnoiMod 1: holistic model modifies gspr/gdpr
-        const double esat = 2.0 * inst.B4SOIvsattemp / inst.B4SOIueff;
-        double T5 = (esat > 0.0 && pParam->B4SOIleff > 0.0)
-                   ? inst.B4SOIVgsteff / esat / pParam->B4SOIleff : 0.0;
-        T5 *= T5;
-        npart_beta  = model->B4SOIrnoia * (1.0 + T5 * model->B4SOItnoia * pParam->B4SOIleff);
-        npart_theta = model->B4SOIrnoib * (1.0 + T5 * model->B4SOItnoib * pParam->B4SOIleff);
-        if (npart_theta > 0.9)
-            npart_theta = 0.9;
-        if (npart_theta > 0.9 * npart_beta)
-            npart_theta = 0.9 * npart_beta;
-
-        if (model->B4SOIrdsMod == 0) {
-            gspr = inst.B4SOIsourceConductance;
-            gdpr = inst.B4SOIdrainConductance;
-        } else {
-            gspr = inst.B4SOIgstot;
-            gdpr = inst.B4SOIgdtot;
-        }
-
-        if (state0_ && inst.B4SOIidovVds > 0.0) {
-            if (state0_[inst.B4SOIvds] >= 0.0)
-                gspr = gspr * (1.0 + npart_theta * npart_theta * gspr / inst.B4SOIidovVds);
+       case 1:
+            vgs = state0_[here->B4SOIvgs];
+            vds = state0_[here->B4SOIvds];
+            if (vds < 0.0)
+            {   vds = -vds;
+                vgs = vgs + vds;
+            }
+            (void) vgs;
+            /*v4.2 implementing SH temp */
+            if ((model->B4SOIshMod == 1) && (here->B4SOIrth0 != 0.0))
+                Ssi = B4SOIEval1ovFNoise(vds, model, here,
+                  freq, here->B4SOITempSH);
             else
-                gdpr = gdpr * (1.0 + npart_theta * npart_theta * gdpr / inst.B4SOIidovVds);
-        }
-    }
-
-    if (gdpr > 0.0)
-        sources.push_back({dp_neo, d_neo, fourKT * gdpr * tempRatioSH * m});
-    if (gspr > 0.0)
-        sources.push_back({sp_neo, s_neo, fourKT * gspr * tempRatioSH * m});
-
-    // -----------------------------------------------------------------------
-    // 2. Gate resistance thermal noise (rgateMod 1, 2, 3)
-    // -----------------------------------------------------------------------
-    if (inst.B4SOIrgateMod == 1) {
-        if (inst.B4SOIgrgeltd > 0.0)
-            sources.push_back({g_neo, ge_neo, fourKT * inst.B4SOIgrgeltd * tempRatioSH * m});
-    } else if (inst.B4SOIrgateMod == 2) {
-        if (inst.B4SOIgrgeltd > 0.0 && inst.B4SOIgcrg > 0.0) {
-            const double T0_r = 1.0 + inst.B4SOIgrgeltd / inst.B4SOIgcrg;
-            const double T1_r = T0_r * T0_r;
-            sources.push_back({g_neo, ge_neo,
-                               fourKT * (inst.B4SOIgrgeltd / T1_r) * tempRatioSH * m});
-        }
-    } else if (inst.B4SOIrgateMod == 3) {
-        if (inst.B4SOIgrgeltd > 0.0)
-            sources.push_back({gm_neo, ge_neo, fourKT * inst.B4SOIgrgeltd * tempRatioSH * m});
-    }
-
-    // -----------------------------------------------------------------------
-    // 3. Body resistance thermal noise (rbodyMod, rbsb/rbdb)
-    // -----------------------------------------------------------------------
-    if (inst.B4SOIrbodyMod) {
-        if (inst.B4SOIgrbsb > 0.0)
-            sources.push_back({b_neo, sb_neo, fourKT * inst.B4SOIgrbsb * m});
-        if (inst.B4SOIgrbdb > 0.0)
-            sources.push_back({b_neo, db_neo, fourKT * inst.B4SOIgrbdb * tempRatioSH * m});
-    }
-
-    // -----------------------------------------------------------------------
-    // 4. Body contact thermal noise (bodyMod == 1)
-    // -----------------------------------------------------------------------
-    if (inst.B4SOIbodyMod == 1) {
-        const double rbody_total = inst.B4SOIrbodyext + pParam->B4SOIrbody;
-        if (rbody_total > 0.0)
-            sources.push_back({b_neo, p_neo, fourKT * tempRatioSH / rbody_total * m});
-    }
-
-    // -----------------------------------------------------------------------
-    // 5. Channel thermal noise (tnoiMod dependent)
-    // -----------------------------------------------------------------------
-    double channel_noise = 0.0;
-    switch (model->B4SOItnoiMod) {
-      case 0: {
-        // Charge-based model
-        const double ueff = inst.B4SOIueff;
-        const double qinv_abs = std::fabs(inst.B4SOIqinv);
-        const double Leff = pParam->B4SOIleff;
-        const double Leff2 = Leff * Leff;
-        const double rds_term = ueff * qinv_abs * inst.B4SOIrds;
-        const double denom = Leff2 + rds_term;
-        if (denom > 0.0) {
-            const double G_ch = (ueff * qinv_abs / denom) * model->B4SOIntnoi;
-            channel_noise = fourKT * G_ch * tempRatioSH * m;
-        }
-        break;
-      }
-      case 1: {
-        // Holistic model
-        const double T0_n = inst.B4SOIgm + inst.B4SOIgmbs + inst.B4SOIgds;
-        const double T0_sq = T0_n * T0_n;
-        const double esat = 2.0 * inst.B4SOIvsattemp / inst.B4SOIueff;
-        double T5 = (esat > 0.0 && pParam->B4SOIleff > 0.0)
-                   ? inst.B4SOIVgsteff / esat / pParam->B4SOIleff : 0.0;
-        T5 *= T5;
-        const double nb = model->B4SOIrnoia * (1.0 + T5 * model->B4SOItnoia * pParam->B4SOIleff);
-        double nt = model->B4SOIrnoib * (1.0 + T5 * model->B4SOItnoib * pParam->B4SOIleff);
-        if (nt > 0.9) nt = 0.9;
-        if (nt > 0.9 * nb) nt = 0.9 * nb;
-
-        const double igsquare = nt * nt * T0_sq * Vdseffovcd;
-        const double T1_n = nb * (inst.B4SOIgm + inst.B4SOIgmbs) + inst.B4SOIgds;
-        const double T2_n = T1_n * T1_n * Vdseffovcd;
-        const double G_ch = std::max(0.0, T2_n - igsquare);
-        channel_noise = fourKT * G_ch * tempRatioSH * m;
-        break;
-      }
-      case 2:
-      default: {
-        // SPICE2 model
-        const double G_ch = model->B4SOIntnoi * (2.0 / 3.0)
-                          * std::fabs(inst.B4SOIgm + inst.B4SOIgds + inst.B4SOIgmbs);
-        channel_noise = fourKT * G_ch * tempRatioSH * m;
-        break;
-      }
-    }
-    if (channel_noise > 0.0)
-        sources.push_back({dp_neo, sp_neo, channel_noise});
-
-    // -----------------------------------------------------------------------
-    // 6. Flicker (1/f) noise
-    // -----------------------------------------------------------------------
-    if (freq > 0.0) {
-        double flicker_noise = 0.0;
-        const double cd_abs = std::fabs(inst.B4SOIcd);
-        const double Leff = pParam->B4SOIleff;
-        const double weff = pParam->B4SOIweff;
-        const double nf = inst.B4SOInf;
-
-        switch (model->B4SOIfnoiMod) {
-          case 0: {
-            // Simple KF/AF model
-            if (model->B4SOIw0flk > 0.0) {
-                // w0flk-scaled model
-                const double cd_eff = std::fabs(inst.B4SOIcd / weff / nf * model->B4SOIw0flk);
-                const double cd_safe = std::max(cd_eff, NOISE_MINLOG);
-                if (model->B4SOIcox > 0.0 && Leff > 0.0)
-                    flicker_noise = m * nf * weff / model->B4SOIw0flk
-                                  * model->B4SOIkf * std::pow(cd_safe, model->B4SOIaf)
-                                  / (std::pow(freq, model->B4SOIef)
-                                     * std::pow(Leff, model->B4SOIbf) * model->B4SOIcox);
-            } else {
-                const double cd_safe = std::max(cd_abs, NOISE_MINLOG);
-                if (model->B4SOIcox > 0.0 && Leff > 0.0)
-                    flicker_noise = m * model->B4SOIkf * std::pow(cd_safe, model->B4SOIaf)
-                                  / (std::pow(freq, model->B4SOIef)
-                                     * std::pow(Leff, model->B4SOIbf) * model->B4SOIcox);
-            }
+                Ssi = B4SOIEval1ovFNoise(vds, model, here,
+                  freq, CKTtemp); /*v4.2 implementing SH temp */
+            /*v4.2 implementing SH temp */
+            if ((model->B4SOIshMod == 1) && (here->B4SOIrth0 != 0.0))
+                T10 = model->B4SOIoxideTrapDensityA
+                  * BOLTZMANN * here->B4SOITempSH;
+            else
+                T10 = model->B4SOIoxideTrapDensityA
+                  * BOLTZMANN * CKTtemp; /*v4.2 implementing SH temp */
+            T11 = pParam->B4SOIweff * here->B4SOInf
+                  * pParam->B4SOIleff
+                  * pow(freq, model->B4SOIef)
+                  * 1.0e10 * here->B4SOInstar
+                  * here->B4SOInstar ;
+            Swi = T10 / T11 * here->B4SOIcd
+                  * here->B4SOIcd;
+            T1 = Swi + Ssi;
+            if (T1 > 0.0)
+                 flicker *= m * (Ssi
+                                        * Swi) / T1;
+            else
+                 flicker *= 0.0;
             break;
-          }
-          case 1: {
-            // Unified 1/f noise model (B4SOIEval1ovFNoise)
-            double vgs_n = 0.0, vds_n = 0.0;
-            if (state0_) {
-                vgs_n = state0_[inst.B4SOIvgs];
-                vds_n = state0_[inst.B4SOIvds];
-            }
-            if (vds_n < 0.0) {
-                vds_n = -vds_n;
-                vgs_n = vgs_n + vds_n;
-            }
-
-            // Eval1ovFNoise
-            const double ueff = inst.B4SOIueff;
-            const double esat = (ueff > 0.0) ? 2.0 * inst.B4SOIvsattemp / ueff : 1e10;
-            double DelClm = 0.0;
-            if (model->B4SOIem > 0.0 && pParam->B4SOIlitl > 0.0 && esat > 0.0) {
-                const double T0_f = (((vds_n - inst.B4SOIVdseff) / pParam->B4SOIlitl)
-                                    + model->B4SOIem) / esat;
-                DelClm = pParam->B4SOIlitl * std::log(std::max(T0_f, NOISE_MINLOG));
-                if (DelClm < 0.0) DelClm = 0.0;
-            }
-
-            const double EffFreq = std::pow(freq, model->B4SOIef);
-            const double N0 = model->B4SOIcox * inst.B4SOIVgsteff / CHARGE_Q;
-            const double Nl = model->B4SOIcox * inst.B4SOIVgsteff
-                            * (1.0 - inst.B4SOIAbovVgst2Vtm * inst.B4SOIVdseff) / CHARGE_Q;
-
-            // Use SH temperature if applicable
-            const double temp_noise = ((model->B4SOIshMod == 1) && (inst.B4SOIrth0 != 0.0))
-                                    ? inst.B4SOITempSH : sim_temp_;
-
-            const double T3_f = model->B4SOIoxideTrapDensityA
-                              * std::log(std::max((N0 + inst.B4SOInstar)
-                                  / std::max(Nl + inst.B4SOInstar, NOISE_MINLOG), NOISE_MINLOG));
-            const double T4_f = model->B4SOIoxideTrapDensityB * (N0 - Nl);
-            const double T5_f = model->B4SOIoxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
-
-            double Ssi = 0.0;
-            if (EffFreq > 0.0 && inst.B4SOIAbulk > 0.0 && model->B4SOIcox > 0.0
-                && Leff > 0.0) {
-                const double T1_f = CHARGE_Q * CHARGE_Q * BOLTZMANN * temp_noise
-                                  * cd_abs * ueff;
-                const double T2_f = 1.0e10 * EffFreq * inst.B4SOIAbulk * model->B4SOIcox
-                                  * Leff * Leff;
-                const double T6_f = BOLTZMANN * temp_noise * cd_abs * cd_abs;
-                const double T7_f = 1.0e10 * EffFreq * Leff * Leff * weff * nf;
-                const double Nls = Nl + inst.B4SOInstar;
-                const double T8_f = model->B4SOIoxideTrapDensityA
-                                  + model->B4SOIoxideTrapDensityB * Nl
-                                  + model->B4SOIoxideTrapDensityC * Nl * Nl;
-                const double T9_f = Nls * Nls;
-
-                if (T2_f > 0.0 && T7_f > 0.0 && T9_f > 0.0)
-                    Ssi = T1_f / T2_f * (T3_f + T4_f + T5_f)
-                        + T6_f / T7_f * DelClm * T8_f / T9_f;
-            }
-
-            // Outer Swi term
-            double Swi = 0.0;
-            const double T10_f = model->B4SOIoxideTrapDensityA * BOLTZMANN * temp_noise;
-            if (weff > 0.0 && nf > 0.0 && Leff > 0.0 && EffFreq > 0.0
-                && inst.B4SOInstar > 0.0) {
-                const double T11_f = weff * nf * Leff * EffFreq * 1.0e10
-                                   * inst.B4SOInstar * inst.B4SOInstar;
-                Swi = T10_f / T11_f * inst.B4SOIcd * inst.B4SOIcd;
-            }
-
-            const double T1_tot = Swi + Ssi;
-            if (T1_tot > 0.0)
-                flicker_noise = m * (Ssi * Swi) / T1_tot;
-            break;
-          }
-          default:
-            break;
-        }
-
-        if (flicker_noise > 0.0)
-            sources.push_back({dp_neo, sp_neo, flicker_noise});
     }
+    sources.push_back({dNodePrime, sNodePrime, flicker});
 
-    // -----------------------------------------------------------------------
-    // 7. Floating body shot noise (source/drain junctions)
-    // -----------------------------------------------------------------------
-    {
-        const double two_q = 2.0 * CHARGE_Q;
-        const double noif = model->B4SOInoif;
-        // Source junction: noif * Ibs
-        if (std::fabs(inst.B4SOIibs) > 0.0)
-            sources.push_back({sp_neo, b_neo, two_q * noif * std::fabs(inst.B4SOIibs) * m});
-        // Drain junction: noif * Ibd
-        if (std::fabs(inst.B4SOIibd) > 0.0)
-            sources.push_back({dp_neo, b_neo, two_q * noif * std::fabs(inst.B4SOIibd) * m});
-    }
+    /* v3.2 for gate tunneling shot noise */
+    shot(gNode, sNodePrime, (here->B4SOIIgs + here->B4SOIIgcs) * m);
+    shot(gNode, dNodePrime, (here->B4SOIIgd + here->B4SOIIgcd) * m);
+    shot(gNode, bNode, here->B4SOIig * m);
 
-    // -----------------------------------------------------------------------
-    // 8. Gate tunneling shot noise
-    // -----------------------------------------------------------------------
-    {
-        const double two_q = 2.0 * CHARGE_Q;
-        // IGS + IGCS (gate to source)
-        const double Igs_total = std::fabs(inst.B4SOIIgs + inst.B4SOIIgcs);
-        if (Igs_total > 0.0)
-            sources.push_back({g_neo, sp_neo, two_q * Igs_total * m});
-        // IGD + IGCD (gate to drain)
-        const double Igd_total = std::fabs(inst.B4SOIIgd + inst.B4SOIIgcd);
-        if (Igd_total > 0.0)
-            sources.push_back({g_neo, dp_neo, two_q * Igd_total * m});
-        // IGB (gate to bulk)
-        if (std::fabs(inst.B4SOIig) > 0.0)
-            sources.push_back({g_neo, b_neo, two_q * std::fabs(inst.B4SOIig) * m});
-    }
+    /* v4.0: low frequency excess noise due to FBE */
+    shot(sNodePrime, bNode, model->B4SOInoif * here->B4SOIibs * m);
+    shot(dNodePrime, bNode, model->B4SOInoif * (here->B4SOIibd) * m); /*v4.2 extra fabs()removed */
 
     return sources;
 }

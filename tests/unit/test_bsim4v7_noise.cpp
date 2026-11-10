@@ -59,11 +59,15 @@ M1 d g 0 0 NMOD W=1u L=100n
     ASSERT_FALSE(sources.empty())
         << "noise_sources() must return at least one source after DC solve";
 
-    // All spectral densities should be positive
+    // b4v7noi.c evaluates every source (.rd, .rs, .id, .1overf, .igs, .igd,
+    // .igb here); the ones without a resistance or gate current are 0.
+    bool channel_found = false;
     for (const auto& ns : sources) {
-        EXPECT_GT(ns.spectral_density, 0.0)
-            << "All noise spectral densities must be positive";
+        EXPECT_TRUE(std::isfinite(ns.spectral_density));
+        EXPECT_GE(ns.spectral_density, 0.0);
+        if (ns.spectral_density > 0.0) channel_found = true;
     }
+    EXPECT_TRUE(channel_found) << "the channel thermal noise must be positive";
 }
 
 // ---------------------------------------------------------------------------
@@ -298,15 +302,18 @@ M1 d g 0 0 NMOD W=1u L=100n NRD=10 NRS=10
     ASSERT_FALSE(src_no_r.empty());
     ASSERT_FALSE(src_with_r.empty());
 
-    // Device with NRD > 0 should have MORE noise sources (Rd and Rs sources
-    // are added between the external and internal nodes)
-    EXPECT_GT(src_with_r.size(), src_no_r.size())
-        << "Device with NRD > 0 should have more noise sources than NRD = 0";
-
-    // All spectral densities should be positive
+    // b4v7noi.c always evaluates .rd and .rs (the first two sources) with
+    // gdpr * m and gspr * m; without NRD/NRS the conductances are 0.
+    ASSERT_EQ(src_with_r.size(), src_no_r.size());
+    EXPECT_EQ(src_no_r[0].spectral_density, 0.0);
+    EXPECT_EQ(src_no_r[1].spectral_density, 0.0);
+    EXPECT_GT(src_with_r[0].spectral_density, 0.0)
+        << "Device with NRD > 0 must have drain resistance noise";
+    EXPECT_GT(src_with_r[1].spectral_density, 0.0)
+        << "Device with NRS > 0 must have source resistance noise";
     for (const auto& ns : src_with_r) {
-        EXPECT_GT(ns.spectral_density, 0.0)
-            << "All noise spectral densities must be positive";
+        EXPECT_TRUE(std::isfinite(ns.spectral_density));
+        EXPECT_GE(ns.spectral_density, 0.0);
     }
 }
 

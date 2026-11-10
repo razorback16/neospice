@@ -930,89 +930,131 @@ HSM2Device::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// noise_sources — HiSIM2 noise model
-//
-// Implements noise sources from hsm2noi.c:
-//   1. Drain/source series resistance thermal noise
-//   2. Channel thermal noise (HiSIM model)
-//   3. Flicker (1/f) noise (HiSIM model)
-//   4. Shot noise (Igs, Igd, Igb)
+// noise_sources / adjoint_noise_density — ngspice 47 hsm2noi.c (HSM2noise,
+// N_CALC / N_DENS), translated line for line. The noise temperature is
+// CKTtemp, replaced by TEMP when given, plus DTEMP when given. The .rd/.rs
+// sources exist only for CORSRD < 0; .id, .1ovf and the gate shot sources
+// use the instance quantities, which already include M (hsm2eval.c). The
+// induced gate noise .ign reads the adjoint at the drain, gate and source
+// primes and CKTomega, so it is formed in adjoint_noise_density().
 // ---------------------------------------------------------------------------
+namespace {
+
+double hsm2_noise_temp(const HSM2Instance *here, double CKTtemp) {
+    double TTEMP = CKTtemp ;
+    if ( here->HSM2_temp_Given ) TTEMP = here->HSM2_ktemp ;
+    if ( here->HSM2_dtemp_Given ) {
+      TTEMP = TTEMP + here->HSM2_dtemp ;
+    }
+    return TTEMP;
+}
+
+} // namespace
+
 std::vector<Device::NoiseSource>
 HSM2Device::noise_sources(double freq,
                             const std::vector<double>& /*dc_solution*/) const {
-    const auto* model = model_;
-    const auto& inst  = inst_;
+    const HSM2Model *model = model_;
+    const HSM2Instance *here = &inst_;
+    double G = 0.0 ;
+    const double TTEMP = hsm2_noise_temp(here, sim_temp_);
 
-    const double m     = inst.HSM2_m;
-    const double TTEMP = (inst.HSM2_temp_Given) ? inst.HSM2_ktemp
-                       : (inst.HSM2_dtemp_Given) ? (sim_temp_ + inst.HSM2_dtemp)
-                       : sim_temp_;
-    const double fourKT = 4.0 * BOLTZMANN * TTEMP;
-
-    // Node indices (neospice convention)
-    const int32_t dp_neo = ucb_to_neo(inst.HSM2dNodePrime);
-    const int32_t sp_neo = ucb_to_neo(inst.HSM2sNodePrime);
-    const int32_t d_neo  = ucb_to_neo(inst.HSM2dNode);
-    const int32_t s_neo  = ucb_to_neo(inst.HSM2sNode);
-    const int32_t gp_neo = ucb_to_neo(inst.HSM2gNodePrime);
-    const int32_t bp_neo = ucb_to_neo(inst.HSM2bNodePrime);
+    const int32_t dNodePrime = ucb_to_neo(here->HSM2dNodePrime);
+    const int32_t sNodePrime = ucb_to_neo(here->HSM2sNodePrime);
+    const int32_t dNode      = ucb_to_neo(here->HSM2dNode);
+    const int32_t sNode      = ucb_to_neo(here->HSM2sNode);
+    const int32_t gNodePrime = ucb_to_neo(here->HSM2gNodePrime);
+    const int32_t bNodePrime = ucb_to_neo(here->HSM2bNodePrime);
 
     std::vector<NoiseSource> sources;
     sources.reserve(7);
 
-    // -----------------------------------------------------------------------
-    // 1. Drain / Source series resistance thermal noise
-    // -----------------------------------------------------------------------
-    if (model->HSM2_corsrd < 0) {
-        const double gdpr = inst.HSM2drainConductance;
-        const double gspr = inst.HSM2sourceConductance;
-
-        if (gdpr > 0.0)
-            sources.push_back({dp_neo, d_neo, fourKT * gdpr * m});
-        if (gspr > 0.0)
-            sources.push_back({sp_neo, s_neo, fourKT * gspr * m});
+    /* rs/rd thermal noise */
+    if ( model->HSM2_corsrd < 0 ) {
+      sources.push_back({dNodePrime, dNode,
+                         4 * BOLTZMANN * TTEMP * here->HSM2drainConductance});
+      sources.push_back({sNodePrime, sNode,
+                         4 * BOLTZMANN * TTEMP * here->HSM2sourceConductance});
     }
 
-    // -----------------------------------------------------------------------
-    // 2. Channel thermal noise (HiSIM model)
-    // -----------------------------------------------------------------------
-    double G = 0.0;
-    if (model->HSM2_corsrd <= 0 || inst.HSM2internalGd <= 0.0) {
-        G = inst.HSM2_noithrml;
-    } else {
-        if (inst.HSM2_noithrml * inst.HSM2internalGd * inst.HSM2internalGs > 0.0) {
-            G = inst.HSM2_noithrml * inst.HSM2internalGd * inst.HSM2internalGs
-              / (inst.HSM2_noithrml * inst.HSM2internalGd
-                + inst.HSM2internalGd * inst.HSM2internalGs
-                + inst.HSM2_noithrml * inst.HSM2internalGs);
+    /* channel thermal noise */
+    switch( model->HSM2_noise ) {
+    case 1:
+      /* HiSIM2 model */
+      if ( model->HSM2_corsrd <= 0 || here->HSM2internalGd <= 0.0 ) {
+        G = here->HSM2_noithrml ;
+      } else {
+        if ( here->HSM2_noithrml * here->HSM2internalGd * here->HSM2internalGs > 0.0 ) {
+          G = here->HSM2_noithrml * here->HSM2internalGd * here->HSM2internalGs
+          / ( here->HSM2_noithrml * here->HSM2internalGd
+            + here->HSM2internalGd * here->HSM2internalGs
+            + here->HSM2_noithrml * here->HSM2internalGs );
+        } else {
+          G = 0.0;
         }
-    }
-    double channel_noise = fourKT * G * m;
-    if (channel_noise > 0.0)
-        sources.push_back({dp_neo, sp_neo, channel_noise});
-
-    // -----------------------------------------------------------------------
-    // 3. Flicker (1/f) noise (HiSIM model)
-    // -----------------------------------------------------------------------
-    if (freq > 0.0 && inst.HSM2_noiflick != 0.0) {
-        double flicker = m * inst.HSM2_noiflick / std::pow(freq, model->HSM2_falph);
-        if (flicker > 0.0)
-            sources.push_back({dp_neo, sp_neo, flicker});
+      }
+      sources.push_back({dNodePrime, sNodePrime, 4 * BOLTZMANN * TTEMP * G});
+      break;
     }
 
-    // -----------------------------------------------------------------------
-    // 4. Shot noise (gate tunneling: Igs, Igd, Igb)
-    // -----------------------------------------------------------------------
-    const double CHARGE_Q = 1.60217663e-19;
-    if (std::abs(inst.HSM2_igs) > 0.0)
-        sources.push_back({gp_neo, sp_neo, 2.0 * CHARGE_Q * std::abs(inst.HSM2_igs) * m});
-    if (std::abs(inst.HSM2_igd) > 0.0)
-        sources.push_back({gp_neo, dp_neo, 2.0 * CHARGE_Q * std::abs(inst.HSM2_igd) * m});
-    if (std::abs(inst.HSM2_igb) > 0.0)
-        sources.push_back({gp_neo, bp_neo, 2.0 * CHARGE_Q * std::abs(inst.HSM2_igb) * m});
+    /* flicker noise */
+    switch ( model->HSM2_noise ) {
+    case 1:
+      /* HiSIM model */
+      sources.push_back({dNodePrime, sNodePrime,
+                         here->HSM2_noiflick / pow(freq, model->HSM2_falph)});
+      break;
+    }
+
+    /* shot noise */
+    sources.push_back({gNodePrime, sNodePrime, 2 * CHARGE_Q * fabs(here->HSM2_igs)});
+    sources.push_back({gNodePrime, dNodePrime, 2 * CHARGE_Q * fabs(here->HSM2_igd)});
+    sources.push_back({gNodePrime, bNodePrime, 2 * CHARGE_Q * fabs(here->HSM2_igb)});
 
     return sources;
+}
+
+double HSM2Device::adjoint_noise_density(double freq,
+                                         const std::vector<double>& /*dc_solution*/,
+                                         std::span<const double> adjoint) const {
+    const HSM2Model *model = model_;
+    const HSM2Instance *here = &inst_;
+    const double TTEMP = hsm2_noise_temp(here, sim_temp_);
+
+    /* for induced gate noise calculation: */
+    const double omega = 2.0 * M_PI * freq;  // CKTomega
+    double sid, ci, sigrat, Qdrat;
+    double realXds, imagXds, realXgs, imagXgs ;
+
+    const int32_t n = static_cast<int32_t>(adjoint.size() / 2);
+    auto re = [&](int ucb) {
+        const int32_t k = ucb_to_neo(ucb);
+        return (k >= 0 && k < n) ? adjoint[2 * k] : 0.0;
+    };
+    auto im = [&](int ucb) {
+        const int32_t k = ucb_to_neo(ucb);
+        return (k >= 0 && k < n) ? adjoint[2 * k + 1] : 0.0;
+    };
+
+    /* induced gate noise */
+    switch ( model->HSM2_noise ) {
+    case 1:
+      /* HiSIM model */
+      sid = 4.0 * BOLTZMANN * TTEMP * here->HSM2_noithrml ;
+      ci  = here->HSM2_noicross ;
+      sigrat = (sid > 0.0 && here->HSM2_noiigate > 0.0) ? sqrt(here->HSM2_noiigate/sid) : 0.0 ;
+      Qdrat  = here->HSM2_Qdrat ;
+
+      realXds = re(here->HSM2dNodePrime) - re(here->HSM2sNodePrime);
+      imagXds = im(here->HSM2dNodePrime) - im(here->HSM2sNodePrime);
+      realXgs = re(here->HSM2gNodePrime) - re(here->HSM2sNodePrime);
+      imagXgs = im(here->HSM2gNodePrime) - im(here->HSM2sNodePrime);
+
+      return 2.0 * omega * ci * sigrat * sid * ( realXgs*imagXds - realXds*imagXgs )
+           + omega*omega * sigrat*sigrat * sid * ( (realXgs-Qdrat*realXds) * (realXgs-Qdrat*realXds)
+                                                  +(imagXgs-Qdrat*imagXds) * (imagXgs-Qdrat*imagXds) ) ;
+    }
+    return 0.0;
 }
 
 bool HSM2Device::set_instance_param(std::string_view key, double value) {
