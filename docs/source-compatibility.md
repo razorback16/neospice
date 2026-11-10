@@ -404,3 +404,28 @@ only when the first `{` is closed by the last `}`. A `;` after the brace that
 closes a group (`VALUE={...}; * note`) starts a comment, as it does outside
 braces. Both match ngspice 47 (`inpcom.c` brace and comment handling before
 `inpptree-parser.y`).
+
+## Parameter values written back into cards
+
+ngspice 47 numparam writes every value it evaluates back into the card text
+with `double_to_string` (`numparam/xpressn.c`), which uses `"% 23.15e"`. The
+device parser then reads that text with `INPevaluate`, so the digits decide
+the last bit of the value: `L={L}` with `L=12.0nH` reads
+`1.200000000000000e-08`, which is 1.2e-08, while the shortest text `1.2e-08`
+would give 12 * 1e-9 = 1.2000000000000002e-08. neospice writes the same 16
+significant digits for `{...}` groups and parameter names in behavioral
+expressions, so the device parser reads the same digits as in 47. An X-card
+assignment goes into the instance dictionary as a double (`nupa_subcktcall`),
+so neospice binds it as a number and does not write it out as text at each
+subcircuit level; with `%.15e` each extra round trip could move the last bit
+again. A tolerance compare cannot see the difference, but OPtran of the SIOV
+varistor models (`siov.lib`) runs down to 1e-22 s steps, where the last bit
+decides which state the operating point ends in.
+
+The B-source derivative of `log10(u)` is 47's `M_LOG10E / u` (`PTF_LOG10` in
+`inpptree.c`, divided by `PTdivide`), not `1 / (u * ln 10)`, which can differ
+in the last bit. `ParserPsaCompare.SubstitutedParameterValuesMatchNgspice47Exactly`
+checks a substituted source value, the SIOV `E_SW` constant, a subcircuit
+`.param` expression and a value passed through two X levels for exact
+equality with 47. `ParserPsaCompare.Log10DerivativeMatchesNgspice47Exactly`
+checks the small-signal gain of a `log10` B source exactly.

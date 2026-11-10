@@ -70,6 +70,8 @@ transient and AC analysis. Noise and self-heating requests fail explicitly.
 
 `.param` expressions (including `a ? b : c`), `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T)
 
+A substituted parameter value is written into the card as numparam's `"% 23.15e"` text and read back with `INPevaluate`, and an X-card value is bound as a number, as in ngspice 47, so device values get 47's last bit (see `docs/source-compatibility.md`).
+
 `.if(expr)` / `.elseif(expr)` / `.else` / `.endif` follow ngspice 47 numparam.
 The condition is the text between the first `(` and the last `)` of the line.
 Inside a subcircuit it is evaluated with each instance's parameters during

@@ -310,10 +310,7 @@ std::string subst_brace_params(
                     // runtime. Substitute local constants without freezing TEMP.
                     result += subst_param_names(expr, params);
                 } else {
-                    double val = eval_expression(expr, params);
-                    char buf[64];
-                    std::snprintf(buf, sizeof(buf), "%.15g", val);
-                    result += buf;
+                    result += format_numparam_value(eval_expression(expr, params));
                 }
             } catch (...) {
                 result += expr;
@@ -520,12 +517,6 @@ bool is_param_expr(const std::string& token,
 
 /// Try to evaluate a value token. If it contains a parameter reference or
 /// braced expression, evaluate it. Otherwise return the token as-is.
-static std::string format_param_value(double val) {
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.15g", val);
-    return std::string(buf);
-}
-
 std::string eval_value_token(const std::string& token,
                              const std::unordered_map<std::string, double>& params) {
     if (!is_param_expr(token, params)) {
@@ -552,7 +543,7 @@ std::string eval_value_token(const std::string& token,
                 }
                 std::string group = token.substr(i, j - i); // includes braces
                 try {
-                    out += format_param_value(eval_expression(group, params));
+                    out += format_numparam_value(eval_expression(group, params));
                 } catch (...) {
                     out += group;
                     any_fail = true;
@@ -567,7 +558,7 @@ std::string eval_value_token(const std::string& token,
     }
     // Bare parameter name (no braces): evaluate the whole token.
     try {
-        return format_param_value(eval_expression(token, params));
+        return format_numparam_value(eval_expression(token, params));
     } catch (...) {
         return token;
     }
@@ -932,12 +923,6 @@ std::unordered_set<std::string> collect_internal_nodes(
     return internal_nodes;
 }
 
-std::string format_instance_value(double value) {
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.15g", value);
-    return buf;
-}
-
 [[noreturn]] void throw_call_param_mismatch(int line_number, size_t formal, size_t actual) {
     throw ParseError("Line " + std::to_string(line_number) + ": Mismatch: " +
                      std::to_string(formal) + " formal but " + std::to_string(actual) +
@@ -953,11 +938,13 @@ std::string format_instance_value(double value) {
 /// bound definition's parameters, and a count difference is fatal. An 'm' on
 /// the X line first appends m=1 to the newest header (inp_fix_subckt_multiplier).
 /// Without parameters on the bound definition the X line is not rewritten,
-/// so any X assignment is an actual with no formal.
+/// so any X assignment is an actual with no formal. A formal that takes an X
+/// assignment goes to `bound` with its value, the others are returned as text.
 std::vector<std::pair<std::string, std::string>> redefined_subckt_call_params(
     const SubcircuitDef& def,
     const std::unordered_map<std::string, double>& instance_params,
-    int line_number) {
+    int line_number,
+    std::unordered_map<std::string, double>& bound) {
     const size_t formal = def.default_params.size();
     // A renamed definition is not in the add_subckt() list under its new
     // name: its X lines are never filled in.
@@ -982,10 +969,10 @@ std::vector<std::pair<std::string, std::string>> redefined_subckt_call_params(
     raw_params.reserve(formal);
     for (size_t i = 0; i < formal; ++i) {
         auto it = instance_params.find(call[i].first);
-        raw_params.emplace_back(def.default_params[i].first,
-                                it == instance_params.end()
-                                    ? call[i].second
-                                    : format_instance_value(it->second));
+        if (it == instance_params.end())
+            raw_params.emplace_back(def.default_params[i].first, call[i].second);
+        else
+            bound[def.default_params[i].first] = it->second;
     }
     return raw_params;
 }
@@ -1133,39 +1120,32 @@ std::vector<TokenizedLine> expand_instance(
         node_map[inode] = instance_prefix + "." + inode;
     }
 
-    // Build merged parameter map: defaults + overrides
-    // Start with subcircuit defaults, then apply instance overrides
+    // Build merged parameter map: defaults + overrides. nupa_subcktcall puts
+    // each X assignment into the instance dictionary as the double numparam
+    // read, so an X value binds as a number. Writing it out as text and
+    // reading it back would move its last bit each time a value is passed
+    // down another subcircuit level. The defaults the X card does not
+    // replace are evaluated from their text.
     std::vector<std::pair<std::string, std::string>> raw_params;
+    std::unordered_map<std::string, double> bound;
     if (def.renamed_redefinition || def.redefined_call_params) {
-        raw_params = redefined_subckt_call_params(def, instance_params, line_number);
+        raw_params = redefined_subckt_call_params(def, instance_params, line_number, bound);
     } else {
         for (const auto& [key, expr] : def.default_params) {
-            raw_params.emplace_back(key, expr);
+            if (!instance_params.count(key))
+                raw_params.emplace_back(key, expr);
         }
-        // Override with instance params (converted back to string for resolve_params)
-        for (const auto& [key, val] : instance_params) {
-            // Check if this overrides a default — replace it
-            bool found = false;
-            for (auto& [rkey, rval] : raw_params) {
-                if (rkey == key) {
-                    rval = format_instance_value(val);
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                raw_params.emplace_back(key, format_instance_value(val));
-            }
-        }
+        bound = instance_params;
     }
 
     // Resolve parameters — start from global_params as a base so that
     // subcircuit expressions can reference top-level .param values.
-    // Default expressions may refer to top-level parameters, so they are
-    // resolved with the global scope as their enclosing scope.
+    // Default expressions may refer to top-level parameters and to the X
+    // values, so they are resolved with that scope as their enclosing scope.
     std::unordered_map<std::string, double> params = global_params;
+    for (const auto& [key, val] : bound) params[key] = val;
     if (!raw_params.empty())
-        params = resolve_params(raw_params, &global_params);
+        params = resolve_params(raw_params, &params);
 
     // Body .param lines, as ngspice 47 reads them. inp_reorder_params_subckt
     // (inpcom.c:5630) moves every .param card of a subcircuit body ahead of
@@ -1209,12 +1189,15 @@ std::vector<TokenizedLine> expand_instance(
             }
         }
         // Being header parameters, they take the value an X card gives them
-        // by name (inp_fix_inst_line, inpcom.c:4148).
+        // by name (inp_fix_inst_line, inpcom.c:4148). That value is already
+        // in `params`, which resolve_params uses for every name it does not
+        // define.
         if (!def.renamed_redefinition && !def.redefined_call_params) {
-            for (auto& [key, val] : body_raw) {
-                const auto it = instance_params.find(key);
-                if (it != instance_params.end()) val = format_instance_value(it->second);
-            }
+            body_raw.erase(std::remove_if(body_raw.begin(), body_raw.end(),
+                                          [&](const auto& kv) {
+                                              return instance_params.count(kv.first) != 0;
+                                          }),
+                           body_raw.end());
         }
         if (!body_raw.empty()) {
             // resolve_params keeps the last definition of each name and

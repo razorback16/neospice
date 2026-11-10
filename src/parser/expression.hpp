@@ -52,13 +52,20 @@ double eval_temperature_expression(const std::string& expr,
 bool has_temperature_identifier(const std::string& expression);
 std::string canonical_temperature_expression(const std::string& expression);
 
+/// A value numparam has evaluated, as the text it splices back into the card:
+/// xpressn.c double_to_string writes "% 23.15e". The device parser reads that
+/// text with INPevaluate, so its digits decide the double the device gets
+/// ("1.200000000000000e-08" is 1.2e-08; the shortest "1.2e-08" is
+/// 12 * 1e-9 = 1.2000000000000002e-08).
+std::string format_numparam_value(double value);
+
 /// Substitute bare parameter identifiers in an expression string with their
 /// numeric values, preserving expression structure. Identifiers followed by
 /// '(' are treated as function calls and left alone; identifiers that are a
 /// component of a dotted hierarchical name (adjacent to '.') are also left
 /// intact (they are scoped device/node names, never params). Used to resolve
 /// params inside behavioral E/G/B VALUE expressions while keeping arithmetic
-/// (e.g. `{1.63m - IEE}` -> `{1.63m - 1e-05}`) foldable downstream.
+/// (e.g. `{1.63m - IEE}` -> `{1.63m - 1.000000000000000e-05}`) foldable downstream.
 std::string subst_param_names(
     const std::string& expr,
     const std::unordered_map<std::string, double>& params);

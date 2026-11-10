@@ -71,6 +71,8 @@ double limit_value(double x, double a, double b) {
 // 227.9559242 gives 1e99. `ps_mode` is newcompat.ps.
 constexpr double kExpArgMax = 14.0;
 constexpr double kExpMax = 1202604.284;
+// M_LOG10E (include/ngspice/defines.h CONSTlog10e).
+constexpr double kLog10E = 0.43429448190325182765;
 double pt_exp(double arg, bool ps_mode) {
     if (ps_mode && arg > kExpArgMax)
         return kExpMax * (arg - kExpArgMax + 1.0);
@@ -1278,7 +1280,13 @@ CompiledExpression::eval_node(const ASTNode* node,
         double safe_arg = std::max(std::abs(a.val), 1e-300);
         result.val = std::log10(safe_arg);
         if (need_grad) {
-            double d = 1.0 / (safe_arg * std::log(10.0));
+            // ngspice 47 PTdifferentiate PTF_LOG10 (inpptree.c) builds
+            // M_LOG10E / u, evaluated by PTdivide with its fudged
+            // denominator, times D(u). 1 / (u * ln 10) can differ from it
+            // in the last bit.
+            const double fudge = current_gmin_ * 1e-20;  // PTfudge_factor
+            const double denom = a.val >= 0.0 ? a.val + fudge : a.val - fudge;
+            const double d = denom != 0.0 ? kLog10E / denom : HUGE_VAL;
             for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
         }
         return result;

@@ -618,9 +618,10 @@ TEST(ExpandFuncs, HeavilyReusedHelperExpandsFully) {
 // ============================================================
 // subst_param_names — bare param substitution with guards
 // ============================================================
+// The value is written as numparam's double_to_string writes it ("%.15e").
 TEST(SubstParamNames, BasicSubstitution) {
     std::unordered_map<std::string, double> p{{"iee", 1e-5}};
-    EXPECT_EQ(subst_param_names("1.63m - IEE", p), "1.63m - 1e-05");
+    EXPECT_EQ(subst_param_names("1.63m - IEE", p), "1.63m - 1.000000000000000e-05");
 }
 
 TEST(SubstParamNames, FunctionCallsLeftAlone) {
@@ -636,5 +637,5 @@ TEST(SubstParamNames, DottedHierarchicalNameProtected) {
     std::unordered_map<std::string, double> p{{"x1", 34.0}};
     EXPECT_EQ(subst_param_names("I(x1.x1.v_sense3)", p), "I(x1.x1.v_sense3)");
     // A bare, non-dotted x1 still substitutes.
-    EXPECT_EQ(subst_param_names("x1 + 1", p), "34 + 1");
+    EXPECT_EQ(subst_param_names("x1 + 1", p), "3.400000000000000e+01 + 1");
 }

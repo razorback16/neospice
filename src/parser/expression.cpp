@@ -963,6 +963,12 @@ std::unordered_map<std::string, double> resolve_params(
     return resolved;
 }
 
+std::string format_numparam_value(double value) {
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.15e", value);
+    return buf;
+}
+
 std::string subst_param_names(
     const std::string& expr,
     const std::unordered_map<std::string, double>& params) {
@@ -995,9 +1001,7 @@ std::string subst_param_names(
             for (char c : name) lname += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
             auto it = params.find(lname);
             if (it != params.end()) {
-                char buf[64];
-                std::snprintf(buf, sizeof(buf), "%.15g", it->second);
-                result += buf;
+                result += format_numparam_value(it->second);
             } else {
                 result += name;
             }

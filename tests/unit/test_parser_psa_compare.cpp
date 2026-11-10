@@ -2753,3 +2753,86 @@ Rg2 g2 0 1k
 .end
 )", {1e-3, 1e-6});
 }
+
+// numparam splices every value it evaluates back into the card as text, with
+// double_to_string's "% 23.15e" (xpressn.c), and the device parser then
+// reads that text with INPevaluate. The digits that reach INPevaluate decide
+// the double: "1.200000000000000e-08" gives 1.2e-08, while the shortest
+// "1.2e-08" gives 12 * 1e-9 = 1.2000000000000002e-08. An X assignment goes
+// into the instance dictionary as a double (nupa_subcktcall), so a value
+// passed down two subcircuit levels is written out only where it is used.
+// The baseline wrote "%.15g" and passed X values on as text. Its values
+// differed from 47's in the last bit, which a tolerance compare cannot see.
+// The SIOV varistor macromodels of siov.lib run OPtran down to 1e-22 s
+// steps, where those last bits decide which state the operating point ends
+// in. The values are checked for exact equality: a 12.0n source into 1 ohm,
+// the SIOV E_SW constant, a value built from a .param expression of the
+// subcircuit and a value passed through two X levels.
+TEST(ParserPsaCompare, SubstitutedParameterValuesMatchNgspice47Exactly) {
+    psa_configuration();
+    const auto path = write_deck("numparam_digits", R"(numparam value digits
+.subckt cell a k t PARAMS: RV=1 TOL=0 B1=1 B2=1 B3=0 B4=0
+.param TV={1+TOL/100}
+I1 0 a {RV}
+R1 a 0 1
+E_SW k 0 VALUE={PWR(10,(B1+B2*(-7)+B3*EXP(+7)+B4*EXP(-7)))}
+R_SW k 0 1G
+I2 0 t {TV*105p}
+R2 t 0 1
+.ends
+X1 n1 k1 t1 cell PARAMS: RV=12.0n TOL=3 B1=2.4554440 B2=0.0470922 B3=-0.0003308 B4=0.0074814
+.subckt inner a PARAMS: P=1
+I1 0 a {P}
+R1 a 0 1
+.ends
+.subckt outer a PARAMS: TOL=0
+X1 a inner PARAMS: P=0.0074814
+.ends
+X2 n2 outer PARAMS: TOL=0
+.op
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    for (const char* node : {"n1", "k1", "t1", "n2"}) {
+        SCOPED_TRACE(node);
+        EXPECT_EQ(actual.voltage(node), expected.voltage(node));
+    }
+    std::filesystem::remove(path);
+}
+
+// PTdifferentiate (inpptree.c) gives log10(u) the derivative M_LOG10E / u,
+// divided by PTdivide, times D(u). The baseline used 1 / (u * ln 10), which
+// differs from it in the last bit at this bias. The small-signal gain of a B
+// source is that derivative, so the AC output is compared exactly.
+TEST(ParserPsaCompare, Log10DerivativeMatchesNgspice47Exactly) {
+    psa_configuration();
+    const auto path = write_deck("log10_derivative", R"(log10 derivative
+Vin in 0 DC 654.75036826033295 AC 1
+B1 out 0 V=log10(V(in))
+Rl out 0 1k
+.ac lin 1 1k 1k
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_ac(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = std::get<ACResult>(sim.run(ckt).analysis);
+    const auto ng = expected.voltage("out");
+    const auto neo = actual.voltage("out");
+    ASSERT_EQ(ng.size(), 1u);
+    ASSERT_EQ(neo.size(), 1u);
+    EXPECT_NE(ng[0].real(), 0.0);
+    EXPECT_EQ(neo[0].real(), ng[0].real());
+    EXPECT_EQ(neo[0].imag(), ng[0].imag());
+    std::filesystem::remove(path);
+}
