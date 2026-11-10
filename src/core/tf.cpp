@@ -32,7 +32,6 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
                   const std::string& input_src) {
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
-    const int32_t num_nodes = ckt.num_nodes();
     const auto& pattern = ckt.pattern();
 
     // ---------------------------------------------------------------
@@ -77,40 +76,11 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
     ckt.options.diag_gmin = ckt.options.gshunt;
 
     // ---------------------------------------------------------------
-    // 3. Re-assemble Jacobian at the converged point and factor.
-    //    After Newton converges the solver already has a factored
-    //    matrix, but Newton may have done a final refactorize.  To be
-    //    safe (and match ngspice which just calls SMPsolve on the
-    //    existing factorization), we reassemble once more.
+    // 3. tfanal.c:140-156 calls SMPsolve on the factorization CKTop left
+    //    behind: the matrix of the last Newton iteration with only
+    //    CKTdiagGmin (gshunt) added.  The solver already holds that
+    //    factorization, so no Jacobian is rebuilt here.
     // ---------------------------------------------------------------
-    NumericMatrix mat(pattern);
-    std::vector<double> rhs(n, 0.0);
-
-    {
-        mat.clear();
-        std::fill(rhs.begin(), rhs.end(), 0.0);
-
-        struct IntegratorCtxGuard {
-            IntegratorCtxGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
-            ~IntegratorCtxGuard()                      { tls_integrator_ctx = nullptr; }
-        } guard(ckt.integrator_ctx);
-
-        for (auto& dev : ckt.devices()) {
-            dev->evaluate(solution, mat, rhs);
-        }
-
-        // Add gmin to diagonal of node equations (same as newton.cpp)
-        for (int32_t i = 0; i < num_nodes; ++i) {
-            try {
-                MatrixOffset off = pattern.offset(i, i);
-                mat.add(off, ckt.options.gmin);
-            } catch (const std::out_of_range&) {}
-        }
-    }
-
-    // Factor the Jacobian
-    solver->numeric(pattern, mat);
-
     // ---------------------------------------------------------------
     // 4. Find the input source
     // ---------------------------------------------------------------

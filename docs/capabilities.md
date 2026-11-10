@@ -29,7 +29,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 - **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration
 - **AC Small-Signal** (.ac) — DEC/OCT/LIN frequency sweeps with G/C matrix caching. NQS-compatible via per-frequency device hooks
 - **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines
-- **Transfer Function** (.tf) — gain + input/output impedance
+- **Transfer Function** (.tf) — gain + input/output impedance. Solves on the factorization the operating point leaves, adding only gshunt as in tfanal.c (no gmin on node equations)
 - **Sensitivity** (.sens): finite-difference DC derivatives for effective resistor resistance and independent-source DC values. Semiconductor model parameters and AC sensitivity are unsupported. Failed baselines or perturbations stop analysis. With `no_throw`, results contain failure status and completed entries only. Check `status.converged` before using them. Parameters restore after analysis, and the perturbed operating-point cache clears.
 - **Pole-Zero** (.pz) — transfer function poles and zeros
 - **Fourier** (.four) — harmonic decomposition + THD

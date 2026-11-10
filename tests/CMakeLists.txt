@@ -107,6 +107,7 @@ add_executable(neospice_tests
     unit/test_asrc.cpp
     unit/test_ths4131.cpp
     unit/test_tf.cpp
+    unit/test_tf_compare.cpp
     unit/test_sens.cpp
     unit/test_gradient.cpp
     unit/test_incremental.cpp
