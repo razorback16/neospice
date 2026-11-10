@@ -80,6 +80,7 @@ add_library(neospice_lib
     parser/subcircuit_expand.cpp
     parser/conditionals.cpp
     parser/meas_current.cpp
+    parser/passive_compat.cpp
     parser/temper_params.cpp
     parser/netlist_parser.cpp
     api/neospice.cpp

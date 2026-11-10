@@ -405,6 +405,39 @@ R2 n3 0 1k
 )");
 }
 
+// ngspice 47 inp_compat (inpcom.c:6838-6846, 6915-6923) lowers an R card
+// whose value names v(, i(, temper, hertz or time, and every C card holding
+// "q=", to a B source network, and stops the run when the card has no {...}
+// equation. In a definition the circuit does not instantiate the card is
+// commented out first (comment_out_unused_subckt_models) and does no harm.
+TEST(InputErrorParity, MalformedBehavioralPassives) {
+    expect_both_reject("r_unbraced_v", R"(resistor equation without braces
+V1 a 0 1
+R1 a 0 1k*v(a)
+.op
+.end
+)", "mal formed resistor instance", "mal formed resistor instance");
+    expect_both_reject("c_unbraced_q", R"(charge without braces
+V1 a 0 1
+R1 a b 1k
+C1 b 0 Q=1e-9
+.op
+.end
+)", "mal formed capacitor instance", "mal formed capacitor instance");
+    expect_both_match("unused_malformed_passive", R"(unused malformed behavioral passives
+.subckt bad a b
+R1 a b 1k*v(a)
+C1 a b Q=1e-9
+.ends
+V1 a 0 1
+R1 a b {1k*(1+v(a))}
+R2 b 0 1k
+C1 b 0 Q={1n*v(b)}
+.op
+.end
+)");
+}
+
 TEST(InputErrorParity, ShortedVoltageBranches) {
     expect_both_reject("v_short", R"(shorted V
 V1 n1 0 1

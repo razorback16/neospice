@@ -7,6 +7,7 @@
 #include "parser/conditionals.hpp"
 #include "parser/temper_params.hpp"
 #include "parser/meas_current.hpp"
+#include "parser/passive_compat.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
 #include "devices/device_registry.hpp"
@@ -929,6 +930,34 @@ static bool has_plain_gnd(const std::string& token) {
     return false;
 }
 
+// subst_param_names applied to an ASRC expression outside its v(...) and
+// i(...) probes, whose node and device names are not parameters
+// (inp_modify_exp copies a probe through its first ')').
+static std::string subst_params_outside_probes(
+    const std::string& expr, const std::unordered_map<std::string, double>& params) {
+    std::string out;
+    std::string segment;
+    std::size_t i = 0;
+    while (i < expr.size()) {
+        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(expr[i])));
+        const bool after_identifier =
+            i > 0 && (std::isalnum(static_cast<unsigned char>(expr[i - 1])) || expr[i - 1] == '_');
+        if ((c == 'v' || c == 'i') && i + 1 < expr.size() && expr[i + 1] == '(' &&
+            !after_identifier) {
+            out += subst_param_names(segment, params);
+            segment.clear();
+            const std::size_t close = expr.find(')', i);
+            const std::size_t end = close == std::string::npos ? expr.size() : close + 1;
+            out.append(expr, i, end - i);
+            i = end;
+            continue;
+        }
+        segment += expr[i++];
+    }
+    out += subst_param_names(segment, params);
+    return out;
+}
+
 // ngspice 47 find_assignment (inpcom.c:874): the first '=' that is not part
 // of '==', '!=', '<=' or '>='.
 static std::size_t find_assignment(const std::string& text) {
@@ -1332,6 +1361,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     split_multi_inductor_k(prepared.lines);
     if (ps_mode(dialect_)) add_pspice_predefined_params(prepared.lines);
     fix_temper_in_param(prepared.lines);
+    behavioral_passive_compat(prepared.lines);
     pass0_extract_subcircuits(prepared.lines, prepared.subcircuit_defs);
     return prepared;
 }
@@ -4451,6 +4481,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // Expand .func calls in the joined expression string
             // (token-level expansion may miss multi-token func calls like myfunc(V(in1), V(in2)))
             expr_str = expand_funcs(expr_str, func_defs);
+            // ngspice 47 inp_bsource_compat (inpcom.c:7401) gives numparam
+            // every identifier of the expression that is not a function name
+            // or inside a v(...)/i(...) probe (inp_modify_exp), so a .param of
+            // the card's scope is substituted. Subcircuit expansion has done
+            // this for subcircuit bodies; a top-level card takes the
+            // top-level parameters here.
+            expr_str = subst_params_outside_probes(expr_str, state.params);
 
             // Compile the expression
             asrc::CompiledExpression compiled;
@@ -5494,6 +5531,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     split_multi_inductor_k(lines);
     if (ps_mode(d)) add_pspice_predefined_params(lines);
     fix_temper_in_param(lines);
+    behavioral_passive_compat(lines);
 
     // Create temporary circuit and state for extraction passes
     Circuit tmp_ckt;

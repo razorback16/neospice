@@ -177,6 +177,7 @@ defective text. neospice does not.
 | B expression that does not parse or uses an unknown function | `inpptree.c`: "no such function" |
 | B card with a word where an instance parameter value goes, e.g. `m=abc`, or a parameter before `V=`/`I=` | `parser/inpdpar.c` INPdevParse: "unknown parameter (abc)"; `numparam`: "Undefined parameter [v]" |
 | `I()` in a B, E/G `value=` or TABLE expression naming no branch after the `inp_meas_current` rewrite, e.g. `max(0,I(R1))` or a top-level `I(x1.r1)` | `asrcset.c`: "unknown controlling source" |
+| R card naming `v(`, `i(`, `temper`, `hertz` or `time`, or C card holding `q=`, without a `{...}` equation, e.g. `R1 a 0 1k*v(a)` or `C1 b 0 Q=1e-9` | `inpcom.c` inp_compat: "mal formed resistor instance R", "mal formed capacitor instance C" |
 | V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
 | Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
 
@@ -195,7 +196,7 @@ includes the text uses those cards, so this is an error for all of them.
 
 **Named extensions.** `RAC=` on a resistor is a neospice extension that
 ngspice 47 rejects. Keywords that ngspice 47 accepts but neospice does not
-implement are still accepted, for example `noisy` and `bv_max` on R. A transmission
+implement are still accepted, for example `noisy` on a constant R and `bv_max` on R. A transmission
 line without `TD=` or `F=` uses the ngspice 47 defaults `NL=0.25` and
 `F=1e9`.
 

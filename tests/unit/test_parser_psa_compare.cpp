@@ -74,6 +74,25 @@ void expect_ac_matches_ngspice47(const std::string& name, const std::string& tex
     std::filesystem::remove(path);
 }
 
+// Run one deck that holds a .tran command through both simulators.
+void expect_tran_matches_ngspice47(const std::string& name, const std::string& text,
+                                   Tolerance tol) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto cmp = compare_transient(expected, std::get<TransientResult>(run.analysis), tol);
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
 } // namespace
 
 // ngspice 47 create_model (inpgmod.c) reads a parameter name with INPgetTok
@@ -2310,4 +2329,69 @@ R4 o4 0 1k
 .ac lin 1 1k 1k
 .end
 )");
+}
+
+// EPC2038 (EPCGaNLibrary.lib, corpus group g010) models its gate and output
+// charges as C cards with Q=(...) across continuation lines. ngspice 47
+// braces the value (inp_fix_param_values) and lowers each card to
+// gC_CGS1/lC_CGS1/bC_CGS1 around the internal node C_CGS1_int1 (inp_compat,
+// inpcom.c:6907-6950); the TEMP resistors become B sources too, because the
+// predefined TEMP turns into TEMPER first. neospice dropped all three charge
+// capacitors, so the switching waveforms lacked the nonlinear gate and
+// output charge. The library's linear capacitors also carry "TC=0,0", which
+// 47's pspice_compat rewrites to tc1/tc2 (inpcompat.c:906-980); neospice
+// does not do that rewrite yet, so the zero coefficients are left out here.
+// A sine gate drive switches the FET on and off without source breakpoints.
+TEST(ParserPsaCompare, ChargeCapacitorGanFetTransientMatchesNgspice47) {
+    expect_tran_matches_ngspice47("epc2038_tran", R"(EPC2038 switching
+.subckt EPC2038 gatein drainin sourcein
+.param aWg=3 A1=0.12 k2=2.6 k3=0.13375 rpara=1.6157 rpara_s_factor=0.21
+ + aITc=0.00441 arTc=-0.0063 k2Tc=0.0006 x0_0=1.4954 x0_1=0 x0_1_TC=0
+ + dgs1=4.3e-07 dgs2=2.6e-13 dgs3=0.8 dgs4=0.23 dgs5=2.5e-3
+ + dgs6=-1.985 dgs7=8e-2
+ + ags1=6.8435e-12 ags2=1.0152e-12 ags3=2.0494 ags4=0.14922
+ + ags5=1.946e-14 ags6=-2.1782 ags7=0.026257
+ + agd1=5.4952e-15 agd2=6.5996e-14 agd3=-0.038873 agd4=0.67311
+ + agd5=5.3028e-13 agd6=-1.9623 agd7=5.7917
+ + agd8=4.5932e-14 agd9=-6.0586 agd10=39.324
+ + asd1=1.0863e-12 asd2=1.6683e-12 asd3=-22.288 asd4=4.8329
+ + asd5=2.2545e-12 asd6=-0.084303 asd7=36.279 rg_value=4.8
+rd drainin drain {((1-rpara_s_factor)*rpara*(1-arTc*(Temp-25)))}
+rs sourcein source {(rpara_s_factor*rpara*(1-arTc*(Temp-25)))}
+rg gatein gate {(rg_value)}
+Rcsdconv drain source {100000Meg/aWg}
+Rcgsconv gate source {100000Meg/aWg}
+Rcgdconv gate drain {100000Meg/aWg}
+bswitch drain source I=if(v(drain,source)>0,
++	(A1*(1-aITc*(Temp-25))*log(1.0+exp((v(gate,source)-(k2*(1-k2Tc*(Temp-25))))/k3))*
++	v(drain,source)/(1 + x0_0*v(drain,source))),
++	(-A1*(1-aITc*(Temp-25))*log(1.0+exp((v(gate,drain)-(k2*(1-k2Tc*(Temp-25))))/k3))*
++	v(source,drain)/(1 + x0_0*v(source,drain))))
+bgsdiode gate source I=if( v(gate,source)>0,
++	(0.125*aWg/1077*(dgs1*(exp((v(gate,source))/dgs3)-1)+dgs2*(exp((v(gate,source))/dgs4)-1))),
++	(-dgs5*log(1+exp((-v(gate,source)+dgs6)/dgs7))))
+bgddiode gate drain I=if( v(gate,drain)>10,
++	(0.125*aWg/1077*(dgs1*(exp((10.0)/dgs3)-1)+dgs2*(exp((10.0)/dgs4)-1))),
++	(0.125*aWg/1077*(dgs1*(exp((v(gate,drain))/dgs3)-1)+dgs2*(exp((v(gate,drain))/dgs4)-1))) )
+C_GS gate source {ags1}
+C_CGS1 gate source Q=(0.5*ags2*ags4*log(1+exp((v(gate,source)-ags3)/ags4))+
++	ags5*ags7*log(1+exp((v(source,drain)-ags6)/ags7)) )
+C_GD gate drain {agd1}
+C_CGD1 gate drain Q=(0.5*ags2*ags4*log(1+exp((v(gate,drain)-ags3)/ags4))+
++	agd2*agd4*log(1+exp((v(gate,drain)-agd3)/agd4))+
++	agd5*agd7*log(1+exp((v(gate,drain)-agd6)/agd7))+
++	agd8*agd10*log(1+exp((v(gate,drain)-agd9)/agd10)))
+C_SD source drain {asd1}
+C_CSD1 source drain Q=(asd2*asd4*log(1+exp((v(source,drain)-asd3)/asd4))+
++	asd5*asd7*log(1+exp((v(source,drain)-asd6)/asd7)) )
+.ends
+X1 g d s EPC2038
+VG gs 0 sin(2.5 3 20meg)
+RG gs g 10
+VD dd 0 dc 20
+RL dd d 100
+VS s 0 0
+.tran 0.1n 100n
+.end
+)", {1e-6, 1e-9});
 }

@@ -99,9 +99,10 @@ compatibility mode (`ps`, `psa`), `temp` (= `temper`), `vt`
 top level. `temp` and `vt` are predefined again in every `.subckt`, as 47
 `pspice_compat` does. B sources, E/G `value=` expressions and model parameters
 then follow the temperature, including a `.dc temp` sweep. A
-temperature-dependent R, C or L value still needs 47's behavioral lowering to
-a B source. neospice does not have that lowering yet, so `temper` in those
-values evaluates to 0 with a warning. As in 47, a function defined in one scope
+temperature-dependent R or C value is lowered to a B source network, as
+described below. A temperature-dependent L value still needs 47's L lowering,
+which neospice does not have yet, so `temper` there evaluates to 0 with a
+warning. As in 47, a function defined in one scope
 is not visible as a parameter in another scope. `ParserPsaCompare.PspicePredefined*`
 and `NgspiceCompareTest.TemperParametersBecomeFunctionsOfTemperature` cover
 these cases.
@@ -139,6 +140,29 @@ source stepping in the transient operating point the B source is scaled with
 the independent sources, as in `asrcload.c`. In `.op` it is not scaled.
 `AsrcFactorCompare.*` compares DC, AC and a transient operating point that
 needs source stepping with ngspice 47.
+
+Behavioral resistors and capacitors follow ngspice 47 `inp_compat`
+(`inpcom.c:6822-6995`), which runs on every card before subcircuit
+expansion. An R card whose text after the nodes names `v(`, `i(`, `temper`,
+`hertz` or `time` becomes `bR n1 n2 i = v(n1, n2)/({eq}) reciproctc=1
+reciprocm=0` with its `tc1`, `tc2` and `m`. With `noisy=1` (or `noise=1`) it
+also gets 47's noise network `bR_1`, `rR_2` and `vR_3`. A C card holding `Q=`
+is a charge: it becomes `gC n1 n2 C_int1 0 m`, `lC C_int1 0 1` and
+`bC 0 C_int1 i = ({eq})`, so `i(lC)` is the charge and `v(C_int1)` its
+derivative. A C card whose value names the same words is a capacitance: it
+becomes `gC`, `rC`, `cC`, `vcurrmeasC`, `rCpar` and
+`bC n1 n2 i = 1e6 * i(vcurrmeasC) * ({eq})` around `C_int1` and `C_int2`.
+The generated devices and nodes appear in the results under 47's names. The
+equation is the first `{...}` after the nodes. An unbraced value such as
+`Q=(...)` gets its braces first (`inp_fix_param_values`), and a card with no
+`{...}` stops the run (`mal formed resistor instance`). One difference is
+deliberate: for the capacitance form with `m` given, 47 prints the G gain
+as `"%se9"` of the m text, which reads as `m` instead of `m*1e9` and almost
+removes the capacitor. neospice uses `m*1e9`. A top-level B source, written or
+generated, takes the top-level `.param` values for every identifier outside a
+`v()`/`i()` probe, as `inp_bsource_compat` hands them to numparam.
+`BehavioralPassiveCompare.*`, `ParserPsaCompare.ChargeCapacitorGanFet*` and
+`InputErrorParity.MalformedBehavioralPassives` cover these cases.
 
 `I(name)` of a device that is not a V source follows ngspice 47
 `inp_meas_current` on every device card before subcircuit expansion. It
