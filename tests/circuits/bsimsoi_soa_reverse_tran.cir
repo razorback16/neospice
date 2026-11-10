@@ -1,0 +1,10 @@
+BSIMSOI reverse gate-source SOA limit
+* b4soisoachk.c: with vgsr_max given, an NMOS checks Vgs against vgs_max
+* forward and against vgsr_max in reverse.
+VD d 0 1.0
+VG g 0 PULSE(0 -1 1n 1n 1n 5n 20n)
+M1 d g 0 0 0 0 nch W=10u L=1u
+.model nch nmos level=10 VGS_MAX=10 VGSR_MAX=0.5
+.options warn=1
+.tran 0.1n 10n
+.end

@@ -1,0 +1,9 @@
+BSIMSOI reverse-bias SOA limits on the model card
+* b4soi.c accepts vgsr_max, vgdr_max, vgbr_max, vbsr_max and vbdr_max.
+VD d 0 1.0
+VG g 0 0.9
+M1 d g 0 0 0 0 nch W=10u L=1u
+.model nch nmos level=10
++ VGS_MAX=5 VGSR_MAX=5 VGDR_MAX=5 VGBR_MAX=5 VBSR_MAX=5 VBDR_MAX=5
+.op
+.end

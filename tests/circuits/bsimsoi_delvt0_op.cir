@@ -1,0 +1,9 @@
+BSIMSOI delvt0 instance default on the model card
+* b4soi.c lists delvt0 as an alias (IOPR) of the delvto instance parameter;
+* b4soitemp.c adds delvto to vth0 and vfb.
+VD d 0 1.0
+VG g 0 0.9
+M1 d g 0 0 0 0 nch W=10u L=1u
+.model nch nmos level=10 delvt0=0.1
+.op
+.end

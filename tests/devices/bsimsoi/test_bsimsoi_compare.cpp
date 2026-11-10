@@ -10,6 +10,7 @@
 #include <complex>
 #include <string>
 #include <algorithm>
+#include <variant>
 
 using namespace neospice;
 
@@ -160,4 +161,84 @@ TEST_F(BsimsoiValidation, GateElectrodeResistanceAcMatchesNgspice47) {
     EXPECT_TRUE(cmp.passed)
         << "AC comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;
+}
+
+// ============================================================================
+// ngspice 47 b4soi.c / b4soimpar.c / b4soiset.c / b4soisoachk.c parity
+// ============================================================================
+
+namespace {
+
+void expect_soi_op_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                     const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    std::erase_if(expected.node_voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << circuit << " worst: " << cmp.worst_signal
+                            << " error: " << cmp.worst_error;
+    EXPECT_FALSE(expected.branch_currents.empty());
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+std::string soi_load_stderr(Simulator& sim, const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    testing::internal::CaptureStderr();
+    auto ckt = sim.load(path);
+    return testing::internal::GetCapturedStderr();
+}
+
+std::string soi_tran_stderr(NgspiceRunner& ngspice, Simulator& sim,
+                            const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    auto expected = ngspice.run_transient(path);
+    EXPECT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    auto ckt = sim.load(path);
+    testing::internal::CaptureStderr();
+    auto run = sim.run(ckt);
+    const std::string err = testing::internal::GetCapturedStderr();
+    EXPECT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    return err;
+}
+
+} // namespace
+
+// b4soi.c:93-94: delvt0 is an IOPR alias of the delvto instance parameter,
+// here given as a .model instance default (47: Id 4.60e-10 A, against
+// 7.41e-9 A without the 0.1 V threshold shift).
+TEST_F(BsimsoiValidation, Delvt0InstanceAliasLikeNgspice47) {
+    const std::string err = soi_load_stderr(sim_, "bsimsoi_delvt0_op.cir");
+    EXPECT_EQ(err.find("unrecognized parameter"), std::string::npos) << err;
+    expect_soi_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_delvt0_op.cir");
+}
+
+// b4soi.c:1112-1116 and b4soimpar.c: vgsr_max .. vbdr_max are model parameters.
+TEST_F(BsimsoiValidation, ReverseSoaLimitsAreModelParametersLikeNgspice47) {
+    const std::string err = soi_load_stderr(sim_, "bsimsoi_soa_reverse_op.cir");
+    EXPECT_EQ(err.find("unrecognized parameter"), std::string::npos) << err;
+    expect_soi_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_soa_reverse_op.cir");
+}
+
+// b4soisoachk.c: with vgsr_max given, an NMOS checks a negative Vgs against
+// vgsr_max (47 first reports "Vgs=-0.55 has exceeded Vgsr_max=0.5" on this
+// deck), although |Vgs| stays below vgs_max.
+TEST_F(BsimsoiValidation, ReverseGateSourceSoaLimitIsCheckedLikeNgspice47) {
+    const std::string err =
+        soi_tran_stderr(*ngspice_, sim_, "bsimsoi_soa_reverse_tran.cir");
+    EXPECT_NE(err.find("SOA violation in M1: Vgs = -0.55 (limit 0.5)"), std::string::npos)
+        << err;
+}
+
+// b4soisoachk.c: |Vds| between the internal drain and source nodes is checked
+// against vds_max (47 first reports "Vds=1.02 has exceeded Vds_max=1").
+TEST_F(BsimsoiValidation, DrainSourceSoaLimitIsCheckedLikeNgspice47) {
+    const std::string err = soi_tran_stderr(*ngspice_, sim_, "bsimsoi_soa_vds_tran.cir");
+    EXPECT_NE(err.find("SOA violation in M1: Vds = 1.02 (limit 1)"), std::string::npos)
+        << err;
 }

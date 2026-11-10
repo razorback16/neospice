@@ -1,0 +1,10 @@
+BSIMSOI drain-source SOA limit
+* b4soisoachk.c checks |Vds| at the internal drain and source nodes
+* against vds_max.
+VD d 0 PULSE(0 1.2 1n 1n 1n 5n 20n)
+VG g 0 0.9
+M1 d g 0 0 0 0 nch W=10u L=1u
+.model nch nmos level=10 VDS_MAX=1
+.options warn=1
+.tran 0.1n 10n
+.end

@@ -99,6 +99,7 @@ IOP( "nf",  B4SOI_NF,     IF_REAL   , "Number of fingers"),
 IOP( "rbdb", B4SOI_RBDB,  IF_REAL   , "Body resistance"),
 IOP( "rbsb", B4SOI_RBSB,  IF_REAL   , "Body resistance"),
 IOP( "delvto", B4SOI_DELVTO,  IF_REAL, "Zero bias threshold voltage variation"),
+IOPR( "delvt0", B4SOI_DELVTO,  IF_REAL, "Zero bias threshold voltage variation"),
 /* v4.0 end */
 
 IOP( "soimod", B4SOI_SOIMOD, IF_INTEGER,    "Instance model selector for PD/FD operation"), /* v3.2 */
@@ -1116,6 +1117,11 @@ IOP("vgb_max", B4SOI_MOD_VGB_MAX, IF_REAL, "maximum voltage G-B branch"),
 IOP("vds_max", B4SOI_MOD_VDS_MAX, IF_REAL, "maximum voltage D-S branch"),
 IOP("vbs_max", B4SOI_MOD_VBS_MAX, IF_REAL, "maximum voltage B-S branch"),
 IOP("vbd_max", B4SOI_MOD_VBD_MAX, IF_REAL, "maximum voltage B-D branch"),
+IOP("vgsr_max", B4SOI_MOD_VGSR_MAX, IF_REAL, "maximum voltage G-S branch"),
+IOP("vgdr_max", B4SOI_MOD_VGDR_MAX, IF_REAL, "maximum voltage G-D branch"),
+IOP("vgbr_max", B4SOI_MOD_VGBR_MAX, IF_REAL, "maximum voltage G-B branch"),
+IOP("vbsr_max", B4SOI_MOD_VBSR_MAX, IF_REAL, "maximum voltage B-S branch"),
+IOP("vbdr_max", B4SOI_MOD_VBDR_MAX, IF_REAL, "maximum voltage B-D branch"),
 
 IP( "nmos", B4SOI_MOD_NMOS,  IF_FLAG, "Flag to indicate NMOS"),
 IP( "pmos", B4SOI_MOD_PMOS,  IF_FLAG, "Flag to indicate PMOS"),

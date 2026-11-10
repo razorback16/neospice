@@ -2123,12 +2123,22 @@ struct B4SOIModel {
     double B4SOIvdsMax;
     double B4SOIvbsMax;
     double B4SOIvbdMax;
+    double B4SOIvgsrMax;
+    double B4SOIvgdrMax;
+    double B4SOIvgbrMax;
+    double B4SOIvbsrMax;
+    double B4SOIvbdrMax;
     unsigned  B4SOIvgsMaxGiven  :1;
     unsigned  B4SOIvgdMaxGiven  :1;
     unsigned  B4SOIvgbMaxGiven  :1;
     unsigned  B4SOIvdsMaxGiven  :1;
     unsigned  B4SOIvbsMaxGiven  :1;
     unsigned  B4SOIvbdMaxGiven  :1;
+    unsigned  B4SOIvgsrMaxGiven  :1;
+    unsigned  B4SOIvgdrMaxGiven  :1;
+    unsigned  B4SOIvgbrMaxGiven  :1;
+    unsigned  B4SOIvbsrMaxGiven  :1;
+    unsigned  B4SOIvbdrMaxGiven  :1;
 
     struct b4soiSizeDependParam *pSizeDependParamKnot;
 
@@ -4271,6 +4281,11 @@ struct B4SOIModel {
 #define B4SOI_MOD_VDS_MAX            2204
 #define B4SOI_MOD_VBS_MAX            2205
 #define B4SOI_MOD_VBD_MAX            2206
+#define B4SOI_MOD_VGSR_MAX           2207
+#define B4SOI_MOD_VGDR_MAX           2208
+#define B4SOI_MOD_VGBR_MAX           2209
+#define B4SOI_MOD_VBSR_MAX           2210
+#define B4SOI_MOD_VBDR_MAX           2211
 
 extern void B4SOIevaluate(double,double,double,B4SOIInstance*,B4SOIModel*,
         double*,double*,double*, double*, double*, double*, double*,

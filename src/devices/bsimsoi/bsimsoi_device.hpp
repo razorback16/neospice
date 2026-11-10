@@ -65,6 +65,7 @@ public:
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
     bool device_converged() const override;
+    SoaResult check_soa(const std::vector<double>& solution) const override;
     std::optional<double> query_param(const std::string& name) const override;
     bool set_instance_param(std::string_view key, double value) override;
     void reset_temp() override {

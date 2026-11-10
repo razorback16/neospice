@@ -436,6 +436,119 @@ bool B4SOIDevice::device_converged() const {
 }
 
 // ---------------------------------------------------------------------------
+// check_soa — ngspice 47 b4soisoachk.c (the first exceeded limit is reported)
+// ---------------------------------------------------------------------------
+Device::SoaResult
+B4SOIDevice::check_soa(const std::vector<double>& solution) const {
+    if (!model_)
+        return {};
+
+    // b4soisoachk.c reads CKTrhsOld at gNode, bNode and the prime nodes.
+    auto v = [&](int ucb) -> double {
+        const int k = ucb - 1;
+        return (k >= 0 && k < static_cast<int>(solution.size())) ? solution[k] : 0.0;
+    };
+    const bsimsoi::B4SOIModel* model = model_;
+    const double vgs = v(inst_.B4SOIgNode) - v(inst_.B4SOIsNodePrime);
+    const double vgd = v(inst_.B4SOIgNode) - v(inst_.B4SOIdNodePrime);
+    const double vgb = v(inst_.B4SOIgNode) - v(inst_.B4SOIbNode);
+    const double vds = v(inst_.B4SOIdNodePrime) - v(inst_.B4SOIsNodePrime);
+    const double vbs = v(inst_.B4SOIbNode) - v(inst_.B4SOIsNodePrime);
+    const double vbd = v(inst_.B4SOIbNode) - v(inst_.B4SOIdNodePrime);
+    const bool nmos = model->B4SOItype > 0;
+
+    if (!model->B4SOIvgsrMaxGiven) {
+        if (std::fabs(vgs) > model->B4SOIvgsMax)
+            return {false, "Vgs", vgs, model->B4SOIvgsMax};
+        if (!model->B4SOIvgbMaxGiven) {
+            if (std::fabs(vgb) > model->B4SOIvgsMax)
+                return {false, "Vgb", vgb, model->B4SOIvgsMax};
+        } else {
+            if (std::fabs(vgb) > model->B4SOIvgbMax)
+                return {false, "Vgb", vgb, model->B4SOIvgbMax};
+        }
+    } else if (nmos) {
+        if (vgs > model->B4SOIvgsMax)
+            return {false, "Vgs", vgs, model->B4SOIvgsMax};
+        if (-1 * vgs > model->B4SOIvgsrMax)
+            return {false, "Vgs", vgs, model->B4SOIvgsrMax};
+    } else {
+        if (vgs > model->B4SOIvgsrMax)
+            return {false, "Vgs", vgs, model->B4SOIvgsrMax};
+        if (-1 * vgs > model->B4SOIvgsMax)
+            return {false, "Vgs", vgs, model->B4SOIvgsMax};
+    }
+
+    if (!model->B4SOIvgdrMaxGiven) {
+        if (std::fabs(vgd) > model->B4SOIvgdMax)
+            return {false, "Vgd", vgd, model->B4SOIvgdMax};
+    } else if (nmos) {
+        if (vgd > model->B4SOIvgdMax)
+            return {false, "Vgd", vgd, model->B4SOIvgdMax};
+        if (-1 * vgd > model->B4SOIvgdrMax)
+            return {false, "Vgd", vgd, model->B4SOIvgdrMax};
+    } else {
+        if (vgd > model->B4SOIvgdrMax)
+            return {false, "Vgd", vgd, model->B4SOIvgdrMax};
+        if (-1 * vgd > model->B4SOIvgdMax)
+            return {false, "Vgd", vgd, model->B4SOIvgdMax};
+    }
+
+    if (std::fabs(vds) > model->B4SOIvdsMax)
+        return {false, "Vds", vds, model->B4SOIvdsMax};
+
+    if (!model->B4SOIvgbrMaxGiven) {
+        if (std::fabs(vgb) > model->B4SOIvgbMax)
+            return {false, "Vgb", vgb, model->B4SOIvgbMax};
+    } else if (nmos) {
+        if (vgb > model->B4SOIvgbMax)
+            return {false, "Vgb", vgb, model->B4SOIvgbMax};
+        if (-1 * vgb > model->B4SOIvgbrMax)
+            return {false, "Vgb", vgb, model->B4SOIvgbrMax};
+    } else {
+        if (vgb > model->B4SOIvgbrMax)
+            return {false, "Vgb", vgb, model->B4SOIvgbrMax};
+        if (-1 * vgb > model->B4SOIvgbMax)
+            return {false, "Vgb", vgb, model->B4SOIvgbMax};
+    }
+
+    // Without vbs_max, 47 checks Vbs against vbd_max.
+    const double vbs_max = model->B4SOIvbsMaxGiven ? model->B4SOIvbsMax
+                                                   : model->B4SOIvbdMax;
+    if (!model->B4SOIvbsrMaxGiven) {
+        if (std::fabs(vbs) > vbs_max)
+            return {false, "Vbs", vbs, vbs_max};
+    } else if (nmos) {
+        if (vbs > vbs_max)
+            return {false, "Vbs", vbs, vbs_max};
+        if (-1 * vbs > model->B4SOIvbsrMax)
+            return {false, "Vbs", vbs, model->B4SOIvbsrMax};
+    } else {
+        if (vbs > model->B4SOIvbsrMax)
+            return {false, "Vbs", vbs, model->B4SOIvbsrMax};
+        if (-1 * vbs > vbs_max)
+            return {false, "Vbs", vbs, vbs_max};
+    }
+
+    if (!model->B4SOIvbdrMaxGiven) {
+        if (std::fabs(vbd) > model->B4SOIvbdMax)
+            return {false, "Vbd", vbd, model->B4SOIvbdMax};
+    } else if (nmos) {
+        if (vbd > model->B4SOIvbdMax)
+            return {false, "Vbd", vbd, model->B4SOIvbdMax};
+        if (-1 * vbd > model->B4SOIvbdrMax)
+            return {false, "Vbd", vbd, model->B4SOIvbdrMax};
+    } else {
+        if (vbd > model->B4SOIvbdrMax)
+            return {false, "Vbd", vbd, model->B4SOIvbdrMax};
+        if (-1 * vbd > model->B4SOIvbdMax)
+            return {false, "Vbd", vbd, model->B4SOIvbdMax};
+    }
+
+    return {};
+}
+
+// ---------------------------------------------------------------------------
 // query_param
 // ---------------------------------------------------------------------------
 std::optional<double> B4SOIDevice::query_param(const std::string& name) const {
