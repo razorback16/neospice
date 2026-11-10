@@ -1119,6 +1119,77 @@ static void brace_assignment_values(std::vector<TokenizedLine>& lines) {
     }
 }
 
+// A '{' written in front of a parameter name on a .subckt or X card, as in
+//     .SUBCKT MP58270 1 2 10 {N=1 DCR=.1M IC=0 }
+// ngspice 47 does not read it as an expression. inp_fix_subckt (inpcom.c:3723)
+// and inp_get_params (inpcom.c:4091) cut each assignment from the
+// non-white-space run before its '=' to the end of its value (a brace group
+// only when the value itself starts with '{'), and drop the text after the
+// last assignment, here the lone '}'. nupa_subcktcall (xpressn.c:1568) then
+// names each parameter by the identifier that ends at its '=', so "{N=1"
+// defines N. The tokenizer has joined such a group into one token; split it
+// back into its assignments, named as numparam names them.
+static void split_brace_led_parameter_names(std::vector<TokenizedLine>& lines) {
+    const auto identifier_start = [](char c) {
+        return std::isalpha(static_cast<unsigned char>(c)) || c == '_';
+    };
+    const auto identifier_char = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+    };
+    // "{name=value...": the brace stands where a parameter name starts.
+    const auto brace_led_name = [&](const std::string& token) {
+        if (token.size() < 3 || token[0] != '{' || !identifier_start(token[1])) return false;
+        std::size_t i = 2;
+        while (i < token.size() && identifier_char(token[i])) ++i;
+        return i + 1 < token.size() && token[i] == '=' && token[i + 1] != '=';
+    };
+    for (auto& line : lines) {
+        auto& tokens = line.tokens;
+        if (tokens.size() < 3 || tokens[0].empty()) continue;
+        const bool subckt = iequals(tokens[0], ".subckt");
+        const bool instance = tokens[0][0] == 'x' || tokens[0][0] == 'X';
+        if (!subckt && !instance) continue;
+        std::vector<std::string> out;
+        out.reserve(tokens.size());
+        bool changed = false;
+        for (const auto& token : tokens) {
+            if (!brace_led_name(token)) {
+                out.push_back(token);
+                continue;
+            }
+            changed = true;
+            const std::string text = token.substr(1);
+            const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+            std::size_t from = 0;
+            for (;;) {
+                const std::size_t rel = find_assignment(text.substr(from));
+                if (rel == std::string::npos) break;
+                const std::size_t eq = from + rel;
+                std::size_t name_end = eq;
+                while (name_end > from && space(text[name_end - 1])) --name_end;
+                std::size_t name_begin = name_end;
+                while (name_begin > from && !space(text[name_begin - 1])) --name_begin;
+                std::size_t value_begin = eq + 1;
+                while (value_begin < text.size() && space(text[value_begin])) ++value_begin;
+                std::size_t value_end = value_begin;
+                if (value_begin < text.size() && text[value_begin] == '{') {
+                    int depth = 0;
+                    for (; value_end < text.size(); ++value_end) {
+                        if (text[value_end] == '{') ++depth;
+                        else if (text[value_end] == '}' && --depth == 0) { ++value_end; break; }
+                    }
+                } else {
+                    while (value_end < text.size() && !space(text[value_end])) ++value_end;
+                }
+                out.push_back(text.substr(name_begin, name_end - name_begin) + "=" +
+                              text.substr(value_begin, value_end - value_begin));
+                from = value_end;
+            }
+        }
+        if (changed) tokens = std::move(out);
+    }
+}
+
 // ngspice 47 inp_poly_2g6_compat (inpcom.c:9793). SPICE2G6 lets a
 // one-dimensional polynomial E, F, G or H card omit "poly(1)":
 // "h1 2 0 vled -.8 93.3" is V = -0.8 + 93.3*I(vled). ngspice 47 inserts
@@ -1438,6 +1509,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
 
     prepared.lines = tokenize(trimmed);
     fix_gnd_names(prepared.lines, ps_mode(dialect_));
+    split_brace_led_parameter_names(prepared.lines);
     brace_assignment_values(prepared.lines);
     poly_2g6_compat(prepared.lines);
     meas_current(prepared.lines);
@@ -5533,6 +5605,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     // Tokenize
     auto lines = tokenize(expanded);
     fix_gnd_names(lines, ps_mode(d));
+    split_brace_led_parameter_names(lines);
     brace_assignment_values(lines);
     poly_2g6_compat(lines);
     meas_current(lines);

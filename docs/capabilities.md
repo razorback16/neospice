@@ -90,6 +90,21 @@ an undefined parameter on an active top-level line with a warning.
 `ParserPsaCompare.SubcircuitDotIfPerInstanceMatchesNgspice47` and
 `ParserPsaCompare.DotIfErrorsFollowNgspice47` cover these cases.
 
+Subcircuit parameters follow ngspice 47 `inp_reorder_params_subckt`,
+`inp_sort_params` and `inp_add_params_to_subckt`. Every `.param` card of a
+subcircuit body is evaluated when the instance is entered, before any element
+of the body, in dependency order. Only the last definition of a name is used;
+an earlier one is dropped without being evaluated. The body parameters then
+act as header parameters, so an X card can set one by name. A `{` written in
+front of the first header parameter name, as in
+`.SUBCKT MP58270 1 2 10 {N=1 DCR=.1M IC=0 }`, starts no expression: each
+assignment is cut as `inp_fix_subckt` cuts it and named by the identifier
+before its `=`, and the lone `}` after the last one is dropped. An X card written
+the same way passes its values by name. One difference remains: 47 matches X
+values to header names by the raw text before `=` (`{N` is not `N`), and
+neospice matches by the identifier. `ParserPsaCompare.SubcktBodyParamsResolveBeforeElementsLikeNgspice47`
+and `ParserPsaCompare.BraceLedSubcktParamNamesLikeNgspice47` cover these cases.
+
 A card at the top level of an included file that cannot be built (vendor
 prose without `*`, ASCII-art pin diagrams, DOS end-of-file bytes) is ignored
 with a warning. ngspice 47 rejects the whole deck for such a line. The same

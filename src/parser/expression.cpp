@@ -941,6 +941,13 @@ std::unordered_map<std::string, double> resolve_params(
     std::unordered_map<std::string, double> resolved;
     if (base) resolved = *base;
     resolved.reserve(resolved.size() + names.size());
+    // A name defined here replaces the enclosing scope's entry, so one left
+    // undefined (circular) does not fall back to the outer value.
+    if (base && order.size() != names.size()) {
+        std::unordered_set<std::string> ordered(order.begin(), order.end());
+        for (const auto& name : names)
+            if (!ordered.count(name)) resolved.erase(name);
+    }
     for (const auto& name : order) {
         try {
             if (brace_errors.count(name)) throw ParseError("Syntax error: letter [{]");

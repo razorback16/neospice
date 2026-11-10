@@ -1165,12 +1165,16 @@ std::vector<TokenizedLine> expand_instance(
     if (!raw_params.empty())
         params = resolve_params(raw_params, &global_params);
 
-    // PRE-SCAN: collect all body .param lines into the params map before
-    // processing any element or .model lines.  SPICE defines .param as
-    // order-independent within a subcircuit scope; ngspice pre-scans all
-    // params before evaluating elements.  Without this, elements that appear
-    // textually before the defining .param line (e.g. DB3, TSV731, TL598,
-    // Integral) produce "Unknown parameter 'X' — defaulting to 0" warnings.
+    // Body .param lines, as ngspice 47 reads them. inp_reorder_params_subckt
+    // (inpcom.c:5630) moves every .param card of a subcircuit body ahead of
+    // its elements; inp_sort_params (inpcom.c:5466) drops each earlier
+    // definition of a name that is defined again (only the last one is ever
+    // evaluated) and orders the rest by dependency; inp_add_params_to_subckt
+    // then appends them to the .subckt header, so numparam evaluates all of
+    // them when the instance is entered, before any element line. The card
+    // position of a .param therefore never matters: an element sees the final
+    // value of every body parameter, whether it comes before or after the
+    // card that defines it.
     {
         std::vector<std::pair<std::string, std::string>> body_raw;
         for (const auto& bline : body_lines) {
@@ -1202,28 +1206,21 @@ std::vector<TokenizedLine> expand_instance(
                 }
             }
         }
+        // Being header parameters, they take the value an X card gives them
+        // by name (inp_fix_inst_line, inpcom.c:4148).
+        if (!def.renamed_redefinition && !def.redefined_call_params) {
+            for (auto& [key, val] : body_raw) {
+                const auto it = instance_params.find(key);
+                if (it != instance_params.end()) val = format_instance_value(it->second);
+            }
+        }
         if (!body_raw.empty()) {
-            // Build a combined raw list: current params (as numeric strings)
-            // followed by body params.  resolve_params() topo-sorts them so
-            // forward references among body params (e.g. .param af=bf/(bf+1)
-            // before .param BF=5) are handled correctly.
-            std::vector<std::pair<std::string, std::string>> combined_raw;
-            for (const auto& [k, v] : params) {
-                char buf[64];
-                std::snprintf(buf, sizeof(buf), "%.15g", v);
-                combined_raw.emplace_back(k, std::string(buf));
-            }
-            for (auto& pr : body_raw)
-                combined_raw.push_back(pr);
-            try {
-                auto resolved = resolve_params(combined_raw);
-                for (auto& [k, v] : resolved)
-                    params[k] = v;
-            } catch (...) {
-                // resolve_params may throw on genuine circular dependencies;
-                // fall back to sequential evaluation (existing behaviour in
-                // the main loop below will handle them one-by-one).
-            }
+            // resolve_params keeps the last definition of each name and
+            // evaluates in dependency order; names it does not define come
+            // from the instance scope. A body parameter that cannot be
+            // evaluated is left undefined (resolve_params reports it), so a
+            // use of it fails as an undefined parameter.
+            params = resolve_params(body_raw, &params);
         }
     }
 
@@ -1284,56 +1281,8 @@ std::vector<TokenizedLine> expand_instance(
         if (line.tokens.empty()) continue;
         std::string first = to_lower(line.tokens[0]);
 
-        // Skip .param lines — already resolved into params map
+        // .param lines were all evaluated above, before any element.
         if (is_param_card(line.tokens[0])) {
-            // Re-evaluate in card order. A value numparam cannot evaluate is
-            // left undefined (resolve_params already reported it).
-            auto assign_body_param = [&](const std::string& key, const std::string& val_str) {
-                if (numparam_value_has_inner_brace(val_str)) {
-                    params.erase(key);
-                    return;
-                }
-                try {
-                    params[key] = eval_expression(val_str, params);
-                } catch (const ParseError&) {
-                    try { params[key] = parse_spice_number(val_str); }
-                    catch (const ParseError&) { params.erase(key); }
-                }
-            };
-            // But add local .param definitions to params map
-            for (size_t i = 1; i < line.tokens.size(); ++i) {
-                auto eq_pos = line.tokens[i].find('=');
-                if (eq_pos != std::string::npos) {
-                    std::string key = to_lower(line.tokens[i].substr(0, eq_pos));
-                    std::string val_str = line.tokens[i].substr(eq_pos + 1);
-                    if (val_str.empty() && i + 1 < line.tokens.size()) {
-                        val_str = line.tokens[++i];
-                    }
-                    if (!key.empty() && !val_str.empty()) {
-                        assign_body_param(key, val_str);
-                    }
-                } else if (line.tokens[i] != "=" &&
-                           i + 1 < line.tokens.size() && line.tokens[i + 1] == "=" &&
-                           i + 2 < line.tokens.size()) {
-                    std::string key = to_lower(line.tokens[i]);
-                    std::string val_str = line.tokens[i + 2];
-                    if (!key.empty() && !val_str.empty()) {
-                        assign_body_param(key, val_str);
-                    }
-                    i += 2;
-                } else if (line.tokens[i] != "=" &&
-                           i + 1 < line.tokens.size() &&
-                           line.tokens[i + 1].size() > 1 &&
-                           line.tokens[i + 1].front() == '=') {
-                    // Glued form: "key", "=val"  (e.g. ".Param Vpp =525mV")
-                    std::string key = to_lower(line.tokens[i]);
-                    std::string val_str = line.tokens[i + 1].substr(1);
-                    if (!key.empty() && !val_str.empty()) {
-                        assign_body_param(key, val_str);
-                    }
-                    i += 1;
-                }
-            }
             continue;
         }
 

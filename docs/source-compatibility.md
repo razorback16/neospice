@@ -183,7 +183,9 @@ defective text. neospice does not.
   follow the same rule.
 - A `.param` value that cannot be evaluated (undefined name, circular
   definition, a brace inside the formula) is left undefined. It becomes an
-  error only when a card that is used refers to it.
+  error only when a card that is used refers to it. A definition that a later
+  `.param` of the same name replaces is never evaluated, also inside a
+  subcircuit body (ngspice 47 `inp_sort_params` drops it), so it is no error.
 
 **Fatal when used** (the ngspice 47 source is given for each):
 

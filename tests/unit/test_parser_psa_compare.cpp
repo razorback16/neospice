@@ -2395,3 +2395,67 @@ VS s 0 0
 .end
 )", {1e-6, 1e-9});
 }
+
+// ngspice 47 inp_reorder_params_subckt (inpcom.c:5630) moves every .param of
+// a subcircuit body ahead of its elements, and inp_sort_params (inpcom.c:5466)
+// drops each earlier definition of a name defined again before it orders the
+// rest by dependency. An element therefore sees the final value of every body
+// parameter. The SOAtherm-HeatSink.lib pattern: depth_mm={Volume_mm3/...}
+// names an undefined parameter but is replaced by the later Depth_mm=10, and
+// r_per_mm depends on Area_Contact_mm2 from the last .param card. neospice
+// evaluated body cards in card order, so the first definition failed and the
+// elements before the last card found r_per_mm and depth_mm undefined.
+// inp_add_params_to_subckt then appends the body parameters to the .subckt
+// header, so an X card can set one by name (X2 k=7).
+TEST(ParserPsaCompare, SubcktBodyParamsResolveBeforeElementsLikeNgspice47) {
+    expect_op_matches_ngspice47("subckt_body_param_order", R"(subckt body params
+.subckt sink tc tfin
+R_theta tfin amb {rtheta}
+V1 amb 0 {tamb}
+.param depth_mm={Volume_mm3/Area_mm2}
+.param r_per_mm={1/(0.22*Area_mm2)}
+.param depth0=depth_mm/pow(2,3)
+.param depth1=depth0*2
+r0 tc n0 {r_per_mm*depth0}
+r1 n0 tfin {r_per_mm*depth1}
+rk tc 0 {k*1k}
+.param k=1
+.param Tamb=85 Depth_mm=10 Area_mm2=100 Rtheta=10
+.param k=3
+.ends
+VSTIM stim 0 DC 5
+RSTIM stim n1 1k
+X1 n1 n2 sink
+R2 n2 0 100k
+X2 n1 n3 sink k=7
+R3 n3 0 100k
+.op
+.end
+)");
+}
+
+// A '{' in front of the first parameter name of a .subckt header, as cores.lib
+// writes ".SUBCKT MP58270 1 2 10 {N=1 DCR=.1M IC=0 }". ngspice 47
+// inp_fix_subckt (inpcom.c:3723) and inp_get_params (inpcom.c:4091) cut each
+// assignment from the run before its '=' through its value and drop the lone
+// '}' after the last one; nupa_subcktcall (xpressn.c:1568) names "{N=1" by the
+// identifier N. An X card written the same way passes its values by name.
+// neospice read the whole brace group as one value of a parameter "{n", so
+// DCR and N were undefined in the body.
+TEST(ParserPsaCompare, BraceLedSubcktParamNamesLikeNgspice47) {
+    expect_op_matches_ngspice47("subckt_brace_led_params", R"(brace-led subckt params
+.SUBCKT CORE 1 2 {N=2 DCR=.1M IC=0 }
+R1 1 4 {DCR}
+R2 4 2 {N*1k+IC}
+.ENDS
+VSTIM stim 0 DC 5
+RSTIM stim a 1k
+X1 a 0 CORE
+X2 a b CORE PARAMS: {N=3 DCR=5 IC=0
+Rb b 0 2k
+X3 a c CORE DCR=7
+Rc c 0 3k
+.op
+.end
+)");
+}
