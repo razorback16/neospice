@@ -213,6 +213,41 @@ TEST_F(NgspiceCompareTest, InductorModelTemperExpressionsFollowTemperature) {
     }
 }
 
+// ngspice 47 NIiter gates convergence on CKTnoncon and NIconvTest only. PTdivide
+// turns V/0 into a fudged quotient near 5e32 and 47 accepts that operating
+// point with a branch current of -5e28 through the behavioral source. There is
+// no magnitude veto on a loaded voltage constraint.
+TEST_F(NgspiceCompareTest, BehavioralDivideByZeroLoadedSolutionConverges) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_div_zero_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << R"(behavioral divide by zero
+.subckt div in1 in2 out
+B1 out 0 V=V(in1)/V(in2)
+R1 in1 0 1G
+R2 in2 0 1G
+.ends div
+X1 net_in1 net_in2 out_net div
+RLOAD out_net 0 10k
+VSTIM stim 0 DC 5
+RSTIM stim net_in1 1k
+R_in2 net_in2 0 100k
+.op
+.end
+)";
+    const auto expected = ngspice_->run_dc(path.string());
+    ASSERT_TRUE(expected.status.converged) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path.string());
+    const auto actual = sim_.run_dc(ckt);
+    EXPECT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    double largest = 0;
+    for (const auto& [name, value] : expected.node_voltages)
+        largest = std::max(largest, std::abs(value));
+    EXPECT_GT(largest, 1e30);
+    std::filesystem::remove(path);
+}
+
 TEST_F(NgspiceCompareTest, ResistorDividerDC) {
     std::string path = std::string(TEST_CIRCUITS_DIR) + "/resistor_divider.cir";
     auto ng_result = ngspice_->run_dc(path);

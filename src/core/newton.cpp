@@ -22,43 +22,6 @@ See NOTICE and CREDITS.md for full attribution.
 
 namespace neospice {
 
-namespace {
-
-// Above 1/epsilon a double no longer has unit resolution, so the relative
-// Newton test can accept a large absolute step.  Reject such a candidate only
-// when a voltage constraint is also carrying current: that means the rounded
-// voltage participates in the circuit.  An unloaded behavioral source remains
-// valid, including ngspice's intentional 1/(gmin*1e-20) result for 1/0.
-bool has_loaded_unresolved_voltage_constraint(
-        const std::vector<Device*>& load_order,
-        const std::vector<double>& solution,
-        const SimOptions& opts) {
-    const double unresolved = 1.0 / std::numeric_limits<double>::epsilon();
-    // Test the cheap numeric conditions first; device_type() builds a string.
-    for (const Device* dev : load_order) {
-        const int32_t branch = dev->branch_index();
-        if (branch < 0 || branch >= static_cast<int32_t>(solution.size()))
-            continue;
-        if (!(std::abs(solution[branch]) > opts.abstol))
-            continue;
-
-        const auto nodes = dev->external_nodes();
-        if (nodes.size() < 2)
-            continue;
-        const double vp = nodes[0] >= 0 ? solution[nodes[0]] : 0.0;
-        const double vn = nodes[1] >= 0 ? solution[nodes[1]] : 0.0;
-        if (!(std::abs(vp - vn) > unresolved))
-            continue;
-
-        const std::string type = dev->device_type();
-        if (type == "B" || type == "E" || type == "H" || type == "V")
-            return true;
-    }
-    return false;
-}
-
-} // namespace
-
 thread_local OneBasedEvalArrays* tls_one_based_eval_arrays = nullptr;
 
 NewtonWorkspace::NewtonWorkspace(const SparsityPattern& pattern)
@@ -398,14 +361,6 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
                     break;
                 }
             }
-        }
-
-        if (converged && has_loaded_unresolved_voltage_constraint(
-                             load_order, solution, opts)) {
-            converged = false;
-            if (opts.verbose)
-                std::cerr << "[newton] loaded voltage constraint exceeds "
-                             "double unit resolution\n";
         }
 
         // Node damping (ngspice niiter.c:295-323) is applied only after the
