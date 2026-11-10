@@ -3230,9 +3230,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             expr += tokens[i];
                         }
                     }
-                    // Strip surrounding quotes (single or double)
+                    // Strip surrounding quotes (single or double). A single-quoted
+                    // expression is already braced here (inp_change_quotes).
                     if (expr.size() >= 2 &&
-                        ((expr.front() == '\'' && expr.back() == '\'') ||
+                        ((expr.front() == '{' && expr.back() == '}' &&
+                          expr.find('}') == expr.size() - 1) ||
                          (expr.front() == '"' && expr.back() == '"'))) {
                         expr = expr.substr(1, expr.size() - 2);
                     }

@@ -411,6 +411,20 @@ closes a group (`VALUE={...}; * note`) starts a comment, as it does outside
 braces. Both match ngspice 47 (`inpcom.c` brace and comment handling before
 `inpptree-parser.y`).
 
+## Single-quoted expressions
+
+ngspice 47 `inp_change_quotes` (`inpcom.c`, called from
+`inp_fix_for_numparam`) turns each pair of single quotes on a card into `{`
+and `}`, after comments are stripped and continuation lines are joined. It
+skips `.lib` cards and the `.control` section. `'expr'` is therefore `{expr}`
+in a `.param` value (`.param r='2*3'`), a B source expression
+(`V='g*v(a)'`), an element value, a model parameter and a waveform argument
+(`PULSE(0 2 't1' 'tr' 'tf' 't2 - t1' 10000)`). neospice does the same in
+`tokenize()`, so a quoted group holding spaces is one token and every later
+step reads braces. An odd quote leaves a brace open to the end of the card,
+as in 47. `InputErrorParity.QuotedExpressionsAreBraced` and
+`InputErrorParity.QuotedSourceArgumentsInSubcircuit` compare against 47.
+
 ## Parameter values written back into cards
 
 ngspice 47 numparam writes every value it evaluates back into the card text

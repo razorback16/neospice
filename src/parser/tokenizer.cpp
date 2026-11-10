@@ -165,6 +165,33 @@ static std::vector<std::string> split_tokens(const std::string& line, size_t pos
     return tokens;
 }
 
+// ngspice 47 inp_change_quotes (inpcom.c): inp_fix_for_numparam turns each
+// pair of single quotes on a card into '{' and '}' after comments are
+// stripped and continuation lines are joined, and skips .lib cards and the
+// .control section (dropped before this point). The braces then group the
+// quoted text in one token, as for any {expr}, and every later step reads
+// 'expr' as {expr}. An odd quote leaves a brace open to the end of the card.
+static void change_quotes(std::vector<std::string>& tokens) {
+    bool any = false;
+    for (const auto& token : tokens)
+        if (token.find('\'') != std::string::npos) { any = true; break; }
+    if (!any) return;
+    if (tokens[0].size() >= 4 && to_lower(tokens[0].substr(0, 4)) == ".lib") return;
+    std::string text;
+    bool open = false;
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        if (i > 0) text += ' ';
+        for (char c : tokens[i]) {
+            if (c == '\'') {
+                c = open ? '}' : '{';
+                open = !open;
+            }
+            text += c;
+        }
+    }
+    tokens = split_tokens(text);
+}
+
 // A kLibraryTextBegin or kLibraryTextEnd line (trailing white space and CR
 // already removed).
 static bool is_library_marker(const std::string& line) {
@@ -301,6 +328,7 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
 
         // New statement line: flush previous if any
         if (!current.tokens.empty()) {
+            change_quotes(current.tokens);
             regroup_param_parens(current.tokens);
             result.push_back(std::move(current));
             current = TokenizedLine{};
@@ -312,6 +340,7 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
     }
 
     if (!current.tokens.empty()) {
+        change_quotes(current.tokens);
         regroup_param_parens(current.tokens);
         result.push_back(std::move(current));
     }

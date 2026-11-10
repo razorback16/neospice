@@ -780,3 +780,63 @@ R2 n2 0 1k
 .end
 )");
 }
+
+// ngspice 47 inp_change_quotes (inpcom.c) turns each pair of single quotes on
+// a card into '{' and '}' before numparam runs, so 'expr' is {expr} in a
+// .param value, a B source expression, an element value and a waveform
+// argument.
+TEST(InputErrorParity, QuotedExpressionsAreBraced) {
+    expect_both_match("quoted_param", R"(quoted .param values
+.param r='2*3' q = 'r + 1'
+V1 n1 0 1
+R1 n1 n2 {r}
+R2 n2 0 'q'
+R3 n2 0 'r * 2 + 1'
+.op
+.end
+)");
+    expect_both_match("quoted_b_source", R"(quoted B expression
+.param g=3
+V1 n1 0 1
+B1 n2 0 V='g*v(n1) + 1'
+R1 n2 0 1k
+B2 n3 0 I='v(n1)/4'
+R2 n3 0 1k
+.op
+.end
+)");
+}
+
+TEST(InputErrorParity, QuotedSourceArgumentsInSubcircuit) {
+    const auto path = write_deck("quoted_pulse", R"(quoted pulse arguments in a subcircuit
+.subckt tsw in1 in2 t1=1n t2=2n on=0
+.param ron=1m roff=10Meg
+.param tr=1u tf=1u
+S1 in1 in2 ctl 0 tsw
+.model tsw sw vt=1 vh=0.02 ron='ron' roff='roff'
+.if(on==0)
+Vsw ctl 0 DC 0.0 PULSE(0 2 't1' 'tr' 'tf' 't2 - t1' 10000)
+.else
+Vsw ctl 0 DC 0.0 PULSE(2 0 't1' 'tr' 'tf' 't2 - t1' 10000)
+.endif
+.ends
+V1 n1 0 1
+R1 n1 n2 1
+R2 n2 0 1
+R3 n2 n22 1
+Xswitch n22 0 tsw t1=1m t2=2m on=0
+.tran 100u 3m
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto cmp = compare_transient(expected, std::get<TransientResult>(run.analysis),
+                                       {1e-6, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+}
