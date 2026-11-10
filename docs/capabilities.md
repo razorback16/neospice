@@ -56,8 +56,8 @@ Without `UIC`, its history starts from the DC operating point. With `UIC`, it
 uses `IC=` values, defaulting to zero. Tests cover DC, AC, delayed pulses,
 reflections and explicit initial conditions.
 
-[VDMOS](vdmos-compatibility.md) supports DC operating points, sweeps and
-transient analysis. AC, noise and self-heating requests fail explicitly.
+[VDMOS](vdmos-compatibility.md) supports DC operating points, sweeps,
+transient and AC analysis. Noise and self-heating requests fail explicitly.
 
 ### Convergence & Numerical Features
 

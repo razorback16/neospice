@@ -34,9 +34,13 @@ def test_self_heating_throw_is_not_read_as_an_analysis_rejection():
         assert not any('SelfHeating' in n for n, _ in states.get('X', [])), analysis
 
 
-def test_unsupported_ac_and_noise_are_rejections_not_verifications():
-    assert tier('VDMOS', 'ac', 'RejectsUnsupportedAC') == 'X'
+def test_unsupported_noise_is_a_rejection_not_a_verification():
     assert tier('VDMOS', 'noise', 'RejectsUnsupportedNoise') == 'X'
+
+
+def test_vdmos_ac_is_reference_verified():
+    # vdmosacld.c is translated from 47; the test compares with ngspice 47.
+    assert tier('VDMOS', 'ac', 'AcSmallSignalMatchesNgspice47') == 'V'
 
 
 def test_ltra_transient_is_reference_verified():
