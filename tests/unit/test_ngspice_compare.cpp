@@ -2159,3 +2159,69 @@ CL out 0 5f
     expect_mos_tran_matches_ngspice47("bsim4v7", path.string());
     std::filesystem::remove(path);
 }
+
+// ---------------------------------------------------------------------------
+// Device truncation routines (b4soitrunc.c, hfettrunc.c). ngspice 47 limits
+// the timestep only by the charges each DEVtrunc passes to CKTterr: qb, qg
+// and qd for BSIMSOI, qgs and qgd for HFET1. The other integrated charges
+// (BSIMSOI qe, qbs, qbd and the rgatemod=3 qgmid; HFET1 qds from CDS) do not
+// limit it, so the accepted time points of these decks are those of 47.
+// The step limit is (tstop - tstart) / 50 so that truncation sets the grid.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+void expect_tran_grid_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                        const std::string& name, const std::string& text) {
+    SCOPED_TRACE(name);
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_trunc_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    auto expected = ngspice.run_transient(path.string());
+    ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    // neospice does not report device-internal nodes such as m1#gate.
+    std::erase_if(expected.voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+    auto ckt = sim.load(path.string());
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    ASSERT_EQ(actual.time.size(), expected.time.size());
+    for (std::size_t i = 0; i < expected.time.size(); ++i)
+        ASSERT_NEAR(actual.time[i], expected.time[i], 1e-21) << "point " << i;
+    const auto cmp = compare_transient(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+TEST_F(NgspiceCompareTest, BsimsoiTruncationChecksOnlyQbQgQdLikeNgspice47) {
+    const std::string body = R"(vdd vdd 0 1.8
+vin g 0 pulse(0 1.8 1n 0.2n 0.2n 2n 5n)
+ve e 0 0.3
+rd vdd d 2k
+cl d 0 20f
+m1 d g 0 e 0 nmod w=10u l=0.5u
+)";
+    expect_tran_grid_matches_ngspice47(*ngspice_, sim_, "bsimsoi_backgate",
+        "BSIMSOI back-gate and junction charges\n" + body +
+        ".model nmod nmos level=10\n.tran 1n 12n\n.end\n");
+    expect_tran_grid_matches_ngspice47(*ngspice_, sim_, "bsimsoi_rgatemod3",
+        "BSIMSOI gate-mid charge\n" + body +
+        ".model nmod nmos level=10 rgatemod=3 xrcrg1=12 xrcrg2=1 rshg=10\n"
+        ".tran 1n 12n\n.end\n");
+}
+
+TEST_F(NgspiceCompareTest, Hfet1TruncationIgnoresCdsChargeLikeNgspice47) {
+    expect_tran_grid_matches_ngspice47(*ngspice_, sim_, "hfet1_cds", R"(HFET1 drain-source charge
+vdd vdd 0 1.5
+vin g 0 pulse(0 0.6 1n 0.2n 0.2n 2n 5n)
+rd vdd d 500
+z1 d g 0 hmod l=1u w=10u
+.model hmod nhfet level=5 rd=60 rs=60 vto=0.13 cds=50f
+.tran 1n 12n
+.end
+)");
+}

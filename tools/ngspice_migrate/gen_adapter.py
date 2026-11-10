@@ -113,6 +113,48 @@ def extract_charge_offsets(load_source: str, prefix: str) -> list[str]:
     return list(dict.fromkeys(re.findall(pattern, load_source)))
 
 
+def _strip_c_comments(source: str) -> str:
+    """Remove C block and line comments, keeping line structure."""
+    source = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), source, flags=re.S)
+    return re.sub(r'//[^\n]*', '', source)
+
+
+def extract_trunc_states(trunc_source: str, prefix: str) -> list[str] | None:
+    """Extract the state names checked by CKTterr() in an ngspice *trunc.c.
+
+    The DEVtrunc routine, not the set of NIintegrate calls in the load, is
+    what ngspice uses to limit the timestep: some devices integrate charges
+    that their truncation routine never checks.  The list keeps the order of
+    the CKTterr calls.
+
+    Returns None when a CKTterr call is guarded by a condition: a flat list
+    cannot express that, so the routine has to be translated by hand.
+    """
+    code = _strip_c_comments(trunc_source)
+    # STEPDEBUG blocks only print; they guard no CKTterr call.
+    code = re.sub(r'#\s*ifdef\s+STEPDEBUG\b.*?#\s*endif[^\n]*', '', code, flags=re.S)
+    if re.search(r'\b(?:if|else|switch|while)\b|#\s*if', code):
+        return None
+    pattern = rf'CKTterr\s*\(\s*here\s*->\s*({re.escape(prefix)}\w+)\s*,'
+    return list(dict.fromkeys(re.findall(pattern, code)))
+
+
+def _state_offset_expr(name: str, def_content: str, state_base_field: str) -> str:
+    """Return the C++ state-index expression for state macro *name*.
+
+    A ``#define NAME <state_base_field> + N`` in the generated def header
+    becomes ``state_base_ + N``; other names are referenced through inst_.
+    """
+    if def_content and state_base_field:
+        m = re.search(rf'^\s*#\s*define\s+{re.escape(name)}\s+{re.escape(state_base_field)}'
+                      rf'\s*(?:\+\s*(\d+))?\s*(?:/\*.*)?$',
+                      _strip_c_comments(def_content), flags=re.M)
+        if m:
+            off = int(m.group(1) or 0)
+            return f"state_base_ + {off}"
+    return f"inst_.{name}"
+
+
 # ---------------------------------------------------------------------------
 # Output parameter extraction from devsup pTable
 # ---------------------------------------------------------------------------
@@ -444,16 +486,32 @@ def _gen_query_param(desc, output_params):
 # compute_trunc body generator
 # ---------------------------------------------------------------------------
 
-def _gen_compute_trunc(desc, charge_offsets, charge_states_override):
-    """Generate compute_trunc() body using ckt_terr() helper."""
-    if charge_states_override:
+def _gen_compute_trunc(desc, charge_offsets, charge_states_override,
+                       trunc_states=None, def_content=""):
+    """Generate compute_trunc() body using ckt_terr() helper.
+
+    The CKTterr list of the device's *trunc.c (*trunc_states*) takes
+    precedence; the descriptor's charge_states and the load's NIintegrate
+    calls are only fallbacks for descriptors without a trunc_file.
+    """
+    trunc_file = getattr(desc, "trunc_file", "")
+    if trunc_file and trunc_states is None:
+        return (f'    // TODO: {trunc_file} guards CKTterr calls by conditions — translate by hand\n'
+                '    return 1e30;\n')
+    if trunc_states:
+        offset_exprs = [_state_offset_expr(name, def_content, getattr(desc, "state_base_field", ""))
+                        for name in trunc_states]
+        source_note = f"    // States checked by CKTterr in {trunc_file or 'the trunc routine'}."
+    elif charge_states_override:
         offset_exprs = [f"state_base_ + {off}" for off in charge_states_override]
+        source_note = "    // States from the descriptor's charge_states."
     elif charge_offsets:
         offset_exprs = [f"inst_.{name}" for name in charge_offsets]
+        source_note = "    // States integrated by NIintegrate in the load routine."
     else:
         return '    // TODO: no charge state offsets found — implement manually\n    return 1e30;\n'
 
-    lines = []
+    lines = [source_note]
     lines.append('    if (ctx.order < 1 || ctx.delta <= 0.0) return 1e30;')
     lines.append('    if (!state0_ || !state1_ || !state2_ || !state3_) return 1e30;')
     lines.append('')
@@ -594,7 +652,8 @@ def generate_adapter_hpp(desc: _Desc) -> str:
 
 def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str = "",
                          load_source: str = "", devsup_source: str = "",
-                         acld_source: str = "", noi_source: str = "") -> str:
+                         acld_source: str = "", noi_source: str = "",
+                         trunc_source: str = "") -> str:
     """Return the complete text of the device adapter implementation file.
 
     Parameters
@@ -615,6 +674,9 @@ def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str =
     noi_source:
         Raw noise source text (from ngspice *noi.c).  When provided,
         noise source scaffolding is generated instead of a TODO stub.
+    trunc_source:
+        Raw truncation source text (from ngspice *trunc.c).  When provided,
+        its CKTterr calls give the state list of compute_trunc().
     """
     parts: list[str] = []
     ns = desc.namespace
@@ -979,7 +1041,9 @@ def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str =
     # --- compute_trunc -----------------------------------------------------
     charge_offsets = extract_charge_offsets(load_source, desc.prefix) if load_source else []
     charge_states = desc.charge_states if hasattr(desc, 'charge_states') else []
-    trunc_body = _gen_compute_trunc(desc, charge_offsets, charge_states)
+    trunc_states = extract_trunc_states(trunc_source, desc.prefix) if trunc_source else []
+    trunc_body = _gen_compute_trunc(desc, charge_offsets, charge_states,
+                                    trunc_states=trunc_states, def_content=def_content)
 
     has_real_trunc = "TODO" not in trunc_body
     ctx_param = "ctx" if has_real_trunc else "/*ctx*/"

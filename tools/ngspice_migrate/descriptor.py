@@ -164,6 +164,10 @@ class ModelDescriptor:
     # Noise source file (e.g. "hsm2noi.c") — optional -----------------------
     noise_file: str = ""
 
+    # Truncation source file (e.g. "hfettrunc.c") — optional ----------------
+    # Its CKTterr() calls are the state list of the generated compute_trunc().
+    trunc_file: str = ""
+
     # SPICE levels this device maps to (for test circuit generation) ---------
     levels: List[int] = field(default_factory=list)
 
@@ -325,6 +329,7 @@ def load_descriptor(path: Path) -> ModelDescriptor:
         ac_load_file=m.get("ac_load_file", ""),
         ac_load_function=m.get("ac_load_function", ""),
         noise_file=m.get("noise_file", ""),
+        trunc_file=m.get("trunc_file", ""),
         levels=[int(x) for x in m.get("levels", [])],
         spice_prefix=m.get("spice_prefix", ""),
     )

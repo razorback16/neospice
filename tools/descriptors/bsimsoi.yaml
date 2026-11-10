@@ -58,6 +58,7 @@ model:
     given_field: "B4SOIversionGiven"
     value: "4.6.1"
   ac_load_file: "b4soiacld.c"
+  trunc_file: "b4soitrunc.c"
   ac_load_function: "B4SOIacLoad"
   noise_file: "b4soinoi.c"
   levels: [10, 58]

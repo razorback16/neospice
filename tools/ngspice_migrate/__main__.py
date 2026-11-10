@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     devsup_content: str = ""
     acld_content: str = ""
     noi_content: str = ""
+    trunc_content: str = ""
 
     print(f"\nTranslating source files (namespace={ns}):")
     if args.only:
@@ -135,6 +136,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"  WARNING: noise file {noi_path} not found", file=sys.stderr)
 
+    # Read optional truncation file (raw ngspice source for extraction)
+    if desc.trunc_file:
+        trunc_path = ngspice_dir / desc.trunc_file
+        if trunc_path.exists():
+            trunc_content = trunc_path.read_text(encoding="utf-8", errors="replace")
+            print(f"  read truncation file: {trunc_path}")
+        else:
+            print(f"  WARNING: truncation file {trunc_path} not found", file=sys.stderr)
+
     # ------------------------------------------------------------------
     # 4. Generate _def.hpp from *def*.h
     # ------------------------------------------------------------------
@@ -167,7 +177,8 @@ def main(argv: list[str] | None = None) -> int:
     adapter_hpp = generate_adapter_hpp(desc)
     adapter_cpp = generate_adapter_cpp(desc, setup_source=setup_content, def_content=def_content,
                                        load_source=load_content, devsup_source=devsup_content,
-                                       acld_source=acld_content, noi_source=noi_content)
+                                       acld_source=acld_content, noi_source=noi_content,
+                                       trunc_source=trunc_content)
     _write_file(output_dir / f"{ns}_device.hpp", adapter_hpp, dry_run=dry_run)
     _write_file(output_dir / f"{ns}_device.cpp", adapter_cpp, dry_run=dry_run)
     generated_sources.append(f"{ns}_device.cpp")

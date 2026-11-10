@@ -191,12 +191,15 @@ a faithful reimplementation of ngspice's `CKTterr` (cktterr.c). It handles arbit
 integration order, both Gear and Trapezoidal methods, and computes tolerance exactly as
 ngspice does. The tool emits one `ckt_terr()` call per charge state offset.
 
-The descriptor can override charge offsets via `charge_states: [8, 10, 12, 14]`. Otherwise
-the tool extracts offsets from `NIintegrate()` calls in the load source.
+Set `trunc_file: "<dev>trunc.c"` in the descriptor (keep the file in `skip_files`): the
+tool then emits exactly the states passed to `CKTterr` in that routine, in its order. This is
+the reference list; a load may integrate charges that its DEVtrunc never checks (BSIMSOI qe,
+qth, qgmid; HFET1 qds). Without `trunc_file`, the descriptor's `charge_states: [8, 10, 12, 14]`
+override is used, and otherwise the offsets of the `NIintegrate()` calls in the load source.
 
-Only override manually if the device has conditional charge logic (e.g., BSIM4's
-`rgateMod`/`rbodyMod` guards around specific charge states). In that case, wrap the
-relevant `ckt_terr()` calls in the same conditionals.
+If a `CKTterr` call in the trunc file is guarded by a condition (e.g., BSIM4's
+`rgateMod`/`rbodyMod`, BJT's `intCollResistGiven`), the tool emits a TODO instead of a flat
+list. Translate that routine by hand and wrap the `ckt_terr()` calls in the same conditionals.
 
 ### What the tool generates
 
