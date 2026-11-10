@@ -980,8 +980,16 @@ CompiledExpression CompiledExpression::compile(const std::string& expr,
     // Trim whitespace
     while (!e.empty() && std::isspace(static_cast<unsigned char>(e.front()))) e.erase(0, 1);
     while (!e.empty() && std::isspace(static_cast<unsigned char>(e.back()))) e.pop_back();
+    // Only when the first '{' is closed by the last '}': "{a}*v(x)/{b}" is
+    // two brace groups, not one.
     if (e.size() >= 2 && e.front() == '{' && e.back() == '}') {
-        e = e.substr(1, e.size() - 2);
+        int depth = 0;
+        size_t close = std::string::npos;
+        for (size_t k = 0; k < e.size(); ++k) {
+            if (e[k] == '{') ++depth;
+            else if (e[k] == '}' && --depth == 0) { close = k; break; }
+        }
+        if (close == e.size() - 1) e = e.substr(1, e.size() - 2);
     }
 
     ExpressionParser parser(e, result.var_refs_, ps_mode);

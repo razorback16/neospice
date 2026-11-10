@@ -73,11 +73,23 @@ static std::vector<std::string> split_tokens(const std::string& line, size_t pos
         }
 
         if (brace_depth > 0) {
-            brace_accum += ' ';
-            brace_accum += tok;
-            for (char c : tok) {
+            // A ';' after the brace that closes the group ("...)}; note")
+            // starts a comment, as it does in a token outside braces.
+            bool comment = false;
+            size_t keep = tok.size();
+            for (size_t i = 0; i < tok.size(); ++i) {
+                const char c = tok[i];
                 if (c == '{') ++brace_depth;
                 else if (c == '}') --brace_depth;
+                else if (c == ';' && brace_depth <= 0) { comment = true; keep = i; break; }
+            }
+            brace_accum += ' ';
+            brace_accum.append(tok, 0, keep);
+            if (comment) {
+                brace_depth = 0;
+                tokens.push_back(std::move(brace_accum));
+                brace_accum.clear();
+                break;
             }
             if (brace_depth <= 0) {
                 brace_depth = 0;

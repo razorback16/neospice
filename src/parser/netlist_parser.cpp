@@ -1036,6 +1036,20 @@ static bool has_plain_gnd(const std::string& token) {
     return false;
 }
 
+// Remove one pair of braces that encloses the whole text. "{a}*v(x)/{b}" holds
+// two brace groups and keeps both.
+static void strip_enclosing_braces(std::string& text) {
+    if (text.size() < 2 || text.front() != '{') return;
+    int depth = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '{') ++depth;
+        else if (text[i] == '}' && --depth == 0) {
+            if (i + 1 == text.size()) text = text.substr(1, text.size() - 2);
+            return;
+        }
+    }
+}
+
 // subst_param_names applied to an ASRC expression outside its v(...) and
 // i(...) probes, whose node and device names are not parameters
 // (inp_modify_exp copies a probe through its first ')').
@@ -3691,8 +3705,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 while (!expr_str.empty() && std::isspace(static_cast<unsigned char>(expr_str.back())))
                     expr_str.pop_back();
                 // Strip surrounding braces
-                if (!expr_str.empty() && expr_str.front() == '{') expr_str.erase(0, 1);
-                if (!expr_str.empty() && expr_str.back() == '}') expr_str.pop_back();
+                strip_enclosing_braces(expr_str);
                 // Strip whitespace again after brace removal
                 while (!expr_str.empty() && std::isspace(static_cast<unsigned char>(expr_str.front())))
                     expr_str.erase(0, 1);
@@ -3976,8 +3989,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     expr_str.erase(0, 1);
                 while (!expr_str.empty() && std::isspace(static_cast<unsigned char>(expr_str.back())))
                     expr_str.pop_back();
-                if (!expr_str.empty() && expr_str.front() == '{') expr_str.erase(0, 1);
-                if (!expr_str.empty() && expr_str.back() == '}') expr_str.pop_back();
+                strip_enclosing_braces(expr_str);
                 while (!expr_str.empty() && std::isspace(static_cast<unsigned char>(expr_str.front())))
                     expr_str.erase(0, 1);
                 while (!expr_str.empty() && std::isspace(static_cast<unsigned char>(expr_str.back())))

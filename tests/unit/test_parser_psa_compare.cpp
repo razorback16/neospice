@@ -2527,3 +2527,69 @@ Rdgd b 0 10meg.MODEL DGD D(M=0.54 CJO=620p VJ=0.214)
 .end
 )");
 }
+
+// Compare the named signals of one .op deck; lowered E/G helper nodes (_int1)
+// are internal and not compared.
+void expect_named_op_matches_ngspice47(const std::string& name, const std::string& text,
+                                       const std::vector<std::string>& nodes) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    for (const auto& key : nodes) {
+        ASSERT_TRUE(expected.node_voltages.count(key)) << key;
+        ASSERT_TRUE(actual.node_voltages.count(key)) << key;
+        EXPECT_NEAR(actual.node_voltages.at(key), expected.node_voltages.at(key), 1e-9) << key;
+    }
+    std::filesystem::remove(path);
+}
+
+// A B or G/E expression that holds several brace groups ("{a}*v(x)/{b}") is not
+// one group: the first '{' and the last '}' do not belong together.
+TEST(ParserPsaCompare, SeveralBraceGroupsInBExpressionMatchNgspice47) {
+    expect_op_matches_ngspice47("b_brace_groups",
+        "several brace groups in B cards\n"
+        "V1 in 0 5\n"
+        "X1 in out 0 stab\n"
+        "R1 out 0 1k\n"
+        ".subckt stab in out com vst=1.25 icc=2m\n"
+        "B1 out com i={icc}*v(in,com)/{vst}\n"
+        "B2 in com i={vst}+{icc}*(v(in,com))\n"
+        ".ends\n"
+        ".op\n"
+        ".end\n");
+}
+
+TEST(ParserPsaCompare, SeveralBraceGroupsInGValueMatchNgspice47) {
+    expect_named_op_matches_ngspice47("g_brace_groups",
+        "several brace groups in G and E VALUE\n"
+        "V1 in 0 5\n"
+        "X1 in out 0 stab\n"
+        "R1 out 0 1k\n"
+        ".subckt stab in out com vst=2 drop=4\n"
+        "G1 out com value={vst}*v(in,com)/{drop}\n"
+        "E1 e1 com value={vst}*v(in,com)/{drop}\n"
+        "R2 e1 com 1k\n"
+        ".ends\n"
+        ".op\n"
+        ".end\n", {"v(out)", "v(x1.e1)"});
+}
+
+TEST(ParserPsaCompare, SemicolonCommentAfterClosingBraceMatchesNgspice47) {
+    expect_named_op_matches_ngspice47("semicolon_after_brace",
+        "comment glued to the closing brace\n"
+        "V1 in 0 5\n"
+        "X1 in out 0 stab\n"
+        "R1 out 0 1k\n"
+        ".subckt stab in out com\n"
+        "G1 out com VALUE={(V(in,com)>1)*2m*( V(in,com)>0.1)}; * comment (text\n"
+        ".ends\n"
+        ".op\n"
+        ".end\n", {"v(out)"});
+}

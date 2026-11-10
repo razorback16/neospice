@@ -251,3 +251,12 @@ of every line it reads, in the main deck and in every included file. neospice
 does the same when it reads a deck or an included/library file, so a BOM no
 longer reaches the card parser as an unknown device type. Covered by
 `InputErrorParity.Utf8ByteOrderMark`.
+
+## Brace groups in behavioral expressions
+
+A B, E or G expression that holds several brace groups, such as
+`i={icc}*v(out,com)/{vst}`, is read as written: the outer braces are removed
+only when the first `{` is closed by the last `}`. A `;` after the brace that
+closes a group (`VALUE={...}; * note`) starts a comment, as it does outside
+braces. Both match ngspice 47 (`inpcom.c` brace and comment handling before
+`inpptree-parser.y`).
