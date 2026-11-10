@@ -1,0 +1,11 @@
+run ends within 100 ULPs of the final time
+* The last accepted point lands a few ULPs short of 6u; dctran.c ends the
+* run there instead of taking one more step of a few ULPs.
+V1 in 0 PULSE(0 -3 1u 10n 10n 0.5u 5u)
+R1 in out 100
+D1 out 0 dd
+C1 out 0 10p
+.model dd d is=1e-14 cjo=2p tt=1n
+.options method=gear
+.tran 50n 6u
+.end

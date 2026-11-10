@@ -1,0 +1,7 @@
+run ends within 100 ULPs of the final time after PWL corners
+V1 in 0 PWL(0 0 5e-07 -1.62 6e-07 1.57 6.1e-07 -0.269 7.1e-07 0.783 1.71e-06 0.886 2.21e-06 0.365 2.31e-06 1.61 2.41e-06 -1.91)
+R1 in out 1k
+C1 out 0 1n
+.options method=gear
+.tran 20n 10u
+.end

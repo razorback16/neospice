@@ -166,7 +166,9 @@ source state, before choosing its restart step. It uses the reference
 shared-library/XSPICE minimum spacing, `10 * delmin`, and resets source request
 state for every analysis. The older `get_breakpoints()` helper still returns
 nominal corners for callers. The transient driver does not use that static
-PULSE list. Non-PULSE corner collection is unchanged.
+list: PULSE and PWL corners come only from the source accept step, as in 47,
+and every request goes through the CKTsetBreak table, so of two corners
+closer than CKTminBreak the earlier one is kept whichever is requested first.
 
 This resolves the strict long-RC/RLC benchmark comparisons against 47 without
 changing their inputs or thresholds. The long RC output matches exactly. The

@@ -53,6 +53,7 @@ add_executable(neospice_tests
     unit/test_sim_status_enriched.cpp
     unit/test_raw_writer.cpp
     unit/test_ngspice_compare.cpp
+    unit/test_dctran47_compare.cpp
     unit/test_asrc_factor_compare.cpp
     unit/test_behavioral_passive_compare.cpp
     unit/test_nodeset_ic_compare.cpp

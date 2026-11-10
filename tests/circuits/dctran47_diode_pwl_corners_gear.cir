@@ -1,0 +1,9 @@
+diode driven through closely spaced PWL corners with gear
+V1 in 0 PWL(0 0 5e-07 1.52 6e-07 -1.86 6.1e-07 -1.13 9.1e-07 -0.255 1.21e-06 1.42 1.22e-06 0.029 1.23e-06 0.296 1.231e-06 0.34)
+R1 in out 100
+D1 out 0 dd
+C1 out 0 10p
+.model dd d is=1e-14 cjo=2p tt=1n
+.options method=gear
+.tran 10n 10u
+.end

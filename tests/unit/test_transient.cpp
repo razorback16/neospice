@@ -79,16 +79,19 @@ TEST(Transient, CannotAdvanceTimeReportsFailureInsteadOfPartialSuccess) {
         NetlistParser parser;
         auto circuit = parser.parse("Underflowing initial interval\nV1 out 0 1\nR1 out 0 1k\n.end\n");
         circuit.options.no_throw = no_throw;
-        // A positive requested interval whose startup subdivision underflows.
-        // The driver must reject it, never label the DC-only prefix complete.
+        // A positive requested interval whose startup delta underflows to
+        // zero, as does delmin. Following dctran.c, the first truncation
+        // check keeps delta at zero, which is at delmin twice: the run ends
+        // with "Timestep too small" and is never labelled complete. (ngspice
+        // 47 itself rejects such a TSTEP when parsing .tran.)
         const double step = std::numeric_limits<double>::denorm_min();
         if (no_throw) {
-            const auto result = solve_transient(circuit, step, 32 * step);
+            const auto result = solve_transient(circuit, step, 1000 * step);
             EXPECT_FALSE(result.status.converged);
             ASSERT_FALSE(result.status.warnings.empty());
-            EXPECT_EQ(result.status.warnings.back(), "Transient timestep cannot advance time");
+            EXPECT_EQ(result.status.warnings.back(), "Timestep too small");
         } else {
-            EXPECT_THROW(solve_transient(circuit, step, 32 * step), SimulationError);
+            EXPECT_THROW(solve_transient(circuit, step, 1000 * step), SimulationError);
         }
     }
 }
@@ -319,25 +322,6 @@ C1 out 0 100p
     auto result = solve_transient(ckt, 100e-9, 10e-6);
     EXPECT_GT(result.time.size(), 10u);
     EXPECT_NEAR(result.time.back(), 10e-6, 1e-9);
-}
-
-TEST(Transient, CustomRestartStepScale) {
-    // Verify custom restart_step_scale is parsed and simulation completes
-    std::string netlist = R"(
-Custom restart_step_scale
-V1 in 0 PULSE(0 5 0 1n 1n 5u 10u)
-R1 in out 1k
-C1 out 0 100p
-.options restart_step_scale=0.05
-.tran 100n 50u
-.end
-)";
-    NetlistParser parser;
-    auto ckt = parser.parse(netlist);
-    EXPECT_DOUBLE_EQ(ckt.options.restart_step_scale, 0.05);
-    auto result = solve_transient(ckt, 100e-9, 50e-6);
-    EXPECT_GT(result.time.size(), 10u);
-    EXPECT_NEAR(result.time.back(), 50e-6, 1e-9);
 }
 
 TEST(Transient, ResultHasTimeVector) {

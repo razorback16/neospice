@@ -1,0 +1,12 @@
+two sources with corners closer than minbreak
+* The later corner is requested first; CKTsetBreak replaces it with the
+* earlier one.
+V2 b 0 PWL(0 0 1.00000005u 0 1.2u 1 3u 1)
+V1 a 0 PWL(0 0 1u 0 1.0000001u 1 3u 1)
+R1 a o 1k
+C1 o 0 1n
+R2 b o2 1k
+C2 o2 0 1n
+.options minbreak=1n
+.tran 10n 3u
+.end

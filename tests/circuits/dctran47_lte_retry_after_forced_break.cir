@@ -1,0 +1,10 @@
+LTE rejection of a step forced onto a pulse corner
+* dctran.c keeps the reduced delta of the retry (here about 0.78 of the
+* gap to the corner at 6.01u); it is not limited again before the retry.
+V1 in 0 PULSE(0 1 1u 10n 10n 1u 4u)
+R1 in a 10
+L1 a out 1u
+C1 out 0 1n
+R2 out 0 1k
+.tran 50n 8u
+.end

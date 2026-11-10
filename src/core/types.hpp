@@ -63,9 +63,7 @@ struct SimOptions {
     double optran_step  = 100e-9;
     double optran_final = 10e-6;
     std::string method = "trap"; // integration method: "trap" or "gear"
-    int lte_ref_mode = 0;       // LTE reference mode: 0=per-node, 1=max-all, 2=max-per-signal-over-time
     bool verbose  = false;
-    double restart_step_scale = 0.1; // dt reduction factor after crossing a source breakpoint
     bool no_throw = false;           // if true, return partial result on non-convergence instead of throwing
     bool interp = false;  // .option interp: output on uniform tstep grid (default: raw adaptive steps)
     bool node_damping = false; // .option NODEDAMPING: damp large Newton voltage swings during DC
@@ -74,7 +72,7 @@ struct SimOptions {
     double device_gain_fact = 1.0; // semiconductor device-nonlinearity scaling for variable-gain homotopy convergence aid
     double xmu = 0.5;  // .option xmu: integration damping (0=BE, 0.5=trap)
     int maxord = 2;    // .option maxord (cktsopt.c, 1..6): 1 keeps backward Euler
-    bool newtrunc = false; // .option newtrunc: global node-voltage LTE
+    bool newtrunc = false; // .option newtrunc: ignored as by the ngspice 47 build (cktsopt.c)
     double minbreak = 0.0; // .option minbreak (cktsopt.c OPT_MINBREAK); 0 = derive from delmin
     bool nostepsizelimit = false; // front-end variable read by traninit.c
     bool trytocompact = false;    // cktsopt.c OPT_TRYTOCOMPACT (LTRA history compaction)

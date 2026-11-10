@@ -2951,10 +2951,6 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                 else if (key == "srcsteps") ckt.options.srcsteps = iv;
                                 else if (key == "noopac") ckt.options.noopac = (iv != 0);
                                 else ckt.options.noopiter = (iv != 0);
-                            } else if (key == "lte_ref_mode") {
-                                ckt.options.lte_ref_mode = static_cast<int>(val);
-                            } else if (key == "restart_step_scale") {
-                                ckt.options.restart_step_scale = val;
                             } else if (key == "xmu") {
                                 // ngspice 47 cktsopt.c OPT_XMU stores the value
                                 // unchanged; nicomcof.c uses it directly.

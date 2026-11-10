@@ -41,41 +41,11 @@ See NOTICE and CREDITS.md for full attribution.
 namespace neospice {
 
 // ===================================================================
-// Named constants — replace magic numbers with descriptive names
+// Named constants
 // ===================================================================
 
-/// Initial dt = min(tstop/100, tstep) / 10  (ngspice dctran.c:134)
-constexpr double kInitialStopDivisor = 100.0;
-constexpr double kInitialStepDivisor = 10.0;
-
-/// Maximum dt: transient_max_step() (ngspice traninit.c)
-
-/// Minimum dt = max_step * kMinTimeStepRatio
+/// ngspice 47 traninit.c: CKTdelmin = 1e-11 * CKTmaxStep
 constexpr double kMinTimeStepRatio = 1e-11;
-
-/// Safety iteration cap for the main transient loop
-constexpr int kMaxTransientIterations = 500000;
-
-/// Steps to settle after a source breakpoint before enabling global LTE
-constexpr int kBreakpointSettleSteps = 3;
-
-/// Value indicating "no recent breakpoint" (sentinel for steps_after_bp)
-constexpr int kNoRecentBreakpoint = 1000;
-
-/// Factor by which dt is reduced on Newton failure (ngspice dctran.c ~802)
-constexpr double kNewtonFailureDtFactor = 8.0;
-
-/// Threshold for device LTE rejection: reject if device_dt < dt * kDeviceLteRejectRatio
-constexpr double kDeviceLteRejectRatio = 0.9;
-
-/// Maximum dt growth factor per accepted step
-constexpr double kMaxDtGrowthFactor = 2.0;
-
-/// Minimum steps before global LTE proposal is used in next-dt computation
-constexpr int kGlobalLteMinStepsAfterBp = 4;
-
-/// Minimum number of accepted steps before LTE evaluation starts
-constexpr int kLteMinStepCount = 2;
 
 // CKTmode bits (ngspice cktdefs.h)
 
@@ -86,40 +56,6 @@ constexpr int kLteMinStepCount = 2;
 static std::string to_lower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), ::tolower);
     return s;
-}
-
-// Classify a source function as HARD or SOFT breakpoint type.
-// HARD: PULSE, EXP, PWL (sharp edges / corners)
-// SOFT: SIN, AM, SFFM (smooth zero-crossings / envelope crossings)
-static TimeStepController::BreakpointType classify_source(SourceFunction func) {
-    switch (func) {
-    case SourceFunction::SIN:
-    case SourceFunction::AM:
-    case SourceFunction::SFFM:
-        return TimeStepController::BreakpointType::SOFT;
-    default:
-        return TimeStepController::BreakpointType::HARD;
-    }
-}
-
-// Collect fixed source corners. PULSE and PWL schedule their next corner at
-// acceptance, as ngspice 47 VSRCaccept/ISRCaccept do.
-static void collect_breakpoints(Circuit& ckt, TimeStepController& ctrl, double tstop) {
-    for (auto& dev : ckt.devices()) {
-        if (auto* vs = dynamic_cast<VSource*>(dev.get())) {
-            if (vs->source_function() == SourceFunction::PULSE ||
-                vs->source_function() == SourceFunction::PWL) continue;
-            auto type = classify_source(vs->source_function());
-            auto bps = vs->get_breakpoints(0.0, tstop);
-            for (double bp : bps) ctrl.add_source_breakpoint(bp, type);
-        } else if (auto* is = dynamic_cast<ISource*>(dev.get())) {
-            if (is->source_function() == SourceFunction::PULSE ||
-                is->source_function() == SourceFunction::PWL) continue;
-            auto type = classify_source(is->source_function());
-            auto bps = is->get_breakpoints(0.0, tstop);
-            for (double bp : bps) ctrl.add_source_breakpoint(bp, type);
-        }
-    }
 }
 
 // ===================================================================
@@ -309,19 +245,18 @@ static void update_source_time(Circuit& ckt, double t) {
 // ===================================================================
 // Helper: Fill integrator context with coefficients for current step
 // ===================================================================
-static void fill_integrator_context(Circuit& ckt, double dt, int step_count,
-                                    const TimeStepController& ctrl,
-                                    double prev_prev_dt) {
-    bool first_step = (step_count == 0);
-    int cur_order = ctrl.order();
+// `time` is CKTtime after the attempt's delta was added, `delta_old` is
+// CKTdeltaOld (entry 0 is this attempt's delta) and `first_time` is dctran.c's
+// firsttime, under which every attempt runs in MODEINITTRAN.
+static void fill_integrator_context(Circuit& ckt, double time, const double* delta_old,
+                                    int cur_order, bool first_time) {
+    const double dt = delta_old[0];
     ckt.integrator_ctx.order = cur_order;
     ckt.integrator_ctx.delta = dt;
-    ckt.integrator_ctx.current_time = ctrl.current_time() + dt;
-    ckt.integrator_ctx.delta_old[0] = dt;
-    ckt.integrator_ctx.delta_old[1] = ctrl.prev_dt();
-    ckt.integrator_ctx.delta_old[2] = prev_prev_dt;
+    ckt.integrator_ctx.current_time = time;
+    for (int i = 0; i < 7; ++i) ckt.integrator_ctx.delta_old[i] = delta_old[i];
     ckt.integrator_ctx.mode = (ckt.integrator_ctx.mode & MODEUIC_BIT) |
-        MODETRAN_BIT | (first_step ? MODEINITTRAN_BIT : MODEINITPRED_BIT);
+        MODETRAN_BIT | (first_time ? MODEINITTRAN_BIT : MODEINITPRED_BIT);
 
     // Honor the requested integration method throughout the analysis.
     bool eff_gear = (ckt.integrator_ctx.integrate_method == 1);
@@ -344,7 +279,7 @@ static void fill_integrator_context(Circuit& ckt, double dt, int step_count,
         ckt.integrator_ctx.xmu_ratio = ckt.integrator_ctx.ag[1];
     } else {
         // Variable-step Gear-2 (BDF2)
-        double h_old = ctrl.prev_dt();
+        double h_old = delta_old[1];
         if (h_old > 0.0) {
             double sum = dt + h_old;
             ckt.integrator_ctx.ag[0] =  (2.0 * dt + h_old) / (dt    * sum  );
@@ -408,65 +343,10 @@ struct CachedDevicePtrs {
 };
 
 // ===================================================================
-// Helper: Evaluate global and device LTE; return whether step is accepted.
-// On rejection, sets proposed_dt_out to the suggested next timestep.
-// ===================================================================
-static bool evaluate_lte(Circuit& ckt, const CachedDevicePtrs& cached,
-                         TimeStepController& ctrl,
-                         const std::vector<double>& solution,
-                         const std::vector<double>& sol_prev,
-                         const std::vector<double>& sol_prev2,
-                         int32_t num_nodes, double dt, double dt_min,
-                         int step_count, int steps_after_bp,
-                         double& device_dt_out) {
-    bool accepted = true;
-
-    // Device-specific LTE for step rejection (matches ngspice CKTtrunc).
-    device_dt_out = 1e30;
-    // step_count excludes the candidate being checked. ngspice skips only
-    // the first timepoint, then evaluates device LTE on the second candidate.
-    if (step_count + 1 >= kLteMinStepCount) {
-        for (const Device* dev : cached.trunc)
-            device_dt_out = std::min(device_dt_out,
-                dev->compute_trunc(ckt.integrator_ctx, ckt.options));
-        for (auto* tl : cached.tline)
-            device_dt_out = std::min(device_dt_out,
-                tl->trunc_timestep(ckt.integrator_ctx, solution));
-        for (auto* ltl : cached.ltline)
-            device_dt_out = std::min(device_dt_out,
-                ltl->trunc_timestep(ckt.integrator_ctx, solution));
-        device_dt_out = std::min(kMaxDtGrowthFactor * dt, device_dt_out);
-        if (device_dt_out < dt * kDeviceLteRejectRatio && dt > dt_min * 1.01) {
-            accepted = false;
-            ctrl.record_rejection();
-            ctrl.set_dt(dt);
-        }
-    }
-
-    // Global node-voltage LTE — gated only on .option newtrunc.
-    // When enabled: proposal-only (never rejects when devices provide LTE).
-    // When disabled: no global voltage LTE at all (ngspice default behavior).
-    bool has_device_lte = (device_dt_out < 1e29);
-    if (ckt.options.newtrunc &&
-        step_count >= kLteMinStepCount && steps_after_bp >= kBreakpointSettleSteps) {
-        ctrl.set_dt(dt);
-        bool global_ok = ctrl.evaluate_step(solution, sol_prev, sol_prev2,
-                                            num_nodes, ckt.options);
-        if (!global_ok && !has_device_lte && accepted) {
-            if (dt > dt_min * 1.01) {
-                accepted = false;
-            }
-        }
-    }
-
-    return accepted;
-}
-
-// ===================================================================
 // Helper: Interpolate solution and store output points
 // ===================================================================
 static void interpolate_and_store_outputs(
-    const TimeStepController& ctrl, double dt,
+    double time, double dt,
     double tstep, double tstop, int32_t n,
     const std::vector<double>& solution,
     const std::vector<double>& sol_prev,
@@ -482,15 +362,15 @@ static void interpolate_and_store_outputs(
             * std::max(std::abs(next_output_time), std::abs(tstop));
         if (std::abs(next_output_time - tstop) <= stop_roundoff)
             next_output_time = tstop;
-        if (next_output_time > ctrl.current_time() + 1e-18 ||
+        if (next_output_time > time + 1e-18 ||
             next_output_time > tstop)
             break;
-        if (std::abs(ctrl.current_time() - next_output_time) < 1e-18) {
+        if (std::abs(time - next_output_time) < 1e-18) {
             // Landed exactly on output point
             store_point(next_output_time, solution);
         } else {
             // Linear output interpolation between accepted steps, as in ngspice.
-            double alpha = (next_output_time - (ctrl.current_time() - dt)) / dt;
+            double alpha = (next_output_time - (time - dt)) / dt;
             alpha = std::max(0.0, std::min(1.0, alpha));
             std::vector<double> interp(n);
             for (int32_t i = 0; i < n; ++i) {
@@ -519,32 +399,32 @@ static void update_source_time(const CachedDevicePtrs& c, double t) {
 
 // `at_break` is ngspice's CKTbreak: true at t = 0 and when the accepted step
 // was cut to land on a breakpoint. ngspice 47 VSRCaccept ignores it;
-// ISRCaccept only schedules PULSE corners when it is set.
-static void accept_pulse_breakpoints(const CachedDevicePtrs& c,
-                                      TimeStepController& ctrl, double min_break,
+// ISRCaccept only schedules PULSE corners when it is set. Each request goes
+// through CKTsetBreak at the accepted time `t`.
+static void accept_pulse_breakpoints(const CachedDevicePtrs& c, double t,
+                                      BreakpointTable& breaks, double min_break,
                                       bool at_break) {
-    const double t = ctrl.current_time();
     for (auto* source : c.vsrc)
         if (const auto next = source->accept_pulse_breakpoint(t, min_break))
-            ctrl.add_source_breakpoint(*next);
+            breaks.set_break(*next, t);
     for (auto* source : c.isrc)
         if (const auto next = source->accept_pulse_breakpoint(t, min_break, at_break))
-            ctrl.add_source_breakpoint(*next);
+            breaks.set_break(*next, t);
 }
 
 static void accept_step_on_devices(const CachedDevicePtrs& c, double t,
                                    const std::vector<double>& solution,
                                    const IntegratorCtx& ctx,
-                                   TimeStepController& ctrl, double min_break) {
+                                   BreakpointTable& breaks, double min_break) {
     for (auto* cap : c.caps) cap->accept_step_from_solution(solution);
     for (auto* ind : c.inds) ind->accept_step_from_solution(solution);
     for (auto* tl : c.tline)
         if (const auto bp = tl->accept_step(t, solution, ctx, min_break))
-            ctrl.add_source_breakpoint(*bp);
+            breaks.set_break(*bp, t);
     for (auto* ltl : c.ltline)
         if (const auto bp = ltl->accept_step(t, solution, ctx.options->reltol,
                                              ctx.options->abstol))
-            ctrl.add_source_breakpoint(*bp);
+            breaks.set_break(*bp, t);
     // ltraacct.c with the trytocompact option: when the last three
     // timepoints of every LTRA instance lie on a straight line, the middle
     // one is dropped from all of them (CKTtimeIndex--).
@@ -556,6 +436,22 @@ static void accept_step_on_devices(const CachedDevicePtrs& c, double t,
             for (auto* ltl : c.ltline) ltl->compact_history();
     }
     for (auto* asrc : c.asrc) asrc->expression().accept_idt();
+}
+
+// ngspice 47 CKTtrunc (ckttrunc.c) with CKTnewtrunc 0, the only setting the
+// reference build accepts: every DEVtrunc lowers the limit from HUGE, then
+// the result is MIN(2 * timeStep, limit). The device routines read the order
+// and step history from the integrator context.
+static double ckt_trunc(const Circuit& ckt, const CachedDevicePtrs& c,
+                        const std::vector<double>& solution, double time_step) {
+    double timetemp = HUGE_VAL;
+    for (const Device* dev : c.trunc)
+        timetemp = std::min(timetemp, dev->compute_trunc(ckt.integrator_ctx, ckt.options));
+    for (auto* tl : c.tline)
+        timetemp = std::min(timetemp, tl->trunc_timestep(ckt.integrator_ctx, solution));
+    for (auto* ltl : c.ltline)
+        timetemp = std::min(timetemp, ltl->trunc_timestep(ckt.integrator_ctx, solution));
+    return std::min(2.0 * time_step, timetemp);
 }
 
 // ===================================================================
@@ -727,276 +623,216 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         }
     }
 
-    // UIC has no solved t=0 operating point. Like ngspice, start its output
-    // with the first accepted transient step.
-    if (!uic) store_point(0.0, solution);
-
-    // Resolve PULSE/SIN default parameters before breakpoint collection
+    // Resolve PULSE/SIN default parameters before the first source accept.
     resolve_source_defaults(ckt, tstep, tstop);
 
     // ---------------------------------------------------------------
-    // 4. Set up timestep controller
+    // 4. Transient start: ngspice 47 DCtran (dctran.c:126-336) as built
+    //    with XSPICE, the configuration of both reference builds
     // ---------------------------------------------------------------
-    // ngspice 47 traninit.c: CKTmaxStep from TMAX, TSTEP or (TSTOP-TSTART)/50,
-    // then CKTdelmin = 1e-11 * CKTmaxStep.
+    // traninit.c: CKTmaxStep from TMAX, TSTEP or (TSTOP-TSTART)/50, then
+    // CKTdelmin = 1e-11 * CKTmaxStep.
     const double max_step = transient_max_step(tstep, tstop, tstart, tmax,
                                                ckt.options.nostepsizelimit);
-    const double dt_min = max_step * kMinTimeStepRatio;
-    const double dt_max = max_step;
-
-    TimeStepController ctrl;
+    const double delmin = max_step * kMinTimeStepRatio;
     // CKTminBreak is `.options minbreak` (cktdojob.c). When it is zero the
-    // reference XSPICE build sets it to 10*delmin (dctran.c:161-164).
+    // XSPICE build sets it to 10*delmin (dctran.c:161-164).
     const double min_break = ckt.options.minbreak != 0.0 ? ckt.options.minbreak
-                                                         : 10.0 * dt_min;
-    ctrl.init(tstep, tstop, max_step, min_break);
-    collect_breakpoints(ckt, ctrl, tstop);
-    // dctran.c sets CKTbreak before accepting the t = 0 point.
-    accept_pulse_breakpoints(cached, ctrl, min_break, true);
-    // CKTbreak for the step being attempted. ngspice sets it once per accepted
-    // point, when the next delta is cut to a breakpoint; a rejected retry keeps it.
-    bool ckt_break = false;
-    bool ckt_break_pending = true;
+                                                         : 10.0 * delmin;
+
+    double delta = std::min(tstop / 100.0, tstep) / 10.0;  // CKTdelta (dctran.c:134)
+    BreakpointTable breaks;
+    breaks.init(tstop, min_break);  // {0, final time} (dctran.c:146-153)
+    double time = 0.0;              // CKTtime
+    bool ckt_break = true;          // CKTbreak (dctran.c:183)
+    bool firsttime = true;
+    int order = 1;                  // CKTorder (dctran.c:304)
+    // CKTdeltaOld starts at CKTmaxStep (dctran.c:306-308).
+    double delta_old[7];
+    std::fill(std::begin(delta_old), std::end(delta_old), max_step);
+    double save_delta = tstop / 50.0;  // CKTsaveDelta (dctran.c:313)
+    int rejected = 0;                  // STATrejected
+    const int max_order = ckt.options.maxord;  // CKTmaxOrder
+    ckt.integrator_ctx.integrate_method = use_gear ? 1 : 0;
 
     const bool interp = ckt.options.interp;
     // Like ngspice outitf.c, interpolation changes output only. It must not
     // add solver breakpoints or implicitly enable a different LTE controller.
 
-    // History for LTE — ring buffer of 3 vectors (pointer rotation instead of 3 copies)
-    std::vector<double> hist_buf0 = solution;
-    std::vector<double> hist_buf1 = solution;
-    std::vector<double> hist_buf2 = solution;
-    std::vector<double>* sol_prev  = &hist_buf0;
-    std::vector<double>* sol_prev2 = &hist_buf1;
-    std::vector<double>* sol_prev3 = &hist_buf2;
+    std::vector<double> sol_prev = solution;  // the last accepted point
     size_t next_output_index = 1;  // only used in interp mode
-    int step_count = 0;
-
-    // ---------------------------------------------------------------
-    // 5. Adaptive time-stepping loop
-    // ---------------------------------------------------------------
-    // ngspice dctran.c:134: delta = MIN(finalTime/100, step) / 10
-    double dt = std::min(tstop / kInitialStopDivisor, tstep) / kInitialStepDivisor;
-    ckt.integrator_ctx.integrate_method = use_gear ? 1 : 0;
-
-    double saved_delta = dt;
-    int steps_after_bp = kNoRecentBreakpoint;
-
-    // ngspice dctran.c:548-577: t=0 is always the first breakpoint,
-    // clamp dt by breakpoint gap and reduce further for firsttime.
-    // Use ngspice's CKTsaveDelta initial value (finalTime/50, dctran.c:317)
-    // instead of our already-reduced dt; this prevents the formula from
-    // double-reducing dt when dt < bp_gap (as in the CMOS inverter circuit).
-    {
-        double bp_gap = ctrl.next_breakpoint_gap();
-        double init_save_delta = tstop / 50.0;  // ngspice dctran.c:317
-        dt = std::min(dt, 0.1 * std::min(init_save_delta, bp_gap));
-        dt /= 10;  // firsttime reduction also applies without source breakpoints
-        dt = std::max(dt, dt_min * 2.0);
-    }
-    saved_delta = dt;
-    // ngspice dctran.c adds a startup breakpoint at CKTstep under UIC after
-    // choosing the initial delta. It applies even to a constant linear circuit.
-    if (uic) ctrl.add_source_breakpoint(tstep);
-    // dctran.c initializes CKTdeltaOld to maxStep before shifting in the
-    // first candidate. Keep older intervals independent of startup reduction.
-    ctrl.set_prev_dt(max_step);
-    double prev_prev_dt = max_step;
-
-    int total_iterations = 0;
-    bool loop_converged = true;  // set false if we break due to no_throw failure
-    bool tried_delmin = false;   // ngspice: one last try at dt_min before aborting
     // Throttle: one SOA warning per device per simulation.
     std::vector<char> soa_warned(ckt.devices().size(), 0);
 
-    while (ctrl.current_time() < tstop) {
-        if (++total_iterations > kMaxTransientIterations) {
-            SimStatus iter_fail_status;
-            iter_fail_status.converged = false;
-            iter_fail_status.iterations = total_newton_iters;
-            iter_fail_status.elapsed_seconds = std::chrono::duration<double>(
-                std::chrono::steady_clock::now() - t_start).count();
-            if (!ckt.options.no_throw) {
-                throw SimulationError(
-                    "Transient exceeded " + std::to_string(kMaxTransientIterations) +
-                    " iterations at t=" + std::to_string(ctrl.current_time()) +
-                    " step_count=" + std::to_string(step_count) +
-                    " dt=" + std::to_string(dt) +
-                    " order=" + std::to_string(ctrl.order()) +
-                    " steps_after_bp=" + std::to_string(steps_after_bp),
-                    iter_fail_status);
+    // Ends the analysis without reaching the final time: the accepted points
+    // so far are kept, as ngspice keeps the plot up to the failure.
+    auto fail = [&](const std::string& warning, const std::string& message,
+                    double last_delta) {
+        cleanup_transient_devices(ckt);
+        SimStatus failure;
+        failure.converged = false;
+        failure.iterations = total_newton_iters;
+        failure.min_timestep = last_delta;
+        failure.elapsed_seconds = std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - t_start).count();
+        failure.warnings.push_back(warning);
+        if (!ckt.options.no_throw)
+            throw SimulationError(message, failure);
+        flush_points();
+        tran_result.status = failure;
+        tran_result.rejected_steps = rejected;
+        return tran_result;
+    };
+
+    // The t = 0 point enters nextTime (dctran.c:355-447) like any accepted
+    // point: CKTaccept schedules the first source corners with CKTbreak set,
+    // then CKTbreak is cleared and the point is written. UIC has no solved
+    // operating point and writes no t = 0 point.
+    accept_pulse_breakpoints(cached, time, breaks, min_break, ckt_break);
+    if (time > breaks[0]) breaks.clr_break();
+    ckt_break = false;
+    if (!uic && time >= tstart) store_point(time, solution);
+    bool finished = almost_equal_ulps(time, tstop, 100);
+
+    // ---------------------------------------------------------------
+    // 5. Time stepping
+    // ---------------------------------------------------------------
+    while (!finished) {
+        // resume (dctran.c:536-659): limit the next delta once per accepted
+        // point. The retry loop below never clamps again.
+        delta = std::min(delta, max_step);
+
+        // At a breakpoint, or indistinguishably close: cut the order and
+        // limit delta to 0.1 times the smaller of the step saved before the
+        // breakpoint and the distance to the next one.
+        if (almost_equal_ulps(time, breaks[0], 100) || breaks[0] - time <= delmin) {
+            order = 1;
+            delta = std::min(delta, 0.1 * std::min(save_delta, breaks[1] - breaks[0]));
+            if (firsttime) {
+                // A breakpoint to reduce ringing of current in devices.
+                if (uic) breaks.set_break(tstep, time);
+                delta /= 10;
             }
-            // no_throw: break out of loop with partial results
-            loop_converged = false;
-            break;
+            // The XSPICE build has no 2*delmin floor here (dctran.c:522-524).
         }
 
-        // Clamp dt to bounds and breakpoints
-        ctrl.discard_reached_breakpoints();
-        dt = std::min(dt, dt_max);
-        dt = std::max(dt, dt_min);
-        double unclamped_dt = dt;
-        bool hits_breakpoint = false;
-        dt = ctrl.clamp_to_breakpoint(dt, &hits_breakpoint);
-        if (ckt_break_pending) {
-            ckt_break = hits_breakpoint;
-            ckt_break_pending = false;
-        }
-        if (dt < unclamped_dt - 1e-18)
-            saved_delta = unclamped_dt;
-        dt = ctrl.clamp_to_end(dt);
-        if (!std::isfinite(dt) || dt <= 0.0 ||
-            ctrl.current_time() + dt <= ctrl.current_time()) {
-            cleanup_transient_devices(ckt);
-            SimStatus failure;
-            failure.converged = false;
-            failure.iterations = total_newton_iters;
-            failure.min_timestep = dt;
-            failure.elapsed_seconds = std::chrono::duration<double>(
-                std::chrono::steady_clock::now() - t_start).count();
-            failure.warnings.push_back("Transient timestep cannot advance time");
-            if (!ckt.options.no_throw)
-                throw SimulationError(failure.warnings.back(), failure);
-            flush_points();
-            tran_result.status = failure;
-            tran_result.rejected_steps = ctrl.rejected_count();
-            return tran_result;
+        // Throw out every breakpoint at or within CKTminBreak of the current
+        // time, unless it is the final stop break.
+        while ((breaks[0] <= time + min_break || almost_equal_ulps(breaks[0], time, 100)) &&
+               breaks[0] < tstop)
+            breaks.clr_break();
+
+        if (time + delta > breaks[0]) {
+            // Force the breakpoint.
+            ckt_break = true;
+            save_delta = delta;
+            delta = breaks[0] - time;
+        } else if (!almost_equal_ulps(time + delta, tstop, 100) &&
+                   time + 1.9 * delta > breaks[0]) {
+            // Equalise the last two steps before the breakpoint.
+            save_delta = delta;
+            delta = (breaks[0] - time) / 2.0;
         }
 
-        double t = ctrl.current_time() + dt;
+        for (int i = 5; i >= 0; --i) delta_old[i + 1] = delta_old[i];
+        delta_old[0] = delta;
 
-        // Prepare devices and integrator for this timestep
-        update_device_timestep(cached, dt, ctrl.order());
-        update_source_time(cached, t);
-        fill_integrator_context(ckt, dt, step_count, ctrl, prev_prev_dt);
+        // Retry loop (dctran.c:668-912).
+        for (;;) {
+            // ngspice has no guard here and would loop forever on a
+            // non-finite delta, which only an interval it rejects when
+            // parsing .tran can produce.
+            if (!std::isfinite(delta)) {
+                return fail("Transient timestep cannot advance time",
+                            "Transient timestep cannot advance time", delta);
+            }
+            const double olddelta = delta;
+            time += delta;
+            delta_old[0] = delta;
 
-        // Newton-Raphson solve
-        SimOptions tran_opts = ckt.options;
-        // dctran.c passes CKTtranMaxIter (ITL4) to NIiter, and ngspice 47
-        // NIiter raises any budget below 100 to 100 (niiter.c:38).
-        tran_opts.max_iter = std::max(ckt.options.itl4, 100);
-        auto nr = newton_solve(ckt, *solver, solution, tran_opts, newton_workspace);
-        if (step_count == 0 && ckt.num_states() > 0) {
-            // MODEINITTRAN initializes charge/current history in state1.
-            // Seed deeper history after that first load, as dctran.c does;
-            // the DC seed above predates transient-only charge evaluation.
-            const auto ns = ckt.num_states();
-            std::copy_n(ckt.state1(), ns, ckt.state2());
-            std::copy_n(ckt.state1(), ns, ckt.state3());
-        }
-        if (!nr.converged) {
-            if (ckt.options.verbose)
-                std::cerr << "[tran] NEWTON FAIL sc=" << step_count << " dt=" << dt << " t=" << t << "\n";
-            dt /= kNewtonFailureDtFactor;
-            ctrl.set_order(1);  // ngspice: drop to backward Euler on Newton failure
-            if (dt < dt_min) {
-                if (!tried_delmin) {
-                    dt = dt_min;
-                    tried_delmin = true;
-                } else {
-                    cleanup_transient_devices(ckt);
-                    SimStatus nr_fail_status;
-                    nr_fail_status.converged = false;
-                    nr_fail_status.iterations = total_newton_iters;
-                    nr_fail_status.min_timestep = dt;
-                    nr_fail_status.elapsed_seconds = std::chrono::duration<double>(
-                        std::chrono::steady_clock::now() - t_start).count();
-                    if (!ckt.options.no_throw) {
-                        throw SimulationError("Transient failed to converge at t=" + std::to_string(t),
-                                              nr_fail_status);
+            update_device_timestep(cached, delta, order);
+            update_source_time(cached, time);
+            fill_integrator_context(ckt, time, delta_old, order, firsttime);
+
+            SimOptions tran_opts = ckt.options;
+            // dctran.c passes CKTtranMaxIter (ITL4) to NIiter, and ngspice 47
+            // NIiter raises any budget below 100 to 100 (niiter.c:38).
+            tran_opts.max_iter = std::max(ckt.options.itl4, 100);
+            auto nr = newton_solve(ckt, *solver, solution, tran_opts, newton_workspace);
+            if (firsttime && ckt.num_states() > 0) {
+                // MODEINITTRAN initializes charge/current history in state1.
+                // Seed deeper history after each first-point load, as
+                // dctran.c:712-717 does.
+                const auto ns = ckt.num_states();
+                std::copy_n(ckt.state1(), ns, ckt.state2());
+                std::copy_n(ckt.state1(), ns, ckt.state3());
+            }
+
+            if (!nr.converged) {
+                // No convergence: back out the time, cut delta by 8 and the
+                // order to 1 (dctran.c:723-740).
+                if (ckt.options.verbose)
+                    std::cerr << "[tran] NEWTON FAIL t=" << time << " delta=" << delta << "\n";
+                time = time - delta;
+                ++rejected;
+                delta = delta / 8;
+                order = 1;
+                solution = sol_prev;
+            } else {
+                total_newton_iters += nr.iterations;
+                // No truncation check on the first time point.
+                if (firsttime) {
+                    firsttime = false;
+                    break;
+                }
+                double newdelta = ckt_trunc(ckt, cached, solution, delta);
+                if (newdelta > .9 * delta) {
+                    // Accepted. At order 1 try order 2: its proposal becomes
+                    // the next delta even when it is too small to keep the
+                    // higher order (dctran.c:817-835).
+                    if (order == 1 && max_order > 1) {
+                        order = 2;
+                        ckt.integrator_ctx.order = order;
+                        newdelta = ckt_trunc(ckt, cached, solution, delta);
+                        if (newdelta <= 1.05 * delta) order = 1;
+                        ckt.integrator_ctx.order = order;
                     }
-                    flush_points();
-                    tran_result.rejected_steps = ctrl.rejected_count();
-                    tran_result.status = nr_fail_status;
-                    return tran_result;
+                    delta = newdelta;
+                    break;
+                }
+                // Truncation error too large: redo the step with the new delta.
+                if (ckt.options.verbose)
+                    std::cerr << "[tran] LTE REJECT t=" << time << " delta=" << delta
+                              << " newdelta=" << newdelta << "\n";
+                time = time - delta;
+                ++rejected;
+                delta = newdelta;
+                solution = sol_prev;
+            }
+
+            // Newton and truncation failures alike: the first delta at or
+            // below delmin is raised to delmin; a second one ends the run.
+            if (delta <= delmin) {
+                if (olddelta > delmin) {
+                    delta = delmin;
+                } else {
+                    char message[160];
+                    std::snprintf(message, sizeof message,
+                                  "Timestep too small at t=%.17g, timestep = %.17g",
+                                  time, delta);
+                    return fail("Timestep too small", message, delta);
                 }
             }
-            solution = *sol_prev;   // restore last accepted solution
-            continue;
-        }
-        // newton_solve modifies solution in-place; no copy needed
-        total_newton_iters += nr.iterations;
-
-        // Evaluate LTE — reject step if error too large
-        double device_dt = 1e30;
-        bool accepted = evaluate_lte(ckt, cached, ctrl, solution, *sol_prev, *sol_prev2,
-                                     num_nodes, dt, dt_min, step_count, steps_after_bp,
-                                     device_dt);
-        if (!accepted) {
-            if (ckt.options.verbose)
-                std::cerr << "[tran] LTE REJECT sc=" << step_count << " dt=" << dt << " proposed=" << ctrl.proposed_dt() << "\n";
-            solution = *sol_prev;
-            double proposed = ctrl.proposed_dt();
-            if (device_dt < proposed)
-                proposed = device_dt;
-            dt = std::max(proposed, dt_min);
-            continue;
         }
 
-        // Accept step — advance controller
-        double accepted_dt = dt;
-        prev_prev_dt = ctrl.prev_dt();
-        ctrl.set_prev_dt(dt);
-        ctrl.advance(dt);
-        // Register the following corner before selecting the restart step,
-        // which is bounded by the distance to that next corner.
-        accept_pulse_breakpoints(cached, ctrl, min_break, ckt_break);
-        ckt_break_pending = true;
-        ctrl.discard_reached_breakpoints();
-        ctrl.set_dt(dt);
-        step_count++;
-        tried_delmin = false;
-        if (steps_after_bp < kNoRecentBreakpoint) ++steps_after_bp;
-
-        // Apply the restart bound to the final next-step proposal. Applying it
-        // here to dt alone lets the growth proposal below double it again.
-        double restart_dt_limit = 1e30;
-        // After crossing a source breakpoint: limit the next dt and drop order
-        if (ctrl.crossed_source_breakpoint() && step_count > 2) {
-            steps_after_bp = 0;
-            ctrl.set_order(1);  // ngspice: CKTorder = 1 at breakpoints (dctran.c:548)
-            double bp_gap = ctrl.next_breakpoint_gap();
-            double scale = ckt.options.restart_step_scale;
-            if (ctrl.last_bp_type() == TimeStepController::BreakpointType::SOFT) {
-                scale = std::sqrt(scale);
-            }
-            restart_dt_limit = std::max(scale * std::min(saved_delta, bp_gap),
-                                        dt_min * 2.0);
-        }
-
-        // LTE-conditioned order promotion (ngspice 47 dctran.c:822-833). After
-        // a Newton-failure cut ngspice tries order 2 again on the very next
-        // accepted point; it has no cool-down.
-        // ngspice applies the breakpoint order reduction after considering
-        // promotion for the accepted step. Do not immediately undo that
-        // reduction: the first step after the corner must use backward Euler.
-        if (ctrl.order() == 1 && ckt.options.maxord > 1 && step_count >= 2 &&
-            !ctrl.crossed_source_breakpoint()) {
-            ckt.integrator_ctx.order = 2;
-            double device_dt_order2 = 1e30;
-            for (const Device* dev : cached.trunc)
-                device_dt_order2 = std::min(device_dt_order2,
-                    dev->compute_trunc(ckt.integrator_ctx, ckt.options));
-            for (auto* tl : cached.tline)
-                device_dt_order2 = std::min(device_dt_order2,
-                    tl->trunc_timestep(ckt.integrator_ctx, solution));
-            for (auto* ltl : cached.ltline)
-                device_dt_order2 = std::min(device_dt_order2,
-                    ltl->trunc_timestep(ckt.integrator_ctx, solution));
-            // CKTtrunc's speculative order-two proposal becomes the next
-            // interval even when its size is insufficient to promote order.
-            device_dt = device_dt_order2;
-            if (device_dt_order2 > 1.05 * dt) {
-                ctrl.set_order(2);
-            }
-            ckt.integrator_ctx.order = ctrl.order();
-        }
-
-        // Rotate state history ring and accept on devices
+        // nextTime (dctran.c:355-447): accept the point.
+        const double accepted_delta = delta_old[0];
         ckt.rotate_state();
+        accept_pulse_breakpoints(cached, time, breaks, min_break, ckt_break);
         // traacct.c spaces the delay history by CKTminBreak.
-        accept_step_on_devices(cached, ctrl.current_time(), solution,
-                               ckt.integrator_ctx, ctrl, min_break);
+        accept_step_on_devices(cached, time, solution, ckt.integrator_ctx, breaks, min_break);
+        // A breakpoint the accepted time has passed is outdated.
+        if (time > breaks[0]) breaks.clr_break();
 
         // SOA (Safe Operating Area) checking — informational, once per device
         for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
@@ -1010,41 +846,26 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                 soa_warned[d] = 1;
             }
         }
+        ckt_break = false;
 
         if (interp) {
             // Interpolated uniform grid output (.option interp)
-            interpolate_and_store_outputs(ctrl, accepted_dt, tstep, tstop,
-                                          n, solution, *sol_prev,
+            interpolate_and_store_outputs(time, accepted_delta, tstep, tstop,
+                                          n, solution, sol_prev,
                                           next_output_index, store_point);
-            // ngspice also emits the final accepted point when tstop is not
-            // an integer multiple of the requested output interval.
-            if (ctrl.current_time() == tstop &&
+            // outitf.c InterpPlotAdd also writes a point that is exactly the
+            // final time.
+            if (time == tstop &&
                 (tran_result.time.empty() || tran_result.time.back() < tstop))
                 store_point(tstop, solution);
-        } else {
-            // Raw adaptive timestep output (default)
-            store_point(ctrl.current_time(), solution);
+        } else if (time >= tstart) {
+            // Raw adaptive timestep output (default), CKTdump at CKTtime.
+            store_point(time, solution);
         }
+        sol_prev = solution;
 
-        // Rotate ring buffer: oldest buffer gets current solution (1 copy instead of 3)
-        {
-            std::vector<double>* tmp = sol_prev3;
-            *tmp = solution;
-            sol_prev3 = sol_prev2;
-            sol_prev2 = sol_prev;
-            sol_prev = tmp;
-        }
-
-        // Propose next dt from device and global LTE
-        if (step_count >= kLteMinStepCount) {
-            double proposed = device_dt;
-            if (ckt.options.newtrunc && steps_after_bp >= kGlobalLteMinStepsAfterBp) {
-                proposed = std::min(proposed, ctrl.proposed_dt());
-            }
-            proposed = std::min(proposed, kMaxDtGrowthFactor * dt);
-            proposed = std::min(proposed, restart_dt_limit);
-            dt = std::max(proposed, dt_min);
-        }
+        // The run ends when CKTtime is within 100 ULPs of the final time.
+        finished = almost_equal_ulps(time, tstop, 100);
     }
 
     // ---------------------------------------------------------------
@@ -1053,10 +874,10 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     cleanup_transient_devices(ckt);
     flush_points();
 
-    tran_result.rejected_steps = ctrl.rejected_count();
+    tran_result.rejected_steps = rejected;
 
     auto t_end = std::chrono::steady_clock::now();
-    tran_result.status.converged = loop_converged;
+    tran_result.status.converged = true;
     tran_result.status.iterations = total_newton_iters;
     tran_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
 

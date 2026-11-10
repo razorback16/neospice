@@ -1,0 +1,8 @@
+current switch that cannot pass its threshold
+i1 0 a pwl(0 0 1m 8m)
+vs a b 0
+rb b 0 1k
+w1 a 0 vs wm
+.model wm csw it=3m ih=2m ron=1k roff=1meg
+.tran 10u 1m
+.end
