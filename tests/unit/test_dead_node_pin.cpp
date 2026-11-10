@@ -2,6 +2,11 @@
 #include "core/dc.hpp"
 #include "core/circuit.hpp"
 #include "api/neospice.hpp"
+#include "framework/ngspice_runner.hpp"
+#include "framework/comparator.hpp"
+#include <filesystem>
+#include <fstream>
+#include <unistd.h>
 
 using namespace neospice;
 
@@ -58,4 +63,41 @@ R1 a 0 2k
     EXPECT_NEAR(result.voltage("a"), 3.0, 1e-9);
     // Source current = -V/R = -1.5 mA; the dead-node pin must not perturb it.
     EXPECT_NEAR(result.current("v1"), -1.5e-3, 1e-9);
+}
+
+// 47 skips a matrix row that holds no element, so an isolated node driven by
+// a current source settles at its right-hand side (-I volts) with or without
+// gmin.  Compare against 47 for nonzero and zero drive.
+static void compare_isolated_node(const std::string& source_line,
+                                  const std::string& options) {
+    const auto path = std::filesystem::temp_directory_path() /
+        ("neospice_dead_node_" + std::to_string(getpid()) + ".cir");
+    {
+        std::ofstream out(path);
+        out << "Isolated node against 47\nV1 in 0 DC 1.0\nR1 in out 1k\n"
+               "R2 out 0 1k\n" << source_line << "\n" << options
+            << ".op\n.end\n";
+    }
+    NgspiceRunner ngspice;
+    Simulator sim;
+    const auto expected = ngspice.run_dc(path.string());
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    auto ckt = sim.load(path.string());
+    const auto actual = sim.run_dc(ckt);
+    EXPECT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    std::filesystem::remove(path);
+}
+
+TEST(DeadNodePin, IsolatedNonzeroCurrentMatches47) {
+    compare_isolated_node("I1 dead 0 1u", "");
+}
+
+TEST(DeadNodePin, IsolatedNonzeroCurrentWithGminZeroMatches47) {
+    compare_isolated_node("I1 dead 0 1u", ".options gmin=0\n");
+}
+
+TEST(DeadNodePin, IsolatedZeroCurrentWithGminZeroMatches47) {
+    compare_isolated_node("I1 dead 0 0", ".options gmin=0\n");
 }

@@ -67,21 +67,15 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
     }
     workspace.ensure_size(n);
 
-    // Dead-node pin: a "dead" node owns only a structural diagonal placeholder
-    // (no device stamps organic conductance there — e.g. a node connected only
-    // to a zero-valued current source or an open DC capacitor).  Such a node
-    // has no DC current path, so its diagonal is 0 and the Jacobian is
-    // structurally singular.  ngspice's per-node diagonal lets its direct
-    // solver resolve the node to 0 V; we mirror that by stamping a negligible
-    // conductance (CKTgmin, 1e-12) to ground on each dead-node diagonal every
-    // iteration.  This perturbs nothing else (live nodes are never in this set)
-    // and pins the dead node to exactly 0 V, matching ngspice.
+    // Dead nodes: a node with no matrix element at all (for example one
+    // reached only by a current source).  47's sparse solver skips such an
+    // empty row, leaving the node at its right-hand side.  Each one gets a
+    // structural diagonal that is stamped with exactly 1.0 every iteration.
     const auto& dead_nodes = ckt.dead_node_indices();
     std::vector<MatrixOffset> dead_diag_offsets;
     dead_diag_offsets.reserve(dead_nodes.size());
     for (int32_t idx : dead_nodes)
         dead_diag_offsets.push_back(pattern.offset(idx, idx));
-    const double dead_pin_gmin = (opts.gmin > 0.0) ? opts.gmin : 1e-12;
 
     NumericMatrix& mat = workspace.mat;
     std::vector<double>& rhs = workspace.rhs;
@@ -188,11 +182,12 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         // per-device convention switch performed on mixed circuits.
         std::copy(one_based_rhs.begin() + 1, one_based_rhs.end(), rhs.begin());
 
-        // Pin dead nodes (see dead_diag_offsets above): stamp a negligible
-        // conductance to ground so the diagonal is non-zero and the node
-        // settles to 0 V, matching ngspice's always-present per-node diagonal.
+        // Dead nodes (see dead_diag_offsets above): ngspice 47 never
+        // factors a matrix row that holds no element, so the node's solution
+        // is its right-hand side unchanged (a 1u source gives -1u volts) and
+        // gmin is not applied to it.  A unit diagonal reproduces that.
         for (MatrixOffset off : dead_diag_offsets)
-            mat.add(off, dead_pin_gmin);
+            mat.add(off, 1.0);
 
         // Pseudo-transient companion current: inject G*V_old for each node
         // to complete the backward Euler companion model (C/dt shunt + source).

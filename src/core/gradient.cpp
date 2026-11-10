@@ -211,7 +211,7 @@ GradientResult solve_gradient(Circuit& ckt, const std::vector<std::string>& outp
         for (auto* device : ckt.device_load_order())
             device->evaluate(x,matrix,std::span<double>(rhs.data()+1,n));
         tls_one_based_eval_arrays = nullptr;
-        for (int i : ckt.dead_node_indices()) matrix.add(pattern.offset(i,i),ckt.options.gmin>0?ckt.options.gmin:1e-12);
+        for (int i : ckt.dead_node_indices()) matrix.add(pattern.offset(i,i),1.0);
         NeoSolver solver;
         solver.symbolic(pattern);
         if (solver.numeric(pattern,matrix,ckt.options.gshunt)) throw std::runtime_error("Singular sensitivity Jacobian");
