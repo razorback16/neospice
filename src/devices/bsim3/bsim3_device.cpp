@@ -3,6 +3,7 @@
 
 #include "core/circuit.hpp"        // Circuit::node, tls_integrator_ctx
 #include "core/types.hpp"          // SimOptions defaults
+#include "devices/ucb_ac_matrix.hpp"
 #include "devices/ucb_device_init.hpp"
 #include "devices/ucb_utils.hpp"
 
@@ -24,6 +25,10 @@ namespace neospice::bsim3 {
 
 namespace neospice::bsim3 {
     int BSIM3getic(BSIM3Model*, Shim::Ckt*);
+}
+
+namespace neospice::bsim3 {
+    int BSIM3acLoad(BSIM3Model*, Shim::Ckt*);
 }
 
 namespace neospice {
@@ -334,234 +339,41 @@ void BSIM3Device::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// ac_stamp — linearized small-signal AC stamp (QS path only)  (Phase 4)
-//
-// Translates the ngspice BSIM3acLoad() complex-matrix stamping into
-// separate G (conductance) and C (capacitance) matrices.  The AC solver
-// combines them as (G + jwC) at each frequency point.
-//
-// BSIM3 is simpler than BSIM4v7 — no rgateMod, no rbodyMod, no igcMod.
-// The NQS path (nqsMod != 0 && acnqsMod != 1) adds a Q node with
-// partitioned channel charge.  We handle QS mode and the acnqsMod == 1
-// NQS approximation; true NQS (frequency-dependent stamps) are omitted.
+// AC — ngspice 47 BSIM3acLoad (b3acld.c), translated by tools/ngspice_migrate into
+// bsim3_acld.cpp. ac_stamp() runs it at omega = 1: real parts into G and
+// imaginary parts into C (see devices/ucb_ac_matrix.hpp).
+// With ACNQSMOD, b3acld.c scales gm, gds and the charge derivatives by
+// 1/(1 + (omega*taunet)^2), which depends on frequency.
 // ---------------------------------------------------------------------------
+void BSIM3Device::run_ac_load(UcbAcMatrix& target, double omega) {
+    Shim::Ckt ckt;
+    ckt.CKTstate0 = state0_;
+    ckt.CKTomega  = omega;
+    ckt.acmat     = &target;
+    UCB_SPLICE_INSTANCE(BSIM3);
+    bsim3::BSIM3acLoad(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(BSIM3);
+}
+
 void BSIM3Device::ac_stamp(const std::vector<double>& /*voltages*/,
-                             NumericMatrix& G, NumericMatrix& C) {
-    auto& here = inst_;
-    auto* model = model_;
+                     NumericMatrix& G, NumericMatrix& C) {
+    if (!state0_) return;
+    ucb_ac_stamp_split(G, C,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
+}
 
-    const double m = here.BSIM3m;
-
-    // Source-side charge conservation capacitances
-    const double Csd = -(here.BSIM3cddb + here.BSIM3cgdb + here.BSIM3cbdb);
-    const double Csg = -(here.BSIM3cdgb + here.BSIM3cggb + here.BSIM3cbgb);
-    const double Css = -(here.BSIM3cdsb + here.BSIM3cgsb + here.BSIM3cbsb);
-
-    // QS mode intrinsic capacitances
-    double Cddr, Cdgr, Cdsr;
-    double Csdr, Csgr, Cssr;
-    double Cgdr, Cggr, Cgsr;
-    double gmr, gmbsr, gds_ac;
-
-    if (here.BSIM3acnqsMod) {
-        // ACNQS mode: use QS values directly (imaginary conductance terms ~ 0)
-        gmr = here.BSIM3gm;
-        gmbsr = here.BSIM3gmbs;
-        gds_ac = here.BSIM3gds;
-
-        Cddr = here.BSIM3cddb;
-        Cdgr = here.BSIM3cdgb;
-        Cdsr = here.BSIM3cdsb;
-        Csdr = Csd;
-        Csgr = Csg;
-        Cssr = Css;
-        Cgdr = here.BSIM3cgdb;
-        Cggr = here.BSIM3cggb;
-        Cgsr = here.BSIM3cgsb;
-    } else {
-        // Pure QS mode
-        gmr = here.BSIM3gm;
-        gmbsr = here.BSIM3gmbs;
-        gds_ac = here.BSIM3gds;
-
-        Cddr = here.BSIM3cddb;
-        Cdgr = here.BSIM3cdgb;
-        Cdsr = here.BSIM3cdsb;
-        Csdr = Csd;
-        Csgr = Csg;
-        Cssr = Css;
-        Cgdr = here.BSIM3cgdb;
-        Cggr = here.BSIM3cggb;
-        Cgsr = here.BSIM3cgsb;
-    }
-
-    // Mode-dependent variables
-    double Gmr, Gmbsr, FwdSumr, RevSumr;
-    double gbbdp, gbbsp, gbdpg, gbdpdp, gbdpb, gbdpsp;
-    double gbspdp, gbspg, gbspb, gbspsp;
-
-    double cggb, cgdb, cgsb, cbgb, cbdb, cbsb, cdgb, cddb, cdsb;
-
-    if (here.BSIM3mode >= 0) {
-        // Forward mode
-        Gmr = gmr;
-        Gmbsr = gmbsr;
-        FwdSumr = Gmr + Gmbsr;
-        RevSumr = 0.0;
-
-        gbbdp = -(here.BSIM3gbds);
-        gbbsp = here.BSIM3gbds + here.BSIM3gbgs + here.BSIM3gbbs;
-        gbdpg = here.BSIM3gbgs;
-        gbdpb = here.BSIM3gbbs;
-        gbdpdp = here.BSIM3gbds;
-        gbdpsp = -(gbdpg + gbdpb + gbdpdp);
-
-        gbspdp = 0.0;
-        gbspg = 0.0;
-        gbspb = 0.0;
-        gbspsp = 0.0;
-
-        cggb = Cggr;
-        cgsb = Cgsr;
-        cgdb = Cgdr;
-        cbgb = here.BSIM3cbgb;
-        cbsb = here.BSIM3cbsb;
-        cbdb = here.BSIM3cbdb;
-        cdgb = Cdgr;
-        cdsb = Cdsr;
-        cddb = Cddr;
-    } else {
-        // Reverse mode
-        Gmr = -gmr;
-        Gmbsr = -gmbsr;
-        FwdSumr = 0.0;
-        RevSumr = -(Gmr + Gmbsr);
-
-        gbbsp = -(here.BSIM3gbds);
-        gbbdp = here.BSIM3gbds + here.BSIM3gbgs + here.BSIM3gbbs;
-        gbdpg = 0.0;
-        gbdpsp = 0.0;
-        gbdpb = 0.0;
-        gbdpdp = 0.0;
-        gbspg = here.BSIM3gbgs;
-        gbspsp = here.BSIM3gbds;
-        gbspb = here.BSIM3gbbs;
-        gbspdp = -(gbspg + gbspsp + gbspb);
-
-        cggb = Cggr;
-        cgsb = Cgdr;     // swapped
-        cgdb = Cgsr;
-        cbgb = here.BSIM3cbgb;
-        cbsb = here.BSIM3cbdb;  // swapped
-        cbdb = here.BSIM3cbsb;
-        cdgb = -(Cdgr + cggb + cbgb);
-        cdsb = -(Cddr + cgsb + cbsb);
-        cddb = -(Cdsr + cgdb + cbdb);
-    }
-
-    const double gdpr  = here.BSIM3drainConductance;
-    const double gspr  = here.BSIM3sourceConductance;
-    const double gbd   = here.BSIM3gbd;
-    const double gbs   = here.BSIM3gbs;
-    const double capbd = here.BSIM3capbd;
-    const double capbs = here.BSIM3capbs;
-
-    const double GSoverlapCap = here.BSIM3cgso;
-    const double GDoverlapCap = here.BSIM3cgdo;
-    const double GBoverlapCap = here.pParam->BSIM3cgbo;
-
-    // Capacitance stamps (into C matrix)
-    // xcdgb = (cdgb - GDoverlapCap) * omega => stamp cdgb - GDoverlapCap into C
-    double C_DPg = cdgb - GDoverlapCap;
-    double C_DPdp = cddb + capbd + GDoverlapCap;
-    double C_DPs = cdsb;
-    double C_SPg = -(cggb + cbgb + cdgb + GSoverlapCap);
-    double C_SPd = -(cgdb + cbdb + cddb);
-    double C_SPsp = capbs + GSoverlapCap - (cgsb + cbsb + cdsb);
-    double C_Gg = cggb + GDoverlapCap + GSoverlapCap + GBoverlapCap;
-    double C_Gd = cgdb - GDoverlapCap;
-    double C_Gs = cgsb - GSoverlapCap;
-    double C_Bg = cbgb - GBoverlapCap;
-    double C_Bd = cbdb - capbd;
-    double C_Bs = cbsb - capbs;
-
-    // ---- Stamp G matrix (conductance) ----
-
-    // D-D
-    G.add(here.BSIM3DdPtr, m * gdpr);
-    // S-S
-    G.add(here.BSIM3SsPtr, m * gspr);
-    // B-B
-    G.add(here.BSIM3BbPtr, m * (gbd + gbs - here.BSIM3gbbs));
-
-    // DP-DP
-    G.add(here.BSIM3DPdpPtr, m * (gdpr + gds_ac + gbd + RevSumr + gbdpdp));
-    // SP-SP
-    G.add(here.BSIM3SPspPtr, m * (gspr + gds_ac + gbs + FwdSumr + gbspsp));
-
-    // D-DP
-    G.add(here.BSIM3DdpPtr, m * (-gdpr));
-    // S-SP
-    G.add(here.BSIM3SspPtr, m * (-gspr));
-
-    // B-G
-    G.add(here.BSIM3BgPtr, m * (-here.BSIM3gbgs));
-    // B-DP
-    G.add(here.BSIM3BdpPtr, m * (-(gbd - gbbdp)));
-    // B-SP
-    G.add(here.BSIM3BspPtr, m * (-(gbs - gbbsp)));
-
-    // DP-D
-    G.add(here.BSIM3DPdPtr, m * (-gdpr));
-    // DP-G
-    G.add(here.BSIM3DPgPtr, m * (Gmr + gbdpg));
-    // DP-B
-    G.add(here.BSIM3DPbPtr, m * (-(gbd - Gmbsr - gbdpb)));
-    // DP-SP
-    G.add(here.BSIM3DPspPtr, m * (-(gds_ac + FwdSumr - gbdpsp)));
-
-    // SP-G
-    G.add(here.BSIM3SPgPtr, m * (-(Gmr - gbspg)));
-    // SP-S
-    G.add(here.BSIM3SPsPtr, m * (-gspr));
-    // SP-B
-    G.add(here.BSIM3SPbPtr, m * (-(gbs + Gmbsr - gbspb)));
-    // SP-DP
-    G.add(here.BSIM3SPdpPtr, m * (-(gds_ac + RevSumr - gbspdp)));
-
-    // G-G (just the gate leakage/NQS terms, empty for QS)
-    // No xgtg terms for QS mode
-
-    // ---- Stamp C matrix (capacitance) ----
-
-    // G row
-    C.add(here.BSIM3GgPtr, m * C_Gg);
-    C.add(here.BSIM3GdpPtr, m * C_Gd);
-    C.add(here.BSIM3GspPtr, m * C_Gs);
-    C.add(here.BSIM3GbPtr, m * (-(C_Gg + C_Gd + C_Gs)));
-
-    // B row
-    C.add(here.BSIM3BgPtr, m * C_Bg);
-    C.add(here.BSIM3BdpPtr, m * C_Bd);
-    C.add(here.BSIM3BspPtr, m * C_Bs);
-    C.add(here.BSIM3BbPtr, m * (-(C_Bg + C_Bd + C_Bs)));
-
-    // DP row
-    C.add(here.BSIM3DPgPtr, m * C_DPg);
-    C.add(here.BSIM3DPdpPtr, m * C_DPdp);
-    C.add(here.BSIM3DPspPtr, m * C_DPs);
-    C.add(here.BSIM3DPbPtr, m * (-(C_DPg + C_DPdp + C_DPs)));
-
-    // SP row
-    C.add(here.BSIM3SPgPtr, m * C_SPg);
-    C.add(here.BSIM3SPdpPtr, m * C_SPd);
-    C.add(here.BSIM3SPspPtr, m * C_SPsp);
-    C.add(here.BSIM3SPbPtr, m * (-(C_SPg + C_SPd + C_SPsp)));
-
-    // NQS Q node — keep it non-singular
-    if (here.BSIM3nqsMod) {
-        G.add(here.BSIM3QqPtr, m * 1.0);
-    }
+// ---------------------------------------------------------------------------
+// ac_stamp_freq — With ACNQSMOD, b3acld.c scales gm, gds and the charge derivatives by
+// 1/(1 + (omega*taunet)^2), which depends on frequency.
+// The base G + jwC holds the omega = 1 split of ac_stamp(); it is replaced by
+// BSIM3acLoad at this omega.
+// ---------------------------------------------------------------------------
+bool BSIM3Device::ac_stamp_freq(double omega, std::vector<double>& ax, int32_t /*nnz*/,
+                          std::vector<std::complex<double>>& /*ac_rhs*/) {
+    if (!state0_ || !(inst_.BSIM3acnqsMod)) return false;
+    ucb_ac_stamp_exact(omega, ax,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
+    return false;
 }
 
 // ---------------------------------------------------------------------------

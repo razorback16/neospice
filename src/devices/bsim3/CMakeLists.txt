@@ -1,6 +1,7 @@
 add_library(bsim3_obj OBJECT
     bsim3_setup.cpp
     bsim3_load.cpp
+    bsim3_acld.cpp
     bsim3_convtest.cpp
     bsim3_temp.cpp
     bsim3_getic.cpp

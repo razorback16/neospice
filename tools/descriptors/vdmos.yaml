@@ -24,6 +24,7 @@ model:
   model_ptr_field: "VDMOSmodPtr"
   name_field: "VDMOSname"
   matrix_ptr_suffix: "Ptr"
+  extra_stamp_prefixes: ["VDIO"]
   source_files:
     setup: "vdmosset.c"
     load: "vdmosload.c"
@@ -32,8 +33,8 @@ model:
     param: "vdmospar.c"
     mpar: "vdmosmpar.c"
     devsup: "vdmos.c"
+    acld: "vdmosacld.c"
   skip_files:
-    - "vdmosacld.c"
     - "vdmosask.c"
     - "vdmosbindCSC.c"
     - "vdmosconv.c"

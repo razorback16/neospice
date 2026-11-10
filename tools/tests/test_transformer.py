@@ -312,3 +312,60 @@ def test_free_rewrite(tx):
     src = "FREE(ptr);\n"
     out = tx.apply_token_subs(src)
     assert "Shim::FREE(ptr);" in out
+
+
+# ---------------------------------------------------------------------------
+# DEVacLoad: imaginary-part stamps and the complex AC target
+# ---------------------------------------------------------------------------
+
+def test_imaginary_stamp_rewrite(tx):
+    """``*(here->Ptr + 1) op expr`` is the imaginary part of the element."""
+    src = ("    *(here->DIOposPosPtr + 1) += xceq;\n"
+           "    *(here->DIOposNegPtr+1) -= xceq;\n"
+           "    *(here->DIOnegNegPtr +1) += m * omega;\n")
+    out = tx.rewrite_matrix_stamps(src)
+    assert "mat.add_imag(here->DIOposPosPtr, xceq);" in out
+    assert "mat.add_imag(here->DIOposNegPtr, -(xceq));" in out
+    assert "mat.add_imag(here->DIOnegNegPtr, m * omega);" in out
+    assert "*(here->" not in out
+
+
+def test_ac_load_writes_through_the_complex_target(tx):
+    """A routine with imaginary stamps binds ``mat`` to ``ckt->acmat``."""
+    src = textwrap.dedent("""\
+        #include "ngspice/ngspice.h"
+
+        int DIOacLoad(GENmodel *inModel, CKTcircuit *ckt)
+        {
+            *(here->DIOposPosPtr) += gspr;
+            *(here->DIOposPosPtr + 1) += xceq;
+            return(OK);
+        }
+    """)
+    out = tx.translate(src)
+    assert "auto &mat = *ckt->acmat;" in out
+    assert "auto &mat = *ckt->mat;" not in out
+    assert "mat.add(here->DIOposPosPtr, gspr);" in out
+    assert "mat.add_imag(here->DIOposPosPtr, xceq);" in out
+
+
+def test_load_without_imaginary_stamps_keeps_the_real_matrix(tx):
+    src = textwrap.dedent("""\
+        #include "ngspice/ngspice.h"
+
+        int DIOload(GENmodel *inModel, CKTcircuit *ckt)
+        {
+            *(here->DIOposPosPtr) += gspr;
+            return(OK);
+        }
+    """)
+    out = tx.translate(src)
+    assert "auto &mat = *ckt->mat;" in out
+
+
+def test_cktstates_index_is_the_state_vector(tx):
+    """cktdefs.h: ``#define CKTstate0 CKTstates[0]``."""
+    out = tx.apply_token_subs("x = *(ckt->CKTstates[0] + here->DIOvoltage);\n"
+                              "y = *(ckt->CKTstates [1] + 2);\n")
+    assert "ckt->CKTstate0 + here->DIOvoltage" in out
+    assert "ckt->CKTstate1 + 2" in out

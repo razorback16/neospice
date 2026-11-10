@@ -1,0 +1,11 @@
+BSIMSOI NMOS AC with the gate electrode resistance (RGATEMOD=1)
+* b4soiacld.c stamps the electrode conductance geltd between the gate
+* electrode node and the gate (GEge, Gge, GEg, Gg).
+Vdd vdd 0 1.8
+Vin gin 0 0.9 AC 1
+Rg gin gate 50
+Rd vdd drain 1k
+M1 drain gate 0 0 0 0 NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=10 RGATEMOD=1 RSHG=200 XGW=1e-6 NGCON=1
+.ac dec 10 100 100g
+.end

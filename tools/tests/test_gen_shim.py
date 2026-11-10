@@ -84,9 +84,16 @@ class TestShimHpp:
             "CKTnoncon", "CKTbypass", "CKTdelta", "CKTdeltaOld",
             "CKTag", "CKTorder", "CKTstate0", "CKTstate1", "CKTstate2",
             "CKTrhs", "CKTrhsOld", "CKTinternalNodeCounter",
-            "add_internal_node",
+            "add_internal_node", "CKTomega", "acmat",
         ]:
             assert field in hpp, f"Missing Ckt field: {field}"
+
+    def test_ac_load_target(self, desc: StubDescriptor) -> None:
+        # Translated DEVacLoad routines write through ckt->acmat.
+        hpp = generate_shim_hpp(desc)
+        assert '#include "devices/ucb_ac_matrix.hpp"' in hpp
+        assert "neospice::UcbAcMatrix *acmat = nullptr;" in hpp
+        assert "double CKTomega = 0.0;" in hpp
 
     def test_mode_flags(self, desc: StubDescriptor) -> None:
         hpp = generate_shim_hpp(desc)

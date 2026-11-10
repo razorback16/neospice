@@ -3,6 +3,7 @@
 
 #include "core/circuit.hpp"        // Circuit::node, tls_integrator_ctx
 #include "core/types.hpp"          // SimOptions defaults
+#include "devices/ucb_ac_matrix.hpp"
 #include "devices/ucb_device_init.hpp"
 #include "devices/ucb_utils.hpp"
 
@@ -23,6 +24,10 @@ namespace neospice::hfet1 {
 
 namespace neospice::hfet1 {
     int HFETAgetic(HFETAModel*, Shim::Ckt*);
+}
+
+namespace neospice::hfet1 {
+    int HFETAacLoad(HFETAModel*, Shim::Ckt*);
 }
 
 namespace neospice {
@@ -276,83 +281,41 @@ void HFETADevice::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// ac_stamp — linearized small-signal AC stamp (G/C matrix split)
-//
-// Translated from ngspice hfetacl.c.  The AC solver combines as (G + jwC).
+// AC — ngspice 47 HFETAacLoad (hfetacl.c), translated by tools/ngspice_migrate into
+// hfet1_acld.cpp. ac_stamp() runs it at omega = 1: real parts into G and
+// imaginary parts into C (see devices/ucb_ac_matrix.hpp).
+// With KAPPA given and DELF != 0, hfetacl.c scales gds by
+// 1 + KAPPA/2*(1 + tanh((f - FGDS)/DELF)), which depends on frequency.
 // ---------------------------------------------------------------------------
+void HFETADevice::run_ac_load(UcbAcMatrix& target, double omega) {
+    Shim::Ckt ckt;
+    ckt.CKTstate0 = state0_;
+    ckt.CKTomega  = omega;
+    ckt.acmat     = &target;
+    UCB_SPLICE_INSTANCE(HFETA);
+    hfet1::HFETAacLoad(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(HFETA);
+}
+
 void HFETADevice::ac_stamp(const std::vector<double>& /*voltages*/,
-                           NumericMatrix& G, NumericMatrix& C) {
-    auto& inst = inst_;
-    const double m = inst.HFETAm;
+                     NumericMatrix& G, NumericMatrix& C) {
+    if (!state0_) return;
+    ucb_ac_stamp_split(G, C,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
+}
 
-    // State vector offsets (from hfetdefs.h):
-    // HFETAgm   = state+6,  HFETAgds  = state+7
-    // HFETAggs  = state+8,  HFETAggd  = state+9
-    // HFETAqgs  = state+10 (stores capgs in SMSIG), HFETAqgd = state+12 (stores capgd)
-    // HFETAggspp = state+15, HFETAggdpp = state+18
-    const double gm    = state0_[inst.HFETAstate + 6];
-    double gds   = state0_[inst.HFETAstate + 7];
-    const double ggs   = state0_[inst.HFETAstate + 8];
-    const double ggd   = state0_[inst.HFETAstate + 9];
-    const double ggspp = state0_[inst.HFETAstate + 15];
-    const double ggdpp = state0_[inst.HFETAstate + 18];
-
-    // Capacitance values (stored as capacitances in SMSIG mode)
-    const double capgs = state0_[inst.HFETAstate + 10];  // qgs -> capgs in SMSIG
-    const double capgd = state0_[inst.HFETAstate + 12];  // qgd -> capgd in SMSIG
-    const double cds   = state0_[inst.HFETAstate + 20];  // qds -> CDS in SMSIG
-
-    // Frequency-dependent output conductance (kappa effect)
-    // The kappa correction modifies gds based on frequency; however in the
-    // AC stamp context we apply the base gds.  The kappa correction would
-    // require access to omega (angular frequency), which is not available
-    // in this interface.  For most circuits this is negligible.
-
-    // --- G matrix stamps (from hfetacl.c real parts) ---
-    G.add(inst.HFETAdrainDrainPtr,                 m * model_->HFETAdrainConduct);
-    G.add(inst.HFETAsourceSourcePtr,               m * model_->HFETAsourceConduct);
-    G.add(inst.HFETAgatePrimeGatePrimePtr,         m * (ggd + ggs + ggspp + ggdpp + model_->HFETAgateConduct));
-    G.add(inst.HFETAdrainPrimeDrainPrimePtr,       m * (gds + ggd + model_->HFETAdrainConduct + model_->HFETAgf));
-    G.add(inst.HFETAsourcePrimeSourcePrimePtr,     m * (gds + gm + ggs + model_->HFETAsourceConduct + model_->HFETAgi));
-    G.add(inst.HFETAsourcePrmPrmSourcePrmPrmPtr,   m * (model_->HFETAgi + ggspp));
-    G.add(inst.HFETAdrainPrmPrmDrainPrmPrmPtr,     m * (model_->HFETAgf + ggdpp));
-    G.add(inst.HFETAdrainDrainPrimePtr,            m * (-model_->HFETAdrainConduct));
-    G.add(inst.HFETAdrainPrimeDrainPtr,            m * (-model_->HFETAdrainConduct));
-    G.add(inst.HFETAsourceSourcePrimePtr,          m * (-model_->HFETAsourceConduct));
-    G.add(inst.HFETAsourcePrimeSourcePtr,          m * (-model_->HFETAsourceConduct));
-    G.add(inst.HFETAgatePrimeDrainPrimePtr,        m * (-ggd));
-    G.add(inst.HFETAdrainPrimeGatePrimePtr,        m * (gm - ggd));
-    G.add(inst.HFETAgatePrimeSourcePrimePtr,       m * (-ggs));
-    G.add(inst.HFETAsourcePrimeGatePrimePtr,       m * (-ggs - gm));
-    G.add(inst.HFETAdrainPrimeSourcePrimePtr,      m * (-gds - gm));
-    G.add(inst.HFETAsourcePrimeDrainPrimePtr,      m * (-gds));
-    G.add(inst.HFETAsourcePrimeSourcePrmPrmPtr,    m * (-model_->HFETAgi));
-    G.add(inst.HFETAsourcePrmPrmSourcePrimePtr,    m * (-model_->HFETAgi));
-    G.add(inst.HFETAgatePrimeSourcePrmPrmPtr,      m * (-ggspp));
-    G.add(inst.HFETAsourcePrmPrmGatePrimePtr,      m * (-ggspp));
-    G.add(inst.HFETAdrainPrimeDrainPrmPrmPtr,      m * (-model_->HFETAgf));
-    G.add(inst.HFETAdrainPrmPrmDrainPrimePtr,      m * (-model_->HFETAgf));
-    G.add(inst.HFETAgatePrimeDrainPrmPrmPtr,       m * (-ggdpp));
-    G.add(inst.HFETAdrainPrmPrmGatePrimePtr,       m * (-ggdpp));
-    G.add(inst.HFETAgateGatePtr,                   m * model_->HFETAgateConduct);
-    G.add(inst.HFETAgateGatePrimePtr,              m * (-model_->HFETAgateConduct));
-    G.add(inst.HFETAgatePrimeGatePtr,              m * (-model_->HFETAgateConduct));
-
-    // --- C matrix stamps (from hfetacl.c imaginary parts / omega factors) ---
-    // In ngspice: *(ptr+1) += m * xgs  means capacitance entry (xgs = capgs*omega).
-    // We store the capacitance value and the AC solver multiplies by jw.
-    C.add(inst.HFETAgatePrimeGatePrimePtr,         m * (capgd + capgs));
-    C.add(inst.HFETAdrainPrmPrmDrainPrmPrmPtr,     m * capgd);
-    C.add(inst.HFETAsourcePrmPrmSourcePrmPrmPtr,   m * capgs);
-    C.add(inst.HFETAgatePrimeDrainPrmPrmPtr,       m * (-capgd));
-    C.add(inst.HFETAgatePrimeSourcePrmPrmPtr,      m * (-capgs));
-    C.add(inst.HFETAdrainPrmPrmGatePrimePtr,       m * (-capgd));
-    C.add(inst.HFETAsourcePrmPrmGatePrimePtr,      m * (-capgs));
-    // CDS capacitance between drain_prime and source_prime
-    C.add(inst.HFETAdrainPrimeDrainPrimePtr,       m * cds);
-    C.add(inst.HFETAsourcePrimeSourcePrimePtr,     m * cds);
-    C.add(inst.HFETAdrainPrimeSourcePrimePtr,      m * (-cds));
-    C.add(inst.HFETAsourcePrimeDrainPrimePtr,      m * (-cds));
+// ---------------------------------------------------------------------------
+// ac_stamp_freq — With KAPPA given and DELF != 0, hfetacl.c scales gds by
+// 1 + KAPPA/2*(1 + tanh((f - FGDS)/DELF)), which depends on frequency.
+// The base G + jwC holds the omega = 1 split of ac_stamp(); it is replaced by
+// HFETAacLoad at this omega.
+// ---------------------------------------------------------------------------
+bool HFETADevice::ac_stamp_freq(double omega, std::vector<double>& ax, int32_t /*nnz*/,
+                          std::vector<std::complex<double>>& /*ac_rhs*/) {
+    if (!state0_ || !(model_->HFETAkappaGiven && inst_.HFETAdelf != 0.0)) return false;
+    ucb_ac_stamp_exact(omega, ax,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
+    return false;
 }
 
 // ---------------------------------------------------------------------------

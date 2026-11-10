@@ -101,3 +101,35 @@ TEST_F(HFET1Validation, NhfetAcResponse) {
     EXPECT_GT(gain_low, 0.01)
         << "CS amplifier should have measurable gain at low frequency";
 }
+
+// ============================================================================
+// 3.  AC with KAPPA -- ngspice 47 hfetacl.c scales gds by
+//     1 + KAPPA/2*(1 + tanh((f - FGDS)/DELF)) at each frequency. The sweep
+//     crosses FGDS, so the output conductance changes across the band.
+// ============================================================================
+
+TEST_F(HFET1Validation, KappaOutputConductanceFollowsFrequencyLikeNgspice47) {
+    const std::string cir_path = std::string(TEST_CIRCUITS_DIR) + "/hfet1_kappa_ac.cir";
+
+    ACResult ng_result = ngspice_->run_ac(cir_path);
+    ASSERT_FALSE(ng_result.frequency.empty());
+    std::erase_if(ng_result.voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+
+    auto ckt = sim_.load(cir_path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto& cs_result = std::get<ACResult>(run.analysis);
+
+    auto cmp = compare_ac(ng_result, cs_result, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed)
+        << "AC comparison failed. Worst: " << cmp.worst_signal
+        << " error: " << cmp.worst_error;
+
+    // The deck must reach the frequency-dependent term: the drain gain at
+    // the top of the sweep differs from the one at the bottom.
+    const auto& vd = cs_result.voltage("drain");
+    EXPECT_GT(std::abs(std::abs(vd.front()) - std::abs(vd.back())),
+              1e-3 * std::abs(vd.front()));
+}

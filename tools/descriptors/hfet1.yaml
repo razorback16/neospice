@@ -30,8 +30,8 @@ model:
     param: "hfetparam.c"
     mpar: "hfetmpar.c"
     devsup: "hfet.c"
+    acld: "hfetacl.c"
   skip_files:
-    - "hfetacl.c"
     - "hfetask.c"
     - "hfetdel.c"
     - "hfetdest.c"

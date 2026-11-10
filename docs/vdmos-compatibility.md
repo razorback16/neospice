@@ -55,7 +55,8 @@ thermal or model-language compatibility.
 | Area | Current status |
 |---|---|
 | DC and IV sweep | N/P operating points, N-channel sweep, terminal forms, scope, mobility reduction and the specified temperature-expression regressions pass. |
-| AC and noise | Explicitly rejected with `SimulationError`. Tests include `no_throw`. |
+| AC | `vdmosacld.c` from 47; compared with ngspice 47. |
+| Noise | Explicitly rejected with `SimulationError`. Tests include `no_throw`. |
 | Temperature expressions | VDMOS `VTO`, `KP` and `BV` supported. Other runtime model-parameter updates fail explicitly. |
 | Model scope | Global three-terminal binding and model/formal-node collisions have regressions. Ancestor-local scope remains unverified. |
 | Thermal and instance options | The adapter is isothermal. `TEMP` and `DTEMP` match ngspice 47 (see below). `OFF` and `IC` now reach the device through its parameter table, but no DC or transient regression yet shows a reference-visible effect. Thermal behavior and operating-point queries remain open. |
@@ -140,8 +141,11 @@ before → after, against ngspice 47):
 | `TransientGateAndBodyDiodeChargeNgspice47` | `vdmos_transient_charge.cir` | `i(vdd)` off by 61× tolerance | passes |
 | `BodyDiodeSoftReverseRecoveryNgspice47` | `vdmos_soft_recovery_tran.cir` | `vp` unknown, `i(vb)` far off | passes |
 
-AC and noise analyses remain explicitly rejected for VDMOS. The 47
-`vdmosacld.c` and `vdmosnoi.c` are not yet ported.
+AC runs `vdmosacld.c`, translated from 47 by the migrator. The
+`AcSmallSignalMatchesNgspice47` and `AcCapacitancesAndBodyDiodeMatchNgspice47`
+tests compare `vdmos_nmos_ac.cir` and `vdmos_caps_ac.cir` (gate and body-diode
+capacitances, gate resistor) with ngspice 47. Noise analysis remains explicitly
+rejected for VDMOS: `vdmosnoi.c` is not yet ported.
 
 ## Generated internal observables
 

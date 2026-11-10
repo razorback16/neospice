@@ -35,8 +35,8 @@ model:
     param: "b4soipar.c"
     devsup: "b4soi.c"
     convtest: "b4soicvtest.c"
+    acld: "b4soiacld.c"
   skip_files:
-    - "b4soiacld.c"
     - "b4soinoi.c"
     - "b4soipzld.c"
     - "b4soiask.c"

@@ -6,6 +6,7 @@
 #include <span>
 #include "devices/bsimsoi/bsimsoi_def.hpp"
 #include "devices/bsimsoi/bsimsoi_shim.hpp"
+#include <complex>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -79,6 +80,7 @@ public:
                 double vbs, bool vbs_given);
 
 private:
+    void run_ac_load(UcbAcMatrix& target, double omega);
     explicit B4SOIDevice(std::string name) : Device(std::move(name)) {}
 
     mutable bsimsoi::B4SOIInstance inst_{};

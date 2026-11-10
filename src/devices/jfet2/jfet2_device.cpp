@@ -4,6 +4,7 @@
 
 #include "core/circuit.hpp"        // Circuit::node, tls_integrator_ctx
 #include "core/types.hpp"          // SimOptions defaults
+#include "devices/ucb_ac_matrix.hpp"
 #include "devices/ucb_device_init.hpp"
 #include "devices/ucb_utils.hpp"
 
@@ -23,6 +24,10 @@ namespace neospice::jfet2 {
 
 namespace neospice::jfet2 {
     int JFET2getic(JFET2Model*, Shim::Ckt*);
+}
+
+namespace neospice::jfet2 {
+    int JFET2acLoad(JFET2Model*, Shim::Ckt*);
 }
 
 namespace neospice {
@@ -261,69 +266,41 @@ void JFET2Device::set_ic(double vds, bool vds_given,
 }
 
 // ---------------------------------------------------------------------------
-// ac_stamp — linearized small-signal AC stamp (G/C matrix split)
-//
-// Translates ngspice jfet2acld.c complex-matrix stamping into separate
-// G (conductance) and C (capacitance) matrices.
-//
-// The JFET2 AC model uses PSacload() which produces frequency-dependent
-// small-signal parameters (gm, xgm, gds, xgds) due to the rate-dependent
-// feedback time constants (taug, taud). The real parts go into G and
-// imaginary parts go into C (divided by omega).
+// AC — ngspice 47 JFET2acLoad (jfet2acld.c), translated by tools/ngspice_migrate into
+// jfet2_acld.cpp. ac_stamp() runs it at omega = 1: real parts into G and
+// imaginary parts into C (see devices/ucb_ac_matrix.hpp).
+// PSacload() (psmodel.c) gives gm, gds and their imaginary parts from the
+// TAUG and TAUD feedback terms, which depend on frequency.
 // ---------------------------------------------------------------------------
+void JFET2Device::run_ac_load(UcbAcMatrix& target, double omega) {
+    Shim::Ckt ckt;
+    ckt.CKTstate0 = state0_;
+    ckt.CKTomega  = omega;
+    ckt.acmat     = &target;
+    UCB_SPLICE_INSTANCE(JFET2);
+    jfet2::JFET2acLoad(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(JFET2);
+}
+
 void JFET2Device::ac_stamp(const std::vector<double>& /*voltages*/,
-                            NumericMatrix& G, NumericMatrix& C) {
-    auto& inst = inst_;
-    const double m = inst.JFET2m;
+                     NumericMatrix& G, NumericMatrix& C) {
+    if (!state0_) return;
+    ucb_ac_stamp_split(G, C,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
+}
 
-    // --- Conductance values ---
-    const double gdpr = model_->JFET2drainConduct * inst.JFET2area;
-    const double gspr = model_->JFET2sourceConduct * inst.JFET2area;
-    double gm   = state0_[inst.JFET2state + 5];   // JFET2gm
-    double gds  = state0_[inst.JFET2state + 6];   // JFET2gds
-    const double ggs  = state0_[inst.JFET2state + 7];   // JFET2ggs
-    const double ggd  = state0_[inst.JFET2state + 8];   // JFET2ggd
-
-    // --- Capacitance values (stored by MODEINITSMSIG) ---
-    const double capgs = state0_[inst.JFET2state + 9];   // JFET2qgs (cap in smsig mode)
-    const double capgd = state0_[inst.JFET2state + 11];  // JFET2qgd (cap in smsig mode)
-    const double capds = state0_[inst.JFET2state + 13];  // JFET2qds (cap in smsig mode)
-
-    // Note: For the JFET2 Parker-Skellern model, PSacload produces
-    // frequency-dependent gm and gds due to taug and taud time constants.
-    // In the G/C split approach, we put the DC values into G and the
-    // capacitance contributions into C. The frequency-dependent corrections
-    // from PSacload are omitted since they can't be represented in the G/C
-    // framework (they would require complex frequency-dependent conductances).
-    // This is accurate when taug=0 and taud=0 (no rate-dependent feedback).
-
-    // --- G matrix stamps (same topology as DC stamps) ---
-    G.add(inst.JFET2drainDrainPtr,               m * gdpr);
-    G.add(inst.JFET2gateGatePtr,                 m * (ggd + ggs));
-    G.add(inst.JFET2sourceSourcePtr,             m * gspr);
-    G.add(inst.JFET2drainPrimeDrainPrimePtr,     m * (gdpr + gds + ggd));
-    G.add(inst.JFET2sourcePrimeSourcePrimePtr,   m * (gspr + gds + gm + ggs));
-    G.add(inst.JFET2drainDrainPrimePtr,          m * (-gdpr));
-    G.add(inst.JFET2gateDrainPrimePtr,           m * (-ggd));
-    G.add(inst.JFET2gateSourcePrimePtr,          m * (-ggs));
-    G.add(inst.JFET2sourceSourcePrimePtr,        m * (-gspr));
-    G.add(inst.JFET2drainPrimeDrainPtr,          m * (-gdpr));
-    G.add(inst.JFET2drainPrimeGatePtr,           m * (-ggd + gm));
-    G.add(inst.JFET2drainPrimeSourcePrimePtr,    m * (-gds - gm));
-    G.add(inst.JFET2sourcePrimeGatePtr,          m * (-ggs - gm));
-    G.add(inst.JFET2sourcePrimeSourcePtr,        m * (-gspr));
-    G.add(inst.JFET2sourcePrimeDrainPrimePtr,    m * (-gds));
-
-    // --- C matrix stamps (capacitance contributions) ---
-    C.add(inst.JFET2gateGatePtr,                 m * (capgd + capgs));
-    C.add(inst.JFET2drainPrimeDrainPrimePtr,     m * (capgd + capds));
-    C.add(inst.JFET2sourcePrimeSourcePrimePtr,   m * (capgs + capds));
-    C.add(inst.JFET2gateDrainPrimePtr,           m * (-capgd));
-    C.add(inst.JFET2gateSourcePrimePtr,          m * (-capgs));
-    C.add(inst.JFET2drainPrimeGatePtr,           m * (-capgd));
-    C.add(inst.JFET2sourcePrimeGatePtr,          m * (-capgs));
-    C.add(inst.JFET2drainPrimeSourcePrimePtr,    m * (-capds));
-    C.add(inst.JFET2sourcePrimeDrainPrimePtr,    m * (-capds));
+// ---------------------------------------------------------------------------
+// ac_stamp_freq — PSacload() (psmodel.c) gives gm, gds and their imaginary parts from the
+// TAUG and TAUD feedback terms, which depend on frequency.
+// The base G + jwC holds the omega = 1 split of ac_stamp(); it is replaced by
+// JFET2acLoad at this omega.
+// ---------------------------------------------------------------------------
+bool JFET2Device::ac_stamp_freq(double omega, std::vector<double>& ax, int32_t /*nnz*/,
+                          std::vector<std::complex<double>>& /*ac_rhs*/) {
+    if (!state0_ || !(true)) return false;
+    ucb_ac_stamp_exact(omega, ax,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
+    return false;
 }
 
 // ---------------------------------------------------------------------------

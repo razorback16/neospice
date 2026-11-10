@@ -303,3 +303,27 @@ def test_manual_migration_notes_are_not_generator_descriptors(name):
     """These files describe native implementations, not compact-model ports."""
     with pytest.raises(ValueError, match="manual migration"):
         load_descriptor(FIXTURES / f"{name}.yaml")
+
+
+def test_extra_stamp_prefixes_widen_the_stamp_pattern(tmp_path):
+    """VDMOS also stamps its body diode through VDIOxxxPtr fields."""
+    import re
+    card = {
+        "model": {
+            "ngspice_prefix": "VDMOS",
+            "neospice_name": "vdmos",
+            "terminals": [{"name": "d", "field": "VDMOSdNode"}],
+            "source_files": {"acld": "vdmosacld.c"},
+            "state_count": 1,
+            "state_base_field": "VDMOSstates",
+            "extra_stamp_prefixes": ["VDIO"],
+        }
+    }
+    p = tmp_path / "vdmos.yaml"
+    p.write_text(yaml.dump(card))
+    desc = load_descriptor(p)
+    assert desc.extra_stamp_prefixes == ["VDIO"]
+    pattern = re.compile(desc.to_transformer_config().stamp_field_pattern)
+    assert pattern.fullmatch("VDMOSDdPtr")
+    assert pattern.fullmatch("VDIORPrpPtr")
+    assert not pattern.fullmatch("DIOposPosPtr")

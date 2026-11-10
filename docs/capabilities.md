@@ -234,7 +234,8 @@ signals, interpolation and thresholds. The [progress tracker](joss-progress.md)
 records evidence and unresolved findings. Unsupported fixtures remain in
 experiment accounting and cannot count as accuracy matches or performance samples.
 
-VDMOS AC/noise raise `SimulationError`, including with `no_throw`.
+VDMOS noise raises `SimulationError`, including with `no_throw`. VDMOS AC
+runs the ngspice 47 `vdmosacld.c` stamp.
 `no_throw` handles numerical nonconvergence, not unsupported analyses.
 VDMOS self-heating requires an instance `thermal` flag and model `Rthjc` in
 ngspice 47. neospice rejects that combination. Isothermal five-terminal forms

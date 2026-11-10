@@ -33,8 +33,8 @@ model:
     param: "b3par.c"
     devsup: "b3.c"
     convtest: "b3cvtest.c"
+    acld: "b3acld.c"
   skip_files:
-    - "b3acld.c"
     - "b3noi.c"
     - "b3pzld.c"
     - "b3ask.c"

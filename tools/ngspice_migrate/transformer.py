@@ -172,6 +172,10 @@ class Transformer:
         # Rule G4: ngspice copy() string duplication -> strdup
         subs.append((re.compile(r"\bcopy\s*\("), "strdup("))
 
+        # Rule G5: CKTstates[k] is the same state vector as CKTstatek
+        # (cktdefs.h #define CKTstate0 CKTstates[0]).
+        subs.append((re.compile(r"\bCKTstates\s*\[\s*([0-7])\s*\]"), r"CKTstate\1"))
+
         return subs
 
     def _build_stamp_regex(self) -> re.Pattern:
@@ -186,7 +190,8 @@ class Transformer:
             (?P<outer_open>\(?)            # optional outer (
             \*\s*\(\s*here\s*->\s*
             (?P<field>{fp})
-            \s*\)\s*
+            \s*(?P<imag>\+\s*1\s*)?        # optional "+1": imaginary part (AC load)
+            \)\s*
             (?P<op>\+=|-=|=)               # compound assign or plain =
             \s*
             """,
@@ -546,6 +551,10 @@ class Transformer:
         """Rule G: rewrite every ``*(here->PREFIXxxxPtr) += expr;`` to
         ``mat.add(here->PREFIXxxxPtr, expr);`` (negating *expr* for ``-=``).
 
+        In a DEVacLoad routine the imaginary part of a complex matrix element
+        is the double after the real one, ``*(here->PREFIXxxxPtr + 1) += expr;``.
+        That form becomes ``mat.add_imag(here->PREFIXxxxPtr, expr);``.
+
         Expressions may span multiple lines; we walk character-by-character
         tracking parenthesis depth until we hit the terminating ``;``.
         """
@@ -565,6 +574,7 @@ class Transformer:
             indent = m.group("indent")
             field = m.group("field")
             op = m.group("op")
+            adder = "add_imag" if m.group("imag") else "add"
 
             expr_start = m.end()
             depth = 0
@@ -610,7 +620,7 @@ class Transformer:
                 else:  # op == "-="
                     rewritten_expr = "-(" + expr_clean + ")"
                 out_parts.append(
-                    f"{indent}mat.add(here->{field}, {rewritten_expr});"
+                    f"{indent}mat.{adder}(here->{field}, {rewritten_expr});"
                 )
 
             pos = j + 1
@@ -743,12 +753,17 @@ class Transformer:
 
     @staticmethod
     def _insert_mat_ref(src: str) -> str:
-        """Insert ``auto &mat = *ckt->mat;`` in functions that use ``mat.add(``."""
-        if "mat.add(" not in src:
+        """Insert ``auto &mat = *ckt->mat;`` in functions that use ``mat.add(``.
+
+        A DEVacLoad routine stamps complex elements (``mat.add_imag(``); it
+        writes through the complex AC target ``ckt->acmat`` instead.
+        """
+        if "mat.add(" not in src and "mat.add_imag(" not in src:
             return src
+        target = "*ckt->acmat" if "mat.add_imag(" in src else "*ckt->mat"
         return re.sub(
             r'(Shim::Ckt\s*\*\s*ckt\s*\)\s*\{)\n',
-            r'\1\nauto &mat = *ckt->mat;\n',
+            r'\1\nauto &mat = ' + target + r';\n',
             src,
         )
 

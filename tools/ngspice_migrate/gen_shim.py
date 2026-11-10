@@ -36,6 +36,7 @@ def generate_shim_hpp(desc: _Desc) -> str:
     # --- Preamble ----------------------------------------------------------
     parts.append("#pragma once\n")
     parts.append('#include "core/matrix.hpp"\n')
+    parts.append('#include "devices/ucb_ac_matrix.hpp"\n')
     parts.append("#include <cstdint>\n")
     parts.append("#include <cstdio>\n")
     if desc.has_internal_nodes:
@@ -147,6 +148,10 @@ def generate_shim_hpp(desc: _Desc) -> str:
     parts.append("        double *CKTrhsOld = nullptr;\n")
     parts.append("\n")
     parts.append("        neospice::NumericMatrix *mat = nullptr;\n")
+    parts.append("\n")
+    parts.append("        // DEVacLoad: angular frequency and the complex matrix target.\n")
+    parts.append("        double CKTomega = 0.0;\n")
+    parts.append("        neospice::UcbAcMatrix *acmat = nullptr;\n")
     parts.append("\n")
     parts.append("        void *CKTtroubleElt = nullptr;\n")
     parts.append("        void *CKTsenInfo = nullptr;\n")

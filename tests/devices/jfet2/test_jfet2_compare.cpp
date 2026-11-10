@@ -103,3 +103,25 @@ TEST_F(JFET2Validation, NjfSwitchingTransient) {
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }
+
+// ============================================================================
+// 4.  Parker-Skellern dispersion -- ngspice 47 jfet2acld.c calls PSacload,
+//     which gives gm, gds and their imaginary parts from the TAUG and TAUD
+//     feedback terms at each frequency.
+// ============================================================================
+
+TEST_F(JFET2Validation, PsDispersionFollowsFrequencyLikeNgspice47) {
+    std::string path = std::string(TEST_CIRCUITS_DIR) + "/jfet2_ps_dispersion_ac.cir";
+
+    auto ng_result = ngspice_->run_ac(path);
+    auto ckt = sim_.load(path);
+    auto cs_result = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(cs_result.analysis));
+
+    strip_internal(ng_result.voltages);
+    strip_internal(ng_result.currents);
+
+    auto cmp = compare_ac(ng_result, std::get<ACResult>(cs_result.analysis), {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed)
+        << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}

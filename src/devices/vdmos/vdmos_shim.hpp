@@ -1,5 +1,6 @@
 #pragma once
 #include "core/matrix.hpp"
+#include "devices/ucb_ac_matrix.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <functional>
@@ -101,6 +102,10 @@ namespace Shim {
         double *CKTrhsOld = nullptr;
 
         neospice::NumericMatrix *mat = nullptr;
+
+        // DEVacLoad: angular frequency and the complex matrix target.
+        double CKTomega = 0.0;
+        neospice::UcbAcMatrix *acmat = nullptr;
 
         void *CKTtroubleElt = nullptr;
         void *CKTsenInfo = nullptr;

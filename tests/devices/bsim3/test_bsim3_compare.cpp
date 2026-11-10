@@ -340,3 +340,25 @@ TEST_F(BSIM3Validation, CMOS_Inverter_Transitions) {
     EXPECT_GT(v_max - v_min, 1.0)
         << "Inverter output should swing significantly";
 }
+
+// ============================================================================
+// AC NQS -- ngspice 47 b3acld.c with ACNQSMOD=1 scales gm, gds and the charge
+// derivatives by 1/(1 + (omega*taunet)^2) and adds the matching imaginary
+// parts, and stamps 1 on the Q node diagonal.
+// ============================================================================
+TEST_F(BSIM3Validation, AcNqsFollowsFrequencyLikeNgspice47) {
+    std::string path = std::string(TEST_CIRCUITS_DIR) + "/bsim3_acnqs_ac.cir";
+
+    auto ng_result = ngspice_->run_ac(path);
+    auto ckt = sim_.load(path);
+    auto cs_result = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(cs_result.analysis));
+
+    std::erase_if(ng_result.voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+
+    auto cmp = compare_ac(ng_result, std::get<ACResult>(cs_result.analysis), {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed)
+        << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}

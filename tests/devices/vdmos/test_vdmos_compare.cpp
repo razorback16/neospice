@@ -376,31 +376,42 @@ TEST_F(VDMOSValidation, PmosOperatingPoint) {
         << " error: " << cmp.worst_error;
 }
 
-TEST_F(VDMOSValidation, RejectsUnsupportedAC) {
-    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/vdmos_nmos_ac.cir";
-    const auto reference = ngspice_->run_ac(path);
+// ngspice 47 vdmosacld.c: channel, gate capacitances, gate resistor and body
+// diode, with the omega-scaled imaginary parts.
+TEST_F(VDMOSValidation, AcSmallSignalMatchesNgspice47) {
+    const std::string path = circuit_path("vdmos_nmos_ac.cir");
+    auto reference = ngspice_->run_ac(path);
     ASSERT_TRUE(reference.status.converged);
     ASSERT_EQ(reference.frequency.size(), 7u);
-    const auto& output = reference.voltages.at("v(d)");
-    ASSERT_EQ(output.size(), reference.frequency.size());
-    for (const auto value : output) {
-        ASSERT_TRUE(std::isfinite(value.real()));
-        ASSERT_TRUE(std::isfinite(value.imag()));
-        ASSERT_GT(std::abs(value), 1e-6);
-    }
+    erase_generated_nodes(reference.voltages);
+    erase_generated_nodes(reference.currents);
     for (bool no_throw : {false, true}) {
         SCOPED_TRACE(no_throw);
         auto ckt = sim_.load(path);
         ckt.options.no_throw = no_throw;
-        try {
-            (void)sim_.run(ckt);
-            FAIL() << "VDMOS AC must not succeed with an empty device stamp";
-        } catch (const SimulationError& error) {
-            EXPECT_FALSE(error.status().converged);
-            EXPECT_NE(std::string(error.what()).find("VDMOS"), std::string::npos);
-            EXPECT_NE(std::string(error.what()).find("not implemented"), std::string::npos);
-        }
+        const auto run = sim_.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+        const auto cmp = compare_ac(reference, std::get<ACResult>(run.analysis), {1e-9, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     }
+}
+
+TEST_F(VDMOSValidation, AcCapacitancesAndBodyDiodeMatchNgspice47) {
+    const std::string path = circuit_path("vdmos_caps_ac.cir");
+    auto reference = ngspice_->run_ac(path);
+    ASSERT_TRUE(reference.status.converged);
+    erase_generated_nodes(reference.voltages);
+    erase_generated_nodes(reference.currents);
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto& actual = std::get<ACResult>(run.analysis);
+    const auto cmp = compare_ac(reference, actual, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    // The capacitances must matter in the band: the gain falls by more than
+    // half between the first and the last point.
+    const auto& vd = actual.voltage("d");
+    EXPECT_LT(std::abs(vd.back()), 0.5 * std::abs(vd.front()));
 }
 
 TEST_F(VDMOSValidation, RejectsUnsupportedNoise) {

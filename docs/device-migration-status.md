@@ -12,7 +12,7 @@ include diode, BJT, VBIC, JFET/JFET2, MES, HFET1/2, MOS1/2/3/9, BSIM3v32,
 BSIM3, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV, and VDMOS.
 
 A source directory does not certify every option or analysis. In particular,
-[VDMOS AC/noise and self-heating](vdmos-compatibility.md) fail explicitly.
+[VDMOS noise and self-heating](vdmos-compatibility.md) fail explicitly.
 Use [VBIC notes](vbic-compatibility.md) and [model-card compatibility](model-card-compatibility.md)
 for detailed adapter behavior.
 
@@ -324,3 +324,4 @@ The [roadmap](ROADMAP.md) tracks additional models and Verilog-A work.
 | VBIC | Re-migrated from 47 (def, tables, mpar, setup, temp, electro-thermal load, acld, conv, trunc, ask, noise, instance table, five-terminal Q card). |
 | TRA | Re-migrated from 47 (setup, temp, load, AC load, accept, trunc, parameter table). |
 | LTRA | Load, trunc, setup and model table fixes from 47 (RC, LC and RLC lines). |
+| HFET1, JFET2, VDMOS, BSIM3, BSIMSOI | DEVacLoad translated from 47 with the migrator (`acld` source role, `--only acld`): `hfetacl.c`, `jfet2acld.c`, `vdmosacld.c`, `b3acld.c`, `b4soiacld.c`. The migrator turns the imaginary-part stamp `*(here->XPtr + 1) += v` into `mat.add_imag(here->XPtr, v)`, which writes through `ckt->acmat` (`ucb_ac_matrix.hpp`). `ac_stamp()` runs the routine at omega = 1 (real parts into G, imaginary parts into C). Where the admittance is not linear in omega, `ac_stamp_freq()` replaces that split with the routine at each omega: HFET1 `KAPPA` with `DELF` != 0, JFET2 `PSacload` (TAUG, TAUD) and BSIM3 `ACNQSMOD`. This removes the hand-written AC stamps: HFET1 now has KAPPA and the model `CDS`, JFET2 the PS dispersion, BSIM3 the ACNQSMOD and NQS Q-node rows of 47, BSIMSOI the RGATEMOD=1 `Gge` stamp, and VDMOS AC runs. |

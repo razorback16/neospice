@@ -147,6 +147,10 @@ class ModelDescriptor:
     # Matrix stamp suffix ----------------------------------------------------
     matrix_ptr_suffix: str = "Ptr"
 
+    # Further field prefixes of matrix-stamp pointers (e.g. VDMOS also stamps
+    # its body diode through VDIOxxxPtr fields) ------------------------------
+    extra_stamp_prefixes: List[str] = field(default_factory=list)
+
     # Destructor cleanup — linked lists in model struct to free --------------
     cleanup_linked_lists: List[CleanupLinkedList] = field(default_factory=list)
 
@@ -184,7 +188,9 @@ class ModelDescriptor:
             prefix=self.prefix,
             namespace=self.namespace,
             defines=list(self.defines),
-            stamp_field_pattern=rf"{re.escape(self.prefix)}[A-Za-z0-9_]+{re.escape(self.matrix_ptr_suffix)}",
+            stamp_field_pattern=(
+                "(?:" + "|".join(re.escape(p) for p in [self.prefix, *self.extra_stamp_prefixes]) + ")"
+                + rf"[A-Za-z0-9_]+{re.escape(self.matrix_ptr_suffix)}"),
         )
 
 
@@ -313,6 +319,7 @@ def load_descriptor(path: Path) -> ModelDescriptor:
         model_types=model_types,
         charge_states=charge_states,
         matrix_ptr_suffix=m.get("matrix_ptr_suffix", "Ptr"),
+        extra_stamp_prefixes=list(m.get("extra_stamp_prefixes", [])),
         cleanup_linked_lists=cleanup_linked_lists,
         version_stamp=version_stamp,
         ac_load_file=m.get("ac_load_file", ""),

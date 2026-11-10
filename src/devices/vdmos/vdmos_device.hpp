@@ -6,6 +6,7 @@
 #include <span>
 #include "devices/vdmos/vdmos_def.hpp"
 #include "devices/vdmos/vdmos_shim.hpp"
+#include <complex>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -62,6 +63,7 @@ public:
         double freq, const std::vector<double>& dc_solution) const override;
 
 private:
+    void run_ac_load(UcbAcMatrix& target, double omega);
     explicit VDMOSDevice(std::string name) : Device(std::move(name)) {}
 
     mutable vdmos::VDMOSInstance inst_{};

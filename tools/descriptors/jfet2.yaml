@@ -30,8 +30,8 @@ model:
     param: "jfet2par.c"
     mpar: "jfet2mpar.c"
     devsup: "jfet2.c"
+    acld: "jfet2acld.c"
   skip_files:
-    - "jfet2acld.c"
     - "jfet2ask.c"
     - "jfet2del.c"
     - "jfet2dest.c"

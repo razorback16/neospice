@@ -137,3 +137,27 @@ TEST_F(BsimsoiValidation, NmosAcResponse) {
         << "AC comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;
 }
+
+// ============================================================================
+// RGATEMOD=1 -- ngspice 47 b4soiacld.c stamps the gate electrode conductance
+// geltd on GEge, Gge, GEg and Gg.
+// ============================================================================
+
+TEST_F(BsimsoiValidation, GateElectrodeResistanceAcMatchesNgspice47) {
+    const std::string cir_path = std::string(TEST_CIRCUITS_DIR) + "/bsimsoi_rgatemod1_ac.cir";
+
+    ACResult ng_result = ngspice_->run_ac(cir_path);
+    ASSERT_FALSE(ng_result.frequency.empty());
+    std::erase_if(ng_result.voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+
+    auto ckt = sim_.load(cir_path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+
+    auto cmp = compare_ac(ng_result, std::get<ACResult>(run.analysis), {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed)
+        << "AC comparison failed. Worst: " << cmp.worst_signal
+        << " error: " << cmp.worst_error;
+}

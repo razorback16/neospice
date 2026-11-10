@@ -5,6 +5,7 @@
 #include "core/types.hpp"          // SimOptions defaults
 #include "core/sim_status.hpp"
 #include "devices/ckt_terr.hpp"
+#include "devices/ucb_ac_matrix.hpp"
 #include "devices/ucb_device_init.hpp"
 #include "devices/ucb_utils.hpp"
 
@@ -23,6 +24,10 @@ namespace neospice::vdmos {
 
 namespace neospice::vdmos {
     int VDMOSgetic(VDMOSModel*, Shim::Ckt*);
+}
+
+namespace neospice::vdmos {
+    int VDMOSacLoad(VDMOSModel*, Shim::Ckt*);
 }
 
 namespace neospice {
@@ -271,14 +276,26 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
 }
 
 // ---------------------------------------------------------------------------
-// AC/noise require a G/C matrix split that this adapter does not implement.
+// AC — ngspice 47 VDMOSacLoad (vdmosacld.c), translated by tools/ngspice_migrate into
+// vdmos_acld.cpp. ac_stamp() runs it at omega = 1: real parts into G and
+// imaginary parts into C (see devices/ucb_ac_matrix.hpp).
+// Every imaginary part in vdmosacld.c is a capacitance times omega.
 // ---------------------------------------------------------------------------
+void VDMOSDevice::run_ac_load(UcbAcMatrix& target, double omega) {
+    Shim::Ckt ckt;
+    ckt.CKTstate0 = state0_;
+    ckt.CKTomega  = omega;
+    ckt.acmat     = &target;
+    UCB_SPLICE_INSTANCE(VDMOS);
+    vdmos::VDMOSacLoad(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(VDMOS);
+}
+
 void VDMOSDevice::ac_stamp(const std::vector<double>& /*voltages*/,
-                             NumericMatrix& /*G*/,
-                             NumericMatrix& /*C*/) {
-    throw SimulationError("VDMOS '" + name() +
-        "': AC/noise linearization is not implemented",
-        SimStatus{.converged = false});
+                     NumericMatrix& G, NumericMatrix& C) {
+    if (!state0_) return;
+    ucb_ac_stamp_split(G, C,
+                       [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
 }
 
 // ---------------------------------------------------------------------------

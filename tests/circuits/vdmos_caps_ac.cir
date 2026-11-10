@@ -1,0 +1,12 @@
+VDMOS N-channel AC with gate, gate-drain and body-diode capacitances
+* vdmosacld.c: Meyer gate capacitances, gate resistor, body diode
+* conductance and capacitance (VDIO), all imaginary parts scaled by omega.
+.model DMOSN VDMOS (Vto=2.5 Rd=20m Rs=10m Rg=3 Kp=8 Lambda=0.02
++ Cgdmax=2n Cgdmin=50p A=0.3 Cgs=1.5n Cjo=1n Is=1e-12 Rb=5m M=0.5 Vj=0.7)
+Vdd dd 0 30
+Rd dd d 50
+Vgs gin 0 3.2 AC 1
+Rsrc gin g 10
+M1 d g 0 DMOSN
+.ac dec 10 1k 1g
+.end

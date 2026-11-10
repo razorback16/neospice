@@ -6,6 +6,7 @@
 #include <span>
 #include "devices/jfet2/jfet2_def.hpp"
 #include "devices/jfet2/jfet2_shim.hpp"
+#include <complex>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -48,6 +49,8 @@ public:
                   NumericMatrix& mat, std::span<double> rhs) override;
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
+    bool ac_stamp_freq(double omega, std::vector<double>& ax, int32_t nnz,
+                       std::vector<std::complex<double>>& ac_rhs) override;
 
     int32_t state_vars() const override { return 18; }
     void set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) override;
@@ -69,6 +72,7 @@ public:
         double freq, const std::vector<double>& dc_solution) const override;
 
 private:
+    void run_ac_load(UcbAcMatrix& target, double omega);
     explicit JFET2Device(std::string name) : Device(std::move(name)) {}
 
     mutable jfet2::JFET2Instance inst_{};
