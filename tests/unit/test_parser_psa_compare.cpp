@@ -3020,3 +3020,22 @@ Ro g 0 {other*1k}
 .end
 )");
 }
+
+// numparam fetchnumber() (xpressn.c) reads a scale suffix as part of the
+// number, so "1.25u" is 1.25e-6 even when a parameter is named u. neospice
+// scanned the suffix letter as a reference to u, found u0 -> u -> u0 circular
+// and left both undefined. coresat in Bordodynovs Sborka.lib defines
+// "u0={1.25u}" and "u={u0*ur/...}" and uses a later-defined clamp in Cjo.
+TEST(ParserPsaCompare, NumberSuffixIsNotParameterReferenceMatchesNgspice47) {
+    expect_op_matches_ngspice47("param_suffix_name", R"(number suffix named like a parameter
+.param u0={1.25u}
+.param u={u0*8e5}
+.param q={3*clamp}
+.param clamp={250}
+R1 a 0 {u*1k}
+R2 a 0 {q*1k}
+I1 0 a DC 1m
+.op
+.end
+)");
+}

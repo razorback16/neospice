@@ -517,6 +517,24 @@ std::unordered_set<std::string> scan_dependencies(const std::string& expr) {
     size_t pos = 0;
     while (pos < expr.size()) {
         char c = expr[pos];
+        // A number carries its scale suffix ("1.25u"); the suffix letters are
+        // not a parameter reference even when a parameter has that name.
+        // numparam's fetchnumber() (xpressn.c) reads them the same way.
+        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.') {
+            ++pos;
+            while (pos < expr.size()) {
+                const char ch = expr[pos];
+                if (std::isalnum(static_cast<unsigned char>(ch)) || ch == '.') {
+                    ++pos;
+                } else if ((ch == '+' || ch == '-') &&
+                           (expr[pos - 1] == 'e' || expr[pos - 1] == 'E')) {
+                    ++pos;
+                } else {
+                    break;
+                }
+            }
+            continue;
+        }
         // Skip whitespace and non-identifier chars
         if (!(std::isalpha(static_cast<unsigned char>(c)) || c == '_')) {
             ++pos;
