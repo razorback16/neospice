@@ -1,0 +1,399 @@
+{
+  "root_causes": [
+    {
+      "id": "parser_input-fatal-error-parity",
+      "title": "Fatal input errors are repaired, defaulted or skipped before simulating a partial circuit",
+      "decision": "engine_fix",
+      "mechanism": "neospice defaults undefined parameters to zero at src/parser/expression.cpp:408 and src/devices/asrc/expression_ast.cpp:548, ignores unmatched .ends at src/parser/netlist_parser.cpp:915, fabricates closing .ends at :4444, suppresses include failures at :4509, truncates excess subcircuit connections at src/parser/subcircuit_expand.cpp:866, and skips unknown subcircuits at :1194. ngspice 47 rejects these conditions in third_party/ngspice47-reference/source/src/frontend/numparam/xpressn.c:405, frontend/inpcom.c:1570 and :9225, and frontend/subckt.c:365 and :1172. neospice also silently ignores unsupported inductor instance parameters at src/parser/netlist_parser.cpp:2253; the reference rejects them through spicelib/parser/inpdpar.c:130.",
+      "groups": ["g000", "g001", "g002", "g006", "g007", "g013", "g015", "g016", "g018", "g022", "g024", "g026"],
+      "evidence": [
+        "Verified saved stderr: g000/s05,s08,s09 reach neospice DC analysis while the reference rejects unmatched subcircuit statements. g000/s07 and Wurth samples in g007/g022 ignore rser in neospice while the reference rejects it.",
+        "g002 samples contain B-source expression errors followed by skipped devices and DC failure. Triac_st_AB.lib:90,93,103,106 append Rpar/Cpar to B expressions; the reference reports undefined rpar. Adding LTspice Rpar support is not the reference-compatible remedy for these decks.",
+        "g006 samples replace missing Cval, CCG, Cpar and other parameters with zero. The reference rejects undefined parameters before analysis.",
+        "g013/s00-s04 continue after a missing Math.inc and write results; the reference aborts. Thus the saved BOTH_FAIL classification does not mean neospice actually rejected the input.",
+        "g018/s02,s03 skip unsupported absdelay and then fail DC; ngspice rejects the same unsupported function. g026/s00,s03 truncate four erramp connections to three; the reference rejects the port mismatch.",
+        "g024's njf_subthres library has '.ends subckt BF861B_x ...' at line 59 and orphan model/device cards through line 73. neospice bypasses structural validation and subsequently fails evaluating orphan vto.",
+        "These BOTH_FAIL cases expose a neospice defect because its later failure follows circuit mutation or suppression of a fatal input error, not merely different wording for the same rejection."
+      ],
+      "fix_plan": "Propagate fatal preprocessing, expression and binding failures to the caller. Validate subcircuit structure and port counts without repairs. Parse instance parameters against the reference device tables and reject unsupported fields. Preserve warnings only where ngspice 47 also permits continuation.",
+      "proof_test": "Use minimal decks for missing includes, unresolved parameters, unknown subcircuits, excess ports, unmatched .ends, unsupported B functions and L/C rser. Require rejection before any analysis or raw result, then rerun the affected saved fixtures without changing reference options.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-malformed-vendor-library",
+      "title": "Several apparent binding failures are genuinely missing models or executable library prose",
+      "decision": "bad_fixture",
+      "mechanism": "neospice's actual missing-diode-model rejection is src/devices/dio/dio_parser.cpp:90; ngspice 47 rejects missing models at third_party/ngspice47-reference/source/src/spicelib/parser/inp2d.c:51. Bare prose beginning with Z reaches src/devices/hfet_common.cpp:29; the reference also interprets uncommented prose as device cards during frontend preprocessing, including frontend/inpcom.c:9793. Different erroneous cards can be detected first without establishing a model-scope defect.",
+      "groups": ["g001", "g003", "g004", "g016", "g023", "g024"],
+      "evidence": [
+        "Contrary to the supplied facts, Diode/zener.lib:3078-3085 contains DZ referencing DR but only a DF model. The adjacent valid subcircuit has a DR model at line 3097. g001/s01 therefore does not demonstrate failed local-model binding.",
+        "Zener_DiodesInc.lib:6011 has a subcircuit header embedded in prose, and its orphan DZ at line 6014 has no corresponding DR card before .ends. Another uncommented 'Inc. -' occurs at line 6480, matching the reference error.",
+        "For g003, repository line 387 is the bare word 'zener'; neospice reports it as expanded line 388. The supplied interpretation that neospice mistakes the following .SUBCKT header for a Z card is incorrect.",
+        "g004 and g023 logs show both parsers processing uncommented license prose as elements. Their different first fatal lines do not imply that either should accept the prose.",
+        "g016/s00 reports missing DGD in both engines. g024/s05 reports undefined Threshold in both; g024/s07 has unresolved Ron/rpar."
+      ],
+      "fix_plan": "Keep these invalid inputs as rejection cases. Obtain complete, valid vendor decks before numerical comparison. Do not synthesize missing models, import a sibling subcircuit's local model, or reinterpret arbitrary prose as comments. Address actual error suppression separately under fatal-error parity.",
+      "proof_test": "Pair each invalid deck with a minimal valid deck containing the same local model declaration and reference. Both engines must reject the missing-model version and bind the valid local model. Check diagnostic source locations independently of numerical correctness.",
+      "fundamental": false
+    },
+    {
+      "id": "parser_input-isolated-fixture-generator",
+      "title": "Isolation omits switch-model dependencies and truncates multiline model cards",
+      "decision": "bad_fixture",
+      "mechanism": "tools/compare_kicad_models.py:559 stores only the physical .model header, :590 excludes S devices from model-dependency discovery, and :623 emits those incomplete headers. neospice then correctly rejects missing switch models at src/parser/netlist_parser.cpp:3918 or typeless models at src/parser/model_cards.cpp:24. ngspice 47 rejects typeless models at third_party/ngspice47-reference/source/src/frontend/inpcompat.c:773 and independently warns about the absent switch models.",
+      "groups": ["g014", "g017"],
+      "evidence": [
+        "g014/s00 includes a frozen asset, not the complete 74HC_v.lib. SW_HC1 and SW_HC2 exist globally at library lines 2698-2699, but S references are absent from the extractor's dependency cases. Both saved logs report the missing model.",
+        "g017/s00 instantiates C3D20065D, whose D1/D2 reference CPW20650S010B. Cree_Shottky.lib:435 has '.model CPW20650S010B'; its type and parameters are continuations at lines 436-452. The extractor emits only line 435 as a global dependency.",
+        "Both g017 errors are consistent with that truncated header. The saved frozen asset is unavailable locally, so its exact bytes cannot be independently checked; the original library and extraction code establish the defect without claiming that valid continuation syntax is rejected."
+      ],
+      "fix_plan": "Extract logical cards with all continuations, preserve lexical scope, and discover dependencies through every supported element grammar. Preserve included dependency files as necessary. Regenerate auditable fixtures from the original library instead of relaxing simulator binding.",
+      "proof_test": "Extract a subcircuit using a global S model and another using a diode model whose type starts on a continuation line. Verify that the isolated logical cards preserve both dependencies and that their binding matches the full-library deck.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-spaced-subckt-default-assignment",
+      "title": "A spaced subcircuit default is misclassified as a port and an empty parameter name",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:875 treats '=200n' as an assignment with an empty key, while :895 only recognizes the separate '=' form after parameter mode has already started. The fixture extractor repeats the mistake at tools/test_kicad_models.py:362. ngspice 47 locates the parameter name by scanning backward from '=' at third_party/ngspice47-reference/source/src/frontend/inpcom.c:3728-3754.",
+      "groups": ["g024"],
+      "evidence": [
+        "Led_Light_and_IR.lib:1 is '.Subckt IR A C P tt =200n'. Its diode model at line 13 uses tt.",
+        "Both g024/s02 and s03 fixtures actually contain 'X1 in_p net_c net_p net_tt IR PARAMS: =200n'. The generated fourth port and empty assignment are already wrong.",
+        "neospice reports undefined tt; ngspice reports an unknown subcircuit ending in ir=200n. These are different consequences of malformed parameter/port handling, not a VDMOS or diode-model numerical defect."
+      ],
+      "fix_plan": "Parse assignment syntax with lookahead before classifying header tokens as ports. Support name=value, name= value, name =value and name = value uniformly, reject empty names, and use equivalent logical-card parsing in fixture generation.",
+      "proof_test": "Use the four spacing variants of a three-port subcircuit with a tt default. Require identical interfaces and parameter values in both engines. Regenerate g024/s02,s03 with three connections and a named tt assignment.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-model-card-parser-not-create-model",
+      "title": "Unknown model-card text is evaluated as a numeric expression instead of ignored by the reference token walk",
+      "decision": "remigrate_from_47",
+      "mechanism": "src/parser/model_cards.cpp:131 treats quoted tokens as values and :175-191 evaluates their contents before determining whether the preceding keyword is a supported parameter. ngspice 47 first looks up the keyword at third_party/ngspice47-reference/source/src/spicelib/parser/inpgmod.c:135 and warns for unknown tokens at :175-190 without evaluating an unrelated quoted word as a parameter expression.",
+      "groups": ["g046"],
+      "evidence": [
+        "OpAmp_BB.lib:11310 contains '+VAF ... VTF = 2.680)* OPA627E OPERATIONAL AMPLIFIER \"MACROMODEL\" SUBCIRCUIT'. This is trailing text on a model continuation, not an ordinary standalone comment.",
+        "g046/s00,s01 fail with unknown parameter MACROMODEL. The reference warns about unrecognized trailing tokens and completes .op.",
+        "The current generic value-token logic can consume the quoted MACROMODEL after AMPLIFIER and invoke strict expression evaluation."
+      ],
+      "fix_plan": "Port the create_model/INPgetValue token-consumption rules, including keyword lookup before typed conversion and reference handling of unknown tokens. Do not special-case MACROMODEL or this library.",
+      "proof_test": "Parse model cards with unknown bare tokens, quoted trailing prose, recognized numeric parameters and valueless flags. Compare the surviving model values and warning/fatal classification with ngspice 47, then rerun OPA623X2.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-poly-count-without-parens",
+      "title": "Bare POLY dimensions become control nodes instead of producing the reference syntax error",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/subcircuit_expand.cpp:1433 only consumes a separate dimension when it begins with '('; a bare count remains in the control-token stream. ngspice 47 explicitly rejects missing parentheses at third_party/ngspice47-reference/source/src/frontend/subckt.c:1395.",
+      "groups": ["g000", "g025"],
+      "evidence": [
+        "g000/s06 has 'g6 ... poly 2 ...'; the reference rejects it before analysis.",
+        "g025/s00 has 'evc ... poly 4 ...', while neospice later reports fictitious controlling sources x1.2 and x1.1 for bare-count F cards.",
+        "All inspected g025 samples reach neospice DC failure after those misparsed sources are skipped. Their reference failure is syntax rejection, not unavailable branch providers."
+      ],
+      "fix_plan": "Validate the POLY header before hierarchical substitution. Reject the bare-count spelling under the reference dialect and use one validated control-token scanner for E/G/F/H.",
+      "proof_test": "Require both engines to reject POLY 2 and accept the corresponding POLY(2) deck, with every control node/source bound correctly. Confirm that no x1.2 branch lookup is attempted for the rejected form.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-fh-branch-provider-binding",
+      "title": "F/H controls are restricted to independent voltage-source objects",
+      "decision": "engine_fix",
+      "mechanism": "The deferred F/H resolution in src/parser/netlist_parser.cpp:3803 and :3819 relies on VSource objects; a valid E-source branch is not accepted. ngspice 47 resolves controls through circuit branch lookup, including third_party/ngspice47-reference/source/src/spicelib/devices/cccs/cccsload.c and the CKTfndBranch interface; its frontend retains linear E/H current references at frontend/inpcom.c:8790.",
+      "groups": ["g015"],
+      "evidence": [
+        "g015/s02-s04 explicitly report CCCS x1.f1/x1.f2 referencing existing x1.e1/x1.e2 and skip them.",
+        "The reference rejects these complete fixtures for a separate malformed LTspice A-device/model syntax. Therefore fixing F/H binding alone must not make these whole fixtures acceptable."
+      ],
+      "fix_plan": "Resolve F/H controls through a common branch-provider interface after all branch-producing devices are registered. Preserve reference rejection of the unrelated invalid A cards.",
+      "proof_test": "Use standalone F and H cards controlled by linear E and H sources, including forward and nested references. Compare branch currents with ngspice 47; separately require rejection of the original invalid A-device fixtures.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-current-probe-lowering",
+      "title": "I(device) lacks the reference sensing-source transformation for devices without native branch unknowns",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:4132 and :4196 require I() targets to already provide a branch. ngspice 47's third_party/ngspice47-reference/source/src/frontend/inpcom.c:8790-8801 describes and implements insertion of a sensing voltage source and replacement of I(device) with its branch current.",
+      "groups": ["g015"],
+      "evidence": [
+        "g015/s07 skips B2 because I(x1.d6) is not an independent voltage source.",
+        "A diode-current probe requires sensing-source lowering, unlike the existing F/H branch-provider issue.",
+        "The reference fails this fixture earlier because standard.dio is missing. This is an independently identifiable neospice binding defect, not evidence that the original fixture should run."
+      ],
+      "fix_plan": "Port the reference current-probe preprocessing with scope-aware device lookup, terminal splitting and generated sensing sources. Keep missing includes fatal.",
+      "proof_test": "On self-contained decks, compare I(D), I(R) and I(G) inside behavioral sources with ngspice 47, including nested instances and repeated probes. The original missing-include fixture must still be rejected.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-k-multi-inductor-subckt-prefix",
+      "title": "Only the first two names on a multi-inductor K card receive hierarchy prefixes",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/subcircuit_expand.cpp:1556-1566 prefixes exactly two inductor names. ngspice 47 expands multi-inductor K cards into all pairs before binding at third_party/ngspice47-reference/source/src/frontend/inpcom.c:7061-7090.",
+      "groups": ["g007", "g041"],
+      "evidence": [
+        "g007 samples report unprefixed Lsec1/Lsec2/Lsec3 as unknown inductors.",
+        "other.lib exists locally. Its KFB101-3 definition contains 'K00 L00 L01 L02 0.999' at line 311. g041/s04,s05 report unknown L02 twice, consistent with failed pair expansion after only two names were prefixed.",
+        "For g007, ngspice separately rejects rser on inductors. For g041, ngspice successfully binds the K card.",
+        "Mutual inductance does not alter ideal DC short-circuit equations, so this defect alone does not explain all g041 operating-point discrepancies."
+      ],
+      "fix_plan": "Normalize multi-inductor K cards into pairwise cards before hierarchy expansion, or prefix every inductor operand before generating the pairs. Reject unresolved references.",
+      "proof_test": "Compare flattened names and AC/transient coupling for a nested three- and four-winding network. Check every pair and polarity against ngspice 47. Keep the original Wurth rser rejection unchanged.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-table-control-expression-scan",
+      "title": "TABLE scanning rejects glued points and terminates controls at an inner closing brace",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:2436 requires a separate table-data token, while :2462 splits at the first '}' rather than the matching outer brace. The reference reads the expression and points through its compatibility lowering at third_party/ngspice47-reference/source/src/frontend/inpcom.c:6217-6297.",
+      "groups": ["g027", "g047", "g015"],
+      "evidence": [
+        "Laser.lib:317-318 has a multiline expression immediately followed by '}(0,0)(100,100)'. Every inspected g027 sample skips that E source and returns a different operating point.",
+        "smps_cb.lib:1291 has nested {RI}, {FS}, {MC} and {L} inside the EDON control. g047/s00 reports missing closing parenthesis after the first inner brace truncates the expression.",
+        "g015/s05 has the same EDON defect. Its reference produced operating-point values but later failed an included .tf command; that later error does not invalidate the TABLE evidence."
+      ],
+      "fix_plan": "Use a balanced expression scanner shared by E and G TABLE forms, then parse all remaining point text regardless of whitespace. Preserve the reference lowering and interpolation semantics.",
+      "proof_test": "Compare spaced and glued TABLE forms, multiline controls and nested parameter braces. Verify the complete control AST and points, then compare Laser and BOOSTCM operating points without dropping devices.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-passive-expression-lowering",
+      "title": "Behavioral passive cards are dropped instead of lowered to reference networks",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:2063-2089 treats R=if(...) as an unknown model/value; :2152 rejects Q-form capacitors. ngspice 47 performs behavioral passive transformations in third_party/ngspice47-reference/source/src/frontend/inpcom.c, including charge-form capacitor handling at :6913-6937.",
+      "groups": ["g010", "g040"],
+      "evidence": [
+        "g040/s02 skips 'R=if((x==y),Rmin,Rmax)' with x=y=1 and Rmin=1u. Consequently net_2 is zero instead of approximately 4.9505 V.",
+        "g010 samples explicitly skip C_CGS1, C_CGD1 and C_CSD1. The reference exposes the generated internal network.",
+        "The omitted Q capacitors are a real feature defect, but their presence in a DC-only mismatch does not establish that they cause the observed steady gate-leakage error."
+      ],
+      "fix_plan": "Implement the reference behavioral R/C and charge-capacitor lowering, preserving parameter scope, voltage/current dependencies and charge derivatives.",
+      "proof_test": "Compare SWeq's DC divider and a voltage-dependent resistor sweep. For Q capacitors, compare DC topology and transient charge/current against ngspice 47; do not use the g010 DC mismatch alone as proof of the capacitor fix.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-pspice-predefined-params",
+      "title": "PSpice temperature constants are absent from passive-value parameter evaluation",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:1038-1076 collects user parameters without installing the compatibility defaults, and src/parser/expression.cpp:408 substitutes zero for missing Temp. The ASRC TEMP alias at src/devices/asrc/expression_ast.cpp:518 does not repair passive-value evaluation. ngspice 47 installs temp, vt and gmin at third_party/ngspice47-reference/source/src/frontend/inpcompat.c:688-692.",
+      "groups": ["g010"],
+      "evidence": [
+        "g010 samples warn twice that Temp defaults to zero.",
+        "EPCGaNLibrary.lib:3212-3213 uses Temp in drain/source resistances, while the reference analysis reports 27 degrees Celsius.",
+        "For EPC2038, the resistance multiplier is 0.8425 at the erroneous zero-degree value versus 1.0126 at 27 degrees."
+      ],
+      "fix_plan": "Provide reference-compatible predefined parameters in every applicable scope and defer temperature-dependent expressions appropriately. Preserve user override and temperature-sweep behavior.",
+      "proof_test": "Compare passive and behavioral uses of TEMP, VT and GMIN at default and explicit temperatures, including nested subcircuits and user overrides. Verify the EPC resistance values directly.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-asrc-exp-ps-limit",
+      "title": "Unlimited behavioral exp directly explains the EPC gate-leakage discrepancy",
+      "decision": "engine_fix",
+      "mechanism": "src/devices/asrc/expression_ast.cpp:1124 evaluates std::exp and :1126 uses its exponential derivative. ngspice 47's third_party/ngspice47-reference/source/src/spicelib/parser/ptfuncs.c:270-277 continues exp linearly above argument 14 in PSpice mode.",
+      "groups": ["g010"],
+      "evidence": [
+        "EPCGaNLibrary.lib:3226-3232 contains gate-source and gate-drain leakage terms with exp(V/0.23), whose arguments exceed 14 in g010/s00.",
+        "Evaluating those formulas at saved neospice voltages with ordinary exp gives total nonlinear gate leakage 5.8798569341e-7 A; the saved stimulus current is 5.8828389307e-7 A.",
+        "Evaluating at saved reference voltages with the reference linear continuation gives 1.5518113681e-7 A; the saved stimulus current is 1.5548066102e-7 A. The remaining approximately 3e-10 A is consistent with the explicit gate convergence resistors.",
+        "This directly supports the leakage mechanism, independently of the skipped charge capacitors."
+      ],
+      "fix_plan": "Port the PSpice exp value and derivative rules, including constant folding and compatibility-mode selection.",
+      "proof_test": "Compare value and derivative below, at and above argument 14, then verify EPC2038 gate current and drain/source common-mode voltage against ngspice 47.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-ternary-operator-missing",
+      "title": "Behavioral expressions cannot parse the ternary conditional operator",
+      "decision": "engine_fix",
+      "mechanism": "src/devices/asrc/expression_ast.cpp:188 starts at parse_logical_or and :193 rejects the remaining '?'. ngspice 47 explicitly parses exp ? exp : exp at third_party/ngspice47-reference/source/src/spicelib/parser/inpptree-parser.y:108.",
+      "groups": ["g034"],
+      "evidence": [
+        "All nine saved g034 samples report two unexpected-question-mark errors, skip the B sources and fail DC.",
+        "The reference succeeds on those same fixtures."
+      ],
+      "fix_plan": "Add the reference conditional grammar, precedence, associativity and branch derivative semantics to the expression pipeline. Propagate parse failures instead of dropping the source.",
+      "proof_test": "Compare nested and parenthesized ternaries and their derivatives, then rerun the MOV samples against ngspice 47.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-dotted-instance-name-dispatch",
+      "title": "A decimal point in a device name changes its dispatched device type",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:2004 selects the character after the last dot as the element type and :2017 filters unsupported prefixes. Thus R_s_74451022_2.2u is dispatched as type '2' and discarded. ngspice 47 dispatches the original leading device letter in third_party/ngspice47-reference/source/src/spicelib/parser/inppas2.c.",
+      "groups": ["g038"],
+      "evidence": [
+        "g038/s00 explicitly contains 'R_s_74451022_2.2u net_s_74451022_2.2u 0 100k'.",
+        "The missing net_s node is connected only by this resistor; the Type subcircuit's corresponding extra port is unused internally.",
+        "The reference exports that zero-volt node. neospice omits it. All common numeric values agree.",
+        "Duplicate Type definitions are a separate defect, but do not explain this signal's disappearance."
+      ],
+      "fix_plan": "Carry the element kind explicitly through expansion, preserving the original local instance name. Do not infer it from arbitrary dots in a flattened identifier.",
+      "proof_test": "Compare top-level and nested resistors named R_a.2u, including a node attached only to that resistor. Require the node and device to exist and behave identically to an undotted-name equivalent.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-duplicate-subckt-binding",
+      "title": "Duplicate subcircuit definitions overwrite the first implementation",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:923 assigns into the definition map and replaces the previous entry. ngspice 47 detects a same-scope duplicate and renames the later definition so the first retains its original binding at third_party/ngspice47-reference/source/src/frontend/inpcom.c:9394-9402.",
+      "groups": ["g032", "g038"],
+      "evidence": [
+        "OpAmp_AD.lib defines OP27A at lines 17821,17906 and 19140, with substantially different macromodel topology.",
+        "g032/s00-s05 expose 70 neospice signals versus 30 reference signals. The reference logs duplicate-definition warnings; this is different model selection, not merely different convergence states of one model.",
+        "WE-PD3.lib contains repeated Type definitions and the reference warns 17 times. The current overwrite rule is wrong there too, although the observed g038 missing signal is explained separately by dotted-name dispatch.",
+        "AD9617/AD9618 samples g032/s06-s08 have another cause and are not assigned to this duplicate-binding mechanism."
+      ],
+      "fix_plan": "Preserve the first definition within each lexical scope and implement the reference duplicate handling consistently in top-level and nested expansion.",
+      "proof_test": "Use duplicate definitions with unmistakably different topology and values, including nested scopes. Confirm first-definition binding, then compare OP27/OP227 device counts and operating points.",
+      "fundamental": true
+    },
+    {
+      "id": "dc_convergence-model-instance-defaults",
+      "title": "MOS3 geometry defaults on model cards are discarded",
+      "decision": "engine_fix",
+      "mechanism": "src/devices/mos3/mos3_model_card.cpp:17 passes only the model-parameter table to src/devices/model_card_utils.hpp:120-131, which warns and drops W/L. src/devices/mos3/mos3_factory.cpp:26-28 obtains geometry only from instance parameters. ngspice 47 stores recognized instance defaults from model cards at third_party/ngspice47-reference/source/src/spicelib/parser/inpgmod.c:159-168 and applies them through spicelib/parser/inpdpar.c:63.",
+      "groups": ["g011", "g020", "g040", "g016"],
+      "evidence": [
+        "NMOS_Philips.lib:6-7 instantiates MOST1/MOST2 without geometry; model lines 11 and 15 supply W=0.1 and L=0.3e-6.",
+        "g020/s00 reports ignored W/L and v(net_3)=8.2467e-5 V versus 1.696316 V. g011/s00 has the same warning class and 1.79065e-5 V versus 1.761115 V.",
+        "g040/s04,s05 ignore W/L while the reference only warns about genuinely unsupported model fields; their output voltages are approximately 4.43-4.50 V versus 4.95 V.",
+        "g016 logic samples also expose this omission, but their reference parsing failures prevent attributing their final failure solely to geometry.",
+        "This reuses the existing model-instance-defaults cause rather than treating it as an error in MOS3's transistor equations."
+      ],
+      "fix_plan": "Implement generic model-card instance defaults using the reference instance parameter tables, applying explicit instance values last and preserving given flags. Do not hard-code W/L exceptions in MOS3.",
+      "proof_test": "Compare model-default geometry with equivalent explicit instance geometry, including overrides and NMOS/PMOS cases. Then rerun g011, g020 and g040/s04,s05 with unchanged tolerances.",
+      "fundamental": true
+    },
+    {
+      "id": "dc_convergence-ps-limit-pwr-macros",
+      "title": "LIMIT mishandles reversed bounds and drops derivatives of moving bounds",
+      "decision": "engine_fix",
+      "mechanism": "src/devices/asrc/expression_ast.cpp:1405-1418 assumes ordered bounds and evaluates both bounds without gradients. ngspice 47 defines LIMIT with an explicit bound-order test at third_party/ngspice47-reference/source/src/frontend/inpcompat.c:697 and differentiates the resulting conditional tree through spicelib/parser/inpptree.c:374.",
+      "groups": ["g035", "g040"],
+      "evidence": [
+        "ina301a2_1.lib:269-270 passes the positive supply bound before the negative supply bound. Lines 332 and 358 repeat this ordering for voltage and current clamps.",
+        "For g035/s04, LIMIT(V(OUTx,OUT),0.01,-0.01) returns a positive clamp current in neospice when it should remain near zero. A 0.01 A current through the 1e15-ohm ROUTx explains OUTx near -1e13 V and OUT=100 V.",
+        "g035's CMR and VCLAMP_W_CLAW samples use voltage-dependent bounds, so discarded bound gradients also change the Newton equations.",
+        "Sborka.lib:19911,19917,19952,19957 contains the same reversed-bound LIMIT pattern inside LMV761, matching g040/s00's incorrect clamp-scale outputs."
+      ],
+      "fix_plan": "Use the reference compatibility macro expansion and parse-tree differentiation for LIMIT. Preserve reversed-bound behavior, moving-bound derivatives and boundary selection; audit PWR separately rather than assuming it caused these particular samples.",
+      "proof_test": "Compare LIMIT(x,5,-5), LIMIT(x,-5,5), and voltage-dependent bounds at interior, exterior and boundary points, including Jacobians. Verify OUT_CURRENT_CLAMP, CMR and VCLAMP_W_CLAW before the complete amplifier models.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-poly-comma-coefficients",
+      "title": "Unparenthesized comma-separated POLY coefficients collapse to the first number",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:362 splits commas only when the token begins with '('. Otherwise :376 passes the entire token to parse_spice_number, whose prefix conversion at src/parser/tokenizer.cpp:289-314 ignores the remaining comma-separated coefficients. ngspice 47's third_party/ngspice47-reference/source/src/xspice/mif/mifutil.c:69 treats commas as delimiters, and xspice/enh/enhtrans.c:410 reads every coefficient.",
+      "groups": ["g032"],
+      "evidence": [
+        "OpAmp_AD.lib:10906-10907 contains coefficients '2.5M,-2.0M,-2.0M' and '2.5M,2.0M,2.0M'.",
+        "g032/s08 neospice reports both VM currents as exactly 0.0025 A, consistent with retaining only the constant coefficient.",
+        "At the saved reference voltages, 0.0025 + 0.002*(V(5)+V(6)) = 0.0025140598545950834 A, matching the saved VM2 current to rounding.",
+        "At the saved neospice voltages the complete expression is 0.011955287574649247 A, not its reported 0.0025 A. This establishes a changed constitutive equation rather than an unexplained convergence alternative.",
+        "This applies to AD9617/AD9618 samples s06-s08, separately from the duplicate OP27 definitions."
+      ],
+      "fix_plan": "Tokenize polynomial coefficients with the reference delimiter rules, independent of optional grouping parentheses. Consume and validate every coefficient before constructing the polynomial.",
+      "proof_test": "Require identical coefficient vectors and solutions for space-separated, comma-separated and parenthesized forms of multidimensional E/G/F/H polynomials. Recheck AD9617/AD9618.",
+      "fundamental": true
+    },
+    {
+      "id": "parser_input-fh-implicit-poly",
+      "title": "A coefficient list without POLY on F/H is reduced to a linear gain",
+      "decision": "engine_fix",
+      "mechanism": "src/parser/netlist_parser.cpp:3301-3311 treats every non-POLY H card as linear, reads only tokens[4] and ignores subsequent coefficients. ngspice 47 recognizes the implicit one-dimensional polynomial and inserts POLY(1) at third_party/ngspice47-reference/source/src/frontend/inpcom.c:9790-9793 and :9932-9939.",
+      "groups": ["g040"],
+      "evidence": [
+        "Sborka.lib:12867 is 'H1 2 0 VLED -.8 93.3'. Its intended reference equation is V(2)=-0.8+93.3*I(VLED).",
+        "g040/s01 neospice output -1.715034057e-7 V equals -0.8 times its saved VLED current.",
+        "The reference output -0.7982255033445724 V equals -0.8+93.3 times its saved VLED current.",
+        "The evidence directly identifies the omitted constant-plus-linear polynomial interpretation."
+      ],
+      "fix_plan": "Apply the reference implicit-polynomial normalization to F/H, distinguishing a single linear gain from a coefficient list. Share the normalization and coefficient scanner with E/G.",
+      "proof_test": "Compare implicit H/F coefficient lists with explicit POLY(1), including constant terms and higher powers. Verify the exact 4N40 H-source equation before rerunning the complete optocoupler.",
+      "fundamental": true
+    },
+    {
+      "id": "device_model-recon-14-transmission-lines",
+      "title": "The T-line DC stamp omits the reference regularization of parallel ideal paths",
+      "decision": "remigrate_from_47",
+      "mechanism": "src/devices/tline.cpp:165-172 uses cross-port branch coefficients -Z0. ngspice 47 uses -(1-CKTgmin)*Z0 at third_party/ngspice47-reference/source/src/spicelib/devices/tra/traload.c:53-59, together with the internal-node stamp at :36-51. When inductors provide parallel DC shorts, neospice's exact coefficients leave a circulating-current degree of freedom that the reference stamp regularizes.",
+      "groups": ["g041"],
+      "evidence": [
+        "The local other.lib is available, contrary to the supplied facts. KFB101 at lines 294-302 and KFB801 at 281-289 place T lines in parallel with L10/L11.",
+        "g041/s00's reference gives every node 0.5 V and essentially zero T-line current. The saved neospice result has unequal voltages across ideal DC inductors and approximately 10 mA circulating currents.",
+        "Saved neospice results expose one T branch, while current source allocates two; the archived executable therefore cannot be assumed identical to today's implementation.",
+        "The current DC stamp still demonstrably differs from 47. The exact archived fallback path producing the reported non-DC endpoint needs runtime confirmation.",
+        "The KFB101-3 name-prefix defect is additional and does not account for the two-winding samples."
+      ],
+      "fix_plan": "Translate TRA setup and DC load stamps, including internal unknowns and the reference gmin dependence, before revisiting transient history behavior. Do not add fixture resistors or alter reference gmin.",
+      "proof_test": "Compare assembled DC matrices and rank for a T line with parallel inductors, including tied output terminals. Require 0.5 V throughout the supplied KFB harness and matching branch currents. Trace fallback selection if the archived discrepancy persists.",
+      "fundamental": true
+    },
+    {
+      "id": "dc_convergence-optran-endpoint",
+      "title": "The ZA-series samples compare a direct DC solution with a reference transient-OP endpoint",
+      "decision": "needs_runtime_evidence",
+      "mechanism": "neospice's fallback selection is in src/core/dc.cpp:80 and its transient-OP endpoint acceptance is src/core/convergence.cpp:941-944. ngspice 47 invokes OPtran at third_party/ngspice47-reference/source/src/spicelib/analysis/cktop.c:94-97 and returns the transient endpoint through analysis/optran.c. The saved data establish different solution paths, but do not identify the first divergent Newton or time-step operation.",
+      "groups": ["g008"],
+      "evidence": [
+        "All inspected reference logs report failed source stepping followed by successful transient OP. neospice returns near-zero or low-voltage results without that diagnostic.",
+        "Contrary to the supplied facts, g008/s00 reference net_1=4.887716965 V and net_2=11.228303737 V; they are not equal.",
+        "In s00, reference L_series has V(5)=11.228262538 V and V(6)=11.228303748 V. Its current is 112.283 uA while VH_H1 current is +21.023 uA, showing that stored-energy currents remain relevant at the reported endpoint.",
+        "s01's reference ports are approximately -89.962 V and +89.962 V, while neospice has the symmetric zero solution.",
+        "The library is a varistor model, and these observations do not prove a reference defect or justify changing tolerances."
+      ],
+      "fix_plan": "First compare expanded equations and behavioral derivatives, then trace initial Newton iterations, stepping decisions and accepted OPtran states against 47. Fix the first demonstrated implementation difference; do not force a preferred root or tune the transient duration to these fixtures.",
+      "proof_test": "Capture both engines' control values, Jacobians, source/gmin factors, accepted times, inductor voltages and capacitor currents for V8ZA05 and V180ZA20. Establish whether the disagreement begins in expression evaluation, convergence gating or transient integration.",
+      "fundamental": false
+    },
+    {
+      "id": "dc_convergence-mos3-logic-state-unresolved",
+      "title": "The 74AHC1G02 state discrepancy is not explained by the enormous supply current",
+      "decision": "needs_runtime_evidence",
+      "mechanism": "Candidate divergence points are MOS3 load/state handling in src/devices/mos3/mos3_load.cpp and convergence acceptance at src/core/newton.cpp:327-388, versus third_party/ngspice47-reference/source/src/spicelib/devices/mos3/mos3load.c and maths/ni/niiter.c:287-288. No specific erroneous operation has been established from the saved endpoint alone.",
+      "groups": ["g040"],
+      "evidence": [
+        "g040/s03 has i(vcc)=-8.104175627177611e153 A in both engines, not only neospice.",
+        "Sborka.lib:3391 declares ports a,b,y,vcc,gnd, but the generic fixture supplies in_p,in_m,vcc_net,vee_net,out_net. Consequently its actual vcc terminal is driven to -5 V; this is an unusual bias condition rather than a normally powered logic-gate test.",
+        "Its MOS devices have explicit instance W/L, so the missing model-card geometry-default explanation does not apply.",
+        "Internal voltages and output still differ between engines. Neither common extreme current nor unusual wiring proves that this discrepancy is acceptable."
+      ],
+      "fix_plan": "Trace the identical saved deck through model parameter assignment, MOS3 load states and convergence decisions. Separately correct pin-role inference when generating representative logic tests, while retaining this saved deck as an adversarial regression.",
+      "proof_test": "Compare per-device currents, limited junction voltages, nonconvergence flags and Newton updates on the saved fixture. Also compare a correctly powered standalone 74AHC1G02 deck to distinguish a general MOS3 error from this extreme-bias path.",
+      "fundamental": false
+    },
+    {
+      "id": "parser_input-voltage-loop-not-a-defect",
+      "title": "The VOFFS fixture imposes contradictory ideal voltage constraints",
+      "decision": "not_a_defect",
+      "mechanism": "src/core/topology.cpp:78-114 detects ideal voltage-source loops. ngspice 47 encounters the corresponding singular matrix during third_party/ngspice47-reference/source/src/maths/ni/niiter.c:180-194. The library VOFFS source enforces its default zero voltage between terminals already held at +5 V and -5 V.",
+      "groups": ["g015"],
+      "evidence": [
+        "g015/s08,s09 connect X1 vcc_net vee_net VOFFS with independent +5 V and -5 V supplies.",
+        "ina301a2_1.lib:190-192 defines VOFF=0 and an ideal source VP-to-VN.",
+        "neospice's loop error and ngspice's singular-matrix/OPtran failure describe the same inconsistent circuit."
+      ],
+      "fix_plan": "No simulator fix is established. Generate a VOFFS harness that does not independently constrain both terminals, and retain the original as an invalid-circuit case.",
+      "proof_test": "Both engines must reject the contradictory-source fixture. A loaded VOFFS source with one terminal referenced to ground should solve and enforce the requested offset.",
+      "fundamental": false
+    },
+    {
+      "id": "parser_input-harprmos-shared-nonconvergence",
+      "title": "RFD8P06E_HA remains a shared convergence failure without an established parser cause",
+      "decision": "needs_runtime_evidence",
+      "mechanism": "neospice parameter filtering occurs at src/devices/model_card_utils.hpp:120-131 and solving at src/core/dc.cpp:80; the reference filters unknown model fields at third_party/ngspice47-reference/source/src/spicelib/parser/inpgmod.c:175-190 and follows analysis/cktop.c:94-97 into transient OP. The saved logs do not identify a causal parser or model-equation difference.",
+      "groups": ["g016"],
+      "evidence": [
+        "g016/s01 is RFD8P06E_HA, distinct from the missing-DGD sample s00.",
+        "Both engines warn about unsupported tbv2, and the reference also ignores n on its MOS model.",
+        "The reference fails dynamic gmin, true gmin, source stepping and transient OP, naming d.x1.dbody in the final failure. neospice also fails DC.",
+        "Those common ignored fields cannot independently establish a neospice defect."
+      ],
+      "fix_plan": "Compare effective model and instance parameters, diode temperature preprocessing and the first divergent device-load/iteration state before assigning a numerical root cause.",
+      "proof_test": "Use the unchanged saved fixture to compare device currents, Jacobians and convergence flags across the reference stepping sequence. No test was run or file modified during this read-only analysis.",
+      "fundamental": false
+    }
+  ]
+}

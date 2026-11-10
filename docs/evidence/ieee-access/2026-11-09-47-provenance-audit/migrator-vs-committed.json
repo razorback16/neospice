@@ -1,0 +1,2828 @@
+{
+ "asrc": {
+  "47": {
+   "rc": 1,
+   "err": "ols/ngspice_migrate/descriptor.py\", line 226, in load_descriptor\n    raise ValueError(f\"{path} describes a manual migration; automatic generation is unsupported\")\nValueError: /home/subhagato/Codes/neospice/tools/descriptors/asrc.yaml describes a manual migration; automatic generation is unsupported\n",
+   "committed_lines": 0,
+   "generated_lines": 0,
+   "unchanged": 0,
+   "files": {}
+  },
+  "42": {
+   "rc": 1,
+   "err": "ols/ngspice_migrate/descriptor.py\", line 226, in load_descriptor\n    raise ValueError(f\"{path} describes a manual migration; automatic generation is unsupported\")\nValueError: /home/subhagato/Codes/neospice/tools/descriptors/asrc.yaml describes a manual migration; automatic generation is unsupported\n",
+   "committed_lines": 0,
+   "generated_lines": 0,
+   "unchanged": 0,
+   "files": {}
+  }
+ },
+ "bjt": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 4562,
+   "generated_lines": 4321,
+   "unchanged": 4065,
+   "files": {
+    "bjt_def.hpp": [
+     915,
+     931,
+     901
+    ],
+    "bjt_device.cpp": [
+     428,
+     540,
+     223
+    ],
+    "bjt_device.hpp": [
+     65,
+     89,
+     59
+    ],
+    "bjt_devsup.cpp": [
+     241,
+     245,
+     241
+    ],
+    "bjt_load.cpp": [
+     859,
+     884,
+     859
+    ],
+    "bjt_model_card.cpp": [
+     18,
+     59,
+     15
+    ],
+    "bjt_model_card.hpp": [
+     7,
+     10,
+     7
+    ],
+    "bjt_mpar.cpp": [
+     532,
+     532,
+     532
+    ],
+    "bjt_param.cpp": [
+     86,
+     86,
+     86
+    ],
+    "bjt_setup.cpp": [
+     560,
+     559,
+     559
+    ],
+    "bjt_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "bjt_shim.hpp": [
+     163,
+     192,
+     153
+    ],
+    "bjt_temp.cpp": [
+     319,
+     319,
+     316
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 4562,
+   "generated_lines": 4318,
+   "unchanged": 4045,
+   "files": {
+    "bjt_def.hpp": [
+     915,
+     931,
+     896
+    ],
+    "bjt_device.cpp": [
+     428,
+     540,
+     223
+    ],
+    "bjt_device.hpp": [
+     65,
+     89,
+     59
+    ],
+    "bjt_devsup.cpp": [
+     241,
+     245,
+     241
+    ],
+    "bjt_load.cpp": [
+     856,
+     884,
+     844
+    ],
+    "bjt_model_card.cpp": [
+     18,
+     59,
+     15
+    ],
+    "bjt_model_card.hpp": [
+     7,
+     10,
+     7
+    ],
+    "bjt_mpar.cpp": [
+     532,
+     532,
+     532
+    ],
+    "bjt_param.cpp": [
+     86,
+     86,
+     86
+    ],
+    "bjt_setup.cpp": [
+     560,
+     559,
+     559
+    ],
+    "bjt_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "bjt_shim.hpp": [
+     163,
+     192,
+     153
+    ],
+    "bjt_temp.cpp": [
+     319,
+     319,
+     316
+    ]
+   }
+  }
+ },
+ "bsim3": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 10251,
+   "generated_lines": 10392,
+   "unchanged": 9506,
+   "files": {
+    "bsim3_check.cpp": [
+     345,
+     319,
+     204
+    ],
+    "bsim3_def.hpp": [
+     1816,
+     1771,
+     1754
+    ],
+    "bsim3_device.cpp": [
+     772,
+     715,
+     247
+    ],
+    "bsim3_device.hpp": [
+     70,
+     83,
+     67
+    ],
+    "bsim3_devsup.cpp": [
+     512,
+     504,
+     497
+    ],
+    "bsim3_load.cpp": [
+     2739,
+     2736,
+     2733
+    ],
+    "bsim3_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "bsim3_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "bsim3_mpar.cpp": [
+     1755,
+     1735,
+     1734
+    ],
+    "bsim3_param.cpp": [
+     127,
+     123,
+     119
+    ],
+    "bsim3_setup.cpp": [
+     1109,
+     1075,
+     1048
+    ],
+    "bsim3_shim.cpp": [
+     128,
+     158,
+     114
+    ],
+    "bsim3_shim.hpp": [
+     163,
+     192,
+     163
+    ],
+    "bsim3_temp.cpp": [
+     831,
+     815,
+     801
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 10251,
+   "generated_lines": 10386,
+   "unchanged": 9506,
+   "files": {
+    "bsim3_check.cpp": [
+     345,
+     319,
+     204
+    ],
+    "bsim3_def.hpp": [
+     1816,
+     1771,
+     1754
+    ],
+    "bsim3_device.cpp": [
+     769,
+     715,
+     247
+    ],
+    "bsim3_device.hpp": [
+     70,
+     83,
+     67
+    ],
+    "bsim3_devsup.cpp": [
+     509,
+     504,
+     497
+    ],
+    "bsim3_load.cpp": [
+     2739,
+     2736,
+     2733
+    ],
+    "bsim3_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "bsim3_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "bsim3_mpar.cpp": [
+     1755,
+     1735,
+     1734
+    ],
+    "bsim3_param.cpp": [
+     127,
+     123,
+     119
+    ],
+    "bsim3_setup.cpp": [
+     1109,
+     1075,
+     1048
+    ],
+    "bsim3_shim.cpp": [
+     128,
+     158,
+     114
+    ],
+    "bsim3_shim.hpp": [
+     163,
+     192,
+     163
+    ],
+    "bsim3_temp.cpp": [
+     831,
+     815,
+     801
+    ]
+   }
+  }
+ },
+ "bsim3v32": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 10684,
+   "generated_lines": 10824,
+   "unchanged": 9843,
+   "files": {
+    "bsim3v32_check.cpp": [
+     345,
+     322,
+     203
+    ],
+    "bsim3v32_def.hpp": [
+     1818,
+     1727,
+     1710
+    ],
+    "bsim3v32_device.cpp": [
+     769,
+     779,
+     250
+    ],
+    "bsim3v32_device.hpp": [
+     71,
+     83,
+     67
+    ],
+    "bsim3v32_devsup.cpp": [
+     508,
+     502,
+     495
+    ],
+    "bsim3v32_load.cpp": [
+     3058,
+     3032,
+     2999
+    ],
+    "bsim3v32_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "bsim3v32_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "bsim3v32_mpar.cpp": [
+     1750,
+     1725,
+     1724
+    ],
+    "bsim3v32_param.cpp": [
+     120,
+     116,
+     112
+    ],
+    "bsim3v32_setup.cpp": [
+     1117,
+     1078,
+     1047
+    ],
+    "bsim3v32_shim.cpp": [
+     128,
+     157,
+     114
+    ],
+    "bsim3v32_shim.hpp": [
+     163,
+     191,
+     163
+    ],
+    "bsim3v32_temp.cpp": [
+     952,
+     947,
+     934
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 10684,
+   "generated_lines": 10824,
+   "unchanged": 9843,
+   "files": {
+    "bsim3v32_check.cpp": [
+     345,
+     322,
+     203
+    ],
+    "bsim3v32_def.hpp": [
+     1818,
+     1727,
+     1710
+    ],
+    "bsim3v32_device.cpp": [
+     769,
+     779,
+     250
+    ],
+    "bsim3v32_device.hpp": [
+     71,
+     83,
+     67
+    ],
+    "bsim3v32_devsup.cpp": [
+     508,
+     502,
+     495
+    ],
+    "bsim3v32_load.cpp": [
+     3058,
+     3032,
+     2999
+    ],
+    "bsim3v32_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "bsim3v32_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "bsim3v32_mpar.cpp": [
+     1750,
+     1725,
+     1724
+    ],
+    "bsim3v32_param.cpp": [
+     120,
+     116,
+     112
+    ],
+    "bsim3v32_setup.cpp": [
+     1117,
+     1078,
+     1047
+    ],
+    "bsim3v32_shim.cpp": [
+     128,
+     157,
+     114
+    ],
+    "bsim3v32_shim.hpp": [
+     163,
+     191,
+     163
+    ],
+    "bsim3v32_temp.cpp": [
+     952,
+     947,
+     934
+    ]
+   }
+  }
+ },
+ "bsim4v7": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 20735,
+   "generated_lines": 20745,
+   "unchanged": 19040,
+   "files": {
+    "bsim4v7_check.cpp": [
+     764,
+     833,
+     413
+    ],
+    "bsim4v7_def.hpp": [
+     3721,
+     3624,
+     3606
+    ],
+    "bsim4v7_device.cpp": [
+     1328,
+     1439,
+     259
+    ],
+    "bsim4v7_device.hpp": [
+     74,
+     93,
+     71
+    ],
+    "bsim4v7_devsup.cpp": [
+     1033,
+     1018,
+     1010
+    ],
+    "bsim4v7_geo.cpp": [
+     379,
+     379,
+     379
+    ],
+    "bsim4v7_load.cpp": [
+     4588,
+     4588,
+     4582
+    ],
+    "bsim4v7_model_card.cpp": [
+     18,
+     18,
+     17
+    ],
+    "bsim4v7_model_card.hpp": [
+     7,
+     7,
+     6
+    ],
+    "bsim4v7_mpar.cpp": [
+     3629,
+     3609,
+     3607
+    ],
+    "bsim4v7_param.cpp": [
+     217,
+     207,
+     196
+    ],
+    "bsim4v7_setup.cpp": [
+     2532,
+     2501,
+     2485
+    ],
+    "bsim4v7_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "bsim4v7_shim.hpp": [
+     163,
+     146,
+     144
+    ],
+    "bsim4v7_temp.cpp": [
+     2164,
+     2157,
+     2151
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 20735,
+   "generated_lines": 20713,
+   "unchanged": 19035,
+   "files": {
+    "bsim4v7_check.cpp": [
+     764,
+     833,
+     413
+    ],
+    "bsim4v7_def.hpp": [
+     3711,
+     3624,
+     3604
+    ],
+    "bsim4v7_device.cpp": [
+     1320,
+     1439,
+     259
+    ],
+    "bsim4v7_device.hpp": [
+     74,
+     93,
+     71
+    ],
+    "bsim4v7_devsup.cpp": [
+     1025,
+     1018,
+     1009
+    ],
+    "bsim4v7_geo.cpp": [
+     379,
+     379,
+     379
+    ],
+    "bsim4v7_load.cpp": [
+     4588,
+     4588,
+     4582
+    ],
+    "bsim4v7_model_card.cpp": [
+     18,
+     18,
+     17
+    ],
+    "bsim4v7_model_card.hpp": [
+     7,
+     7,
+     6
+    ],
+    "bsim4v7_mpar.cpp": [
+     3629,
+     3609,
+     3607
+    ],
+    "bsim4v7_param.cpp": [
+     213,
+     207,
+     196
+    ],
+    "bsim4v7_setup.cpp": [
+     2530,
+     2501,
+     2483
+    ],
+    "bsim4v7_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "bsim4v7_shim.hpp": [
+     163,
+     146,
+     144
+    ],
+    "bsim4v7_temp.cpp": [
+     2164,
+     2157,
+     2151
+    ]
+   }
+  }
+ },
+ "bsimsoi": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 25697,
+   "generated_lines": 26354,
+   "unchanged": 24488,
+   "files": {
+    "bsimsoi_check.cpp": [
+     946,
+     750,
+     587
+    ],
+    "bsimsoi_def.hpp": [
+     4114,
+     3996,
+     3979
+    ],
+    "bsimsoi_device.cpp": [
+     1544,
+     1324,
+     357
+    ],
+    "bsimsoi_device.hpp": [
+     75,
+     84,
+     72
+    ],
+    "bsimsoi_devsup.cpp": [
+     1083,
+     1078,
+     1070
+    ],
+    "bsimsoi_load.cpp": [
+     9773,
+     9776,
+     9761
+    ],
+    "bsimsoi_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "bsimsoi_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "bsimsoi_mpar.cpp": [
+     3753,
+     3733,
+     3733
+    ],
+    "bsimsoi_param.cpp": [
+     236,
+     236,
+     235
+    ],
+    "bsimsoi_setup.cpp": [
+     2672,
+     2578,
+     2560
+    ],
+    "bsimsoi_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "bsimsoi_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "bsimsoi_temp.cpp": [
+     1842,
+     1836,
+     1832
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 25697,
+   "generated_lines": 26354,
+   "unchanged": 24488,
+   "files": {
+    "bsimsoi_check.cpp": [
+     946,
+     750,
+     587
+    ],
+    "bsimsoi_def.hpp": [
+     4114,
+     3996,
+     3979
+    ],
+    "bsimsoi_device.cpp": [
+     1544,
+     1324,
+     357
+    ],
+    "bsimsoi_device.hpp": [
+     75,
+     84,
+     72
+    ],
+    "bsimsoi_devsup.cpp": [
+     1083,
+     1078,
+     1070
+    ],
+    "bsimsoi_load.cpp": [
+     9773,
+     9776,
+     9761
+    ],
+    "bsimsoi_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "bsimsoi_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "bsimsoi_mpar.cpp": [
+     3753,
+     3733,
+     3733
+    ],
+    "bsimsoi_param.cpp": [
+     236,
+     236,
+     235
+    ],
+    "bsimsoi_setup.cpp": [
+     2672,
+     2578,
+     2560
+    ],
+    "bsimsoi_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "bsimsoi_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "bsimsoi_temp.cpp": [
+     1842,
+     1836,
+     1832
+    ]
+   }
+  }
+ },
+ "dio": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3529,
+   "generated_lines": 3302,
+   "unchanged": 3079,
+   "files": {
+    "dio_def.hpp": [
+     516,
+     493,
+     472
+    ],
+    "dio_device.cpp": [
+     353,
+     480,
+     223
+    ],
+    "dio_device.hpp": [
+     66,
+     103,
+     62
+    ],
+    "dio_devsup.cpp": [
+     153,
+     170,
+     153
+    ],
+    "dio_load.cpp": [
+     740,
+     747,
+     738
+    ],
+    "dio_model_card.cpp": [
+     17,
+     41,
+     15
+    ],
+    "dio_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "dio_mpar.cpp": [
+     303,
+     303,
+     303
+    ],
+    "dio_param.cpp": [
+     85,
+     85,
+     85
+    ],
+    "dio_parser.hpp": [
+     20,
+     19,
+     4
+    ],
+    "dio_setup.cpp": [
+     478,
+     481,
+     469
+    ],
+    "dio_shim.cpp": [
+     128,
+     134,
+     114
+    ],
+    "dio_shim.hpp": [
+     163,
+     186,
+     161
+    ],
+    "dio_temp.cpp": [
+     273,
+     280,
+     273
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3529,
+   "generated_lines": 2728,
+   "unchanged": 2371,
+   "files": {
+    "dio_def.hpp": [
+     426,
+     493,
+     394
+    ],
+    "dio_device.cpp": [
+     336,
+     480,
+     211
+    ],
+    "dio_device.hpp": [
+     66,
+     103,
+     62
+    ],
+    "dio_devsup.cpp": [
+     139,
+     170,
+     130
+    ],
+    "dio_load.cpp": [
+     465,
+     747,
+     395
+    ],
+    "dio_model_card.cpp": [
+     17,
+     41,
+     15
+    ],
+    "dio_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "dio_mpar.cpp": [
+     279,
+     303,
+     276
+    ],
+    "dio_param.cpp": [
+     85,
+     85,
+     85
+    ],
+    "dio_parser.hpp": [
+     20,
+     19,
+     4
+    ],
+    "dio_setup.cpp": [
+     355,
+     481,
+     335
+    ],
+    "dio_shim.cpp": [
+     128,
+     134,
+     114
+    ],
+    "dio_shim.hpp": [
+     163,
+     186,
+     161
+    ],
+    "dio_temp.cpp": [
+     242,
+     280,
+     182
+    ]
+   }
+  }
+ },
+ "hfet1": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 2908,
+   "generated_lines": 2985,
+   "unchanged": 2551,
+   "files": {
+    "hfet1_def.hpp": [
+     498,
+     384,
+     265
+    ],
+    "hfet1_device.cpp": [
+     352,
+     380,
+     215
+    ],
+    "hfet1_device.hpp": [
+     64,
+     74,
+     57
+    ],
+    "hfet1_devsup.cpp": [
+     125,
+     125,
+     123
+    ],
+    "hfet1_load.cpp": [
+     756,
+     756,
+     750
+    ],
+    "hfet1_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "hfet1_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hfet1_mpar.cpp": [
+     292,
+     292,
+     288
+    ],
+    "hfet1_param.cpp": [
+     74,
+     71,
+     68
+    ],
+    "hfet1_setup.cpp": [
+     408,
+     419,
+     387
+    ],
+    "hfet1_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hfet1_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "hfet1_temp.cpp": [
+     101,
+     102,
+     97
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 2908,
+   "generated_lines": 2982,
+   "unchanged": 2541,
+   "files": {
+    "hfet1_def.hpp": [
+     498,
+     384,
+     265
+    ],
+    "hfet1_device.cpp": [
+     352,
+     380,
+     215
+    ],
+    "hfet1_device.hpp": [
+     64,
+     74,
+     57
+    ],
+    "hfet1_devsup.cpp": [
+     125,
+     125,
+     123
+    ],
+    "hfet1_load.cpp": [
+     753,
+     756,
+     740
+    ],
+    "hfet1_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "hfet1_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hfet1_mpar.cpp": [
+     292,
+     292,
+     288
+    ],
+    "hfet1_param.cpp": [
+     74,
+     71,
+     68
+    ],
+    "hfet1_setup.cpp": [
+     408,
+     419,
+     387
+    ],
+    "hfet1_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hfet1_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "hfet1_temp.cpp": [
+     101,
+     102,
+     97
+    ]
+   }
+  }
+ },
+ "hfet2": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 2026,
+   "generated_lines": 2072,
+   "unchanged": 1774,
+   "files": {
+    "hfet2_def.hpp": [
+     331,
+     257,
+     170
+    ],
+    "hfet2_device.cpp": [
+     310,
+     334,
+     213
+    ],
+    "hfet2_device.hpp": [
+     64,
+     72,
+     61
+    ],
+    "hfet2_devsup.cpp": [
+     96,
+     96,
+     94
+    ],
+    "hfet2_load.cpp": [
+     436,
+     437,
+     432
+    ],
+    "hfet2_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "hfet2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hfet2_mpar.cpp": [
+     177,
+     178,
+     177
+    ],
+    "hfet2_param.cpp": [
+     71,
+     69,
+     66
+    ],
+    "hfet2_setup.cpp": [
+     209,
+     214,
+     200
+    ],
+    "hfet2_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hfet2_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "hfet2_temp.cpp": [
+     63,
+     64,
+     60
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 2026,
+   "generated_lines": 2069,
+   "unchanged": 1766,
+   "files": {
+    "hfet2_def.hpp": [
+     331,
+     257,
+     170
+    ],
+    "hfet2_device.cpp": [
+     310,
+     334,
+     213
+    ],
+    "hfet2_device.hpp": [
+     64,
+     72,
+     61
+    ],
+    "hfet2_devsup.cpp": [
+     96,
+     96,
+     94
+    ],
+    "hfet2_load.cpp": [
+     433,
+     437,
+     424
+    ],
+    "hfet2_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "hfet2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hfet2_mpar.cpp": [
+     177,
+     178,
+     177
+    ],
+    "hfet2_param.cpp": [
+     71,
+     69,
+     66
+    ],
+    "hfet2_setup.cpp": [
+     209,
+     214,
+     200
+    ],
+    "hfet2_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hfet2_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "hfet2_temp.cpp": [
+     63,
+     64,
+     60
+    ]
+   }
+  }
+ },
+ "hisim2": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 15879,
+   "generated_lines": 17098,
+   "unchanged": 14846,
+   "files": {
+    "hisim2_def.hpp": [
+     2497,
+     2305,
+     2279
+    ],
+    "hisim2_device.cpp": [
+     907,
+     874,
+     241
+    ],
+    "hisim2_device.hpp": [
+     71,
+     83,
+     68
+    ],
+    "hisim2_devsup.cpp": [
+     690,
+     621,
+     615
+    ],
+    "hisim2_eval.cpp": [
+     7058,
+     6585,
+     6441
+    ],
+    "hisim2_load.cpp": [
+     1199,
+     1169,
+     1154
+    ],
+    "hisim2_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "hisim2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hisim2_mpar.cpp": [
+     2285,
+     2090,
+     2087
+    ],
+    "hisim2_param.cpp": [
+     224,
+     194,
+     190
+    ],
+    "hisim2_setup.cpp": [
+     1177,
+     1063,
+     927
+    ],
+    "hisim2_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hisim2_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "hisim2_temp.cpp": [
+     674,
+     589,
+     542
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 15879,
+   "generated_lines": 17095,
+   "unchanged": 14848,
+   "files": {
+    "hisim2_def.hpp": [
+     2497,
+     2305,
+     2279
+    ],
+    "hisim2_device.cpp": [
+     907,
+     874,
+     241
+    ],
+    "hisim2_device.hpp": [
+     71,
+     83,
+     68
+    ],
+    "hisim2_devsup.cpp": [
+     690,
+     621,
+     615
+    ],
+    "hisim2_eval.cpp": [
+     7058,
+     6585,
+     6442
+    ],
+    "hisim2_load.cpp": [
+     1196,
+     1169,
+     1155
+    ],
+    "hisim2_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "hisim2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hisim2_mpar.cpp": [
+     2285,
+     2090,
+     2087
+    ],
+    "hisim2_param.cpp": [
+     224,
+     194,
+     190
+    ],
+    "hisim2_setup.cpp": [
+     1177,
+     1063,
+     927
+    ],
+    "hisim2_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hisim2_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "hisim2_temp.cpp": [
+     674,
+     589,
+     542
+    ]
+   }
+  }
+ },
+ "hisimhv": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 18606,
+   "generated_lines": 17596,
+   "unchanged": 15389,
+   "files": {
+    "hisimhv_def.hpp": [
+     2930,
+     3335,
+     2772
+    ],
+    "hisimhv_device.cpp": [
+     1019,
+     742,
+     309
+    ],
+    "hisimhv_device.hpp": [
+     71,
+     82,
+     68
+    ],
+    "hisimhv_devsup.cpp": [
+     726,
+     890,
+     707
+    ],
+    "hisimhv_eval.cpp": [
+     5691,
+     5396,
+     4762
+    ],
+    "hisimhv_load.cpp": [
+     2402,
+     2566,
+     2242
+    ],
+    "hisimhv_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "hisimhv_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hisimhv_mpar.cpp": [
+     2485,
+     2995,
+     2437
+    ],
+    "hisimhv_param.cpp": [
+     216,
+     248,
+     212
+    ],
+    "hisimhv_setup.cpp": [
+     1392,
+     1639,
+     1247
+    ],
+    "hisimhv_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hisimhv_shim.hpp": [
+     163,
+     166,
+     163
+    ],
+    "hisimhv_temp.cpp": [
+     348,
+     406,
+     331
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 18606,
+   "generated_lines": 17593,
+   "unchanged": 15391,
+   "files": {
+    "hisimhv_def.hpp": [
+     2930,
+     3335,
+     2772
+    ],
+    "hisimhv_device.cpp": [
+     1019,
+     742,
+     309
+    ],
+    "hisimhv_device.hpp": [
+     71,
+     82,
+     68
+    ],
+    "hisimhv_devsup.cpp": [
+     726,
+     890,
+     707
+    ],
+    "hisimhv_eval.cpp": [
+     5691,
+     5396,
+     4763
+    ],
+    "hisimhv_load.cpp": [
+     2399,
+     2566,
+     2243
+    ],
+    "hisimhv_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "hisimhv_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "hisimhv_mpar.cpp": [
+     2485,
+     2995,
+     2437
+    ],
+    "hisimhv_param.cpp": [
+     216,
+     248,
+     212
+    ],
+    "hisimhv_setup.cpp": [
+     1392,
+     1639,
+     1247
+    ],
+    "hisimhv_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "hisimhv_shim.hpp": [
+     163,
+     166,
+     163
+    ],
+    "hisimhv_temp.cpp": [
+     348,
+     406,
+     331
+    ]
+   }
+  }
+ },
+ "jfet2": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 1854,
+   "generated_lines": 1666,
+   "unchanged": 1462,
+   "files": {
+    "jfet2_def.hpp": [
+     276,
+     338,
+     191
+    ],
+    "jfet2_device.cpp": [
+     261,
+     385,
+     205
+    ],
+    "jfet2_device.hpp": [
+     63,
+     74,
+     60
+    ],
+    "jfet2_devsup.cpp": [
+     73,
+     74,
+     71
+    ],
+    "jfet2_load.cpp": [
+     320,
+     320,
+     301
+    ],
+    "jfet2_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "jfet2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "jfet2_mpar.cpp": [
+     45,
+     45,
+     44
+    ],
+    "jfet2_param.cpp": [
+     74,
+     71,
+     69
+    ],
+    "jfet2_setup.cpp": [
+     131,
+     135,
+     118
+    ],
+    "jfet2_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "jfet2_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "jfet2_temp.cpp": [
+     108,
+     107,
+     102
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 1854,
+   "generated_lines": 1663,
+   "unchanged": 1450,
+   "files": {
+    "jfet2_def.hpp": [
+     276,
+     338,
+     191
+    ],
+    "jfet2_device.cpp": [
+     261,
+     385,
+     205
+    ],
+    "jfet2_device.hpp": [
+     63,
+     74,
+     60
+    ],
+    "jfet2_devsup.cpp": [
+     73,
+     74,
+     71
+    ],
+    "jfet2_load.cpp": [
+     317,
+     320,
+     291
+    ],
+    "jfet2_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "jfet2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "jfet2_mpar.cpp": [
+     45,
+     45,
+     44
+    ],
+    "jfet2_param.cpp": [
+     74,
+     71,
+     67
+    ],
+    "jfet2_setup.cpp": [
+     131,
+     135,
+     118
+    ],
+    "jfet2_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "jfet2_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "jfet2_temp.cpp": [
+     108,
+     107,
+     102
+    ]
+   }
+  }
+ },
+ "ltra": {
+  "47": {
+   "rc": 1,
+   "err": "ols/ngspice_migrate/descriptor.py\", line 226, in load_descriptor\n    raise ValueError(f\"{path} describes a manual migration; automatic generation is unsupported\")\nValueError: /home/subhagato/Codes/neospice/tools/descriptors/ltra.yaml describes a manual migration; automatic generation is unsupported\n",
+   "committed_lines": 0,
+   "generated_lines": 0,
+   "unchanged": 0,
+   "files": {}
+  },
+  "42": {
+   "rc": 1,
+   "err": "ols/ngspice_migrate/descriptor.py\", line 226, in load_descriptor\n    raise ValueError(f\"{path} describes a manual migration; automatic generation is unsupported\")\nValueError: /home/subhagato/Codes/neospice/tools/descriptors/ltra.yaml describes a manual migration; automatic generation is unsupported\n",
+   "committed_lines": 0,
+   "generated_lines": 0,
+   "unchanged": 0,
+   "files": {}
+  }
+ },
+ "mes": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 1941,
+   "generated_lines": 1908,
+   "unchanged": 1695,
+   "files": {
+    "mes_def.hpp": [
+     301,
+     279,
+     206
+    ],
+    "mes_device.cpp": [
+     301,
+     364,
+     219
+    ],
+    "mes_device.hpp": [
+     63,
+     70,
+     60
+    ],
+    "mes_devsup.cpp": [
+     77,
+     77,
+     76
+    ],
+    "mes_load.cpp": [
+     481,
+     479,
+     475
+    ],
+    "mes_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "mes_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mes_mpar.cpp": [
+     92,
+     92,
+     92
+    ],
+    "mes_param.cpp": [
+     63,
+     60,
+     58
+    ],
+    "mes_setup.cpp": [
+     167,
+     167,
+     161
+    ],
+    "mes_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "mes_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "mes_temp.cpp": [
+     48,
+     48,
+     47
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 1941,
+   "generated_lines": 1903,
+   "unchanged": 1686,
+   "files": {
+    "mes_def.hpp": [
+     301,
+     279,
+     206
+    ],
+    "mes_device.cpp": [
+     300,
+     364,
+     219
+    ],
+    "mes_device.hpp": [
+     63,
+     70,
+     60
+    ],
+    "mes_devsup.cpp": [
+     76,
+     77,
+     75
+    ],
+    "mes_load.cpp": [
+     478,
+     479,
+     467
+    ],
+    "mes_model_card.cpp": [
+     17,
+     17,
+     17
+    ],
+    "mes_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mes_mpar.cpp": [
+     92,
+     92,
+     92
+    ],
+    "mes_param.cpp": [
+     63,
+     60,
+     58
+    ],
+    "mes_setup.cpp": [
+     167,
+     167,
+     161
+    ],
+    "mes_shim.cpp": [
+     128,
+     116,
+     114
+    ],
+    "mes_shim.hpp": [
+     163,
+     165,
+     163
+    ],
+    "mes_temp.cpp": [
+     48,
+     48,
+     47
+    ]
+   }
+  }
+ },
+ "mos1": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3393,
+   "generated_lines": 3059,
+   "unchanged": 2694,
+   "files": {
+    "mos1_def.hpp": [
+     547,
+     519,
+     374
+    ],
+    "mos1_device.cpp": [
+     340,
+     568,
+     230
+    ],
+    "mos1_device.hpp": [
+     70,
+     96,
+     66
+    ],
+    "mos1_devsup.cpp": [
+     159,
+     159,
+     159
+    ],
+    "mos1_load.cpp": [
+     800,
+     830,
+     758
+    ],
+    "mos1_model_card.cpp": [
+     18,
+     35,
+     17
+    ],
+    "mos1_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos1_mpar.cpp": [
+     164,
+     164,
+     164
+    ],
+    "mos1_param.cpp": [
+     123,
+     119,
+     116
+    ],
+    "mos1_setup.cpp": [
+     222,
+     226,
+     211
+    ],
+    "mos1_shim.cpp": [
+     128,
+     167,
+     114
+    ],
+    "mos1_shim.hpp": [
+     163,
+     185,
+     163
+    ],
+    "mos1_temp.cpp": [
+     318,
+     318,
+     315
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3393,
+   "generated_lines": 3035,
+   "unchanged": 2673,
+   "files": {
+    "mos1_def.hpp": [
+     541,
+     519,
+     370
+    ],
+    "mos1_device.cpp": [
+     338,
+     568,
+     230
+    ],
+    "mos1_device.hpp": [
+     70,
+     96,
+     66
+    ],
+    "mos1_devsup.cpp": [
+     157,
+     159,
+     156
+    ],
+    "mos1_load.cpp": [
+     800,
+     830,
+     758
+    ],
+    "mos1_model_card.cpp": [
+     18,
+     35,
+     17
+    ],
+    "mos1_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos1_mpar.cpp": [
+     156,
+     164,
+     156
+    ],
+    "mos1_param.cpp": [
+     123,
+     119,
+     116
+    ],
+    "mos1_setup.cpp": [
+     216,
+     226,
+     205
+    ],
+    "mos1_shim.cpp": [
+     128,
+     167,
+     114
+    ],
+    "mos1_shim.hpp": [
+     163,
+     185,
+     163
+    ],
+    "mos1_temp.cpp": [
+     318,
+     318,
+     315
+    ]
+   }
+  }
+ },
+ "mos2": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3948,
+   "generated_lines": 3617,
+   "unchanged": 3467,
+   "files": {
+    "mos2_def.hpp": [
+     568,
+     582,
+     554
+    ],
+    "mos2_device.cpp": [
+     346,
+     547,
+     230
+    ],
+    "mos2_device.hpp": [
+     70,
+     88,
+     66
+    ],
+    "mos2_devsup.cpp": [
+     173,
+     173,
+     173
+    ],
+    "mos2_load.cpp": [
+     1251,
+     1286,
+     1251
+    ],
+    "mos2_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "mos2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos2_mpar.cpp": [
+     194,
+     194,
+     194
+    ],
+    "mos2_param.cpp": [
+     124,
+     124,
+     124
+    ],
+    "mos2_setup.cpp": [
+     246,
+     246,
+     246
+    ],
+    "mos2_shim.cpp": [
+     128,
+     169,
+     114
+    ],
+    "mos2_shim.hpp": [
+     163,
+     185,
+     161
+    ],
+    "mos2_temp.cpp": [
+     329,
+     329,
+     329
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3948,
+   "generated_lines": 3593,
+   "unchanged": 3439,
+   "files": {
+    "mos2_def.hpp": [
+     562,
+     582,
+     548
+    ],
+    "mos2_device.cpp": [
+     344,
+     547,
+     230
+    ],
+    "mos2_device.hpp": [
+     70,
+     88,
+     66
+    ],
+    "mos2_devsup.cpp": [
+     171,
+     173,
+     170
+    ],
+    "mos2_load.cpp": [
+     1251,
+     1286,
+     1246
+    ],
+    "mos2_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "mos2_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos2_mpar.cpp": [
+     186,
+     194,
+     186
+    ],
+    "mos2_param.cpp": [
+     124,
+     124,
+     124
+    ],
+    "mos2_setup.cpp": [
+     240,
+     246,
+     240
+    ],
+    "mos2_shim.cpp": [
+     128,
+     169,
+     114
+    ],
+    "mos2_shim.hpp": [
+     163,
+     185,
+     161
+    ],
+    "mos2_temp.cpp": [
+     329,
+     329,
+     329
+    ]
+   }
+  }
+ },
+ "mos3": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3855,
+   "generated_lines": 3563,
+   "unchanged": 3216,
+   "files": {
+    "mos3_def.hpp": [
+     588,
+     563,
+     405
+    ],
+    "mos3_device.cpp": [
+     349,
+     558,
+     230
+    ],
+    "mos3_device.hpp": [
+     70,
+     86,
+     66
+    ],
+    "mos3_devsup.cpp": [
+     172,
+     172,
+     170
+    ],
+    "mos3_load.cpp": [
+     1132,
+     1167,
+     1128
+    ],
+    "mos3_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "mos3_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos3_mpar.cpp": [
+     207,
+     207,
+     207
+    ],
+    "mos3_param.cpp": [
+     123,
+     119,
+     116
+    ],
+    "mos3_setup.cpp": [
+     276,
+     280,
+     265
+    ],
+    "mos3_shim.cpp": [
+     128,
+     167,
+     114
+    ],
+    "mos3_shim.hpp": [
+     163,
+     181,
+     163
+    ],
+    "mos3_temp.cpp": [
+     330,
+     330,
+     327
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3855,
+   "generated_lines": 3539,
+   "unchanged": 3195,
+   "files": {
+    "mos3_def.hpp": [
+     582,
+     563,
+     401
+    ],
+    "mos3_device.cpp": [
+     347,
+     558,
+     230
+    ],
+    "mos3_device.hpp": [
+     70,
+     86,
+     66
+    ],
+    "mos3_devsup.cpp": [
+     170,
+     172,
+     167
+    ],
+    "mos3_load.cpp": [
+     1132,
+     1167,
+     1128
+    ],
+    "mos3_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "mos3_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos3_mpar.cpp": [
+     199,
+     207,
+     199
+    ],
+    "mos3_param.cpp": [
+     123,
+     119,
+     116
+    ],
+    "mos3_setup.cpp": [
+     270,
+     280,
+     259
+    ],
+    "mos3_shim.cpp": [
+     128,
+     167,
+     114
+    ],
+    "mos3_shim.hpp": [
+     163,
+     181,
+     163
+    ],
+    "mos3_temp.cpp": [
+     330,
+     330,
+     327
+    ]
+   }
+  }
+ },
+ "mos9": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3798,
+   "generated_lines": 3543,
+   "unchanged": 3179,
+   "files": {
+    "mos9_def.hpp": [
+     582,
+     557,
+     401
+    ],
+    "mos9_device.cpp": [
+     347,
+     520,
+     230
+    ],
+    "mos9_device.hpp": [
+     70,
+     86,
+     66
+    ],
+    "mos9_devsup.cpp": [
+     170,
+     170,
+     168
+    ],
+    "mos9_load.cpp": [
+     1138,
+     1171,
+     1112
+    ],
+    "mos9_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "mos9_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos9_mpar.cpp": [
+     199,
+     199,
+     199
+    ],
+    "mos9_param.cpp": [
+     121,
+     117,
+     115
+    ],
+    "mos9_setup.cpp": [
+     270,
+     274,
+     259
+    ],
+    "mos9_shim.cpp": [
+     128,
+     167,
+     114
+    ],
+    "mos9_shim.hpp": [
+     163,
+     182,
+     163
+    ],
+    "mos9_temp.cpp": [
+     330,
+     330,
+     327
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3798,
+   "generated_lines": 3543,
+   "unchanged": 3179,
+   "files": {
+    "mos9_def.hpp": [
+     582,
+     557,
+     401
+    ],
+    "mos9_device.cpp": [
+     347,
+     520,
+     230
+    ],
+    "mos9_device.hpp": [
+     70,
+     86,
+     66
+    ],
+    "mos9_devsup.cpp": [
+     170,
+     170,
+     168
+    ],
+    "mos9_load.cpp": [
+     1138,
+     1171,
+     1112
+    ],
+    "mos9_model_card.cpp": [
+     18,
+     18,
+     18
+    ],
+    "mos9_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "mos9_mpar.cpp": [
+     199,
+     199,
+     199
+    ],
+    "mos9_param.cpp": [
+     121,
+     117,
+     115
+    ],
+    "mos9_setup.cpp": [
+     270,
+     274,
+     259
+    ],
+    "mos9_shim.cpp": [
+     128,
+     167,
+     114
+    ],
+    "mos9_shim.hpp": [
+     163,
+     182,
+     163
+    ],
+    "mos9_temp.cpp": [
+     330,
+     330,
+     327
+    ]
+   }
+  }
+ },
+ "vbic": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 7968,
+   "generated_lines": 7626,
+   "unchanged": 7107,
+   "files": {
+    "vbic_def.hpp": [
+     912,
+     842,
+     811
+    ],
+    "vbic_device.cpp": [
+     485,
+     824,
+     274
+    ],
+    "vbic_device.hpp": [
+     63,
+     86,
+     53
+    ],
+    "vbic_devsup.cpp": [
+     209,
+     209,
+     209
+    ],
+    "vbic_load.cpp": [
+     4059,
+     4059,
+     3879
+    ],
+    "vbic_model_card.cpp": [
+     18,
+     56,
+     16
+    ],
+    "vbic_model_card.hpp": [
+     7,
+     10,
+     7
+    ],
+    "vbic_mpar.cpp": [
+     526,
+     526,
+     526
+    ],
+    "vbic_param.cpp": [
+     75,
+     75,
+     75
+    ],
+    "vbic_setup.cpp": [
+     656,
+     655,
+     655
+    ],
+    "vbic_shim.cpp": [
+     128,
+     135,
+     114
+    ],
+    "vbic_shim.hpp": [
+     163,
+     166,
+     163
+    ],
+    "vbic_temp.cpp": [
+     325,
+     325,
+     325
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 7968,
+   "generated_lines": 8502,
+   "unchanged": 6624,
+   "files": {
+    "vbic_def.hpp": [
+     837,
+     842,
+     668
+    ],
+    "vbic_device.cpp": [
+     463,
+     824,
+     257
+    ],
+    "vbic_device.hpp": [
+     63,
+     86,
+     53
+    ],
+    "vbic_devsup.cpp": [
+     212,
+     209,
+     205
+    ],
+    "vbic_load.cpp": [
+     5071,
+     4059,
+     3602
+    ],
+    "vbic_model_card.cpp": [
+     18,
+     56,
+     16
+    ],
+    "vbic_model_card.hpp": [
+     7,
+     10,
+     7
+    ],
+    "vbic_mpar.cpp": [
+     526,
+     526,
+     526
+    ],
+    "vbic_param.cpp": [
+     75,
+     75,
+     75
+    ],
+    "vbic_setup.cpp": [
+     614,
+     655,
+     613
+    ],
+    "vbic_shim.cpp": [
+     128,
+     135,
+     114
+    ],
+    "vbic_shim.hpp": [
+     163,
+     166,
+     163
+    ],
+    "vbic_temp.cpp": [
+     325,
+     325,
+     325
+    ]
+   }
+  }
+ },
+ "vdmos": {
+  "47": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3582,
+   "generated_lines": 3490,
+   "unchanged": 3331,
+   "files": {
+    "vdmos_def.hpp": [
+     584,
+     602,
+     570
+    ],
+    "vdmos_device.cpp": [
+     369,
+     383,
+     257
+    ],
+    "vdmos_device.hpp": [
+     62,
+     72,
+     58
+    ],
+    "vdmos_devsup.cpp": [
+     148,
+     148,
+     148
+    ],
+    "vdmos_load.cpp": [
+     975,
+     976,
+     963
+    ],
+    "vdmos_model_card.cpp": [
+     18,
+     25,
+     17
+    ],
+    "vdmos_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "vdmos_mpar.cpp": [
+     299,
+     299,
+     299
+    ],
+    "vdmos_param.cpp": [
+     75,
+     75,
+     75
+    ],
+    "vdmos_parser.hpp": [
+     20,
+     20,
+     20
+    ],
+    "vdmos_setup.cpp": [
+     467,
+     467,
+     467
+    ],
+    "vdmos_shim.cpp": [
+     128,
+     155,
+     114
+    ],
+    "vdmos_shim.hpp": [
+     163,
+     175,
+     161
+    ],
+    "vdmos_temp.cpp": [
+     175,
+     178,
+     175
+    ]
+   }
+  },
+  "42": {
+   "rc": 0,
+   "err": "",
+   "committed_lines": 3582,
+   "generated_lines": 3300,
+   "unchanged": 3030,
+   "files": {
+    "vdmos_def.hpp": [
+     561,
+     602,
+     533
+    ],
+    "vdmos_device.cpp": [
+     364,
+     383,
+     247
+    ],
+    "vdmos_device.hpp": [
+     62,
+     72,
+     58
+    ],
+    "vdmos_devsup.cpp": [
+     146,
+     148,
+     146
+    ],
+    "vdmos_load.cpp": [
+     856,
+     976,
+     772
+    ],
+    "vdmos_model_card.cpp": [
+     18,
+     25,
+     17
+    ],
+    "vdmos_model_card.hpp": [
+     7,
+     7,
+     7
+    ],
+    "vdmos_mpar.cpp": [
+     295,
+     299,
+     295
+    ],
+    "vdmos_param.cpp": [
+     75,
+     75,
+     75
+    ],
+    "vdmos_parser.hpp": [
+     20,
+     20,
+     20
+    ],
+    "vdmos_setup.cpp": [
+     436,
+     467,
+     419
+    ],
+    "vdmos_shim.cpp": [
+     128,
+     155,
+     114
+    ],
+    "vdmos_shim.hpp": [
+     163,
+     175,
+     161
+    ],
+    "vdmos_temp.cpp": [
+     169,
+     178,
+     166
+    ]
+   }
+  }
+ }
+}

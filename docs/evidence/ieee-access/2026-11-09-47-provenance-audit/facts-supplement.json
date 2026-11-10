@@ -1,0 +1,211 @@
+[
+{
+"group": "g006",
+"area": "parser_input",
+"devices": [
+"subckt with .param-dependent element values (74lvc_out, 74lvc1g126, pentode1/2, gdt, mpx700_mc)",
+"V source (msensor.lib line 704)",
+"unresolved model '1p5'"
+],
+"what_differs": "Both engines fail (BOTH_FAIL, no values compared). Fixtures use subcircuit parameters or .param names that are undefined (Ron, kp, cpar, CCG, Cval, Zin, ...). ngspice rejects the netlist at parse time. neospice warns and defaults the parameter to 0, then fails later in a different way: a parse error in one sample, or a DC operating point failure in the rest.",
+"magnitude": "178 fixtures in the group, all BOTH_FAIL. Samples read: 6 of 10 (s00, s02, s04, s05, s06, s08). The comparison.json for each has status BOTH_FAIL and null neo_values and ng_values.",
+"pattern": "The group key is neospice's warning \"unknown parameter <q> \u2014 defaulting to #\". The neospice side prints \"Warning: Unknown parameter 'X' \u2014 defaulting to 0\" for many parameter names. The ngspice side prints \"Undefined parameter [x]\" and \"Cannot compute substitute\" for the same line, except s05, which has a different error. Outcomes seen in neospice: s00 \"Parse error: Unknown parameter 'Ron' in expression\"; s02, s05 and s06 \"Simulation error: DC operating point failed to converge\". Not read: s04's final outcome (the tail of its stderr was not read), and s08's (only its first lines). The fixtures are mostly from Bordodynovs Electronics Lib (74LVC1G.lib, Tubes_Koren.lib, gdt.sub) and spice_complete (msensor.lib).",
+"ngspice_behavior": "s00: \"Error in netlist line no. 27, new internal line no. 4:\" then \"Undefined parameter [ron]\" then \"Cannot compute substitute\". s02: \"Undefined parameter [kp]\" then \"Cannot compute substitute\". s06: \"Undefined parameter [cpar]\". s04: \"warning, can't find model '1p5' from line\" then \"Error in netlist line no. 34, new internal line no. 9:\". s05: \"Error in line   voltage.\" then \"Not enough parameters for v source\" then \"line no. 704 from file /Users/subhagato/Codes/neospice/third_party/KiCad-Spice-Library/Models/uncategorized/spice_complete/msensor.lib\" then \"ERROR: fatal error in ngspice, exit(1)\". s08 shows the same \"Error in netlist line no. 25, new internal line no. 4:\" as s02 (the message under it was not read).",
+"neospice_behavior": "s00: \"Warning: Unknown parameter 'Cval' \u2014 defaulting to 0\" then \"Parse error: Unknown parameter 'Ron' in expression\". s02 and s08: \"Warning: Unknown parameter 'CCG' \u2014 defaulting to 0\", then 'CPG1' and 'CCP'; s02 ends with \"Simulation error: DC operating point failed to converge\". s04: \"Warning: Line 10: Subcircuit '74lvc_in' expects 4 port(s) but got 5 connection(s) \u2014 truncating\" and \"Warning: Unknown parameter 'Vh1' \u2014 defaulting to 0\". s05: \"Warning: Unknown parameter 'Zin' \u2014 defaulting to 0\" (also Zoutp, Zoutn), ends with \"Simulation error: DC operating point failed to converge\". s06: \"Warning: Unknown parameter 'Cpar' \u2014 defaulting to 0\" (also Carc, Lp1), ends with \"Simulation error: DC operating point failed to converge\".",
+"samples_read": [
+"s00",
+"s02",
+"s04",
+"s05",
+"s06",
+"s08"
+]
+},
+{
+"group": "g008",
+"area": "dc_convergence",
+"devices": [
+"zaseries.lib subckts (V8ZA05, V180ZA20, V180ZA10, V180ZA5, V68ZA2, V8ZA1)",
+"E sources (e_non_lin, e_x_zero)",
+"H source (h_h1)"
+],
+"what_differs": "All 154 are .op mismatches on zaseries.lib zener subcircuits, which instantiate as X1 ... PARAMS: TOL=0. The two engines reach different .op solutions. In the undriven primary variant (s01, s02, s03), neospice settles at 0 V on every internal node and on net_1 and net_2, while ngspice settles at a large positive voltage. In the isolated_driven variant (s00, s05, s08), both engines run, but ngspice's v(net_2) is far above neospice's. The internal node v(x1.x1.8) and the e_x_zero_int1 node are equal in the two engines. The other internal nodes (x1.x1.3, .5, .6, .7, e_non_lin_int1) differ. In the driven variants ngspice v(net_1) and v(net_2) are equal to each other. In s00 ngspice v(net_2) is 11.2283. neospice v(net_2) is 0.188415.",
+"magnitude": "Ratio is about 1e3 in 153 of 154 cases and about 1e2 in 1. Sample values (neo vs ng). s00 v8za05 v(x1.x1.4): -0.001884153 vs 0.021022586. s01 v180za20 v(x1.x1.5): 0.0 vs 89.97431114. s02 v180za10: 0.0 vs 86.31126705. s03 v180za5: 0.0 vs 81.32700048. s00 v(net_2): 0.18841532 vs 11.22830374. s05 v68za2 v(net_2): 0.00254287 vs 60.82273942. s01 v(net_2) is 0.0 in neospice and 89.96205118 in ng.",
+"pattern": "Every sample is a zaseries.lib subckt with TOL=0. All use .op only. Primary fixtures have both ports tied to ground through 100k, with no source. Driven fixtures have VSTIM 5 V through 1k to net_1 and 100k from net_2 to ground. In every sample neospice gives about 0 V (or a value near 0) on the internal nodes, and ngspice gives tens of volts. Several ngspice nodes are equal in value: v(x1.x1.3), v(x1.x1.5) and v(x1.x1.7) are identical in all three ng samples read. ngspice v(net_2) is about 1e3 times the neospice value in the driven samples. The neospice value near zero depends on node (x1.x1.4 is about 1e-2 of ng in s00 and about 1e-3 of ng in s05).",
+"ngspice_behavior": "reference.stderr in all samples read ends: \"Note: Starting source stepping\", \"Warning: source stepping failed\", \"Note: Transient op started\", \"Note: Transient op finished successfully\". reference.stdout has \"Note: gnd in a subcircuit is not set to 0 automatically\" and \"Note: Compatibility modes selected: ps a\". It then reports \"No. of Data Rows : 1\". So ngspice reaches its .op through the transient-op fallback and gets non-zero solutions. Examples are v(x1.x1.5)=89.974 in s01 and v(net_2)=60.8227 in s05. In s01, v(x1.x1.8)=8.218905036636365.",
+"neospice_behavior": "neospice.stderr shows only the timing line, for example \"[neospice] parse=0.608041 ms, sim=0.061709 ms, write=0.412958 ms, total=1.08271 ms\". It prints no convergence warning, and the .op returns a solution. For undriven s01/s02/s03, every node is 0.0 except v(x1.x1.8), which equals ng (8.218905036636365 in s01) and i(e.x1.x1.e_x_zero) = -8.218905036636366e-09. For the driven fixtures, nodes sit near 0, for example v(net_2) = 0.188415 in s00 and 0.00254287 in s05.",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s05",
+"s08"
+]
+},
+{
+"group": "g011",
+"area": "device_model",
+"devices": [
+"MOS3 (x1.most1, x1.most2 inside ph_mos.lib subckts)",
+"PH power MOSFET subckts (PHN205_PH, PHC20512N_PH, PMBF170_PH, PHN110_PH, BST120_PH, BSP206_PH, PHN203_PH, PHP18NQ10T_PH, PHD23NQ10T_PH, PHP23NQ10T_PH)"
+],
+"what_differs": "All samples are isolated_driven .op runs of ph_mos.lib subcircuits (VSTIM 5V through 1k to net_1, 100k loads on net_2/net_3). v(net_3) differs: neospice puts the output node near 0 (about 1e-5 to 1e-6 V), so the MOS path conducts almost nothing and i(vstim) is about -1e-10 A. ngspice puts it near 1.5-1.76 V (i(vstim) about -1.7e-5 A), or about 5.07e-5 V in s07. In s06/s05 (BST120_PH, BSP206_PH) both conduct, but neospice gives 4.4536 V vs ngspice 4.9501 V. neospice stderr warns that MOS3 parameters l and w are unknown and ignored for x1.most1 and x1.most2. I did not read the library file.",
+"magnitude": "v(net_3): s00/s01 neo 1.79e-05 vs ng 1.761 (ratio ~999x); s02 neo 8.25e-05 vs ng 1.696; s03 neo 9.67e-06 vs ng 1.537; s07 neo 1.87e-06 vs ng 5.07e-05; s06/s05 neo 4.4536 vs ng 4.9501 (about 10 percent). Group has 78 cases, mostly ratio1e2 and ratio1e1 signatures.",
+"pattern": "Every sample is a ph_mos.lib subckt with a MOS3 model. neospice prints 'unknown MOS3 parameter l/w (ignored)' warnings in all samples read where I looked at stderr (s00, s03, s06). In the high-ratio samples neospice leaves net_3 near 0 while ngspice conducts to about 1.5-1.76 V. The n-channel and p-channel variants both show it.",
+"ngspice_behavior": "Converges to a conducting operating point. Example s00: v(net_3)=1.761114514120279, v(net_1)=4.982388854786016, i(vstim)=-1.7611145213984776e-05. Reference stderr/stdout only show 'Note: gnd in a subcircuit is not set to 0 automatically' and 'Note: Compatibility modes selected: ps a'. No errors.",
+"neospice_behavior": "Runs without error but gives a near-off result. Example s00: v(net_3)=1.790651706711362e-05, v(net_1)=4.999999820864416, i(vstim)=-1.7913558397059104e-10. Stderr lines: \"Warning: model 'x1.most1': unknown MOS3 parameter 'l' (ignored)\" and \"Warning: model 'x1.most1': unknown MOS3 parameter 'w' (ignored)\" (same for x1.most2).",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s04",
+"s05",
+"s06",
+"s07",
+"s08",
+"s09"
+]
+},
+{
+"group": "g020",
+"area": "device_model",
+"devices": [
+"MOS3 (LEVEL=3 NMOS MOST1/MOST2 in Philips subckts)"
+],
+"what_differs": "All 10 samples read are .op runs of Philips power-MOSFET subckts (2n7002, 2n7000, pmbf170, phn210, phn203, php18nq10t, pht6nq10t, psmn035-150b, phb23nq10t, phd23nq10t) from NMOS_Philips.lib. Every neospice.stderr prints \"Warning: model 'x1.most1': unknown MOS3 parameter 'w' (ignored)\" and the same for 'l', and for x1.most2. The lib has \".MODEL MOST1 NMOS (LEVEL=3 W=0.1 L=0.3e-6 Vto=2.014 Kp=3.09e-7\" and \".MODEL MOST2 NMOS (LEVEL=3 W=0.1 L=0.3e-6 Vto=-5.69 Kp=0.315e-5\". The device lines are \"M1 5 6 3 3 MOST1\". The operating points differ in the drain-side output v(net_3), and in the s00 fixture the stim source current differs too. The drive circuit is VSTIM 5 V, then RSTIM 1k to net_1, with 100k from net_2 and net_3 to ground. I did not look at the cause in the code.",
+"magnitude": "v(net_3), neo vs ng: 2n7002, 2n7000 and pmbf170 give 8.2e-05 vs 1.696316 (ratio about 1000). phn210 gives 1e-05 vs 1.537154. phn203 gives 6e-06 vs 0.359706. pht6nq10t gives 2e-06 vs 5.1e-05. psmn035-150b gives 2e-06 vs 1.7e-05. phb23nq10t gives 2e-06 vs 4e-06. php18nq10t gives 1.87e-06 vs 5.07e-05. phd23nq10t gives 1.96e-06 vs 4.06e-06. In s00, i(vstim) is -8.2467e-10 (neo) vs -1.6963e-05 (ng). In s00, v(net_1) is 4.999999 (neo) vs 4.983037 (ng). In s05, v(x1.4) is 3.6874 (neo) vs 3.7013 (ng). In s09, v(x1.4) is 4.6369 (neo) vs 4.6431 (ng).",
+"pattern": "neospice always gives a smaller net_3 voltage and a smaller gate-source current than ngspice. The gap is large (about 1000x) for the small-signal parts 2n7002, 2n7000 and pmbf170. The gap is smaller (about 2x to 20x) for the larger parts. All 10 samples use the \"isolated_driven\" variant and the same wrapper circuit. All of them print the same MOS3 'w' and 'l' warnings. Index sigs for the group: 12 \"int|ratio1e1\", 10 \"ext|ratio1e2\", 5 \"ext|ratio1e1\", 4 \"int|ratio1e0\" and 3 \"int|ratio1e2\" (34 fixtures in total).",
+"ngspice_behavior": "ngspice runs the .op to completion with no errors in the files I read (reference.stderr was empty in the samples I printed). It gives a net_3 that is much higher, for example 1.6963 V for 2n7002. It also gives a measurable stim current, i(vstim) = -1.6963161126541844e-05 in s00. In s00, ngspice has v(net_1) = 4.983036838873458 and v(x1.4) = 4.982997817033036.",
+"neospice_behavior": "neospice runs the .op to completion and also prints \"[neospice] parse=0.498292 ms, sim=0.044875 ms, write=0.401583 ms, total=0.94475 ms\" in s00. It prints the MOS3 warnings \"unknown MOS3 parameter 'w' (ignored)\" and \"'l' (ignored)\" for x1.most1 and x1.most2. In s00 it gives v(net_3) = 8.246703846508418e-05, i(vstim) = -8.246701576827831e-10 and v(net_1) = 4.999999175329842. That is close to a no-conduction state.",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s04",
+"s05",
+"s06",
+"s07",
+"s08",
+"s09"
+]
+},
+{
+"group": "g022",
+"area": "parser_input",
+"devices": [
+"inductor (L with rser=)",
+"subckt 750313439_b / h11l1 / dc_dc_12v"
+],
+"what_differs": "Both engines fail (B|). Wurth transformer subckts: ngspice rejects the inductor line `l.x1.lpri1 net_2 net_4 12uh rser=115mohm` with \"unknown parameter (rser)\". Neospice fails with a topology error: it reports nodes x1.8 and x1.6 as disconnected from ground, and the DC OP does not converge. Other samples fail in ngspice for different reasons: s02 gives a {ion}-{ioff} expression/Formula error, and s03 gives \"Mismatch of .subckt ... .ends statements!\". Neospice reports the same topology error for those.",
+"magnitude": "Group count 32 (30 Wurth Midcom lib, 2 Sborka.lib). Neospice reports 1 iteration and residual 0 (s00, s01, s04, s05) or residual 2.09383 (s02, s03).",
+"pattern": "Neospice raises \"[topology ERROR] Node ... is disconnected from ground\" and the DC OP fails. In s00, s01, s04 and s05 ngspice fails earlier, at parse time. In s02 and s03 it also fails during parsing, but for different reasons.",
+"ngspice_behavior": "s00: \"Error on line 2 or its substitute:\\n  l.x1.lpri1 net_2 net_4 12uh rser=115mohm\\n  unknown parameter (rser)\\n    Simulation interrupted due to error!\\n\\nError: circuit not parsed.\" (s01, s04 and s05 are the same, with different values). s02: \"Syntax error: letter [{]\" and \"Undefined parameter [vh0]\". s03: \"Error: Mismatch of .subckt ... .ends statements!\" and \"ERROR: fatal error in ngspice, exit(1)\".",
+"neospice_behavior": "s00: \"[topology ERROR] Node 'x1.8' is disconnected from ground\", \"[topology ERROR] Node 'x1.6' is disconnected from ground\", \"Simulation error: DC operating point failed to converge\" (iterations: 1, residual: 0, method: direct). s02 and s03 report catode/catode1 disconnected, with residual 2.09383.",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s04",
+"s05"
+]
+},
+{
+"group": "g032",
+"area": "dc_convergence",
+"devices": [
+"op-amp subckts in OpAmp_AD.lib (op227g, op27c, op27a, op227a, ad9617)",
+"X1 subcircuit instance"
+],
+"what_differs": "Both engines ran .op on an op-amp test fixture (inverting-style, VIN=0.5, RFB=RIN=10k, rails +/-5) and reached different internal node solutions. Top-level outputs differ slightly. s00: v(out_net) neo 1.0006320270583315 vs ng 1.0002468956774275; i(vcc) neo -0.0049934465450838204 vs ng -0.0026999528121517437. s03: v(out_net) neo 1.0002749085179607 vs ng 1.0001539053181618; i(vcc) neo -0.003993384565108734 vs ng -0.0026999595917145324. Internal nodes differ a lot: s00 v(x1.x_op227g.14) neo 2.0 vs ng -2.0906531043225725, .13 neo -2.0 vs ng 4.09, .10 neo 0.5 vs ng -0.1355, .20 neo 1.0133 vs ng 8.5e-12. s03 has the same pattern (v(x1.14) 2.0 vs -2.0907). s08 (ad9617) differs at the top level: v(out_net) neo 4.76354608074689 vs ng 0.8567897937045554, v(in_m) neo 0.5089252509296706 vs ng 0.49865296465164105, i(vcc) -0.02799935 vs -0.02762290. The ngspice log shows redefinition warnings in the library, which the group samples share. Sample names with several occurrences (op27a occurrence 2, op27c twice) indicate duplicate subckt definitions in OpAmp_AD.lib. Sizes: s00 and s03 neo_values have 70 signals and ng_values 30. s08 has 25 each.",
+"magnitude": "Index shows 12 failing fixtures, 12 of 17 compared signals bad per sample, all MISMATCH|subckt|int|ratio1e3|vol, worst signal ratio about 1955.7. In s00 and s03, internal nodes in one macromodel stage differ by 2 to 6 V, and i(vcc) differs by 1.3x to 1.85x. In s08, v(out_net) differs by about 3.9 V.",
+"pattern": "All 12 fixtures are from one file, OpAmp_AD.lib, with an identical test circuit. In the op27/op227 samples (s00 to s07), the worst signal (x1.14 or x1.x_op227g.14) is exactly 2.0 in neospice, and neospice has other internal nodes at exact +/-2.0 and +/-2.6 or +/-3.1 (clamp-like values). ngspice has these nodes at different values (-2.09, 4.09, -0.135, about 0). In both engines the output is near 1.0 V, so the engines settle on different internal states of the same macromodel. In s08 (ad9617) the engines settle on different top-level output values (4.76 vs 0.857).",
+"ngspice_behavior": "Completes the .op. reference.stdout shows 'Note: Compatibility modes selected: ps a' and 'Note: gnd in a subcircuit is not set to 0 automatically'. reference.stderr starts with 'Warning: redefinition of .subckt op15b, ignored', 'Warning: redefinition of .subckt op16b, ignored', 'Warning: redefinition of .subckt op27a, ignored' (twice), 'Warning: redefinition of .subckt op27c, ignored' and 'Warning: redefinition of .subckt op283, ignored'. For s08 it also prints 'Reducing trtol to 1 for xspice 'A' devices'. It writes a raw file with v(out_net) near 1.0 V for the op27 variants, with internal node v(x1.x_op227g.14) = -2.0906531043225725.",
+"neospice_behavior": "Completes with no error. neospice.stderr is only '[neospice] parse=16.0637 ms, sim=0.25225 ms, write=0.500542 ms, total=16.8165 ms'. neospice.stdout is 'Results written to ...neospice.raw'. It reports v(x1.x_op227g.14) = 2.0 and also exports many more internal signals (70 in neo_values vs 30 in ng_values for s00 and s03). Sim time is about 0.25 ms. v(out_net) is 1.0006320270583315 in s00.",
+"samples_read": [
+"s00",
+"s03",
+"s05",
+"s08",
+"s01 (index entry only)",
+"s02 (index entry only)",
+"s04 (logs only)",
+"s06 (logs only)",
+"s07 (logs only)"
+]
+},
+{
+"group": "g035",
+"area": "dc_convergence",
+"devices": [
+"B sources (x1.outx, bx1.gresp, bx1.eclampm/eclampp)",
+"E/G/H controlled sources",
+"subckts ina301a2_opa, ina301a2_1, out_current_clamp, cmr, vclamp_w_claw"
+],
+"what_differs": "All 10 fixtures come from ina301a2_1.lib (Bordodynovs Electronics Lib). Every one is a .op where both engines run and reach different operating points. neospice gives large or unphysical node values. ngspice 47 gives near-zero or sensible ones. No parse errors in the logs read.",
+"magnitude": "Large. Signature buckets: 6 at ratio 1e3 (int) and 4 at ratio 1e2 (ext). Examples: ina301a2_opa, v(out_net) is 66.67 (neo) vs 1.67e-05 (ng). out_current_clamp, v(out_net) is 100.0 vs 4.99e-12, and v(x1.outx) is -9999999999999.5 vs 5.0e-12. cmr, v(net_gndf) is -9.98 vs 0.0. vclamp_w_claw, v(net_gndf) is -5.0 vs 0.0. ina301a2_1, v(x1.u2_n03089) is 79.53 vs -0.93.",
+"pattern": "Every subckt in the file differs. In the passive-loaded cases (cmr, vclamp_w_claw, out_current_clamp), ngspice settles to ~0 or the expected tiny values. neospice drives node voltages to supply-scale or clamp-scale values: net_gndf equals -vee or -2*vee, net_vo equals +4.9999994, and outx is -1e13. In ina301a2_opa, neospice gets in_m=33.3 and out_net=66.7 for a 0.5 V input with a 10k/10k feedback network, and i(vcc) is -0.0105 (neo) vs -0.0005 (ng). The neospice-only topology warning \"[topology WARNING] Floating node 'vee_net' has only one device connection\" appears in s02.",
+"ngspice_behavior": "ngspice 47 gives near-zero or sensible values. s00: v(in_m)=3.3338e-05, v(out_net)=1.6669e-05, i(vcc)=-0.0005. s04: v(out_net)=4.9999999999437e-12. s06: v(net_gndf)=0.0, v(net_vom)=0.0. s08: v(net_gndf)=0.0. For s02, ng v(x1.u2_n03089)=-0.93. reference.stderr was empty or held no error lines in the samples read.",
+"neospice_behavior": "neospice runs without errors. stderr is only the timing line, for example \"[neospice] parse=1.01054 ms, sim=0.164625 ms, write=0.425042 ms, total=1.60021 ms\". Results are far from ngspice's. s00: v(in_m)=33.33, v(out_net)=66.67, v(x1.10)=79577.49. s02: v(net_vs)=-1050.0000001, v(net_inn)=165.9, v(out_net)=79.536. s04: v(out_net)=100.0, v(x1.outx)=-9999999999999.5. s06: v(net_gndf)=-9.98, v(net_vom)=4.99. s08: v(net_gndf)=-4.9999994, v(net_vo)=4.9999994.",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s04",
+"s05",
+"s06",
+"s07",
+"s08"
+]
+},
+{
+"group": "g040",
+"area": "device_model",
+"devices": [
+"MOS3 (level=3 PMOS)",
+"resistor with R=if(...) expression",
+"behavioral op-amp subckt (LMV761)",
+"4N40 optocoupler subckt",
+"74AHC1G02 gate subckt"
+],
+"what_differs": "All 6 samples are M| (both engines ran, .op results differ) for subcircuits from Bordodynovs Electronics Lib/sub/Sborka.lib. There are several sub-patterns. (1) s04 and s05 (MOS3 PMOS models): neospice warns that MOS3 parameters w, l, rb, n, rds (and rg, xqc in s05) are unknown and ignores them. ngspice reports only rds, n, rb (and rg, xqc in s05) as unrecognized, and does not list w or l. The source-pin voltage differs: s05 v(net_s) neo 4.4952 vs ng 4.9505; s04 v(net_3) neo 4.4262 vs ng 4.9504. (2) s02 (SWeq): neospice skips a resistor, so net_2 is floating at 0 V and no current flows. ngspice builds the divider. (3) s00 (LMV761) and s03 (74AHC1G02): operating points differ and the neospice side shows convergence or magnitude anomalies, such as i(vcc) = -8.1e153 in s03. (4) s01 (4N40): both engines ran, but v(in_m) differs by 0.3 V.",
+"magnitude": "s00 v(x1.av2): neo -1e8 vs ng 99900099.9 (ratio ~2000, 22 of 51 signals bad); s00 neo v(out_net)=126.96 V on a +/-5 V supply. s01 v(in_m): neo 0.00107 vs ng -0.304. s02 v(net_2): neo 0.0 vs ng 4.9505. s03 neo i(vcc)=-8.104e+153. s04 v(net_3): neo 4.4262 vs ng 4.9504. s05 v(net_s): neo 4.4952 vs ng 4.9505; s05 i(vstim) neo -4.4956e-05 vs ng -4.9509e-05. Sub-signatures: MISMATCH|subckt ext/int ratio1e1 to ratio1e3.",
+"pattern": "Every sample is variant isolated_driven, kind subckt, from the same file (Sborka.lib), with a .include of a frozen asset and a .op analysis. The two PMOS samples (s04, s05) show the same signature: neospice ignores w and l on a level=3 PMOS .model and gets a source or drain voltage about 0.45 V lower than ngspice, while ngspice's value is about 4.9505 V. The other samples differ in kind (skipped resistor, op-amp, optocoupler, logic gate).",
+"ngspice_behavior": "ngspice finishes .op in every sample. s00 log: \"Warning: Dynamic gmin stepping failed\", \"Warning: True gmin stepping failed\", \"Warning: source stepping failed\", \"Note: Transient op started\", \"Note: Transient op finished successfully\". s04 and s05: \"Warning: Model issue on line 10 :\", \".model x1:mos_p pmos level=3 l=2u w=.1 kp=13.445u rs=10m vto=-2.2723 rds ...\", \"unrecognized parameter (rds) - ignored\", \"unrecognized parameter (n) - ignored\", \"unrecognized parameter (rb) - ignored\". s01 stdout: \"Reducing trtol to 1 for xspice 'A' devices\". s02 and s03 produce no stderr. s02 gives v(net_1)=4.9505, v(net_2)=4.9505, i(vstim)=-4.95e-05.",
+"neospice_behavior": "neospice finishes and writes a raw file in every sample, with no error. s02 stderr: \"Warning: Line 3: Resistor 'x1.r' has unrecognized value/model 'R=if((x==y),Rmin,Rmax)' \u2014 skipping\" and \"[topology WARNING] Floating node 'net_2' has only one device connection\". s04 stderr: \"Warning: model 'x1.mos_p': unknown MOS3 parameter 'rb' (ignored)\", \"... 'n' ...\", \"... 'rds' ...\", \"... 'w' ...\", \"... 'l' ...\". s05 has the same kind of warning for 'n', 'rg', 'xqc', 'rb', 'rds', 'w' on model 'x1.m98140'. s00 stderr: \"[topology WARNING] Floating node 'x1.vee_buf' has only one device connection\". s03 reports i(vcc) = -8.104175627177611e+153. s01 and s03 have no warnings other than the timing line.",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s04",
+"s05"
+]
+},
+{
+"group": "g041",
+"area": "device_model",
+"devices": [
+"L (inductor)",
+"K (mutual inductor)",
+"T (transmission line)"
+],
+"what_differs": "All six samples (kfb101, kfb801, kfb101-3, each in primary and isolated_driven variants) are .op runs of a KFB subcircuit from uncategorized/other.lib. Both engines run without a hard failure, but they reach different operating points. In ngspice every node sits at 0.5 V. That includes v(in_m), v(out_net), v(x1.5), v(x1.6) and the t.x1.t internal nodes. The inductor currents are tiny: i(l.x1.l00)=1e-4, i(l.x1.l01)=-5e-5, and i(vin)=-1e-4. In neospice the nodes move away from 0.5 V and the inductor currents are large. In s00, v(in_m)=3.273, v(out_net)=1.887, v(x1.6)=3.22 and i(l.x1.l01)=-0.0108. In s02 the node voltages are close to ngspice (v(out_net)=0.502), but i(l.x1.l11)=-0.0039. In s04 and s05 (KFB101-3), neospice prints 'Warning: Line 312: K element 'x1.k00' references unknown inductor 'L02' \u2014 skipping'. I could not read the subcircuit body because the .include asset and the library text are not in the repo, so I did not see the K and L cards.",
+"magnitude": "The flagged signal differs by about 1e3 (ratio 983 to 995). In s00, i(l.x1.l01) is neo -0.01080573292751532 against ng -5e-05. In s02, i(l.x1.l11) is neo -0.003903421040695395 against ng -5.000000000000013e-05. In s04, i(l.x1.l12) is neo 5.850371218016618e-05 against ng 0.0. Between 8 and 12 of 10 to 12-odd signals are marked bad. In s00 the voltage error is up to about 2.8 V.",
+"pattern": "All six samples are the same three subcircuits (kfb101, kfb801, kfb101-3) in two variants, with identical numbers per pair. The inductor branch current in neospice is about 1000 times larger than ngspice's. Every ngspice node voltage is exactly 0.5 V, and the ngspice inductor currents are small round multiples of 5e-5 (-5e-5, 1e-4). Both engines run, so there is no parse failure. The kfb101-3 samples also log a skipped K element in neospice.",
+"ngspice_behavior": "ngspice 47 runs with 'Note: Compatibility modes selected: ps a' and gives one operating-point row. It makes no error output. All node voltages are 0.5 V. i(vin)=-9.999999999999983e-05, i(l.x1.l00)=9.999999999999983e-05, i(l.x1.l01)=-5e-05, i(l.x1.l10)=9.999999999999983e-05, i(l.x1.l11)=-5.000000000000013e-05. The T-line internal nodes v(t.x1.t#int1) and v(t.x1.t#int2) are 0.5.",
+"neospice_behavior": "neospice runs the .op to completion with no error. In s00 it gives v(in_m)=3.2733704862637296, v(out_net)=1.8866852430834218, v(x1.6)=3.2245790203097697, i(l.x1.l00)=0.010855732927516484, i(l.x1.l01)=-0.01080573292751532, i(t.x1.t)=0.009850473891734417 and i(vin)=-0.0005160055729382142. In s02 it gives i(l.x1.l10)=0.003953421040695595. For kfb101-3 it also warns 'Warning: Line 312: K element 'x1.k00' references unknown inductor 'L02' \u2014 skipping' and 'Warning: Line 6: K element 'x1.k00' references unknown inductor 'L02' \u2014 skipping'.",
+"samples_read": [
+"s00",
+"s01",
+"s02",
+"s03",
+"s04",
+"s05"
+]
+}
+]

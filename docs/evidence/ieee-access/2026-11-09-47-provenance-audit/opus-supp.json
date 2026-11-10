@@ -1,0 +1,153 @@
+{
+ "root_causes": [
+  {
+   "id": "dc_convergence-ps-limit-pwr-macros",
+   "title": "Reused: 3-argument LIMIT is a hand-written clamp with wrong inverted-bound values and no bound gradients, instead of 47's .func expansion",
+   "decision": "engine_fix",
+   "mechanism": "47 ps mode defines limit as ternary_fcn(a>b, max(min(x,a),b), max(min(x,b),a)) (third_party/ngspice47-reference/source/src/frontend/inpcompat.c:697). neospice LIMIT (src/devices/asrc/expression_ast.cpp:1405-1421) tests x<=lo then x>=hi and evaluates both bounds with need_grad=false. (1) Inverted bounds: LIMIT(x,IMAX,IMIN) with IMAX>IMIN returns the first bound for any in-band x, because x<=lo is true; 47 returns x. (2) Moving bounds lose their gradient: for limit(v(4)/a7*v(8),-v(8),v(8)) at the all-zero start, 47's tie gives d/dV8=-1, neospice stamps 0 and stays on the zero fixed point, so it never takes 47's path into OPtran.",
+   "groups": [
+    "g008",
+    "g035",
+    "g040"
+   ],
+   "evidence": "Decisive test: a copy of each library with every 3-argument LIMIT textually replaced by if(a>b,max(min(x,a),b),max(min(x,b),a)) makes unmodified neospice match the reference within 1e-3. g008: 10/10 samples, 0 bad of 14-16 signals, including v(net_2)=11.2283 (s00) and 89.962 (s01). g035: 9/9 sample dirs, 0 bad of 8-89 signals. Direct reading agrees: g035/s04 GRESP LIMIT(V(OUTx,OUT)/RSER,IMAX,-IMIN) gives neo i(v.x1.vsens)=0.01=IMAX vs ng 5e-16; g040/s00 CURLIM gives neo i(v.x1.x_u8.vsense)=0.025=IMAX and v(out_net)=126.96 V. g040 applies to s00 only; after the expansion its out-of-range values disappear but 21 of 51 signals still differ, see dc_convergence-optran-endpoint. Note for g008: the 47 result is an OPtran snapshot, not a stationary DC point. In g008/s00 node 5 KCL closes only with 1.333e-4 A through C_parallel, and v(net_2)=11.23 V exceeds the 5 V source. The memory note calling this cluster a proven ngspice bug was adjudicated against 42. With the LIMIT fix neospice reproduces the 47 endpoint through its own OPtran, so no reference-defect exception is needed. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Evaluate 3-argument LIMIT as 47's expansion everywhere, reusing the MIN and MAX nodes so bound gradients and ties carry through, in the runtime evaluator, constant folding (expression_ast.cpp:99) and the .param path (src/parser/expression.cpp:290) together. Leave numparam's 2-argument limit alone.",
+   "proof_test": "Unit test of value and every partial for LIMIT against 47's macro: in-band and clamped, inverted bounds, moving bounds, and x=a=b=0. Then .op against 47 on g008 V8ZA05 and V180ZA20, g035 out_current_clamp and ina301a2_1, requiring v(net_2)=11.2283 on V8ZA05.",
+   "fundamental": true
+  },
+  {
+   "id": "device_model-recon-01-model-line-instance-defaults",
+   "title": "Reused: W and L on a MOS3 .model card are discarded, so geometry falls back to 100u/100u",
+   "decision": "engine_fix",
+   "mechanism": "47 stores a settable instance parameter found on a .model line as a model default (third_party/ngspice47-reference/source/src/spicelib/parser/inpgmod.c:159-170) and applies it before element tokens (spicelib/parser/inpdpar.c:63-100). neospice warns and drops every key missing from the model table (src/devices/model_card_utils.hpp:127-131), and the MOS3 builder reads W and L only from instance params (src/devices/mos3/mos3_factory.cpp:26-27), so W/L=1 replaces for example W=1, L=0.1u.",
+   "groups": [
+    "g011",
+    "g020",
+    "g040"
+   ],
+   "evidence": "Decisive test: ngspice 47 run on a library copy with W= and L= removed from LEVEL=3 .model cards reproduces the archived neospice values within 1e-3 on every signal, 0 bad of 6-15, for all 10 g011 and all 10 g020 samples. Example g011/s00 PHN205_PH: stripped ngspice v(net_3)=1.790652e-05 and v(x1.4)=4.195237, equal to neo. g040 applies to s04 and s05: stripped ngspice on RSU002P03 gives net_3=4.4262405551 against neo 4.426240555. MTM981400BBF (s05) has the same warnings but could not be run stripped because the extracted subckt failed .ends matching. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Port the create_model / INPdevParse default path once as planned for this id: look up unknown model keys in the instance table, store them as defaults, apply before element tokens with instance override, for all devices including MOS3.",
+   "proof_test": "ngspice 47 .op of PHN205_PH, 2N7002, BST120_PH and RSU002P03 with W/L only on the .model line, all nodes at existing tolerance (v(net_3)=1.761114514 for PHN205_PH).",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-duplicate-subckt-binding",
+   "title": "Reused: duplicate .subckt definitions bind the last definition, where 47 keeps the first",
+   "decision": "engine_fix",
+   "mechanism": "neospice overwrites the map entry on each completed definition (src/parser/netlist_parser.cpp:923 and 978, nested src/parser/subcircuit_expand.cpp:572). 47 add_subckt warns 'redefinition of .subckt %s, ignored' and renames the later one (third_party/ngspice47-reference/source/src/frontend/inpcom.c:9394-9406).",
+   "groups": [
+    "g032"
+   ],
+   "evidence": "g032/s00-s05 (OP227G, OP27C, OP27A, OP227A). OpAmp_AD.lib defines OP27C at lines 17984 and 19470 and OP27A at 17821, 17906 and 19140; reference.stderr reports the redefinitions. neo_values hold the later AD model's internal nodes (e.g. x1.x_op227g.31, 70 signals) while ng has the earlier bipolar model (30 signals). Decisive test: neospice on a library copy with later duplicates removed matches the reference, 0 bad of 30, for all six samples. g032/s06-s08 are a separate cause. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Keep the first binding and report later redefinitions at global and nested scope, as already planned for this id.",
+   "proof_test": "ngspice 47 .op of OP227G and OP27C from OpAmp_AD.lib comparing all 30 signals, plus a two-definition deck with distinguishable resistances in both orders.",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-poly-comma-coefficients",
+   "title": "Comma-separated POLY coefficients keep only the first value",
+   "decision": "engine_fix",
+   "mechanism": "47 reads POLY coefficients with MIFgettok (third_party/ngspice47-reference/source/src/xspice/enh/enhtrans.c:409-410), which treats ',' as a delimiter (src/xspice/mif/mifutil.c:70-71). neospice parse_poly_coeffs (src/parser/netlist_parser.cpp:357-380) splits on commas only for tokens starting with '('. For '2.5M,-2.0M,-2.0M' it calls parse_spice_number on the whole token and keeps only 2.5M, so every higher-order term is lost with no warning. All four call sites are affected: netlist_parser.cpp:2421 (E), 2886 (G), 3292 (H), 3361 (F).",
+   "groups": [
+    "g032"
+   ],
+   "evidence": "g032/s06-s08 (AD9618, AD9617): OpAmp_AD.lib line 10893 onward has GM1 12 9 POLY(2) 0 5 0 6 2.5M,-2.0M,-2.0M. neo i(v.x1.vm1)=0.0025 exactly, while ng 0.00248594=2.5m+2m*(1.9065-1.9135). Decisive test: replacing the commas on POLY lines with spaces gives 0 bad of 25 for all three samples, where the unmodified runs have 17-19 bad, including v(out_net) 4.76 vs 0.857. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Split coefficient tokens on commas in parse_poly_coeffs for all four source types, and make a malformed number an error rather than a truncated parse, following the MIFgettok delimiter set.",
+   "proof_test": "ngspice 47 .op on AD9617 and a POLY(2) E, G, F and H deck with comma, space and mixed separators, comparing node voltages and branch currents.",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-fh-implicit-poly",
+   "title": "F and H cards with extra coefficients and no POLY keyword are read as linear, dropping the higher coefficients",
+   "decision": "engine_fix",
+   "mechanism": "47 inp_poly_2g6_compat (third_party/ngspice47-reference/source/src/frontend/inpcom.c:9793-9941, called at 1183) inserts poly(1) as the fourth token on e, g, f and h lines with extra tokens that are not excluded by keyword. neospice has an equivalent for E and G only (src/parser/netlist_parser.cpp:2797 and 3225). The H linear branch reads tokens[4] only (netlist_parser.cpp:3303-3313) and the F linear branch likewise (3371-3388), so 'H1 2 0 VLED -.8 93.3' becomes a transresistance of -0.8 and 93.3 is ignored. The E/G paths also do not apply 47's exclusion list.",
+   "groups": [
+    "g040"
+   ],
+   "evidence": "g040/s01 4N40, Sborka.lib: H1 2 0 VLED -.8 93.3. neo v(out_net)=-1.715e-7=-0.8*i(vled). ng v(out_net)=-0.798226=-0.8+93.3*1.9019e-5, and the reference signal is i(a$poly$h.x1.h1), showing the poly translation. Decisive test: inserting POLY(1) in a library copy gives 0 bad of 13 in neospice. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Port inp_poly_2g6_compat as one front-end pass ahead of E, F, G and H dispatch, with 47's exclusions (value, vol, table, laplace, cur, vccs, vcvs, ccvs, cccs, ic=, m=), and remove the separate E/G heuristics.",
+   "proof_test": "ngspice 47 .op on 4N40, and a deck of E, G, F and H with implicit coefficient lists, including m= and ic= tails that must stay linear.",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-unbraced-assignment-values",
+   "title": "Unbraced key=expression values are not wrapped for numparam, and R=value without a model is rejected",
+   "decision": "engine_fix",
+   "mechanism": "47 inp_fix_param_values (third_party/ngspice47-reference/source/src/frontend/inpcom.c:4921-5000, called at 1160) puts braces around the right-hand side of each assignment that is not already numeric or braced, and r is a resistor instance alias (spicelib/devices/res/res.c:15). neospice has no such pass. The resistor branch calls parse_value on tokens[3] and accepts r= only when tokens[3] names a known model (src/parser/netlist_parser.cpp:2063-2090), otherwise it warns and drops the device.",
+   "groups": [
+    "g040"
+   ],
+   "evidence": "g040/s02 SWeq, Sborka.lib: R 1 2 R=if((x==y),Rmin,Rmax). neo stderr 'Resistor x1.r has unrecognized value/model' and v(net_2)=0. 47 listing expand shows 'r.x1.r net_1 net_2 r= 1.0e-06' and v(net_2)=4.9505. Experiments: R 1 2 {if(...)} gives the 47 result in neospice. R 1 2 R={if(...)} still fails with unrecognized value 'R=1e-06', so both the bracing pass and the R= key are needed. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Port inp_fix_param_values as a front-end pass applied before dispatch, with its exclusions, and parse R= (and the resistance alias) as the instance value regardless of model presence. Review C and L assignment forms in the same pass.",
+   "proof_test": "ngspice 47 .op on SWeq with x==y and x!=y, plus R, C and L decks using key=ident, key=expr(...) and braced forms, at top level and in a subcircuit.",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-gnd-subckt-port",
+   "title": "A subcircuit port named gnd is treated as global ground instead of a formal port, and mixed-case Gnd becomes a stray node",
+   "decision": "engine_fix",
+   "mechanism": "47 in ps mode does not make gnd global (third_party/ngspice47-reference/source/src/frontend/inpcom.c:1919-1923) and inp_fix_gnd_name leaves gnd unchanged inside a subcircuit whose .subckt line lists it (inpcom.c:2366-2375). neospice's is_global_node always treats lowercase gnd as global, so it is never substituted during expansion (src/parser/subcircuit_expand.cpp:62-65). Circuit::node then maps only exact 'gnd' and 'GND' to ground (src/core/circuit.cpp:145), so a port spelled 'Gnd' stays a literal shared node.",
+   "groups": [
+    "g040",
+    "g022"
+   ],
+   "evidence": "g040/s03 74AHC1G02 has port gnd, bound to out_net in the fixture. neo v(x1.av)=-2.5, the midpoint of diodes to -5 V and to real ground, vs ng -4.2451. Decisive test: renaming the port to gndx in a copy gives neospice v(in_m)=-4.3147209, v(out_net)=-3.8132038 and v(x1.av)=-4.2450515, matching the reference. g022/s02 and s03 H11L1 ports 'Anode Cathode Vcc Gnd Out' produce '[topology WARNING] Floating node Gnd'. This is a neospice-only symptom, but those two samples are BOTH_FAIL for the reason in parser_input-fatal-error-parity, so g022 here is secondary. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Normalize node names to lower case in the front end as 47 does, then port inp_fix_gnd_name's rule: in ps mode a gnd listed on the .subckt line is an ordinary formal port for that subcircuit, and other gnd occurrences map to 0. Preserve the non-ps '.global gnd' behaviour from inpcom.c:1919. Replace the separate lname=='gnd' checks in netlist_parser.cpp (2566, 2716, 3013, 3151, 3709) with the single normalized rule.",
+   "proof_test": "ngspice 47 .op with a subcircuit port named gnd, GND and Gnd bound to a non-ground net, a subcircuit using gnd without listing it, and 74AHC1G02 comparing all 15 signals, in psa and default modes.",
+   "fundamental": true
+  },
+  {
+   "id": "device_model-recon-14-transmission-lines",
+   "title": "Reused: the T-line DC stamp omits 47's (1-gmin) term, leaving a loop with inductors exactly singular",
+   "decision": "remigrate_from_47",
+   "mechanism": "47 TRAload in MODEDC stamps -(1-CKTgmin)*Z0 on the cross branch terms (third_party/ngspice47-reference/source/src/spicelib/devices/tra/traload.c:56 and 59), which gives V1-V2=gmin*Z0*I, a tiny series resistance. neospice stamps -Z0 and states that the wave equations imply V1=V2 (src/devices/tline.cpp:166-174). With L10 and L11 shorting both T ports at DC, the T equation becomes linearly dependent on the inductor equations, the matrix is singular, and neospice falls through to its OPtran endpoint.",
+   "groups": [
+    "g041"
+   ],
+   "evidence": "Both KFB101 definitions have L10 5 outa and L11 6 outb in parallel with T 5 6 outa outb. neo takes 188 ms and ends at v(in_m)=3.27 with v(in_p)=0.49999999999949996, its OPtran signature, where ng is all 0.5 V. Decisive test: a 1.5e-10 ohm (gmin*Z0) series resistor at a T port gives direct convergence in 0.07 ms and v=0.5 everywhere, i(l00)=1e-4, i(l01)=-5e-5, i(l10)=1e-4, i(l11)=-5e-5, equal to 47. The same substitution plus pairwise K on KFB101-3 leaves one signal off, i(l.x1.l11) -4.998e-5 vs -5.045e-5, which the series-R approximation does not claim to reproduce. Experiments used the ngspice 47 CLI (-D ngbehavior=psa) and the newest worktree neospice binary, which reproduced the archived neo_values exactly (g032/s00 70/70, g032/s08 25/25, g040/s03 15/15, kfb101 11/11).",
+   "fix_plan": "Translate the TRA DC stamp from traload.c including its internal nodes and the (1-CKTgmin) term as part of the existing TRA re-migration, rather than adding a fixed resistance.",
+   "proof_test": "ngspice 47 .op on KFB101 and KFB801 comparing all node voltages and i(l.*), and a T-line deck with a parallel DC inductor loop at two gmin values.",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-k-multi-inductor-subckt-prefix",
+   "title": "Reused: K with three inductors in a subcircuit prefixes only the first two names",
+   "decision": "engine_fix",
+   "mechanism": "47 inp_compat splits K L1 L2 L3 k into pairwise cards (third_party/ngspice47-reference/source/src/frontend/inpcom.c:7061-7098). neospice prefixes only two names on expansion (src/parser/subcircuit_expand.cpp:1560-1568), so the third is unresolved and the K is skipped (src/parser/netlist_parser.cpp:3898-3906).",
+   "groups": [
+    "g041"
+   ],
+   "evidence": "g041/s04 and s05 KFB101-3 card K00 L00 L01 L02 0.999: neo warns 'K element x1.k00 references unknown inductor L02 - skipping'. A hand pairwise split in the KFB101-3 deck, together with the T-line stamp change, gives 26 of 27 reference signals within 1e-3.",
+   "fix_plan": "Apply the pairwise split before expansion as already planned for this id.",
+   "proof_test": "ngspice 47 .op and .tran on KFB101-3 after the T-line fix, plus a three-inductor K in a subcircuit.",
+   "fundamental": true
+  },
+  {
+   "id": "parser_input-fatal-error-parity",
+   "title": "Reused: neospice continues past input 47 treats as fatal, so both-fail decks fail for a different reason",
+   "decision": "engine_fix",
+   "mechanism": "47 stops on an undefined numparam parameter (third_party/ngspice47-reference/source/src/frontend/numparam/xpressn.c:405) and an unknown instance parameter (spicelib/parser/inpdpar.c:130). neospice warns and substitutes 0 (src/parser/expression.cpp:406-408, src/devices/asrc/expression_ast.cpp:548), and silently ignores unknown L parameters in the loop at src/parser/netlist_parser.cpp:2254-2262.",
+   "groups": [
+    "g006",
+    "g022"
+   ],
+   "evidence": "Both-fail classification: neospice defect, because 47 fails at parsing while neospice fails later for a different reason. g006 (10 samples read): reference.stderr has 'Undefined parameter [ron/kp/cpar/rcoil/vcc2]' or a fatal bad V line (s05, msensor.lib:704 stray text 'voltage.'); neospice logs 'Unknown parameter X - defaulting to 0' and ends in DC failure or a parse error on a different name. g022/s00, s01, s04, s05, s06 Wurth: 47 'unknown parameter (rser)' on Lpri1; neospice ignores Rser. Its later topology error on nodes 6 and 8 is real, because the library puts Lsec1 on nodes that are not ports (.subckt 750313439_B 2 4 5 7 with Lsec1 6 8), so that downstream failure is a library defect and only the Rser handling is neospice's. g022/s02 and s03 H11L1: 47 stops on numparam syntax ({ion}-{ioff}) or a .subckt/.ends mismatch in Sborka.lib. No numeric comparison exists for these groups.",
+   "fix_plan": "Raise a parse error naming the card at each listed path where 47 is fatal, and remove zero substitution, as already planned for this id. Keep extensions only where named and documented.",
+   "proof_test": "ngspice 47 deck set: undefined {param}, L with rser=, undefined parameter in B expressions, stray text line. Both engines must reject with no operating point; a valid companion deck in each class must still match.",
+   "fundamental": true
+  },
+  {
+   "id": "dc_convergence-optran-endpoint",
+   "title": "Reused: after the LIMIT fix, LMV761 still lands on a different OPtran endpoint",
+   "decision": "needs_runtime_evidence",
+   "mechanism": "47 reaches this result only via OPtran and returns the last transient point (third_party/ngspice47-reference/source/src/spicelib/analysis/cktop.c:94-101, optran.c:482). neospice's OPtran is at src/core/convergence.cpp:755-939. The internals have not been compared for this deck.",
+   "groups": [
+    "g040"
+   ],
+   "evidence": "g040/s00 only. reference.stderr: every aid fails, then 'Transient op finished successfully'; ng v(x1.x_ucdt.vox)=0.4999996 while vix=1.0, a delay-line point that is not stationary. With LIMIT expanded neospice goes to the other comparator state: v(out_net)=4.90 vs 0.10, v(x1.av2)=-9.99e7 vs +9.99e7. The T-line history and TEMP-dependent VCCS_IQ were not separated, so no specific OPtran defect is claimed.",
+   "fix_plan": "After the LIMIT and T-line fixes, trace method and OPtran steps on both sides for LMV761 and fix the first divergence at its source.",
+   "proof_test": "OPtran step trace comparison on LMV761 against 47.",
+   "fundamental": false
+  }
+ ]
+}
