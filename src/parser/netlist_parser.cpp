@@ -3231,15 +3231,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             if (!val_given) r->set_resistance_not_given();
 
             // First pass: apply model defaults (if model reference present)
-            const ResistorModel* resistor_temperature_model = nullptr;
+            std::string resistor_card_key;
             for (size_t k = 3; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = res_models.find(tok_lower);
                     if (mit != res_models.end()) {
                         resistor_model_key = tok_lower;
-                        resistor_temperature_model = temperature_model(
-                            state, "r", ensure_model(state, tok_lower), &to_resistor_model);
+                        resistor_card_key = tok_lower;
                         const auto& rm = mit->second;
                         r->set_tc1(rm.tc1);
                         r->set_tc2(rm.tc2);
@@ -3276,9 +3275,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     rac_given = true;
                 }
             }
-            if (resistor_temperature_model)
-                r->set_temperature_model(resistor_temperature_model, tc1_given, tc2_given,
-                                         rac_given);
+            // Made once the card has been read, so a card taken back from
+            // library text leaves no model to evaluate.
+            if (!resistor_card_key.empty())
+                if (const auto* model = temperature_model(
+                        state, "r", ensure_model(state, resistor_card_key), &to_resistor_model))
+                    r->set_temperature_model(model, tc1_given, tc2_given, rac_given);
             auto [setup_it, inserted] = state.setup_model_order.emplace(
                 "r:" + resistor_model_key, state.next_setup_model_order);
             if (inserted)
@@ -3310,14 +3312,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             auto c = std::make_unique<Capacitor>(name, np, nn, val);
 
             // First pass: apply model defaults (if model reference present)
-            const CapacitorModel* capacitor_temperature_model = nullptr;
+            std::string capacitor_card_key;
             for (size_t k = 4; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = cap_models.find(tok_lower);
                     if (mit != cap_models.end()) {
-                        capacitor_temperature_model = temperature_model(
-                            state, "c", ensure_model(state, tok_lower), &to_capacitor_model);
+                        capacitor_card_key = tok_lower;
                         const auto& cm = mit->second;
                         c->set_tc1(cm.tc1);
                         c->set_tc2(cm.tc2);
@@ -3348,8 +3349,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (tok.starts_with("ic="))
                     c->set_ic(parse_spice_number(tok.substr(3)));
             }
-            if (capacitor_temperature_model)
-                c->set_temperature_model(capacitor_temperature_model, c_tc1_given, c_tc2_given);
+            if (!capacitor_card_key.empty())
+                if (const auto* model = temperature_model(
+                        state, "c", ensure_model(state, capacitor_card_key), &to_capacitor_model))
+                    c->set_temperature_model(model, c_tc1_given, c_tc2_given);
             ckt.add_device(std::move(c));
 
         } else if (elem_type == 'l') {
@@ -3399,10 +3402,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // First pass: apply model defaults (if model reference present)
             // Check tokens[3] (already checked above) and also scan remaining
             // tokens for bare model names.
-            const InductorModel* inductor_temperature_model = nullptr;
+            std::string inductor_card_key;
             if (model_it != ind_models.end()) {
-                inductor_temperature_model = temperature_model(
-                    state, "l", ensure_model(state, tok3_lower), &to_inductor_model);
+                inductor_card_key = tok3_lower;
                 const auto& im = model_it->second;
                 l->set_tc1(im.tc1);
                 l->set_tc2(im.tc2);
@@ -3412,8 +3414,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = ind_models.find(tok_lower);
                     if (mit != ind_models.end()) {
-                        inductor_temperature_model = temperature_model(
-                            state, "l", ensure_model(state, tok_lower), &to_inductor_model);
+                        inductor_card_key = tok_lower;
                         const auto& im = mit->second;
                         l->set_tc1(im.tc1);
                         l->set_tc2(im.tc2);
@@ -3444,8 +3445,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (tok.starts_with("ic="))
                     l->set_ic(parse_spice_number(tok.substr(3)));
             }
-            if (inductor_temperature_model)
-                l->set_temperature_model(inductor_temperature_model, l_tc1_given, l_tc2_given);
+            if (!inductor_card_key.empty())
+                if (const auto* model = temperature_model(
+                        state, "l", ensure_model(state, inductor_card_key), &to_inductor_model))
+                    l->set_temperature_model(model, l_tc1_given, l_tc2_given);
             ckt.add_device(std::move(l));
 
         } else if (elem_type == 'v') {
