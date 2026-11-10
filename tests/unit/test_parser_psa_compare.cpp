@@ -1960,3 +1960,143 @@ TEST(ParserPsaCompare, CurrentSwitchResistorControlIsRejectedLikeNgspice47) {
         "w_resistor_control", "t\n.model sw CSW(It=1m)\nV1 a 0 1\nR1 a b 1k\n"
                               "W1 b 0 R1 sw\n.op\n.end\n");
 }
+
+// ngspice 47 create_model (inpgmod.c) looks each .model keyword up in the
+// model table first and then in the instance table. A settable instance
+// parameter becomes a default for every instance of the model, applied before
+// the element line's own parameters (INPdevParse, inpdpar.c), so an instance
+// value overrides it. The baseline dropped W and L from a LEVEL=3 card with
+// "unknown MOS3 parameter" and simulated W=L=100u (corpus case
+// BST122/PLP). The deck covers MOS1/2/3/9 and BSIM4, NMOS and PMOS, an
+// instance L overriding the card, AD/AS defaults and an explicit NRD=0
+// against a card NRD with RSH (the given flag follows presence, not value).
+TEST(ParserPsaCompare, ModelLineInstanceDefaultsMatchNgspice47) {
+    expect_op_matches_ngspice47("model_instance_defaults", R"(MOS geometry defaults on the .model line
+.subckt BSTX d g s
+M1 d g s s MOST1
+D1 s d DBODY
+.model MOST1 NMOS (LEVEL=3 W=7.6m L=2u KP=10.33u VTO=1.9 RD=4 RS=0.5 THETA=0.05)
+.model DBODY D (IS=1e-12)
+.ends
+X1 net_1 net_2 net_3 BSTX
+VSTIM stim 0 DC 5
+RSTIM stim net_1 1k
+VG net_2 0 4.5
+R_3 net_3 0 100k
+Vdd vdd 0 5
+Rp1 p1 0 10k
+M2 p1 0 vdd vdd PM3 L=4u
+.model PM3 PMOS (LEVEL=3 W=400u L=2u KP=5u VTO=-1)
+Rn1 vdd n1 10k
+M3 n1 net_2 0 0 NM1
+.model NM1 NMOS (LEVEL=1 W=20u L=1u AD=40p AS=40p KP=20u VTO=0.7 CJ=1e-4 RSH=20)
+Rn2 vdd n2 10k
+M4 n2 net_2 0 0 NM2 W=10u
+.model NM2 NMOS (LEVEL=2 W=20u L=2u KP=20u VTO=0.7 RSH=50 NRD=2)
+Rn3 vdd n3 10k
+M5 n3 net_2 0 0 NM9 NRD=0
+.model NM9 NMOS (LEVEL=9 W=20u L=2u KP=20u VTO=0.7 RSH=500 NRD=3)
+Rn4 vdd n4 10k
+M6 n4 net_2 0 0 NB4
+.model NB4 NMOS (LEVEL=14 VERSION=4.7.0 W=2u L=0.5u NRD=2 NRS=2 RSH=200 RDSMOD=1)
+.op
+.end
+)");
+}
+
+// create_model's token walk (inpgmod.c:135-189): a keyword that no table
+// knows is reported "unrecognized parameter - ignored" and the next token is
+// read as a new name, so trailing prose with a double-quoted word solves
+// (OpAmp_BB.lib OPA623X2, where the baseline evaluated "MACROMODEL" as an
+// expression and aborted). A flag parameter is set by its presence whatever
+// follows it (PMOS=0 selects PMOS, inpgval.c). An integer parameter rounds
+// with floor(0.5 + x) (TLEV=1.6 is 2), and LEVEL rounds with (int)(x + 0.5)
+// (2.6 selects MOS3) with an out-of-range level replaced by 1 (inpfindl.c).
+TEST(ParserPsaCompare, ModelCardTokenWalkMatchesNgspice47) {
+    expect_op_matches_ngspice47("model_token_walk", R"(model-card token walk
+.options temp=75
+V1 a 0 1
+R1 a b 1k
+D1 b 0 DT
+.model DT D(IS=1e-14 N=1.2 TLEV=1.6 EG=1.0 XTI=5) * trailing AMPLIFIER "MACROMODEL" words
+Vdd vdd 0 5
+Vg g 0 2
+Rk vdd k 10k
+M1 k g 0 0 NK
+.model NK NMOS(LEVEL=1 VTO=0.8 KP=30u W=20u L=2u)
+Rq vdd q 10k
+M2 q g 0 0 NQ
+.model NQ NMOS(LEVEL=2.6 THETA=0.3 VTO=0.8 KP=30u W=20u L=2u)
+Rr vdd r 10k
+M3 r g 0 0 NR
+.model NR NMOS(LEVEL=150 THETA=0.3 VTO=0.8 KP=30u W=20u L=2u)
+Rs vdd s 10k
+M4 s g 0 0 NS
+.model NS NMOS(LEVEL=1 VTO=-0.8 KP=30u W=20u L=2u PMOS=0)
+.op
+.end
+)");
+}
+
+// In PSpice compatibility mode inpcompat.c renames only the first of T_ABS,
+// T_REL_GLOBAL and T_MEASURED on a .model line, here T_ABS to temp. For a
+// JFET that is an instance parameter, so it becomes an instance default that
+// an instance TEMP overrides, and T_MEASURED stays an unrecognized word. The
+// baseline kept a JFET-only model temperature and also applied T_MEASURED.
+TEST(ParserPsaCompare, JfetModelTAbsIsAnInstanceDefaultLikeNgspice47) {
+    expect_op_matches_ngspice47("jfet_t_abs", R"(JFET T_ABS instance default
+.model JT NJF(VTO=-2 BETA=1m IS=1e-12 T_ABS=120 T_MEASURED=60)
+V1 a 0 1
+R1 a g1 1k
+J1 0 g1 0 JT
+R2 a g2 1k
+J2 0 g2 0 JT TEMP=27
+.op
+.end
+)");
+}
+
+// .options DEFW, DEFL, DEFAD and DEFAS replace the 100u/100u/0/0 geometry of a
+// MOS1/2/3/9 instance that gives none, neither on its line nor through the
+// .model line (mos*temp.c, mos9set.c, cktinit.c). The baseline ignored them.
+TEST(ParserPsaCompare, MosDefaultGeometryOptionsMatchNgspice47) {
+    expect_op_matches_ngspice47("mos_def_options", R"(MOS default geometry options
+.options defw=30u defl=3u defad=50p defas=60p
+Vdd vdd 0 5
+Vg g 0 2
+R1 vdd d1 10k
+M1 d1 g 0 0 N1
+.model N1 NMOS(LEVEL=1 VTO=0.8 KP=30u CJ=1e-3 IS=1e-10)
+R2 vdd d2 10k
+M2 d2 g 0 0 N2
+.model N2 NMOS(LEVEL=2 VTO=0.8 KP=30u)
+R3 vdd d3 10k
+M3 d3 g 0 0 N3
+.model N3 NMOS(LEVEL=3 VTO=0.8 KP=30u)
+R9 vdd d9 10k
+M9 d9 g 0 0 N9
+.model N9 NMOS(LEVEL=9 VTO=0.8 KP=30u)
+.op
+.end
+)");
+}
+
+// HFET2 (Z card, LEVEL=6): element-line TEMP and .model-line instance
+// defaults (L, W, TEMP) go through HFET2pTable as in INPdevParse. The
+// baseline ignored TEMP on the Z line and dropped L/W/TEMP from the card.
+TEST(ParserPsaCompare, Hfet2InstanceParametersMatchNgspice47) {
+    expect_op_matches_ngspice47("hfet2_instance", R"(HFET2 instance temperature and model defaults
+Vd d 0 2
+Vg g 0 0.3
+R1 d d1 100
+Z1 d1 g 0 HF2 TEMP=80
+R2 d d2 100
+Z2 d2 g 0 HF2
+R3 d d3 100
+Z3 d3 g 0 HF2T
+.model HF2 NHFET(LEVEL=6 VTO=0.15 L=1u W=10u)
+.model HF2T NHFET(LEVEL=6 VTO=0.15 TEMP=60 W=20u)
+.op
+.end
+)");
+}

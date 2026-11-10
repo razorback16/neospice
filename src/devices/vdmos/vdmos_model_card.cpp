@@ -20,11 +20,22 @@ std::unique_ptr<VDMOSModelCard> to_vdmos_card(const ModelCard& card) {
     if (filtered.params.count("pchan")) ucb.VDMOStype = -1;
     for (const char* annotation : {"pchan", "nchan", "ron", "vds", "qg", "mfg"})
         filtered.params.erase(annotation);
+    filtered.tokens.clear();
+    for (size_t i = 0; i < card.tokens.size(); ++i) {
+        const auto& text = card.tokens[i].text;
+        if (text.starts_with("pchan") || text.starts_with("nchan")) continue;
+        if (text == "ron" || text == "vds" || text == "qg" || text == "mfg") {
+            ++i;  // The annotation and its value form one token there.
+            continue;
+        }
+        filtered.tokens.push_back(card.tokens[i]);
+    }
 
     namespace S = vdmos::Shim;
     convert_model_card_params<S::IfParm, S::IfValue>(
         filtered, ucb, vdmos::VDMOSmPTable, vdmos::VDMOSmPTSize,
-        vdmos::VDMOSmParam, "VDMOS", out.get());
+        vdmos::VDMOSmParam, "VDMOS", out.get(),
+        vdmos::VDMOSpTable, vdmos::VDMOSpTSize);
 
     return out;
 }

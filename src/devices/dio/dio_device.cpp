@@ -107,25 +107,6 @@ DIODevice::make(std::string name,
 // declare_internal_nodes
 // ---------------------------------------------------------------------------
 void DIODevice::declare_internal_nodes(Circuit& ckt) {
-    // PSpice T_ABS / T_REL_GLOBAL become instance temp/dtemp defaults and
-    // T_MEASURED the model tnom, but only in compatibility mode (ngspice 47
-    // inpcompat.c). Defaults are applied before the instance's own values
-    // (inpdpar.c), so an explicit instance TEMP/DTEMP wins.
-    if (card_) {
-        const bool compat = ckt.options.pspice_compat;
-        if (compat && card_->pspice_t_abs && !instance_temp_given_) {
-            inst_.DIOtemp = *card_->pspice_t_abs + 273.15;
-            inst_.DIOtempGiven = 1;
-        }
-        if (compat && card_->pspice_t_rel_global && !instance_dtemp_given_) {
-            inst_.DIOdtemp = *card_->pspice_t_rel_global;
-            inst_.DIOdtempGiven = 1;
-        }
-        if (compat && card_->pspice_t_measured) {
-            model_->DIOnomTemp = *card_->pspice_t_measured + 273.15;
-            model_->DIOnomTempGiven = 1;
-        }
-    }
     ucb_declare_internal_nodes<Shim::Matrix, Shim::Ckt>(
         ckt, name_,
         [this, &ckt](Shim::Matrix& m, Shim::Ckt& c) {
@@ -529,6 +510,25 @@ void DIODevice::set_ic(double vd, bool vd_given) {
         inst_.DIOinitCond = vd;
         inst_.DIOinitCondGiven = 1;
     }
+}
+
+// ---------------------------------------------------------------------------
+// set_instance_param -- ngspice 47 DIOparam through DIOpTable
+//
+// INPdevParse looks the keyword up in DIOpTable and calls DIOparam
+// without checking IF_SET.
+// ---------------------------------------------------------------------------
+bool DIODevice::set_instance_param(std::string_view key, double value) {
+    for (int i = 0; i < dio::DIOpTSize; ++i) {
+        if (key != dio::DIOpTable[i].keyword) continue;
+        Shim::IfValue v{};
+        const int dtype = dio::DIOpTable[i].dataType & 0x1F;
+        if (dtype & Shim::IF_REAL) v.rValue = value;
+        else if (dtype & (Shim::IF_INTEGER | Shim::IF_FLAG)) v.iValue = static_cast<int>(value);
+        else return false;
+        return dio::DIOparam(dio::DIOpTable[i].id, &v, &inst_, nullptr) == 0;
+    }
+    return false;
 }
 
 } // namespace neospice

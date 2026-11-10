@@ -81,7 +81,15 @@ std::unique_ptr<Device> DeviceRegistry::build_device(
 
     for (const auto& e : entries) {
         auto dev = e.build(name, nodes, params, card);
-        if (dev) return dev;
+        if (!dev) continue;
+        // INPdevParse (inpdpar.c): the .model line's instance defaults come
+        // first and the instance's own parameters override them.
+        const auto* defaults = card.instance_defaults();
+        if (defaults && !defaults->empty()) {
+            for (const auto& [key, value] : *defaults) (void)dev->set_instance_param(key, value);
+            for (const auto& [key, value] : params) (void)dev->set_instance_param(key, value);
+        }
+        return dev;
     }
     return nullptr;
 }

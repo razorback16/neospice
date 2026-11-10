@@ -1947,6 +1947,11 @@ ModelCard* NetlistParser::ensure_model(ParseState& state, const std::string& nam
                                    card.temperature_expressions.end());
                 card.params = std::move(merged);
                 card.temperature_expressions = std::move(expressions);
+                // create_model reads the base assignments, then the derived.
+                auto tokens = base->tokens.empty() && !base->params.empty()
+                    ? model_card_tokens_from_params(*base) : base->tokens;
+                tokens.insert(tokens.end(), card.tokens.begin(), card.tokens.end());
+                card.tokens = std::move(tokens);
                 card.ako_base.clear();
             }
         }
@@ -2301,6 +2306,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             else if (key == "trtol")  ckt.options.trtol  = val;
                             else if (key == "chgtol") ckt.options.chgtol = val;
                             else if (key == "minbreak") ckt.options.minbreak = val;
+                            else if (key == "defm") ckt.options.defm = val;
+                            else if (key == "defl") ckt.options.defl = val;
+                            else if (key == "defw") ckt.options.defw = val;
+                            else if (key == "defad") ckt.options.defad = val;
+                            else if (key == "defas") ckt.options.defas = val;
                             else if (key == "temp") {
                                 ckt.options.temp = val + 273.15;
                             } else if (key == "tnom") {

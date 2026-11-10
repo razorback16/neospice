@@ -89,7 +89,9 @@ MOS3Device::make(std::string name,
 void MOS3Device::declare_internal_nodes(Circuit& ckt) {
     ucb_declare_internal_nodes<Shim::Matrix, Shim::Ckt>(
         ckt, name_,
-        [this](Shim::Matrix& m, Shim::Ckt& c) {
+        [this, &ckt](Shim::Matrix& m, Shim::Ckt& c) {
+            // mos3setup defaults AD from .options DEFAD.
+            c.CKTdefaultMosAD = ckt.options.defad;
             UCB_SPLICE_INSTANCE(MOS3);
             int states = 0;
             int rc = MOS3setup(&m, model_, &c, &states);
@@ -200,6 +202,11 @@ void MOS3Device::evaluate(const std::vector<double>& voltages,
     if (!sim_opts) sim_opts = &fallback;
     ckt.CKTtemp    = sim_opts->temp;
     ckt.CKTnomTemp = sim_opts->tnom;
+    ckt.CKTdefaultMosM = sim_opts->defm;
+    ckt.CKTdefaultMosL = sim_opts->defl;
+    ckt.CKTdefaultMosW = sim_opts->defw;
+    ckt.CKTdefaultMosAD = sim_opts->defad;
+    ckt.CKTdefaultMosAS = sim_opts->defas;
     ckt.CKTgmin    = sim_opts->gmin;
     ckt.CKTdeviceGainFact = sim_opts->device_gain_fact; // [3B] variable-gain homotopy
     ckt.CKTreltol  = sim_opts->reltol;

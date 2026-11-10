@@ -21,11 +21,6 @@ namespace neospice {
 struct VBICModelCard : ModelCardRuntime {
     vbic::VBICModel ucb{};   // aggregate UCB model fields
 
-    /// Settable instance keywords given on the .model line (ngspice 47
-    /// inpgmod.c create_model). Applied to every instance before its own
-    /// element-line parameters.
-    std::vector<std::pair<std::string, double>> instance_defaults;
-
     VBICModelCard() = default;
     ~VBICModelCard();
 

@@ -200,8 +200,6 @@ void resolve_bjts(
                 try {
                     card_it = vbic_cards.emplace(q.model_name,
                                                   to_vbic_card(it->second)).first;
-                    if (ckt.options.pspice_compat)
-                        apply_vbic_pspice_temperature(it->second, *card_it->second);
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping BJT '%s'\n",
                             q.line_number, e.what(), q.name.c_str());
@@ -237,8 +235,6 @@ void resolve_bjts(
                 try {
                     card_it = bjt_cards.emplace(q.model_name,
                                                 to_bjt_card(it->second)).first;
-                    if (ckt.options.pspice_compat)
-                        apply_bjt_pspice_temperature(it->second, *card_it->second);
                 } catch (const ParseError& e) {
                     fprintf(stderr, "Warning: Line %d: %s — skipping BJT '%s'\n",
                             q.line_number, e.what(), q.name.c_str());

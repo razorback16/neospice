@@ -83,7 +83,10 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
     if (!params_str.empty()) {
 
         // Split only outside balanced expressions. Parentheses and commas
-        // inside braces or quotes belong to the expression, not the card.
+        // inside braces or single quotes belong to the expression, not the
+        // card. ngspice 47 replaces every double quote on a .model line with a
+        // space when it reads the deck (inp_casefix, inpcom.c), so a double
+        // quote separates tokens and never starts an expression.
         std::vector<std::string> ptokens;
         std::string token;
         int braces = 0;
@@ -95,7 +98,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
             if (quote) {
                 token += c;
                 if (c == quote) quote = 0;
-            } else if (c == '\'' || c == '"') {
+            } else if (c == '\'' && !braces) {
                 quote = c; token += c;
             } else if (c == '{') {
                 ++braces; token += c;
@@ -106,7 +109,8 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                 token += c;
             } else if (c == '=') {
                 flush(); ptokens.emplace_back("=");
-            } else if (std::isspace(static_cast<unsigned char>(c)) || c == ',' || c == '(' || c == ')') {
+            } else if (std::isspace(static_cast<unsigned char>(c)) || c == ',' || c == '(' ||
+                       c == ')' || c == '"') {
                 flush();
             } else {
                 token += c;
@@ -115,23 +119,73 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
         if (braces || quote) throw ParseError("Model '" + card.name + "': unterminated expression");
         flush();
 
-        // ngspice 47 create_model (inpgmod.c) reads each parameter name with
-        // INPgetTok, which skips '=' as a separator, and then reads the value
-        // with INPgetValue/INPevaluate, which skips a leading '=' as well. The
-        // '=' is therefore optional: "IS=1e-14", "IS 1e-14" and "IS(1e-14)"
-        // are the same assignment. A name that parses as a number is not a
+        // numparam substitutes expressions before create_model reads the
+        // line: a braced or single-quoted expression, or a bare .param name,
+        // becomes its value. A digit-led token is a number to INPevaluate.
+        // Any other word reads as no number. TEMPER expressions are deferred.
+        struct Value {
+            std::optional<double> number;
+            std::string expression;  // Set for a deferred TEMPER expression.
+        };
+        auto evaluate = [&](const std::string& value_token) -> Value {
+            std::string expression = value_token;
+            const bool quoted = expression.size() >= 2 &&
+                expression.front() == '\'' && expression.back() == '\'';
+            if (quoted) expression = expression.substr(1, expression.size() - 2);
+            const bool is_expression = quoted || expression.find('{') != std::string::npos ||
+                params.contains(to_lower(expression));
+            Value value;
+            if (is_expression) {
+                if (pspice_temperature_alias)
+                    expression = canonical_temperature_expression(expression);
+                expression = subst_param_names(expression, params);
+                if (has_temperature_identifier(expression)) {
+                    value.expression = std::move(expression);
+                    return value;
+                }
+                value.number = eval_expression(expression, {});
+            } else {
+                try {
+                    value.number = parse_spice_number(value_token);
+                } catch (const ParseError&) {
+                    return value;  // A word such as mfg=USSR is not a number.
+                }
+            }
+            if (!std::isfinite(*value.number))
+                throw ParseError("Model '" + card.name + "': non-finite value '" +
+                                 value_token + "'");
+            return value;
+        };
+        std::vector<Value> values(ptokens.size());
+        std::vector<bool> is_value(ptokens.size(), false);
+        auto value_of = [&](size_t index) -> const Value& {
+            if (!is_value[index]) {
+                values[index] = evaluate(ptokens[index]);
+                is_value[index] = true;
+            }
+            return values[index];
+        };
+        // DEV/LOT annotations are PSpice tolerance syntax, not parameters.
+        std::vector<bool> annotation(ptokens.size(), false);
+
+        // The name and value pairs below are a summary of the card (LEVEL,
+        // VERSION and other lookups use it). The device conversion walks
+        // card.tokens with the device tables, as create_model does.
+        //
+        // create_model (inpgmod.c) reads each parameter name with INPgetTok,
+        // which skips '=' as a separator, and then reads the value with
+        // INPgetValue/INPevaluate, which skips a leading '=' as well. The '='
+        // is therefore optional: "IS=1e-14", "IS 1e-14" and "IS(1e-14)" are
+        // the same assignment. A name that parses as a number is not a
         // parameter and is dropped without a warning.
         //
-        // A name with no value after it is kept as a flag (value 1.0, e.g.
-        // LTRA nocontrol, VDMOS pchan) and recorded in valueless_params. For a
-        // real or integer parameter ngspice's INPevaluate fails on the next
-        // token, leaves it unread and stores 0; convert_model_card_params
-        // applies that rule because only the device table knows the type.
+        // A name with no value after it is kept as a flag (value 1.0) and
+        // recorded in valueless_params.
         // After each value, check for PSpice DEV/LOT tolerance annotations.
         auto is_value_token = [&](const std::string& tok) {
             if (tok.empty()) return false;
             const char c0 = tok[0];
-            if (c0 == '{' || c0 == '\'' || c0 == '"') return true;
+            if (c0 == '{' || c0 == '\'') return true;
             // INPevaluate: optional sign, then a digit or '.'.
             size_t p = (c0 == '+' || c0 == '-') ? 1 : 0;
             if (p < tok.size() &&
@@ -158,51 +212,31 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
             size_t vi = i + 1;
             bool had_equals = false;
             while (vi < ptokens.size() && ptokens[vi] == "=") { ++vi; had_equals = true; }
-            const bool has_value = vi < ptokens.size() &&
-                (had_equals || is_value_token(ptokens[vi]));
             // The number is not a parameter name, and the token after it is
             // read as the next name, as create_model does.
             if (is_numeric_name(ptokens[i])) {
                 i += 1;
                 continue;
             }
+            const bool has_value = vi < ptokens.size() &&
+                (had_equals || is_value_token(ptokens[vi]));
             if (has_value) {
-                const auto& value_token = ptokens[vi];
-                std::string expression = value_token;
-                const bool quoted = expression.size() >= 2 &&
-                    ((expression.front() == '\'' && expression.back() == '\'') ||
-                     (expression.front() == '"' && expression.back() == '"'));
-                if (quoted) expression = expression.substr(1, expression.size() - 2);
-                const bool is_expression = quoted || expression.find('{') != std::string::npos ||
-                    params.contains(to_lower(expression));
-                double val;
-                if (is_expression) {
-                    if (pspice_temperature_alias)
-                        expression = canonical_temperature_expression(expression);
-                    expression = subst_param_names(expression, params);
-                    if (has_temperature_identifier(expression)) {
-                        if (key == "level" || key == "t_measured" || key == "t_abs" ||
-                            key == "t_rel_global" || key == "t_rel_local")
-                            throw ParseError("Model '" + card.name + "': temperature-dependent '" + key + "' is not supported");
-                        card.temperature_expressions.emplace_back(key, std::move(expression));
-                        i = vi + 1;
-                        continue;
-                    }
-                    val = eval_expression(expression, {});
-                } else {
-                    try {
-                        val = parse_spice_number(value_token);
-                    } catch (const ParseError&) {
-                        // Non-numeric metadata such as mfg=USSR is not an expression.
-                        i = vi + 1;
-                        continue;
-                    }
+                const Value& value = value_of(vi);
+                if (!value.expression.empty()) {
+                    if (key == "level" || key == "t_measured" || key == "t_abs" ||
+                        key == "t_rel_global" || key == "t_rel_local")
+                        throw ParseError("Model '" + card.name + "': temperature-dependent '" + key + "' is not supported");
+                    card.temperature_expressions.emplace_back(key, value.expression);
+                    i = vi + 1;
+                    continue;
                 }
-                if (!std::isfinite(val))
-                    throw ParseError("Model '" + card.name + "': non-finite parameter '" + key + "'");
-                // PSpice temperature metadata goes to dedicated fields only,
-                // not the generic param map — the per-device parameter tables
-                // don't know t_abs/t_measured/etc. and would warn "unknown".
+                if (!value.number) {
+                    // Non-numeric metadata such as mfg=USSR is not a number.
+                    i = vi + 1;
+                    continue;
+                }
+                const double val = *value.number;
+                // PSpice temperature metadata goes to dedicated fields only.
                 bool is_temp_meta = (key == "t_measured" || key == "t_abs" ||
                                      key == "t_rel_global" || key == "t_rel_local");
                 if (!is_temp_meta) {
@@ -236,6 +270,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                     } else {
                         break; // not a tolerance token
                     }
+                    const size_t tol_index = i;
                     ++i; // consume the DEV/LOT token
 
                     if (i >= ptokens.size()) break; // malformed, stop
@@ -253,6 +288,8 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                     } catch (const ParseError&) {
                         break; // non-numeric tolerance value, stop parsing tolerances
                     }
+                    annotation[tol_index] = true;
+                    annotation[i] = true;
                     ++i; // consume the value token
 
                     ToleranceAnnotation ta;
@@ -270,17 +307,68 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                 i += 1;
             }
         }
+
+        // The token stream create_model reads. A token is given its number
+        // only when it reads as one; whether it is used as a value is decided
+        // by the device table during conversion.
+        for (size_t i = 0; i < ptokens.size(); ++i) {
+            if (ptokens[i] == "=" || annotation[i]) continue;
+            ModelCardToken t;
+            t.text = to_lower(ptokens[i]);
+            if (is_value[i] || is_value_token(ptokens[i])) {
+                const Value& value = value_of(i);
+                t.number = value.number;
+                t.deferred = !value.expression.empty();
+            }
+            card.tokens.push_back(std::move(t));
+        }
+        // PSpice compatibility mode (inpcompat.c) renames, on each .model
+        // line, the first of T_ABS to temp, T_REL_GLOBAL to dtemp and
+        // T_MEASURED to tnom. Only one of the three is renamed.
+        if (pspice_temperature_alias) {
+            static constexpr std::pair<std::string_view, std::string_view> renames[] = {
+                {"t_abs", "temp"}, {"t_rel_global", "dtemp"}, {"t_measured", "tnom"}};
+            for (const auto& [from, to] : renames) {
+                auto found = std::find_if(card.tokens.begin(), card.tokens.end(),
+                                          [&](const ModelCardToken& t) { return t.text == from; });
+                if (found != card.tokens.end()) {
+                    found->text = std::string(to);
+                    break;
+                }
+            }
+        }
     }
 
     return card;
+}
+
+std::vector<ModelCardToken> model_card_tokens_from_params(const ModelCard& card) {
+    std::vector<std::string> keys;
+    keys.reserve(card.params.size());
+    for (const auto& [key, value] : card.params) keys.push_back(key);
+    std::sort(keys.begin(), keys.end());
+    std::vector<ModelCardToken> tokens;
+    for (const auto& key : keys) {
+        tokens.push_back({key, std::nullopt, false});
+        if (!card.valueless_params.contains(key))
+            tokens.push_back({"", card.params.at(key), false});
+    }
+    return tokens;
 }
 
 // ---------------------------------------------------------------------------
 // detect_mosfet_level — return the LEVEL from a NMOS/PMOS .model card.
 // ---------------------------------------------------------------------------
 int model_level_value(double value) {
-    if (!(value > -2147483649.0 && value < 2147483648.0)) return -1;
-    return static_cast<int>(value);
+    // INPfindLev (inpfindl.c): *level = (int)(INPevaluate(...) + 0.5), and a
+    // level below 0 or above 99 becomes 1 ("Illegal value for level").
+    const double rounded = value + 0.5;
+    if (!(rounded > -1.0 && rounded < 100.0)) {
+        std::fprintf(stderr, "Illegal value for level.\nLevel must be >0 and < 99 "
+                             "(Setting level to 1)\n");
+        return 1;
+    }
+    return static_cast<int>(rounded);
 }
 
 int detect_mosfet_level(const ModelCard& card) {

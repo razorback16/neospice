@@ -157,7 +157,15 @@ void resolve_jfets(
             if (j.ic_vds_given || j.ic_vgs_given) {
                 dev->set_ic(j.ic_vds, j.ic_vds_given, j.ic_vgs, j.ic_vgs_given);
             }
-            // ngspice 47 applies TEMP, DTEMP and OFF through JFET2pTable.
+            // ngspice 47 INPdevParse applies the .model line's instance
+            // defaults, then the element line's AREA, M, TEMP, DTEMP and OFF
+            // through JFET2pTable.
+            for (const auto& [key, value] : card_it->second->instance_defaults)
+                if (!dev->set_instance_param(key, value))
+                    throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" +
+                                     j.name + "': model instance default (" + key + ") was rejected");
+            if (j.geom.area_given) (void)dev->set_instance_param("area", j.geom.area);
+            if (j.geom.m_given) (void)dev->set_instance_param("m", j.geom.m);
             for (const auto& [key, value] : j.instance_options) {
                 if (!dev->set_instance_param(key, value)) {
                     throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" +
@@ -187,7 +195,15 @@ void resolve_jfets(
             if (j.ic_vds_given || j.ic_vgs_given) {
                 dev->set_ic(j.ic_vds, j.ic_vds_given, j.ic_vgs, j.ic_vgs_given);
             }
-            // ngspice 47 applies TEMP, DTEMP and OFF through JFETpTable.
+            // ngspice 47 INPdevParse applies the .model line's instance
+            // defaults, then the element line's AREA, M, TEMP, DTEMP and OFF
+            // through JFETpTable.
+            for (const auto& [key, value] : card_it->second->instance_defaults)
+                if (!dev->set_instance_param(key, value))
+                    throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" +
+                                     j.name + "': model instance default (" + key + ") was rejected");
+            if (j.geom.area_given) (void)dev->set_instance_param("area", j.geom.area);
+            if (j.geom.m_given) (void)dev->set_instance_param("m", j.geom.m);
             for (const auto& [key, value] : j.instance_options) {
                 if (!dev->set_instance_param(key, value)) {
                     throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" +

@@ -12,13 +12,51 @@ They do not establish complete expression, alias or model-language compatibility
 The `=` between a parameter name and its value is optional, as in ngspice 47
 `create_model` (`inpgmod.c`): `INPgetTok` reads the name, and `INPevaluate`
 reads the value, and both skip `=`, `(` and `,`. `IS 1e-14`, `IS=1e-14` and
-`IS(1e-14)` are the same assignment. The next token is the value when it starts
-with a digit, `.`, a sign followed by a digit, a brace or a quote, or when it is
-a `.param` name. Otherwise the name has no value. It stays a flag (`PCHAN`,
-`NOCONTROL`), and a real or integer device parameter reads 0, because
-`INPevaluate` returns 0 without consuming the next token. A number in the name
-position is dropped without a warning, as `create_model` does, and the token
-after it is read as the next name.
+`IS(1e-14)` are the same assignment. A double quote on a `.model` line is a
+separator, because ngspice 47 replaces it with a space when it reads the deck
+(`inp_casefix`).
+
+Every UCB device converts its card with one port of the `create_model` token
+walk (`convert_model_card_params`). Each name is looked up in the device's
+model table first, and the parameter's type decides which tokens it takes
+(`INPgetValue`, `inpgval.c`):
+
+| Type | Tokens taken |
+|---|---|
+| Real | The next token if it is a number, else 0 and the next token is read as a new name. |
+| Integer | As real, then `(int)floor(0.5 + x)`, so `TLEV=1.6` is 2. |
+| Flag | None. The flag is set by its presence, so `PMOS=0` selects PMOS and the `0` is skipped. |
+| String | The next token. |
+
+`LEVEL` and `M` that are not model parameters take a number and are dropped.
+A name found in the instance table takes the next token and becomes an instance
+default when the parameter is settable (`Ignoring attempt to set a default for
+read-only instance parameter` otherwise). The defaults are applied to every
+instance through the instance table before the element line's own parameters
+(`INPdevParse`, `inpdpar.c`), so an instance value overrides them and each
+given flag follows presence. This holds for the diode, BJT, VBIC, JFET, JFET2,
+MES, HFET1, HFET2 and every MOSFET level, including VDMOS. Any other word is
+reported as `unrecognized parameter (name) - ignored`, and the next token is
+read as a new name. A number in the name position is dropped without a warning.
+A trailing comment such as `* OPA627E OPERATIONAL AMPLIFIER "MACROMODEL"` is
+therefore a list of ignored words, not an error.
+
+`LEVEL` selects the device as `INPfindLev` (`inpfindl.c`) does: it rounds with
+`(int)(x + 0.5)`, so 2.6 selects MOS3, and a level below 0 or above 99 becomes 1.
+
+In PSpice compatibility mode only the first of `T_ABS`, `T_REL_GLOBAL` and
+`T_MEASURED` on a card is renamed to `temp`, `dtemp` or `tnom` (`inpcompat.c`).
+The renamed keyword then goes through the same walk, so it is an instance
+default where the device has that instance parameter. Outside that mode the
+three are unrecognized words.
+
+`ParserPsaCompare.ModelLineInstanceDefaultsMatchNgspice47`,
+`ModelCardTokenWalkMatchesNgspice47`, `JfetModelTAbsIsAnInstanceDefaultLikeNgspice47`,
+`Hfet2InstanceParametersMatchNgspice47` and
+`MosDefaultGeometryOptionsMatchNgspice47` compare these rules with ngspice 47
+(corpus cases BST122/PLP, PHN205_PH and OpAmp_BB.lib OPA623X2).
+`.options DEFM`, `DEFL`, `DEFW`, `DEFAD` and `DEFAS` set the MOS1/2/3/9 geometry
+that applies when neither the element line nor the card gives it.
 `ParserPsaCompare.ModelParametersWithoutEqualsMatchNgspice47` compares
 BJT, JFET and diode cards in this form with ngspice 47 (corpus case
 `Sborka.lib::BFU520W`).
@@ -51,12 +89,13 @@ The absent-model and wrong-type controls also fail in ngspice 47.
 Classical BJT Q-card keywords (AREA, AREAB, AREAC, M, TEMP, DTEMP, OFF, IC)
 go through the ngspice 47 instance table, and an unknown keyword is an error.
 Only a bare number right after the model name is AREA. Instance keywords on the
-`.model` line become instance defaults; `M` there is ignored. PSpice `T_ABS`,
-`T_REL_GLOBAL` and `T_MEASURED` apply only in PSpice-compatibility mode. Only
-the first of them is used, as `temp`, `dtemp` or `tnom`, as in ngspice 47.
+`.model` line become instance defaults; `M` there is ignored (see above).
 
-Other warning paths, conversion exceptions, fractional/out-of-range levels and
-general expression/alias support need audit. Not every malformed input fails.
+Other warning paths, conversion exceptions and general expression/alias
+support need audit. The R, C, L, switch and transmission-line cards still use
+their own conversion, not this walk. BSIM3, BSIM4, BSIMSOI and HiSIM instances
+that give no `W` or `L` anywhere still use the adapter's 1u/0.1u geometry, not
+the 47 setup default of 5u. Not every malformed input fails.
 Previously skipped devices remain in corpus accounting. See the
 [VDMOS audit](vdmos-compatibility.md) and dated
 [transition triage](evidence/joss/2026-09-11-checkpoint34-transition-triage.json).

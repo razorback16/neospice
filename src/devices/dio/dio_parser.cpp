@@ -100,10 +100,47 @@ void resolve_diodes(
             card_it = dio_cards.emplace(dd.model_name,
                                         to_dio_card(it->second)).first;
         }
-        auto dev = DIODevice::make(dd.name, dd.anode, dd.cathode, dd.geom, *card_it->second);
+        // INPdevParse (inpdpar.c): the .model line's instance defaults first,
+        // then the element line's own parameters.
+        DIODevice::Geom geom;
+        double ic_vd = 0.0;
+        bool ic_vd_given = false;
+        for (const auto& [key, value] : card_it->second->instance_defaults) {
+            if (key == "off") geom.off = true;
+            else if (key == "temp") geom.temp = value;
+            else if (key == "dtemp") geom.dtemp = value;
+            else if (key == "ic") { ic_vd = value; ic_vd_given = true; }
+            else if (key == "area") { geom.area = value; geom.area_given = true; }
+            else if (key == "pj" || key == "perim") { geom.pj = value; geom.pj_given = true; }
+            else if (key == "w") { geom.w = value; geom.w_given = true; }
+            else if (key == "l") { geom.l = value; geom.l_given = true; }
+            else if (key == "lm") { geom.lm = value; geom.lm_given = true; }
+            else if (key == "lp") { geom.lp = value; geom.lp_given = true; }
+            else if (key == "wm") { geom.wm = value; geom.wm_given = true; }
+            else if (key == "wp") { geom.wp = value; geom.wp_given = true; }
+            else if (key == "thermal")
+                throw ParseError("Line " + std::to_string(dd.line_number) + ": diode '" +
+                                 dd.name + "': self-heating (THERMAL) is not supported");
+            // sens_area requests sensitivity analysis only.
+        }
+        const auto& line = dd.geom;
+        if (line.area_given) { geom.area = line.area; geom.area_given = true; }
+        if (line.pj_given) { geom.pj = line.pj; geom.pj_given = true; }
+        if (line.w_given) { geom.w = line.w; geom.w_given = true; }
+        if (line.l_given) { geom.l = line.l; geom.l_given = true; }
+        if (line.m_given) { geom.m = line.m; geom.m_given = true; }
+        if (line.lm_given) { geom.lm = line.lm; geom.lm_given = true; }
+        if (line.lp_given) { geom.lp = line.lp; geom.lp_given = true; }
+        if (line.wm_given) { geom.wm = line.wm; geom.wm_given = true; }
+        if (line.wp_given) { geom.wp = line.wp; geom.wp_given = true; }
+        if (line.off) geom.off = true;
+        if (line.temp) geom.temp = line.temp;
+        if (line.dtemp) geom.dtemp = line.dtemp;
+        if (dd.ic_vd_given) { ic_vd = dd.ic_vd; ic_vd_given = true; }
+        auto dev = DIODevice::make(dd.name, dd.anode, dd.cathode, geom, *card_it->second);
         dev->set_ngspice_setup_order(it->second.effective_setup_order(), dd.parse_order);
-        if (dd.ic_vd_given) {
-            dev->set_ic(dd.ic_vd, dd.ic_vd_given);
+        if (ic_vd_given) {
+            dev->set_ic(ic_vd, ic_vd_given);
         }
         ckt.add_device(std::move(dev));
     }

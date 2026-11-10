@@ -205,6 +205,13 @@ its fixture. It passes as a classification test, not as a numerical match.
   Noise applies frequency-dependent updates to gain and adjoint solves.
   Tests cover external resistor noise, not intrinsic lossy-line thermal noise.
 
+- `.model` cards are read with the ngspice 47 `create_model` token walk for
+  every UCB device. Instance parameters on the card, such as MOSFET `W`, `L`,
+  `AD` and `NRD`, are defaults that the element line overrides, and integer,
+  flag and `LEVEL` values convert as in 47. `.options DEFW`, `DEFL`, `DEFAD`,
+  `DEFAS` and `DEFM` set the MOS1/2/3/9 fallback geometry. See
+  [model-card syntax](model-card-compatibility.md).
+
 [Model-card compatibility](model-card-compatibility.md#model-expressions)
 defines expression and option boundaries. A supported family does not imply
 support for every model expression.

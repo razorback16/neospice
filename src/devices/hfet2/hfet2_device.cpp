@@ -378,4 +378,23 @@ std::vector<Device::NoiseSource> HFET2Device::noise_sources(
     return {};
 }
 
+// ---------------------------------------------------------------------------
+// set_instance_param -- ngspice 47 HFET2param through HFET2pTable
+//
+// INPdevParse looks the keyword up in HFET2pTable and calls HFET2param
+// without checking IF_SET.
+// ---------------------------------------------------------------------------
+bool HFET2Device::set_instance_param(std::string_view key, double value) {
+    for (int i = 0; i < hfet2::HFET2pTSize; ++i) {
+        if (key != hfet2::HFET2pTable[i].keyword) continue;
+        Shim::IfValue v{};
+        const int dtype = hfet2::HFET2pTable[i].dataType & 0x1F;
+        if (dtype & Shim::IF_REAL) v.rValue = value;
+        else if (dtype & (Shim::IF_INTEGER | Shim::IF_FLAG)) v.iValue = static_cast<int>(value);
+        else return false;
+        return hfet2::HFET2param(hfet2::HFET2pTable[i].id, &v, &inst_, nullptr) == 0;
+    }
+    return false;
+}
+
 } // namespace neospice

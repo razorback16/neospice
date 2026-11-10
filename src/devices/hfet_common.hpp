@@ -15,6 +15,9 @@ struct ParsedHFET : ParsedElement {
     // MES instances, which ignore it.
     bool area_from_leading_value = false;
     bool off = false;
+    /// TEMP and DTEMP from the element line, applied through the instance
+    /// table (INPdevParse); a level without them rejects the card.
+    std::vector<std::pair<std::string, double>> instance_options;
 };
 
 std::unique_ptr<ParsedElement> parse_hfet_element(

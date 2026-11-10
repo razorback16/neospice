@@ -388,6 +388,10 @@ public:
         std::string model_type;
         virtual ~ModelCardHolder() = default;
         virtual void prepare_model_temperature(double) {}
+        /// Instance defaults from the .model line (ModelCardRuntime), or null.
+        virtual const std::vector<std::pair<std::string, double>>* instance_defaults() const {
+            return nullptr;
+        }
     };
 
     template <typename T>
@@ -403,6 +407,12 @@ public:
         void prepare_model_temperature(double temperature) override {
             if constexpr (requires(T& value) { value.prepare_model_temperature(temperature); })
                 card->prepare_model_temperature(temperature);
+        }
+        const std::vector<std::pair<std::string, double>>* instance_defaults() const override {
+            if constexpr (requires(const T& value) { value.instance_defaults; })
+                return &card->instance_defaults;
+            else
+                return nullptr;
         }
     };
 

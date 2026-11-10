@@ -18,8 +18,6 @@ namespace neospice {
 
 struct BJTModelCard : ModelCardRuntime {
     bjt::BJTModel ucb{};   // aggregate UCB model fields
-    /// Instance-parameter defaults given on the .model line, in order.
-    std::vector<std::pair<std::string, double>> instance_defaults;
 
     BJTModelCard() = default;
     ~BJTModelCard();

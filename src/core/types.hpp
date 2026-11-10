@@ -33,6 +33,13 @@ struct SimOptions {
     bool equilibrate = false; // [3D] row/col matrix equilibration in NeoSolver (off => bit-identical baseline)
     double temp   = T_NOMINAL;
     double tnom   = T_NOMINAL; // nominal temperature for model parameters (default 27°C = 300.15K)
+    // Default MOSFET instance geometry for MOS1/2/3/9 (ngspice 47 .options
+    // DEFM, DEFL, DEFW, DEFAD, DEFAS; cktinit.c defaults).
+    double defm  = 1.0;
+    double defl  = 1e-4;
+    double defw  = 1e-4;
+    double defad = 0.0;
+    double defas = 0.0;
     int max_iter  = 100;
     int itl1      = 100;    // DC iteration limit (alias for max_iter)
     int itl2      = 50;     // DC transfer/gmin continuation iteration limit

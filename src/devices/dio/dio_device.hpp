@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -16,16 +17,6 @@ namespace neospice {
 
 struct DIOModelCard : ModelCardRuntime {
     dio::DIOModel ucb{};   // aggregate UCB model fields
-
-    // PSpice per-device temperature metadata. Under PSpice compatibility
-    // ngspice 47 (inpcompat.c) rewrites the first of T_ABS, T_REL_GLOBAL or
-    // T_MEASURED on a .model card to temp, dtemp or tnom. temp and dtemp are
-    // diode instance parameters, so they become instance defaults
-    // (inpgmod.c/inpdpar.c) that an explicit instance value overrides.
-    // Outside compatibility mode ngspice ignores all three.
-    std::optional<double> pspice_t_abs;
-    std::optional<double> pspice_t_rel_global;
-    std::optional<double> pspice_t_measured;
 
     // Storage for DIOmodName, which the ngspice 47 setup warnings print.
     std::string name;
@@ -83,6 +74,7 @@ public:
                          const SimOptions& opts) const override;
     bool device_converged() const override;
     std::optional<double> query_param(const std::string& name) const override;
+    bool set_instance_param(std::string_view key, double value) override;
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

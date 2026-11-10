@@ -23,6 +23,16 @@ struct ToleranceAnnotation {
     bool is_percent = false;
 };
 
+/// One parameter-field token of a .model line, after the model type, as
+/// ngspice 47 create_model (inpgmod.c) reads it with INPgetTok: '=', '(',
+/// ')' and ',' separate tokens and are not tokens themselves.
+struct ModelCardToken {
+    std::string text;              // Lowercase token text.
+    std::optional<double> number;  // INPevaluate result when the token is a number
+                                   // (numparam has substituted expressions).
+    bool deferred = false;         // TEMPER expression, applied by the temperature pass.
+};
+
 struct ModelCard {
     std::string name;
     std::string type; // "d", "nmos", "pmos", "npn", "pnp" (lowercase)
@@ -45,6 +55,12 @@ struct ModelCard {
     // Constants are substituted before these expressions are stored.
     std::vector<std::pair<std::string, std::string>> temperature_expressions;
 
+    // Parameter tokens in source order, which convert_model_card_params walks
+    // as create_model does: the device tables decide how many tokens each
+    // name consumes. DEV/LOT annotations are removed. Empty for a card built
+    // in code, which is then read from params.
+    std::vector<ModelCardToken> tokens;
+
     // PSpice tolerance annotations (DEV/LOT on parameters)
     std::vector<ToleranceAnnotation> tolerances;
 
@@ -59,9 +75,13 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                           const std::unordered_map<std::string, double>& params = {},
                           bool pspice_temperature_alias = false);
 
-/// Convert a LEVEL model parameter to int, truncating like ngspice. Values
-/// that are not finite or do not fit in an int return -1, which no device
-/// family accepts, instead of invoking undefined behavior.
+/// The token stream of a card built in code (no source line): each parameter
+/// name in sorted order, followed by its value unless it was given without one.
+std::vector<ModelCardToken> model_card_tokens_from_params(const ModelCard& card);
+
+/// Convert a LEVEL model parameter to the device level as ngspice 47
+/// INPfindLev (inpfindl.c) does: round with (int)(x + 0.5), and use level 1
+/// for a value below 0 or above 99.
 int model_level_value(double value);
 
 /// Detect the MOSFET level from a parsed .model card.

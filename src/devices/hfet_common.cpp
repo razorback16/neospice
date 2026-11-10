@@ -21,6 +21,28 @@ std::string to_lower(const std::string& s) {
 }
 } // anonymous namespace
 
+// INPdevParse (inpdpar.c): the .model line's instance defaults, then the
+// element line's own parameters, through the device's instance table.
+template <typename Dev>
+void apply_z_parameters(Dev& dev, const ModelCardRuntime& card, const ParsedHFET& z, bool mes) {
+    for (const auto& [key, value] : card.instance_defaults)
+        if (!dev.set_instance_param(key, value))
+            throw ParseError("Line " + std::to_string(z.line_number) + ": Z card '" + z.name +
+                             "': model instance default (" + key + ") was rejected");
+    if (z.length_given) (void)dev.set_instance_param("l", z.length);
+    if (z.width_given) (void)dev.set_instance_param("w", z.width);
+    if (z.m_given) (void)dev.set_instance_param("m", z.m);
+    // INP2Z drops an unlabeled leading value for MES (no AREA).
+    if (z.area_given && !(mes && z.area_from_leading_value))
+        (void)dev.set_instance_param("area", z.area);
+    if (z.off) (void)dev.set_instance_param("off", 1.0);
+    for (const auto& [key, value] : z.instance_options)
+        if (!dev.set_instance_param(key, value))
+            throw ParseError("Line " + std::to_string(z.line_number) + ": Z card '" + z.name +
+                             "': unknown parameter (" + key + ") for this model level "
+                             "(ngspice 47 rejects it)");
+}
+
 std::unique_ptr<ParsedElement> parse_hfet_element(
     const std::vector<std::string>& tokens, ParseContext& ctx)
 {
@@ -65,6 +87,8 @@ std::unique_ptr<ParsedElement> parse_hfet_element(
                 z->ic_vds = parse_spice_number(valstr); z->ic_vds_given = true;
             } else if (key == "icvgs") {
                 z->ic_vgs = parse_spice_number(valstr); z->ic_vgs_given = true;
+            } else if (key == "temp" || key == "dtemp") {
+                z->instance_options.emplace_back(key, parse_spice_number(valstr));
             }
         } else {
             std::string lower = to_lower(tokens[i]);
@@ -177,7 +201,7 @@ void resolve_hfets(
             if (z.ic_vds_given || z.ic_vgs_given) {
                 dev->set_ic(z.ic_vds, z.ic_vds_given, z.ic_vgs, z.ic_vgs_given);
             }
-            if (z.off) (void)dev->set_instance_param("off", 1.0);
+            apply_z_parameters(*dev, *card_it->second, z, true);
             ckt.add_device(std::move(dev));
         } else if (level == 6) {
             auto card_it = hfet2_cards.find(z.model_name);
@@ -199,6 +223,7 @@ void resolve_hfets(
             if (z.ic_vds_given || z.ic_vgs_given) {
                 dev->set_ic(z.ic_vds, z.ic_vds_given, z.ic_vgs, z.ic_vgs_given);
             }
+            apply_z_parameters(*dev, *card_it->second, z, false);
             ckt.add_device(std::move(dev));
         } else {
             // LEVEL=5 -> HFET1
@@ -224,6 +249,7 @@ void resolve_hfets(
             if (z.ic_vds_given || z.ic_vgs_given) {
                 dev->set_ic(z.ic_vds, z.ic_vds_given, z.ic_vgs, z.ic_vgs_given);
             }
+            apply_z_parameters(*dev, *card_it->second, z, false);
             ckt.add_device(std::move(dev));
         }
     }

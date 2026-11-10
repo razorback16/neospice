@@ -236,9 +236,6 @@ Other open differences:
 
 - JFET and MES `UIC` initial conditions (`getic`) are parsed and stored, but
   the framework does not apply them.
-- The JFET adapter applies a model `T_ABS` as the device temperature. In
-  ngspice 47, PSpice compatibility rewrites `T_ABS` to `temp` on the model
-  card, and the JFET model has no such parameter.
 - With `OFF`, the 47 JFET and MES loads keep `icheck` set in `MODEINITFIX`.
   ngspice 47 then reaches the operating point only through gmin and source
   stepping, then the transient OP. The final operating point matches neospice.

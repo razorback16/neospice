@@ -109,10 +109,18 @@ TEST(Tokenizer, CaseInsensitive) {
     ASSERT_EQ(lines.size(), 1u);
 }
 
-// Found by fuzzing: LEVEL=1e12 was cast to int (undefined behavior).
-TEST(ModelCards, OutOfRangeLevelIsInvalid) {
+// ngspice 47 INPfindLev (inpfindl.c) rounds LEVEL with (int)(x + 0.5) and
+// replaces a level below 0 or above 99 with 1. Found by fuzzing: LEVEL=1e12
+// was cast to int (undefined behavior); it is now range-checked first.
+TEST(ModelCards, OutOfRangeLevelIsLevelOne) {
     EXPECT_EQ(model_level_value(49.0), 49);
-    EXPECT_EQ(model_level_value(1e12), -1);
-    EXPECT_EQ(model_level_value(-1e12), -1);
-    EXPECT_EQ(model_level_value(std::nan("")), -1);
+    EXPECT_EQ(model_level_value(2.6), 3);
+    EXPECT_EQ(model_level_value(2.4), 2);
+    EXPECT_EQ(model_level_value(-1.0), 0);
+    EXPECT_EQ(model_level_value(99.4), 99);
+    EXPECT_EQ(model_level_value(99.5), 1);
+    EXPECT_EQ(model_level_value(150.0), 1);
+    EXPECT_EQ(model_level_value(1e12), 1);
+    EXPECT_EQ(model_level_value(-1e12), 1);
+    EXPECT_EQ(model_level_value(std::nan("")), 1);
 }

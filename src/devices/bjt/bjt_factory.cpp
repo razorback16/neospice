@@ -25,15 +25,12 @@ void register_bjt(DeviceRegistry& reg) {
             if (!h) return nullptr;
             auto dev = BJTDevice::make(std::string(name), nodes[0], nodes[1],
                                        nodes[2], nodes[3], BJTDevice::Geom{}, *h->card);
-            // As INPdevParse: .model-line instance defaults, then the
-            // instance parameters, through the BJT instance table.
-            auto apply = [&](const std::string& key, double value) {
+            // The instance parameters, through the BJT instance table.
+            // build_device applies the .model line's defaults first.
+            for (const auto& [key, value] : params)
                 if (!dev->set_instance_param(key, value))
                     throw ParseError("BJT '" + std::string(name) + "': unknown parameter (" +
                                      key + ")");
-            };
-            for (const auto& [key, value] : h->card->instance_defaults) apply(key, value);
-            for (const auto& [key, value] : params) apply(key, value);
             return dev;
         }
     });

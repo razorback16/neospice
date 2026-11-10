@@ -197,6 +197,11 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
         }
         if (valstr.empty()) continue;
         double val = parse_spice_number(valstr);
+        static constexpr std::string_view geometry_keys[] = {
+            "w", "l", "nf", "ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd", "m"};
+        if (std::find(std::begin(geometry_keys), std::end(geometry_keys), key) !=
+            std::end(geometry_keys))
+            m->geometry_params.emplace_back(key, val);
         if      (key == "w")   { m->geom.W = val; m->wGiven = true; }
         else if (key == "l")   { m->geom.L = val; m->lGiven = true; }
         else if (key == "nf")  m->geom.NF  = val;
@@ -217,9 +222,19 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
 }
 
 namespace {
-// Apply TEMP, DTEMP and OFF through the device's ngspice instance table.
+// INPdevParse (inpdpar.c): the .model line's instance defaults, then the
+// element line's geometry, then TEMP, DTEMP and OFF, all through the
+// device's ngspice instance table.
 template <typename Dev>
-void apply_mos_instance_options(Dev& dev, const ParsedMosfet& m) {
+void apply_mos_instance_options(Dev& dev, const ModelCardRuntime& card, const ParsedMosfet& m) {
+    for (const auto& [key, value] : card.instance_defaults) {
+        if (!dev.set_instance_param(key, value)) {
+            throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" + m.name +
+                             "': model instance default (" + key + ") was rejected");
+        }
+    }
+    for (const auto& [key, value] : m.geometry_params)
+        (void)dev.set_instance_param(key, value);
     for (const auto& [key, value] : m.instance_options) {
         if (!dev.set_instance_param(key, value)) {
             throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" + m.name +
@@ -317,7 +332,7 @@ void resolve_mosfets(
             auto dev = VDMOSDevice::make(m.name, m.nd, m.ng, m.ns, n_tj, n_tc,
                                          vdmos_geom, *card_it->second);
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             // VDMOS IC is the vector (VDS, VGS) (vdmospar.c); a third entry is
             // rejected there.
             if (m.ic_vbs_given)
@@ -352,23 +367,10 @@ void resolve_mosfets(
                 }
             }
             MOS1Device::Geom mos1_geom;
-            // Apply model-card W/L defaults when not given on the instance.
-            // ngspice inpgmod.c:146-157 stores W/L from the .MODEL card in
-            // model->defaults and applies them at device creation time.
-            if (m.wGiven) {
-                mos1_geom.W = m.geom.W; mos1_geom.wGiven = true;
-            } else if (card_it->second->defaultWGiven) {
-                mos1_geom.W = card_it->second->defaultW; mos1_geom.wGiven = true;
-            } else {
-                mos1_geom.W = m.geom.W; mos1_geom.wGiven = false;
-            }
-            if (m.lGiven) {
-                mos1_geom.L = m.geom.L; mos1_geom.lGiven = true;
-            } else if (card_it->second->defaultLGiven) {
-                mos1_geom.L = card_it->second->defaultL; mos1_geom.lGiven = true;
-            } else {
-                mos1_geom.L = m.geom.L; mos1_geom.lGiven = false;
-            }
+            mos1_geom.W   = m.geom.W;
+            mos1_geom.L   = m.geom.L;
+            mos1_geom.wGiven = m.wGiven;
+            mos1_geom.lGiven = m.lGiven;
             mos1_geom.AD  = m.geom.AD;
             mos1_geom.AS  = m.geom.AS;
             mos1_geom.PD  = m.geom.PD;
@@ -384,7 +386,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 2) {
             // MOS2 Level 2 MOSFET (Grove-Frohman analytic model)
@@ -418,7 +420,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 3) {
             // MOS3 Level 3 MOSFET
@@ -452,7 +454,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 7 || level == 8 || level == 49) {
             // BSIM3 — dispatch to v3.2x or v3.3 based on VERSION param.
@@ -491,7 +493,7 @@ void resolve_mosfets(
                                 m.ic_vgs, m.ic_vgs_given,
                                 m.ic_vbs, m.ic_vbs_given);
                 }
-                apply_mos_instance_options(*dev, m);
+                apply_mos_instance_options(*dev, *card_it->second, m);
                 ckt.add_device(std::move(dev));
             } else {
                 auto card_it = bsim3_cards.find(m.model_name);
@@ -522,7 +524,7 @@ void resolve_mosfets(
                                 m.ic_vgs, m.ic_vgs_given,
                                 m.ic_vbs, m.ic_vbs_given);
                 }
-                apply_mos_instance_options(*dev, m);
+                apply_mos_instance_options(*dev, *card_it->second, m);
                 ckt.add_device(std::move(dev));
             }
         } else if (level == 9) {
@@ -557,7 +559,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 14) {
             // BSIM4v7 (LEVEL=14 or default)
@@ -579,7 +581,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 61 || level == 68) {
             // HiSIM2
@@ -612,7 +614,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 73) {
             // HiSIM_HV (5-terminal high-voltage MOSFET)
@@ -648,7 +650,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 10 || level == 58) {
             // BSIMSOI (6-terminal SOI MOSFET)
@@ -693,7 +695,7 @@ void resolve_mosfets(
                             m.ic_vgs, m.ic_vgs_given,
                             m.ic_vbs, m.ic_vbs_given);
             }
-            apply_mos_instance_options(*dev, m);
+            apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else {
             throw ParseError("Line " + std::to_string(m.line_number) +

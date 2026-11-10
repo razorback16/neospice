@@ -11,6 +11,9 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include <optional>
+#include <vector>
 #include <string>
 #include <string_view>
 
@@ -96,7 +99,33 @@ int validate_model_type(const ModelCard& card,
 }
 
 // ---------------------------------------------------------------------------
-// convert_model_card_params — generic parameter conversion loop.
+// INPgetValue integer conversion: (int)floor(0.5 + x) (inpgval.c).
+// ---------------------------------------------------------------------------
+inline int model_card_integer(const ModelCard& card, const std::string& key, double value) {
+    const double rounded = std::floor(0.5 + value);
+    if (!(rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max()))
+        throw ParseError("Model '" + card.name + "': integer parameter out of range for '" +
+                         key + "'");
+    return static_cast<int>(rounded);
+}
+
+// ---------------------------------------------------------------------------
+// convert_model_card_params — ngspice 47 create_model (inpgmod.c).
+//
+// Walks the card's tokens in source order. Each name is looked up in the
+// model table first, and the parameter's type decides which tokens it
+// consumes (INPgetValue, inpgval.c):
+//   real     the next token if it reads as a number, else 0 with the token
+//            left to be read as the next name (INPevaluate restores it);
+//   integer  as real, then (int)floor(0.5 + x);
+//   flag     1, no token consumed;
+//   string   the next token.
+// "level" and "m" that are not model parameters take a number and are
+// otherwise discarded. A name found in the instance table takes the next
+// token whatever it is, and becomes an instance default when the parameter is
+// settable. Any other name that is not a number is reported as
+// "unrecognized parameter (name) - ignored" and the next token is read as a
+// new name.
 //
 // Template parameters:
 //   IfParm    — parameter-table entry type   (e.g. ns::Shim::IfParm)
@@ -112,56 +141,126 @@ void convert_model_card_params(
     int ptable_size,
     MParamFn mparam_fn,
     const char* device_label,
-    ModelCardRuntime* runtime = nullptr)
+    ModelCardRuntime* runtime = nullptr,
+    const IfParm* itable = nullptr,
+    int itable_size = 0)
 {
-    for (const auto& [lkey, val] : card.params) {
-        if (lkey == "level") continue;
+    constexpr int kIfSet = 0x200;
+    constexpr int kRealVector = 0x10;
+    std::vector<ModelCardToken> synthesized;
+    if (card.tokens.empty() && !card.params.empty())
+        synthesized = model_card_tokens_from_params(card);
+    const std::vector<ModelCardToken>& tokens =
+        card.tokens.empty() ? synthesized : card.tokens;
 
-        const IfParm* entry = nullptr;
-        for (int i = 0; i < ptable_size; ++i) {
-            if (std::strcmp(ptable[i].keyword, lkey.c_str()) == 0) {
-                entry = &ptable[i];
-                break;
+    auto find = [](const IfParm* table, int size, const std::string& name) -> const IfParm* {
+        for (int i = 0; i < size; ++i)
+            if (std::strcmp(table[i].keyword, name.c_str()) == 0) return &table[i];
+        return nullptr;
+    };
+    auto is_number_text = [](const std::string& text) {
+        // create_model: strtod(parm) consumed something -> no message.
+        size_t p = (!text.empty() && (text[0] == '+' || text[0] == '-')) ? 1 : 0;
+        return p < text.size() &&
+            (std::isdigit(static_cast<unsigned char>(text[p])) || text[p] == '.');
+    };
+
+    std::string unrecognized;
+    std::vector<std::pair<std::string, double>> defaults;
+    size_t i = 0;
+    // INPevaluate on the next token: a number (or a deferred TEMPER
+    // expression, applied later) is consumed; anything else is left unread.
+    auto take_number = [&](double& value) -> bool {
+        if (i < tokens.size() && (tokens[i].number || tokens[i].deferred)) {
+            value = tokens[i].number.value_or(0.0);
+            ++i;
+            return true;
+        }
+        value = 0.0;
+        return false;
+    };
+    while (i < tokens.size()) {
+        const ModelCardToken& token = tokens[i++];
+        const std::string& name = token.text;
+        if (name.empty()) continue;
+
+        if (const IfParm* entry = find(ptable, ptable_size, name)) {
+            const int dtype = entry->dataType & 0x1F;
+            const bool deferred = i < tokens.size() && tokens[i].deferred;
+            IfValue v{};
+            if (dtype & ucb_if::FLAG) {
+                v.iValue = 1;
+            } else if (dtype & ucb_if::REAL) {
+                take_number(v.rValue);
+            } else if (dtype & ucb_if::INTEGER) {
+                double value = 0.0;
+                take_number(value);
+                v.iValue = model_card_integer(card, name, value);
+            } else if (dtype & ucb_if::STRING) {
+                if (i < tokens.size()) ++i;
+                std::fprintf(stderr,
+                    "Warning: model '%s': string parameter '%s' not supported; "
+                    "using default\n",
+                    card.name.c_str(), name.c_str());
+                continue;
+            } else {
+                // A vector reads numbers until one fails.
+                if (dtype & kRealVector)
+                    while (i < tokens.size() && tokens[i].number) ++i;
+                continue;
             }
+            // The temperature pass sets a TEMPER expression.
+            if (deferred) continue;
+            int rc = mparam_fn(entry->id, &v, &ucb);
+            if (rc != ucb_if::OK) {
+                throw ParseError("Model '" + card.name + "': " + device_label +
+                                 "mParam failed for '" + name + "'");
+            }
+        } else if (name == "level" || name == "m") {
+            // No instance default for level and multiplier: the number is
+            // read and discarded (pass 1 already used LEVEL).
+            double discarded = 0.0;
+            take_number(discarded);
+        } else if (const IfParm* entry = find(itable, itable_size, name)) {
+            // INPgetTok takes the next token whatever it is; INPdevParse
+            // converts it with INPgetValue for each instance.
+            const ModelCardToken* value_token = i < tokens.size() ? &tokens[i] : nullptr;
+            if (value_token) ++i;
+            if (!(entry->dataType & kIfSet)) {
+                std::fprintf(stderr,
+                    "Ignoring attempt to set a default for read-only instance "
+                    "parameter %s in model %s\n", entry->keyword, card.name.c_str());
+                continue;
+            }
+            if (value_token && value_token->deferred)
+                throw ParseError("Model '" + card.name + "': temperature-dependent instance "
+                                 "default '" + name + "' is not implemented");
+            const double number = value_token && value_token->number ? *value_token->number : 0.0;
+            const int dtype = entry->dataType & 0x1F;
+            double value;
+            if (dtype & ucb_if::FLAG) value = 1.0;
+            else if (dtype & ucb_if::REAL) value = number;
+            else if (dtype & ucb_if::INTEGER) value = model_card_integer(card, name, number);
+            else {
+                std::fprintf(stderr,
+                    "Warning: model '%s': instance default '%s' of this type is not "
+                    "supported (ignored)\n", card.name.c_str(), name.c_str());
+                continue;
+            }
+            defaults.emplace_back(name, value);
+        } else if (!is_number_text(name)) {
+            unrecognized += "unrecognized parameter (" + name + ") - ignored\n";
         }
-        if (entry == nullptr) {
-            std::fprintf(stderr,
-                "Warning: model '%s': unknown %s parameter '%s' (ignored)\n",
-                card.name.c_str(), device_label, lkey.c_str());
-            continue;
-        }
-
-        IfValue v{};
-        int dtype = entry->dataType & 0x1F;
-        // A real or integer name with no number after it: INPevaluate fails,
-        // returns 0, and create_model still sets the parameter (inpgmod.c).
-        const bool valueless = card.valueless_params.contains(lkey);
-        if (dtype & ucb_if::REAL) {
-            v.rValue = valueless ? 0.0 : val;
-        } else if (valueless && (dtype & ucb_if::INTEGER)) {
-            v.iValue = 0;
-        } else if (dtype & ucb_if::INTEGER) {
-            if (!(val >= std::numeric_limits<int>::min() && val <= std::numeric_limits<int>::max()))
-                throw ParseError("Model '" + card.name + "': integer parameter out of range for '" +
-                                 lkey + "'");
-            v.iValue = static_cast<int>(val);
-        } else if (dtype & ucb_if::FLAG) {
-            v.iValue = (val != 0.0) ? 1 : 0;
-        } else if (dtype & ucb_if::STRING) {
-            std::fprintf(stderr,
-                "Warning: model '%s': string parameter '%s' not supported; "
-                "using default\n",
-                card.name.c_str(), lkey.c_str());
-            continue;
-        } else {
-            continue;
-        }
-
-        int rc = mparam_fn(entry->id, &v, &ucb);
-        if (rc != ucb_if::OK) {
-            throw ParseError("Model '" + card.name + "': " + device_label +
-                             "mParam failed for '" + lkey + "'");
-        }
+    }
+    if (!unrecognized.empty())
+        std::fprintf(stderr, "Warning: Model issue in model %s (%s):\n%s",
+                     card.name.c_str(), device_label, unrecognized.c_str());
+    if (!defaults.empty()) {
+        if (!runtime)
+            throw ParseError("Model '" + card.name + "': instance defaults require a model runtime");
+        // create_model prepends each default, and INPdevParse applies the
+        // list from its head: the last default in the source is applied first.
+        runtime->instance_defaults.assign(defaults.rbegin(), defaults.rend());
     }
 
     if (!card.temperature_expressions.empty()) {
@@ -203,9 +302,11 @@ void convert_model_card_params(
                     const int dtype = update.entry->dataType & 0x1F;
                     if (dtype & ucb_if::REAL) value.rValue = val;
                     else if (dtype & ucb_if::INTEGER) {
-                        if (val < std::numeric_limits<int>::min() || val > std::numeric_limits<int>::max())
+                        // INPgetValue: (int)floor(0.5 + x).
+                        const double rounded = std::floor(0.5 + val);
+                        if (rounded < std::numeric_limits<int>::min() || rounded > std::numeric_limits<int>::max())
                             throw ParseError("Model '" + name + "': integer temperature expression out of range for '" + update.key + "'");
-                        value.iValue = static_cast<int>(val);
+                        value.iValue = static_cast<int>(rounded);
                     }
                     else value.iValue = val != 0.0;
                     if (mparam_fn(update.entry->id, &value, model) != ucb_if::OK)

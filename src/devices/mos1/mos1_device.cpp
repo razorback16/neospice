@@ -200,6 +200,11 @@ void MOS1Device::evaluate(const std::vector<double>& voltages,
     if (!sim_opts) sim_opts = &fallback;
     ckt.CKTtemp    = sim_opts->temp;
     ckt.CKTnomTemp = sim_opts->tnom;
+    ckt.CKTdefaultMosM = sim_opts->defm;
+    ckt.CKTdefaultMosL = sim_opts->defl;
+    ckt.CKTdefaultMosW = sim_opts->defw;
+    ckt.CKTdefaultMosAD = sim_opts->defad;
+    ckt.CKTdefaultMosAS = sim_opts->defas;
     ckt.CKTgmin    = sim_opts->gmin;
     ckt.CKTdeviceGainFact = sim_opts->device_gain_fact; // [3B] variable-gain homotopy
     ckt.CKTreltol  = sim_opts->reltol;
