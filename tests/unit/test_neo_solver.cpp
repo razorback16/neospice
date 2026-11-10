@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 #include "core/neo_solver.hpp"
 #include "core/matrix.hpp"
+#include <cstdint>
+#include <cstring>
+#include <vector>
 
 using namespace neospice;
 
@@ -591,4 +594,110 @@ TEST(NeoSolver, SparseTierComplex50x50) {
     solver.solve_complex(rhs);
     for (int32_t i = 0; i < 2*n; ++i)
         EXPECT_NEAR(rhs[i], x_true[i], 1e-9);
+}
+
+// ---------------------------------------------------------------------------
+// clone(): an exact copy of the solver state
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// A 30x30 MNA-like pattern: a diagonal, a ring, a few long-range couplings
+// and two zero-diagonal "branch" rows, so pivoting can create fill-ins.
+SparsityPattern clone_test_pattern() {
+    const int32_t n = 30;
+    SparsityBuilder sb(n);
+    for (int32_t i = 0; i < n; ++i) {
+        sb.add(i, i);
+        sb.add(i, (i + 1) % n);
+        sb.add((i + 1) % n, i);
+    }
+    for (int32_t i = 0; i < n; i += 7) {
+        sb.add(i, (i + 13) % n);
+        sb.add((i + 13) % n, i);
+    }
+    return sb.build();
+}
+
+// Deterministic values; `scale` sets the size of a third of the diagonals,
+// so a small scale makes those pivots fail the threshold test and reorder.
+void fill_clone_test_values(const SparsityPattern& pat, NumericMatrix& mat,
+                            uint32_t seed, double scale) {
+    mat.clear();
+    uint32_t s = seed;
+    for (const auto& [r, c] : pat.entries()) {
+        s = s * 1664525u + 1013904223u;
+        const double v = static_cast<double>(s >> 8) / static_cast<double>(1u << 24) - 0.5;
+        // The seed picks which third of the diagonals gets `scale`.
+        const double diag = (static_cast<uint32_t>(r) + seed) % 3 == 0 ? scale : 3.0;
+        double value = (r == c) ? diag * (1.0 + v) : v;
+        if (r == c && (r == 5 || r == 17)) value = 0.0;
+        mat.add(pat.offset(r, c), value);
+    }
+}
+
+// Small diagonals reorder the matrix; large ones keep the order it has, so
+// the result of a run of large ones depends on the solver's history.
+constexpr double kReorderingScales[] = {1e-9, 3.0, 1e-6, 8.0};
+constexpr double kKeepingScales[] = {3.0, 8.0, 2.0, 5.0};
+
+std::vector<double> solve_sequence(NeoSolver& solver, const SparsityPattern& pat,
+                                   uint32_t seed, const double (&scales)[4]) {
+    NumericMatrix mat(pat);
+    std::vector<double> out;
+    for (int k = 0; k < 4; ++k) {
+        fill_clone_test_values(pat, mat, seed + k, scales[k]);
+        if (k % 2 == 0) solver.numeric(pat, mat, 1e-12);
+        else solver.refactorize(mat, 1e-12);
+        std::vector<double> rhs(pat.size());
+        for (int32_t i = 0; i < pat.size(); ++i) rhs[i] = 1.0 + 0.1 * i;
+        solver.solve(rhs);
+        out.insert(out.end(), rhs.begin(), rhs.end());
+    }
+    std::vector<int32_t> rows, cols;
+    if (solver.pivot_order(rows, cols)) {
+        out.insert(out.end(), rows.begin(), rows.end());
+        out.insert(out.end(), cols.begin(), cols.end());
+    }
+    return out;
+}
+
+void expect_bitwise_equal(const std::vector<double>& a, const std::vector<double>& b) {
+    ASSERT_EQ(a.size(), b.size());
+    for (std::size_t i = 0; i < a.size(); ++i)
+        EXPECT_EQ(std::memcmp(&a[i], &b[i], sizeof(double)), 0)
+            << "entry " << i << ": " << a[i] << " vs " << b[i];
+}
+
+}  // namespace
+
+// ckt_op restores the solver it cloned before OPtran when OPtran fails, so
+// the neospice-only aids continue from the matrix the reference stages left.
+// The restored solver must reorder, fill in and factor exactly as a solver
+// that never ran the discarded work, and cloning must not change the source.
+TEST(NeoSolver, CloneRestoresTheExactSolverState) {
+    const SparsityPattern pat = clone_test_pattern();
+    NeoSolver history_only;
+    NeoSolver restored;
+    NeoSolver cloned_from;
+    NeoSolver not_restored;
+    for (NeoSolver* s : {&history_only, &restored, &cloned_from, &not_restored}) {
+        s->symbolic(pat);
+        (void)solve_sequence(*s, pat, 11, kReorderingScales);
+    }
+
+    auto snapshot = restored.clone();
+    auto unused = cloned_from.clone();
+    // Discarded work with other values, including near-zero diagonals that
+    // reorder the matrix and add fill-ins.
+    (void)solve_sequence(restored, pat, 97, kReorderingScales);
+    restored = std::move(*snapshot);
+    (void)solve_sequence(not_restored, pat, 97, kReorderingScales);
+
+    const auto expected = solve_sequence(history_only, pat, 41, kKeepingScales);
+    expect_bitwise_equal(solve_sequence(restored, pat, 41, kKeepingScales), expected);
+    expect_bitwise_equal(solve_sequence(cloned_from, pat, 41, kKeepingScales), expected);
+    expect_bitwise_equal(solve_sequence(*unused, pat, 41, kKeepingScales), expected);
+    // The discarded work does change what follows without the restore.
+    EXPECT_NE(solve_sequence(not_restored, pat, 41, kKeepingScales), expected);
 }

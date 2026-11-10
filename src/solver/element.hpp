@@ -21,6 +21,7 @@ See NOTICE.
 #pragma once
 #include "solver/config.hpp"
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -126,7 +127,38 @@ public:
         }
     }
 
+    // Every element slot, used or not, of both kinds.
+    template <typename F>
+    void for_each_element(F&& f) {
+        for (auto* blocks : {&element_blocks_, &fillin_blocks_})
+            for (auto& block : *blocks)
+                for (auto& elem : block) f(elem);
+    }
+
+    // The address in this arena of `p`, an address inside an element of
+    // `src`, when this arena is a copy of `src`; nullptr when `p` is not in
+    // `src`.
+    void* rebase(const ElementArena& src, const void* p) const {
+        if (void* q = rebase_in(element_blocks_, src.element_blocks_, p)) return q;
+        return rebase_in(fillin_blocks_, src.fillin_blocks_, p);
+    }
+
 private:
+    static void* rebase_in(const std::vector<std::vector<MatrixElement>>& dst,
+                           const std::vector<std::vector<MatrixElement>>& src,
+                           const void* p) {
+        const auto* addr = static_cast<const char*>(p);
+        for (std::size_t b = 0; b < src.size() && b < dst.size(); ++b) {
+            if (src[b].empty()) continue;
+            const auto* base = reinterpret_cast<const char*>(src[b].data());
+            const auto* end = base + src[b].size() * sizeof(MatrixElement);
+            if (addr >= base && addr < end)
+                return const_cast<char*>(reinterpret_cast<const char*>(dst[b].data()) +
+                                         (addr - base));
+        }
+        return nullptr;
+    }
+
     void alloc_element_block(int32_t count) {
         element_blocks_.emplace_back(count);
         current_elem_block_ = static_cast<int32_t>(element_blocks_.size()) - 1;

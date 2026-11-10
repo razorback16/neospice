@@ -44,6 +44,36 @@ NeoSolver::~NeoSolver() = default;
 NeoSolver::NeoSolver(NeoSolver&&) noexcept = default;
 NeoSolver& NeoSolver::operator=(NeoSolver&&) noexcept = default;
 
+std::unique_ptr<NeoSolver> NeoSolver::clone() const {
+    auto copy = std::make_unique<NeoSolver>();
+    copy->n_ = n_;
+    copy->nnz_ = nnz_;
+    copy->symbolized_ = symbolized_;
+    copy->factored_ = factored_;
+    copy->factored_complex_ = factored_complex_;
+    copy->preordered_ = preordered_;
+    if (matrix_) {
+        copy->matrix_ = matrix_->clone();
+        copy->element_ptrs_.reserve(element_ptrs_.size());
+        for (const double* p : element_ptrs_)
+            copy->element_ptrs_.push_back(copy->matrix_->rebase(*matrix_, p));
+    }
+    copy->rhs_1_ = rhs_1_;
+    copy->sol_1_ = sol_1_;
+    copy->irhs_1_ = irhs_1_;
+    copy->isol_1_ = isol_1_;
+    copy->equilibrate_ = equilibrate_;
+    copy->factored_values_ = factored_values_;
+    copy->factored_gmin_ = factored_gmin_;
+    copy->factors_reusable_ = factors_reusable_;
+    copy->reuse_identical_ = reuse_identical_;
+    copy->row_idx_ = row_idx_;
+    copy->col_idx_ = col_idx_;
+    copy->dr_ = dr_;
+    copy->dc_ = dc_;
+    return copy;
+}
+
 void NeoSolver::load_real(const double* values) {
     matrix_->set_real();
     matrix_->clear_for_load();

@@ -43,6 +43,11 @@ public:
     bool adopt_pivot_order(const std::vector<int32_t>& rows,
                            const std::vector<int32_t>& cols);
 
+    // Exact copy of the solver: its matrix (values, fill-ins, pivot order)
+    // and every flag, so the copy continues exactly as this solver would.
+    // Restore it by move assignment. Reads this solver only.
+    std::unique_ptr<NeoSolver> clone() const;
+
     // [3D] Row/column equilibration toggle. Default OFF: when off, behavior is
     // bit-for-bit identical to the pre-equilibration solver (the certified
     // baseline). Only ever enabled as a late convergence fallback in dc.cpp.

@@ -23,6 +23,7 @@ See NOTICE.
 #include "solver/error.hpp"
 #include "solver/element.hpp"
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -33,10 +34,18 @@ public:
     explicit SparseMatrix(int32_t size, bool complex = true);
     ~SparseMatrix() = default;
 
-    SparseMatrix(const SparseMatrix&) = delete;
     SparseMatrix& operator=(const SparseMatrix&) = delete;
     SparseMatrix(SparseMatrix&&) = default;
     SparseMatrix& operator=(SparseMatrix&&) = default;
+
+    // Exact copy of the whole matrix: element values, the linked structure
+    // with its fill-ins, the pivot order and every flag, so the copy factors
+    // and reorders exactly as this matrix would. Reads this matrix only.
+    std::unique_ptr<SparseMatrix> clone() const;
+    // The address in this matrix of `p`, an element pointer (or a pointer to
+    // its Real or Imag field) that `src` handed out; `this` is a clone of
+    // `src`. Returns nullptr for nullptr.
+    double* rebase(const SparseMatrix& src, const double* p) const;
 
     // --- Build phase ---
     double* get_element(int32_t row, int32_t col);
@@ -162,6 +171,11 @@ private:
 
     // --- Memory arena ---
     ElementArena arena_;
+
+    // Member-wise copy for clone(); its element pointers still point into
+    // the source until clone() rebases them.
+    SparseMatrix(const SparseMatrix&) = default;
+    void* rebase_address(const SparseMatrix& src, const void* p) const;
 
     // --- Build internals ---
     MatrixElement* find_element_in_col(MatrixElement** last_addr,

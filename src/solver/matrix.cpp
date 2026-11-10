@@ -66,6 +66,36 @@ SparseMatrix::SparseMatrix(int32_t size, bool complex)
                 config::SPACE_FOR_FILL_INS * alloc_size);
 }
 
+std::unique_ptr<SparseMatrix> SparseMatrix::clone() const {
+    std::unique_ptr<SparseMatrix> copy(new SparseMatrix(*this));
+    auto elem = [&](MatrixElement*& e) {
+        e = static_cast<MatrixElement*>(copy->rebase_address(*this, e));
+    };
+    for (auto* list : {&copy->first_in_col_, &copy->first_in_row_, &copy->diag_})
+        for (auto& e : *list) elem(e);
+    copy->arena_.for_each_element([&](MatrixElement& e) {
+        elem(e.NextInRow);
+        elem(e.NextInCol);
+    });
+    // Scratch that factor() fills before it reads it.
+    std::fill(copy->intermediate_ptrs_.begin(), copy->intermediate_ptrs_.end(), nullptr);
+    return copy;
+}
+
+double* SparseMatrix::rebase(const SparseMatrix& src, const double* p) const {
+    return static_cast<double*>(rebase_address(src, p));
+}
+
+void* SparseMatrix::rebase_address(const SparseMatrix& src, const void* p) const {
+    if (!p) return nullptr;
+    const auto* addr = static_cast<const char*>(p);
+    const auto* trash = reinterpret_cast<const char*>(&src.trash_can_);
+    if (addr >= trash && addr < trash + sizeof(MatrixElement))
+        return const_cast<char*>(reinterpret_cast<const char*>(&trash_can_) + (addr - trash));
+    if (void* q = arena_.rebase(src.arena_, p)) return q;
+    throw std::logic_error("SparseMatrix::clone: pointer outside the matrix");
+}
+
 std::pair<int32_t, int32_t> SparseMatrix::where_singular() const {
     if (error_ == SparseError::Singular || error_ == SparseError::ZeroDiag)
         return {singular_row_, singular_col_};

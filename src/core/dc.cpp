@@ -30,6 +30,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 
 namespace neospice {
@@ -163,6 +164,16 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     // returns the final accepted transient point directly; a following DC
     // solve could select another basin and so is not inserted here.
     ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+    // A failed OPtran restores the solution and the device states, but not
+    // the matrix it factored at every delta down to CKTdelmin (with
+    // CKTdelmin = 0, down to a denormal delta and an infinite ag[0]) or the
+    // integrator coefficients of its last delta. Keep both as the reference
+    // stages before OPtran left them, for the neospice-only aids below.
+    // Copying reads the solver only, so OPtran runs exactly as before.
+    const IntegratorCtx ctx_before_optran = ckt.integrator_ctx;
+    auto* neo_solver = dynamic_cast<NeoSolver*>(&solver);
+    std::unique_ptr<NeoSolver> solver_before_optran;
+    if (neo_solver && o.optran) solver_before_optran = neo_solver->clone();
     if (attempt("op-transient (OPtran)", [&] {
             return transient_operating_point(ckt, solver, solution, ckt.options);
         })) {
@@ -173,7 +184,10 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     // Here ngspice 47 reports that the operating point could not be found.
     // The neospice-only aids below are deliberate exceptions to 47: they run
     // only after the whole reference sequence has failed, so a circuit that
-    // any reference stage solves never reaches them.
+    // any reference stage solves never reaches them. They start from the
+    // state the reference stages left before OPtran.
+    ckt.integrator_ctx = ctx_before_optran;
+    if (solver_before_optran) *neo_solver = std::move(*solver_before_optran);
     std::vector<char> pinned(n, 0);
     for (auto& [node_id, value] : ckt.nodeset) {
         int32_t node_idx = static_cast<int32_t>(node_id);

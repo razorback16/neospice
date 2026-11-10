@@ -386,9 +386,18 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     continuation, an OPtran retry from the continuation state, a guess from
     the node classification, variable-gain homotopy and Newton with matrix
     equilibration. They never run while a 47 stage can still succeed, so
-    any circuit that 47 solves takes the 47 path. A failed earlier stage
-    can leave a limiting state from which one of them finds a point that 47
-    does not. Such a point is not a 47 result. Not ported: the `newcompat.hs`
+    any circuit that 47 solves takes the 47 path. They start from the state
+    the reference stages left before OPtran: a failed OPtran restores the
+    solution and the device states, and `ckt_op` also restores the solver
+    (`NeoSolver::clone`, an exact copy of the matrix with its pivot order
+    and fill-ins) and the integrator coefficients it saved before OPtran.
+    Without that, the matrix OPtran factored at every delta down to a
+    denormal one with an infinite `ag[0]` (CKTdelmin = 0) changed every aid
+    after it; `OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`
+    (LTC1541 of `lin_tech.lib`, which 47 fails) checks the restored path. A
+    failed earlier stage can leave a limiting state from which one of them
+    finds a point that 47 does not. Such a point is not a 47 result. Not
+    ported: the `newcompat.hs`
     DC sweep branch, as neospice has no HSPICE mode, and the OPtran ramp
     time. With `noopiter` and UIC, 47's NIiter swaps `CKTrhs` and
     `CKTrhsOld` on every UIC load inside the gmin steps; neospice does not
