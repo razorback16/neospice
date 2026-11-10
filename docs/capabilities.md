@@ -41,7 +41,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | --- | --- |
 | Passives | R (TC, RAC, thermal/flicker noise), C, L, K (mutual) |
 | Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM) |
-| Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device |
+| Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device. E/G `FREQ {expr} [=] [MAG\|DB\|RAD\|DEG\|R_I] table` (Touchstone converters) is lowered as `replace_freq` does: an XSPICE `xfer` A device (DC and transient gain `table[0].real`, AC gain interpolated from the table), with a B source when the expression is not a node or `v(node[,node])` |
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE |
 | Switches | S (voltage), W (current), with hysteresis |
 | Transmission lines | T (lossless Branin), O (LTRA: RC/RG/LC/RLC) |

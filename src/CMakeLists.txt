@@ -60,6 +60,7 @@ add_library(neospice_lib
     devices/vcvs_nonlinear.cpp
     devices/vccs_nonlinear.cpp
     devices/xspice_pwl.cpp
+    devices/xspice_xfer.cpp
     devices/ccvs.cpp
     devices/cccs.cpp
     devices/ccvs_nonlinear.cpp
@@ -84,6 +85,7 @@ add_library(neospice_lib
     parser/passive_compat.cpp
     parser/temper_params.cpp
     parser/netlist_parser.cpp
+    parser/freq_card.cpp
     api/neospice.cpp
     api/sweep.cpp
     api/circuit_typed.cpp

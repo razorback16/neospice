@@ -31,6 +31,9 @@
 #include "devices/ccvs_nonlinear.hpp"
 #include "devices/cccs_nonlinear.hpp"
 #include "devices/xspice_pwl.hpp"
+#include "devices/xspice_xfer.hpp"
+#include "parser/freq_card.hpp"
+#include <optional>
 #include "devices/tline.hpp"
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
@@ -1402,12 +1405,33 @@ void insert_poly(std::vector<std::string>& tokens) {
 } // namespace poly_2g6
 } // namespace
 
+static std::string join_tokens(const std::vector<std::string>& tokens) {
+    std::string joined;
+    for (const auto& token : tokens) {
+        if (!joined.empty()) joined += ' ';
+        joined += token;
+    }
+    return joined;
+}
+
+// The FREQ card of an E or G line, read from its designator on (a subcircuit
+// instance prefixes the name, replace_freq sees the name as written).
+static std::optional<FreqCard> freq_card_of(const TokenizedLine& line) {
+    if (line.tokens.empty()) return std::nullopt;
+    std::vector<std::string> tokens = line.tokens;
+    tokens[0] = tokens[0].substr(std::min(line.designator_pos, tokens[0].size()));
+    return parse_freq_card(join_tokens(tokens));
+}
+
 static void poly_2g6_compat(std::vector<TokenizedLine>& lines) {
     for (auto& line : lines) {
         auto& tokens = line.tokens;
         if (tokens.empty() || tokens[0].empty()) continue;
         const char type = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[0][0])));
         if (type != 'e' && type != 'f' && type != 'g' && type != 'h') continue;
+        // replace_freq runs before inp_poly_2g6_compat and removes the card.
+        if ((type == 'e' || type == 'g') && freq_card_of(line))
+            continue;
         if (poly_2g6::classify(poly_2g6::walk_text(tokens), type) ==
             poly_2g6::Action::insert_poly)
             poly_2g6::insert_poly(tokens);
@@ -1419,6 +1443,8 @@ static void poly_2g6_compat(std::vector<TokenizedLine>& lines) {
 // (comment_out_unused_subckt_models), so neospice checks the cards it
 // builds, not every card of a library.
 static void reject_short_controlled_source(const TokenizedLine& line, char type) {
+    if ((type == 'e' || type == 'g') && freq_card_of(line))
+        return;
     const auto action = poly_2g6::classify(poly_2g6::walk_text(line.tokens), type);
     if (action != poly_2g6::Action::reject_syntax &&
         action != poly_2g6::Action::reject_parameters)
@@ -2295,6 +2321,155 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         return parse_spice_number(token);
     };
 
+    // Queue the voltage-mode B source that ngspice 47 inp_compat writes for
+    // an E/G TABLE or FREQ card: "bName out 0 v = expr". The expression is
+    // compiled first; the output node is created once it parses, then the
+    // expression's own nodes. Returns false (after a card error) when the
+    // expression does not compile.
+    auto queue_b_voltage = [&](const TokenizedLine& line, const std::string& bname,
+                               const std::string& out_node_name,
+                               const std::string& control, const char* what,
+                               bool internal_node) {
+        std::string ctrl_expr = expand_funcs(control, func_defs);
+        ctrl_expr = subst_param_names(ctrl_expr, state.params);
+        asrc::CompiledExpression compiled;
+        try {
+            compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
+        } catch (const ParseError& e) {
+            card_error("Line %d: %s expression error: %s", line.line_number, what,
+                       e.what());
+            return false;
+        }
+
+        const int32_t out_node = node_raw(out_node_name);
+        if (internal_node) ckt.mark_internal_node(out_node);
+
+        const auto& refs = compiled.var_refs();
+        const int nv = compiled.num_vars();
+        std::vector<int32_t> idx1(nv, -1);
+        std::vector<int32_t> idx2(nv, -1);
+        std::vector<std::string> vsrc_names(nv);
+        for (int i = 0; i < nv; ++i) {
+            const auto& ref = refs[i];
+            switch (ref.kind) {
+            case asrc::VarKind::NODE_VOLTAGE:
+                // TIME/TEMPER/HERTZ are simulator variables, not nodes.
+                if (ref.name1 == "__time__" || ref.name1 == "__temper__" ||
+                    ref.name1 == "__hertz__")
+                    idx1[i] = -2;
+                else
+                    idx1[i] = (ref.name1 == "0") ? GROUND_INTERNAL
+                                                 : node_raw(ref.name1);
+                break;
+            case asrc::VarKind::DIFF_VOLTAGE:
+                idx1[i] = (ref.name1 == "0") ? GROUND_INTERNAL : node_raw(ref.name1);
+                idx2[i] = (ref.name2 == "0") ? GROUND_INTERNAL : node_raw(ref.name2);
+                break;
+            case asrc::VarKind::BRANCH_CURRENT:
+                vsrc_names[i] = ref.name1;
+                break;
+            }
+        }
+
+        DeferredASRC bd;
+        bd.name = bname;
+        bd.np = out_node;
+        bd.nn = GROUND_INTERNAL;
+        bd.mode = ASRCDevice::Mode::VOLTAGE;
+        bd.expr = std::move(compiled);
+        bd.node_indices = std::move(idx1);
+        bd.node_indices2 = std::move(idx2);
+        bd.vsrc_names = std::move(vsrc_names);
+        bd.line_number = line.line_number;
+        deferred_asrcs.push_back(std::move(bd));
+        return true;
+    };
+
+    // E/G FREQ {expr} [=] [MAG|DB|RAD|DEG|R_I] values: lower the card the way
+    // ngspice 47 replace_freq does (frontend/inpcom.c):
+    //
+    //   b_gen_<name> gen_node_<name> 0 v = expr      (unless expr is a node
+    //                                                 or v(node[,node]))
+    //   a_gen_<name> <input> %vd(n1 n2) gen_model_<name>     (%id for G)
+    //   .model gen_model_<name> xfer [r_i=true|rad=true|db=false] table = [..]
+    //
+    // The A instance is the xfer code model (XspiceXfer).
+    auto lower_freq_card = [&](const TokenizedLine& line, const std::string& name,
+                               const FreqCard& fc, bool is_g) {
+        const size_t dpos = line.designator_pos;
+        const std::string rest = name.substr(std::min(dpos + 1, name.size()));
+        const std::string prefix = name.substr(0, dpos);
+
+        // The model's table: numbers, with '(' ')' and ',' as separators as
+        // in the MIF array reader.
+        std::vector<double> table;
+        {
+            std::string text = fc.list;
+            for (char& c : text)
+                if (c == '(' || c == ')' || c == ',') c = ' ';
+            std::istringstream in(text);
+            std::string tok;
+            while (in >> tok) {
+                try {
+                    table.push_back(parse_spice_number(tok));
+                } catch (const std::exception&) {
+                    card_error("Line %d: %s %s: unreadable table value '%s'",
+                               line.line_number, is_g ? "VCCS" : "VCVS",
+                               name.c_str(), tok.c_str());
+                    return;
+                }
+            }
+        }
+
+        const auto atom_node = [&](const std::string& n) -> int32_t {
+            return (n == "0") ? GROUND_INTERNAL : node_raw(n);
+        };
+
+        // replace_freq takes v(...) as the input whenever the expression starts
+        // with "v(" and ends with ")", so "v(a)+v(b)" gives the input
+        // "a)+v(b", which the A card reader cannot take.
+        if (fc.in.find_first_of("()") != std::string::npos) {
+            card_error("Line %d: %s %s: FREQ input '%s' is not a node: Too many "
+                       "connections -- expecting model name but encountered other "
+                       "tokens.",
+                       line.line_number, is_g ? "VCCS" : "VCVS", name.c_str(),
+                       fc.in.c_str());
+            return;
+        }
+
+        int32_t in_pos, in_neg = GROUND_INTERNAL;
+        if (fc.in.empty()) {
+            // A B source drives the input.
+            const std::string gen_node = prefix + "gen_node_" + rest;
+            if (!queue_b_voltage(line,
+                                 prefix + "b_gen_" + rest, gen_node, fc.expr,
+                                 is_g ? "FREQ VCCS" : "FREQ VCVS", false))
+                return;
+            in_pos = node_raw(gen_node);
+            if (dpos != 0)
+                state.hierarchical_designators[to_lower(prefix + "b_gen_" + rest)] = dpos;
+        } else if (fc.diff) {
+            const size_t comma = fc.in.find(',');
+            const auto trim = [](std::string t) {
+                const size_t b = t.find_first_not_of(" \t");
+                const size_t e = t.find_last_not_of(" \t");
+                return b == std::string::npos ? std::string() : t.substr(b, e - b + 1);
+            };
+            in_pos = atom_node(trim(fc.in.substr(0, comma)));
+            in_neg = atom_node(trim(fc.in.substr(comma + 1)));
+        } else {
+            in_pos = atom_node(fc.in);
+        }
+        const int32_t out_pos = atom_node(fc.n1);
+        const int32_t out_neg = fc.n2.empty() ? GROUND_INTERNAL : atom_node(fc.n2);
+
+        const std::string aname = prefix + "a_gen_" + rest;
+        if (dpos != 0) state.hierarchical_designators[to_lower(aname)] = dpos;
+        ckt.add_device(std::make_unique<XspiceXfer>(
+            aname, in_pos, in_neg, out_pos, out_neg, !is_g, std::move(table),
+            fc.ri, fc.db, fc.rad));
+    };
+
     // E/G TABLE {expr} = (x0,y0) (x1,y1) ...: lower the card the way ngspice
     // 47 inp_compat does (frontend/inpcom.c, E at 6219-6340, G at 6498-6640):
     //
@@ -2366,59 +2541,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             return;
         }
 
-        std::string ctrl_expr = expand_funcs(table_card.control, func_defs);
-        ctrl_expr = subst_param_names(ctrl_expr, state.params);
-        asrc::CompiledExpression compiled;
-        try {
-            compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
-        } catch (const ParseError& e) {
-            card_error("Line %d: TABLE %s expression error: %s", line.line_number,
-                       is_g ? "VCCS" : "VCVS", e.what());
-            return;
-        }
-
         // The B card names its output node before its expression is parsed.
+        if (!queue_b_voltage(line, local_name('b', name), stok + "_int2",
+                             table_card.control, is_g ? "TABLE VCCS" : "TABLE VCVS",
+                             true))
+            return;
         const int32_t int2 = node_raw(stok + "_int2");
-        ckt.mark_internal_node(int2);
-
-        const auto& refs = compiled.var_refs();
-        const int nv = compiled.num_vars();
-        std::vector<int32_t> idx1(nv, -1);
-        std::vector<int32_t> idx2(nv, -1);
-        std::vector<std::string> vsrc_names(nv);
-        for (int i = 0; i < nv; ++i) {
-            const auto& ref = refs[i];
-            switch (ref.kind) {
-            case asrc::VarKind::NODE_VOLTAGE:
-                // TIME/TEMPER/HERTZ are simulator variables, not nodes.
-                if (ref.name1 == "__time__" || ref.name1 == "__temper__" ||
-                    ref.name1 == "__hertz__")
-                    idx1[i] = -2;
-                else
-                    idx1[i] = (ref.name1 == "0") ? GROUND_INTERNAL
-                                                 : node_raw(ref.name1);
-                break;
-            case asrc::VarKind::DIFF_VOLTAGE:
-                idx1[i] = (ref.name1 == "0") ? GROUND_INTERNAL : node_raw(ref.name1);
-                idx2[i] = (ref.name2 == "0") ? GROUND_INTERNAL : node_raw(ref.name2);
-                break;
-            case asrc::VarKind::BRANCH_CURRENT:
-                vsrc_names[i] = ref.name1;
-                break;
-            }
-        }
-
-        DeferredASRC bd;
-        bd.name = local_name('b', name);
-        bd.np = int2;
-        bd.nn = GROUND_INTERNAL;
-        bd.mode = ASRCDevice::Mode::VOLTAGE;
-        bd.expr = std::move(compiled);
-        bd.node_indices = std::move(idx1);
-        bd.node_indices2 = std::move(idx2);
-        bd.vsrc_names = std::move(vsrc_names);
-        bd.line_number = line.line_number;
-        deferred_asrcs.push_back(std::move(bd));
 
         std::vector<double> xs, ys;
         xs.reserve(pts.size());
@@ -3565,6 +3693,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
             std::string name = tokens[0];
 
+            // E FREQ {expr} table: the xfer code model (replace_freq).
+            if (const auto fc = freq_card_of(line)) {
+                lower_freq_card(line, name, *fc, false);
+                continue;
+            }
+
             // Support parenthesized output nodes: E name (np,nn) ...
             size_t e_tok_offset = 0;
             int32_t np, nn;
@@ -3863,6 +3997,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 continue;
             }
             std::string name = tokens[0];
+
+            // G FREQ {expr} table: the xfer code model (replace_freq).
+            if (const auto fc = freq_card_of(line)) {
+                lower_freq_card(line, name, *fc, true);
+                continue;
+            }
 
             // Support parenthesized output nodes: G name (np,nn) ...
             size_t g_tok_offset = 0;

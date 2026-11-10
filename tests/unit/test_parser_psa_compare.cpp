@@ -2593,3 +2593,163 @@ TEST(ParserPsaCompare, SemicolonCommentAfterClosingBraceMatchesNgspice47) {
         ".op\n"
         ".end\n", {"v(out)"});
 }
+
+namespace {
+
+// E and G cards with a FREQ table. ngspice 47 replace_freq (inpcom.c) turns
+// each into an XSPICE xfer instance a_gen_NAME (with a B source b_gen_NAME and
+// the node gen_node_NAME when the expression is not a node or v(node)).
+const char* const freq_forms_deck = R"(E and G FREQ tables
+V1 a 0 DC 0.5 AC 1
+Vb b 0 DC 0.2 AC 0.5
+Ra a 0 1k
+Rb b 0 1k
+* v(node) input, magnitude and degrees
+E1 e1 0 FREQ {V(a)} = MAG ( 1e3,0.5,30) ( 1e5,0.25,-45) ( 1e6,0.1,-120)
+Re1 e1 0 1k
+* bare node input, dB and radians, keywords in either order
+E2 e2 0 FREQ {a} DB RAD ( 1e3,-6,0.5) ( 1e5,-12,-0.8) ( 1e6,-20,-2)
+Re2 e2 0 1k
+* differential input, real and imaginary
+E3 e3 0 FREQ {V(a,b)} R_I ( 1e3,0.4,0.1) ( 1e5,0.2,-0.3) ( 1e6,0.05,0.2)
+Re3 e3 0 1k
+* an expression drives the input through a B source
+E4 e4 0 FREQ {V(a)*2+V(b)*1} MAG ( 1e3,0.5,30) ( 1e6,0.1,-120)
+Re4 e4 0 1k
+* the default dB format, and DEG and a number list after '='
+E5 e5 0 FREQ {V(a)} DEG ( 1e3,-6,30) ( 1e5,-12,-45)
+Re5 e5 0 1k
+E55 e55 0 FREQ {V(a)}= 1e3 -6 30 1e5 -12 -45
+Re55 e55 0 1k
+* frequencies that fall: cm_xfer rejects the table and the output stays 0
+E56 e56 0 FREQ {V(a)} MAG ( 1e5,0.5,30) ( 1e3,0.25,-45)
+Re56 e56 0 1k
+* the G form drives a current
+G6 0 g6 FREQ {V(a)} MAG ( 1e3,2m,30) ( 1e6,1m,-90)
+Rg6 g6 0 1k
+G7 g7 0 FREQ {V(a,b)} MAG ( 1e4,3m,0)
+Rg7 g7 0 2k
+.ac dec 2 100 1e7
+.end
+)";
+
+} // namespace
+
+TEST(ParserPsaCompare, FreqTableSourcesMatchNgspice47InAc) {
+    expect_ac_matches_ngspice47("freq_forms_ac", freq_forms_deck);
+}
+
+// replace_freq takes an expression that starts with "v(" and ends with ")" as
+// the input node text, so a sum of two v() terms gives the input "a)+v(b" and
+// the A card is rejected.
+TEST(ParserPsaCompare, FreqInputThatLooksLikeVoltageButIsAnExpressionIsRejected) {
+    expect_rejected_by_ngspice47("freq_bad_input",
+        "FREQ expression read as v(node)\n"
+        "V1 a 0 1\n"
+        "Vb b 0 2\n"
+        "E1 e1 0 FREQ {V(a)+V(b)} MAG ( 1e3,0.5,30) ( 1e6,0.1,-120)\n"
+        "Re1 e1 0 1k\n"
+        ".op\n"
+        ".end\n");
+}
+
+namespace {
+
+// The ne97733 vendor macromodel: S-parameter tables on E cards, a negative
+// resistor and three ports (Bordodynovs Electronics Lib ne97733_1V_5mA). All
+// four tables use "{V(10,3)}= MAG" with the points on continuation lines.
+const char* const freq_macromodel = R"(
+.SUBCKT ne97733 1 2 3
+R1N 1 10 -5.000000e+001
+R1P 10 11 1.000000e+002
+R2N 2 20 -5.000000e+001
+R2P 20 21 1.000000e+002
+E11 11 12 FREQ {V(10,3)}= MAG
++( 5.000000e+008, 4.280000e-001,-1.263000e+002)
++( 1.000000e+009, 3.740000e-001,-1.759000e+002)
++( 5.000000e+009, 5.740000e-001,-2.858000e+002)
+E12 12 3 FREQ {V(20,3)}= MAG
++( 5.000000e+008, 1.010000e-001, 5.270000e+001)
++( 1.000000e+009, 1.540000e-001, 5.500000e+001)
++( 5.000000e+009, 5.990000e-001, 1.600000e+001)
+E21 21 22 FREQ {V(10,3)}= MAG
++( 5.000000e+008, 4.899000e+000, 1.007000e+002)
++( 1.000000e+009, 2.813000e+000, 7.410000e+001)
++( 5.000000e+009, 8.590000e-001,-4.400000e+000)
+E22 22 3 FREQ {V(20,3)}= MAG
++( 5.000000e+008, 4.170000e-001,-5.400000e+001)
++( 1.000000e+009, 2.720000e-001,-6.450000e+001)
++( 5.000000e+009, 2.180000e-001,-2.041000e+002)
+.ENDS
+)";
+
+} // namespace
+
+// The ne97733 test deck of the corpus has no source: every node is 0 V, and
+// neospice stopped with "DC operating point failed to converge" because it
+// read the FREQ cards as ordinary E cards with nodes named FREQ and {V.
+TEST(ParserPsaCompare, FreqMacromodelWithoutSourcesMatchesNgspice47) {
+    expect_op_matches_ngspice47("freq_macromodel_idle", std::string(
+        "ne97733 undriven\n") + freq_macromodel + R"(X1 net_1 net_2 net_3 ne97733
+R_1 net_1 0 100k
+R_2 net_2 0 100k
+R_3 net_3 0 100k
+.op
+.end
+)");
+}
+
+// With driven ports the xfer instances load the circuit: DC output is
+// table[0].real * input, one iteration behind the input, and the AC gain
+// follows the table.
+TEST(ParserPsaCompare, FreqMacromodelDrivenMatchesNgspice47) {
+    const std::string deck = std::string("ne97733 driven\n") + freq_macromodel +
+        R"(V1 net_1 0 DC 1 AC 1
+V2 net_2 0 DC 0.5 AC 0.5
+R_3 net_3 0 50
+X1 net_1 net_2 net_3 ne97733
+.OPERATING_POINT
+.end
+)";
+    std::string op = deck;
+    op.replace(op.find(".OPERATING_POINT"), 16, ".op");
+    expect_op_matches_ngspice47("freq_macromodel_op", op);
+    std::string ac = deck;
+    ac.replace(ac.find(".OPERATING_POINT"), 16, ".ac dec 3 1e7 1e10");
+    expect_ac_matches_ngspice47("freq_macromodel_ac", ac);
+}
+
+// A node-name input and a v() input inside a subcircuit take the instance
+// prefix, as the lines replace_freq writes do once 47 expands the subcircuit.
+TEST(ParserPsaCompare, FreqInsideSubcircuitMatchesNgspice47) {
+    expect_ac_matches_ngspice47("freq_subckt", R"(FREQ in a subcircuit
+.subckt blk in out1 out2 out3
+E1 out1 0 FREQ {in} MAG ( 1e3,0.5,30) ( 1e6,0.1,-120)
+R1 out1 0 1k
+E2 out2 0 FREQ {V(in,0)*2} MAG ( 1e3,0.5,30) ( 1e6,0.1,-120)
+R2 out2 0 1k
+G3 0 out3 FREQ {V(in)} MAG ( 1e3,1m,30) ( 1e6,2m,-120)
+R3 out3 0 1k
+.ends
+V1 a 0 DC 1 AC 1
+Ra a 0 1k
+X1 a o1 o2 o3 blk
+X2 a p1 p2 p3 blk
+.ac dec 2 100 1e7
+.end
+)");
+}
+
+// Transient analysis uses the DC branch of cm_xfer, table[0].real * input.
+TEST(ParserPsaCompare, FreqTransientMatchesNgspice47) {
+    expect_tran_matches_ngspice47("freq_tran", R"(FREQ tables in transient
+V1 a 0 PULSE(0 1 1u 1u 1u 5u 12u)
+Ra a 0 1k
+E1 e1 0 FREQ {V(a)} MAG ( 1e3,0.5,30) ( 1e6,0.1,-120)
+Re1 e1 0 1k
+G2 0 g2 FREQ {V(a)*3} DB ( 1e3,-6,30) ( 1e6,-20,-120)
+Rg2 g2 0 1k
+.tran 0.5u 15u
+.end
+)", {1e-3, 1e-6});
+}

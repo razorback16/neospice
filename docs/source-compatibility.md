@@ -203,6 +203,7 @@ defective text. neospice does not.
 | `I()` in a B, E/G `value=` or TABLE expression naming no branch after the `inp_meas_current` rewrite, e.g. `max(0,I(R1))` or a top-level `I(x1.r1)` | `asrcset.c`: "unknown controlling source" |
 | R card naming `v(`, `i(`, `temper`, `hertz` or `time`, or C card holding `q=`, without a `{...}` equation, e.g. `R1 a 0 1k*v(a)` or `C1 b 0 Q=1e-9` | `inpcom.c` inp_compat: "mal formed resistor instance R", "mal formed capacitor instance C" |
 | V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
+| E/G `FREQ {expr}` card whose expression starts with `v(` and ends with `)` but holds more than a node, e.g. `{V(a)+V(b)}`, or a table value that is not a number | `inpcom.c` replace_freq reads `a)+v(b` as the input node; `mif_inp2.c`: "Too many connections -- expecting model name but encountered other tokens" |
 | Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
 
 An unknown keyword on an R, C or L card whose text holds `.model` is the exception: `inp.c` inp_dodeck prints the error as a warning

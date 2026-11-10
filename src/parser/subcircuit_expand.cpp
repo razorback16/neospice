@@ -1,11 +1,13 @@
 #include "parser/subcircuit_expand.hpp"
 #include "parser/conditionals.hpp"
 #include "parser/expression.hpp"
+#include "parser/freq_card.hpp"
 #include "core/types.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <functional>
+#include <optional>
 #include <unordered_set>
 
 namespace neospice {
@@ -1459,6 +1461,25 @@ std::vector<TokenizedLine> expand_instance(
                 }
             }
 
+            // E/G FREQ form (replace_freq): E name n1 [n2] FREQ {expr} table.
+            // The output nodes precede FREQ; the expression and the table
+            // follow it. 47 rewrites the card before subcircuit expansion, so
+            // the nodes of the expression take the instance prefix.
+            std::optional<FreqCard> eg_freq;
+            if ((elem_type == 'e' || elem_type == 'g') && !eg_poly && !eg_abm &&
+                line.tokens.size() > 3) {
+                std::string text;
+                for (const auto& t : line.tokens) {
+                    if (!text.empty()) text += ' ';
+                    text += t;
+                }
+                eg_freq = parse_freq_card(text);
+                if (eg_freq) {
+                    eg_abm = true;
+                    ncount = eg_freq->n2.empty() ? 1 : 2;
+                }
+            }
+
             // E/G linear form with parenthesized control nodes:
             // E name np nn (nc+,nc-) gain  /  G name np nn (nc+,nc-) gm
             // token[3] is a single token containing (nc+,nc-) — only 2 output nodes.
@@ -1645,6 +1666,30 @@ std::vector<TokenizedLine> expand_instance(
 
             // E/G ABM (VALUE=/TABLE) form: substitute node references
             // inside the expression, then pass through.
+            if (eg_abm && eg_freq) {
+                // A node-name expression names the A instance's input node
+                // directly; take the prefix for it here, since the expression
+                // pass below only reads v(...) references.
+                TokenizedLine freq_line = line;
+                if (!eg_freq->in.empty() && !eg_freq->diff &&
+                    eg_freq->in == eg_freq->expr) {
+                    std::string text;
+                    for (size_t i = value_start; i < line.tokens.size(); ++i) {
+                        if (!text.empty()) text += ' ';
+                        text += line.tokens[i];
+                    }
+                    const size_t close = text.find('}');
+                    freq_line.tokens.resize(value_start);
+                    freq_line.tokens.push_back("freq");
+                    freq_line.tokens.push_back("{" + subst_node(eg_freq->in) + "}");
+                    freq_line.tokens.push_back(text.substr(close + 1));
+                    value_start = freq_line.tokens.size() - 3;
+                }
+                emit_abm_expr_tokens(new_line, freq_line, value_start, local_funcs,
+                                     subst_node, instance_prefix, params);
+                result.push_back(new_line);
+                continue;
+            }
             if (eg_abm) {
                 emit_abm_expr_tokens(new_line, line, value_start, local_funcs,
                                      subst_node, instance_prefix, params);
