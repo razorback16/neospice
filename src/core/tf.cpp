@@ -55,21 +55,11 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
 
     // A simpler approach: do a fresh DC solve keeping the solver and
     // solution around.  We mirror the core of solve_dc() here.
+    // TF has do_ic 0 (tfsetp.c), so CKTdoJob does not call CKTic and the
+    // .nodeset and .ic values are not start values.  newton_solve still
+    // enforces the nodesets in MODEINITJCT and MODEINITFIX, as CKTload does
+    // once a do_ic analysis has created their diagonal elements.
     std::vector<double> solution(n, 0.0);
-    std::vector<char> pinned(n, 0);
-    for (auto& [node_id, value] : ckt.nodeset) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) {
-            solution[node_idx] = value;
-            pinned[node_idx] = 1;
-        }
-    }
-    for (auto& [node_id, value] : ckt.ic) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n && !pinned[node_idx]) {
-            solution[node_idx] = value;
-        }
-    }
 
     auto solver = std::make_unique<NeoSolver>();
     solver->symbolic(pattern);

@@ -353,25 +353,16 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     const int32_t n = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
 
-    // 1. Initial guess: zeros + .nodeset hints; .ic as fallback for unpinned nodes.
-    // .nodeset wins when both are set.  .ic lets users rescue hard DC starts
-    // (ring oscillators, bistable latches, precharged nodes) where the all-zero
-    // seed lands in a region of vanishing MOSFET subthreshold conductance.
+    // 1. Initial guess: the CKTic start vector (zeros, then .nodeset, then
+    // .ic, which wins on a node that has both).  newton_solve enforces the
+    // nodesets in MODEINITJCT and MODEINITFIX as CKTload does.
     std::vector<double> solution(n, 0.0);
     std::vector<char> pinned(n, 0);
     for (auto& [node_id, value] : ckt.nodeset) {
         int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) {
-            solution[node_idx] = value;
-            pinned[node_idx] = 1;
-        }
+        if (node_idx >= 0 && node_idx < n) pinned[node_idx] = 1;
     }
-    for (auto& [node_id, value] : ckt.ic) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n && !pinned[node_idx]) {
-            solution[node_idx] = value;
-        }
-    }
+    seed_nodeset_ic(ckt, solution);
 
     // 2. Create solver and perform symbolic analysis
     std::unique_ptr<ISolver> owned_solver;
@@ -782,18 +773,17 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     solver->symbolic(ckt.pattern());
     NewtonWorkspace workspace(ckt.pattern());
 
-    // CKTrhsOld at the start.  CKTload enforces .nodeset in MODEINITJCT and
-    // MODEINITFIX; neospice seeds the nodeset values as solve_dc does.  .ic
-    // applies only to MODETRANOP, so it is not used here.
+    // CKTrhsOld at the start: DC sweep has do_ic set, so CKTic seeds the
+    // .nodeset and then the .ic values.  newton_solve enforces the nodesets
+    // in MODEINITJCT and MODEINITFIX as CKTload does; .ic is enforced only
+    // in MODETRANOP, so here it is a start value only.
     std::vector<double> solution(n, 0.0);
     std::vector<char> pinned(n, 0);
     for (auto& [node_id, value] : ckt.nodeset) {
         int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) {
-            solution[node_idx] = value;
-            pinned[node_idx] = 1;
-        }
+        if (node_idx >= 0 && node_idx < n) pinned[node_idx] = 1;
     }
+    seed_nodeset_ic(ckt, solution);
 
     // Pre-compute extraction slots once (outside sweep loop)
     struct SweepSlot { std::string key; int32_t idx; };

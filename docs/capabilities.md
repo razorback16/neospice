@@ -276,7 +276,12 @@ UIC loads prescribed state without a DC solve, retains the flag during time
 stepping, and starts output at the first accepted step. As in ngspice 47
 `CKTic`, each capacitor, diode and transistor IC that the card does not give
 comes from the node `.ic` values, else the `.nodeset` values, before the
-first load. Output interpolation changes sampling,
+first load. Without UIC, the transient operating point holds each node `.ic`
+value as an equation, as ngspice 47 `CKTload` does, so the other nodes and
+the reactive-device history start from a consistent point. `.nodeset` values
+are enforced during junction initialization of every operating point and DC
+sweep point, and `.ic` wins on a node that has both. See
+[the migration finding](device-migration-status.md). Output interpolation changes sampling,
 not the integration trajectory. A timestep that cannot advance reports failure.
 
 [Validation methods](validation-methods.md) defines adaptive-grid comparison.

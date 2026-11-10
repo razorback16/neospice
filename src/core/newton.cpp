@@ -24,6 +24,121 @@ namespace neospice {
 
 thread_local OneBasedEvalArrays* tls_one_based_eval_arrays = nullptr;
 
+void seed_nodeset_ic(const Circuit& ckt, std::vector<double>& solution) {
+    const int32_t n = static_cast<int32_t>(solution.size());
+    auto seed = [&](const auto& values) {
+        for (const auto& [node_id, value] : values) {
+            const int32_t idx = static_cast<int32_t>(node_id);
+            if (idx >= 0 && idx < n) solution[idx] = value;
+        }
+    };
+    seed(ckt.nodeset);
+    seed(ckt.ic);
+}
+
+namespace {
+
+// One row that ngspice 47 CKTload (cktload.c:121-175) may force: a node with
+// a .nodeset or .ic.  ZeroNoncurRow walks the row's existing elements; those
+// in a node-voltage column are zeroed, and an element in a branch-current
+// column is kept and makes the row a "currents" row.
+struct ForcedRow {
+    int32_t row = -1;
+    MatrixOffset diag = -1;
+    bool currents = false;
+    std::vector<MatrixOffset> voltage_columns;
+};
+
+struct ForcedValue {
+    std::size_t slot;
+    double value;
+};
+
+struct ForcedRows {
+    std::vector<ForcedRow> rows;
+    std::vector<ForcedValue> nodesets;
+    std::vector<ForcedValue> ics;
+};
+
+ForcedRows build_forced_rows(const Circuit& ckt, const SparsityPattern& pattern) {
+    ForcedRows forced;
+    const int32_t num_nodes = ckt.num_nodes();
+    std::vector<int32_t> slot_of(static_cast<std::size_t>(num_nodes), -1);
+    auto add = [&](const auto& values, std::vector<ForcedValue>& out) {
+        for (const auto& [node_id, value] : values) {
+            const int32_t idx = static_cast<int32_t>(node_id);
+            if (idx < 0 || idx >= num_nodes) continue;
+            if (slot_of[idx] < 0) {
+                // CKTic creates the diagonal element; Circuit::finalize adds
+                // it to the pattern.  An entry added after finalize, for a
+                // node with no diagonal, cannot be forced.
+                ForcedRow row;
+                row.row = idx;
+                row.diag = pattern.find_offset(idx, idx);
+                if (row.diag < 0) continue;
+                slot_of[idx] = static_cast<int32_t>(forced.rows.size());
+                forced.rows.push_back(std::move(row));
+            }
+            out.push_back({static_cast<std::size_t>(slot_of[idx]), value});
+        }
+    };
+    add(ckt.nodeset, forced.nodesets);
+    add(ckt.ic, forced.ics);
+    if (forced.rows.empty()) return forced;
+    const auto& entries = pattern.entries();
+    for (std::size_t k = 0; k < entries.size(); ++k) {
+        const auto [r, c] = entries[k];
+        if (r < 0 || r >= num_nodes || slot_of[r] < 0) continue;
+        ForcedRow& row = forced.rows[static_cast<std::size_t>(slot_of[r])];
+        if (ckt.is_voltage_variable(c))
+            row.voltage_columns.push_back(static_cast<MatrixOffset>(k));
+        else
+            row.currents = true;
+    }
+    return forced;
+}
+
+// ZeroNoncurRow (cktload.c): zero the row's node-voltage elements and report
+// whether it holds a branch-current element.
+bool zero_noncurrent_row(NumericMatrix& mat, const ForcedRow& row) {
+    double* values = mat.data();
+    for (MatrixOffset off : row.voltage_columns) values[off] = 0.0;
+    return row.currents;
+}
+
+// The nodeset and .ic block at the end of CKTload (cktload.c:121-175).
+void load_nodeset_ic(const ForcedRows& forced, int mode, double src_fact,
+                     NumericMatrix& mat, std::vector<double>& rhs) {
+    if (!(mode & MODEDC_BIT)) return;
+    double* values = mat.data();
+    if (mode & (MODEINITJCT_BIT | MODEINITFIX_BIT)) {
+        for (const ForcedValue& ns : forced.nodesets) {
+            const ForcedRow& row = forced.rows[ns.slot];
+            if (zero_noncurrent_row(mat, row)) {
+                rhs[row.row] = 1.0e10 * ns.value * src_fact;
+                values[row.diag] = 1e10;
+            } else {
+                rhs[row.row] = ns.value * src_fact;
+                values[row.diag] = 1;
+            }
+        }
+    }
+    if ((mode & MODETRANOP_BIT) && !(mode & MODEUIC_BIT)) {
+        for (const ForcedValue& ic : forced.ics) {
+            const ForcedRow& row = forced.rows[ic.slot];
+            if (zero_noncurrent_row(mat, row)) {
+                rhs[row.row] = 1.0e10 * ic.value * src_fact;
+                values[row.diag] += 1.0e10;
+            } else {
+                rhs[row.row] = ic.value * src_fact;
+                values[row.diag] = 1;
+            }
+        }
+    }
+}
+
+} // namespace
+
 NewtonWorkspace::NewtonWorkspace(const SparsityPattern& pattern)
     : mat(pattern),
       matrix_size(pattern.size()),
@@ -76,6 +191,18 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
     dead_diag_offsets.reserve(dead_nodes.size());
     for (int32_t idx : dead_nodes)
         dead_diag_offsets.push_back(pattern.offset(idx, idx));
+
+    // .nodeset and .ic rows forced by CKTload in MODEDC.  Transient time
+    // steps never force them, so they skip the row scan.
+    ForcedRows forced;
+    if ((ckt.integrator_ctx.mode & MODEDC_BIT) &&
+        (!ckt.nodeset.empty() || !ckt.ic.empty()))
+        forced = build_forced_rows(ckt, pattern);
+    // CKThadNodeset: CKTic sets it when any node has a .nodeset.
+    const bool had_nodeset = !forced.nodesets.empty();
+    // NIiter's ipass: after a MODEINITFIX iteration, a DC solve with
+    // nodesets takes one more MODEINITFLOAT iteration (niiter.c:326-343).
+    bool ipass = false;
 
     NumericMatrix& mat = workspace.mat;
     std::vector<double>& rhs = workspace.rhs;
@@ -195,6 +322,15 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
             for (int32_t i = 0; i < opts.ptc_num_nodes; ++i) {
                 rhs[i] += opts.ptc_g * opts.ptc_prev[i];
             }
+        }
+
+        // CKTload ends with the nodeset and .ic assignments, which replace
+        // whatever the loads above wrote into those rows.
+        if (!forced.rows.empty()) {
+            const double src_fact = ckt.integrator_ctx.options
+                                        ? ckt.integrator_ctx.options->src_fact
+                                        : 1.0;
+            load_nodeset_ic(forced, ckt.integrator_ctx.mode, src_fact, mat, rhs);
         }
 
         // Check if any device changed matrix structure this iteration
@@ -393,6 +529,12 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         int m = ckt.integrator_ctx.mode;
 
         if (m & MODEINITFLOAT_BIT) {
+            // niiter.c:327-331: the first MODEINITFLOAT iteration after
+            // MODEINITFIX is never accepted when the circuit has nodesets.
+            if ((m & MODEDC_BIT) && had_nodeset) {
+                if (ipass) converged = false;
+                ipass = false;
+            }
             // Corrector phase: convergence check is meaningful.  Continuation
             // callers retain CKTrhsOld, the iterate against which CKTrhs just
             // converged, so keep the same side of the NIiter buffer pair.
@@ -411,6 +553,7 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
             if (converged)
                 ckt.integrator_ctx.mode = (m & ~INITF_MASK) | MODEINITFLOAT_BIT;
             // else: stay in MODEINITFIX and keep iterating
+            ipass = true;
         } else if (m & MODEINITSMSIG_BIT) {
             ckt.integrator_ctx.mode = (m & ~INITF_MASK) | MODEINITFLOAT_BIT;
         } else if (m & MODEINITTRAN_BIT) {

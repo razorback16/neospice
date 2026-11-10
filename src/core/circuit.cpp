@@ -304,6 +304,16 @@ void Circuit::finalize() {
             dead_nodes_.push_back(i);
         }
 
+    // ngspice 47 CKTic (cktic.c) creates the diagonal element of every node
+    // that has a .nodeset or .ic (SMPmakeElt, after CKTsetup), which CKTload
+    // later forces.  A node already stamped on its diagonal keeps it.
+    auto add_forced_diagonal = [&](NodeId id) {
+        const int32_t i = static_cast<int32_t>(id);
+        if (i >= 0 && i < next_node_) builder.add(i, i);
+    };
+    for (const auto& [id, value] : nodeset) add_forced_diagonal(id);
+    for (const auto& [id, value] : ic) add_forced_diagonal(id);
+
     pattern_ = std::make_unique<SparsityPattern>(builder.build());
 
     // 4. Assign offsets into the pattern for each device.

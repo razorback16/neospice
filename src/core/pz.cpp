@@ -40,20 +40,8 @@ PZResult solve_pz(Circuit& ckt,
 
     // 1. DC operating point (same approach as ac.cpp)
     std::vector<double> dc_solution(n, 0.0);
-    std::vector<char> pinned(n, 0);
-    for (auto& [node_id, value] : ckt.nodeset) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) {
-            dc_solution[node_idx] = value;
-            pinned[node_idx] = 1;
-        }
-    }
-    for (auto& [node_id, value] : ckt.ic) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n && !pinned[node_idx]) {
-            dc_solution[node_idx] = value;
-        }
-    }
+    // PZ has do_ic set: CKTic seeds .nodeset, then .ic (cktic.c).
+    seed_nodeset_ic(ckt, dc_solution);
 
     auto dc_solver = std::make_unique<NeoSolver>();
     dc_solver->symbolic(ckt.pattern());

@@ -34,6 +34,12 @@ struct NewtonResult {
     int32_t worst_node_idx = -1;    // node with largest residual
 };
 
+/// ngspice 47 CKTic (cktic.c) start vector: each node with a .nodeset takes
+/// that value, then each node with a .ic takes the .ic value, so .ic wins
+/// on a node that has both.  Other entries are left unchanged.  CKTdoJob
+/// calls CKTic only for analyses whose do_ic is set; .tf has do_ic 0.
+void seed_nodeset_ic(const Circuit& ckt, std::vector<double>& solution);
+
 NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
                           std::vector<double>& solution,
                           const SimOptions& opts,

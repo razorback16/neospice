@@ -129,28 +129,16 @@ static void collect_breakpoints(Circuit& ckt, TimeStepController& ctrl, double t
 static void compute_dc_operating_point(Circuit& ckt, ISolver& solver,
                                        std::vector<double>& solution,
                                        int& total_newton_iters, bool uic) {
-    // Initial guess: zeros + .nodeset hints; .ic as fallback for unpinned nodes.
-    const int32_t n = ckt.num_vars();
-    std::vector<char> pinned(n, 0);
-    for (auto& [node_id, value] : ckt.nodeset) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) {
-            solution[node_idx] = value;
-            pinned[node_idx] = 1;
-        }
-    }
-    for (auto& [node_id, value] : ckt.ic) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n && (uic || !pinned[node_idx])) {
-            solution[node_idx] = value;
-        }
-    }
-
     // ngspice 47 CKTic (cktic.c): CKTrhs holds zeros, then each node's
-    // .nodeset and .ic value, which is what `solution` holds now. Under
+    // .nodeset value, then its .ic value, which wins on a node with both.
+    // Without UIC, newton_solve then enforces the nodesets in MODEINITJCT
+    // and MODEINITFIX and the .ic values in every MODETRANOP iteration, as
+    // CKTload does, so the operating point holds the .ic values. Under
     // MODEUIC it then calls DEVsetic for every device, before the one UIC
     // load below, so device initial conditions not given on the card take
     // their values from these node voltages.
+    const int32_t n = ckt.num_vars();
+    seed_nodeset_ic(ckt, solution);
     if (uic) {
         std::vector<double> ckt_rhs(static_cast<std::size_t>(n) + 1, 0.0);
         std::copy(solution.begin(), solution.begin() + n, ckt_rhs.begin() + 1);
@@ -202,18 +190,6 @@ static void compute_dc_operating_point(Circuit& ckt, ISolver& solver,
     dc_fail_status.residual = result.residual;
     dc_fail_status.worst_node_idx = result.worst_node_idx;
     throw SimulationError("DC operating point failed to converge", dc_fail_status);
-}
-
-// ===================================================================
-// Helper: Apply .ic overrides to solution vector
-// ===================================================================
-static void apply_ic_overrides(Circuit& ckt, std::vector<double>& solution) {
-    const int32_t n = ckt.num_vars();
-    for (auto& [node_id, value] : ckt.ic) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n)
-            solution[node_idx] = value;
-    }
 }
 
 // ===================================================================
@@ -673,9 +649,6 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                 std::cerr << "  " << ckt.node_name(i) << " = " << solution[i] << "\n";
         }
     }
-
-    // Apply .ic overrides
-    apply_ic_overrides(ckt, solution);
 
     // ---------------------------------------------------------------
     // 2. Prepare result storage

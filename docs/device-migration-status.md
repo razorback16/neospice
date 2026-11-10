@@ -179,7 +179,8 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 | niinteg.c, nicomcof.c | ni_integrate.hpp | 43 | 43 | unchanged upstream | — |
 | ckttrunc.c | transient.cpp, timestep.cpp | 709 | 711 | 47 | None. The reference build has no `PREDICTOR`, so 47 ignores `.option newtrunc`; neospice now ignores it with the same warning |
 | niconv.c | newton.cpp | 247 | 247 | 47 | — |
-| niiter.c | newton.cpp | 359 | 359 | equivalent | Bookkeeping only |
+| niiter.c | newton.cpp | 359 | 359 | equivalent | Bookkeeping only. The `ipass` extra MODEINITFLOAT iteration after MODEINITFIX with nodesets is ported |
+| cktload.c (nodeset and `.ic` block), cktic.c | newton.cpp (`load_nodeset_ic`, `seed_nodeset_ic`), circuit.cpp | — | — | 47 | None. See the `.nodeset` and `.ic` finding below |
 | dctrcurv.c | dc.cpp | 516 | 516 | 47 (re-translated) | XSPICE event-driven path, sensitivity, pause/resume and `hs` compatibility are not ported. See the DC sweep finding below |
 | cktop.c | convergence.cpp | 857 | 857 | 47 | — |
 | dcop.c | dc.cpp | 542 | 532 | n/a | Final-reload failure handling only |
@@ -304,6 +305,33 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     has no `DEVsetic`. `UicDeviceInitialConditionsFromNodeValues` in
     `tests/unit/test_ngspice_compare.cpp` compares node-only `.ic`,
     instance-only `IC=` and both given with 47 for 15 devices.
+
+12. **`.nodeset` and `.ic` enforcement (fixed November 2026).** ngspice 47
+    `CKTic` (cktic.c) creates the diagonal element of each `.nodeset` and
+    `.ic` node and seeds the start vector with the `.nodeset` value, then the
+    `.ic` value, for every analysis with `do_ic` set. `CKTload`
+    (cktload.c:121-175) then forces those rows in MODEDC: the nodesets in
+    MODEINITJCT and MODEINITFIX, and the `.ic` values in every MODETRANOP
+    iteration without UIC. `ZeroNoncurRow` zeros the row's node-voltage
+    elements. A row that also holds a branch-current element gets a 1e10
+    diagonal and a 1e10-scaled right-hand side. Any other row gets a unit
+    diagonal. Both right-hand sides are scaled by `CKTsrcFact`. NIiter adds
+    one MODEINITFLOAT iteration after MODEINITFIX when there are nodesets
+    (`ipass`). neospice only used the values as a start vector. `.nodeset`
+    won over `.ic`, and the DC sweep did not seed `.ic`. The transient
+    operating point was solved without `.ic`, and the `.ic` values were then
+    written over it. The other nodes and the capacitor history therefore
+    started from an inconsistent point. A bistable latch with a `.nodeset`
+    stayed at its symmetric point, where 47 selects the requested state.
+    The block is now ported into `newton_solve`, `Circuit::finalize` adds
+    the diagonal elements, and every analysis seeds the CKTic vector except
+    `.tf`, which has `do_ic` 0 (tfsetp.c). `tests/unit/test_nodeset_ic_compare.cpp`
+    compares the transient OP with `.ic`, a `.ic` on a source node, `.ic` with
+    `.nodeset` on one node, a latch selected by `.nodeset` in `.op`, `.tran`,
+    UIC and `.ac`, and a DC sweep started from `.ic` with 47. A `.tf` whose
+    deck has a `.nodeset` and no earlier `do_ic` analysis makes 47 crash:
+    `CKTload` writes through the diagonal pointer that only CKTic creates.
+    neospice forces the nodeset rows there as 47 does after an `.op`.
 
 Other open differences:
 
