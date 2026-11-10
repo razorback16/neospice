@@ -201,6 +201,14 @@ target_compile_definitions(test_parser_psa_compare PRIVATE
     TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits")
 gtest_discover_tests(test_parser_psa_compare)
 
+# OPtran comparisons in PSpice compatibility mode (process-global).
+add_executable(test_optran_psa_compare unit/test_optran_psa_compare.cpp
+    framework/ngspice_runner.cpp framework/comparator.cpp)
+target_link_directories(test_optran_psa_compare PRIVATE ${NGSPICE_LIBRARY_DIRS})
+target_link_libraries(test_optran_psa_compare PRIVATE neospice_lib GTest::gtest_main ${NGSPICE_LIBRARIES})
+target_include_directories(test_optran_psa_compare PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NGSPICE_INCLUDE_DIRS})
+gtest_discover_tests(test_optran_psa_compare)
+
 # Performance benchmarks (requires: apt install libngspice0-dev)
 add_executable(bench_ths4131
     bench/bench_ths4131.cpp

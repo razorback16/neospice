@@ -211,6 +211,10 @@ OPtran runs by default with a 100 ns step to 10 us, as after 47's
 `optran 1 1 1 100n 10u 0`. The `optran` command lives in `.control`, which
 neospice does not run, so the API sets its state through `SimOptions`
 (`optran`, `optran_step`, `optran_final`). The ramp time is not supported.
+As in 47, a failed OPtran step is divided by 8 down to CKTdelmin, which is
+0 except in the transient operating point (1e-11 times the `.tran`
+maximum step), and every OPtran step evaluates source waveforms, B-source
+`time` and T-line delays at time 0, because OPtran never advances CKTtime.
 
 ## Source waveform defaults and source stepping
 

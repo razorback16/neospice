@@ -280,3 +280,51 @@ TEST(CktopPolicyCompare, DeselectedOptranLeavesNoReferenceStage) {
     const auto stage = neospice_stage(actual.status);
     EXPECT_TRUE(stage == "failed" || stage.rfind("neospice-only: ", 0) == 0) << stage;
 }
+
+// OPtran (optran.c) keeps its time in the local optime and never sets
+// CKTtime, which CKTdoJob leaves at 0 for .op. Every OPtran step therefore
+// evaluates source waveforms, B-source TIME and the T-line delay history at
+// time 0: the PULSE below stays at V1 although its edge is at 1u inside the
+// 10u OPtran run, B1 stays at 1 V, and the T line's far end keeps its
+// initial value instead of the 0.5 V that crosses it after TD = 1u.
+// neospice advanced all three to the OPtran time. With noopiter,
+// gminsteps=0 and srcsteps=0, OPtran is the only CKTop stage.
+TEST(CktopPolicyCompare, OptranEvaluatesTimeDependentElementsAtCkttime) {
+    const char* kPulse = R"(optran pulse source
+V1 in 0 PULSE(0 1 1u 1n 1n 1 2)
+R1 in out 1k
+R2 out 0 1k
+C1 out 0 1p
+)";
+    const char* kBsource = R"(optran b source time
+B1 a 0 V={1+time*1e5}
+R1 a b 1k
+R2 b 0 1k
+)";
+    for (const char* body : {kPulse, kBsource}) {
+        SCOPED_TRACE(body);
+        expect_op_stage(body, "noopiter gminsteps=0 srcsteps=0", "optran");
+    }
+
+    // The T line's internal nodes and branches are named differently on the
+    // two sides, so only the circuit nodes are compared.
+    const auto path = write_deck("optran_line", deck(R"(optran transmission line
+V1 in 0 1
+R1 in a 50
+T1 a 0 b 0 Z0=50 TD=1u
+R2 b 0 50
+)", "noopiter gminsteps=0 srcsteps=0", ".op"));
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    const auto ng_diag = ngspice.diagnostics();
+    EXPECT_EQ(ngspice_stage(ng_diag), "optran") << ng_diag;
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    EXPECT_EQ(neospice_stage(actual.status), "optran");
+    for (const char* node : {"in", "a", "b"}) {
+        SCOPED_TRACE(node);
+        EXPECT_NEAR(actual.voltage(node), expected.voltage(node), 1e-9);
+    }
+    EXPECT_NEAR(expected.voltage("b"), 0.0, 1e-9);
+}

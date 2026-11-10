@@ -107,6 +107,12 @@ struct IntegratorCtx {
     double xmu_ratio = 1.0;     // xmu/(1-xmu), precomputed by fill_integrator_context
     double current_time = 0.0;
     double ac_freq = 0.0;
+    // CKTdelmin, the minimum time step. cktdojob.c sets it from TSKdelmin,
+    // which no option sets (cktntask.c does not copy it), so it is 0 for
+    // .op, .dc, .ac, .tf and .pz. TRANinit sets 1e-11 * CKTmaxStep before
+    // DCtran calls CKTop, so OPtran inside the transient operating point
+    // sees that value.
+    double delmin = 0.0;
 
     double lte_coefficient() const {
         if (order <= 1) return 0.5;

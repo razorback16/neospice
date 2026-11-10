@@ -135,19 +135,24 @@ void init_optran_device_state(Circuit& ckt, const std::vector<double>& solution)
     }
 }
 
-void accept_optran_step(Circuit& ckt, double t, const std::vector<double>& solution) {
+// `optime` is OPtran's own time; `ckt_time` is CKTtime, which OPtran never
+// advances (see transient_operating_point).
+void accept_optran_step(Circuit& ckt, double optime, double ckt_time,
+                        double min_break, const std::vector<double>& solution) {
     for (auto& dev : ckt.devices()) {
         if (auto* cap = dynamic_cast<Capacitor*>(dev.get())) {
             cap->accept_step_from_solution(solution);
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->accept_step_from_solution(solution);
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
-            // This continuation seeks a DC state; it does not emit a physical
-            // transient trace or maintain the transient breakpoint queue.
-            (void)tl->accept_step(t, solution, ckt.integrator_ctx, 0.0);
+            // TRAaccept stores its delay history at CKTtime and compares it
+            // with CKTminBreak. Its breakpoints go to the transient table,
+            // not to OPtran's.
+            (void)tl->accept_step(ckt_time, solution, ckt.integrator_ctx, min_break);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
-            // As for TRA above, the continuation keeps no breakpoint queue.
-            (void)ltl->accept_step(t, solution, ckt.options.reltol, ckt.options.abstol);
+            // LTRAaccept stores the point at CKTtimePoints[CKTtimeIndex],
+            // which OPtran fills with optime (optran.c nextTime).
+            (void)ltl->accept_step(optime, solution, ckt.options.reltol, ckt.options.abstol);
         } else if (auto* asrc = dynamic_cast<ASRCDevice*>(dev.get())) {
             asrc->expression().accept_idt();
         }
@@ -848,16 +853,26 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
 
     const int method = (opts.method == "gear") ? 1 : 0;
     const double dt_max = op_step;
-    const double dt_min = dt_max * 1e-11;
+    // OPtran sets CKTmaxStep to its step but keeps the circuit's CKTdelmin:
+    // 0 under .op, .dc, .ac, .tf and .pz, and 1e-11 * the .tran CKTmaxStep
+    // in the transient operating point (IntegratorCtx::delmin).
+    const double delmin = ckt.integrator_ctx.delmin;
+    // CKTminBreak is .options minbreak; DCtran sets 10 * CKTdelmin when it
+    // is 0 before it calls CKTop (dctran.c:161-164).
+    const double min_break = opts.minbreak != 0.0 ? opts.minbreak : 10.0 * delmin;
+    // OPtran keeps its time in a local (optime) and never sets CKTtime, which
+    // stays at the value CKTop found (0 for .op and the transient operating
+    // point). Sources, B sources and T lines are evaluated at that CKTtime
+    // in every step; only LTRA's CKTtimePoints history records optime.
     double dt = std::min(op_final / 100.0, op_step) / 10.0;
     double save_delta = op_final / 50.0;
 
     // First optran point starts at the t=0 breakpoint.  Match optran.c's
     // breakpoint logic: limit by 0.1 * saveDelta, then divide once more for
-    // the first point.
+    // the first point.  The 2*delmin floor that follows in optran.c is
+    // compiled only without XSPICE, and the reference build has XSPICE.
     dt = std::min(dt, 0.1 * std::min(save_delta, op_final));
     dt /= 10.0;
-    dt = std::max(dt, dt_min * 2.0);
 
     ckt.integrator_ctx.options = &ckt.options;
     ckt.integrator_ctx.integrate_method = method;
@@ -890,7 +905,6 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     int order = 1;
     int total_iterations = 0;
     bool first_step = true;
-    bool tried_delmin = false;
     NewtonResult last_result;
 
     for (int step = 0; step < kMaxOptranSteps && time < op_final - 1e-18; ) {
@@ -898,10 +912,11 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
         dt = std::min(dt, op_final - time);
         if (dt <= 0.0) break;
 
+        const double olddelta = dt;
         const double t = time + dt;
         update_optran_device_timestep(ckt, dt, order);
-        update_optran_source_time(ckt, t);
-        fill_optran_integrator_context(ckt, t, dt, prev_dt, prev_prev_dt,
+        update_optran_source_time(ckt, saved_time);
+        fill_optran_integrator_context(ckt, saved_time, dt, prev_dt, prev_prev_dt,
                                        order, first_step, method);
 
         try {
@@ -921,26 +936,36 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
                       << " residual=" << last_result.residual << "\n";
         }
 
+        // optran.c: after a failed NIiter or a truncation rejection, a
+        // delta at or below CKTdelmin is raised to CKTdelmin once; when the
+        // rejected delta was already there OPtran fails with E_TIMESTEP.
+        // With CKTdelmin = 0 the delta keeps shrinking until NIiter
+        // converges or the delta reaches zero.
+        auto below_delmin_fails = [&] {
+            if (dt > delmin) return false;
+            if (olddelta > delmin) {
+                dt = delmin;
+                return false;
+            }
+            return true;
+        };
+        auto fail_timestep = [&] {
+            cleanup_optran_devices(ckt);
+            solution = entry_solution;
+            restore_state(ckt, entry_state);
+            ckt.integrator_ctx.mode = saved_mode;
+            ckt.integrator_ctx.current_time = saved_time;
+            return NewtonResult{false, total_iterations + last_result.iterations,
+                                last_result.residual, last_result.worst_node_idx};
+        };
+
         if (!last_result.converged) {
             // optran.c retains CKTrhsOld and state0 from the failed NIiter as
             // the seed for its smaller-delta retry; it backs up time only.
             dt /= kNewtonFailureDtFactor;
             order = 1;
             first_step = (step == 0);
-            if (dt < dt_min) {
-                if (!tried_delmin) {
-                    dt = dt_min;
-                    tried_delmin = true;
-                } else {
-                    cleanup_optran_devices(ckt);
-                    solution = entry_solution;
-                    restore_state(ckt, entry_state);
-                    ckt.integrator_ctx.mode = saved_mode;
-                    ckt.integrator_ctx.current_time = saved_time;
-                    return {false, total_iterations + last_result.iterations,
-                            last_result.residual, last_result.worst_node_idx};
-                }
-            }
+            if (below_delmin_fails()) return fail_timestep();
             continue;
         }
 
@@ -964,7 +989,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
                 // A truncation rejection likewise keeps the converged trial
                 // iterate/state and retries it against the prior history with
                 // a smaller delta (optran.c's 650 loop).
-                dt = std::max(proposed, dt_min);
+                dt = proposed;
+                if (below_delmin_fails()) return fail_timestep();
                 continue;
             }
 
@@ -996,9 +1022,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
 
         time = t;
         step++;
-        tried_delmin = false;
 
-        accept_optran_step(ckt, time, solution);
+        accept_optran_step(ckt, time, saved_time, min_break, solution);
         // Match optran.c: CKTaccept() records the converged point into state0
         // before the history pointers are rotated for the next candidate.
         ckt.rotate_state();
@@ -1007,7 +1032,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
         prev_dt = dt;
         first_step = false;
         ckt.integrator_ctx.mode = MODETRAN_BIT | MODEINITPRED_BIT;
-        dt = std::max(proposed, dt_min);
+        dt = proposed;
     }
 
     cleanup_optran_devices(ckt);

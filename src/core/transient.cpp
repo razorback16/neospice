@@ -491,9 +491,20 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     SimStatus op_status;
     auto dc_solver = make_solver(ckt.num_vars(), ckt.is_linear());
     dc_solver->symbolic(ckt.pattern());
+    // TRANinit (traninit.c:36) sets CKTdelmin = 1e-11 * CKTmaxStep before
+    // DCtran calls CKTop, so an OPtran in this operating point stops at that
+    // step. Every other analysis runs CKTop with CKTdelmin = 0.
+    struct DelminScope {
+        IntegratorCtx& ctx;
+        ~DelminScope() { ctx.delmin = 0.0; }
+    } delmin_scope{ckt.integrator_ctx};
+    ckt.integrator_ctx.delmin =
+        transient_max_step(tstep, tstop, tstart, tmax, ckt.options.nostepsizelimit) *
+        kMinTimeStepRatio;
     try {
         compute_dc_operating_point(ckt, *dc_solver, solution, total_newton_iters, uic,
                                    op_status);
+        ckt.integrator_ctx.delmin = 0.0;
     } catch (const SimulationError& e) {
         if (!ckt.options.no_throw) throw;
         TransientResult fail_result;

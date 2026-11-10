@@ -333,6 +333,8 @@ TEST(Convergence, OpTransientSeedsReferenceStartupHistory) {
     // optran.c initializes every CKTdeltaOld slot to CKTmaxStep before
     // shifting in each attempted interval. The initial history is not the
     // reduced startup step: it remains visible to second-order truncation.
+    // OPtran never advances CKTtime, so the probe counts its time points by
+    // the MODEINITTRAN/MODEINITPRED load that starts each one.
     class HistoryProbe : public Device {
     public:
         explicit HistoryProbe(int32_t node) : Device("history_probe"), node_(node) {}
@@ -346,8 +348,9 @@ TEST(Convergence, OpTransientSeedsReferenceStartupHistory) {
         void evaluate(const std::vector<double>&, NumericMatrix& mat, std::span<double> rhs) override {
             const auto& ctx = *tls_integrator_ctx;
             if (times.empty()) initial_states = {*state1_, *state2_};
-            if (times.empty() || times.back() != ctx.current_time) {
-                times.push_back(ctx.current_time);
+            if (ctx.mode & (MODEINITTRAN_BIT | MODEINITPRED_BIT)) {
+                EXPECT_EQ(ctx.current_time, 0.0);
+                times.push_back((times.empty() ? 0.0 : times.back()) + ctx.delta);
                 intervals.push_back({ctx.delta_old[0], ctx.delta_old[1], ctx.delta_old[2]});
             }
             mat.add(off_, 1.0);
@@ -397,6 +400,9 @@ TEST(Convergence, OpTransientUsesSecondOrderStepProposal) {
     // A controlled device LTE constraint distinguishes keeping first order
     // (0.95*h) from promoting to second order (1.5*h). In both cases ngspice's
     // OPtran uses the second-order probe's proposed interval for the next step.
+    // OPtran never advances CKTtime, so the probe sums the intervals of the
+    // MODEINITTRAN/MODEINITPRED loads that start each time point (no point
+    // is rejected here).
     class StepProbe : public Device {
     public:
         StepProbe(int32_t node, double ratio) : Device("step_probe"), node_(node), ratio_(ratio) {}
@@ -404,15 +410,17 @@ TEST(Convergence, OpTransientUsesSecondOrderStepProposal) {
         void assign_offsets(const SparsityPattern& pattern) override { off_ = pattern.offset(node_, node_); }
         void evaluate(const std::vector<double>&, NumericMatrix& mat, std::span<double> rhs) override {
             const auto& ctx = *tls_integrator_ctx;
-            if (times.empty() || times.back() != ctx.current_time) {
-                times.push_back(ctx.current_time);
+            if (ctx.mode & (MODEINITTRAN_BIT | MODEINITPRED_BIT)) {
+                EXPECT_EQ(ctx.current_time, 0.0);
+                times.push_back((times.empty() ? 0.0 : times.back()) + ctx.delta);
                 orders.push_back(ctx.order);
             }
             mat.add(off_, 1.0);
             rhs[node_] += 1.0;
         }
         double compute_trunc(const IntegratorCtx& ctx, const SimOptions&) const override {
-            if (ctx.current_time > 1.5e-9 && ctx.current_time < 2.5e-9 && ctx.order == 2)
+            const double time = times.empty() ? 0.0 : times.back();
+            if (time > 1.5e-9 && time < 2.5e-9 && ctx.order == 2)
                 return ratio_ * ctx.delta;
             return 2.0 * ctx.delta;
         }

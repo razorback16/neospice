@@ -184,7 +184,7 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 | dctrcurv.c | dc.cpp | 516 | 516 | 47 (re-translated) | XSPICE event-driven path, sensitivity, pause/resume and the `newcompat.hs` branch are not ported. The `hs` branch calls CKTop for every point without the ITL2 NIiter; neospice has no HSPICE compatibility mode to select it. See the DC sweep finding below |
 | cktop.c | dc.cpp (`ckt_op`), convergence.cpp | 857 | 857 | 47 | None. One `ckt_op` serves `.op`, DC sweep points, the transient operating point, `.tf` and `.pz`. It reads `noopiter`, `gminsteps` (dynamic and true gmin, `dyngmin`, spice3 gmin), `srcsteps` (Gillespie, spice3), `gminfactor` and `gshunt`. See the CKTop finding below |
 | dcop.c | dc.cpp | 542 | 532 | n/a | Final-reload failure handling only |
-| optran.c | convergence.cpp | 930 | 933 | 47 | `CKTag[]` is cleared when OPtran finishes, and `maxord` gates the order raise. The `optran` command is a `.control` command, so neospice sets its state only through `SimOptions` (`optran`, `optran_step`, `optran_final`). The ramp time is not ported |
+| optran.c | convergence.cpp | 930 | 933 | 47 | `CKTag[]` is cleared when OPtran finishes, and `maxord` gates the order raise. The step stops shrinking only at the circuit's CKTdelmin: 0 for `.op`, `.dc`, `.ac`, `.tf` and `.pz`, and 1e-11*CKTmaxStep of the `.tran` in the transient operating point, with the 47 delmin/olddelta rule and no 2*delmin floor (XSPICE build). OPtran never advances CKTtime, so sources, B-source `time` and T-line delay history are evaluated at the CKTtime CKTop found; only LTRA's CKTtimePoints history records the OPtran time. The `optran` command is a `.control` command, so neospice sets its state only through `SimOptions` (`optran`, `optran_step`, `optran_final`). The ramp time is not ported |
 | dctran.c | transient.cpp, timestep.cpp | 809 | 793 | 47 (re-translated) | None for the XSPICE configuration of both reference builds; the event-driven XSPICE, sensitivity and pause paths are not ported. The loop is the 47 accepted-point block (nextTime/resume) and the `for(;;)` retry loop, which never limits delta again. Breakpoints use the CKTsetBreak/CKTclrBreak table with the AlmostEqualUlps tests and no 2*delmin floor. A step is accepted only when `newdelta > .9*delta`, the order-2 CKTtrunc runs at every accepted order-1 point, Newton and truncation failures share the delmin/olddelta rule, and the run ends within 100 ULPs of the final time with no attempt limit. `CKTag[]` is cleared before the OP, at the end and on "Timestep too small"; `.options maxord=1` keeps backward Euler; `.options minbreak` sets CKTminBreak, with 10*delmin only when it is zero |
 | traninit.c | transient.cpp (`transient_max_step`) | — | — | 47 | None. CKTmaxStep is TMAX when given, else TSTEP or (TSTOP-TSTART)/50 as `.options nostepsizelimit` selects; CKTdelmin = 1e-11*CKTmaxStep |
 | acan.c | freq_utils.hpp | 281 | 264 | 47 | — |
@@ -360,6 +360,25 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     `gminfactor`, `gminsteps` 0 and 3, `srcsteps` 0 and 4, `gshunt` below
     `gmin`, the transient operating point, `.tf` and `.pz`, and `optran`
     deselected.
+
+    OPtran itself (optran.c) cut a failed step only down to 1e-11 times its
+    100 ns step, 1e-18 s, and evaluated sources, B-source `time` and T-line
+    delays at its own advancing time. In 47 the floor is CKTdelmin, which
+    cktdojob.c copies from a task field that no option sets, so it is 0
+    for `.op` and every other analysis except the transient operating
+    point, where TRANinit has set 1e-11*CKTmaxStep. OPtran also keeps its
+    time in a local variable and never sets CKTtime, so time-dependent
+    elements stay at time 0. The SIOV varistor models of `siov.lib`, which
+    47 solves only when OPtran converges at a step near 1.5e-20 s, fell
+    through to neospice's own aids at a zero solution, and a delay line in
+    the LMV761 macromodel reached the other comparator state. Now OPtran
+    reads CKTdelmin from `IntegratorCtx::delmin`, which the transient sets
+    for its operating point, and evaluates those elements at the CKTtime it
+    was called with. `tests/unit/test_optran_psa_compare.cpp` (the
+    B80K1100 varistor in PSpice mode) and
+    `CktopPolicyCompare.OptranEvaluatesTimeDependentElementsAtCkttime`
+    (PULSE, B-source `time` and a T line) compare the stage and solution
+    with 47.
 
     Deliberate exceptions: after the whole 47 sequence fails, where 47
     reports that the operating point could not be simulated, neospice still
