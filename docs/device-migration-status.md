@@ -101,7 +101,10 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 
 | Device | neospice file | Upstream file | dist42 | dist47 | Verdict | Missing ngspice 47 hunks |
 |---|---|---|---|---|---|---|
-| BSIM3 | bsim3_devsup.cpp | b3.c | 19 | 22 | pre-47 (table) | `icvgs`, `icvds` and `icvbs` instance entries |
+| BSIM3 | bsim3_devsup.cpp | b3.c | 19 | 22 | 47 | None. The `icvgs`, `icvds` and `icvbs` instance entries and the `vgsr_max`, `vgdr_max`, `vgbr_max`, `vbsr_max` and `vbdr_max` model entries are ported; the `vtho` aliases are `IOPR` |
+| BSIM3 | bsim3_setup.cpp, bsim3_temp.cpp, bsim3_load.cpp, bsim3_mpar.cpp, bsim3_def.hpp | b3set.c, b3temp.c, b3ld.c, b3mpar.c, bsim3def.h | — | — | 47 | None. Generated from 47 with the migrator. Setup creates the internal drain/source nodes when the `ACM_SourceDrainResistances` resistance is nonzero, the load skips charge integration under `MODEDCTRANCURVE` (b3ld.c:2816), and `NGATE` is scaled only above 1.000001e24 |
+| BSIM3 | bsim3_check.cpp | b3check.c | — | — | 47 (logic) | None in the checks. Rds is zeroed only for `RDSW` < 0 or 0 < rds0 < 0.001 ohm. Messages go to stderr; the `b3v33check.log` file is not written |
+| BSIM3 | bsim3_shim.cpp | devsup.c | — | — | 47 | None. `ACM_SourceDrainResistances`, `ACM_saturationCurrents` and `ACM_junctionCapacitances` are copied from 47, so `ACM` > 0 decks run as in 47 |
 | BSIM4v7 | bsim4v7_devsup.cpp | b4v7.c | 23 | 31 | pre-47 (outputs) | `vgsteff`, `vdseff`, `cgso`, `cgdo`, `cgbo`, `weff` and `leff` output entries. The `dtemp` instance entry is ported. The 42 and 47 instance entries `mulu0`, `wnflag` and `delvt0` are also missing |
 | BSIM4v7 | bsim4v7_param.cpp | b4v7par.c | 19 | 23 | 47 | None |
 | BSIM4v7 | bsim4v7_setup.cpp | b4v7set.c | 94 | 96 | 47 | None |
@@ -324,6 +327,7 @@ The [roadmap](ROADMAP.md) tracks additional models and Verilog-A work.
 | MOS2 | Re-migrated from 47 (load, tables, constants, noise, trunc, convTest, ask). |
 | BJT | Re-migrated from 47 (temp/area scaling, load, setup, tables, AC excess phase, noise, trunc, ask, SOA, instance table). |
 | MOS1, MOS3, MOS9 | Noise (`NLEV`, `GDSNOI`, instance temperature, single `M`), ask, convTest and trunc re-migrated from 47; the MOS1 `TRANOP` convTest skip removed. |
+| BSIM3 | Re-migrated from 47 with the migrator (setup, temp, load, mpar, param, tables, def fields, check logic) and the devsup.c ACM routines. Tests: `tests/devices/bsim3` (ACM=0/2/3/12, Rds check, NGATE threshold, SOA reverse limits, `icv*` instance entries). |
 | BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV | DEVconvTest translated from 47 with the migrator (`--only convtest`); `NEWCONV` defined for every translated load, which removes the in-load current check 47 compiles out. The HiSIM2 load brace around its `#ifndef NEWCONV` block now matches `hsm2ld.c`. |
 | VBIC | Re-migrated from 47 (def, tables, mpar, setup, temp, electro-thermal load, acld, conv, trunc, ask, noise, instance table, five-terminal Q card). |
 | TRA | Re-migrated from 47 (setup, temp, load, AC load, accept, trunc, parameter table). |

@@ -197,14 +197,14 @@ double DEVlimvds  (double vnew, double vold);
 double DEVpnjlim  (double vnew, double vold, double vt, double vcrit, int *icheck);
 double DEVfetlim  (double vnew, double vold, double vto);
 
-// --- ACM (Area Calculation Method) stubs ---
-// These match the exact signatures from ngspice's devsup.c.
+// --- ACM (Area Calculation Method), ngspice 47 devsup.c ---
+// Defined in bsim3_shim.cpp with the exact devsup.c signatures.
 int ACM_SourceDrainResistances(
     int ACM, double LD, double LDIF, double HDIF, double WMLT,
     double w, double XW, double RSH,
     int drainSquaresGiven, double RD, double RDC, double drainSquares,
     int sourceSquaresGiven, double RS, double RSC, double sourceSquares,
-    double *drainConductance, double *sourceConductance);
+    double *drainResistance, double *sourceResistance);
 int ACM_saturationCurrents(
     int ACM, int CALCACM, int GEO, double HDIF, double WMLT,
     double w, double XW,

@@ -328,8 +328,8 @@ int Fatal_Flag = 0;
         pParam->BSIM3rdsw = 0.0;
         pParam->BSIM3rds0 = 0.0;
     }
-    if (pParam->BSIM3rds0 < 0.0)
-    {   fprintf(stderr, "Warning: Rds at current temperature = %g is negative. Set to zero.\n",
+    else if ((pParam->BSIM3rds0 > 0.0) && (pParam->BSIM3rds0 < 0.001))
+    {   fprintf(stderr, "Warning: Rds at current temperature = %g is less than 0.001 ohm. Set to zero.\n",
                 pParam->BSIM3rds0);
         pParam->BSIM3rds0 = 0.0;
     }

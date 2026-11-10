@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::bsim3 {
@@ -149,16 +150,15 @@ struct bsim3SizeDependParam *pParam;
 int ByPass, Check, ChargeComputationNeeded, error;
 /* double junk[50]; */
 
-
 ScalingFactor = 1.0e-9;
 ChargeComputationNeeded =
                  ((ckt->CKTmode & (MODEDCTRANCURVE | MODEAC | MODETRAN | MODEINITSMSIG)) ||
                  ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)))
                  ? 1 : 0;
 #ifndef USE_OMP
-for (; model != NULL; model = model->BSIM3nextModel)
-{    for (here = model->BSIM3instances; here != NULL;
-          here = here->BSIM3nextInstance)
+for (; model != NULL; model = BSIM3nextModel(model))
+{    for (here = BSIM3instances(model); here != NULL;
+          here = BSIM3nextInstance(here))
           {
 #endif
           Check = 1;
@@ -2787,6 +2787,10 @@ line755:
           {   goto line1000;
           }
           if (!ChargeComputationNeeded)
+              goto line850;
+
+          /* no integration, if dc sweep, but keep evaluating capacitances */
+          if (ckt->CKTmode & MODEDCTRANCURVE)
               goto line850;
 
           if (ckt->CKTmode & MODEINITTRAN)
