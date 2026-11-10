@@ -2419,6 +2419,32 @@ VS s 0 0
 )", {1e-6, 1e-9});
 }
 
+// GaN_LTspice_GS61004B_L1V2.lib writes its gate charge as
+//   C_GS1 gate source Q = ((4/120/2.18)*403*0.5*(... exp(ff5*(v(gate,source)-Igs3+
+//   +  4.0)/0.9933)) ...
+// with white space around '=' and inside the value. ngspice 47 removes the
+// white space around '=' (inp_remove_excess_ws, inpcom.c:1118) before
+// inp_fix_param_values braces the value up to the first white space outside
+// parentheses (inpcom.c:5133), so inp_compat finds the {...} equation and
+// lowers the card. neospice braced only an assignment written in one token,
+// so "Q = (...)" had no braces and the lowering stopped with "mal formed
+// capacitor instance". The same applies to a spaced "C = ..." value.
+TEST(ParserPsaCompare, ChargeCapacitorSpacedAssignmentMatchesNgspice47) {
+    expect_tran_matches_ngspice47("q_spaced_assign", R"(spaced charge capacitor
+.subckt gan gate source drain
+.param ff5=1.1 igs2=2e-12 igs3=1.5 igs4=0.3 igs5=1e-12 igs6=-1 igs7=0.05 ff6=1.2
+C_GS1 gate source Q = ((4/120/2.18)*403*0.5*((0.5*Igs2*Igs4*log(1+exp(ff5*(v(gate,source)-Igs3+
++          4.0)/0.9933))-Igs5*Igs7*log(1+exp(ff6*(v(source,drain)-Igs6)/Igs7)))))
+.ends
+X1 g 0 d gan
+VG gs 0 sin(1 3 20meg)
+RG gs g 10
+VD d 0 dc 5
+.tran 0.1n 100n
+.end
+)", {1e-6, 1e-9});
+}
+
 // ngspice 47 inp_reorder_params_subckt (inpcom.c:5630) moves every .param of
 // a subcircuit body ahead of its elements, and inp_sort_params (inpcom.c:5466)
 // drops each earlier definition of a name defined again before it orders the

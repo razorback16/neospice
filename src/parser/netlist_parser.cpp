@@ -1209,6 +1209,20 @@ static void brace_assignment_values(std::vector<TokenizedLine>& lines) {
                 return t.find("ic.file") != std::string::npos;
             }))
             continue;
+        // inp_remove_excess_ws (inpcom.c:3913, run at inpcom.c:1118 before
+        // inp_fix_param_values) has removed the white space around '=', so
+        // "Q = (expr)" reaches the braces as one "Q=(expr)" assignment.
+        // A lone "=" and a name or value that ends or starts at an '=' are
+        // joined as inp_remove_ws does; a '{...}' group is one token already.
+        for (std::size_t i = 0; i + 1 < tokens.size();) {
+            if (i > 0 && !tokens[i].empty() && !tokens[i + 1].empty() &&
+                (tokens[i].back() == '=' || tokens[i + 1][0] == '=')) {
+                tokens[i] += tokens[i + 1];
+                tokens.erase(tokens.begin() + static_cast<std::ptrdiff_t>(i) + 1);
+            } else {
+                ++i;
+            }
+        }
         for (std::size_t i = 1; i < tokens.size(); ++i) {
             const std::size_t eq = find_assignment(tokens[i]);
             if (eq == std::string::npos || eq == 0 || eq + 1 == tokens[i].size()) continue;

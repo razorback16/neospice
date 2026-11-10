@@ -178,14 +178,17 @@ becomes `gC`, `rC`, `cC`, `vcurrmeasC`, `rCpar` and
 `bC n1 n2 i = 1e6 * i(vcurrmeasC) * ({eq})` around `C_int1` and `C_int2`.
 The generated devices and nodes appear in the results under 47's names. The
 equation is the first `{...}` after the nodes. An unbraced value such as
-`Q=(...)` gets its braces first (`inp_fix_param_values`), and a card with no
+`Q=(...)` gets its braces first (`inp_fix_param_values`), also when it is
+written `Q = (...)` with white space around the `=` and inside the value
+(`inp_remove_excess_ws` runs first, as in the GS61004B_L1V2 gate charge), and a card with no
 `{...}` stops the run (`mal formed resistor instance`). One difference is
 deliberate: for the capacitance form with `m` given, 47 prints the G gain
 as `"%se9"` of the m text, which reads as `m` instead of `m*1e9` and almost
 removes the capacitor. neospice uses `m*1e9`. A top-level B source, written or
 generated, takes the top-level `.param` values for every identifier outside a
 `v()`/`i()` probe, as `inp_bsource_compat` hands them to numparam.
-`BehavioralPassiveCompare.*`, `ParserPsaCompare.ChargeCapacitorGanFet*` and
+`BehavioralPassiveCompare.*`, `ParserPsaCompare.ChargeCapacitorGanFet*`,
+`ParserPsaCompare.ChargeCapacitorSpacedAssignment*` and
 `InputErrorParity.MalformedBehavioralPassives` cover these cases.
 
 `I(name)` of a device that is not a V source follows ngspice 47
