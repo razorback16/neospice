@@ -10,7 +10,9 @@
 #include <cassert>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
@@ -19,6 +21,49 @@ namespace neospice {
 namespace asrc {
 
 namespace {
+
+// ngspice 47 AlmostEqualUlps (maths/misc/equality.c).
+bool almost_equal_ulps(double a, double b, int max_ulps) {
+    if (a == b) return true;
+    std::int64_t a_int, b_int;
+    std::memcpy(&a_int, &a, sizeof a_int);
+    std::memcpy(&b_int, &b, sizeof b_int);
+    if (a_int < 0) a_int = std::numeric_limits<std::int64_t>::min() - a_int;
+    if (b_int < 0) b_int = std::numeric_limits<std::int64_t>::min() - b_int;
+    const std::int64_t diff = a_int - b_int;
+    return (diff < 0 ? -diff : diff) <= max_ulps;
+}
+
+// ngspice 47 PTpower (spicelib/parser/ptfuncs.c), the pow() function. It has
+// no compatibility gate: a zero base gives 0, and a negative base gives
+// pow(a, round(b)) for an integer exponent and 0 otherwise.
+double pt_power(double a, double b) {
+    if (a == 0) return 0.0;
+    if (a > 0) return std::pow(a, b);
+    if (almost_equal_ulps(std::nearbyint(b), b, 10))
+        return std::pow(a, std::round(b));
+    return 0.0;
+}
+
+// ngspice 47 PTpowerH, the ^ and ** operator, outside HSPICE compatibility
+// (neospice has no hs mode). Unlike PTpower, a zero base gives pow(0, b).
+double pt_power_h(double a, double b) {
+    if (a >= 0) return std::pow(a, b);
+    if (almost_equal_ulps(std::nearbyint(b), b, 10))
+        return std::pow(a, std::round(b));
+    return 0.0;
+}
+
+// The value of ngspice 47's PSpice-mode macro (frontend/inpcompat.c)
+//   .func limit(x, a, b) { ternary_fcn(a > b, max(min(x, a), b),
+//                                      max(min(x, b), a)) }
+// with PTmin/PTmax. Bounds may be given in either order.
+double limit_value(double x, double a, double b) {
+    auto pt_min = [](double p, double q) { return p > q ? q : p; };
+    auto pt_max = [](double p, double q) { return p > q ? p : q; };
+    return (a - b > 0.0) ? pt_max(pt_min(x, a), b)
+                         : pt_max(pt_min(x, b), a);
+}
 
 // Attempt to evaluate a parsed sub-AST to a constant. Succeeds only when the
 // subtree contains no run-time variable references (V()/I()/TIME/TEMPER/HERTZ/
@@ -62,10 +107,13 @@ bool try_fold_constant(const ASTNode* node, double& out) {
             !try_fold_constant(node->right.get(), b)) return false;
         out = a / b; return true;
     case NodeType::POW:
+        if (!try_fold_constant(node->left.get(), a) ||
+            !try_fold_constant(node->right.get(), b)) return false;
+        out = pt_power_h(a, b); return true;
     case NodeType::POW_FN:
         if (!try_fold_constant(node->left.get(), a) ||
             !try_fold_constant(node->right.get(), b)) return false;
-        out = std::pow(a, b); return true;
+        out = pt_power(a, b); return true;
     case NodeType::ABS:
         if (!try_fold_constant(node->left.get(), a)) return false;
         out = std::fabs(a); return true;
@@ -96,7 +144,7 @@ bool try_fold_constant(const ASTNode* node, double& out) {
         if (!try_fold_constant(node->left.get(), a) ||
             !try_fold_constant(node->mid.get(), b) ||
             !try_fold_constant(node->right.get(), c)) return false;
-        out = std::min(std::max(a, b), c); return true;
+        out = limit_value(a, b, c); return true;
     default:
         return false;  // VARIABLE / stateful / unsupported — not a constant
     }
@@ -109,8 +157,9 @@ bool try_fold_constant(const ASTNode* node, double& out) {
 // ===========================================================================
 
 ExpressionParser::ExpressionParser(const std::string& expr,
-                                   std::vector<VarRef>& var_refs)
-    : expr_(expr), var_refs_(var_refs)
+                                   std::vector<VarRef>& var_refs,
+                                   bool ps_mode)
+    : expr_(expr), var_refs_(var_refs), ps_mode_(ps_mode)
 {
     // PSpice uses curly braces as expression delimiters interchangeably
     // with parentheses (e.g. LIMIT{x,0,1}, PWR({param},2)).
@@ -855,7 +904,11 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
     // Binary functions
     if (name == "atan2") return make_binary(NodeType::ATAN2);
     if (name == "pow")   return make_binary(NodeType::POW_FN);
-    if (name == "pwr")   return make_binary(NodeType::PWR);
+    // ngspice 47 pspice_compat() (frontend/inpcompat.c) defines
+    // `.func pwr(x, a) { pow(x, a) }` under newcompat.ps, so the call is
+    // evaluated by PTpower. Outside ps mode pwr is the signed PTpwr builtin.
+    if (name == "pwr")
+        return make_binary(ps_mode_ ? NodeType::POW_FN : NodeType::PWR);
     if (name == "pwrs")  return make_binary(NodeType::PWRS);
     if (name == "min")   return make_binary(NodeType::MIN);
     if (name == "max")   return make_binary(NodeType::MAX);
@@ -903,7 +956,8 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
 // CompiledExpression — compile + evaluate
 // ===========================================================================
 
-CompiledExpression CompiledExpression::compile(const std::string& expr) {
+CompiledExpression CompiledExpression::compile(const std::string& expr,
+                                               bool ps_mode) {
     CompiledExpression result;
     result.source_ = expr;
 
@@ -916,7 +970,7 @@ CompiledExpression CompiledExpression::compile(const std::string& expr) {
         e = e.substr(1, e.size() - 2);
     }
 
-    ExpressionParser parser(e, result.var_refs_);
+    ExpressionParser parser(e, result.var_refs_, ps_mode);
     result.root_ = parser.parse();
     return result;
 }
@@ -1053,31 +1107,57 @@ CompiledExpression::eval_node(const ASTNode* node,
     case NodeType::POW_FN: {
         auto a = eval_node(node->left.get(), var_values, nv, need_grad);
         auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        // d(a^b)/da = b * a^(b-1). When a == 0 and (b-1) < 0 this is a true
-        // infinity, which would poison the Jacobian and stall Newton. ngspice
-        // (PSpice/psa mode, ptfuncs.c PTpwr) nudges a zero base by a tiny
-        // PTfudge_factor (= gmin*1e-20, default ~1e-32) so the derivative stays
-        // large-but-finite instead of inf. We mirror that here: the value path
-        // is unaffected (0^positive == 0), only the derivative base is fudged.
-        // This matters for models like Infineon OptiMOS3 (J(...) uses da**0.5
-        // with da == 0 at the all-zero DC start).
-        constexpr double kPowFudge = 1e-32;
-        // In ngbehavior=psa (without LTspice/HSPICE compatibility), both
-        // PTpower and PTpowerH evaluate pow(abs(base), exponent).  Signed
-        // power is provided separately by pwr()/pwrs().
-        const double abs_base = std::abs(a.val);
-        result.val = std::pow(abs_base, b.val);
+        // ngspice 47: ^ and ** are PT_POWER evaluated by PTpowerH, pow() is
+        // PTF_POW evaluated by PTpower (spicelib/parser/ptfuncs.c). Neither
+        // takes the absolute value of a negative base.
+        result.val = node->type == NodeType::POW ? pt_power_h(a.val, b.val)
+                                                 : pt_power(a.val, b.val);
         if (need_grad) {
-            const double grad_base =
-                (abs_base == 0.0 && b.val < 1.0) ? kPowFudge : abs_base;
-            double da_coeff = b.val * std::pow(grad_base, b.val - 1.0);
-            if (a.val < 0.0)
-                da_coeff = -da_coeff;
-            const double db_coeff = abs_base > 0.0
-                ? result.val * std::log(abs_base) : 0.0;
-            for (int i = 0; i < nv; ++i)
-                result.grad[i] = da_coeff * a.grad[i]
-                               + db_coeff * b.grad[i];
+            // The derivative is a separate tree built by PTdifferentiate
+            // (inpptree.c PT_POWER and PTF_POW). Its form depends on which
+            // operand is a PT_CONSTANT parse node, and it evaluates the
+            // derivative's pow() with PTpower whatever the operator was.
+            const ASTNode* base = node->left.get();
+            const ASTNode* expo = node->right.get();
+            const double fudge = current_gmin_ * 1e-20;  // PTfudge_factor
+            if (expo->type == NodeType::CONSTANT) {
+                // b * pwr(a, b-1) * D(a). The pwr is PTpwr, which nudges a
+                // zero base by PTfudge_factor for a negative exponent. That
+                // keeps d(da**0.5) finite at the all-zero DC start (Infineon
+                // OptiMOS3 J(...)). ngspice 47 applies the nudge under
+                // newcompat.ps only; neospice applies it in every mode.
+                const double e = expo->value - 1.0;
+                double base_v = a.val;
+                if (base_v == 0.0 && e < 0.0) base_v += fudge;
+                const double pwr = base_v < 0.0 ? -std::pow(-base_v, e)
+                                                : std::pow(base_v, e);
+                const double coeff = expo->value * pwr;
+                for (int i = 0; i < nv; ++i)
+                    result.grad[i] = a.grad[i] == 0.0 ? 0.0
+                                                      : coeff * a.grad[i];
+            } else {
+                // pow(a,b) * (b * D(a)/a + D(b) * log(abs(a))), with the
+                // first term absent when a is a PT_CONSTANT. The division is
+                // PTdivide (fudged denominator) and the log is PTlog.
+                const double p = pt_power(a.val, b.val);
+                const double abs_a = std::fabs(a.val);
+                const double lg = abs_a == 0.0 ? -1e99 : std::log(abs_a);
+                const double denom = a.val >= 0.0 ? a.val + fudge
+                                                  : a.val - fudge;
+                const bool const_base = base->type == NodeType::CONSTANT;
+                for (int i = 0; i < nv; ++i) {
+                    const bool da = !const_base && a.grad[i] != 0.0;
+                    const bool db = b.grad[i] != 0.0;
+                    if (!da && !db) { result.grad[i] = 0.0; continue; }
+                    double sum = 0.0;
+                    if (da)
+                        sum += b.val * (denom != 0.0 ? a.grad[i] / denom
+                                                     : HUGE_VAL);
+                    if (db)
+                        sum += b.grad[i] * lg;
+                    result.grad[i] = p * sum;
+                }
+            }
         }
         return result;
     }
@@ -1429,20 +1509,27 @@ CompiledExpression::eval_node(const ASTNode* node,
     }
 
     case NodeType::LIMIT: {
-        // limit(x, lo, hi) = min(max(x, lo), hi)
+        // ngspice 47 pspice_compat() (frontend/inpcompat.c) defines
+        //   .func limit(x, a, b) { ternary_fcn(a > b, max(min(x, a), b),
+        //                                      max(min(x, b), a)) }
+        // so the bounds may come in either order and their gradients carry
+        // through. The ternary differentiates its arms, and min/max take the
+        // second operand's gradient on a tie (inpptree.c PT_TERN, PTF_MIN,
+        // PTF_MAX), exactly as the MIN and MAX nodes here do.
         auto x = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto lo = eval_node(node->mid.get(), var_values, nv, false);
-        auto hi = eval_node(node->right.get(), var_values, nv, false);
-        if (x.val <= lo.val) {
-            result.val = lo.val;
-            // Gradient is zero (clamped at low)
-        } else if (x.val >= hi.val) {
-            result.val = hi.val;
-            // Gradient is zero (clamped at high)
-        } else {
-            result.val = x.val;
-            if (need_grad) result.grad = std::move(x.grad);
-        }
+        auto a = eval_node(node->mid.get(), var_values, nv, need_grad);
+        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
+        auto dual_min = [](DualNumber& p, DualNumber& q) -> DualNumber& {
+            return p.val < q.val ? p : q;
+        };
+        auto dual_max = [](DualNumber& p, DualNumber& q) -> DualNumber& {
+            return p.val > q.val ? p : q;
+        };
+        DualNumber& chosen = (a.val - b.val > 0.0)
+            ? dual_max(dual_min(x, a), b)
+            : dual_max(dual_min(x, b), a);
+        result.val = chosen.val;
+        if (need_grad) result.grad = std::move(chosen.grad);
         return result;
     }
 

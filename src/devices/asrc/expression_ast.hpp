@@ -66,7 +66,7 @@ enum class NodeType {
     LOGICAL_NOT,  // unary
     // Ternary
     IF_FN,          // if(cond, then, else) — cond != 0 selects then
-    LIMIT,          // limit(x, lo, hi) = min(max(x, lo), hi)
+    LIMIT,          // limit(x, a, b): ngspice 47 ps-mode macro, either bound order
     PWL,            // PWL(x, x1,y1, x2,y2, ...) — piecewise linear
     DB,             // DB(x) = 20 * log10(|x|) — decibel
     // Time-domain functions (stateful)
@@ -91,7 +91,10 @@ class CompiledExpression {
 public:
     /// Parse an expression string and compile into an AST.
     /// Variable references (V(), I()) are collected automatically.
-    static CompiledExpression compile(const std::string& expr);
+    /// `ps_mode` is ngspice 47 newcompat.ps (-D ngbehavior=ps/psa/ltps):
+    /// pwr(x,a) then follows the pspice_compat() macro pow(x,a).
+    static CompiledExpression compile(const std::string& expr,
+                                      bool ps_mode = false);
 
     /// Evaluate the expression given variable values.
     /// `var_values` must be sized to match num_vars().
@@ -181,13 +184,15 @@ private:
 class ExpressionParser {
 public:
     ExpressionParser(const std::string& expr,
-                     std::vector<VarRef>& var_refs);
+                     std::vector<VarRef>& var_refs,
+                     bool ps_mode = false);
 
     std::unique_ptr<ASTNode> parse();
 
 private:
     std::string expr_;
     std::vector<VarRef>& var_refs_;
+    bool ps_mode_ = false;
     size_t pos_ = 0;
 
     // Variable dedup: map from canonical key to var_refs index

@@ -2100,3 +2100,170 @@ Z3 d3 g 0 HF2T
 .end
 )");
 }
+
+// ngspice 47 pspice_compat() (frontend/inpcompat.c) defines
+//   .func limit(x, a, b) { ternary_fcn(a > b, max(min(x, a), b),
+//                                      max(min(x, b), a)) }
+// and expands it in B, E VALUE and .param lines alike. Either bound order
+// clamps, so LIMIT(0.3,1,-1) is 0.3; the baseline returned the first bound
+// (1) at run time and -1 from .param, both from min(max(x,lo),hi).
+TEST(ParserPsaCompare, LimitValueMatchesNgspice47MacroForEitherBoundOrder) {
+    expect_op_signals_match_ngspice47("limit_values", R"(limit with ordered and inverted bounds
+V1 in 0 0.3
+B1 l1 0 V=limit(v(in),1,-1)
+R1 l1 0 1k
+B2 l2 0 V=limit(v(in),-1,1)
+R2 l2 0 1k
+B3 l3 0 V=limit(5*v(in),1,-1)
+R3 l3 0 1k
+B4 l4 0 V=limit(-5*v(in),1,-1)
+R4 l4 0 1k
+E1 l5 0 VALUE={LIMIT(V(in),0.25,-0.25)}
+R5 l5 0 1k
+.param p1={limit(0,1,-1)} p2={limit(3,1,-1)} p3={limit(-3,-1,1)}
+V2 q1 0 {p1}
+Rq1 q1 0 1k
+V3 q2 0 {p2}
+Rq2 q2 0 1k
+V4 q3 0 {p3}
+Rq3 q3 0 1k
+.op
+.end
+)", {"v(l1)", "v(l2)", "v(l3)", "v(l4)", "v(l5)", "i(v2)", "i(v3)", "i(v4)"});
+}
+
+// The macro's ternary differentiates its arms, and min/max take the second
+// operand's gradient on a tie (inpptree.c PT_TERN, PTF_MIN, PTF_MAX). The
+// bounds keep their gradients. x, the first bound and the second bound carry
+// AC 1, 10 and 100, so each AC output names the partial that was stamped:
+// in band, clamped to an inverted bound, clamped to an ordered bound, the
+// x=a=b=0 tie (10), and x on the bound (10). The baseline evaluated the bounds
+// without gradients and stamped 0 when clamped.
+TEST(ParserPsaCompare, LimitJacobianMatchesNgspice47Macro) {
+    expect_ac_matches_ngspice47("limit_jacobian", R"(limit partial derivatives
+V1x x1 0 DC 0.3 AC 1
+V1a a1 0 DC 1 AC 10
+V1b b1 0 DC -1 AC 100
+B1 o1 0 V=limit(v(x1),v(a1),v(b1))
+R1 o1 0 1k
+V2x x2 0 DC 2 AC 1
+V2a a2 0 DC 1 AC 10
+V2b b2 0 DC -1 AC 100
+B2 o2 0 V=limit(v(x2),v(a2),v(b2))
+R2 o2 0 1k
+V3x x3 0 DC -2 AC 1
+V3a a3 0 DC -1 AC 10
+V3b b3 0 DC 1 AC 100
+B3 o3 0 V=limit(v(x3),v(a3),v(b3))
+R3 o3 0 1k
+V4x x4 0 DC 0 AC 1
+V4a a4 0 DC 0 AC 10
+V4b b4 0 DC 0 AC 100
+B4 o4 0 V=limit(v(x4),v(a4),v(b4))
+R4 o4 0 1k
+V5x x5 0 DC 1 AC 1
+V5a a5 0 DC 1 AC 10
+V5b b5 0 DC -1 AC 100
+B5 o5 0 V=limit(v(x5),v(a5),v(b5))
+R5 o5 0 1k
+.ac lin 1 1k 1k
+.end
+)");
+}
+
+// ngspice 47 evaluates pow() with PTpower and ^/** with PTpowerH
+// (spicelib/parser/ptfuncs.c): a negative base gives pow(a, round(b)) for an
+// integer exponent and 0 otherwise. Under newcompat.ps pwr(x,a) is the macro
+// pow(x,a). The baseline used pow(|x|, y) for pow, ^ and ** and the signed
+// PTpwr for pwr, so pow(-2,3) was 8 and pwr(-2,0.5) was -1.414.
+TEST(ParserPsaCompare, NegativeBasePowerValuesMatchNgspice47) {
+    expect_op_signals_match_ngspice47("power_values", R"(negative base powers
+V1 in 0 -2
+B1 p1 0 V=pwr(v(in),3)
+R1 p1 0 1k
+B2 p2 0 V=pwr(v(in),0.5)
+R2 p2 0 1k
+B3 p3 0 V=pow(v(in),3)
+R3 p3 0 1k
+B4 p4 0 V=pow(v(in),0.5)
+R4 p4 0 1k
+B5 p5 0 V=v(in)**3
+R5 p5 0 1k
+B6 p6 0 V=v(in)^0.5
+R6 p6 0 1k
+B7 p7 0 V=pow(v(in)+2,-1)
+R7 p7 0 1k
+B8 p8 0 V=(v(in)+1.5)^2
+R8 p8 0 1k
+.op
+.end
+)", {"v(p1)", "v(p2)", "v(p3)", "v(p4)", "v(p5)", "v(p6)", "v(p7)", "v(p8)"});
+}
+
+// The derivative is the separate tree PTdifferentiate builds (inpptree.c
+// PT_POWER, PTF_POW): b*pwr(a,b-1)*D(a) for a constant exponent, and
+// pow(a,b)*(b*D(a)/a + D(b)*log(abs(a))) otherwise. At x=-2, y=3 (AC 1 and
+// 10) pow(x,y) and x**y give 12 - 80*log(2); the baseline gave
+// -12 + 80*log(2). Under ps, pwr(x,3) is pow(x,3) and stamps -12; the
+// baseline's signed pwr stamped 12. pow(x+2,-1) at a zero base stamps 0.
+TEST(ParserPsaCompare, PowerJacobianMatchesNgspice47) {
+    expect_ac_matches_ngspice47("power_jacobian", R"(power partial derivatives
+V6x x6 0 DC -2 AC 1
+V6y y6 0 DC 3 AC 10
+B6 o6 0 V=pow(v(x6),v(y6))
+R6 o6 0 1k
+B7 o7 0 V=v(x6)**v(y6)
+R7 o7 0 1k
+B8 o8 0 V=pwr(v(x6),3)
+R8 o8 0 1k
+B9 o9 0 V=pow(v(x6),3)
+R9 o9 0 1k
+B10 o10 0 V=pow(v(x6)+2,-1)
+R10 o10 0 1k
+B11 o11 0 V=pow(3,v(x6))
+R11 o11 0 1k
+.ac lin 1 1k 1k
+.end
+)");
+}
+
+// zaseries.lib MOV: at the all-zero start every E_non_lin term is 0 except
+// limit(v(4)/a7*v(8),-v(8),v(8)). Its bounds are inverted at the tie, so the
+// macro takes max(min(x,b),a) and stamps d/dV(8) = -1, which moves ngspice 47
+// off the zero fixed point. The baseline stamped 0 and stayed at
+// v(net_2) = 0.188 V; ngspice 47 ends at 11.2283 V.
+TEST(ParserPsaCompare, VaristorLimitBoundGradientMatchesNgspice47) {
+    expect_op_signals_match_ngspice47("limit_v8za05", R"(Test subcircuit V8ZA05
+.SUBCKT MOV  1 2 PARAMS: T=1 C=1pF L=1nH a1=1 a2=0 a3=0 a4=0 a5=0 a6=100u a7=100u
+E_non_lin   3 1     VALUE={(T)*(
++ 			a1+a2*(log10(limit(v(4),a7,1g))-3)
++			+a3/limit(v(4)*.001,a7/1e3,1g)
++			+a4*exp(-log10(limit(v(4),a7,1g))+3)
++ 			+a5*exp(log10(limit(v(4),a7,1g))-3)
++ 			-(a1+a2*(log10(-limit(v(4),-1g,-a7))-3)
++			-a3/limit(v(4)*.001,-1g,-a7/1e3)
++			+a4*exp(-log10(-limit(v(4),-1g,-a7))+3)
++ 			+a5*exp(log10(-limit(v(4),-1g,-a7))-3))
++ 			+limit(v(4)/a7*v(8),-v(8),v(8)))}
+L_series	5 6  {L}
+H_H1		4 0  VH_H1 1k
+VH_H1		5 7 0V
+R_R2		0 4  1G
+R_series	6 2  {a6}
+V_V1		3 7  0V
+E_x_zero	8 0 	VALUE={a1+a2*(log10(a7/1e3))+a3/(a7/1e3)
++			+a4*exp(-log10(a7/1e3))+a5*exp(log10(a7/1e3))}
+R_x_zero	8 0  1G
+C_parallel	1 5 {C}
+.ENDS
+.SUBCKT V8ZA05 1 2 PARAMS: TOL=0
+X1	1 2	MOV PARAMS: T={1+TOL/100} L=12nH C=1.4nF a1=9.66 a2=0.611 a3=2.244e-7 a4=-4.86e-3 a5=5.379
+.ENDS
+X1 net_1 net_2 V8ZA05 PARAMS: TOL=0
+VSTIM stim 0 DC 5
+RSTIM stim net_1 1k
+R_2 net_2 0 100k
+.op
+.end
+)", {"v(net_1)", "v(net_2)", "v(x1.x1.3)", "v(x1.x1.4)", "v(x1.x1.8)", "i(vstim)"});
+}

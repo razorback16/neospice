@@ -331,12 +331,14 @@ private:
         if (lname == "limit") {
             if (args.size() != 3)
                 throw ParseError("Function limit() requires 3 arguments");
-            // min(max(x, lo), hi). std::clamp is UB when lo > hi, which occurs
-            // for models passing reversed bounds (e.g. (IMAX, -IMIN)). Using
-            // explicit min/max never invokes UB and matches the ASRC runtime
-            // LIMIT node (expression_ast.cpp NodeType::LIMIT) exactly; for a
-            // well-ordered range it is identical to std::clamp.
-            return std::min(std::max(args[0], args[1]), args[2]);
+            // ngspice 47 pspice_compat() (frontend/inpcompat.c) defines
+            //   .func limit(x, a, b) { ternary_fcn(a > b, max(min(x, a), b),
+            //                                      max(min(x, b), a)) }
+            // and expands it in .param lines too, so either bound order
+            // clamps. This is the same rule as the ASRC LIMIT node.
+            const double x = args[0], a = args[1], b = args[2];
+            return a > b ? std::max(std::min(x, a), b)
+                         : std::max(std::min(x, b), a);
         }
         if (lname == "stp") { require(1); return args[0] > 0.0 ? 1.0 : 0.0; }
         if (lname == "pwr") { require(2); return std::pow(std::abs(args[0]), args[1]); }

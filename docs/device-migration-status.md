@@ -118,6 +118,7 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | VBIC | (see the VBIC section below) | | | | 47 (re-migrated) | |
 | ASRC | asrc_device.cpp | asrcconv.c | — | — | 47 | The convergence test uses the new solution, as 47's `CKTrhs` does |
 | ASRC | asrc_device.cpp | asrcask.c, asrctemp.c | — | — | n/a | No output-current query. The temp change only affects a message |
+| ASRC | expression_ast.cpp | inpptree.c, ptfuncs.c, inpcompat.c | — | — | 47 | `limit` is 47's ps macro with either bound order; `pow` is `PTpower`, `^`/`**` `PTpowerH`, with the `PT_POWER`/`PTF_POW` derivative trees; ps `pwr` is `pow`. The `PTpwr` zero-base nudge in the constant-exponent derivative applies in every mode, and lt mode's `PTF_POW` derivative form is not modelled |
 | VSRC | vsource.cpp | vsrcload.c, vsrcacct.c | 337, 233 | 355, 239 | 47 | None. PULSE `PW` and pulse count, SFFM and PWL `td=`/`r=` follow 47 |
 | VSRC | vsource.cpp | vsrcpar.c, vsrcask.c, vsrc.c, vsrcdefs.h | — | — | n/a | SOUND/FILE sources and vector queries |
 | ISRC | isource.cpp | isrcload.c, isrcacct.c | 309, 231 | 335, 254 | 47 | None. `ISRCaccept` keeps its older PULSE corner rule (`CKTbreak` and `SAMETIME`), as 47 does |

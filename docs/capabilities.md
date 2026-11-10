@@ -106,6 +106,19 @@ is not visible as a parameter in another scope. `ParserPsaCompare.PspicePredefin
 and `NgspiceCompareTest.TemperParametersBecomeFunctionsOfTemperature` cover
 these cases.
 
+3-argument `limit(x, a, b)` follows the ngspice 47 `pspice_compat` macro
+`ternary_fcn(a > b, max(min(x, a), b), max(min(x, b), a))` in B sources, E/G
+`value=` expressions and `.param` lines, so the bounds may come in either
+order. Its derivative keeps the bound gradients and takes the second operand
+on a min/max tie, as 47's parse-tree differentiation does. `pow()` follows
+47's `PTpower` and `^`/`**` follow `PTpowerH`: a negative base gives
+`pow(a, round(b))` for an integer exponent and 0 otherwise, and `pow(0, b)` is
+0. Their derivatives follow the `PT_POWER` and `PTF_POW` branches of
+`inpptree.c`. In `ps` mode `pwr(x, a)` is the 47 macro `pow(x, a)`; outside it
+`pwr` is the signed `PTpwr`. `.param` `pwr` and `^` keep numparam's
+`pow(fabs(x), y)`. `ParserPsaCompare.Limit*`, `*Power*` and
+`VaristorLimitBoundGradientMatchesNgspice47` cover these cases.
+
 neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
 these blocks, as ngspice does when it builds the circuit, so script lines never
 become circuit elements. An analysis that appears only inside a control block

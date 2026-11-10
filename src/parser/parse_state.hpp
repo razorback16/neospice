@@ -211,6 +211,8 @@ struct ParseState {
 
     // Dialect
     SpiceDialect dialect = SpiceDialect::AUTO;
+    // ngspice 47 newcompat.ps for this parse (NetlistParser::ps_mode).
+    bool ps_mode = false;
 
     // node_raw helper
     std::function<int32_t(const std::string&)> node_raw;

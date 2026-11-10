@@ -1348,6 +1348,7 @@ Circuit NetlistParser::build_circuit(
     state.parameter_overrides = parameter_overrides_;
     state.lines = std::move(lines);
     state.dialect = dialect;
+    state.ps_mode = ps_mode(dialect);
     ckt.title = title;
 
     // Surface PSpice/LTspice compatibility mode to the device layer. ngspice
@@ -3246,7 +3247,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     ctrl_expr = subst_param_names(ctrl_expr, state.params);
                     asrc::CompiledExpression compiled;
                     try {
-                        compiled = asrc::CompiledExpression::compile(ctrl_expr);
+                        compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
                     } catch (const ParseError& e) {
                         card_error("Line %d: TABLE VCVS expression error: %s", line.line_number, e.what());
                         continue;
@@ -3388,7 +3389,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // Compile the expression
                 asrc::CompiledExpression compiled;
                 try {
-                    compiled = asrc::CompiledExpression::compile(expr_str);
+                    compiled = asrc::CompiledExpression::compile(expr_str, state.ps_mode);
                 } catch (const ParseError& e) {
                     card_error("Line %d: E element VALUE expression error: %s", line.line_number, e.what());
                     continue;
@@ -3637,7 +3638,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     ctrl_expr = subst_param_names(ctrl_expr, state.params);
                     asrc::CompiledExpression compiled;
                     try {
-                        compiled = asrc::CompiledExpression::compile(ctrl_expr);
+                        compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
                     } catch (const ParseError& e) {
                         card_error("Line %d: TABLE VCCS expression error: %s", line.line_number, e.what());
                         continue;
@@ -3769,7 +3770,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
 
                 asrc::CompiledExpression compiled;
                 try {
-                    compiled = asrc::CompiledExpression::compile(expr_str);
+                    compiled = asrc::CompiledExpression::compile(expr_str, state.ps_mode);
                 } catch (const ParseError& e) {
                     card_error("Line %d: G element VALUE expression error: %s", line.line_number, e.what());
                     continue;
@@ -4325,7 +4326,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // Compile the expression
             asrc::CompiledExpression compiled;
             try {
-                compiled = asrc::CompiledExpression::compile(expr_str);
+                compiled = asrc::CompiledExpression::compile(expr_str, state.ps_mode);
             } catch (const ParseError& e) {
                 card_error("Line %d: B element expression error: %s", line.line_number, e.what());
                 continue;
@@ -5389,6 +5390,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     ParseState state(tmp_ckt, tmp_subdefs);
     state.lines = std::move(lines);
     state.dialect = d;
+    state.ps_mode = ps_mode(d);
 
     // Run only the definition-extraction passes
     pass0_extract_subcircuits(state.lines, tmp_subdefs, false);  // extracts .subckt/.ends
@@ -5442,6 +5444,7 @@ void NetlistParser::expand_subcircuit_into(
     ParseState state(ckt, defs.subcircuit_defs);
     state.lines = std::move(expanded_lines);
     state.dialect = dialect_;
+    state.ps_mode = ps_mode(dialect_);
 
     // Pre-populate from defs
     state.models = defs.models;
