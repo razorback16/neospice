@@ -236,6 +236,10 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
     return result;
 }
 
+std::vector<std::string> split_card_tokens(const std::string& text) {
+    return split_tokens(text);
+}
+
 double parse_spice_number(const std::string& str) {
     // Match ngspice's INPevaluate arithmetic, including its observable
     // roundoff. INPevaluate accumulates a decimal mantissa and applies the

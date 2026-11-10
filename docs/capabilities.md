@@ -140,6 +140,20 @@ the independent sources, as in `asrcload.c`. In `.op` it is not scaled.
 `AsrcFactorCompare.*` compares DC, AC and a transient operating point that
 needs source stepping with ngspice 47.
 
+`I(name)` of a device that is not a V source follows ngspice 47
+`inp_meas_current` on every device card before subcircuit expansion. It
+becomes `I(v_name)`, the device's first node `n1` becomes `n1_vmeas_<k>`, and
+the 0 V source `v_name n1 n1_vmeas_<k> 0` follows the device card, so the
+probe is the current into the first terminal of a diode, resistor, G source,
+capacitor or any other device. The generated sources and nodes appear in the
+results as they do in 47. A linear E or H (no `=` and no `POLY`) keeps its own
+branch. The device is looked up on the level of the probe only: the top level,
+or the body of the subcircuit that holds the probe. As in 47, a probe written
+after a `,` is not converted, and a top-level `I(x1.r1)` names no source. Both
+are rejected. `NgspiceCompareTest.CurrentProbe*` and
+`InputErrorParity.MissingIncludeInSubcircuitWithCurrentProbe` cover these
+cases.
+
 neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
 these blocks, as ngspice does when it builds the circuit, so script lines never
 become circuit elements. An analysis that appears only inside a control block

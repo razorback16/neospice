@@ -1401,3 +1401,95 @@ TEST_F(NgspiceCompareTest, AcLogarithmicSweepFromZeroIsRejectedLikeNgspice47) {
     // dot_ac makes fstop 0 from 1000 * 0; ACan then rejects the DEC start.
     expect_ac_sweep_rejected_like_ngspice47("dec_zero_inverted", ".ac dec 10 0 -1");
 }
+
+// ngspice 47 inp_meas_current (inpcom.c:8790-9023) rewrites i(xyz) of a
+// device that is not a V source to i(v_xyz), and puts the 0V source
+// "v_xyz n1 n1_vmeas_<k> 0" in front of node 1 of xyz, on the level of the
+// probe. The compare includes the generated sources and nodes.
+TEST_F(NgspiceCompareTest, CurrentProbesOfDiodeResistorAndVccsMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("probe_top", R"(diode, resistor and VCCS probes
+V1 a 0 2
+R1 a b 1k
+D1 b 0 dmod
+.model dmod d is=1e-14
+G1 c 0 b 0 1m
+R2 c 0 1k
+B1 o1 0 V=I(D1)*1k
+Ro1 o1 0 1k
+B2 o2 0 I=2*I(R1)
+Ro2 o2 0 1k
+B3 o3 0 V={I(G1)*1k + I( D1 )*1k}
+Ro3 o3 0 1k
+.op
+.end
+)");
+}
+
+// A probe inside a subcircuit finds the device of that body, a repeated
+// probe reuses its source, and linear E and H keep their own branch.
+TEST_F(NgspiceCompareTest, CurrentProbesInNestedSubcircuitsMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("probe_nested", R"(nested probes
+V1 in 0 3
+X1 in out1 probe
+Rl1 out1 0 1k
+X2 in out2 outer
+Rl2 out2 0 1k
+E1 e 0 in 0 0.5
+Re e 0 2k
+H1 h 0 V1 100
+Rh h 0 1k
+Bt t 0 V={I(E1)*1k + I(H1)*1k + I(Re)*2k}
+Rt t 0 1k
+.subckt probe a y
+D6 a m dmod
+R6 m 0 2k
+B2 y 0 V={I(D6)*1k + I(D6)*500}
+.ends probe
+.subckt outer a y
+R1 a q 1k
+X3 q y probe
+B3 z 0 I=I(R1)
+Rz z 0 1k
+.ends outer
+.model dmod d is=1e-14 n=1.5
+.op
+.end
+)");
+}
+
+// The probes reach G VALUE and E TABLE, which 47 lowers to B sources after
+// this step, and inductor and capacitor probes get a source as well.
+TEST_F(NgspiceCompareTest, CurrentProbesInGValueAndETableMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("probe_lowered", R"(lowered probes
+V1 a 0 2
+R1 a b 1k
+C1 b 0 1u
+L1 b c 1m
+R2 c 0 3k
+B1 o1 0 V={I( R1 )*1k}
+Ro1 o1 0 1k
+G1 0 o2 VALUE={I(R2)*2}
+Ro2 o2 0 1k
+E1 o3 0 TABLE {I(R2)*1k} = (0,0) (1,2)
+Ro3 o3 0 1k
+B4 o4 0 V=I(L1)*1k + I(C1)
+Ro4 o4 0 1k
+.op
+.end
+)", {"v(g1_int1)", "v(e1_int1)", "v(e1_int2)", "i(ae1)", "i(be1)"});
+}
+
+// 47 converts a probe only after an arithmetic character, '{', '=' or
+// white space; after ',' the resistor stays a control that has no branch.
+TEST_F(NgspiceCompareTest, CurrentProbeAfterCommaIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "probe_comma", "t\nV1 a 0 2\nR1 a 0 1k\nB1 o 0 V=max(0,I(R1))*1k\nRo o 0 1k\n.op\n.end\n");
+}
+
+// A top-level probe of a subcircuit device is not looked up in the body:
+// the rewritten i(v_x1.r1) names no source.
+TEST_F(NgspiceCompareTest, HierarchicalCurrentProbeIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "probe_hier", "t\nV1 a 0 2\nX1 a sub1\nB1 o 0 V=I(x1.R1)*1k\nRo o 0 1k\n"
+                      ".subckt sub1 p\nR1 p 0 1k\n.ends\n.op\n.end\n");
+}

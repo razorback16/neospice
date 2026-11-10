@@ -6,6 +6,7 @@
 #include "parser/subcircuit_expand.hpp"
 #include "parser/conditionals.hpp"
 #include "parser/temper_params.hpp"
+#include "parser/meas_current.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
 #include "devices/device_registry.hpp"
@@ -1327,6 +1328,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     fix_gnd_names(prepared.lines, ps_mode(dialect_));
     brace_assignment_values(prepared.lines);
     poly_2g6_compat(prepared.lines);
+    meas_current(prepared.lines);
     split_multi_inductor_k(prepared.lines);
     if (ps_mode(dialect_)) add_pspice_predefined_params(prepared.lines);
     fix_temper_in_param(prepared.lines);
@@ -4787,42 +4789,14 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         ckt.add_device(std::move(ltra_dev));
     }
 
-    // Resolve deferred ASRC (B elements) — find VSource pointers for I() refs.
-    // I() may also reference a non-source 2-terminal device (e.g. a resistor);
-    // ngspice supports that. We splice a 0V current-sense source in series with
-    // the device and bind I() to it. rsense_sources caches one sense source per
-    // device so multiple references reuse it.
-    std::unordered_map<std::string, const VSource*> rsense_sources;
-    auto sense_source_for = [&](const std::string& devname) -> const VSource* {
-        std::string key = to_lower(devname);
-        if (auto it = rsense_sources.find(key); it != rsense_sources.end())
-            return it->second;
-        for (auto& dev : ckt.devices()) {
-            auto* r = dynamic_cast<Resistor*>(dev.get());
-            if (r && to_lower(r->name()) == key) {
-                int32_t orig_nn = r->neg_node();
-                int32_t sense_node = node_raw("__isns_" + devname);
-                r->set_neg_node(sense_node);
-                auto sense = std::make_unique<VSource>(
-                    "__visns_" + devname, sense_node, orig_nn, 0.0);
-                // A helper for hierarchical device: keeps its device's scope.
-                if (auto hier = state.hierarchical_designators.find(key);
-                    hier != state.hierarchical_designators.end())
-                    state.hierarchical_designators[to_lower(sense->name())] =
-                        hier->second + std::string("__visns_").size();
-                const VSource* sp = sense.get();
-                ckt.add_device(std::move(sense));
-                rsense_sources[key] = sp;
-                return sp;
-            }
-        }
-        return nullptr;
-    };
-    // Resolve I(name) to a branch-current-carrying device. Search order matches
-    // ngspice: an independent voltage source, then any device that owns an MNA
-    // branch variable (E/VCVS, H/CCVS, voltage-mode behavioral B/E/G sources,
-    // inductors), and finally fall back to splicing a 0V sense source in series
-    // with a 2-terminal device (e.g. a resistor) that has no branch of its own.
+    // Resolve deferred ASRC (B elements) — find the branch for each I() ref.
+    // An I() of a device without a branch was rewritten to a generated 0V
+    // sense source before subcircuit expansion (meas_current, as ngspice 47
+    // inp_meas_current does), so only branch owners are looked up here.
+    //
+    // Resolve I(name) to a branch-current-carrying device: an independent
+    // voltage source, then any device that owns an MNA branch variable
+    // (E/VCVS, H/CCVS, voltage-mode behavioral B/E/G sources, inductors).
     auto branch_provider_for = [&](const std::string& name) -> const Device* {
         std::string key = to_lower(name);
         const Device* vsrc = nullptr;     // independent V source has priority
@@ -4835,8 +4809,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             if (dev->extra_vars() > 0) branchdev = dev.get();
         }
         if (vsrc) return vsrc;
-        if (branchdev) return branchdev;
-        return sense_source_for(name);  // splice 0V sense (resistor fallback)
+        return branchdev;
     };
     // Deferred-ASRC resolution is two-pass so that I()-references between
     // behavioral sources are order-independent. A VOLTAGE-mode behavioral
@@ -5517,6 +5490,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     fix_gnd_names(lines, ps_mode(d));
     brace_assignment_values(lines);
     poly_2g6_compat(lines);
+    meas_current(lines);
     split_multi_inductor_k(lines);
     if (ps_mode(d)) add_pspice_predefined_params(lines);
     fix_temper_in_param(lines);

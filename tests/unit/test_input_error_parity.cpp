@@ -144,6 +144,34 @@ R1 n1 0 1k
 )");
 }
 
+// The corpus case TL2575ADJ: a subcircuit that probes its diode with
+// i(D6) and includes a file that is missing. The generated sense source
+// does not hide the missing include; with the file present, both solve.
+TEST(InputErrorParity, MissingIncludeInSubcircuitWithCurrentProbe) {
+    const std::string deck = R"(diode probe in a subcircuit with an include
+V1 in 0 3
+X1 in out probe
+Rl out 0 1k
+.subckt probe a y
+D6 a m D
+R6 m 0 2k
+B2 y 0 v=i(D6)*1k
+.inc INCLUDE
+.ends probe
+.op
+.end
+)";
+    const auto with = [&](const std::string& file) {
+        std::string text = deck;
+        text.replace(text.find("INCLUDE"), 7, file);
+        return text;
+    };
+    expect_both_reject("probe_missing_include", with("missing_standard_47.dio"),
+                       "Could not find include file", "Could not find include file");
+    write_file("standard_47.dio", ".model D D\n");
+    expect_both_match("probe_present_include", with("standard_47.dio"));
+}
+
 TEST(InputErrorParity, UnbalancedSubcktEnds) {
     expect_both_reject("extra_ends", std::string("extra .ends\n") + kDivider + R"(.ends
 V1 n1 0 1

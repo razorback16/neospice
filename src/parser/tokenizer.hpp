@@ -21,6 +21,10 @@ struct TokenizedLine {
 // .end (skipped), and whitespace splitting.
 std::vector<TokenizedLine> tokenize(const std::string& netlist);
 
+// Split the text of one card into tokens as tokenize() does: on white space,
+// keeping each {...} group whole.
+std::vector<std::string> split_card_tokens(const std::string& text);
+
 // Parse a SPICE number with optional suffix (k, meg, u, n, p, f, etc.)
 double parse_spice_number(const std::string& str);
 
