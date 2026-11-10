@@ -497,6 +497,8 @@ struct BSIM3v32Model {
     double BSIM3v32rsc;
     double BSIM3v32wmlt;
 
+    double BSIM3v32lmlt;
+
     /* Length Dependence */
     double BSIM3v32lcdsc;
     double BSIM3v32lcdscb;
@@ -838,6 +840,11 @@ struct BSIM3v32Model {
     double BSIM3v32vdsMax;
     double BSIM3v32vbsMax;
     double BSIM3v32vbdMax;
+    double BSIM3v32vgsrMax;
+    double BSIM3v32vgdrMax;
+    double BSIM3v32vgbrMax;
+    double BSIM3v32vbsrMax;
+    double BSIM3v32vbdrMax;
 
     struct bsim3v32SizeDependParam *pSizeDependParamKnot;
 
@@ -960,6 +967,8 @@ struct BSIM3v32Model {
     unsigned  BSIM3v32rdcGiven   :1;
     unsigned  BSIM3v32rscGiven   :1;
     unsigned  BSIM3v32wmltGiven   :1;
+
+    unsigned  BSIM3v32lmltGiven :1;
 
     /* Length dependence */
     unsigned  BSIM3v32lcdscGiven   :1;
@@ -1282,6 +1291,11 @@ struct BSIM3v32Model {
     unsigned  BSIM3v32vdsMaxGiven  :1;
     unsigned  BSIM3v32vbsMaxGiven  :1;
     unsigned  BSIM3v32vbdMaxGiven  :1;
+    unsigned  BSIM3v32vgsrMaxGiven  :1;
+    unsigned  BSIM3v32vgdrMaxGiven  :1;
+    unsigned  BSIM3v32vgbrMaxGiven  :1;
+    unsigned  BSIM3v32vbsrMaxGiven  :1;
+    unsigned  BSIM3v32vbdrMaxGiven  :1;
 
 };
 
@@ -1793,6 +1807,8 @@ struct BSIM3v32Model {
 #define BSIM3v32_MOD_RSC              717
 #define BSIM3v32_MOD_WMLT             718
 
+#define BSIM3v32_MOD_LMLT             719
+
 /* device questions */
 #define BSIM3v32_DNODE                751
 #define BSIM3v32_GNODE                752
@@ -1844,6 +1860,11 @@ struct BSIM3v32Model {
 #define BSIM3v32_MOD_VDS_MAX          804
 #define BSIM3v32_MOD_VBS_MAX          805
 #define BSIM3v32_MOD_VBD_MAX          806
+#define BSIM3v32_MOD_VGSR_MAX         807
+#define BSIM3v32_MOD_VGDR_MAX         808
+#define BSIM3v32_MOD_VGBR_MAX         809
+#define BSIM3v32_MOD_VBSR_MAX         810
+#define BSIM3v32_MOD_VBDR_MAX         811
 
 extern void BSIM3v32evaluate(double,double,double,BSIM3v32Instance*,BSIM3v32Model*,
         double*,double*,double*, double*, double*, double*, double*,

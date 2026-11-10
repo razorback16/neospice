@@ -716,7 +716,8 @@ BSIM3v32Device::query_param(const std::string& name) const {
 
     // --- Geometry (no multiplier) ---
     if (key == "w")                         return inst_.BSIM3v32w;
-    if (key == "l")                         return inst_.BSIM3v32l;
+    // b3v32ask.c BSIM3v32_L: the setup-scaled length times lmlt.
+    if (key == "l")                         return inst_.BSIM3v32l * model_->BSIM3v32lmlt;
     if (key == "m")                         return inst_.BSIM3v32m;
 
     return std::nullopt;  // unrecognized parameter

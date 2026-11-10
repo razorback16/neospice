@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <vector>
 #include <string>
@@ -132,6 +133,11 @@ inline int model_card_integer(const ModelCard& card, const std::string& key, dou
 //   IfValue   — parameter-value union type    (e.g. ns::Shim::IfValue)
 //   UCBModel  — UCB model struct type
 //   MParamFn  — callable: int(int, IfValue*, UCBModel*)
+//
+// string_value, when given, keeps the text of a string parameter (INPgetStr
+// strips one pair of quotes) and returns a pointer that stays valid for the
+// model's life; the parameter is then passed to mparam_fn as sValue. Without
+// it a string parameter is skipped with a warning.
 // ---------------------------------------------------------------------------
 template <typename IfParm, typename IfValue, typename UCBModel, typename MParamFn>
 void convert_model_card_params(
@@ -143,7 +149,8 @@ void convert_model_card_params(
     const char* device_label,
     ModelCardRuntime* runtime = nullptr,
     const IfParm* itable = nullptr,
-    int itable_size = 0)
+    int itable_size = 0,
+    const std::function<const char*(std::string)>& string_value = {})
 {
     constexpr int kIfSet = 0x200;
     constexpr int kRealVector = 0x10;
@@ -196,6 +203,27 @@ void convert_model_card_params(
                 double value = 0.0;
                 take_number(value);
                 v.iValue = model_card_integer(card, name, value);
+            } else if ((dtype & ucb_if::STRING) && string_value) {
+                // INPgetValue IF_STRING: INPgetStr takes the next token,
+                // without a surrounding pair of quotes.
+                std::string text;
+                if (i < tokens.size()) {
+                    const ModelCardToken& value_token = tokens[i++];
+                    if (!value_token.text.empty()) {
+                        text = value_token.text;
+                    } else if (value_token.number) {
+                        char buf[32];
+                        std::snprintf(buf, sizeof buf, "%g", *value_token.number);
+                        text = buf;
+                    }
+                }
+                if (!text.empty() && (text.front() == '"' || text.front() == '\'')) {
+                    const char separator = text.front();
+                    text.erase(0, 1);
+                    const auto end = text.find(separator);
+                    if (end != std::string::npos) text.erase(end);
+                }
+                v.sValue = string_value(std::move(text));
             } else if (dtype & ucb_if::STRING) {
                 if (i < tokens.size()) ++i;
                 std::fprintf(stderr,

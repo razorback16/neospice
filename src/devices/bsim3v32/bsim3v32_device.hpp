@@ -6,8 +6,10 @@
 #include <span>
 #include "devices/bsim3v32/bsim3v32_def.hpp"
 #include "devices/bsim3v32/bsim3v32_shim.hpp"
+#include <deque>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +17,9 @@ namespace neospice {
 
 struct BSIM3v32ModelCard : ModelCardRuntime {
     bsim3v32::BSIM3v32Model ucb{};   // aggregate UCB model fields
+    // Text of the string model parameters (version); ucb points into it, as
+    // the INPgetStr copy is owned by the 47 model.
+    std::deque<std::string> string_params;
 
     BSIM3v32ModelCard() = default;
     ~BSIM3v32ModelCard();

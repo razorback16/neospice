@@ -17,7 +17,12 @@ std::unique_ptr<BSIM3v32ModelCard> to_bsim3v32_card(const ModelCard& card) {
     convert_model_card_params<S::IfParm, S::IfValue>(
         card, ucb, bsim3v32::BSIM3v32mPTable, bsim3v32::BSIM3v32mPTSize,
         bsim3v32::BSIM3v32mParam, "BSIM3v32", out.get(),
-        bsim3v32::BSIM3v32pTable, bsim3v32::BSIM3v32pTSize);
+        bsim3v32::BSIM3v32pTable, bsim3v32::BSIM3v32pTSize,
+        // b3v32mpar.c BSIM3v32_MOD_VERSION keeps the version text, which
+        // b3v32set.c and b3v32check.c compare by prefix.
+        [card_out = out.get()](std::string text) {
+            return card_out->string_params.emplace_back(std::move(text)).c_str();
+        });
 
     return out;
 }
