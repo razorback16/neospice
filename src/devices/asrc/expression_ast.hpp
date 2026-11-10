@@ -92,7 +92,8 @@ public:
     /// Parse an expression string and compile into an AST.
     /// Variable references (V(), I()) are collected automatically.
     /// `ps_mode` is ngspice 47 newcompat.ps (-D ngbehavior=ps/psa/ltps):
-    /// pwr(x,a) then follows the pspice_compat() macro pow(x,a).
+    /// pwr(x,a) then follows the pspice_compat() macro pow(x,a), and exp()
+    /// continues linearly above 14 (PTexp and its PTF_EXP derivative).
     static CompiledExpression compile(const std::string& expr,
                                       bool ps_mode = false);
 
@@ -142,6 +143,7 @@ private:
     std::unique_ptr<ASTNode> root_;
     std::vector<VarRef> var_refs_;
     std::string source_;
+    bool ps_mode_ = false;  // ngspice 47 newcompat.ps at compile time
 
     // Recursive evaluator with forward-mode AD
     struct DualNumber {

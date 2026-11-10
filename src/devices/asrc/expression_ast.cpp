@@ -65,6 +65,19 @@ double limit_value(double x, double a, double b) {
                          : pt_max(pt_min(x, b), a);
 }
 
+// ngspice 47 PTexp (spicelib/parser/ptfuncs.c) with EXPARGMAX 14 and EXPMAX
+// 1202604.284 (include/ngspice/inpptree.h). Under newcompat.ps the
+// exponential continues linearly above 14; in every mode an argument above
+// 227.9559242 gives 1e99. `ps_mode` is newcompat.ps.
+constexpr double kExpArgMax = 14.0;
+constexpr double kExpMax = 1202604.284;
+double pt_exp(double arg, bool ps_mode) {
+    if (ps_mode && arg > kExpArgMax)
+        return kExpMax * (arg - kExpArgMax + 1.0);
+    if (arg > 227.9559242) return 1e99;
+    return std::exp(arg);
+}
+
 // Attempt to evaluate a parsed sub-AST to a constant. Succeeds only when the
 // subtree contains no run-time variable references (V()/I()/TIME/TEMPER/HERTZ/
 // branch currents) — i.e. pure numeric/arithmetic/function expressions, which
@@ -77,7 +90,7 @@ double limit_value(double x, double a, double b) {
 // which the grammar parses into NEGATE/ADD/SUB-of-constants rather than a bare
 // CONSTANT; folding here accepts those while still rejecting any breakpoint
 // that genuinely depends on a node voltage or simulation variable.
-bool try_fold_constant(const ASTNode* node, double& out) {
+bool try_fold_constant(const ASTNode* node, double& out, bool ps_mode) {
     if (!node) return false;
     double a = 0.0, b = 0.0, c = 0.0;
     switch (node->type) {
@@ -85,65 +98,65 @@ bool try_fold_constant(const ASTNode* node, double& out) {
         out = node->value;
         return true;
     case NodeType::NEGATE:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = -a; return true;
     case NodeType::LOGICAL_NOT:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = (a != 0.0) ? 0.0 : 1.0; return true;
     case NodeType::ADD:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = a + b; return true;
     case NodeType::SUB:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = a - b; return true;
     case NodeType::MUL:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = a * b; return true;
     case NodeType::DIV:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = a / b; return true;
     case NodeType::POW:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = pt_power_h(a, b); return true;
     case NodeType::POW_FN:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = pt_power(a, b); return true;
     case NodeType::ABS:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = std::fabs(a); return true;
     case NodeType::SQRT:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = std::sqrt(a); return true;
     case NodeType::EXP:
-        if (!try_fold_constant(node->left.get(), a)) return false;
-        out = std::exp(a); return true;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
+        out = pt_exp(a, ps_mode); return true;
     case NodeType::LOG:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = std::log(a); return true;
     case NodeType::LOG10:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = std::log10(a); return true;
     case NodeType::MIN:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = std::min(a, b); return true;
     case NodeType::MAX:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->right.get(), b)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->right.get(), b, ps_mode)) return false;
         out = std::max(a, b); return true;
     case NodeType::SGN:
-        if (!try_fold_constant(node->left.get(), a)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode)) return false;
         out = (a > 0.0) ? 1.0 : (a < 0.0 ? -1.0 : 0.0); return true;
     case NodeType::LIMIT:
-        if (!try_fold_constant(node->left.get(), a) ||
-            !try_fold_constant(node->mid.get(), b) ||
-            !try_fold_constant(node->right.get(), c)) return false;
+        if (!try_fold_constant(node->left.get(), a, ps_mode) ||
+            !try_fold_constant(node->mid.get(), b, ps_mode) ||
+            !try_fold_constant(node->right.get(), c, ps_mode)) return false;
         out = limit_value(a, b, c); return true;
     default:
         return false;  // VARIABLE / stateful / unsupported — not a constant
@@ -928,14 +941,14 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
                 throw ParseError("ASRC expression: PWL: expected ','");
             auto x_node = parse_ternary();
             double x_val = 0.0;
-            if (!try_fold_constant(x_node.get(), x_val))
+            if (!try_fold_constant(x_node.get(), x_val, ps_mode_))
                 throw ParseError("ASRC expression: PWL breakpoint x must be constant");
             skip_ws();
             if (!match(','))
                 throw ParseError("ASRC expression: PWL: expected ',' between x,y pair");
             auto y_node = parse_ternary();
             double y_val = 0.0;
-            if (!try_fold_constant(y_node.get(), y_val))
+            if (!try_fold_constant(y_node.get(), y_val, ps_mode_))
                 throw ParseError("ASRC expression: PWL breakpoint y must be constant");
             points.emplace_back(x_val, y_val);
         }
@@ -960,6 +973,7 @@ CompiledExpression CompiledExpression::compile(const std::string& expr,
                                                bool ps_mode) {
     CompiledExpression result;
     result.source_ = expr;
+    result.ps_mode_ = ps_mode;
 
     // Strip optional surrounding braces
     std::string e = expr;
@@ -1080,7 +1094,7 @@ CompiledExpression::eval_node(const ASTNode* node,
                 if (node->left->type == NodeType::VARIABLE &&
                     node->left->var_idx == i) {
                     double folded_denom = 0.0;
-                    if (try_fold_constant(node->right.get(), folded_denom)) {
+                    if (try_fold_constant(node->right.get(), folded_denom, ps_mode_)) {
                         // ngspice constructs and compresses a separate
                         // symbolic derivative tree.  For x/constant, dx/dx
                         // is fully constant-folded while PTfudge_factor is
@@ -1227,9 +1241,15 @@ CompiledExpression::eval_node(const ASTNode* node,
 
     case NodeType::EXP: {
         auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::exp(a.val);
+        result.val = pt_exp(a.val, ps_mode_);
         if (need_grad) {
-            for (int i = 0; i < nv; ++i) result.grad[i] = result.val * a.grad[i];
+            // ngspice 47 PTdifferentiate PTF_EXP (inpptree.c): under
+            // newcompat.ps the derivative is
+            //   ternary_fcn(gt0(u - EXPARGMAX), EXPMAX, exp(u)),
+            // otherwise exp(u); each exp is PTexp.
+            const double d = (ps_mode_ && a.val - kExpArgMax > 0.0)
+                ? kExpMax : pt_exp(a.val, ps_mode_);
+            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
         }
         return result;
     }

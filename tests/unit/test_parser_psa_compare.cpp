@@ -2267,3 +2267,47 @@ R_2 net_2 0 100k
 .end
 )", {"v(net_1)", "v(net_2)", "v(x1.x1.3)", "v(x1.x1.4)", "v(x1.x1.8)", "i(vstim)"});
 }
+
+// ngspice 47 PTexp (spicelib/parser/ptfuncs.c) continues exp(u) linearly as
+// EXPMAX*(u - EXPARGMAX + 1) above EXPARGMAX = 14 under newcompat.ps, with
+// EXPMAX = 1202604.284 (inpptree.h). At V(a)/0.23 = 17.4 and 26.1 the baseline's
+// plain exp gave 6.8x and 13600x the 47 current. The constant B source is
+// folded by mkf with the same PTexp. The self-biased gate
+// diode is the EPCGaNLibrary.lib bgsdiode form dgs2*(exp(v/dgs4)-1) near
+// v/dgs4 = 21.7, the bias of the corpus EPC2038 mismatch.
+TEST(ParserPsaCompare, ExpLinearAboveFourteenMatchesNgspice47) {
+    expect_op_matches_ngspice47("exp_ps_limit", R"(ps-mode exp limit
+V2 a2 0 2
+V4 a4 0 4
+V6 a6 0 6
+B2 0 o2 I=1e-13*exp(V(a2)/0.23)
+R2 o2 0 1k
+B4 0 o4 I=1e-13*exp(V(a4)/0.23)
+R4 o4 0 1k
+B6 0 o6 I=1e-13*exp(V(a6)/0.23)
+R6 o6 0 1k
+Bc 0 oc I=1e-6*exp(16)
+Rc oc 0 1
+VSTIM stim 0 DC 5
+RSTIM stim g 1k
+Bg g 0 I=1e-13*(exp(V(g)/0.23)-1)
+.op
+.end
+)");
+}
+
+// ngspice 47 PTdifferentiate PTF_EXP (inpptree.c) builds the derivative
+// ternary_fcn(gt0(u - EXPARGMAX), EXPMAX, exp(u)) under newcompat.ps, so the
+// small-signal conductance above 14 is EXPMAX*1e-13/0.23 rather than exp(u).
+TEST(ParserPsaCompare, ExpJacobianLinearAboveFourteenMatchesNgspice47) {
+    expect_ac_matches_ngspice47("exp_ps_jacobian", R"(ps-mode exp derivative
+V2 a2 0 DC 2 AC 1
+V4 a4 0 DC 4 AC 1
+B2 0 o2 I=1e-13*exp(V(a2)/0.23)
+R2 o2 0 1k
+B4 0 o4 I=1e-13*exp(V(a4)/0.23)
+R4 o4 0 1k
+.ac lin 1 1k 1k
+.end
+)");
+}

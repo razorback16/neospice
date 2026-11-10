@@ -119,6 +119,14 @@ on a min/max tie, as 47's parse-tree differentiation does. `pow()` follows
 `pow(fabs(x), y)`. `ParserPsaCompare.Limit*`, `*Power*` and
 `VaristorLimitBoundGradientMatchesNgspice47` cover these cases.
 
+`exp()` in B sources and E/G `value=` expressions follows 47's `PTexp`: an
+argument above 227.9559242 gives 1e99 in every mode, and in `ps` mode the
+exponential continues linearly as `1202604.284*(u - 13)` above 14. The
+derivative is the `PTF_EXP` tree, so in `ps` mode it is the constant
+1202604.284 above 14. Constant folding uses the same function. `.param` `exp`
+stays numparam's plain `exp`. `ParserPsaCompare.Exp*` and
+`NgspiceCompareTest.AsrcExpCapAboveArgumentLimit` cover these cases.
+
 neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
 these blocks, as ngspice does when it builds the circuit, so script lines never
 become circuit elements. An analysis that appears only inside a control block

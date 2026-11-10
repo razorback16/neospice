@@ -766,6 +766,57 @@ TEST_F(NgspiceCompareTest, AsrcIdtTransient) {
 }
 
 // ---------------------------------------------------------------------------
+// ASRC exp() limit outside PSpice compatibility. ngspice 47 PTexp
+// (spicelib/parser/ptfuncs.c) returns 1e99 for an argument above 227.9559242
+// in every mode, and the PTF_EXP derivative exp(u) is evaluated by the same
+// PTexp. Only ps mode adds the linear continuation above 14, so here exp(20)
+// stays exact. The baseline's plain exp gave 7.7x the 47 value at 230 and
+// 2.9e5x at 240 (constant folded by mkf).
+// ---------------------------------------------------------------------------
+
+TEST_F(NgspiceCompareTest, AsrcExpCapAboveArgumentLimit) {
+    const std::string circuit = R"(exp cap outside ps mode
+V20 a20 0 DC 20 AC 1
+V230 a230 0 DC 230 AC 1
+B20 0 o20 I=1e-9*exp(V(a20))
+R20 o20 0 1
+B230 0 o230 I=1e-100*exp(V(a230))
+R230 o230 0 1
+Bc 0 oc I=1e-100*exp(240)
+Rc oc 0 1
+)";
+    auto write = [](const std::string& suffix, const std::string& text) {
+        const auto path = std::filesystem::temp_directory_path() /
+                          ("neospice_asrc_exp_cap_" + suffix + "_" +
+                           std::to_string(::getpid()) + ".cir");
+        std::ofstream(path) << text;
+        return path.string();
+    };
+    const auto op_path = write("op", circuit + ".op\n.end\n");
+    const auto ac_path = write("ac", circuit + ".ac lin 1 1k 1k\n.end\n");
+    sim_.set_pspice_compat(false);
+
+    const auto expected_dc = ngspice_->run_dc(op_path);
+    ASSERT_TRUE(expected_dc.status.converged) << ngspice_->diagnostics();
+    auto op_ckt = sim_.load(op_path);
+    const auto dc = compare_dc(expected_dc, sim_.run_dc(op_ckt), {1e-6, 1e-12});
+    EXPECT_TRUE(dc.passed) << dc.worst_signal << ": " << dc.worst_error;
+    EXPECT_EQ(expected_dc.node_voltages.size() + expected_dc.branch_currents.size(),
+              dc.signals.size());
+
+    const auto expected_ac = ngspice_->run_ac(ac_path);
+    ASSERT_TRUE(expected_ac.status.converged) << ngspice_->diagnostics();
+    auto ac_ckt = sim_.load(ac_path);
+    const auto ac = compare_ac(expected_ac,
+                               std::get<ACResult>(sim_.run(ac_ckt).analysis),
+                               {1e-6, 1e-12});
+    EXPECT_TRUE(ac.passed) << ac.worst_signal << ": " << ac.worst_error;
+    EXPECT_FALSE(ac.signals.empty());
+    std::filesystem::remove(op_path);
+    std::filesystem::remove(ac_path);
+}
+
+// ---------------------------------------------------------------------------
 // Resistor model card test — .model RMOD R(TC1=... TC2=...)
 // ---------------------------------------------------------------------------
 
