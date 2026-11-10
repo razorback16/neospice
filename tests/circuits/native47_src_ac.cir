@@ -9,5 +9,11 @@ I2 0 d DC 1m AC 2 45 m=3
 R4 d 0 1k
 V3 e 0 AC 0.5
 R5 e 0 1k
+V4 f 0 acmag=0.5
+R6 f 0 1k
+I3 0 g DC 1m acphase=30
+R7 g 0 1k
+V5 h 0 DC 1 acphase=60 acmag=2
+R8 h 0 1k
 .ac lin 1 1k 1k
 .end

@@ -133,7 +133,7 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | IND | inductor.cpp, model_cards.cpp | indtemp.c, indsetup.c (Lundin), indmpar.c, ind.c | — | — | 47 | None. Model `IND`, `CSECT`/`DIA`/`LENGTH`/`MU`/`NT`, instance `NT` and model `TNOM` |
 | SW, CSW | switch.cpp, netlist_parser.cpp, model_cards.cpp | swparam.c, cswparam.c, swsetup.c, cswsetup.c | — | — | 47 | None for the `ON`/`OFF` flags and the `CKTgmin` default off conductance. The state machine is a separate item |
 | RES | resistor.cpp | resnoise.c | 86 | 89 | 47 | None |
-| RES, CAP, IND | resistor.cpp, capacitor.cpp, inductor.cpp | restemp.c, captemp.c, indtemp.c | — | — | n/a | Only a message is silenced during sensitivity analysis |
+| RES, CAP, IND | resistor.cpp, capacitor.cpp, inductor.cpp | restemp.c, captemp.c, indtemp.c (messages) | — | — | n/a | The "dtemp ignored" message, silenced during sensitivity analysis, is not printed |
 | TRA | tline.cpp | traacct.c | 207 | 207 | 47 | None |
 
 ### VBIC

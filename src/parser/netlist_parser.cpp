@@ -723,6 +723,16 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
                 spec.dc_given = true;
                 ++i;
             }
+        } else if (const auto keyed = source_keyed_value(tokens, i, {"acmag", "acphase"})) {
+            // VSRC_AC_MAG / VSRC_AC_PHASE (vsrcpar.c, isrcpar.c): each also
+            // sets acGiven, so ACPHASE alone gives magnitude 1.
+            spec.ac_given = true;
+            if (keyed->first == "acmag") {
+                spec.ac_mag = checked_source_value(keyed->second, "AC magnitude");
+                spec.ac_mag_given = true;
+            } else {
+                spec.ac_phase = checked_source_value(keyed->second, "AC phase");
+            }
         } else if (lower == "ac") {
             // VSRC_AC / ISRC_AC is IF_REALVEC: INPgetValue reads the numbers
             // that follow, none, one (magnitude) or two (and phase), and

@@ -73,8 +73,9 @@ setup and temperature processing use the 47 presence (`Given`) flags:
   `specInd * NT^2` for an instance `NT`, else the model `IND`, else
   `specInd * NT_model^2`, with `specInd = MU*mu0*CSECT/LENGTH` (CSECT from
   `DIA`) times Lundin's factor. The model `TNOM` applies.
-- V and I: `AC` with no magnitude gives magnitude 1, phase 0 (vsrctemp.c,
-  isrctemp.c); a keyword after `AC` is not consumed. I takes `M=`, which
+- V and I: `AC` with no magnitude, or `ACPHASE=` without `ACMAG=`, gives
+  magnitude 1 (phase 0 unless given) (vsrctemp.c, isrctemp.c); a keyword
+  after `AC` is not consumed. I takes `M=`, which
   multiplies the DC, transient and AC values (isrcload.c, isrcacld.c).
 - S and W: the `ON` and `OFF` flags set the initial state (the last one
   wins). A model without `ROFF` has the off conductance `CKTgmin`, the
