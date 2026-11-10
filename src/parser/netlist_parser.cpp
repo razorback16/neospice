@@ -2356,6 +2356,16 @@ void NetlistParser::materialize_all_models(ParseState& state) {
 // Pass 2: Parse element lines and dot commands
 // ---------------------------------------------------------------------------
 void NetlistParser::pass2_parse_elements(ParseState& state) {
+    // inp.c cktislinear: one card whose first letter is not r, l, c, i, v, e,
+    // g, f, h, k, '*' or '.' makes the deck nonlinear. A subcircuit body is
+    // checked as expanded.
+    for (const auto& line : state.lines) {
+        if (line.tokens.empty() || line.tokens[0].empty()) continue;
+        const std::size_t at = std::min(line.designator_pos, line.tokens[0].size() - 1);
+        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(line.tokens[0][at])));
+        if (std::strchr("rlcivegfhk*.", c) == nullptr)
+            state.ckt.options.deck_is_linear = false;
+    }
     for (const auto& line : state.lines)
         if (line.designator_pos != 0)
             state.hierarchical_designators.emplace(to_lower(line.tokens[0]), line.designator_pos);
@@ -2891,6 +2901,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         else if (flag == "trytocompact") ckt.options.trytocompact = true;
                         // cktsopt.c OPT_NOOPITER (IF_FLAG).
                         else if (flag == "noopiter") ckt.options.noopiter = true;
+                        // cktsopt.c OPT_NOOPAC (IF_FLAG).
+                        else if (flag == "noopac") ckt.options.noopac = true;
                         // cktop.c asks cp_getvar("dyngmin", CP_BOOL).
                         else if (flag == "dyngmin") ckt.options.dyngmin = true;
                         continue;
@@ -2931,12 +2943,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             } else if (key == "gminfactor") {
                                 ckt.options.gminfactor = val;
                             } else if (key == "gminsteps" || key == "srcsteps" ||
-                                       key == "noopiter") {
+                                       key == "noopiter" || key == "noopac") {
                                 // IF_INTEGER and IF_FLAG options: if_option
                                 // rounds a real with floor(x + 0.5).
                                 const int iv = static_cast<int>(std::floor(val + 0.5));
                                 if (key == "gminsteps") ckt.options.gminsteps = iv;
                                 else if (key == "srcsteps") ckt.options.srcsteps = iv;
+                                else if (key == "noopac") ckt.options.noopac = (iv != 0);
                                 else ckt.options.noopiter = (iv != 0);
                             } else if (key == "lte_ref_mode") {
                                 ckt.options.lte_ref_mode = static_cast<int>(val);

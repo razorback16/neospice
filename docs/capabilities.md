@@ -61,7 +61,7 @@ transient and AC analysis. Noise and self-heating requests fail explicitly.
 
 ### Convergence & Numerical Features
 
-- **Operating-point recovery**: `.op`, DC sweep points, the transient operating point, `.tf`, `.pz`, AC and noise share one translation of the ngspice 47 CKTop sequence. That is Newton, dynamic and true gmin stepping, Gillespie source stepping and OPtran, gated by `.options noopiter`, `gminsteps`, `srcsteps`, `gminfactor`, `gshunt` and `dyngmin` as in 47, with spice3 gmin and source stepping for counts above 1. neospice-only aids run only after that sequence has failed. A successful fallback is not independent proof of a physical equilibrium.
+- **Operating-point recovery**: `.op`, DC sweep points, the transient operating point, `.tf`, `.pz`, AC and noise share one translation of the ngspice 47 CKTop sequence. That is Newton, dynamic and true gmin stepping, Gillespie source stepping and OPtran, gated by `.options noopiter`, `gminsteps`, `srcsteps`, `gminfactor`, `gshunt` and `dyngmin` as in 47, and `.options noopac` skips the AC and noise operating point of a linear deck as in 47 (a failed operating point otherwise fails the analysis), with spice3 gmin and source stepping for counts above 1. neospice-only aids run only after that sequence has failed. A successful fallback is not independent proof of a physical equilibrium.
 - **Explicit integration method selection**: the transient driver retains the requested trapezoidal or Gear method, using backward Euler during startup and after breakpoints. It does not automatically switch to Gear when ringing appears.
 - **Breakpoint classification** (HARD vs SOFT) with adaptive step recovery
 - **Configurable LTE reference modes** (per-node, max-all, max-per-signal)

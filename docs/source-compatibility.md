@@ -185,6 +185,13 @@ reset. It does not claim that omitted defaults are re-resolved correctly.
 
 - `noopiter` (bare, or `noopiter=1`) skips the first Newton iteration and
   goes directly to gmin stepping.
+- `noopac` (bare, or `noopac=1`) skips the operating point of AC and noise
+  when the deck is linear, as cktdojob.c:109 sets `CKTnoopac = noopac &&
+  CKTisLinear`. The deck is linear (inp.c `cktislinear`) when every card
+  after subcircuit expansion starts with r, l, c, i, v, e, g, f, h or k (or
+  is a comment or dot card). Any other deck runs CKTop as usual. Without
+  `noopac`, a failed operating point is an error of the analysis; there is no
+  zero-operating-point substitute.
 - `gminsteps` is 1 by default: dynamic gmin, then true gmin. The bare
   `dyngmin` option keeps dynamic gmin only. A value above 1 selects spice3
   gmin stepping with that many steps, and 0 or less skips gmin stepping.

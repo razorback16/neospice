@@ -35,17 +35,6 @@ static SimOptions direct_attempt_options(const SimOptions& opts) {
     return direct_opts;
 }
 
-static bool can_use_zero_ac_operating_point(const Circuit& ckt) {
-    for (const auto& dev : ckt.devices()) {
-        const std::string type = dev->device_type();
-        if (type == "D" || type == "Q" || type == "J" || type == "M" ||
-            type == "S" || type == "W" || type == "B") {
-            return false;
-        }
-    }
-    return true;
-}
-
 // ngspice factors AC on the circuit matrix the operating point already
 // ordered: spOrderAndFactor keeps each pivot that passes the threshold test
 // and reorders only from the first one that fails. Start the fresh AC solver
@@ -73,27 +62,24 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     // 1. DC operating point.  If a same-circuit .op just ran, reuse its full
     // MNA vector and only do the small-signal initialization below.
     std::vector<double> dc_solution;
-    if (const auto* cached_op = ckt.operating_point();
+    if (ckt.options.noopac && ckt.options.deck_is_linear) {
+        // cktdojob.c CKTnoopac: acan.c skips CKTop for a linear deck; the
+        // small-signal load runs on the zeroed solution vector.
+        dc_solution.assign(n, 0.0);
+    } else if (const auto* cached_op = ckt.operating_point();
         cached_op && static_cast<int32_t>(cached_op->size()) == n) {
         dc_solution = *cached_op;
     } else {
-        try {
-            auto dc = reuse ? re_solve_dc(ckt) : solve_dc(ckt);
-            if (!dc.status.converged) {
-                ACResult fail_result;
-                fail_result.status = dc.status;
-                return fail_result;
-            }
-            const auto* cached = ckt.operating_point();
-            if (!cached || static_cast<int32_t>(cached->size()) != n)
-                throw std::logic_error("AC analysis: DC operating point cache missing");
-            dc_solution = *cached;
-        } catch (const SimulationError& e) {
-            if (!can_use_zero_ac_operating_point(ckt))
-                throw;
-            dc_solution.assign(n, 0.0);
-            ckt.set_operating_point(dc_solution);
+        auto dc = reuse ? re_solve_dc(ckt) : solve_dc(ckt);
+        if (!dc.status.converged) {
+            ACResult fail_result;
+            fail_result.status = dc.status;
+            return fail_result;
         }
+        const auto* cached = ckt.operating_point();
+        if (!cached || static_cast<int32_t>(cached->size()) != n)
+            throw std::logic_error("AC analysis: DC operating point cache missing");
+        dc_solution = *cached;
     }
     ckt.integrator_ctx.options = &ckt.options;
 

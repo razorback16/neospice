@@ -88,16 +88,22 @@ NoiseResult solve_noise(Circuit& ckt,
     // Use the same operating-point implementation as .op and AC, including
     // reference-order true-gmin and transient continuation. A separate reduced
     // fallback chain can reject a bias point that .op successfully finds.
-    const auto dc = solve_dc(ckt);
-    if (!dc.status.converged) {
-        NoiseResult fail_result;
-        fail_result.status = dc.status;
-        return fail_result;
+    std::vector<double> dc_solution;
+    if (ckt.options.noopac && ckt.options.deck_is_linear) {
+        // noisean.c skips CKTop for a linear deck under noopac.
+        dc_solution.assign(n, 0.0);
+    } else {
+        const auto dc = solve_dc(ckt);
+        if (!dc.status.converged) {
+            NoiseResult fail_result;
+            fail_result.status = dc.status;
+            return fail_result;
+        }
+        const auto* operating_point = ckt.operating_point();
+        if (!operating_point || static_cast<int32_t>(operating_point->size()) != n)
+            throw std::logic_error("Noise analysis: DC operating point cache missing");
+        dc_solution = *operating_point;
     }
-    const auto* operating_point = ckt.operating_point();
-    if (!operating_point || static_cast<int32_t>(operating_point->size()) != n)
-        throw std::logic_error("Noise analysis: DC operating point cache missing");
-    const std::vector<double> dc_solution = *operating_point;
     // Persist diag_gmin baseline after DC convergence
     ckt.options.diag_gmin = ckt.options.gshunt;
 

@@ -47,6 +47,12 @@ struct SimOptions {
     // CKTop policy (ngspice 47 cktop.c, cktsopt.c; defaults from cktntask.c
     // and the default 'optran 1 1 1 100n 10u 0' that cp_init runs).
     bool noopiter = false;     // .options noopiter: skip CKTop's first NIiter
+    // .options noopac (cktsopt.c OPT_NOOPAC, IF_FLAG) and the deck check
+    // cktislinear (inp.c): only R, L, C, I, V, E, G, F, H and K elements.
+    // cktdojob.c sets CKTnoopac = noopac && deck_is_linear; AC and noise
+    // then skip CKTop.
+    bool noopac = false;
+    bool deck_is_linear = true;
     int gminsteps = 1;         // .options gminsteps: 1 dynamic+true gmin, >1 spice3 gmin, <1 none
     int srcsteps  = 1;         // .options srcsteps: 1 Gillespie, >1 spice3 source stepping, <1 none
     double gminfactor = 10.0;  // .options gminfactor (CKTgminFactor)
