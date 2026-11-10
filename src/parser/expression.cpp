@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <random>
 #include <stdexcept>
 #include <unordered_set>
@@ -417,7 +418,7 @@ private:
                 }
             }
             std::string numstr = expr_.substr(start, pos_ - start);
-            return parse_spice_number(numstr);
+            return parse_numparam_number(numstr);
         }
 
         // Identifier: parameter name or function call
@@ -961,6 +962,36 @@ std::unordered_map<std::string, double> resolve_params(
     }
 
     return resolved;
+}
+
+double parse_numparam_number(const std::string& text) {
+    // ngspice 47 frontend/numparam/xpressn.c fetchnumber() and parseunit().
+    const char* s = text.c_str();
+    const char* digits = (*s == '+' || *s == '-') ? s + 1 : s;
+    if (!std::isdigit(static_cast<unsigned char>(*digits)) && *digits != '.')
+        throw ParseError("Invalid number: " + text);
+    char* end = nullptr;
+    double u = std::strtod(s, &end);
+    if (end == s) throw ParseError("Invalid number: " + text);
+    switch (std::toupper(static_cast<unsigned char>(*end))) {
+    case 'T': u *= 1e12; break;
+    case 'G': u *= 1e9; break;
+    case 'K': u *= 1e3; break;
+    case 'M': {
+        const bool meg =
+            std::toupper(static_cast<unsigned char>(end[1])) == 'E' &&
+            std::toupper(static_cast<unsigned char>(end[2])) == 'G';
+        u *= meg ? 1e6 : 1e-3;
+        break;
+    }
+    case 'U': u *= 1e-6; break;
+    case 'N': u *= 1e-9; break;
+    case 'P': u *= 1e-12; break;
+    case 'F': u *= 1e-15; break;
+    case 'A': u *= 1e-18; break;
+    default: break;
+    }
+    return u;
 }
 
 std::string format_numparam_value(double value) {

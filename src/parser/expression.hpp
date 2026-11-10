@@ -59,6 +59,14 @@ std::string canonical_temperature_expression(const std::string& expression);
 /// 12 * 1e-9 = 1.2000000000000002e-08).
 std::string format_numparam_value(double value);
 
+/// A number literal as numparam reads it: xpressn.c fetchnumber() scans the
+/// value with sscanf "%lG" and multiplies it by parseunit() of the next
+/// character (T G K MEG M U N P F A; "mil" is M, 1e-3). This differs from the
+/// device parser's INPevaluate, which accumulates the decimal digits and
+/// applies pow(10, exponent): "0.0083472" is 0.0083472 here and
+/// 0.008347199999999999 there.
+double parse_numparam_number(const std::string& text);
+
 /// Substitute bare parameter identifiers in an expression string with their
 /// numeric values, preserving expression structure. Identifiers followed by
 /// '(' are treated as function calls and left alone; identifiers that are a

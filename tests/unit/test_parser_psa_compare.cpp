@@ -2807,6 +2807,44 @@ X2 n2 outer PARAMS: TOL=0
     std::filesystem::remove(path);
 }
 
+// numparam fetchnumber (xpressn.c) reads a literal with sscanf "%lG" times
+// parseunit(), so 0.0083472 is the correctly rounded double. The device
+// parser's INPevaluate gives 0.008347199999999999, and once numparam writes
+// the value back with "% 23.15e" the two stay one ulp apart. X-card values,
+// .param values and literals inside braces are all numparam literals.
+TEST(ParserPsaCompare, NumparamLiteralsMatchNgspice47Exactly) {
+    psa_configuration();
+    const auto path = write_deck("numparam_literals", R"(numparam literals
+.subckt lit a b PARAMS: B4=0
+I1 0 a {B4}
+R1 a 0 1
+E1 b 0 VALUE={B4*1k}
+R2 b 0 1
+.ends
+X1 n1 n2 lit PARAMS: B4=0.0083472
+.param PV=0.0083472
+I3 0 n3 {PV}
+R3 n3 0 1
+I4 0 n4 {0.0083472*1}
+R4 n4 0 1
+.op
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    for (const char* node : {"n1", "n2", "n3", "n4"}) {
+        SCOPED_TRACE(node);
+        EXPECT_EQ(actual.voltage(node), expected.voltage(node));
+    }
+    std::filesystem::remove(path);
+}
+
 // PTdifferentiate (inpptree.c) gives log10(u) the derivative M_LOG10E / u,
 // divided by PTdivide, times D(u). The baseline used 1 / (u * ln 10), which
 // differs from it in the last bit at this bias. The small-signal gain of a B

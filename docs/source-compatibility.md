@@ -429,3 +429,15 @@ checks a substituted source value, the SIOV `E_SW` constant, a subcircuit
 `.param` expression and a value passed through two X levels for exact
 equality with 47. `ParserPsaCompare.Log10DerivativeMatchesNgspice47Exactly`
 checks the small-signal gain of a `log10` B source exactly.
+
+numparam reads a number literal with `fetchnumber` (`xpressn.c`): `sscanf`
+`"%lG"` and then `parseunit` on the next character (T, G, K, MEG, M, U, N, P,
+F, A; `mil` starts with M and is 1e-3). The device parser's `INPevaluate`
+adds up the decimal digits and multiplies by `pow(10, exponent)`, so the
+two can give adjacent doubles: `0.0083472` is 0.0083472 in numparam and
+0.008347199999999999 in `INPevaluate`, and `"% 23.15e"` keeps them apart.
+neospice reads literals in `{...}` groups, `.param` values and X-card values
+the numparam way (`parse_numparam_number`).
+`ParserPsaCompare.NumparamLiteralsMatchNgspice47Exactly` checks an X-card
+value used in a source and a `VALUE=` expression, a `.param` value and a
+literal in braces for exact equality with 47.

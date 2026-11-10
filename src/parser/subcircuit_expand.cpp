@@ -80,7 +80,7 @@ double instance_param_value(const std::string& text,
         return eval_expression(text, scope);
     } catch (const ParseError& eval_error) {
         try {
-            return parse_spice_number(text);
+            return parse_numparam_number(text);
         } catch (const ParseError&) {
             throw ParseError("Line " + std::to_string(line_number) +
                              ": subcircuit parameter value '" + text + "': " +
@@ -1871,7 +1871,7 @@ std::vector<TokenizedLine> expand_all_instances(
                     std::string key = to_lower(line.tokens[i].substr(0, eq_pos));
                     std::string val_str = line.tokens[i].substr(eq_pos + 1);
                     try {
-                        instance_params[key] = parse_spice_number(val_str);
+                        instance_params[key] = parse_numparam_number(val_str);
                     } catch (const ParseError&) {
                         instance_params[key] =
                             instance_param_value(val_str, global_params, line.line_number);
