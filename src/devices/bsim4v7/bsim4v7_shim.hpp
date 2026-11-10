@@ -142,6 +142,18 @@ namespace Shim {
     template <typename T>
     inline T *tmalloc(std::size_t n) { return new T[n](); }
 
+    // --- ngspice wordlist (misc/wlist.c) and tprintf (misc/tprintf.c) ------
+    // b4v7check.c collects its messages in a wordlist before printing them.
+    struct wordlist {
+        char *wl_word = nullptr;
+        wordlist *wl_next = nullptr;
+        wordlist *wl_prev = nullptr;
+    };
+    [[gnu::format(printf, 1, 2)]]
+    char *tprintf(const char *fmt, ...);
+    void wl_append_word(wordlist **first, wordlist **last, char *word);
+    void wl_free(wordlist *wl);
+
     // --- UCB CKTdltNNum stub (no-op: neospice owns node cleanup) ----------
     inline void CKTdltNNum(Ckt * /*ckt*/, int /*node*/) {}
 

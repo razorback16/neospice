@@ -55,6 +55,42 @@ void report_error(int /*level*/, const char *fmt, ...) {
     va_end(ap);
 }
 
+// misc/tprintf.c: a newly allocated, formatted string.
+char *tprintf(const char *fmt, ...) {
+    std::va_list ap;
+    va_start(ap, fmt);
+    std::va_list ap2;
+    va_copy(ap2, ap);
+    const int n = std::vsnprintf(nullptr, 0, fmt, ap);
+    va_end(ap);
+    char *buf = new char[static_cast<std::size_t>(n > 0 ? n : 0) + 1];
+    std::vsnprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0) + 1, fmt, ap2);
+    va_end(ap2);
+    return buf;
+}
+
+// misc/wlist.c wl_append_word: append word as a new node after *last.
+void wl_append_word(wordlist **first, wordlist **last, char *word) {
+    wordlist *w = new wordlist[1]();
+    w->wl_word = word;
+    w->wl_prev = *last;
+    if (*last)
+        (*last)->wl_next = w;
+    else if (first)
+        *first = w;
+    *last = w;
+}
+
+// misc/wlist.c wl_free: free every node and its word.
+void wl_free(wordlist *wl) {
+    while (wl) {
+        wordlist *next = wl->wl_next;
+        delete[] wl->wl_word;
+        delete[] wl;
+        wl = next;
+    }
+}
+
 } // namespace neospice::bsim4v7::Shim
 
 namespace neospice::bsim4v7 {

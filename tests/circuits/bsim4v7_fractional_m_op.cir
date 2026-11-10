@@ -1,0 +1,8 @@
+BSIM4v7 fractional multiplier
+* b4v7check.c rejects only m <= 0; m = 0.5 is simulated.
+VD d 0 1.0
+VG g 0 0.9
+M1 d g 0 0 nch W=1u L=0.1u m=0.5
+.model nch nmos level=14 version=4.7
+.op
+.end

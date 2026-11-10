@@ -1,0 +1,9 @@
+BSIM4v7 mulu0, delvt0 and wnflag instance defaults on the model card
+* b4v7.c lists mulu0, the delvt0 alias of delvto and wnflag as instance
+* parameters; b4v7temp.c scales u0temp by mulu0.
+VD d 0 1.0
+VG g 0 0.9
+M1 d g 0 0 nch W=1u L=0.1u
+.model nch nmos level=14 version=4.7 mulu0=0.5 delvt0=0.05 wnflag=1
+.op
+.end

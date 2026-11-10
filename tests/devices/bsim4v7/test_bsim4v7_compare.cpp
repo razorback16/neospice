@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <map>
+#include <string>
+#include <variant>
 #include <vector>
 
 using namespace neospice;
@@ -267,4 +270,111 @@ TEST_F(NgspiceCompareTest, RingOscillator5Stage) {
     auto cmp = compare_transient_oscillator(std::get<TransientResult>(cs_result.analysis), ng_result, tol);
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}
+
+// ============================================================================
+// ngspice 47 b4v7temp.c / b4v7mpar.c / b4v7check.c / b4v7.c / b4v7soachk.c
+// parity
+// ============================================================================
+
+namespace {
+
+template <typename Map>
+void erase_internal_signals(Map& signals) {
+    std::erase_if(signals, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+}
+
+void expect_op_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                 const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    erase_internal_signals(expected.node_voltages);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << circuit << " worst: " << cmp.worst_signal
+                            << " error: " << cmp.worst_error;
+    EXPECT_FALSE(expected.branch_currents.empty());
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+std::string load_stderr(Simulator& sim, const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    testing::internal::CaptureStderr();
+    auto ckt = sim.load(path);
+    return testing::internal::GetCapturedStderr();
+}
+
+} // namespace
+
+// b4v7temp.c:1660-1661: after the LOD (KU0, SA, SB) and WPE (KU0WE, SC)
+// mobility scaling, 47 sets u0temp = pParam->u0temp * mulu0, so neither
+// factor reaches the channel mobility.
+TEST_F(NgspiceCompareTest, LodWpeMobilityUsesMulu0AssignmentLikeNgspice47) {
+    expect_op_matches_ngspice47(*ngspice_, sim_, "bsim4v7_lod_mulu0_op.cir");
+}
+
+// b4v7.c:54-59 and b4v7par.c: mulu0, the delvt0 alias of delvto and wnflag are
+// instance parameters, here given as .model instance defaults.
+TEST_F(NgspiceCompareTest, Mulu0Delvt0WnflagInstanceParametersLikeNgspice47) {
+    const std::string err = load_stderr(sim_, "bsim4v7_mulu0_op.cir");
+    EXPECT_EQ(err.find("unrecognized parameter"), std::string::npos) << err;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "bsim4v7_mulu0_op.cir");
+}
+
+// b4v7mpar.c:283-294: NGATE and NSD are scaled by 1e-6 only above 1.000001e24.
+TEST_F(NgspiceCompareTest, NgateUnitThresholdMatchesNgspice47) {
+    expect_op_matches_ngspice47(*ngspice_, sim_, "bsim4v7_ngate_op.cir");
+}
+
+TEST_F(NgspiceCompareTest, NsdUnitThresholdMatchesNgspice47) {
+    expect_op_matches_ngspice47(*ngspice_, sim_, "bsim4v7_nsd_op.cir");
+}
+
+// b4v7check.c: only a multiplier m <= 0 is fatal; m = 0.5 is simulated.
+TEST_F(NgspiceCompareTest, FractionalMultiplierSimulatesLikeNgspice47) {
+    expect_op_matches_ngspice47(*ngspice_, sim_, "bsim4v7_fractional_m_op.cir");
+}
+
+// b4v7.c:1042-1046 and b4v7mpar.c: vgsr_max .. vbdr_max are model parameters.
+TEST_F(NgspiceCompareTest, ReverseSoaLimitsAreModelParametersLikeNgspice47) {
+    const std::string err = load_stderr(sim_, "bsim4v7_soa_reverse_op.cir");
+    EXPECT_EQ(err.find("unrecognized parameter"), std::string::npos) << err;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "bsim4v7_soa_reverse_op.cir");
+}
+
+// b4v7soachk.c: with vgsr_max given, an NMOS checks a negative Vgs against
+// vgsr_max (47 reports "Vgs=-0.55 has exceeded Vgsr_max=0.5" on this deck),
+// although |Vgs| stays below vgs_max.
+TEST_F(NgspiceCompareTest, ReverseGateSourceSoaLimitIsCheckedLikeNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/bsim4v7_soa_reverse_tran.cir";
+    auto expected = ngspice_->run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path);
+    testing::internal::CaptureStderr();
+    auto run = sim_.run(ckt);
+    const std::string err = testing::internal::GetCapturedStderr();
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    EXPECT_NE(err.find("SOA violation in M1: Vgs = -0.55 (limit 0.5)"), std::string::npos)
+        << err;
+}
+
+// b4v7ld.c: under MODEDCTRANCURVE the capacitances are evaluated but the
+// charges are not integrated (goto line850).
+TEST_F(NgspiceCompareTest, DcSweepSkipsChargeIntegrationLikeNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/bsim4v7_capmod_dcsweep.cir";
+    auto expected = ngspice_->run_dc_sweep(path);
+    ASSERT_FALSE(expected.sweep_values.empty()) << ngspice_->diagnostics();
+    erase_internal_signals(expected.voltages);
+    erase_internal_signals(expected.currents);
+    auto ckt = sim_.load(path);
+    auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis),
+                                      {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }

@@ -112,6 +112,8 @@ struct BSIM4v7Instance {
     double BSIM4v7rbpd;
 
     double BSIM4v7delvto;
+    double BSIM4v7mulu0;
+    int BSIM4v7wnflag;
     double BSIM4v7xgw;
     double BSIM4v7ngcon;
     double BSIM4v7dtemp;  // ngspice 47: stored, not used by the model
@@ -297,6 +299,8 @@ struct BSIM4v7Instance {
     unsigned BSIM4v7rbpdGiven   :1;
     unsigned BSIM4v7rbpsGiven   :1;
     unsigned BSIM4v7delvtoGiven   :1;
+    unsigned BSIM4v7mulu0Given   :1;
+    unsigned BSIM4v7wnflagGiven   :1;
     unsigned BSIM4v7xgwGiven   :1;
     unsigned BSIM4v7ngconGiven   :1;
     unsigned BSIM4v7dtempGiven : 1;
@@ -1782,6 +1786,11 @@ struct BSIM4v7Model {
     double BSIM4v7vdsMax;
     double BSIM4v7vbsMax;
     double BSIM4v7vbdMax;
+    double BSIM4v7vgsrMax;
+    double BSIM4v7vgdrMax;
+    double BSIM4v7vgbrMax;
+    double BSIM4v7vbsrMax;
+    double BSIM4v7vbdrMax;
 
     struct bsim4SizeDependParam *pSizeDependParamKnot;
 
@@ -2645,6 +2654,11 @@ struct BSIM4v7Model {
     unsigned  BSIM4v7vdsMaxGiven  :1;
     unsigned  BSIM4v7vbsMaxGiven  :1;
     unsigned  BSIM4v7vbdMaxGiven  :1;
+    unsigned  BSIM4v7vgsrMaxGiven  :1;
+    unsigned  BSIM4v7vgdrMaxGiven  :1;
+    unsigned  BSIM4v7vgbrMaxGiven  :1;
+    unsigned  BSIM4v7vbsrMaxGiven  :1;
+    unsigned  BSIM4v7vbdrMaxGiven  :1;
 
     unsigned  BSIM4v7LintGiven   :1;
     unsigned  BSIM4v7LlGiven   :1;
@@ -2758,6 +2772,8 @@ struct BSIM4v7Model {
 #define BSIM4v7_SCC                 36
 #define BSIM4v7_SC                  37
 #define BSIM4v7_M                   38
+#define BSIM4v7_MULU0               39
+#define BSIM4v7_WNFLAG              40
 #define BSIM4v7_DTEMP               41
 
 /* Global parameters */
@@ -3768,6 +3784,11 @@ struct BSIM4v7Model {
 #define BSIM4v7_MOD_VDS_MAX            1304
 #define BSIM4v7_MOD_VBS_MAX            1305
 #define BSIM4v7_MOD_VBD_MAX            1306
+#define BSIM4v7_MOD_VGSR_MAX           1307
+#define BSIM4v7_MOD_VGDR_MAX           1308
+#define BSIM4v7_MOD_VGBR_MAX           1309
+#define BSIM4v7_MOD_VBSR_MAX           1310
+#define BSIM4v7_MOD_VBDR_MAX           1311
 
 extern void BSIM4v7evaluate(double,double,double,BSIM4v7Instance*,BSIM4v7Model*,
         double*,double*,double*, double*, double*, double*, double*,

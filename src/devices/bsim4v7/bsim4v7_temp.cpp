@@ -1654,6 +1654,9 @@ int Size_Not_Found, i;
             here->BSIM4v7vth0 += here->BSIM4v7delvto;
             here->BSIM4v7vfb = pParam->BSIM4v7vfb + model->BSIM4v7type * here->BSIM4v7delvto;
 
+            /* low field mobility multiplier */
+            here->BSIM4v7u0temp = pParam->BSIM4v7u0temp * here->BSIM4v7mulu0;
+
             /* Instance variables calculation  */
             T3 = model->BSIM4v7type * here->BSIM4v7vth0
                - here->BSIM4v7vfb - pParam->BSIM4v7phi;
@@ -2309,7 +2312,8 @@ int Size_Not_Found, i;
 
               if (BSIM4v7checkModel(model, here, ckt))
               {
-                  Shim::report_error(Shim::ERR_FATAL, "Fatal error(s) detected during BSIM4v7.6.0 parameter checking for %s in model %s", model->BSIM4v7modName, here->BSIM4v7name);
+                  Shim::report_error(Shim::ERR_FATAL,
+                      "detected during BSIM4.7.0 parameter checking for \n    model %s of device instance %s\n", model->BSIM4v7modName, here->BSIM4v7name);
                   return Shim::E_BADPARM;
               }
          } /* End instance */

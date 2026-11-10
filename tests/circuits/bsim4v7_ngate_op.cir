@@ -1,0 +1,8 @@
+BSIM4v7 NGATE between 1e23 and 1.000001e24
+* b4v7mpar.c converts NGATE from m^-3 to cm^-3 only above 1.000001e24.
+VD d 0 1.0
+VG g 0 1.2
+M1 d g 0 0 nch W=1u L=0.1u
+.model nch nmos level=14 version=4.7 NGATE=5e23
+.op
+.end

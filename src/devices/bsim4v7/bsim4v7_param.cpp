@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::bsim4v7 {
@@ -40,11 +41,11 @@ Shim::IfValue *select)
 
     NG_IGNORE(select);
 
-    if (!cp_getvar("scale", CP_REAL, &scale))
+    if (!cp_getvar("scale", CP_REAL, &scale, 0))
         scale = 1;
 
-    switch(param) 
-    {   case BSIM4v7_W:
+    switch (param) {
+        case BSIM4v7_W:
             here->BSIM4v7w = value->rValue * scale;
             here->BSIM4v7wGiven = TRUE;
             break;
@@ -143,6 +144,18 @@ Shim::IfValue *select)
             here->BSIM4v7delvto = value->rValue;
             here->BSIM4v7delvtoGiven = TRUE;
             break;
+        case BSIM4v7_MULU0:
+            here->BSIM4v7mulu0 = value->rValue;
+            here->BSIM4v7mulu0Given = TRUE;
+            break;
+        case BSIM4v7_DTEMP:
+            here->BSIM4v7dtemp = value->rValue;
+            here->BSIM4v7dtempGiven = TRUE;
+            return 0;
+        case BSIM4v7_WNFLAG:
+            here->BSIM4v7wnflag = value->iValue;
+            here->BSIM4v7wnflagGiven = TRUE;
+            break;
         case BSIM4v7_XGW:
             here->BSIM4v7xgw = value->rValue;
             here->BSIM4v7xgwGiven = TRUE;
@@ -150,10 +163,6 @@ Shim::IfValue *select)
         case BSIM4v7_NGCON:
             here->BSIM4v7ngcon = value->rValue;
             here->BSIM4v7ngconGiven = TRUE;
-            break;
-        case BSIM4v7_DTEMP:
-            here->BSIM4v7dtemp = value->rValue;
-            here->BSIM4v7dtempGiven = TRUE;
             break;
         case BSIM4v7_TRNQSMOD:
             here->BSIM4v7trnqsMod = value->iValue;
@@ -192,8 +201,10 @@ Shim::IfValue *select)
             here->BSIM4v7icVBSGiven = TRUE;
             break;
         case BSIM4v7_IC:
-            switch(value->v.numValue)
-            {   case 3:
+            /* FALLTHROUGH added to suppress GCC warning due to
+             * -Wimplicit-fallthrough flag */
+            switch (value->v.numValue) {
+                case 3:
                     here->BSIM4v7icVBS = *(value->v.vec.rVec+2);
                     here->BSIM4v7icVBSGiven = TRUE;
                     [[fallthrough]];

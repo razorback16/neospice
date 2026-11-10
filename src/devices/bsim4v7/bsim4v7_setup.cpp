@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
 #include "devices/ucb_compat.hpp"
 
 namespace neospice::bsim4v7 {
@@ -56,7 +57,7 @@ Shim::CKTnode *tmp;
 int    noiseAnalGiven = 0, createNode;  /* Criteria for new node creation */
 double Rtot, DMCGeff, DMCIeff, DMDGeff;
         /*  loop through all the BSIM4v7 device models */
-    for( ; model != NULL; model = model->BSIM4v7nextModel )
+    for( ; model != NULL; model = BSIM4v7nextModel(model))
     {   /* process defaults of model parameters */
         if (!model->BSIM4v7typeGiven)
             model->BSIM4v7type = NMOS;     
@@ -223,7 +224,7 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
         if (!model->BSIM4v7cdscGiven)
             model->BSIM4v7cdsc = 2.4e-4;   /* unit Q/V/m^2  */
         if (!model->BSIM4v7cdscbGiven)
-            model->BSIM4v7cdscb = 0.0;   /* unit Q/V/m^2  */
+            model->BSIM4v7cdscb = 0.0;   /* unit Q/V/m^2  */    
         if (!model->BSIM4v7cdscdGiven)
             model->BSIM4v7cdscd = 0.0;   /* unit Q/V/m^2  */
         if (!model->BSIM4v7citGiven)
@@ -392,7 +393,6 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
             model->BSIM4v7prwg = 1.0; /* in 1/V */
         if (!model->BSIM4v7prwbGiven)
             model->BSIM4v7prwb = 0.0;      
-        if (!model->BSIM4v7prtGiven)
         if (!model->BSIM4v7prtGiven)
             model->BSIM4v7prt = 0.0;      
         if (!model->BSIM4v7eta0Given)
@@ -1090,7 +1090,7 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
         if (!model->BSIM4v7wcdscGiven)
             model->BSIM4v7wcdsc = 0.0;
         if (!model->BSIM4v7wcdscbGiven)
-            model->BSIM4v7wcdscb = 0.0;
+            model->BSIM4v7wcdscb = 0.0;  
         if (!model->BSIM4v7wcdscdGiven)
             model->BSIM4v7wcdscd = 0.0;
         if (!model->BSIM4v7wcitGiven)
@@ -1446,7 +1446,7 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
         if (!model->BSIM4v7pcdscGiven)
             model->BSIM4v7pcdsc = 0.0;
         if (!model->BSIM4v7pcdscbGiven)
-            model->BSIM4v7pcdscb = 0.0;
+            model->BSIM4v7pcdscb = 0.0;   
         if (!model->BSIM4v7pcdscdGiven)
             model->BSIM4v7pcdscd = 0.0;
         if (!model->BSIM4v7pcitGiven)
@@ -2084,6 +2084,16 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
             model->BSIM4v7vbsMax = 1e99;
         if (!model->BSIM4v7vbdMaxGiven)
             model->BSIM4v7vbdMax = 1e99;
+        if (!model->BSIM4v7vgsrMaxGiven)
+            model->BSIM4v7vgsrMax = 1e99;
+        if (!model->BSIM4v7vgdrMaxGiven)
+            model->BSIM4v7vgdrMax = 1e99;
+        if (!model->BSIM4v7vgbrMaxGiven)
+            model->BSIM4v7vgbrMax = 1e99;
+        if (!model->BSIM4v7vbsrMaxGiven)
+            model->BSIM4v7vbsrMax = 1e99;
+        if (!model->BSIM4v7vbdrMaxGiven)
+            model->BSIM4v7vbdrMax = 1e99;
 
         /* stress effect */
         if (!model->BSIM4v7sarefGiven)
@@ -2176,8 +2186,8 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
          * through all the instances of the model
          */
 
-        for (here = model->BSIM4v7instances; here != NULL ;
-             here=here->BSIM4v7nextInstance) 
+        for (here = BSIM4v7instances(model); here != NULL ;
+             here=BSIM4v7nextInstance(here)) 
         {
             /* allocate a chunk of the state vector */
             here->BSIM4v7states = *states;
@@ -2225,6 +2235,8 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
                 here->BSIM4v7rbpd = model->BSIM4v7rbpd;
             if (!here->BSIM4v7delvtoGiven)
                 here->BSIM4v7delvto = 0.0;
+            if (!here->BSIM4v7mulu0Given)
+                here->BSIM4v7mulu0 = 1.0;
             if (!here->BSIM4v7xgwGiven)
                 here->BSIM4v7xgw = model->BSIM4v7xgw;
             if (!here->BSIM4v7ngconGiven)
@@ -2232,7 +2244,6 @@ double Rtot, DMCGeff, DMCIeff, DMDGeff;
             if (!here->BSIM4v7dtempGiven)
                 here->BSIM4v7dtemp = 0;
 
-                    
             /* Process instance model selectors, some
              * may override their global counterparts
              */
@@ -2567,24 +2578,52 @@ Shim::Ckt *ckt)
     BSIM4v7Model *model;
     BSIM4v7Instance *here;
 
+
     for (model = inModel; model != NULL;
-            model = model->BSIM4v7nextModel)
+            model = BSIM4v7nextModel(model))
     {
-        for (here = model->BSIM4v7instances; here != NULL;
-                here=here->BSIM4v7nextInstance)
+        for (here = BSIM4v7instances(model); here != NULL;
+                here=BSIM4v7nextInstance(here))
         {
-            if (here->BSIM4v7dNodePrime
-                    && here->BSIM4v7dNodePrime != here->BSIM4v7dNode)
-            {
-                Shim::CKTdltNNum(ckt, here->BSIM4v7dNodePrime);
-                here->BSIM4v7dNodePrime = 0;
-            }
-            if (here->BSIM4v7sNodePrime
+            if (here->BSIM4v7qNode > 0)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7qNode);
+            here->BSIM4v7qNode = 0;
+
+            if (here->BSIM4v7sbNode > 0 &&
+                here->BSIM4v7sbNode != here->BSIM4v7bNode)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7sbNode);
+            here->BSIM4v7sbNode = 0;
+
+            if (here->BSIM4v7bNodePrime > 0 &&
+                here->BSIM4v7bNodePrime != here->BSIM4v7bNode)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7bNodePrime);
+            here->BSIM4v7bNodePrime = 0;
+
+            if (here->BSIM4v7dbNode > 0 &&
+                here->BSIM4v7dbNode != here->BSIM4v7bNode)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7dbNode);
+            here->BSIM4v7dbNode = 0;
+
+            if (here->BSIM4v7gNodeMid > 0 &&
+                here->BSIM4v7gNodeMid != here->BSIM4v7gNodeExt)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7gNodeMid);
+            here->BSIM4v7gNodeMid = 0;
+
+            if (here->BSIM4v7gNodePrime > 0 &&
+                here->BSIM4v7gNodePrime != here->BSIM4v7gNodeExt)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7gNodePrime);
+            here->BSIM4v7gNodePrime = 0;
+
+            if (here->BSIM4v7sNodePrime > 0
                     && here->BSIM4v7sNodePrime != here->BSIM4v7sNode)
-            {
                 Shim::CKTdltNNum(ckt, here->BSIM4v7sNodePrime);
-                here->BSIM4v7sNodePrime = 0;
-            }
+            here->BSIM4v7sNodePrime = 0;
+
+            if (here->BSIM4v7dNodePrime > 0
+                    && here->BSIM4v7dNodePrime != here->BSIM4v7dNode)
+                Shim::CKTdltNNum(ckt, here->BSIM4v7dNodePrime);
+            here->BSIM4v7dNodePrime = 0;
+
         }
     }
 #endif

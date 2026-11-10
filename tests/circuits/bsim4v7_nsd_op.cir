@@ -1,0 +1,9 @@
+BSIM4v7 NSD between 1e23 and 1.000001e24
+* b4v7mpar.c converts NSD from m^-3 to cm^-3 only above 1.000001e24.
+VD d 0 1.0
+VG g 0 0.9
+VB b 0 -0.5
+M1 d g 0 b nch W=1u L=0.1u
+.model nch nmos level=14 version=4.7 NSD=5e23 GIDLMOD=1 AGIDL=1e-6 BGIDL=1e9
+.op
+.end

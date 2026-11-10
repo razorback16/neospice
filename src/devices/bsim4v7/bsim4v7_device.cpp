@@ -1463,29 +1463,114 @@ BSIM4v7Device::correlated_noise_sources(double freq,
 }
 
 // ---------------------------------------------------------------------------
-// check_soa — Safe Operating Area check (informational)
+// check_soa — ngspice 47 b4v7soachk.c (the first exceeded limit is reported)
 // ---------------------------------------------------------------------------
 Device::SoaResult
 BSIM4v7Device::check_soa(const std::vector<double>& solution) const {
-    if (!model_ || !state0_ || state_base_ < 0)
+    if (!model_)
         return {};
 
-    double vgs = state0_[state_base_ + 2];
-    double vds = state0_[state_base_ + 3];
-    double vbs = state0_[state_base_ + 1];
-    double vbd = state0_[state_base_ + 0];
-    double vgd = vgs - vds;
+    // b4v7soachk.c reads CKTrhsOld at the internal (prime) nodes.
+    auto v = [&](int ucb) -> double {
+        const int k = ucb - 1;
+        return (k >= 0 && k < static_cast<int>(solution.size())) ? solution[k] : 0.0;
+    };
+    const BSIM4v7Model* model = model_;
+    const double vgs = v(inst_.BSIM4v7gNodePrime) - v(inst_.BSIM4v7sNodePrime);
+    const double vgd = v(inst_.BSIM4v7gNodePrime) - v(inst_.BSIM4v7dNodePrime);
+    const double vgb = v(inst_.BSIM4v7gNodePrime) - v(inst_.BSIM4v7bNodePrime);
+    const double vds = v(inst_.BSIM4v7dNodePrime) - v(inst_.BSIM4v7sNodePrime);
+    const double vbs = v(inst_.BSIM4v7bNodePrime) - v(inst_.BSIM4v7sNodePrime);
+    const double vbd = v(inst_.BSIM4v7bNodePrime) - v(inst_.BSIM4v7dNodePrime);
+    const bool nmos = model->BSIM4v7type > 0;
 
-    if (model_->BSIM4v7vgsMaxGiven && std::abs(vgs) > model_->BSIM4v7vgsMax)
-        return {false, "Vgs", vgs, model_->BSIM4v7vgsMax};
-    if (model_->BSIM4v7vgdMaxGiven && std::abs(vgd) > model_->BSIM4v7vgdMax)
-        return {false, "Vgd", vgd, model_->BSIM4v7vgdMax};
-    if (model_->BSIM4v7vdsMaxGiven && std::abs(vds) > model_->BSIM4v7vdsMax)
-        return {false, "Vds", vds, model_->BSIM4v7vdsMax};
-    if (model_->BSIM4v7vbsMaxGiven && std::abs(vbs) > model_->BSIM4v7vbsMax)
-        return {false, "Vbs", vbs, model_->BSIM4v7vbsMax};
-    if (model_->BSIM4v7vbdMaxGiven && std::abs(vbd) > model_->BSIM4v7vbdMax)
-        return {false, "Vbd", vbd, model_->BSIM4v7vbdMax};
+    if (!model->BSIM4v7vgsrMaxGiven) {
+        if (std::fabs(vgs) > model->BSIM4v7vgsMax)
+            return {false, "Vgs", vgs, model->BSIM4v7vgsMax};
+        if (!model->BSIM4v7vgbMaxGiven) {
+            if (std::fabs(vgb) > model->BSIM4v7vgsMax)
+                return {false, "Vgb", vgb, model->BSIM4v7vgsMax};
+        } else {
+            if (std::fabs(vgb) > model->BSIM4v7vgbMax)
+                return {false, "Vgb", vgb, model->BSIM4v7vgbMax};
+        }
+    } else if (nmos) {
+        if (vgs > model->BSIM4v7vgsMax)
+            return {false, "Vgs", vgs, model->BSIM4v7vgsMax};
+        if (-1 * vgs > model->BSIM4v7vgsrMax)
+            return {false, "Vgs", vgs, model->BSIM4v7vgsrMax};
+    } else {
+        if (vgs > model->BSIM4v7vgsrMax)
+            return {false, "Vgs", vgs, model->BSIM4v7vgsrMax};
+        if (-1 * vgs > model->BSIM4v7vgsMax)
+            return {false, "Vgs", vgs, model->BSIM4v7vgsMax};
+    }
+
+    if (!model->BSIM4v7vgdrMaxGiven) {
+        if (std::fabs(vgd) > model->BSIM4v7vgdMax)
+            return {false, "Vgd", vgd, model->BSIM4v7vgdMax};
+    } else if (nmos) {
+        if (vgd > model->BSIM4v7vgdMax)
+            return {false, "Vgd", vgd, model->BSIM4v7vgdMax};
+        if (-1 * vgd > model->BSIM4v7vgdrMax)
+            return {false, "Vgd", vgd, model->BSIM4v7vgdrMax};
+    } else {
+        if (vgd > model->BSIM4v7vgdrMax)
+            return {false, "Vgd", vgd, model->BSIM4v7vgdrMax};
+        if (-1 * vgd > model->BSIM4v7vgdMax)
+            return {false, "Vgd", vgd, model->BSIM4v7vgdMax};
+    }
+
+    if (std::fabs(vds) > model->BSIM4v7vdsMax)
+        return {false, "Vds", vds, model->BSIM4v7vdsMax};
+
+    if (!model->BSIM4v7vgbrMaxGiven) {
+        if (std::fabs(vgb) > model->BSIM4v7vgbMax)
+            return {false, "Vgb", vgb, model->BSIM4v7vgbMax};
+    } else if (nmos) {
+        if (vgb > model->BSIM4v7vgbMax)
+            return {false, "Vgb", vgb, model->BSIM4v7vgbMax};
+        if (-1 * vgb > model->BSIM4v7vgbrMax)
+            return {false, "Vgb", vgb, model->BSIM4v7vgbrMax};
+    } else {
+        if (vgb > model->BSIM4v7vgbrMax)
+            return {false, "Vgb", vgb, model->BSIM4v7vgbrMax};
+        if (-1 * vgb > model->BSIM4v7vgbMax)
+            return {false, "Vgb", vgb, model->BSIM4v7vgbMax};
+    }
+
+    // Without vbs_max, 47 checks Vbs against vbd_max.
+    const double vbs_max = model->BSIM4v7vbsMaxGiven ? model->BSIM4v7vbsMax
+                                                     : model->BSIM4v7vbdMax;
+    if (!model->BSIM4v7vbsrMaxGiven) {
+        if (std::fabs(vbs) > vbs_max)
+            return {false, "Vbs", vbs, vbs_max};
+    } else if (nmos) {
+        if (vbs > vbs_max)
+            return {false, "Vbs", vbs, vbs_max};
+        if (-1 * vbs > model->BSIM4v7vbsrMax)
+            return {false, "Vbs", vbs, model->BSIM4v7vbsrMax};
+    } else {
+        if (vbs > model->BSIM4v7vbsrMax)
+            return {false, "Vbs", vbs, model->BSIM4v7vbsrMax};
+        if (-1 * vbs > vbs_max)
+            return {false, "Vbs", vbs, vbs_max};
+    }
+
+    if (!model->BSIM4v7vbdrMaxGiven) {
+        if (std::fabs(vbd) > model->BSIM4v7vbdMax)
+            return {false, "Vbd", vbd, model->BSIM4v7vbdMax};
+    } else if (nmos) {
+        if (vbd > model->BSIM4v7vbdMax)
+            return {false, "Vbd", vbd, model->BSIM4v7vbdMax};
+        if (-1 * vbd > model->BSIM4v7vbdrMax)
+            return {false, "Vbd", vbd, model->BSIM4v7vbdrMax};
+    } else {
+        if (vbd > model->BSIM4v7vbdrMax)
+            return {false, "Vbd", vbd, model->BSIM4v7vbdrMax};
+        if (-1 * vbd > model->BSIM4v7vbdMax)
+            return {false, "Vbd", vbd, model->BSIM4v7vbdMax};
+    }
 
     return {};
 }

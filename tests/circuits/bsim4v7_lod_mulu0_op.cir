@@ -1,0 +1,11 @@
+BSIM4v7 LOD and WPE mobility under the 47 mulu0 assignment
+* b4v7temp.c:1660-1661 sets u0temp = pParam->u0temp * mulu0 after the LOD
+* (KU0, SA, SB) and WPE (KU0WE, SC) mobility scaling, so 47 keeps neither.
+VD d 0 1.0
+VG g 0 0.9
+M1 d g 0 0 nch W=1u L=0.1u SA=0.3u SB=0.5u
+.model nch nmos level=14 version=4.7
++ KU0=4e-6 SAREF=1e-6 SBREF=1e-6 KVTH0=2e-8 STK2=0 LODK2=1
++ WPEMOD=1 KU0WE=0.05 KVTH0WE=0.001 SCREF=1e-6 SC=0.5e-6
+.op
+.end
