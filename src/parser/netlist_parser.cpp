@@ -138,8 +138,8 @@ static bool restore_card_checkpoint(ParseState& state, const CardCheckpoint& cp)
 // are the settable keywords of RESpTable (res.c), CAPpTable (cap.c) and
 // INDpTable (ind.c). RAC= on a resistor is a named neospice extension
 // (docs/source-compatibility.md).
-static void check_instance_keywords(const TokenizedLine& line, size_t from,
-                                    std::initializer_list<const char*> keywords) {
+static size_t check_instance_keywords(const TokenizedLine& line, size_t from,
+                                      std::initializer_list<const char*> keywords) {
     for (size_t k = from; k < line.tokens.size(); ++k) {
         const std::string& tok = line.tokens[k];
         const size_t eq = tok.find('=');
@@ -149,10 +149,21 @@ static void check_instance_keywords(const TokenizedLine& line, size_t from,
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         bool known = false;
         for (const char* kw : keywords) known = known || key == kw;
-        if (!known)
+        if (known) continue;
+        // inp_dodeck (frontend/inp.c): a card whose text holds ".model" only
+        // warns. The device stays, with the keywords read before the error.
+        std::string text;
+        for (const auto& t : line.tokens) text += (text.empty() ? "" : " ") + t;
+        std::transform(text.begin(), text.end(), text.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (text.find(".model") == std::string::npos)
             card_error("Line %d: %s: unknown parameter (%s)", line.line_number,
                        line.tokens[0].c_str(), key.c_str());
+        std::fprintf(stderr, "Warning: Model issue on line %d :\n  %.72s ...\n  unknown parameter (%s)\n",
+                     line.line_number, text.c_str(), key.c_str());
+        return k;
     }
+    return line.tokens.size();
 }
 
 // Give every device from a subcircuit the designator position expansion
@@ -1538,6 +1549,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     split_multi_inductor_k(prepared.lines);
     if (ps_mode(dialect_)) add_pspice_predefined_params(prepared.lines);
     fix_temper_in_param(prepared.lines);
+    if (ps_mode(dialect_)) pspice_tc_compat(prepared.lines);
     behavioral_passive_compat(prepared.lines);
     pass0_extract_subcircuits(prepared.lines, prepared.subcircuit_defs);
     return prepared;
@@ -3250,13 +3262,25 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
 
             // Second pass: apply instance params (override model)
-            check_instance_keywords(line, 4, {"resistance", "r", "ac", "temp", "dtemp", "l", "w",
-                                              "m", "tc", "tc1", "tc2", "tce", "bv_max", "scale",
-                                              "noisy", "noise", "rac"});
+            const size_t r_limit = check_instance_keywords(
+                line, 4, {"resistance", "r", "ac", "temp", "dtemp", "l", "w", "m", "tc", "tc1",
+                          "tc2", "tce", "bv_max", "scale", "noisy", "noise", "rac"});
             bool tc1_given = false, tc2_given = false, rac_given = false;
-            for (size_t k = 4; k < tokens.size(); ++k) {
+            for (size_t k = 4; k < r_limit; ++k) {
                 std::string tok = to_lower(tokens[k]);
-                if (tok.starts_with("tc1=")) {
+                if (tok.starts_with("tc=")) {
+                    // RESpTable "tc" is tc1. inp2r.c reads "tc=a b" as
+                    // "tc=a tc2=b" when two numbers follow.
+                    r->set_tc1(parse_spice_number(tok.substr(3)));
+                    tc1_given = true;
+                    if (k + 1 < r_limit && !tokens[k + 1].empty() &&
+                        (tokens[k + 1][0] == '+' || tokens[k + 1][0] == '-' ||
+                         std::isdigit(static_cast<unsigned char>(tokens[k + 1][0]))) &&
+                        tokens[k + 1].find('=') == std::string::npos) {
+                        r->set_tc2(parse_spice_number(tokens[++k]));
+                        tc2_given = true;
+                    }
+                } else if (tok.starts_with("tc1=")) {
                     r->set_tc1(parse_spice_number(tok.substr(4)));
                     tc1_given = true;
                 } else if (tok.starts_with("tc2=")) {
@@ -3327,10 +3351,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
 
             // Second pass: apply instance params (override model)
-            check_instance_keywords(line, 4, {"capacitance", "cap", "c", "ic", "temp", "dtemp",
-                                              "w", "l", "m", "tc1", "tc2", "bv_max", "scale"});
+            const size_t c_limit = check_instance_keywords(
+                line, 4, {"capacitance", "cap", "c", "ic", "temp", "dtemp", "w", "l", "m", "tc1",
+                          "tc2", "bv_max", "scale"});
             bool c_tc1_given = false, c_tc2_given = false;
-            for (size_t k = 4; k < tokens.size(); ++k) {
+            for (size_t k = 4; k < c_limit; ++k) {
                 std::string tok = to_lower(tokens[k]);
                 if (tok.starts_with("tc1=")) {
                     c->set_tc1(parse_spice_number(tok.substr(4)));
@@ -3423,10 +3448,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
 
             // Second pass: apply instance params (override model)
-            check_instance_keywords(line, param_start, {"inductance", "ic", "temp", "dtemp", "m",
-                                                        "tc1", "tc2", "scale", "nt"});
+            const size_t l_limit = check_instance_keywords(
+                line, param_start, {"inductance", "ic", "temp", "dtemp", "m", "tc1", "tc2",
+                                    "scale", "nt"});
             bool l_tc1_given = false, l_tc2_given = false;
-            for (size_t k = param_start; k < tokens.size(); ++k) {
+            for (size_t k = param_start; k < l_limit; ++k) {
                 std::string tok = to_lower(tokens[k]);
                 if (tok.starts_with("tc1=")) {
                     l->set_tc1(parse_spice_number(tok.substr(4)));
@@ -5678,6 +5704,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     split_multi_inductor_k(lines);
     if (ps_mode(d)) add_pspice_predefined_params(lines);
     fix_temper_in_param(lines);
+    if (ps_mode(d)) pspice_tc_compat(lines);
     behavioral_passive_compat(lines);
 
     // Create temporary circuit and state for extraction passes

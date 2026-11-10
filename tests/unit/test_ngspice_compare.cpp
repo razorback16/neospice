@@ -737,6 +737,16 @@ TEST_F(NgspiceCompareTest, ResistorTempCoeff) {
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }
 
+TEST_F(NgspiceCompareTest, ResistorTcKeywordIsFirstOrderCoefficient) {
+    std::string path = std::string(TEST_CIRCUITS_DIR) + "/resistor_tc_alias.cir";
+    auto ng_result = ngspice_->run_dc(path);
+    auto ckt = sim_.load(path);
+    auto cs_result = sim_.run_dc(ckt);
+    auto cmp = compare_dc(ng_result, cs_result, {1e-7, 1e-9});
+    EXPECT_TRUE(cmp.passed)
+        << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}
+
 // ---------------------------------------------------------------------------
 // Multiplier (m) parameter tests
 // ---------------------------------------------------------------------------

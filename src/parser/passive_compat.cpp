@@ -212,7 +212,87 @@ TokenizedLine card(const std::string& text, const TokenizedLine& from) {
     return line;
 }
 
+// inpcom.c search_plain_identifier: the first "tc" in s[from..) that is not
+// part of a longer identifier.
+std::size_t search_plain_tc(const std::string& s, std::size_t from) {
+    for (std::size_t p = s.find("tc", from); p != kNpos; p = s.find("tc", p + 2)) {
+        const char before = p > 0 ? s[p - 1] : '\0';
+        if ((before == '\0' || !identifier_char(before)) && !identifier_char(at(s, p + 2)))
+            return p;
+    }
+    return kNpos;
+}
+
+// string.c gettok_node: skip white space, '(' ')' and ','; take the token up
+// to the next of those; skip them again.
+std::optional<std::string> gettok_node(const std::string& s, std::size_t& p) {
+    auto skip = [](char c) { return is_ws(c) || c == '(' || c == ')' || c == ','; };
+    while (p < s.size() && skip(s[p])) ++p;
+    if (p >= s.size()) return std::nullopt;
+    const std::size_t begin = p;
+    while (p < s.size() && !skip(s[p])) ++p;
+    const std::size_t end = p;
+    while (p < s.size() && skip(s[p])) ++p;
+    return s.substr(begin, end - begin);
+}
+
+// The value after tc= (tc1, then tc2): a {...} group, or a node-style token.
+std::optional<std::string> tc_value(const std::string& s, std::size_t& p) {
+    if (at(s, p) == '{') {
+        auto group = brace_group(s, p);
+        p = group ? p + group->size() : s.size();
+        return group;
+    }
+    return gettok_node(s, p);
+}
+
 } // namespace
+
+// inpcompat.c pspice_compat, "in R instance, replace TC = xx1, xx2 by
+// TC1=xx1 TC2=xx2" (inpcompat.c:910-980).
+void pspice_tc_compat(std::vector<TokenizedLine>& lines) {
+    int skip_control = 0;
+    for (auto& line : lines) {
+        const auto& tokens = line.tokens;
+        if (tokens.empty() || tokens[0].empty()) continue;
+        const std::string head = to_lower(tokens[0]);
+        if (head.starts_with(".control")) { ++skip_control; continue; }
+        if (head.starts_with(".endc")) { --skip_control; continue; }
+        if (skip_control > 0) continue;
+        if (head[0] != 'r' && head[0] != 'l' && head[0] != 'c') continue;
+        std::string joined;
+        for (const auto& token : tokens) {
+            if (!joined.empty()) joined += ' ';
+            joined += token;
+        }
+        const std::string text = remove_ws(joined);
+        const std::string low = to_lower(text);
+        // nexttok three times: past the name and both nodes.
+        std::size_t ntok = 0;
+        for (int k = 0; k < 3; ++k) {
+            while (ntok < low.size() && !is_ws(low[ntok])) ++ntok;
+            while (ntok < low.size() && is_ws(low[ntok])) ++ntok;
+        }
+        if (ntok >= low.size()) continue;
+        const std::size_t tc = search_plain_tc(low, ntok);
+        if (tc == kNpos) continue;
+        std::size_t p = low.find('=', tc);
+        p = p == kNpos ? tc + 2 : p + 1;
+        const auto tc1 = tc_value(text, p);
+        while (p < text.size() && (is_ws(text[p]) || text[p] == ',')) ++p;
+        const auto tc2 = tc_value(text, p);
+        // 47 ends the card just before "tc" whether or not it rewrites it.
+        std::string cut = text.substr(0, tc - 1);
+        if (tc1 && tc2)
+            cut += " tc1=" + *tc1 + " tc2=" + *tc2;
+        else if (tc1)
+            cut += " tc1=" + *tc1;
+        else
+            std::fprintf(stderr,
+                         "Warning: tc without parameters removed in line \n   %s\n", cut.c_str());
+        line.tokens = split_card_tokens(cut);
+    }
+}
 
 void behavioral_passive_compat(std::vector<TokenizedLine>& lines) {
     std::vector<TokenizedLine> out;

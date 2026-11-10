@@ -48,6 +48,10 @@
 
 namespace neospice {
 
+/// ngspice 47 pspice_compat (PSpice modes): in an R, L or C card, "TC=a,b"
+/// becomes "tc1=a tc2=b" and the text after the TC values is dropped.
+void pspice_tc_compat(std::vector<TokenizedLine>& lines);
+
 /// Apply the ngspice 47 inp_compat R and C rewrites to the deck lines.
 void behavioral_passive_compat(std::vector<TokenizedLine>& lines);
 

@@ -205,6 +205,13 @@ defective text. neospice does not.
 | V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
 | Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
 
+An unknown keyword on an R, C or L card whose text holds `.model` is the exception: `inp.c` inp_dodeck prints the error as a warning
+("Model issue on line") and the run goes on. The device is kept with the keywords read before the error,
+as in `Rdgd 4 6 10meg.MODEL DGD D(M=0.54)`, where the resistor is 10meg.
+In PSpice mode (`ps`, `psa`), `pspice_compat` rewrites `TC=a,b` on R, L and C cards to `tc1=a tc2=b` and
+cuts the card after the TC values. Outside it, R reads `tc=` as `tc1`, and `tc=a b` as `tc=a tc2=b`
+(`inp2r.c`); C and L have no `tc` keyword and fail with "unknown parameter (tc)".
+
 **Tolerated when unused.** If no reached X card instantiates a definition,
 neospice reads that definition but does not report its defects. This covers a
 missing include inside the definition, a definition cut short by an extra

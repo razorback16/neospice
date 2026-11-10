@@ -2482,3 +2482,48 @@ Rc c 0 3k
 .end
 )");
 }
+
+// ngspice 47 pspice_compat (inpcompat.c:910) rewrites "TC=a,b" in an R, L or C
+// card to "tc1=a tc2=b" and cuts the card there, so text after the TC values
+// is dropped (the TEMP=50 on R2 never reaches the resistor). A spaced
+// "TC = a , b" is the same. neospice read neither a comma pair nor C/L TC=.
+TEST(ParserPsaCompare, ResistorTcPairMatchesNgspice47) {
+    expect_op_matches_ngspice47("psa_r_tc", R"(R TC=a,b in PSpice mode
+.temp 80
+V1 a 0 5
+R1 a b 1k TC=1e-3,2e-6
+R2 b c 2k TC = 3e-3 , 1e-6 TEMP=50
+R3 c d 1k TC=2e-3
+R4 d 0 1k tc1=1e-3 tc2=1e-6
+.op
+.end
+)");
+}
+
+TEST(ParserPsaCompare, CapacitorInductorTcPairMatchesNgspice47) {
+    expect_ac_matches_ngspice47("psa_cl_tc", R"(C and L TC=a,b in PSpice mode
+.temp 80
+V1 a 0 DC 0 AC 1
+R1 a b 1k
+C1 b 0 75p TC=0,0
+C2 b 0 1n TC=1e-3,1e-5 IC=0
+L1 b c 1m TC=2e-3,1e-6
+R2 c 0 100
+.ac dec 5 1k 1meg
+.end
+)");
+}
+
+// ngspice 47 inp_dodeck (inp.c:1486) prints a card error as a warning, and
+// goes on, when the card text holds ".model". Corpus fairchild_NMOS.lib has
+// "Rdgd 4 6 10meg.MODEL DGD D(...)": the resistor is 10meg, the keywords after
+// the value are not read, and the run continues. neospice failed the parse.
+TEST(ParserPsaCompare, ResistorCardWithModelTextWarnsLikeNgspice47) {
+    expect_op_matches_ngspice47("psa_r_model_text", R"(R card holding .model text
+V1 a 0 1
+R1 a b 1k
+Rdgd b 0 10meg.MODEL DGD D(M=0.54 CJO=620p VJ=0.214)
+.op
+.end
+)");
+}

@@ -1,0 +1,7 @@
+* R tc= is tc1 (RESpTable); inp2r.c reads "tc=a b" as "tc=a tc2=b"
+V1 a 0 DC 1
+R1 a b 1k tc=2e-3 3e-6
+R2 b 0 1k tc=1e-3
+.options temp=80
+.op
+.end
