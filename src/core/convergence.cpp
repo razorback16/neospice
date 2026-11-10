@@ -16,7 +16,6 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/isource.hpp"
 #include "devices/capacitor.hpp"
 #include "devices/inductor.hpp"
-#include "devices/coupled_inductor.hpp"
 #include "devices/tline.hpp"
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
@@ -88,10 +87,6 @@ void enable_optran_devices(Circuit& ckt, double dt, int method) {
             ind->set_transient(dt);
             ind->set_integration_method(method);
             ind->set_integrator_order(1);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->set_transient(dt);
-            ki->set_integration_method(method);
-            ki->set_integrator_order(1);
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
             tl->set_transient(true);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
@@ -108,9 +103,6 @@ void update_optran_device_timestep(Circuit& ckt, double dt, int order) {
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->set_transient(dt);
             ind->set_integrator_order(order);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->set_transient(dt);
-            ki->set_integrator_order(order);
         }
     }
 }
@@ -121,8 +113,6 @@ void cleanup_optran_devices(Circuit& ckt) {
             cap->clear_transient();
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->clear_transient();
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->clear_transient();
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
             tl->set_transient(false);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
@@ -137,8 +127,6 @@ void init_optran_device_state(Circuit& ckt, const std::vector<double>& solution)
             cap->init_dc_state(solution);
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->init_dc_state(solution);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->init_dc_state(solution);
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
             tl->init_dc_state(solution);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
@@ -153,8 +141,6 @@ void accept_optran_step(Circuit& ckt, double t, const std::vector<double>& solut
             cap->accept_step_from_solution(solution);
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->accept_step_from_solution(solution);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->accept_step_from_solution(solution);
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
             // This continuation seeks a DC state; it does not emit a physical
             // transient trace or maintain the transient breakpoint queue.

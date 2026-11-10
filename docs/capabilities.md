@@ -39,7 +39,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 
 | Category | Devices |
 | --- | --- |
-| Passives | R (TC1/TC2/TCE, model TNOM, AC resistance `AC=`, sheet resistance with W/L and model R, thermal/flicker noise), C (model CAP or CJ/CJSW geometry, model TNOM), L (model IND or turns `NT` with the solenoid geometry, model TNOM), K (mutual). See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
+| Passives | R (TC1/TC2/TCE, model TNOM, AC resistance `AC=`, sheet resistance with W/L and model R, thermal/flicker noise), C (model CAP or CJ/CJSW geometry, model TNOM), L (model IND or turns `NT` with the solenoid geometry, model TNOM), K (mutual: M from the temperature-processed inductances, mutual flux and UIC IC= in the inductor flux state). See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
 | Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM; bare `AC` is magnitude 1; I takes `M`). TRNOISE, TRRANDOM and EXTERNAL are refused with an error, and the `ngbehavior=xs` PULSE phase is not available. See [source waveforms](source-compatibility.md#source-waveform-defaults-and-source-stepping) |
 | Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device. E/G `FREQ {expr} [=] [MAG\|DB\|RAD\|DEG\|R_I] table` (Touchstone converters) is lowered as `replace_freq` does: an XSPICE `xfer` A device (DC and transient gain `table[0].real`, AC gain interpolated from the table), with a B source when the expression is not a node or `v(node[,node])` |
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE |

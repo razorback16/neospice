@@ -73,6 +73,13 @@ setup and temperature processing use the 47 presence (`Given`) flags:
   `specInd * NT^2` for an instance `NT`, else the model `IND`, else
   `specInd * NT_model^2`, with `specInd = MU*mu0*CSECT/LENGTH` (CSECT from
   `DIA`) times Lundin's factor. The model `TNOM` applies.
+- K: `MUTtemp` sets `M = k*sqrt(|L1*L2|)` from the processed inductances
+  (TC1/TC2 at the circuit temperature and `SCALE`, but not `M`), and any
+  coefficient is taken, including `|k| > 1`. The mutual flux `M*i` of the
+  other inductor (its `IC=` under UIC on the first time point) is part of
+  each inductor's flux, so integration and truncation follow the inductors
+  (indload.c, indtrunc.c). The inductive-system check that MUTtemp prints to
+  stderr (not positive definite, `|k| > 1`, duplicate K) is not printed.
 - V and I: `AC` with no magnitude, or `ACPHASE=` without `ACMAG=`, gives
   magnitude 1 (phase 0 unless given) (vsrctemp.c, isrctemp.c); a keyword
   after `AC` is not consumed. I takes `M=`, which

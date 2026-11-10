@@ -11,7 +11,7 @@ namespace neospice {
 
 Inductor::Inductor(std::string name, int32_t node_pos, int32_t node_neg, double inductance)
     : Device(std::move(name)), np_(node_pos), nn_(node_neg),
-      inductance_nom_(inductance), inductance_eff_(inductance)
+      inductance_nom_(inductance), inductance_eff_(inductance), induct_(inductance)
 {}
 
 void Inductor::set_branch_index(int32_t idx) {
@@ -47,7 +47,7 @@ void Inductor::evaluate(const std::vector<double>& voltages,
     add_if_valid(mat, off_br_p_,  1.0);
     add_if_valid(mat, off_br_n_, -1.0);
 
-    if (state0_ && !coupled_) {
+    if (state0_) {
         // State-vector path (matches ngspice indload.c)
         const IntegratorCtx* ic = tls_integrator_ctx;
         if (!ic) return;
@@ -57,13 +57,24 @@ void Inductor::evaluate(const std::vector<double>& voltages,
         // holds that quotient (process_temperature), so m is not applied here.
         const double newmind = inductance_eff_;
 
+        // indload.c: the flux is newmind * i, plus MUTfactor times the
+        // partner's current for every K device on this inductor, added in
+        // the order of 47's mutual instance list (newest K first, as
+        // CKTcrtElt inserts at the head). Under UIC on the first time point
+        // the currents are the IC= values (INDinitCond).
         if (!(ic->mode & (MODEDC_BIT | MODEINITPRED_BIT))) {
             if ((ic->mode & MODEUIC_BIT) && (ic->mode & MODEINITTRAN_BIT)) {
-                state0_[0] = newmind * (has_ic() ? ic_ : 0.0);
+                state0_[0] = newmind * initial_current();
+                for (auto it = mutuals_.rbegin(); it != mutuals_.rend(); ++it)
+                    state0_[0] += *it->factor * it->partner->initial_current();
             } else {
                 double i_branch = (branch_idx_ >= 0 ?
                     voltages[branch_idx_] : 0.0);
                 state0_[0] = newmind * i_branch;
+                for (auto it = mutuals_.rbegin(); it != mutuals_.rend(); ++it) {
+                    const int32_t br = it->partner->branch_index();
+                    state0_[0] += *it->factor * (br >= 0 ? voltages[br] : 0.0);
+                }
             }
         }
 
@@ -185,7 +196,7 @@ void Inductor::accept_step(double i_branch, double v_across) {
 }
 
 void Inductor::accept_step_from_solution(const std::vector<double>& sol) {
-    if (state0_ && !coupled_) return;
+    if (state0_) return;
     double va = (np_ >= 0) ? sol[np_] : 0.0;
     double vc = (nn_ >= 0) ? sol[nn_] : 0.0;
     double i  = (branch_idx_ >= 0) ? sol[branch_idx_] : 0.0;
@@ -240,7 +251,7 @@ double Inductor::compute_trunc(const IntegratorCtx& ctx,
                                const SimOptions& opts) const {
     if (ctx.order < 1 || ctx.delta <= 0.0) return 1e30;
 
-    if (state0_ && state1_ && state2_ && state3_ && !coupled_) {
+    if (state0_ && state1_ && state2_ && state3_) {
         const double* states[] = {state0_, state1_, state2_, state3_};
         double dt_min = 1e30;
         ckt_terr(0, states, ctx, opts, dt_min);
@@ -302,10 +313,12 @@ void Inductor::process_temperature(double sim_temp, double sim_tnom) {
 
     const double factor = 1.0 + tc1*difference + tc2*difference*difference;
 
-    // The m parallel devices are folded in once here: inductance_eff_ is
-    // indload.c's newmind = INDinduct / INDm, used by the load, the flux
-    // state, the AC stamp (indacld.c) and the legacy companion model.
-    inductance_eff_ = induct * factor * scale_ / m_;
+    // induct_ is INDinduct, which MUTtemp reads. The m parallel devices are
+    // folded in once here: inductance_eff_ is indload.c's newmind =
+    // INDinduct / INDm, used by the load, the flux state, the AC stamp
+    // (indacld.c) and the legacy companion model.
+    induct_ = induct * factor * scale_;
+    inductance_eff_ = induct_ / m_;
 }
 
 void Inductor::set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) {

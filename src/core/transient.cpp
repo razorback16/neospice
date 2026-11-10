@@ -20,7 +20,6 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/isource.hpp"
 #include "devices/capacitor.hpp"
 #include "devices/inductor.hpp"
-#include "devices/coupled_inductor.hpp"
 #include "devices/vcvs.hpp"
 #include "devices/ccvs.hpp"
 #include "devices/vcvs_nonlinear.hpp"
@@ -269,9 +268,6 @@ static void enable_transient_on_devices(Circuit& ckt, double tstep, bool use_gea
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->set_transient(tstep);
             ind->set_integration_method(use_gear ? 1 : 0);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->set_transient(tstep);
-            ki->set_integration_method(use_gear ? 1 : 0);
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
             tl->set_transient(true);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
@@ -290,8 +286,6 @@ static void initialize_device_dc_state(Circuit& ckt, std::vector<double>& soluti
             cap->init_dc_state(solution);
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->init_dc_state(solution);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->init_dc_state(solution);
         } else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get())) {
             tl->init_dc_state(solution, uic);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
@@ -333,9 +327,6 @@ static void update_device_timestep(Circuit& ckt, double dt, int order = 1) {
         } else if (auto* ind = dynamic_cast<Inductor*>(dev.get())) {
             ind->set_transient(dt);
             ind->set_integrator_order(order);
-        } else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get())) {
-            ki->set_transient(dt);
-            ki->set_integrator_order(order);
         }
     }
 }
@@ -422,8 +413,6 @@ static void cleanup_transient_devices(Circuit& ckt) {
             cap->clear_transient();
         else if (auto* ind = dynamic_cast<Inductor*>(dev.get()))
             ind->clear_transient();
-        else if (auto* ki = dynamic_cast<CoupledInductor*>(dev.get()))
-            ki->clear_transient();
         else if (auto* tl = dynamic_cast<TransmissionLine*>(dev.get()))
             tl->set_transient(false);
         else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get()))
@@ -437,7 +426,6 @@ static void cleanup_transient_devices(Circuit& ckt) {
 struct CachedDevicePtrs {
     std::vector<Capacitor*> caps;
     std::vector<Inductor*> inds;
-    std::vector<CoupledInductor*> coupled;
     std::vector<VSource*> vsrc;
     std::vector<ISource*> isrc;
     std::vector<ASRCDevice*> asrc;
@@ -450,7 +438,6 @@ struct CachedDevicePtrs {
             if (dev->has_trunc()) trunc.push_back(dev.get());
             if (auto* p = dynamic_cast<Capacitor*>(dev.get())) caps.push_back(p);
             else if (auto* p = dynamic_cast<Inductor*>(dev.get())) inds.push_back(p);
-            else if (auto* p = dynamic_cast<CoupledInductor*>(dev.get())) coupled.push_back(p);
             else if (auto* p = dynamic_cast<VSource*>(dev.get())) vsrc.push_back(p);
             else if (auto* p = dynamic_cast<ISource*>(dev.get())) isrc.push_back(p);
             else if (auto* p = dynamic_cast<ASRCDevice*>(dev.get())) asrc.push_back(p);
@@ -559,7 +546,6 @@ static void interpolate_and_store_outputs(
 static void update_device_timestep(const CachedDevicePtrs& c, double dt, int order = 1) {
     for (auto* cap : c.caps) { cap->set_transient(dt); cap->set_integrator_order(order); }
     for (auto* ind : c.inds) { ind->set_transient(dt); ind->set_integrator_order(order); }
-    for (auto* ki : c.coupled) { ki->set_transient(dt); ki->set_integrator_order(order); }
 }
 
 static void update_source_time(const CachedDevicePtrs& c, double t) {
@@ -589,7 +575,6 @@ static void accept_step_on_devices(const CachedDevicePtrs& c, double t,
                                    TimeStepController& ctrl, double min_break) {
     for (auto* cap : c.caps) cap->accept_step_from_solution(solution);
     for (auto* ind : c.inds) ind->accept_step_from_solution(solution);
-    for (auto* ki : c.coupled) ki->accept_step_from_solution(solution);
     for (auto* tl : c.tline)
         if (const auto bp = tl->accept_step(t, solution, ctx, min_break))
             ctrl.add_source_breakpoint(*bp);

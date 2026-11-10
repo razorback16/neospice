@@ -4,6 +4,7 @@
 #include <span>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 namespace neospice {
 
@@ -44,8 +45,13 @@ public:
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return inductance_eff_; }
     bool set_value(double value) override {
-        inductance_nom_ = value; inductance_eff_ = value; ind_given_ = true; return true;
+        inductance_nom_ = value; inductance_eff_ = value; induct_ = value;
+        ind_given_ = true; return true;
     }
+    /// INDinduct: the inductance after INDtemp (temperature factor and
+    /// SCALE), before the parallel multiplier M divides it. MUTtemp builds
+    /// the mutual inductance from this value.
+    double induct() const { return induct_; }
 
     // Instance parameters (ngspice 47 indparam.c). Each setter marks the
     // parameter given, as INDparam does.
@@ -72,13 +78,21 @@ public:
     bool has_ic() const { return !std::isnan(ic_); }
     double ic() const { return ic_; }
     void apply_ic_override(std::vector<double>& sol);  // Override i_prev/solution with IC value
+    /// INDinitCond: the IC= value, 0 when not given.
+    double initial_current() const { return has_ic() ? ic_ : 0.0; }
 
     int32_t state_vars() const override { return 2; }
     void set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) override;
     double* state0() const { return state0_; }
     double multiplier() const { return m_; }
-    void set_coupled(bool c) { coupled_ = c; }
-    bool is_coupled() const { return coupled_; }
+
+    /// A K device coupling this inductor to `partner` with mutual inductance
+    /// `*factor` (MUTfactor). The load adds factor * i(partner) to this
+    /// inductor's flux, as the mutual loop of indload.c does.
+    void add_mutual(const double* factor, const Inductor* partner) {
+        mutuals_.push_back({factor, partner});
+    }
+    bool is_coupled() const { return !mutuals_.empty(); }
 
     /// Apply temperature-dependent adjustment to effective inductance.
     void process_temperature(double sim_temp, double sim_tnom) override;
@@ -94,6 +108,7 @@ private:
     int32_t branch_idx_ = -1;
     double inductance_nom_;    // original (nominal) inductance
     double inductance_eff_;    // effective value after temperature/scale adjustment
+    double induct_;            // INDinduct (inductance_eff_ = induct_ / m_)
 
     bool ind_given_ = true;   // INDindGiven
     double tc1_ = 0.0;
@@ -132,7 +147,13 @@ private:
     double* state2_ = nullptr;
     double* state3_ = nullptr;
     int32_t state_base_ = -1;
-    bool coupled_ = false;  // true when part of a CoupledInductor pair (disables state-vector path until Task 3)
+
+    // Mutual couplings in the order the K devices were created.
+    struct Mutual {
+        const double* factor;     // MUTfactor of the K device
+        const Inductor* partner;  // the other inductor of that K device
+    };
+    std::vector<Mutual> mutuals_;
 
     MatrixOffset off_p_br_  = -1;  // (np, branch)
     MatrixOffset off_n_br_  = -1;  // (nn, branch)
