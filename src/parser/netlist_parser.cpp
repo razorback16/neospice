@@ -5008,6 +5008,21 @@ static std::string parse_filename_token(const std::string& line, size_t& pos) {
     return filename;
 }
 
+// ngspice 47 inp_read strips a UTF-8 byte order mark (EF BB BF) from the start
+// of every line it reads (main deck and every included file).
+static std::string strip_utf8_bom_lines(std::string text) {
+    static const char kBom[] = "\xEF\xBB\xBF";
+    size_t pos = 0;
+    while (true) {
+        if (text.compare(pos, 3, kBom) == 0)
+            text.erase(pos, 3);
+        size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
+    }
+    return text;
+}
+
 // Helper: open, canonicalise and read a library/include file.
 // Returns {canonical_path, file_content}.
 static std::pair<std::filesystem::path, std::string>
@@ -5030,7 +5045,7 @@ open_lib_file(const std::string& filename,
     }
     std::ostringstream oss;
     oss << ifs.rdbuf();
-    return {canonical_path, oss.str()};
+    return {canonical_path, strip_utf8_bom_lines(oss.str())};
 }
 
 std::string NetlistParser::resolve_includes(const std::string& content,
@@ -5332,7 +5347,7 @@ std::string NetlistParser::read_and_resolve_includes(const std::string& filepath
         // If canonical fails (shouldn't happen since we already opened the file), just proceed
         include_stack.insert(std::filesystem::absolute(filepath).string());
     }
-    return resolve_includes(oss.str(), base_dir, include_stack);
+    return resolve_includes(strip_utf8_bom_lines(oss.str()), base_dir, include_stack);
 }
 
 Circuit NetlistParser::parse_file(const std::string& filepath) {
@@ -5362,7 +5377,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     } catch (const std::filesystem::filesystem_error&) {
         include_stack.insert(std::filesystem::absolute(filepath).string());
     }
-    std::string expanded = resolve_includes(oss.str(), base_dir, include_stack);
+    std::string expanded = resolve_includes(strip_utf8_bom_lines(oss.str()), base_dir, include_stack);
 
     // Auto-detect dialect if needed
     SpiceDialect d = dialect_;

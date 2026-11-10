@@ -204,3 +204,11 @@ line without `TD=` or `F=` uses the ngspice 47 defaults `NL=0.25` and
 through the ngspice 47 CLI and through neospice. It asserts that both reject
 the deck, and that a valid companion deck gives the same operating point in
 both. It also checks the tolerated cases.
+
+## UTF-8 byte-order mark
+
+ngspice 47 `inp_read` strips a UTF-8 byte-order mark (EF BB BF) from the start
+of every line it reads, in the main deck and in every included file. neospice
+does the same when it reads a deck or an included/library file, so a BOM no
+longer reaches the card parser as an unknown device type. Covered by
+`InputErrorParity.Utf8ByteOrderMark`.

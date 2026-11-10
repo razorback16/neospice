@@ -533,3 +533,16 @@ X1 n1 n2 div
         EXPECT_THROW(sim.load(path), ParseError) << used;
     }
 }
+
+// ngspice 47 inp_read strips a UTF-8 byte order mark from the start of every
+// line it reads, in the main deck and in every included file.
+TEST(InputErrorParity, Utf8ByteOrderMark) {
+    const std::string bom = "\xEF\xBB\xBF";
+    write_file("bom_lib_47.lib", bom + "* library with a BOM\n.subckt bomdiv a b\nR1 a b 1k\nR2 b 0 3k\n.ends\n");
+    expect_both_match("bom_include", "bom include\n.include bom_lib_47.lib\nV1 n1 0 1\nX1 n1 n2 bomdiv\n.op\n.end\n");
+    // BOM directly on a .subckt card (first line of the library).
+    write_file("bom_lib2_47.lib", bom + ".subckt bomdiv2 a b\nR1 a b 1k\nR2 b 0 3k\n.ends\n");
+    expect_both_match("bom_include_card", "bom include card\n.include bom_lib2_47.lib\nV1 n1 0 1\nX1 n1 n2 bomdiv2\n.op\n.end\n");
+    // BOM on the main deck's title line.
+    expect_both_match("bom_main", bom + "bom main deck\nV1 n1 0 1\nR1 n1 n2 1k\nR2 n2 0 3k\n.op\n.end\n");
+}
