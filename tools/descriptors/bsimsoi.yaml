@@ -34,11 +34,11 @@ model:
     mpar: "b4soimpar.c"
     param: "b4soipar.c"
     devsup: "b4soi.c"
+    convtest: "b4soicvtest.c"
   skip_files:
     - "b4soiacld.c"
     - "b4soinoi.c"
     - "b4soipzld.c"
-    - "b4soicvtest.c"
     - "b4soiask.c"
     - "b4soimask.c"
     - "b4soidel.c"

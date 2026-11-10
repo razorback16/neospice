@@ -49,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Print what would be generated without writing files")
     parser.add_argument("--gen-tests", action="store_true", help="Also generate test scaffolding")
     parser.add_argument("--test-dir", type=Path, default=None, help="Override test output directory (default: inferred from output_dir)")
+    parser.add_argument(
+        "--only", action="append", default=None, metavar="ROLE",
+        help="Translate only the source_files entry with this role (repeatable), "
+             "writing <ns>_<role>.cpp and nothing else. Use it to add or refresh "
+             "one translated routine of a device whose adapter is maintained by hand.")
     args = parser.parse_args(argv)
 
     descriptor_path: Path = args.descriptor
@@ -80,7 +85,14 @@ def main(argv: list[str] | None = None) -> int:
     noi_content: str = ""
 
     print(f"\nTranslating source files (namespace={ns}):")
+    if args.only:
+        unknown = [r for r in args.only if r not in desc.source_files]
+        if unknown:
+            print(f"ERROR: no source_files role {unknown} in {descriptor_path}", file=sys.stderr)
+            return 2
     for role, filename in desc.source_files.items():
+        if args.only and role not in args.only:
+            continue
         src_path = ngspice_dir / filename
         if not src_path.exists():
             print(f"  WARNING: {src_path} not found, skipping", file=sys.stderr)
@@ -101,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
             load_content = translated
         elif role == "devsup":
             devsup_content = translated
+
+    if args.only:
+        return 0
 
     # Read optional AC load file (raw ngspice source for extraction)
     if desc.ac_load_file:

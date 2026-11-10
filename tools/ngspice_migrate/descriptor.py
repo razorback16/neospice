@@ -133,6 +133,7 @@ class ModelDescriptor:
     setup_function: str = ""
     temp_function: str = ""
     load_function: str = ""
+    convtest_function: str = ""
 
     # Geometry parameters ----------------------------------------------------
     geometry: List[GeomParam] = field(default_factory=list)
@@ -307,6 +308,7 @@ def load_descriptor(path: Path) -> ModelDescriptor:
         setup_function=m.get("setup_function", ""),
         temp_function=m.get("temp_function", ""),
         load_function=m.get("load_function", ""),
+        convtest_function=m.get("convtest_function", ""),
         geometry=geometry,
         model_types=model_types,
         charge_states=charge_states,

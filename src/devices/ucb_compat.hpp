@@ -60,6 +60,16 @@
 #define CP_REAL 0
 #endif
 
+// --- Convergence test -----------------------------------------------------
+
+// ngspice 47 include/ngspice/macros.h defines NEWCONV for every device. A
+// load's "#ifndef NEWCONV" current check is then compiled out; NIconvTest
+// calls the device's DEVconvTest (*cvtest.c) instead, once the node voltages
+// have converged.
+#ifndef NEWCONV
+#define NEWCONV
+#endif
+
 // --- Array sizing ---------------------------------------------------------
 
 #ifndef NUMELEMS

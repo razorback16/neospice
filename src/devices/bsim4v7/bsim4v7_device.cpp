@@ -18,6 +18,7 @@ namespace neospice::bsim4v7 {
     int BSIM4v7setup(Shim::Matrix*, BSIM4v7Model*, Shim::Ckt*, int*);
     int BSIM4v7temp(BSIM4v7Model*, Shim::Ckt*);
     int BSIM4v7load(BSIM4v7Model*, Shim::Ckt*);
+    int BSIM4v7convTest(BSIM4v7Model*, Shim::Ckt*);
 }
 
 namespace neospice::bsim4v7 {
@@ -329,15 +330,27 @@ void BSIM4v7Device::evaluate(const std::vector<double>& voltages,
     inst_.BSIM4v7nextInstance = nullptr;
     model_->BSIM4v7nextModel  = nullptr;
     int rc = BSIM4v7load(model_, &ckt);
+    // ngspice 47 b4v7cvtest.c (BSIM4v7convTest), which NIconvTest runs once the
+    // node voltages have converged. It reads CKTrhsOld (the iterate this load
+    // used), the state0 voltages and the instance currents and conductances;
+    // NIiter changes none of them between CKTload and NIconvTest, so running it
+    // on this Ckt gives NIconvTest's result. The load's own CKTnoncon is kept
+    // apart from the test's.
+    int load_noncon = ckt.CKTnoncon;
+    if (rc == Shim::OK) {
+        ckt.CKTnoncon = 0;
+        rc = BSIM4v7convTest(model_, &ckt);
+        last_conv_converged_ = ckt.CKTnoncon == 0;
+    }
     model_->BSIM4v7instances  = saved_head;
     inst_.BSIM4v7nextInstance = saved_next_inst;
     model_->BSIM4v7nextModel  = saved_next_mod;
     if (rc != Shim::OK) {
-        throw std::runtime_error("BSIM4v7load failed with rc=" + std::to_string(rc));
+        throw std::runtime_error("BSIM4v7load/BSIM4v7convTest failed with rc=" + std::to_string(rc));
     }
 
     // Capture the UCB convergence flag for device_converged().
-    last_noncon_ = ckt.CKTnoncon;
+    last_noncon_ = load_noncon;
 
     // Private ghost arrays need folding. Shared arrays are folded once
     // by the Newton driver after all UCB-style devices have stamped.
@@ -352,7 +365,7 @@ void BSIM4v7Device::evaluate(const std::vector<double>& voltages,
 // device_converged
 // ---------------------------------------------------------------------------
 bool BSIM4v7Device::device_converged() const {
-    return last_noncon_ == 0;
+    return last_noncon_ == 0 && last_conv_converged_;
 }
 
 // ---------------------------------------------------------------------------

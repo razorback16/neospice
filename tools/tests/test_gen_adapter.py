@@ -683,3 +683,32 @@ int main() {
     assert result.returncode == 0, result.stdout + result.stderr
     result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize('model', ['bsim3', 'bsim3v32', 'bsim4v7', 'bsimsoi', 'hisim2', 'hisimhv'])
+def test_convtest_role_runs_devconvtest_after_load(model):
+    """A ``convtest`` source role wires the translated DEVconvTest into the adapter."""
+    repo = Path(__file__).resolve().parents[2]
+    desc = load_descriptor(repo / 'tools/descriptors' / (model + '.yaml'))
+    assert desc.source_files['convtest'].endswith('cvtest.c')
+    assert desc.source_files['convtest'] not in desc.skip_files
+    fn = desc.prefix + 'convTest'
+    cpp = generate_adapter_cpp(desc)
+    hpp = generate_adapter_hpp(desc)
+    assert f'int {fn}({desc.cpp_model}*, Shim::Ckt*);' in cpp
+    load = cpp.index(f'int rc = {desc.load_function}(model_, &ckt);')
+    call = cpp.index(f'rc = {fn}(model_, &ckt);')
+    restore = cpp.index(f'model_->{desc.instances_field}  = saved_head;')
+    # The test runs on the spliced instance, after the load, with its own count.
+    assert load < cpp.index('ckt.CKTnoncon = 0;', load) < call < restore
+    assert 'return last_noncon_ == 0 && last_conv_converged_;' in cpp
+    assert 'mutable bool last_conv_converged_ = true;' in hpp
+
+
+def test_adapter_without_convtest_role_keeps_load_flag_only():
+    repo = Path(__file__).resolve().parents[2]
+    desc = load_descriptor(repo / 'tools/descriptors' / 'dio.yaml')
+    assert 'convtest' not in desc.source_files
+    cpp = generate_adapter_cpp(desc)
+    assert 'convTest' not in cpp
+    assert 'return last_noncon_ == 0;' in cpp

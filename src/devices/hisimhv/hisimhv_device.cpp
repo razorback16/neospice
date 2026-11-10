@@ -17,6 +17,7 @@ namespace neospice::hisimhv {
     int HSMHVsetup(Shim::Matrix*, HSMHVModel*, Shim::Ckt*, int*);
     int HSMHVtemp(HSMHVModel*, Shim::Ckt*);
     int HSMHVload(HSMHVModel*, Shim::Ckt*);
+    int HSMHVconvTest(HSMHVModel*, Shim::Ckt*);
 }
 
 namespace neospice::hisimhv {
@@ -335,14 +336,27 @@ void HSMHVDevice::evaluate(const std::vector<double>& voltages,
     inst_.HSMHVnextInstance = nullptr;
     model_->HSMHVnextModel  = nullptr;
     int rc = HSMHVload(model_, &ckt);
+    // ngspice 47 hsmhv2cvtest.c (HSMHVconvTest), which NIconvTest runs once the
+    // node voltages have converged. It reads CKTrhsOld (the iterate this load
+    // used), the state0 voltages and the instance currents and conductances;
+    // NIiter changes none of them between CKTload and NIconvTest, so running it
+    // on this Ckt gives NIconvTest's result. The load's own CKTnoncon is kept
+    // apart from the test's.
+    int load_noncon = ckt.CKTnoncon;
+    if (rc == Shim::OK) {
+        ckt.CKTnoncon = 0;
+        rc = HSMHVconvTest(model_, &ckt);
+        last_conv_converged_ = ckt.CKTnoncon == 0;
+    }
     model_->HSMHVinstances  = saved_head;
     inst_.HSMHVnextInstance = saved_next_inst;
     model_->HSMHVnextModel  = saved_next_mod;
     if (rc != Shim::OK) {
-        throw std::runtime_error("HSMHVload failed with rc=" + std::to_string(rc));
+        throw std::runtime_error("HSMHVload/HSMHVconvTest failed with rc=" + std::to_string(rc));
     }
 
-    last_noncon_ = ckt.CKTnoncon;
+    // Capture the UCB convergence flag for device_converged().
+    last_noncon_ = load_noncon;
 
     // Private ghost arrays need folding. Shared arrays are folded once
     // by the Newton driver after all UCB-style devices have stamped.
@@ -646,7 +660,7 @@ double HSMHVDevice::compute_trunc(const IntegratorCtx& ctx,
 // device_converged
 // ---------------------------------------------------------------------------
 bool HSMHVDevice::device_converged() const {
-    return last_noncon_ == 0;
+    return last_noncon_ == 0 && last_conv_converged_;
 }
 
 // ---------------------------------------------------------------------------

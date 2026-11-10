@@ -94,6 +94,8 @@ private:
 
     mutable bool temp_done_ = false;
     mutable int last_noncon_ = 0;
+    // B4SOIconvTest result for the iterate the last load used.
+    mutable bool last_conv_converged_ = true;
 
     int32_t max_neo_node_ = -1;
 

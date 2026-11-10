@@ -2020,3 +2020,142 @@ R2 b 0 1k
     EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
     std::filesystem::remove(second);
 }
+
+// ---------------------------------------------------------------------------
+// BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2 and HiSIM_HV convergence tests.
+// ngspice 47 defines NEWCONV (macros.h), so each load flags CKTnoncon only
+// for junction limiting and its in-load current check is compiled out.
+// NIconvTest then runs the device's DEVconvTest (*cvtest.c) once the node
+// voltages have converged: on CKTrhsOld it rejects an iterate whose gate or
+// drain voltage DEVfetlim/DEVlimvds limited, which no CKTnoncon reports.
+// The decks step the gate (or the body) in one DC sweep step with supplies
+// stiff enough that the node test passes on the limited iterate.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::filesystem::path write_convtest_deck(const std::string& name, const std::string& text) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_convtest_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    return path;
+}
+
+std::string limited_gate_step_deck(const std::string& title, const std::string& model,
+                                   double vdd, double vgate) {
+    const std::string vd = std::to_string(vdd);
+    const std::string vg = std::to_string(vgate);
+    return title + "\nVDD vdd 0 " + vd + "\nRVDD vdd 0 1\nVG g 0 0\nRD vdd d 1\n"
+           "M1 d g 0 0 nmod W=1u L=0.1u\n" + model + "\n.dc VG 0 " + vg + " " + vg +
+           "\n.end\n";
+}
+
+void expect_dc_sweep_matches_ngspice47(const std::string& name, const std::string& text,
+                                       Tolerance tol) {
+    SCOPED_TRACE(name);
+    const auto path = write_convtest_deck(name, text);
+    NgspiceRunner ngspice;
+    auto expected = ngspice.run_dc_sweep(path.string());
+    ASSERT_EQ(expected.sweep_values.size(), 2u) << ngspice.diagnostics();
+    // neospice does not report device-internal nodes such as BSIMSOI's m1#body.
+    std::erase_if(expected.voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+    Simulator sim;
+    auto ckt = sim.load(path.string());
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis), tol);
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
+void expect_mos_tran_matches_ngspice47(const std::string& name, const std::string& path) {
+    SCOPED_TRACE(name);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    EXPECT_EQ(expected.time.size(), actual.time.size());
+    const auto cmp = compare_transient(expected, actual, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+}
+
+} // namespace
+
+// DEVfetlim holds the gate step to von+0.5 V; only DEVconvTest rejects it.
+TEST_F(NgspiceCompareTest, Bsim3FamilyConvTestRejectsLimitedGateStepLikeNgspice47) {
+    expect_dc_sweep_matches_ngspice47(
+        "bsim3", limited_gate_step_deck("BSIM3 gate step", ".model nmod nmos level=49 version=3.3.0",
+                                        1.2, 3.0),
+        {1e-9, 1e-12});
+    expect_dc_sweep_matches_ngspice47(
+        "bsim3v32", limited_gate_step_deck("BSIM3v32 gate step",
+                                           ".model nmod nmos level=49 version=3.2.4", 1.2, 3.0),
+        {1e-9, 1e-12});
+}
+
+TEST_F(NgspiceCompareTest, Bsim4v7AndBsimsoiConvTestRejectsLimitedGateStepLikeNgspice47) {
+    expect_dc_sweep_matches_ngspice47(
+        "bsim4v7", limited_gate_step_deck("BSIM4v7 gate step",
+                                          ".model nmod nmos level=14 version=4.7", 1.2, 1.2),
+        {1e-9, 1e-12});
+    expect_dc_sweep_matches_ngspice47(
+        "bsimsoi", limited_gate_step_deck("BSIMSOI gate step", ".model nmod nmos level=10",
+                                          1.2, 1.2),
+        {1e-9, 1e-12});
+}
+
+// HiSIM2: without NEWCONV and HSM2convTest the drain differs from 47 by
+// 2e-5 V; with them about 3e-7 V remains. neospice still carries the HiSIM2
+// 2.7.0 sources in place of 47's 2.8.0, which is tracked separately.
+TEST_F(NgspiceCompareTest, Hisim2ConvTestRejectsLimitedGateStepLikeNgspice47) {
+    expect_dc_sweep_matches_ngspice47(
+        "hisim2", limited_gate_step_deck("HiSIM2 gate step", ".model nmod nmos level=68",
+                                         1.2, 1.2),
+        {1e-6, 1e-12});
+}
+
+// HiSIM_HV flags every DEVfetlim, DEVlimvds and DEVpnjlim limit through
+// Check3, so HSMHV2convTest only confirms what the load reports here.
+TEST_F(NgspiceCompareTest, HisimhvConvTestOnBodyForwardBiasStepLikeNgspice47) {
+    expect_dc_sweep_matches_ngspice47("hisimhv", R"(HiSIM_HV body forward-bias step
+VDD vdd 0 3.3
+RVDD vdd 0 1
+VG g 0 1.5
+VB b 0 0
+RB b 0 1
+RD vdd d 1
+M1 d g 0 b nmod W=10u L=5u
+.model nmod nmos level=73
+.dc VB 0 0.9 0.9
+.end
+)",
+                                      {1e-9, 1e-12});
+}
+
+// Switching transients: the in-load current check that 47 compiles out
+// changed the Newton path and the accepted values at each time point.
+TEST_F(NgspiceCompareTest, Bsim3AndBsim4v7InverterTransientsMatchNgspice47Newconv) {
+    expect_mos_tran_matches_ngspice47(
+        "bsim3", std::string(TEST_CIRCUITS_DIR) + "/bsim3_cmos_inverter.cir");
+    const auto path = write_convtest_deck("bsim4v7_inv", R"(BSIM4v7 inverter fast edge
+VDD vdd 0 1.2
+VIN in 0 PULSE(0 1.2 1n 20p 20p 2n 4n)
+M1 out in vdd vdd pmod W=2u L=0.1u
+M2 out in 0 0 nmod W=1u L=0.1u
+CL out 0 5f
+.model nmod nmos level=14 version=4.7
+.model pmod pmos level=14 version=4.7
+.tran 5p 10n
+.end
+)");
+    expect_mos_tran_matches_ngspice47("bsim4v7", path.string());
+    std::filesystem::remove(path);
+}

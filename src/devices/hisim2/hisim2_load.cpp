@@ -780,9 +780,9 @@ tm0 = gtodsecld() ;
 	      isConv = 0;
 	    }
 	  }
-	}
 #endif /* NEWCONV */
       }
+    }
     *(ckt->CKTstate0 + here->HSM2vbs) = vbs;
     *(ckt->CKTstate0 + here->HSM2vbd) = vbd;
     *(ckt->CKTstate0 + here->HSM2vgs) = vgs;

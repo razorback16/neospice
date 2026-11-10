@@ -112,6 +112,7 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | HFET2 | hfet2_load.cpp | hfet2load.c | 9 | 11 | 47 | None. The DC-sweep charge hunks are ported |
 | HiSIM2 | hisim2_load.cpp, hisim2_eval.cpp | hsm2ld.c, hsm2eval.c | 238, 599 | 241, 599 | 47 (equivalent) | None. Upstream only split a declaration and fixed a comment |
 | HiSIM_HV | hisimhv_load.cpp, hisimhv_eval.cpp | hsmhvld.c / hsmhv2ld.c, eval | 299 / 934 | 302 / 937 | 47 (equivalent) | None. Same declaration and comment changes |
+| BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV | `*_convtest.cpp`, `*_device.cpp`, ucb_compat.hpp | `b3cvtest.c`, `b3v32cvtest.c`, `b4v7cvtest.c`, `b4soicvtest.c`, `hsm2cvtest.c`, `hsmhv2cvtest.c`, macros.h | — | — | 47 (translated) | None. `NEWCONV` is defined as in 47, so each load flags `CKTnoncon` only for junction limiting. The DEVconvTest file is translated by the migrator (`convtest` source role). It runs after the load on the same `CKTrhsOld`, state0 and instance values that NIconvTest reads |
 | JFET2 | jfet2_load.cpp | jfet2load.c | 20 | 22 | 47 | None. The DC-sweep charge hunks are ported |
 | JFET2 | jfet2_param.cpp | jfet2par.c | 4 | 6 | 47 | None. `DTEMP` writes `JFET2dtemp`, and the J-card parser passes `TEMP`, `DTEMP` and `OFF` to level 2 through `JFET2pTable` |
 | MOS1, MOS3, MOS9 | devsup, def, mpar, setup, device (noise, query, convTest, trunc) | mos1/3/9 `*.c`, `*noi.c`, `*ask.c`, `*conv.c`, `*trunc.c` | — | — | 47 (re-migrated) | Only the `mos1mask.c`/`mos3mask.c` model queries (`nlev`, `gdsnoi`, `af`, `kf`); neospice has no model-query interface |
@@ -319,6 +320,7 @@ The [roadmap](ROADMAP.md) tracks additional models and Verilog-A work.
 | MOS2 | Re-migrated from 47 (load, tables, constants, noise, trunc, convTest, ask). |
 | BJT | Re-migrated from 47 (temp/area scaling, load, setup, tables, AC excess phase, noise, trunc, ask, SOA, instance table). |
 | MOS1, MOS3, MOS9 | Noise (`NLEV`, `GDSNOI`, instance temperature, single `M`), ask, convTest and trunc re-migrated from 47; the MOS1 `TRANOP` convTest skip removed. |
+| BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV | DEVconvTest translated from 47 with the migrator (`--only convtest`); `NEWCONV` defined for every translated load, which removes the in-load current check 47 compiles out. The HiSIM2 load brace around its `#ifndef NEWCONV` block now matches `hsm2ld.c`. |
 | VBIC | Re-migrated from 47 (def, tables, mpar, setup, temp, electro-thermal load, acld, conv, trunc, ask, noise, instance table, five-terminal Q card). |
 | TRA | Re-migrated from 47 (setup, temp, load, AC load, accept, trunc, parameter table). |
 | LTRA | Load, trunc, setup and model table fixes from 47 (RC, LC and RLC lines). |

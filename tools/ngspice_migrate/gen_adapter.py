@@ -69,6 +69,20 @@ class _Desc(Protocol):
 
 
 # ---------------------------------------------------------------------------
+# DEVconvTest
+# ---------------------------------------------------------------------------
+
+def _has_convtest(desc) -> bool:
+    """True when the descriptor translates the ngspice ``*cvtest.c`` file."""
+    return "convtest" in getattr(desc, "source_files", {})
+
+
+def _convtest_function(desc) -> str:
+    """Name of the translated DEVconvTest routine (``<PREFIX>convTest``)."""
+    return getattr(desc, "convtest_function", "") or f"{desc.prefix}convTest"
+
+
+# ---------------------------------------------------------------------------
 # TSTALLOC extraction
 # ---------------------------------------------------------------------------
 
@@ -558,6 +572,9 @@ def generate_adapter_hpp(desc: _Desc) -> str:
     parts.append("\n")
     parts.append("    mutable bool temp_done_ = false;\n")
     parts.append("    mutable int last_noncon_ = 0;\n")
+    if _has_convtest(desc):
+        # ngspice DEVconvTest result for the iterate the load just used.
+        parts.append("    mutable bool last_conv_converged_ = true;\n")
     parts.append("\n")
     parts.append("    int32_t max_neo_node_ = -1;\n")
     parts.append("\n")
@@ -628,6 +645,8 @@ def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str =
     parts.append(f"    int {desc.setup_function}(Shim::Matrix*, {desc.cpp_model}*, Shim::Ckt*, int*);\n")
     parts.append(f"    int {desc.temp_function}({desc.cpp_model}*, Shim::Ckt*);\n")
     parts.append(f"    int {desc.load_function}({desc.cpp_model}*, Shim::Ckt*);\n")
+    if _has_convtest(desc):
+        parts.append(f"    int {_convtest_function(desc)}({desc.cpp_model}*, Shim::Ckt*);\n")
     parts.append("}\n")
     parts.append("\n")
 
@@ -898,6 +917,17 @@ def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str =
     parts.append(f"    inst_.{desc.next_instance_field} = nullptr;\n")
     parts.append(f"    model_->{desc.next_model_field}  = nullptr;\n")
     parts.append(f"    int rc = {desc.load_function}(model_, &ckt);\n")
+    if _has_convtest(desc):
+        # DEVconvTest reads CKTrhsOld (the iterate this load used), the
+        # state0 voltages and the instance currents/conductances, none of
+        # which change between CKTload and NIconvTest in NIiter.  Running it
+        # here on the same Ckt is therefore NIconvTest's result.
+        parts.append("    if (rc == Shim::OK) {\n")
+        parts.append("        last_noncon_ = ckt.CKTnoncon;\n")
+        parts.append("        ckt.CKTnoncon = 0;\n")
+        parts.append(f"        rc = {_convtest_function(desc)}(model_, &ckt);\n")
+        parts.append("        last_conv_converged_ = ckt.CKTnoncon == 0;\n")
+        parts.append("    }\n")
     parts.append(f"    model_->{desc.instances_field}  = saved_head;\n")
     parts.append(f"    inst_.{desc.next_instance_field} = saved_next_inst;\n")
     parts.append(f"    model_->{desc.next_model_field}  = saved_next_mod;\n")
@@ -907,8 +937,9 @@ def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str =
     parts.append("\n")
 
     # Capture convergence flag
-    parts.append("    last_noncon_ = ckt.CKTnoncon;\n")
-    parts.append("\n")
+    if not _has_convtest(desc):
+        parts.append("    last_noncon_ = ckt.CKTnoncon;\n")
+        parts.append("\n")
 
     # Fold ghost rhs back
     parts.append("    // Fold ghost rhs contributions back into the real rhs.\n")
@@ -968,7 +999,10 @@ def generate_adapter_cpp(desc: _Desc, setup_source: str = "", def_content: str =
     parts.append("// device_converged\n")
     parts.append("// ---------------------------------------------------------------------------\n")
     parts.append(f"bool {prefix}Device::device_converged() const {{\n")
-    parts.append("    return last_noncon_ == 0;\n")
+    if _has_convtest(desc):
+        parts.append("    return last_noncon_ == 0 && last_conv_converged_;\n")
+    else:
+        parts.append("    return last_noncon_ == 0;\n")
     parts.append("}\n")
     parts.append("\n")
 

@@ -33,11 +33,11 @@ model:
     param: "b4v7par.c"
     geo: "b4v7geo.c"
     devsup: "b4v7.c"
+    convtest: "b4v7cvtest.c"
   skip_files:
     - "b4v7acld.c"
     - "b4v7noi.c"
     - "b4v7pzld.c"
-    - "b4v7cvtest.c"
     - "b4v7ask.c"
     - "b4v7mask.c"
     - "b4v7del.c"

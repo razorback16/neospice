@@ -83,6 +83,9 @@ python -m ngspice_migrate \
 Additional CLI flags:
 - `--gen-tests` — generate test scaffolding (DC OP + AC comparison tests, SPICE circuits, CMakeLists.txt)
 - `--test-dir PATH` — override test output directory (default: `tests/devices/<device>/`)
+- `--only ROLE` — translate only that `source_files` role into `<ns>_<role>.cpp` and write
+  nothing else (repeatable). Use it to add or refresh one routine, such as `convtest`, of a
+  device whose adapter is maintained by hand
 
 This produces all `.hpp`/`.cpp` files for the device: def, shim, adapter, translated source,
 model card, parser helper, CMakeLists, and (with `--gen-tests`) test scaffolding + circuits.
@@ -231,12 +234,18 @@ double MyDevice::compute_trunc(const IntegratorCtx& ctx,
 **Status**: Fully auto-generated. No manual work needed.
 
 The tool generates `device_converged()` and `last_noncon_` automatically. The framework
-calls `device_converged()` after node-voltage convergence (`newton.cpp:151`).
+calls `device_converged()` after node-voltage convergence (`newton.cpp`).
 The framework also invokes `branch_index()` for MNA-branch-bearing devices and
 `process_temperature()` for temperature-dependent devices via virtual dispatch.
 
-Only override if the device uses a separate `*cvtest.c` with `#ifdef NEWCONV` logic
-that goes beyond the standard `CKTnoncon` check.
+ngspice 47 defines `NEWCONV` (`macros.h`); `ucb_compat.hpp` does the same, so a load's
+`#ifndef NEWCONV` current check is compiled out as in 47. When the device registers a
+`DEVconvTest`, list its `*cvtest.c` under `source_files` as the `convtest` role (not in
+`skip_files`). The tool translates it to `<ns>_convtest.cpp` and the adapter runs
+`<PREFIX>convTest` right after the load, on the same `Ckt`, with its own `CKTnoncon`
+count; `device_converged()` then requires both. This matches NIconvTest when the test
+reads `CKTrhsOld` (the BSIM and HiSIM files). A test that reads `CKTrhs` (the new
+solution, as `mos1conv.c` does) must instead override `device_converged(solution)`.
 
 ---
 

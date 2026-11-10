@@ -1,6 +1,7 @@
 add_library(bsimsoi_obj OBJECT
     bsimsoi_setup.cpp
     bsimsoi_load.cpp
+    bsimsoi_convtest.cpp
     bsimsoi_temp.cpp
     bsimsoi_getic.cpp
     bsimsoi_check.cpp

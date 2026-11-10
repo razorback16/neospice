@@ -32,11 +32,11 @@ model:
     param: "hsm2par.c"
     eval: "hsm2eval.c"
     devsup: "hsm2.c"
+    convtest: "hsm2cvtest.c"
   skip_files:
     - "hsm2acld.c"
     - "hsm2noi.c"
     - "hsm2pzld.c"
-    - "hsm2cvtest.c"
     - "hsm2ask.c"
     - "hsm2mask.c"
     - "hsm2del.c"

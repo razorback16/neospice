@@ -32,11 +32,11 @@ model:
     mpar: "b3mpar.c"
     param: "b3par.c"
     devsup: "b3.c"
+    convtest: "b3cvtest.c"
   skip_files:
     - "b3acld.c"
     - "b3noi.c"
     - "b3pzld.c"
-    - "b3cvtest.c"
     - "b3ask.c"
     - "b3mask.c"
     - "b3del.c"

@@ -35,11 +35,13 @@ model:
     eval_dio: "hsmhveval_dio.c"
     eval_rdrift: "hsmhveval_rdri.c"
     devsup: "hsmhv.c"
+    # 47 hisimhv2/hsmhv2cvtest.c with HSMHV2 renamed to HSMHV (same body as
+    # hisimhv1/hsmhvcvtest.c); neospice carries the HiSIM_HV 2.2 sources.
+    convtest: "hsmhvcvtest.c"
   skip_files:
     - "hsmhvacld.c"
     - "hsmhvnoi.c"
     - "hsmhvpzld.c"
-    - "hsmhvcvtest.c"
     - "hsmhvask.c"
     - "hsmhvmask.c"
     - "hsmhvdel.c"
