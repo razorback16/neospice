@@ -125,6 +125,7 @@ add_executable(neospice_tests
     unit/test_src_fact.cpp
     unit/test_adaptive_ptc.cpp
     unit/test_ngspice47_audit.cpp
+    unit/test_input_error_parity.cpp
     framework/ngspice_runner.cpp
     framework/comparator.cpp
 )
@@ -185,6 +186,8 @@ add_executable(test_parser_psa_compare unit/test_parser_psa_compare.cpp
 target_link_directories(test_parser_psa_compare PRIVATE ${NGSPICE_LIBRARY_DIRS})
 target_link_libraries(test_parser_psa_compare PRIVATE neospice_lib GTest::gtest_main ${NGSPICE_LIBRARIES})
 target_include_directories(test_parser_psa_compare PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NGSPICE_INCLUDE_DIRS})
+target_compile_definitions(test_parser_psa_compare PRIVATE
+    TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits")
 gtest_discover_tests(test_parser_psa_compare)
 
 # Performance benchmarks (requires: apt install libngspice0-dev)

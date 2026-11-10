@@ -17,6 +17,7 @@ int main(int argc, char* argv[]) {
     std::string output_path;
     bool split = false;
     std::optional<bool> pspice_compat;  // -D ngbehavior=... override
+    std::optional<bool> ps_mode;        // newcompat.ps: the mode contains "ps"
 
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
@@ -34,6 +35,7 @@ int main(int argc, char* argv[]) {
             if (key == "ngbehavior") {
                 pspice_compat = (val == "ps" || val == "lt" || val == "psa" ||
                                  val == "a" || val == "all");
+                ps_mode = val.find("ps") != std::string::npos;
             }
         }
     }
@@ -47,6 +49,7 @@ int main(int argc, char* argv[]) {
         using Clock = std::chrono::high_resolution_clock;
         neospice::Simulator sim;
         sim.set_pspice_compat(pspice_compat);
+        sim.set_ps_mode(ps_mode);
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
         auto t_loaded = Clock::now();

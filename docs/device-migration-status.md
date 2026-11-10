@@ -156,7 +156,8 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 | cktop.c | convergence.cpp | 857 | 857 | 47 | — |
 | dcop.c | dc.cpp | 542 | 532 | n/a | Final-reload failure handling only |
 | optran.c | convergence.cpp | 930 | 933 | 47 | None. `CKTag[]` is cleared when OPtran finishes, and `maxord` gates the order raise |
-| dctran.c | transient.cpp, timestep.cpp | 809 | 793 | 47 | None. `CKTag[]` is cleared before the OP, at the end and on "Timestep too small"; `.options maxord=1` keeps backward Euler |
+| dctran.c | transient.cpp, timestep.cpp | 809 | 793 | 47 | None. `CKTag[]` is cleared before the OP, at the end and on "Timestep too small"; `.options maxord=1` keeps backward Euler; `.options minbreak` sets CKTminBreak, with 10*delmin only when it is zero |
+| traninit.c | transient.cpp (`transient_max_step`) | — | — | 47 | None. CKTmaxStep is TMAX when given, else TSTEP or (TSTOP-TSTART)/50 as `.options nostepsizelimit` selects; CKTdelmin = 1e-11*CKTmaxStep |
 | acan.c | freq_utils.hpp | 281 | 264 | 47 | — |
 | noisean.c | noise.cpp | 287 | 305 | pre-47 | Re-solving the operating point at each frequency when a source uses `hertz` (47:371-429). AC lacks the same step (acan.c:251-300), which already existed in 42. neospice evaluates a B-source's AC derivatives once, so any `hertz`-dependent B-source is wrong in AC and noise: for `V = V(a)*(1+hertz/1meg)`, `v(b)` at 10 MHz is 10 V off |
 | nevalsrc.c | noise.cpp | 178 | 177 | n/a | S-parameter branch only |
@@ -219,7 +220,9 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
      clear error, because MESA is not implemented.
 5. **Integration options (fixed November 2026).** `.options maxord` is read,
    `CKTag` is cleared after a transient and after OPtran, and
-   `.options newtrunc` is ignored as in the reference build.
+   `.options newtrunc` is ignored as in the reference build. The `.tran`
+   TMAX and TSTART, `.options minbreak` and `.options nostepsizelimit` now
+   reach the step controller as traninit.c and dctran.c use them.
 6. **`hertz` in AC and noise (open).** See the `noisean.c` row in the analysis
    table.
 7. **Parse fix.** The token after a source function's closing parenthesis

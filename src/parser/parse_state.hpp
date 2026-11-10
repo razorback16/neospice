@@ -9,6 +9,7 @@
 #include "devices/asrc/expression_ast.hpp"
 #include "devices/device_registry.hpp"
 #include "devices/vcvs_nonlinear.hpp"  // for TablePoint
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -36,6 +37,10 @@ struct ParseState {
 
     // Tokenized lines (mutated across passes)
     std::vector<TokenizedLine> lines;
+
+    // Designator position in each hierarchical device name, from expansion.
+    // Bound to the Device objects once the last device has been created.
+    std::unordered_map<std::string, std::size_t> hierarchical_designators;
 
     // Subcircuit definitions, read-only after pass 0 (may be shared)
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs;

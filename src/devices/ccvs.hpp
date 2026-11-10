@@ -11,7 +11,10 @@ namespace neospice {
 // Netlist syntax: Hout np nn Vsense transresistance
 //
 // The output voltage V(np) - V(nn) = R_m * I(Vsense), where I(Vsense) is
-// the branch current through the named VSource (acting as a current sensor).
+// the branch current of the controlling device.  As in ngspice 47
+// (CCVSsetup -> CKTfndBranch), the controller is any device that owns a
+// branch equation: an independent V source, a linear E or H source, or a
+// voltage-mode B source.
 //
 // Adds one branch variable I_branch (the output current) to the MNA system.
 //
@@ -30,7 +33,17 @@ public:
     CCVS(std::string name,
          int32_t node_pos, int32_t node_neg,
          double rm,
-         const VSource* vsense);
+         const Device* vsense);
+
+    /// Build a CCVS whose controlling device is bound later with
+    /// bind_control().  The parser uses this for a controller that a later
+    /// card defines.
+    CCVS(std::string name,
+         int32_t node_pos, int32_t node_neg,
+         double rm);
+
+    /// Bind the controlling branch device (must not be null).
+    void bind_control(const Device* vsense);
 
     /// Assign the MNA branch variable index.
     void set_branch_index(int32_t idx);
@@ -44,7 +57,7 @@ public:
         // controlling source through CKTfndBranch.
         assign_branch_index(next);
         if (vsense_ != nullptr && vsense_->branch_index() < 0)
-            const_cast<VSource*>(vsense_)->assign_branch_index(next);
+            const_cast<Device*>(vsense_)->assign_branch_index(next);
     }
     void assign_branch_index(int32_t& next) override {
         if (branch_index() < 0) {
@@ -66,7 +79,7 @@ private:
     int32_t        np_;          // output positive node  (GROUND_INTERNAL = -1)
     int32_t        nn_;          // output negative node  (GROUND_INTERNAL = -1)
     double         rm_;          // transresistance (Ohms)
-    const VSource* vsense_;      // sensing VSource (non-owning)
+    const Device*  vsense_ = nullptr;  // controlling branch device (non-owning)
     int32_t        branch_idx_ = -1;
 
     // Cached matrix offsets

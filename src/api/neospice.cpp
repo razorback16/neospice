@@ -51,6 +51,7 @@ static void apply_save_filter(Result& r, const std::vector<std::string>& sigs) {
 Circuit Simulator::load(const std::string& filepath) {
     NetlistParser parser;
     parser.set_force_pspice_compat(pspice_compat_override_);
+    parser.set_force_ps_mode(ps_mode_override_);
     auto ckt = parser.parse_file(filepath);
     ckt.set_source_path(filepath);
     // Read file contents for potential re-parsing (.step param)
@@ -66,6 +67,7 @@ Circuit Simulator::load(const std::string& filepath) {
 Circuit Simulator::parse(const std::string& netlist_text) {
     NetlistParser parser;
     parser.set_force_pspice_compat(pspice_compat_override_);
+    parser.set_force_ps_mode(ps_mode_override_);
     auto ckt = parser.parse(netlist_text);
     ckt.set_source_text(netlist_text);
     return ckt;
@@ -179,6 +181,7 @@ SimulationResult Simulator::run(Circuit& ckt) {
                 TransientOptions topts;
                 topts.uic = c.uic;
                 topts.tstart = c.tstart;
+                topts.tmax = c.tmax;
                 auto tran = solve_transient(ckt, c.tstep, c.tstop, topts);
                 apply_save_filter(tran, ckt.save_signals);
                 result.analysis = std::move(tran);

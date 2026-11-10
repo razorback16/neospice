@@ -1,0 +1,447 @@
+// Input errors in used text are fatal, as in ngspice 47.
+//
+// ngspice 47 stops the run on a missing include, unbalanced .subckt/.ends,
+// an unknown subcircuit, a wrong X connection count, an undefined numparam
+// parameter, an unknown instance parameter and a shorted voltage branch.
+// neospice used to warn and simulate the circuit with the card repaired,
+// defaulted to 0 or dropped. Each class below has a deck that ngspice 47
+// rejects (run through the ngspice 47 CLI, because several of these errors
+// call controlled_exit(), which detaches the shared library) and that
+// neospice must reject before any analysis, plus a valid companion deck that
+// both simulators must solve to the same operating point.
+//
+// Defects in library text that the circuit does not instantiate are a
+// deliberate, documented difference (docs/source-compatibility.md, "Input
+// errors"): neospice still simulates such a circuit.
+
+#include <gtest/gtest.h>
+#include "api/neospice.hpp"
+#include "core/types.hpp"
+#include "framework/comparator.hpp"
+#include "framework/ngspice_runner.hpp"
+#include <atomic>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <unistd.h>
+
+using namespace neospice;
+
+namespace {
+
+std::filesystem::path deck_dir() {
+    static const auto dir = [] {
+        auto d = std::filesystem::temp_directory_path() /
+                 ("neospice_input_errors_" + std::to_string(::getpid()));
+        std::filesystem::create_directories(d);
+        return d;
+    }();
+    return dir;
+}
+
+std::string write_file(const std::string& name, const std::string& text) {
+    const auto path = deck_dir() / name;
+    std::ofstream(path) << text;
+    return path.string();
+}
+
+std::string write_deck(const std::string& name, const std::string& text) {
+    static std::atomic<int> counter{0};
+    return write_file(name + "_" + std::to_string(counter++) + ".cir", text);
+}
+
+std::string run_cli(const std::string& args) {
+    const std::string cmd = "ngspice " + args + " 2>&1";
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) return {};
+    std::string out;
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), pipe)) out += buffer;
+    pclose(pipe);
+    return out;
+}
+
+// The batch output of the ngspice 47 CLI for one deck.
+std::string ngspice47_batch(const std::string& path) {
+    static const bool is_47 = run_cli("-v").find("ngspice-47") != std::string::npos;
+    EXPECT_TRUE(is_47) << "the ngspice on PATH must be the pinned ngspice 47 CLI";
+    return run_cli("-b " + path);
+}
+
+// ngspice 47 rejects the deck (no operating point is printed) with `reason`
+// in its output, and neospice rejects it with ParseError mentioning `ours`.
+void expect_both_reject(const std::string& name, const std::string& text,
+                        const std::string& reason, const std::string& ours) {
+    const auto path = write_deck(name, text);
+    const std::string ng = ngspice47_batch(path);
+    EXPECT_NE(ng.find(reason), std::string::npos) << "ngspice 47 output:\n" << ng;
+    EXPECT_EQ(ng.find("Node                                  Voltage"), std::string::npos)
+        << "ngspice 47 produced an operating point:\n" << ng;
+    Simulator sim;
+    try {
+        auto ckt = sim.load(path);
+        ADD_FAILURE() << name << ": neospice accepted a deck ngspice 47 rejects";
+    } catch (const ParseError& e) {
+        EXPECT_NE(std::string(e.what()).find(ours), std::string::npos) << e.what();
+    }
+}
+
+void expect_op_matches(const DCResult& expected, const std::string& path) {
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// Both simulators solve the deck to the same operating point.
+void expect_both_match(const std::string& name, const std::string& text) {
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    expect_op_matches(expected, path);
+}
+
+// neospice solves `defective` to ngspice 47's operating point for `clean`,
+// the same circuit without the unused defective library text.
+void expect_unused_defect_tolerated(const std::string& name, const std::string& defective,
+                                    const std::string& clean) {
+    const auto clean_path = write_deck(name + "_clean", clean);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(clean_path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    expect_op_matches(expected, write_deck(name, defective));
+}
+
+const char* kDivider = R"(.subckt div a b
+R1 a b 1k
+R2 b 0 3k
+.ends
+)";
+
+} // namespace
+
+TEST(InputErrorParity, MissingInclude) {
+    expect_both_reject("missing_include", R"(missing include
+.include does_not_exist_47.inc
+V1 n1 0 1
+R1 n1 0 1k
+.op
+.end
+)", "Could not find include file", "Could not find include file");
+    write_file("present_47.inc", "R2 n1 0 3k\n");
+    expect_both_match("present_include", R"(present include
+.include present_47.inc
+V1 n1 0 1
+R1 n1 0 1k
+.op
+.end
+)");
+}
+
+TEST(InputErrorParity, UnbalancedSubcktEnds) {
+    expect_both_reject("extra_ends", std::string("extra .ends\n") + kDivider + R"(.ends
+V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)", "Mismatch of .subckt ... .ends", "Mismatch of .subckt ... .ends");
+    expect_both_reject("unclosed_subckt", R"(unclosed .subckt
+.subckt div a b
+R1 a b 1k
+V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)", "Mismatch of .subckt ... .ends", "Mismatch of .subckt ... .ends");
+    // An early .ends leaves the rest of the definition at top level, where
+    // every circuit including the text would simulate it (Ltc_Old_Big.lib).
+    write_file("early_ends_47.lib", R"(.subckt amp a b
+R1 a b 1k
+.ends
+X9 a b div
+.ends amp
+)" + std::string(kDivider));
+    expect_both_reject("early_ends", R"(early .ends
+.include early_ends_47.lib
+V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)", "Mismatch of .subckt ... .ends", "lies outside every .subckt");
+    expect_both_match("balanced_subckt", std::string("balanced\n") + kDivider + R"(V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)");
+}
+
+TEST(InputErrorParity, SubcircuitInstances) {
+    expect_both_reject("unknown_subckt", R"(unknown subckt
+V1 n1 0 1
+R1 n1 0 1k
+X1 n1 0 nosuch
+.op
+.end
+)", "unknown subckt", "unknown subckt");
+    expect_both_reject("too_many_nodes", std::string("too many nodes\n") + kDivider + R"(V1 n1 0 1
+X1 n1 n2 n3 div
+R3 n3 0 1k
+.op
+.end
+)", "Too many parameters for subcircuit type", "Too many parameters for subcircuit type");
+    expect_both_reject("too_few_nodes", std::string("too few nodes\n") + kDivider + R"(V1 n1 0 1
+R3 n1 0 1k
+X1 n1 div
+.op
+.end
+)", "Too few parameters for subcircuit type", "Too few parameters for subcircuit type");
+}
+
+TEST(InputErrorParity, UndefinedParameters) {
+    expect_both_reject("undefined_top", R"(undefined parameter
+V1 n1 0 1
+R1 n1 0 {rx}
+.op
+.end
+)", "Undefined parameter [rx]", "Undefined parameter [rx]");
+    expect_both_reject("undefined_in_subckt", R"(undefined parameter in a subcircuit
+.subckt load a
+R1 a 0 {rx*2}
+.ends
+V1 n1 0 1
+X1 n1 load
+.op
+.end
+)", "Undefined parameter [rx]", "Undefined parameter [rx]");
+    expect_both_reject("undefined_source_value", R"(undefined source value
+V1 n1 0 {vx}
+R1 n1 0 1k
+.op
+.end
+)", "Undefined parameter [vx]", "Undefined parameter [vx]");
+    expect_both_reject("undefined_instance_param", R"(undefined X parameter
+.subckt load a r=1k
+R1 a 0 {r}
+.ends
+V1 n1 0 1
+X1 n1 load r={rx}
+.op
+.end
+)", "Undefined parameter [rx]", "Undefined parameter [rx]");
+    // numparam rejects a brace inside a .param formula.
+    expect_both_reject("inner_brace_param", R"(brace inside a .param value
+.param a=1k
+.param b=2*{a}
+V1 n1 0 1
+R1 n1 0 {b}
+.op
+.end
+)", "Syntax error: letter [{]", "Undefined parameter [b]");
+    // A subcircuit default may refer to a top-level parameter. neospice used
+    // to resolve it without the top-level scope and run R1 with 0 ohm.
+    expect_both_match("default_uses_global", R"(subcircuit default refers to a global
+.param rglob=2k
+.param b={2*rglob}
+.subckt load a r={rglob*2}
+R1 a 0 {r}
+.ends
+V1 n1 0 1
+X1 n1 load
+R2 n1 0 {b}
+.op
+.end
+)");
+}
+
+TEST(InputErrorParity, UnknownInstanceParameters) {
+    expect_both_reject("l_rser", R"(L with rser
+V1 n1 0 1
+R1 n1 n2 1k
+L1 n2 0 1u rser=1
+.op
+.end
+)", "unknown parameter (rser)", "unknown parameter (rser)");
+    expect_both_reject("c_rser", R"(C with rser
+V1 n1 0 1
+R1 n1 n2 1k
+C1 n2 0 1u rser=1
+.op
+.end
+)", "unknown parameter (rser)", "unknown parameter (rser)");
+    expect_both_reject("r_foo", R"(R with foo
+V1 n1 0 1
+R1 n1 0 1k foo=1
+.op
+.end
+)", "unknown parameter (foo)", "unknown parameter (foo)");
+    expect_both_reject("d_thermal", R"(diode thermal=1
+V1 n1 0 1
+R1 n1 n2 1k
+D1 n2 0 dm thermal=1
+.model dm d is=1e-14
+.op
+.end
+)", "unknown parameter", "THERMAL");
+    expect_both_reject("d_foo", R"(diode foo=1
+V1 n1 0 1
+R1 n1 n2 1k
+D1 n2 0 dm foo=1
+.model dm d is=1e-14
+.op
+.end
+)", "unknown parameter (foo)", "unknown parameter (foo)");
+    expect_both_reject("j_foo", R"(jfet foo=1
+V1 n1 0 5
+R1 n1 n2 1k
+J1 n2 0 0 jm foo=1
+.model jm njf vto=-2
+.op
+.end
+)", "unknown parameter (foo)", "unknown parameter (foo)");
+    expect_both_match("known_instance_parameters", R"(known instance parameters
+V1 n1 0 1
+R1 n1 n2 1k tc1=1m m=2
+L1 n2 n3 1u m=2
+C1 n3 0 1u ic=0
+R2 n3 0 2k
+D1 n3 0 dm area=2
+.model dm d is=1e-14
+J1 n2 0 0 jm area=1
+.model jm njf vto=-2
+.op
+.end
+)");
+}
+
+TEST(InputErrorParity, BehavioralSourceErrors) {
+    expect_both_reject("b_rpar", R"(B with LTspice Rpar
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 I=V(n2)*1m Rpar=1k
+.op
+.end
+)", "Undefined parameter [rpar]", "B element expression error");
+    expect_both_reject("b_undefined", R"(B undefined identifier
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 I=V(n2)*gx
+.op
+.end
+)", "Undefined parameter [gx]", "Undefined parameter [gx]");
+    expect_both_reject("b_absdelay", R"(B unsupported function
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 V=absdelay(V(n1),1n)
+.op
+.end
+)", "no such function 'absdelay'", "unknown function 'absdelay'");
+    expect_both_match("b_valid", R"(B valid
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 I=V(n2)*1m
+.op
+.end
+)");
+}
+
+TEST(InputErrorParity, ShortedVoltageBranches) {
+    expect_both_reject("v_short", R"(shorted V
+V1 n1 0 1
+R1 n1 0 1k
+V2 n1 n1 1
+.op
+.end
+)", "instance v2 is a shorted VSRC", "instance v2 is a shorted VSRC");
+    expect_both_reject("e_short", R"(shorted E
+V1 n1 0 1
+R1 n1 0 1k
+E1 n1 n1 n1 0 2
+.op
+.end
+)", "instance e1 is a shorted VCVS", "instance e1 is a shorted VCVS");
+    expect_both_reject("h_short", R"(shorted H
+V1 n1 0 1
+R1 n1 0 1k
+H1 n1 n1 V1 2
+.op
+.end
+)", "instance h1 is a shorted CCVS", "instance h1 is a shorted CCVS");
+    expect_both_reject("b_short", R"(shorted B
+V1 n1 0 1
+R1 n1 0 1k
+B1 n1 n1 V=1
+.op
+.end
+)", "instance b1 is a shorted ASRC", "instance b1 is a shorted ASRC");
+}
+
+// The deliberate difference: defects in library text the circuit does not
+// instantiate are tolerated. ngspice 47 already tolerates these card errors
+// in an uninstantiated definition, so this deck matches 47 directly.
+TEST(InputErrorParity, UnusedDefinitionErrorsMatchNgspice47) {
+    expect_both_match("unused_definition", R"(unused definition with errors
+.subckt bad a b
+R1 a b {rnope}
+L1 a b 1u rser=1
+X9 a b nosuch
+.ends
+V1 n1 0 1
+R1 n1 0 1k
+.op
+.end
+)");
+}
+
+// ngspice 47 rejects any deck with a missing include or an unbalanced
+// .subckt/.ends, even inside a definition the circuit never instantiates.
+// neospice simulates the circuit, which is the clean circuit; instantiating
+// the defective definition is still an error.
+TEST(InputErrorParity, UnusedLibraryStructureDefectsTolerated) {
+    write_file("unused_defects_47.lib", std::string(kDivider) + R"(.subckt unused_inc a b
+.include does_not_exist_unused_47.inc
+R1 a b 1k
+.ends
+.subckt truncated a b
+R1 a b 1k
+.ends
+.ends truncated
+.subckt open a b
+R1 a b 1k
+)");
+    const std::string clean = std::string("unused library defects\n") + kDivider + R"(V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)";
+    expect_unused_defect_tolerated("unused_library_defects", R"(unused library defects
+.include unused_defects_47.lib
+V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)", clean);
+    const auto rejected = ngspice47_batch(write_deck("unused_library_defects_47", R"(unused library defects
+.include unused_defects_47.lib
+V1 n1 0 1
+X1 n1 n2 div
+.op
+.end
+)"));
+    EXPECT_NE(rejected.find("Could not find include file"), std::string::npos) << rejected;
+
+    for (const char* used : {"unused_inc", "truncated", "open"}) {
+        const auto path = write_deck(std::string("used_") + used,
+                                     std::string("used defective definition\n"
+                                                 ".include unused_defects_47.lib\n"
+                                                 "V1 n1 0 1\nX1 n1 n2 ") +
+                                         used + "\nR9 n2 0 1k\n.op\n.end\n");
+        Simulator sim;
+        EXPECT_THROW(sim.load(path), ParseError) << used;
+    }
+}

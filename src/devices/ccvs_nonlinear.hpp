@@ -33,8 +33,12 @@ public:
     bool is_nonlinear() const override { return true; }
     NonlinearCCVS(std::string name,
                   int32_t node_pos, int32_t node_neg,
-                  std::vector<const VSource*> vsenses,
+                  std::vector<const Device*> vsenses,
                   std::vector<double> coefficients);
+
+    /// Replace the controlling branch devices (same count, none null).  The
+    /// parser binds a controller that a later card defines this way.
+    void bind_controls(std::vector<const Device*> vsenses);
 
     void set_branch_index(int32_t idx);
     int32_t branch_index() const override { return branch_idx_; }
@@ -76,7 +80,7 @@ private:
 
     int32_t np_;
     int32_t nn_;
-    std::vector<const VSource*> vsenses_;
+    std::vector<const Device*> vsenses_;
     std::vector<double>   coeffs_;
     int32_t branch_idx_ = -1;
     double* input_state0_ = nullptr;

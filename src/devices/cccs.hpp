@@ -11,7 +11,9 @@ namespace neospice {
 // Netlist syntax: Fout np nn Vsense gain
 //
 // The output current I_out = gain * I(Vsense), where I(Vsense) is the branch
-// current through the named VSource (acting as a current sensor).
+// current of the controlling device.  As in ngspice 47 (CCCSsetup ->
+// CKTfndBranch), the controller is any device that owns a branch equation:
+// an independent V source, a linear E or H source, or a voltage-mode B source.
 //
 // No branch variable is needed — the current gain is stamped directly into
 // 2 matrix positions (like VCCS, but against the sense branch column instead
@@ -30,7 +32,17 @@ public:
     CCCS(std::string name,
          int32_t node_pos, int32_t node_neg,
          double gain,
-         const VSource* vsense);
+         const Device* vsense);
+
+    /// Build a CCCS whose controlling device is bound later with
+    /// bind_control().  The parser uses this for a controller that a later
+    /// card defines.
+    CCCS(std::string name,
+         int32_t node_pos, int32_t node_neg,
+         double gain);
+
+    /// Bind the controlling branch device (must not be null).
+    void bind_control(const Device* vsense);
 
     // Device interface — no extra variable needed
     std::string device_type() const override { return "F"; }
@@ -41,7 +53,7 @@ public:
         // equation can precede hidden device nodes and ordinary V-source
         // equations in ngspice's MNA numbering.
         if (vsense_ != nullptr && vsense_->branch_index() < 0)
-            const_cast<VSource*>(vsense_)->assign_branch_index(next);
+            const_cast<Device*>(vsense_)->assign_branch_index(next);
     }
 
     void stamp_pattern(SparsityBuilder& builder) const override;
@@ -60,7 +72,7 @@ private:
     int32_t        nn_;      // output negative node  (GROUND_INTERNAL = -1)
     double         gain_;    // current gain (dimensionless)
     double         m_ = 1.0; // multiplier (m instances in parallel)
-    const VSource* vsense_;  // sensing VSource (non-owning)
+    const Device*  vsense_ = nullptr;  // controlling branch device (non-owning)
 
     // Cached matrix offsets for the 2 stamp positions
     MatrixOffset off_np_sense_ = -1;  // (np, sense_branch)

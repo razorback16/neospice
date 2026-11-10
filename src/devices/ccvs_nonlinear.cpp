@@ -11,7 +11,7 @@ namespace neospice {
 
 NonlinearCCVS::NonlinearCCVS(std::string name,
                               int32_t node_pos, int32_t node_neg,
-                              std::vector<const VSource*> vsenses,
+                              std::vector<const Device*> vsenses,
                               std::vector<double> coefficients)
     : Device(std::move(name))
     , np_(node_pos)
@@ -19,6 +19,15 @@ NonlinearCCVS::NonlinearCCVS(std::string name,
     , vsenses_(std::move(vsenses))
     , coeffs_(std::move(coefficients))
 {}
+
+void NonlinearCCVS::bind_controls(std::vector<const Device*> vsenses) {
+    if (vsenses.size() != vsenses_.size())
+        throw std::invalid_argument("NonlinearCCVS: control count mismatch");
+    for (const auto* vs : vsenses)
+        if (!vs)
+            throw std::invalid_argument("NonlinearCCVS: control pointer must not be null");
+    vsenses_ = std::move(vsenses);
+}
 
 void NonlinearCCVS::set_branch_index(int32_t idx) {
     branch_idx_ = idx;

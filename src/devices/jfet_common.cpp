@@ -66,6 +66,10 @@ std::unique_ptr<ParsedElement> parse_jfet_element(
                 if (icvals.size() >= 2) { j->ic_vgs = icvals[1]; j->ic_vgs_given = true; }
             } else if (key == "temp" || key == "dtemp" || key == "ic-vds" || key == "ic-vgs") {
                 j->instance_options.emplace_back(key, parse_spice_number(valstr));
+            } else {
+                // ngspice 47 INPdevParse (inpdpar.c): a keyword missing from
+                // JFETpTable (jfet.c, jfet2.c) fails the card.
+                ctx.error("JFET '" + j->name + "': unknown parameter (" + key + ")");
             }
         } else {
             std::string lower = to_lower(tokens[i]);
@@ -73,13 +77,19 @@ std::unique_ptr<ParsedElement> parse_jfet_element(
                 j->instance_options.emplace_back("off", 1.0);
                 continue;
             }
-            // Bare number = area factor (legacy SPICE2 syntax)
-            if (!j->geom.area_given) {
+            // Bare number = area factor (legacy SPICE2 syntax). INPdevParse
+            // reads one leading number; any other bare word is an unknown
+            // parameter.
+            bool leading_area = false;
+            if (!j->geom.area_given && i == 5) {
                 try {
                     j->geom.area = parse_spice_number(tokens[i]);
                     j->geom.area_given = true;
-                } catch (...) {}
+                    leading_area = true;
+                } catch (const ParseError&) {}
             }
+            if (!leading_area)
+                ctx.error("JFET '" + j->name + "': unknown parameter (" + tokens[i] + ")");
         }
     }
     return j;

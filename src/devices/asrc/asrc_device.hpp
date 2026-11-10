@@ -51,11 +51,9 @@ public:
                std::vector<int32_t> resolved_node_indices2,
                std::vector<const Device*> vsource_ptrs);
 
-    // Compatibility lowering prefixes hierarchical E/G VALUE sources with
-    // 'b' at the full-name level (for example bx1.e1).  The final hierarchy
-    // component still begins with E/G, so Device::device_type() would
-    // otherwise schedule the resulting ASRC with controlled sources instead
-    // of ngspice's B-device setup/load group.
+    // Compatibility lowering turns hierarchical E/G VALUE sources into B
+    // sources (for example x1.be1).  An ASRC is always in ngspice's B-device
+    // setup/load group, whatever its name.
     std::string device_type() const override { return "B"; }
 
     // -- Device interface --

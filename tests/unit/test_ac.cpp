@@ -123,3 +123,20 @@ TEST(FrequencyGrid, RejectsInvalidGrids) {
         std::numeric_limits<double>::infinity()).empty());
     EXPECT_TRUE(generate_frequencies(ACMode::LIN, 10, -1, 2).empty());
 }
+
+// ACsetParm (acsetp.c) rejects only negative frequencies and ACan (acan.c)
+// rejects a zero start only for DEC and OCT; ACan turns npoints < 1 into 1.
+// Noise keeps nsetparm.c's rejection of a zero start.
+TEST(FrequencyGrid, ZeroStartFollowsNgspiceAnalysisAndModeRules) {
+    EXPECT_EQ(generate_frequencies(ACMode::LIN, 3, 0, 2), (std::vector<double>{0.0, 1.0, 2.0}));
+    EXPECT_EQ(generate_frequencies(ACMode::LIN, 1, 0, 0), std::vector<double>{0.0});
+    EXPECT_EQ(frequency_sweep_error(ACMode::LIN, 3, 0, 2), nullptr);
+    EXPECT_STREQ(frequency_sweep_error(ACMode::DEC, 10, 0, 1e3), "AC startfreq <= 0");
+    EXPECT_STREQ(frequency_sweep_error(ACMode::OCT, 10, 0, 1e3), "AC startfreq <= 0");
+    EXPECT_NE(frequency_sweep_error(ACMode::LIN, 3, 1, -2), nullptr);
+    EXPECT_TRUE(generate_frequencies(ACMode::DEC, 10, 0, 1e3).empty());
+    EXPECT_EQ(generate_frequencies(ACMode::DEC, 0, 1, 1e3),
+              generate_frequencies(ACMode::DEC, 1, 1, 1e3));
+    EXPECT_TRUE(generate_frequencies(ACMode::LIN, 3, 0, 2, 1e-3, FrequencyAnalysis::Noise).empty());
+    EXPECT_NE(frequency_sweep_error(ACMode::LIN, 3, 0, 2, FrequencyAnalysis::Noise), nullptr);
+}

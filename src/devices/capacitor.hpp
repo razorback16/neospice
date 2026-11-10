@@ -36,11 +36,12 @@ public:
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
 
-    double capacitance() const { return cap_eff_; }
+    /// Capacitance of all m devices together (capask.c CAP_CAP).
+    double capacitance() const { return m_ * cap_eff_; }
     double capacitance_nom() const { return cap_nom_; }
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
-    std::optional<double> primary_value() const override { return cap_eff_; }
+    std::optional<double> primary_value() const override { return m_ * cap_eff_; }
     bool set_value(double value) override {
         cap_nom_ = value; cap_eff_ = value; return true;
     }
@@ -68,7 +69,7 @@ public:
 private:
     int32_t np_, nn_;
     double cap_nom_;       // original (nominal) capacitance
-    double cap_eff_;       // effective value after temperature/scale adjustment
+    double cap_eff_;       // one device after temperature/scale adjustment (CAPcapac, no m)
 
     double tc1_ = 0.0;
     double tc2_ = 0.0;

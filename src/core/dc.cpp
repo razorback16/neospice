@@ -39,18 +39,6 @@ static std::string to_lower(std::string s) {
     return s;
 }
 
-// ngspice-compatible branch current key: for hierarchical device names
-// (e.g. "x1.ehf"), prefix the element type letter → "i(e.x1.ehf)".
-static std::string make_branch_key(const std::string& dname) {
-    std::string lower = to_lower(dname);
-    auto dot = lower.rfind('.');
-    if (dot != std::string::npos && dot + 1 < lower.size()) {
-        char type_letter = lower[dot + 1];
-        return "i(" + std::string(1, type_letter) + "." + lower + ")";
-    }
-    return "i(" + lower + ")";
-}
-
 static SimOptions direct_attempt_options(const SimOptions& opts) {
     SimOptions direct_opts = opts;
     // NIiter raises any iteration limit below 100 to 100 (niiter.c).
@@ -482,15 +470,15 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     }
 
     // Branch currents for all devices with MNA branch variables
-    auto add_dc_current = [&](int32_t br, const std::string& dname) {
+    auto add_dc_current = [&](int32_t br, const std::string& key) {
         if (br >= 0 && br < n)
-            dc_result.branch_currents[make_branch_key(dname)] = solution[br];
+            dc_result.branch_currents[key] = solution[br];
     };
     for (const auto& dev : ckt.devices()) {
-        add_dc_current(dev->branch_index(), dev->name());
+        add_dc_current(dev->branch_index(), dev->branch_current_key());
         if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-            for (const auto& [key, br] : ltra->published_port_currents())
-                add_dc_current(br, key);
+            for (const auto& [suffix, br] : ltra->published_port_currents())
+                add_dc_current(br, ltra->branch_current_key(suffix));
     }
 
     // Dense node voltage array (ALL nodes, including internal)
@@ -570,12 +558,13 @@ struct SweepLevel {
     bool saved_given = false;  // TRCVgSave
 };
 
+// inp2dot.c rejects only a zero step.  A step that points away from stop is
+// accepted: dctrcurv.c's stop test ends that level before its first point.
 void validate_sweep_range(const DCSweepParam& p) {
     if (!std::isfinite(p.start) || !std::isfinite(p.stop) || !std::isfinite(p.step) ||
         p.step == 0.0)
         throw std::invalid_argument("DC sweep requires finite endpoints and a finite nonzero step");
-    if ((p.stop > p.start && p.step < 0) || (p.stop < p.start && p.step > 0))
-        throw std::invalid_argument("DC sweep step points away from stop");
+    // ngspice would loop forever on this sweep; neospice rejects it.
     if (p.start + p.step == p.start)
         throw std::invalid_argument("DC sweep step is too small to advance the source value");
 }
@@ -588,9 +577,8 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     if (params.empty() || params.size() > 2) {
         throw std::invalid_argument("DC sweep requires one or two sweep parameters");
     }
+    // Both levels may name the same source, as in ngspice 47.
     for (const auto& p : params) validate_sweep_range(p);
-    if (params.size() == 2 && to_lower(params[0].source_name) == to_lower(params[1].source_name))
-        throw std::invalid_argument("DC sweep sources must be distinct");
 
     const int32_t n         = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
@@ -692,8 +680,11 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     };
 
     // Save the swept quantities and put them back however the sweep ends,
-    // as the "all done, lets put everything back" block does.
-    for (auto& level : levels) {
+    // as the "all done, lets put everything back" block does.  dctrcurv.c
+    // saves each level just before it applies that level's start value, so
+    // when both levels name one source the outer level saves the inner start
+    // value, and the restore (inner level first) leaves the source there.
+    auto save_level = [&](SweepLevel& level) {
         switch (level.kind) {
         case SweepKind::Vsource: {
             auto* vs = static_cast<VSource*>(level.device);
@@ -714,13 +705,15 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
             level.saved = ckt.options.temp;
             break;
         }
-    }
+    };
     struct RestoreSweep {
         std::vector<SweepLevel>& levels;
         SourceTime& times;
         Circuit& ckt;
+        std::size_t saved_count = 0;  // levels whose value has been saved
         ~RestoreSweep() {
-            for (auto& level : levels) {
+            for (std::size_t k = 0; k < saved_count; ++k) {
+                auto& level = levels[k];
                 switch (level.kind) {
                 case SweepKind::Vsource: {
                     auto* vs = static_cast<VSource*>(level.device);
@@ -758,8 +751,8 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
             }
         }
     };
-    // Resolve every level before the first modification (dctrcurv.c's
-    // "found" loop), then apply the start values.
+    // Every level was resolved before the first modification (dctrcurv.c's
+    // "found" loop); now save each level and apply its start value.
     RestoreSweep restore{levels, saved_time, ckt};
 
     ckt.integrator_ctx.options = &ckt.options;
@@ -769,8 +762,9 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     for (int j = 0; j < 7; ++j) ctx.delta_old[j] = ctx.delta;
     ctx.order = 1;
     ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-
     for (auto& level : levels) {
+        save_level(level);
+        ++restore.saved_count;
         if (level.kind == SweepKind::Vsource)
             static_cast<VSource*>(level.device)->set_dc_given(true);
         else if (level.kind == SweepKind::Isource)
@@ -809,15 +803,15 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
         if (ckt.is_internal_node(i)) continue;
         sv_slots.push_back({"v(" + to_lower(ckt.node_name(i)) + ")", i});
     }
-    auto add_sweep_slot = [&](int32_t br, const std::string& dname) {
+    auto add_sweep_slot = [&](int32_t br, const std::string& key) {
         if (br >= 0 && br < n)
-            sc_slots.push_back({make_branch_key(dname), br});
+            sc_slots.push_back({key, br});
     };
     for (const auto& dev : ckt.devices()) {
-        add_sweep_slot(dev->branch_index(), dev->name());
+        add_sweep_slot(dev->branch_index(), dev->branch_current_key());
         if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-            for (const auto& [key, br] : ltra->published_port_currents())
-                add_sweep_slot(br, key);
+            for (const auto& [suffix, br] : ltra->published_port_currents())
+                add_sweep_slot(br, ltra->branch_current_key(suffix));
     }
 
     std::vector<std::vector<double>*> sv_ptrs, sc_ptrs;
@@ -905,6 +899,17 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
                DBL_EPSILON * 1e+03;
     };
 
+    // When both levels name one source, the inner sweep resets the value the
+    // outer level steps.  The outer stop test then sees the same value after
+    // every inner sweep but the first, unless it ends the sweep at once, and
+    // ngspice loops forever.  A repeated value at that test is such a cycle.
+    const bool shared_target =
+        nest_level == 1 &&
+        (levels[0].kind == SweepKind::Temperature
+             ? levels[1].kind == SweepKind::Temperature
+             : levels[0].device == levels[1].device);
+    std::vector<double> outer_values;
+
     int i = 0;
     bool first_time = true;
     for (;;) {
@@ -961,6 +966,14 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
         // ngspice would loop forever here; neospice rejects the sweep.
         if (value_of(level) == before)
             throw std::invalid_argument("DC sweep step is too small to advance the source value");
+        if (shared_target && i == nest_level && !past_stop(level)) {
+            const double value = value_of(level);
+            if (std::find(outer_values.begin(), outer_values.end(), value) != outer_values.end())
+                throw std::invalid_argument(
+                    "DC sweep: both levels sweep '" + level.name +
+                    "' and the outer level never reaches its stop value");
+            outer_values.push_back(value);
+        }
         if (level.kind == SweepKind::Temperature) {
             // The stop test comes first so CKTtemp never sees the step past
             // the end of the sweep.

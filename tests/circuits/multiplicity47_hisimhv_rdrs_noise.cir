@@ -1,0 +1,10 @@
+HiSIM_HV drain and source resistance noise with M=2
+* hsmhv2noi.c: 4kT * HSMHV2drainConductance, which already holds Mfactor/Rd.
+Vdd vdd 0 3.3
+Vin gate 0 1.0 AC 1
+Iload vdd drain 50u
+Rbig drain 0 1meg
+M1 drain gate 0 0 NMOD W=10u L=5u M=2
+.model NMOD NMOS LEVEL=73 CORSRD=3 CORDRIFT=0 COTHRML=1 RD=0.05 RS=0.05
+.noise V(drain) Vin dec 5 1k 10meg
+.end

@@ -73,9 +73,53 @@ TEST(Expression, Exponentiation) {
     EXPECT_DOUBLE_EQ(eval("9 ** 0.5"), 3.0);
 }
 
-TEST(Expression, ExponentiationRightAssociative) {
-    // 2 ** 3 ** 2 should be 2 ** (3 ** 2) = 2 ** 9 = 512
-    EXPECT_DOUBLE_EQ(eval("2 ** 3 ** 2"), 512.0);
+TEST(Expression, ExponentiationLeftAssociative) {
+    // ngspice 47 numparam formula() (xpressn.c) reduces a pending level-2
+    // power before it pushes the next one: 2 ** 3 ** 2 is (2 ** 3) ** 2.
+    EXPECT_DOUBLE_EQ(eval("2 ** 3 ** 2"), 64.0);
+    EXPECT_DOUBLE_EQ(eval("2 ^ 3 ^ 2"), 64.0);
+}
+
+// numparam has no XOR operator. fetchoperator() maps '**' to '^', and
+// operate() evaluates '^' as pow(fabs(x), y). Values checked against
+// ngspice 47 in PSpice compatibility mode.
+TEST(Expression, CaretIsNumparamPower) {
+    EXPECT_DOUBLE_EQ(eval("12^2"), 144.0);
+    EXPECT_DOUBLE_EQ(eval("2 ^ 2"), 4.0);
+    EXPECT_DOUBLE_EQ(eval("2^-2"), 0.25);
+    EXPECT_DOUBLE_EQ(eval("3*2^2"), 12.0);
+    EXPECT_DOUBLE_EQ(eval("2^2*3"), 12.0);
+    EXPECT_NEAR(eval("8^1/3"), 8.0 / 3.0, 1e-15);
+    EXPECT_DOUBLE_EQ(eval("1+2*3^2-4"), 15.0);
+    EXPECT_DOUBLE_EQ(eval("2^3>7"), 1.0);
+    EXPECT_DOUBLE_EQ(eval("0^0"), 1.0);
+    // pow(fabs(x), y): a negative base loses its sign.
+    EXPECT_DOUBLE_EQ(eval("(-2)^3"), 8.0);
+    EXPECT_DOUBLE_EQ(eval("(-8)^(1/3)"), 2.0);
+    // A sign that opens a formula is the level-4 binary minus.
+    EXPECT_DOUBLE_EQ(eval("-2^2"), -4.0);
+    EXPECT_DOUBLE_EQ(eval("-2**2"), -4.0);
+    EXPECT_DOUBLE_EQ(eval("- 2^2"), -4.0);
+    EXPECT_NEAR(eval("-2^0.5"), -std::sqrt(2.0), 1e-15);
+    EXPECT_DOUBLE_EQ(eval("1-2^2"), -3.0);
+    // A '-' after a binary operator negates the number that follows it.
+    EXPECT_DOUBLE_EQ(eval("2*-3^2"), 18.0);
+    EXPECT_DOUBLE_EQ(eval("2+-3^2"), 11.0);
+    EXPECT_DOUBLE_EQ(eval("(2)^-3^2"), 1.0 / 64.0);
+    EXPECT_DOUBLE_EQ(eval("max(1,-2^2)"), 1.0);
+}
+
+TEST(Expression, CaretWithParameters) {
+    std::unordered_map<std::string, double> p{
+        {"vout", 12.0}, {"rl", 12.0}, {"vin", 9.9}, {"d", 0.5}, {"x", 3.0}};
+    // smps_cb.lib BOOSTDCM: the baseline read VOUT^2 as XOR, so IA was 0
+    // and the PWM switch resistor {VAC/IA} was infinite.
+    EXPECT_NEAR(eval_expression("{-((VOUT^2)/RL/VIN)*D}", p),
+                -(144.0 / 12.0 / 9.9) * 0.5, 1e-15);
+    EXPECT_DOUBLE_EQ(eval_expression("x^2", p), 9.0);
+    EXPECT_DOUBLE_EQ(eval_expression("-x^2", p), -9.0);
+    EXPECT_DOUBLE_EQ(eval_expression("(-x)^3", p), 27.0);
+    EXPECT_DOUBLE_EQ(eval_expression("2^(-x)", p), 0.125);
 }
 
 TEST(Expression, ExponentiationPrecedence) {
@@ -238,8 +282,9 @@ TEST(Expression, ParamInFunction) {
     EXPECT_NEAR(eval("sqrt(r)", p), 3.0, 1e-12);
 }
 
-TEST(Expression, UnknownParamReturnsZero) {
-    EXPECT_DOUBLE_EQ(eval("unknown_param"), 0.0);
+TEST(Expression, UnknownParamThrows) {
+    // ngspice 47 numparam: "Undefined parameter [unknown_param]".
+    EXPECT_THROW(eval("unknown_param"), ParseError);
 }
 
 // ============================================================
@@ -287,24 +332,47 @@ TEST(ResolveParams, BracedExpression) {
     EXPECT_NEAR(result.at("y"), 2e-6, 1e-20);
 }
 
-TEST(ResolveParams, CircularDependencyDefaultsToZero) {
+TEST(ResolveParams, CircularDependencyLeftUndefined) {
     std::vector<std::pair<std::string, std::string>> raw = {
         {"a", "b + 1"},
         {"b", "a + 1"},
+        {"c", "2"},
     };
     auto result = resolve_params(raw);
-    // Circular deps default to 0; one will eval as 0+1=1, the other as 1+1=2
-    EXPECT_TRUE(result.count("a") > 0);
-    EXPECT_TRUE(result.count("b") > 0);
+    // No value is invented for a circular definition; any use of it fails.
+    EXPECT_EQ(result.count("a"), 0u);
+    EXPECT_EQ(result.count("b"), 0u);
+    EXPECT_DOUBLE_EQ(result.at("c"), 2.0);
 }
 
-TEST(ResolveParams, SelfCircularDefaultsToZero) {
+TEST(ResolveParams, SelfCircularLeftUndefined) {
     std::vector<std::pair<std::string, std::string>> raw = {
         {"a", "a + 1"},
     };
     auto result = resolve_params(raw);
-    // Self-circular: 'a' defaults to 0, then a = 0 + 1 = 1
-    EXPECT_TRUE(result.count("a") > 0);
+    EXPECT_EQ(result.count("a"), 0u);
+}
+
+TEST(ResolveParams, InnerBraceLeftUndefined) {
+    // ngspice 47 numparam: "Syntax error: letter [{]" for any brace other
+    // than one pair around the whole value.
+    std::vector<std::pair<std::string, std::string>> raw = {
+        {"a", "1"},
+        {"b", "2*{a}"},
+        {"c", "{2*{a}}"},
+        {"d", "{2*a}"},
+    };
+    auto result = resolve_params(raw);
+    EXPECT_EQ(result.count("b"), 0u);
+    EXPECT_EQ(result.count("c"), 0u);
+    EXPECT_DOUBLE_EQ(result.at("d"), 2.0);
+}
+
+TEST(ResolveParams, EnclosingScopeLookup) {
+    std::unordered_map<std::string, double> base = {{"g", 3.0}};
+    std::vector<std::pair<std::string, std::string>> raw = {{"x", "{2*g}"}};
+    auto result = resolve_params(raw, &base);
+    EXPECT_DOUBLE_EQ(result.at("x"), 6.0);
 }
 
 TEST(ResolveParams, Literals) {

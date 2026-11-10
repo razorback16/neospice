@@ -187,14 +187,116 @@ TEST(DCSweep, RejectsInvalidRangesAndUnsupportedDimensions) {
     const double inf = std::numeric_limits<double>::infinity();
     for (const DCSweepParam& parameter : std::vector<DCSweepParam>{
              {"V1", nan, 1, 1}, {"V1", 0, inf, 1}, {"V1", 0, 1, inf},
-             {"V1", 0, 1, 0}, {"V1", 0, 1, -1}, {"V1", 1, 0, 1},
-             {"V1", 1e20, 2e20, 1}}) {
+             {"V1", 0, 1, 0}, {"V1", 1e20, 2e20, 1}}) {
         EXPECT_THROW(sim.run_dc_sweep(ckt, {parameter}), std::invalid_argument);
     }
     EXPECT_THROW(sim.run_dc_sweep(ckt, {{"V1", 0, 1, 1}, {"V1", 0, 1, 1},
                                       {"V1", 0, 1, 1}}), std::invalid_argument);
-    EXPECT_THROW(sim.run_dc_sweep(ckt, {{"V1", 0, 1, 1}, {"v1", 0, 1, 1}}),
-                 std::invalid_argument);
+}
+
+namespace {
+
+// Loads a .dc fixture into ngspice 47, runs it, then runs .op on the same
+// circuit, which shows the values the sweep restored.  Neospice does the same
+// on one Circuit.  Returns the neospice sweep.
+DCSweepResult expect_sweep_then_op_matches_ngspice47(const std::string& file,
+                                                     std::size_t points) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + file;
+    NgspiceRunner ngspice;
+    ngspice.load(path);
+    ngspice.command("run");
+    ngspice.command("op");
+    const DCResult reference_op = ngspice.read_dc();
+    DCSweepResult reference;
+    if (points > 0) {
+        reference = ngspice.read_dc_sweep();
+    } else {
+        // read_dc_sweep rejects an empty plot; check its vectors directly.
+        NgspiceLib lib;
+        std::string plot;
+        char** plots = lib.all_plots();
+        for (int k = 0; plots && plots[k]; ++k)
+            if (std::string(plots[k]).rfind("dc", 0) == 0) plot = plots[k];
+        EXPECT_FALSE(plot.empty());
+        char** vecs = lib.all_vecs(plot);
+        std::size_t count = 0;
+        for (int k = 0; vecs && vecs[k]; ++k, ++count) {
+            const auto info = lib.get_vec_info(plot + "." + vecs[k]);
+            EXPECT_TRUE(info != nullptr) << vecs[k];
+            if (info) EXPECT_EQ(info->v_length, 0) << vecs[k];
+        }
+        EXPECT_GT(count, 0u);
+    }
+
+    Simulator sim;
+    auto ckt = sim.load(path);
+    auto run = sim.run(ckt);
+    EXPECT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    if (!std::holds_alternative<DCSweepResult>(run.analysis)) return {};
+    auto actual = std::get<DCSweepResult>(run.analysis);
+    EXPECT_TRUE(actual.status.converged);
+    EXPECT_EQ(actual.sweep_values.size(), points);
+    if (points > 0) {
+        EXPECT_EQ(reference.sweep_values.size(), points);
+        const auto cmp = compare_dc_sweep(reference, actual, {1e-12, 1e-15});
+        EXPECT_TRUE(cmp.passed) << file << ": " << cmp.worst_signal << " error "
+                                << cmp.worst_error;
+        EXPECT_EQ(cmp.signals.size(), reference.voltages.size() + reference.currents.size());
+    } else {
+        EXPECT_FALSE(actual.voltages.empty());
+        for (const auto& [name, values] : actual.voltages) EXPECT_TRUE(values.empty()) << name;
+        for (const auto& [name, values] : actual.currents) EXPECT_TRUE(values.empty()) << name;
+    }
+
+    const auto actual_op = sim.run_dc(ckt);
+    const auto cmp_op = compare_dc(reference_op, actual_op, {1e-12, 1e-15});
+    EXPECT_TRUE(cmp_op.passed) << file << " .op after the sweep: " << cmp_op.worst_signal
+                               << " error " << cmp_op.worst_error;
+    EXPECT_FALSE(cmp_op.signals.empty());
+    return actual;
+}
+
+} // namespace
+
+// inp2dot.c rejects only a zero step.  A step that points away from stop
+// passes dctrcurv.c's stop test at once: no rows, success, V1 restored.
+TEST(DCSweep, AwayPointingStepGivesEmptySweepAsInNgspice47) {
+    expect_sweep_then_op_matches_ngspice47("dc_sweep_away_step.cir", 0);
+}
+
+// An away-pointing inner level steps the outer level before the first point,
+// so V2's start value is skipped and each point is at V1's start.
+TEST(DCSweep, AwayPointingInnerStepMatchesNgspice47) {
+    const auto actual = expect_sweep_then_op_matches_ngspice47("dc_sweep_away_inner.cir", 2);
+    EXPECT_EQ(actual.sweep_values, (std::vector<double>{0, 0}));
+    ASSERT_EQ(actual.voltage("b").size(), 2u);
+    EXPECT_DOUBLE_EQ(actual.voltage("b")[0], 1.0);
+    EXPECT_DOUBLE_EQ(actual.voltage("b")[1], 2.0);
+}
+
+// Both levels may name one source.  The first point is at the outer start
+// value, and the restore leaves V1 at the inner start value, as in 47.
+TEST(DCSweep, RepeatedSourceSweepAndRestoreMatchNgspice47) {
+    const auto actual =
+        expect_sweep_then_op_matches_ngspice47("dc_sweep_repeated_source.cir", 3);
+    EXPECT_EQ(actual.sweep_values, (std::vector<double>{0.5, 0.75, 1.0}));
+}
+
+// Here the inner sweep resets V1 below the outer stop after every outer step,
+// so ngspice 47 never finishes.  Neospice rejects the sweep, as it rejects a
+// step too small to change the value, and restores V1 as 47 would.
+TEST(DCSweep, RepeatedSourceSweepThatNeverEndsIsRejected) {
+    for (bool no_throw : {false, true}) {
+        Simulator sim;
+        auto ckt = sim.parse("Endless repeated sweep\nV1 in 0 0.25\nR1 in 0 1k\n.end\n");
+        ckt.options.no_throw = no_throw;
+        EXPECT_THROW(sim.run_dc_sweep(ckt, {{"V1", 0, 1, 0.5}, {"V1", 2, 3, 0.5}}),
+                     std::invalid_argument);
+        EXPECT_THROW(sim.run_dc_sweep(ckt, {{"temp", 0, 10, 5}, {"TEMP", 20, 30, 5}}),
+                     std::invalid_argument);
+        const auto op = sim.run_dc(ckt);
+        EXPECT_NEAR(op.node_voltages.at("v(in)"), 0.0, 1e-15);
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

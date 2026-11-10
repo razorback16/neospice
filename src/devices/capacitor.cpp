@@ -107,6 +107,8 @@ void Capacitor::evaluate(const std::vector<double>& voltages,
     // Legacy path: explicit companion model (for standalone unit tests)
     if (!transient_) return;
 
+    // cap_eff_ is one device's capacitance; the m devices in parallel enter
+    // at the stamp, as in the state-vector path (capload.c).
     double g_eq, i_eq;
 
     if (integration_method_ == 1 && gear_ready_) {
@@ -124,22 +126,24 @@ void Capacitor::evaluate(const std::vector<double>& voltages,
         i_eq = g_eq * v_prev_ + i_prev_;
     }
 
-    add_if_valid(mat, off_pp_,  g_eq);
-    add_if_valid(mat, off_pn_, -g_eq);
-    add_if_valid(mat, off_np_, -g_eq);
-    add_if_valid(mat, off_nn_,  g_eq);
+    add_if_valid(mat, off_pp_,  m_ * g_eq);
+    add_if_valid(mat, off_pn_, -m_ * g_eq);
+    add_if_valid(mat, off_np_, -m_ * g_eq);
+    add_if_valid(mat, off_nn_,  m_ * g_eq);
 
-    add_rhs_if_valid(rhs, np_,  i_eq);
-    add_rhs_if_valid(rhs, nn_, -i_eq);
+    add_rhs_if_valid(rhs, np_,  m_ * i_eq);
+    add_rhs_if_valid(rhs, nn_, -m_ * i_eq);
 }
 
 void Capacitor::ac_stamp(const std::vector<double>& /*voltages*/,
                          NumericMatrix& /*G*/, NumericMatrix& C) {
-    // Capacitance stamps into C matrix only; G matrix gets no contribution
-    add_if_valid(C, off_pp_,  cap_eff_);
-    add_if_valid(C, off_pn_, -cap_eff_);
-    add_if_valid(C, off_np_, -cap_eff_);
-    add_if_valid(C, off_nn_,  cap_eff_);
+    // Capacitance stamps into C matrix only; G matrix gets no contribution.
+    // capacld.c: m * CKTomega * CAPcapac.
+    const double c = m_ * cap_eff_;
+    add_if_valid(C, off_pp_,  c);
+    add_if_valid(C, off_pn_, -c);
+    add_if_valid(C, off_np_, -c);
+    add_if_valid(C, off_nn_,  c);
 }
 
 void Capacitor::set_transient(double dt) {
@@ -292,12 +296,15 @@ void Capacitor::process_temperature(double sim_temp, double sim_tnom) {
     //   difference = (device_temp + dtemp) - tnom
     //   factor = 1 + tc1*diff + tc2*diff^2
     //   capac = capac * factor * scale
+    // CAPcapac is one device's capacitance. CAPm is applied once, where the
+    // device is loaded (capload.c, capacld.c), so the stored charge
+    // CAPqcap = CAPcapac * vcap is also per device.
     double tnom = sim_tnom;
     double temp = (temp_ > 0) ? temp_ : sim_temp;
     double dtemp = (temp_ > 0) ? 0.0 : dtemp_;
     double difference = (temp + dtemp) - tnom;
     double factor = 1.0 + tc1_ * difference + tc2_ * difference * difference;
-    cap_eff_ = cap_nom_ * factor * scale_ * m_;
+    cap_eff_ = cap_nom_ * factor * scale_;
 }
 
 void Capacitor::set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) {

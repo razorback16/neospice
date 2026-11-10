@@ -229,7 +229,11 @@ public:
 
     int32_t extra_vars() const override { return 1; }
     void assign_branch_index(int32_t& next) override {
-        set_branch_index(next); next += extra_vars();
+        // An F or H source may already have allocated this branch through
+        // CKTfndBranch (see CCCS::assign_early_branch_index).
+        if (branch_index() < 0) {
+            set_branch_index(next); next += extra_vars();
+        }
     }
     std::vector<std::string> output_currents() const override;
 

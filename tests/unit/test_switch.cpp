@@ -544,6 +544,8 @@ S1 out 0 ctrl 0 NOMODEL
     EXPECT_THROW(sim.parse(netlist), neospice::ParseError);
 }
 
+// ngspice 47 CSWsetup stops the run with "unknown controlling source" when
+// no branch device has the name (ParserPsaCompare checks this against 47).
 TEST(SwitchParser, ErrorWElementUnknownVSource) {
     Simulator sim;
     std::string netlist = R"(
@@ -555,10 +557,10 @@ W1 out 0 Vdoesnotexist WMOD
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    EXPECT_THROW(sim.parse(netlist), neospice::ParseError);
 }
 
-TEST(SwitchParser, ErrorTooFewTokensSElementSkipsWithWarning) {
+TEST(SwitchParser, ErrorTooFewTokensSElementThrows) {
     Simulator sim;
     std::string netlist = R"(
 S too few tokens
@@ -567,7 +569,8 @@ S1 out 0 ctrl
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    // ngspice 47 rejects the card, so the deck must not load without it.
+    EXPECT_THROW(sim.parse(netlist), neospice::ParseError);
 }
 
 TEST(SwitchParser, ErrorTooFewTokensWElement) {
@@ -581,7 +584,8 @@ W1 out 0 Vsense
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    // ngspice 47 rejects the card, so the deck must not load without it.
+    EXPECT_THROW(sim.parse(netlist), neospice::ParseError);
 }
 
 TEST(SwitchParser, ErrorWrongModelTypeForSElement) {
@@ -596,7 +600,8 @@ S1 out 0 ctrl 0 WRONGMOD
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    // ngspice 47 rejects the card, so the deck must not load without it.
+    EXPECT_THROW(sim.parse(netlist), neospice::ParseError);
 }
 
 TEST(SwitchParser, ErrorWrongModelTypeForWElement) {
@@ -612,7 +617,8 @@ W1 out 0 Vsense WRONGMOD
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    // ngspice 47 rejects the card, so the deck must not load without it.
+    EXPECT_THROW(sim.parse(netlist), neospice::ParseError);
 }
 
 // ===========================================================================

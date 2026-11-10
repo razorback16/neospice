@@ -1,0 +1,10 @@
+Multiplicity on C and L in transient (ngspice 47 capload.c, indload.c)
+* L1 (4m, m=4) and C1 (0.5n, m=2) act as 1m and 1n. C3 (1p, m=3) is 3p.
+V1 in 0 PULSE(0 1 0 1n 1n 5u 10u)
+R1 in n1 100
+L1 n1 n2 4m m=4
+C1 n2 0 0.5n m=2
+R3 in n3 1k
+C3 n3 0 1n m=3
+.tran 1n 20u
+.end

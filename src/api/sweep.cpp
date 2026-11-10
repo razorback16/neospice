@@ -51,6 +51,8 @@ SweepResult Simulator::run_sweep(const std::string& netlist,
     std::string prepare_error;
     try {
         NetlistParser parser;
+        parser.set_force_pspice_compat(pspice_compat_override_);
+        parser.set_force_ps_mode(ps_mode_override_);
         prepared = from_file ? parser.prepare_file(netlist) : parser.prepare(netlist);
     } catch (const std::exception& error) {
         prepare_error = error.what();

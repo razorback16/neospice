@@ -50,6 +50,8 @@ struct SimOptions {
     double xmu = 0.5;  // .option xmu: integration damping (0=BE, 0.5=trap)
     int maxord = 2;    // .option maxord (cktsopt.c, 1..6): 1 keeps backward Euler
     bool newtrunc = false; // .option newtrunc: global node-voltage LTE
+    double minbreak = 0.0; // .option minbreak (cktsopt.c OPT_MINBREAK); 0 = derive from delmin
+    bool nostepsizelimit = false; // front-end variable read by traninit.c
 
     // PSpice/LTspice compatibility mode (ngspice newcompat.ps || newcompat.lt,
     // selected via -D ngbehavior=ps/lt/psa). When set, devices apply the same

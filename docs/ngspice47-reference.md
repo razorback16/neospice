@@ -67,6 +67,13 @@ appear in negative tests only to check rejection, and in archived evidence.
 - Mixed model-card syntax such as `NPN LEVEL=4(IS=1e-14) TD=1u` preserves
   the model type and all parameters. Missing or incompatible Q models and
   unsupported BJT levels fail explicitly. See [model-card compatibility](model-card-compatibility.md).
+- A `.subckt` name defined twice in one scope (the deck or one subcircuit
+  body) keeps its first definition, with the 47 warning
+  `redefinition of .subckt NAME, ignored`. Each later definition is renamed
+  by replacing its first character with `_`, and the newest one holds that
+  name. As in 47, a call to the first definition takes its parameter values
+  from the newest header and binds them by position, so a count difference
+  is rejected.
 
 See [source compatibility](source-compatibility.md),
 [capabilities](capabilities.md), and [diode investigation](diode-coolmos-investigation.md).

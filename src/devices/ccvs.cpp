@@ -8,7 +8,7 @@ namespace neospice {
 CCVS::CCVS(std::string name,
            int32_t node_pos, int32_t node_neg,
            double rm,
-           const VSource* vsense)
+           const Device* vsense)
     : Device(std::move(name))
     , np_(node_pos)
     , nn_(node_neg)
@@ -17,6 +17,21 @@ CCVS::CCVS(std::string name,
 {
     if (!vsense_)
         throw std::invalid_argument("CCVS: vsense pointer must not be null");
+}
+
+CCVS::CCVS(std::string name,
+           int32_t node_pos, int32_t node_neg,
+           double rm)
+    : Device(std::move(name))
+    , np_(node_pos)
+    , nn_(node_neg)
+    , rm_(rm)
+{}
+
+void CCVS::bind_control(const Device* vsense) {
+    if (!vsense)
+        throw std::invalid_argument("CCVS: vsense pointer must not be null");
+    vsense_ = vsense;
 }
 
 void CCVS::set_branch_index(int32_t idx) {
@@ -30,6 +45,8 @@ std::vector<std::string> CCVS::output_currents() const {
 void CCVS::stamp_pattern(SparsityBuilder& builder) const {
     if (branch_idx_ < 0)
         throw std::logic_error("CCVS::stamp_pattern called before set_branch_index");
+    if (!vsense_)
+        throw std::logic_error("CCVS::stamp_pattern: controlling device not bound");
 
     int32_t sense_branch = vsense_->branch_index();
     if (sense_branch < 0)

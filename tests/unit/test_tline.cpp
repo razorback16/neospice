@@ -145,7 +145,7 @@ R1 out 0 50
     EXPECT_NEAR(tl->td(), 0.25 / 2e9, 1e-20);
 }
 
-TEST(TLineParser, MissingZ0SkipsWithWarning) {
+TEST(TLineParser, MissingZ0Throws) {
     const char* netlist = R"(
 Missing Z0
 V1 in 0 1
@@ -154,11 +154,12 @@ R1 out 0 50
 .op
 .end
 )";
+    // ngspice 47 trasetup.c: "t1: transmission line z0 must be given".
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
-TEST(TLineParser, MissingTDAndFThrows) {
+TEST(TLineParser, MissingTDAndFUsesReferenceDefaults) {
     const char* netlist = R"(
 Missing TD and F
 V1 in 0 1
@@ -167,8 +168,15 @@ R1 out 0 50
 .op
 .end
 )";
+    // ngspice 47 trasetup.c/tratemp.c: NL=0.25 and F=1e9 by default, so
+    // TD = 0.25 / 1e9.
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    auto ckt = parser.parse(netlist);
+    const TransmissionLine* tl = nullptr;
+    for (const auto& dev : ckt.devices())
+        if (auto* t = dynamic_cast<const TransmissionLine*>(dev.get())) tl = t;
+    ASSERT_NE(tl, nullptr);
+    EXPECT_DOUBLE_EQ(tl->td(), 0.25 / 1e9);
 }
 
 TEST(TLineParser, CaseInsensitive) {

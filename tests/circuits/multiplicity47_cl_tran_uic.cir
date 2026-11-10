@@ -1,0 +1,10 @@
+Multiplicity on C and L with UIC initial conditions
+* CAPinitCond and INDinitCond are per device: the charge state is
+* CAPcapac*IC and the flux state is INDinduct/m*IC (indload.c).
+I1 0 a PULSE(0 1m 0 1n 1n 2u 4u)
+R1 a 0 2k
+C1 a 0 0.25n m=4 ic=0.5
+L1 a b 2m m=2 ic=0.2m
+R2 b 0 50
+.tran 1n 10u uic
+.end

@@ -1,9 +1,11 @@
 #include "parser/netlist_parser.hpp"
 #include <charconv>
+#include <cstdarg>
 #include "parser/tokenizer.hpp"
 #include "parser/subcircuit.hpp"
 #include "parser/subcircuit_expand.hpp"
 #include "parser/conditionals.hpp"
+#include "parser/temper_params.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
 #include "devices/device_registry.hpp"
@@ -41,6 +43,58 @@
 
 namespace neospice {
 
+// A card of the circuit that cannot be built as written. It is input the
+// circuit uses, so the parse fails: dropping the card would simulate a
+// partial circuit (docs/source-compatibility.md, "Input errors").
+[[noreturn]] __attribute__((format(printf, 1, 2)))
+static void card_error(const char* fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    throw ParseError(buf);
+}
+
+// ngspice 47 INPdevParse (spicelib/parser/inpdpar.c) looks every keyword
+// after the device value up in the device's instance parameter table and
+// fails the card with "unknown parameter (name)" when it is absent. These
+// are the settable keywords of RESpTable (res.c), CAPpTable (cap.c) and
+// INDpTable (ind.c). RAC= on a resistor is a named neospice extension
+// (docs/source-compatibility.md).
+static void check_instance_keywords(const TokenizedLine& line, size_t from,
+                                    std::initializer_list<const char*> keywords) {
+    for (size_t k = from; k < line.tokens.size(); ++k) {
+        const std::string& tok = line.tokens[k];
+        const size_t eq = tok.find('=');
+        if (eq == std::string::npos || eq == 0) continue;
+        std::string key = tok.substr(0, eq);
+        std::transform(key.begin(), key.end(), key.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        bool known = false;
+        for (const char* kw : keywords) known = known || key == kw;
+        if (!known)
+            card_error("Line %d: %s: unknown parameter (%s)", line.line_number,
+                       line.tokens[0].c_str(), key.c_str());
+    }
+}
+
+// Give every device from a subcircuit the designator position expansion
+// recorded for its name.  Runs after the last device has been created and
+// before anything asks a device for its type or output name.
+static void bind_hierarchy_metadata(ParseState& state) {
+    if (state.hierarchical_designators.empty()) return;
+    std::string key;
+    for (const auto& dev : state.ckt.devices()) {
+        key = dev->name();
+        std::transform(key.begin(), key.end(), key.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (auto it = state.hierarchical_designators.find(key);
+            it != state.hierarchical_designators.end())
+            dev->set_designator_pos(it->second);
+    }
+}
+
 namespace {
 
 std::string to_lower(const std::string& s) {
@@ -75,6 +129,25 @@ static PolyHeader parse_poly_header(const std::vector<std::string>& tokens,
                                     size_t tok_offset, size_t kw_strip) {
     PolyHeader h;
     bool dim_in_token = false;
+    // SPICE2 bare count, "poly 2 a 0 b 0 ...". ngspice 47 translates a
+    // top-level POLY card with ENHtranslate_poly (xspice/enh/enhtrans.c):
+    // get_poly_dimension reads the token after "poly" with MIFgettok, which
+    // treats '(', ')', ',' and '=' as whitespace, and takes atoi() of it as
+    // the dimension, so the parentheses are optional there. The whole token
+    // is the count; control-node scanning resumes after it. (In a subcircuit
+    // the card never gets here: 47's translate() rejects a missing '('.)
+    if (type_tok.find('(') == std::string::npos && tokens.size() > 4 - tok_offset) {
+        const std::string& count = tokens[4 - tok_offset];
+        if (!count.empty() && std::isdigit(static_cast<unsigned char>(count.front()))) {
+            const int dim = std::atoi(count.c_str());
+            if (dim > 0) {
+                h.dim = dim;
+                h.scan_tok = 4 - tok_offset;
+                h.scan_off = std::min(count.find_first_of("(),="), count.size());
+                return h;
+            }
+        }
+    }
     const size_t open = type_tok.find('(');
     if (open != std::string::npos) {
         const size_t close = type_tok.find(')');
@@ -184,6 +257,70 @@ std::vector<TablePoint> parse_table_points(const std::string& joined) {
     return pts;
 }
 
+// The control expression and the table-point text of an E/G TABLE card.
+struct TableCard {
+    std::string control;  // the expression inside the outermost {...}
+    std::string points;   // everything after the closing '}'
+};
+
+// Read an E/G TABLE card the way ngspice 47 inp_compat does
+// (frontend/inpcom.c, E branch at 6250-6276, G branch at 6558-6587). The card
+// is read as one statement from the TABLE keyword (token kw_tok) to its end,
+// independent of how whitespace split it into tokens: the control may be glued
+// to its data ("{expr}(0,0)(100,100)", "{expr}=(0,0)"), span continuation
+// lines, or hold nested parameter braces ("{V(c)*{RI}}").
+//
+// 47 skips "table" and an optional '=', discards any text before the first
+// '{' (gettok_char(&cut_line, '{', FALSE, FALSE)) and takes the balanced
+// outermost {...} with gettok_char(&cut_line, '}', TRUE, TRUE). A card with no
+// '{' or no balancing '}' stops the run with "bad syntax", so it throws here.
+// In the remainder 47 blanks the first '=', '{' and '}' before reading pairs.
+//
+// Inner braces become parentheses. That is the PSpice-mode rem_double_braces
+// pass (frontend/inpcompat.c), which runs on every subcircuit line before
+// inp_compat. A nested group is a parameter expression, so in either mode it
+// evaluates to the same value as the parenthesised form.
+TableCard read_table_card(const std::vector<std::string>& tokens, size_t kw_tok,
+                          int line_number) {
+    std::string text;
+    for (size_t i = kw_tok; i < tokens.size(); ++i) {
+        if (!text.empty()) text += ' ';
+        text += tokens[i];
+    }
+    auto bad_syntax = [&]() {
+        throw ParseError("Line " + std::to_string(line_number) +
+                         ": Error: bad syntax in line " + text);
+    };
+    size_t pos = 5;  // past "table"
+    if (pos < text.size() && text[pos] == '=') ++pos;
+    const size_t open = text.find('{', pos);
+    if (open == std::string::npos) bad_syntax();
+    int depth = 0;
+    size_t close = std::string::npos;
+    for (size_t i = open; i < text.size(); ++i) {
+        if (text[i] == '{') {
+            ++depth;
+        } else if (text[i] == '}' && --depth == 0) {
+            close = i;
+            break;
+        }
+    }
+    if (close == std::string::npos) bad_syntax();
+
+    TableCard card;
+    card.control = text.substr(open + 1, close - open - 1);
+    for (char& c : card.control) {
+        if (c == '{') c = '(';
+        else if (c == '}') c = ')';
+    }
+    card.points = text.substr(close + 1);
+    for (char c : {'=', '{', '}'}) {
+        const size_t at = card.points.find(c);
+        if (at != std::string::npos) card.points[at] = ' ';
+    }
+    return card;
+}
+
 // Case-insensitive equality of a token against a lowercase literal, without
 // allocating a lowercased copy. Used in the hot per-line directive dispatch
 // loops (pass025 / pass04 / pass1) which would otherwise lowercase tokens[0]
@@ -273,12 +410,13 @@ std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
     // not silently become 0.
     auto eval_arg = [&](const std::string& t) -> double {
         try { return parse_spice_number(t); }
-        catch (...) {}
-        if (params) {
+        catch (const ParseError&) {
+            if (!params) throw;
             try { return eval_expression(t, *params); }
-            catch (...) {}
+            catch (const ParseError& e) {
+                throw ParseError("source function argument '" + t + "': " + e.what());
+            }
         }
-        return 0.0;
     };
     // Join tokens from idx onward to find (...) content
     std::string joined;
@@ -353,28 +491,33 @@ struct ParsedSourceSpec {
 };
 
 // Parse POLY coefficients from tokens starting at idx.
-// Handles both space-separated values and PSpice "(val,val,...)" form.
+// ngspice 47 reads every coefficient with MIFgettok (xspice/enh/enhtrans.c
+// two2three_translate), which treats whitespace, '(', ')' and ',' as token
+// delimiters (xspice/mif/mifutil.c). Split each token on that delimiter set,
+// so space-separated, comma-separated ("2.5M,-2.0M,-2.0M") and parenthesized
+// ("(1,2,3)") coefficient lists all yield the same vector. Scanning stops at
+// the first piece that is not a number.
 static void parse_poly_coeffs(const std::vector<std::string>& tokens, size_t& idx,
                                std::vector<double>& coeffs) {
+    auto is_delim = [](char c) {
+        return c == ',' || c == '(' || c == ')' ||
+               std::isspace(static_cast<unsigned char>(c));
+    };
     for (; idx < tokens.size(); ++idx) {
         const auto& tok = tokens[idx];
-        if (tok.empty()) continue;
-        if (tok.front() == '(' || (tok.size() > 1 && tok.front() == '(' && tok.back() == ')')) {
-            // Parenthesized comma-separated coefficients: (v1,v2,v3)
-            std::string inner = tok;
-            // Strip leading '(' and trailing ')'
-            if (inner.front() == '(') inner = inner.substr(1);
-            if (!inner.empty() && inner.back() == ')') inner.pop_back();
-            // Split by comma
-            std::istringstream ss(inner);
-            std::string part;
-            while (std::getline(ss, part, ',')) {
-                if (part.empty()) continue;
-                try { coeffs.push_back(parse_spice_number(part)); } catch (...) {}
-            }
-        } else {
-            try { coeffs.push_back(parse_spice_number(tok)); } catch (...) { break; }
+        size_t pos = 0;
+        bool bad = false;
+        while (pos < tok.size()) {
+            while (pos < tok.size() && is_delim(tok[pos])) ++pos;
+            if (pos >= tok.size()) break;
+            size_t end = pos;
+            while (end < tok.size() && !is_delim(tok[end])) ++end;
+            const std::string piece = tok.substr(pos, end - pos);
+            pos = end;
+            try { coeffs.push_back(parse_spice_number(piece)); }
+            catch (...) { bad = true; break; }
         }
+        if (bad) break;
     }
 }
 
@@ -413,26 +556,60 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
     const auto source_value = [&](const std::string& token) {
         if (params && (token.starts_with("{") || token.starts_with("'") ||
                        params->contains(to_lower(token))))
-            return eval_expression(token, *params, true);
+            return eval_expression(token, *params);
         return parse_spice_number(token);
     };
+    // A braced/quoted value or a parameter name is an expression; when it
+    // does not evaluate (an undefined parameter), the card fails as in
+    // ngspice 47 numparam rather than taking a value of 0.
+    const auto is_expression_token = [&](const std::string& token) {
+        return token.starts_with("{") || token.starts_with("'") ||
+               (params && params->contains(to_lower(token)));
+    };
+    const auto checked_source_value = [&](const std::string& token, const char* what) {
+        try {
+            return source_value(token);
+        } catch (const ParseError& e) {
+            throw ParseError(std::string("source ") + what + " '" + token +
+                             "' cannot be evaluated: " + e.what());
+        }
+    };
+
+    // ngspice 47 INPdevParse (inpdpar.c) reads an optional leading number
+    // before any keyword, and inp2v.c/inp2i.c set it as "dc" after every
+    // keyword has been parsed, so it overrides a later DC assignment.
+    std::optional<double> leading_dc;
 
     while (i < tokens.size()) {
         std::string lower = to_lower(tokens[i]);
 
-        if (lower == "dc") {
+        if (const auto keyed = source_keyed_value(tokens, i, {"dc"})) {
+            // DC=value, DC= value, DC =value and DC = value. INPgetTok
+            // (inpgtok.c) treats '=' as a separator, so these are the same
+            // "dc" instance parameter as "DC value". A value that cannot be
+            // read stops ngspice 47 with an error on the line.
+            try {
+                spec.dc_val = source_value(keyed->second);
+            } catch (const std::exception& e) {
+                throw ParseError("source DC value '" + keyed->second +
+                                 "' cannot be evaluated: " + e.what());
+            }
+            spec.dc_given = true;
+        } else if (lower == "dc=" ||
+                   (lower == "dc" && i + 1 < tokens.size() && tokens[i + 1] == "=")) {
+            // source_keyed_value found no value after the '='.
+            throw ParseError("source DC assignment has no value");
+        } else if (lower == "dc") {
             ++i;
             if (i < tokens.size()) {
-                try { spec.dc_val = source_value(tokens[i]); }
-                catch (...) { spec.dc_val = 0; }
+                spec.dc_val = checked_source_value(tokens[i], "DC");
                 spec.dc_given = true;
                 ++i;
             }
         } else if (lower == "ac") {
             ++i;
             if (i < tokens.size()) {
-                try { spec.ac_mag = source_value(tokens[i]); }
-                catch (...) { spec.ac_mag = 0; }
+                spec.ac_mag = checked_source_value(tokens[i], "AC magnitude");
                 ++i;
             }
             if (i < tokens.size()) {
@@ -442,11 +619,16 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
                     next_lower != "pwl" && next_lower != "exp" && next_lower != "sffm" &&
                     next_lower != "am" &&
                     next_lower.find('(') == std::string::npos) {
-                    try {
-                        spec.ac_phase = source_value(tokens[i]);
+                    if (is_expression_token(tokens[i])) {
+                        spec.ac_phase = checked_source_value(tokens[i], "AC phase");
                         ++i;
-                    } catch (...) {
-                        // Not a number, leave it for next iteration
+                    } else {
+                        try {
+                            spec.ac_phase = source_value(tokens[i]);
+                            ++i;
+                        } catch (const ParseError&) {
+                            // Not a number, leave it for next iteration
+                        }
                     }
                 }
             }
@@ -527,16 +709,27 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
         } else {
             // Try to parse as a bare DC value (no "DC" keyword).
             // ngspice treats a bare leading numeric value as VSRCdcGiven=TRUE.
-            try {
-                spec.dc_val = source_value(tokens[i]);
+            if (is_expression_token(tokens[i])) {
+                const double value = checked_source_value(tokens[i], "value");
+                if (i == start_idx) leading_dc = value;
+                else spec.dc_val = value;
                 spec.dc_given = true;
                 ++i;
-            } catch (...) {
+                continue;
+            }
+            try {
+                const double value = source_value(tokens[i]);
+                if (i == start_idx) leading_dc = value;
+                else spec.dc_val = value;
+                spec.dc_given = true;
+                ++i;
+            } catch (const ParseError&) {
                 ++i; // skip unknown token
             }
         }
     }
 
+    if (leading_dc) spec.dc_val = *leading_dc;
     return spec;
 }
 
@@ -711,6 +904,391 @@ void parse_func_def(const std::vector<std::string>& tokens,
     func_defs[fname] = std::move(def);
 }
 
+// Case-folded search for "gnd", as the text is already lower case at the
+// point ngspice 47 runs its own scan.
+static std::size_t find_gnd(const std::string& text, std::size_t from) {
+    for (std::size_t i = from; i + 3 <= text.size(); ++i) {
+        if ((text[i] == 'g' || text[i] == 'G') && (text[i + 1] == 'n' || text[i + 1] == 'N') &&
+            (text[i + 2] == 'd' || text[i + 2] == 'D'))
+            return i;
+    }
+    return std::string::npos;
+}
+
+// ngspice 47 search_plain_identifier(line, "gnd") (inpcom.c:5924).
+static bool has_plain_gnd(const std::string& token) {
+    const auto identifier_char = [](char c) {
+        return c == '_' || std::isalnum(static_cast<unsigned char>(c));
+    };
+    for (std::size_t p = find_gnd(token, 0); p != std::string::npos; p = find_gnd(token, p + 3)) {
+        if ((p == 0 || !identifier_char(token[p - 1])) &&
+            (p + 3 == token.size() || !identifier_char(token[p + 3])))
+            return true;
+    }
+    return false;
+}
+
+// ngspice 47 find_assignment (inpcom.c:874): the first '=' that is not part
+// of '==', '!=', '<=' or '>='.
+static std::size_t find_assignment(const std::string& text) {
+    for (std::size_t p = text.find('='); p != std::string::npos; p = text.find('=', p + 1)) {
+        if (p + 1 < text.size() && text[p + 1] == '=') { ++p; continue; }
+        if (p > 0 && (text[p - 1] == '!' || text[p - 1] == '<' || text[p - 1] == '>'))
+            continue;
+        return p;
+    }
+    return std::string::npos;
+}
+
+// ngspice 47 inp_fix_param_values (inpcom.c:4922, called at inpcom.c:1160
+// before numparam expands the deck) puts braces around the right-hand side of
+// an assignment unless the value already reads as a number, a brace
+// expression, a string or a boolean. "R 1 2 R=if((x==y),Rmin,Rmax)" thereby
+// becomes "R 1 2 R={if((x==y),Rmin,Rmax)}" and numparam evaluates it like any
+// other brace expression. The value extends to the next white space outside
+// parentheses.
+//
+// This applies the rule to device cards, the cards whose values neospice reads
+// as numbers. It leaves alone:
+//  - B cards, cards starting with "set" and cards naming ic.file, which 47
+//    also skips;
+//  - E and G cards, whose VALUE/TABLE expression neospice lowers from the
+//    whole rest of the card, as 47 inp_compat does;
+//  - X cards and dot cards (.param, .model, .subckt), whose values neospice
+//    already reads as expressions;
+//  - '[' vector and '<' complex values, which only XSPICE A cards take, and
+//    neospice rejects A cards;
+//  - quoted values: 47 has turned 'expr' into {expr} by this point
+//    (inp_change_quotes) and neospice reads 'expr' as an expression.
+// Only an assignment written in one token (key=value) is braced.
+static void brace_assignment_values(std::vector<TokenizedLine>& lines) {
+    const auto starts_ci = [](const std::string& text, const char* prefix) {
+        const std::size_t length = std::strlen(prefix);
+        return text.size() >= length && iequals(text.substr(0, length), prefix);
+    };
+    const auto digit = [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; };
+    for (auto& line : lines) {
+        auto& tokens = line.tokens;
+        if (tokens.empty() || tokens[0].empty()) continue;
+        const char type = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[0][0])));
+        if (type == '.' || type == 'b' || type == 'e' || type == 'g' || type == 'x') continue;
+        if (starts_ci(tokens[0], "set")) continue;
+        if (std::any_of(tokens.begin(), tokens.end(), [](const std::string& t) {
+                return t.find("ic.file") != std::string::npos;
+            }))
+            continue;
+        for (std::size_t i = 1; i < tokens.size(); ++i) {
+            const std::size_t eq = find_assignment(tokens[i]);
+            if (eq == std::string::npos || eq == 0 || eq + 1 == tokens[i].size()) continue;
+            const std::string value = tokens[i].substr(eq + 1);
+            const char c0 = value[0];
+            const char c1 = value.size() > 1 ? value[1] : '\0';
+            const char c2 = value.size() > 2 ? value[2] : '\0';
+            if (digit(c0) || c0 == '{' || c0 == '.' || c0 == '"' || c0 == '\'' ||
+                c0 == '[' || c0 == '<' ||
+                ((c0 == '-' || c0 == '+') && digit(c1)) ||
+                ((c0 == '-' || c0 == '+') && c1 == '.' && digit(c2)) ||
+                starts_ci(value, "true") || starts_ci(value, "false"))
+                continue;
+            // The value runs to white space outside parentheses, so an
+            // argument list written with spaces continues into later tokens.
+            int parens = 0;
+            for (char c : value) {
+                if (c == '(') ++parens;
+                else if (c == ')') --parens;
+            }
+            std::string braced = tokens[i].substr(0, eq + 1) + "{" + value;
+            std::size_t last = i;
+            while (parens > 0 && last + 1 < tokens.size()) {
+                const std::string& next = tokens[++last];
+                braced += ' ';
+                braced += next;
+                for (char c : next) {
+                    if (c == '(') ++parens;
+                    else if (c == ')') --parens;
+                }
+            }
+            braced += '}';
+            tokens[i] = std::move(braced);
+            tokens.erase(tokens.begin() + static_cast<std::ptrdiff_t>(i) + 1,
+                         tokens.begin() + static_cast<std::ptrdiff_t>(last) + 1);
+        }
+    }
+}
+
+// ngspice 47 inp_poly_2g6_compat (inpcom.c:9793). SPICE2G6 lets a
+// one-dimensional polynomial E, F, G or H card omit "poly(1)":
+// "h1 2 0 vled -.8 93.3" is V = -0.8 + 93.3*I(vled). ngspice 47 inserts
+// "poly(1)" as the fourth white-space token of every such card whose fourth
+// logical token is not a source keyword and that has more tokens after the
+// controls and the gain, unless the next one starts with "ic=" or "m=".
+// The cards that are too short for the walk stop the run ("No circuit
+// loaded!", see reject_short_controlled_source). The walk below is a port of
+// 47's, applied to the card text
+// as 47 holds it at that point: quotes turned into braces
+// (inp_change_quotes) and no white space around '=' (inp_remove_ws).
+namespace {
+namespace poly_2g6 {
+
+constexpr std::size_t kNull = std::string::npos;
+
+bool is_space(char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; }
+
+std::size_t skip_ws(const std::string& s, std::size_t p) {
+    while (p < s.size() && is_space(s[p])) ++p;
+    return p;
+}
+
+// string.c nexttok: skip one token; a ',' outside parentheses ends it.
+std::size_t nexttok(const std::string& s, std::size_t p) {
+    if (p == kNull) return kNull;
+    p = skip_ws(s, p);
+    if (p >= s.size()) return kNull;
+    int paren = 0;
+    for (; p < s.size() && !is_space(s[p]); ++p) {
+        if (s[p] == '(') ++paren;
+        else if (s[p] == ')') --paren;
+        else if (s[p] == ',' && paren < 1) break;
+    }
+    while (p < s.size() && (is_space(s[p]) || s[p] == ',')) ++p;
+    return p;
+}
+
+// string.c nexttok_noparens: '(', ')' and ',' end a token as white space does.
+std::size_t nexttok_noparens(const std::string& s, std::size_t p) {
+    if (p == kNull) return kNull;
+    p = skip_ws(s, p);
+    if (p >= s.size()) return kNull;
+    for (; p < s.size() && !is_space(s[p]); ++p)
+        if (s[p] == '(' || s[p] == ')' || s[p] == ',') break;
+    while (p < s.size() &&
+           (is_space(s[p]) || s[p] == ',' || s[p] == '(' || s[p] == ')'))
+        ++p;
+    return p;
+}
+
+// gettok_char(&s, '}', TRUE, TRUE) as the walk uses it: skip a nested
+// {...} group and the white space after it. An unclosed group runs to the
+// end of the line.
+std::size_t skip_brace_group(const std::string& s, std::size_t p) {
+    p = skip_ws(s, p);
+    int count = 0;
+    for (; p < s.size(); ++p) {
+        if (s[p] == '{') ++count;
+        else if (s[p] == '}') --count;
+        if (count == 0) break;
+    }
+    if (p >= s.size()) return s.size();
+    return skip_ws(s, p + 1);
+}
+
+bool ciprefix(const char* prefix, const std::string& s, std::size_t p) {
+    for (; *prefix; ++prefix, ++p) {
+        if (p >= s.size() ||
+            std::tolower(static_cast<unsigned char>(s[p])) != *prefix)
+            return false;
+    }
+    return true;
+}
+
+// The card text the 47 walk reads: inp_change_quotes turns each pair of
+// single quotes into braces, inp_remove_ws drops white space next to '='.
+std::string walk_text(const std::vector<std::string>& tokens) {
+    std::string joined;
+    for (const auto& token : tokens) {
+        if (!joined.empty()) joined += ' ';
+        joined += token;
+    }
+    bool open_quote = false;
+    for (char& c : joined) {
+        if (c == '\'') {
+            c = open_quote ? '}' : '{';
+            open_quote = !open_quote;
+        }
+    }
+    std::string text;
+    for (std::size_t i = 0; i < joined.size(); ++i) {
+        if (is_space(joined[i])) {
+            const std::size_t next = skip_ws(joined, i);
+            if (next < joined.size() && joined[next] != '=') text += ' ';
+            i = next - 1;
+            continue;
+        }
+        text += joined[i];
+        if (joined[i] == '=') i = skip_ws(joined, i + 1) - 1;
+    }
+    return text;
+}
+
+enum class Action { keep, insert_poly, reject_syntax, reject_parameters };
+
+Action classify(const std::string& s, char type) {
+    std::size_t p = 0;
+    p = nexttok_noparens(s, p);
+    p = nexttok_noparens(s, p);
+    p = nexttok_noparens(s, p);
+    if (p == kNull) return Action::reject_syntax;
+    for (const char* keyword : {"poly", "value", "vol", "table", "laplace", "cur",
+                                "vccs", "vcvs", "ccvs", "cccs"})
+        if (ciprefix(keyword, s, p)) return Action::keep;
+    if (type == 'e' || type == 'g') {
+        p = nexttok_noparens(s, p);
+        p = nexttok_noparens(s, p);
+        if (p == kNull) return Action::reject_parameters;
+        if (ciprefix("table", s, p)) return Action::keep;
+    } else {
+        p = nexttok(s, p);
+        if (p == kNull) return Action::reject_parameters;
+    }
+    if (s[p] == '{')
+        p = skip_brace_group(s, p);
+    else
+        p = nexttok(s, p);
+    if (p == kNull) return Action::reject_parameters;
+    if (p >= s.size()) return Action::keep;
+    if (ciprefix("ic=", s, p) || ciprefix("m=", s, p)) return Action::keep;
+    return Action::insert_poly;
+}
+
+// 47 inserts the token after three nexttok() steps over the card. Find that
+// point in the token list, splitting a token when a ',' ends the step inside
+// it.
+void insert_poly(std::vector<std::string>& tokens) {
+    std::string joined;
+    std::vector<std::size_t> starts;
+    for (const auto& token : tokens) {
+        if (!joined.empty()) joined += ' ';
+        starts.push_back(joined.size());
+        joined += token;
+    }
+    std::size_t p = nexttok(joined, nexttok(joined, nexttok(joined, 0)));
+    if (p == kNull) p = joined.size();
+    std::size_t index = tokens.size();
+    for (std::size_t i = 0; i < tokens.size(); ++i) {
+        const std::size_t end = starts[i] + tokens[i].size();
+        if (p <= starts[i]) { index = i; break; }
+        if (p < end) {
+            std::string tail = tokens[i].substr(p - starts[i]);
+            tokens[i].erase(p - starts[i]);
+            tokens.insert(tokens.begin() + static_cast<std::ptrdiff_t>(i) + 1, std::move(tail));
+            index = i + 1;
+            break;
+        }
+    }
+    tokens.insert(tokens.begin() + static_cast<std::ptrdiff_t>(index), "poly(1)");
+}
+
+} // namespace poly_2g6
+} // namespace
+
+static void poly_2g6_compat(std::vector<TokenizedLine>& lines) {
+    for (auto& line : lines) {
+        auto& tokens = line.tokens;
+        if (tokens.empty() || tokens[0].empty()) continue;
+        const char type = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[0][0])));
+        if (type != 'e' && type != 'f' && type != 'g' && type != 'h') continue;
+        if (poly_2g6::classify(poly_2g6::walk_text(tokens), type) ==
+            poly_2g6::Action::insert_poly)
+            poly_2g6::insert_poly(tokens);
+    }
+}
+
+// The cards too short for the inp_poly_2g6_compat walk stop the whole run in
+// ngspice 47. 47 has commented out the unused subcircuits by then
+// (comment_out_unused_subckt_models), so neospice checks the cards it
+// builds, not every card of a library.
+static void reject_short_controlled_source(const TokenizedLine& line, char type) {
+    const auto action = poly_2g6::classify(poly_2g6::walk_text(line.tokens), type);
+    if (action != poly_2g6::Action::reject_syntax &&
+        action != poly_2g6::Action::reject_parameters)
+        return;
+    std::string card;
+    for (const auto& token : line.tokens) card += (card.empty() ? "" : " ") + token;
+    throw ParseError("Line " + std::to_string(line.line_number) +
+                     (action == poly_2g6::Action::reject_syntax
+                          ? ": bad syntax of line '"
+                          : ": not enough parameters in line '") +
+                     card + "'; no circuit loaded");
+}
+
+// ngspice 47 inp_fix_gnd_name (inpcom.c:2354): replace a gnd delimited by
+// white space, ',', '(' or ')' with 0 on every card after its first token.
+// In ps mode the cards from a .subckt line that names gnd through the next
+// .ends are left alone, so there gnd is an ordinary formal or local node.
+// Any .ends ends that range, including the .ends of a nested definition.
+// ngspice removes the white space around '=' earlier (.param gnd = 1k stays a
+// parameter), so a token next to a separate '=' is not delimited here.
+static void fix_gnd_names(std::vector<TokenizedLine>& lines, bool ps_mode) {
+    const auto starts_with = [](const std::string& text, const char* prefix) {
+        const std::size_t length = std::strlen(prefix);
+        return text.size() >= length && iequals(text.substr(0, length), prefix);
+    };
+    const auto space_or = [](char c, char other) {
+        return std::isspace(static_cast<unsigned char>(c)) != 0 || c == ',' || c == other;
+    };
+    bool keep_gnd = false;
+    for (auto& line : lines) {
+        auto& tokens = line.tokens;
+        if (tokens.empty()) continue;
+        if (ps_mode) {
+            if (starts_with(tokens[0], ".subckt") &&
+                std::any_of(tokens.begin() + 1, tokens.end(), has_plain_gnd))
+                keep_gnd = true;
+            if (starts_with(tokens[0], ".ends")) keep_gnd = false;
+        }
+        if (keep_gnd) continue;
+        for (std::size_t i = 1; i < tokens.size(); ++i) {
+            auto& token = tokens[i];
+            for (std::size_t p = find_gnd(token, 0); p != std::string::npos;) {
+                const bool glued_before = p == 0 && i > 1 && tokens[i - 1].back() == '=';
+                const bool glued_after = p + 3 == token.size() && i + 1 < tokens.size() &&
+                                         tokens[i + 1].front() == '=';
+                const bool before = p == 0 ? !glued_before : space_or(token[p - 1], '(');
+                const bool after = p + 3 == token.size() ? !glued_after : space_or(token[p + 3], ')');
+                if (before && after) {
+                    token.replace(p, 3, "0");
+                    p = find_gnd(token, p + 1);
+                } else {
+                    p = find_gnd(token, p + 3);
+                }
+            }
+        }
+    }
+}
+
+// ngspice 47 inp_compat (inpcom.c:7061-7098) replaces a K card that names
+// more than two inductors with one two-inductor card per pair, before any
+// subcircuit is expanded:
+//   K1 L1 L2 L3 k  ->  K1_1_2 L1 L2 k, K1_1_3 L1 L3 k, K1_2_3 L2 L3 k
+// Every token between the name and the last one is an inductor name. The
+// new cards follow the original in pair order and the original is dropped.
+static void split_multi_inductor_k(std::vector<TokenizedLine>& lines) {
+    std::vector<TokenizedLine> out;
+    out.reserve(lines.size());
+    for (auto& line : lines) {
+        const auto& tokens = line.tokens;
+        const bool is_k = !tokens.empty() && !tokens[0].empty() &&
+                          std::tolower(static_cast<unsigned char>(tokens[0][0])) == 'k';
+        if (!is_k || tokens.size() < 5) {
+            out.push_back(std::move(line));
+            continue;
+        }
+        const std::size_t inductors = tokens.size() - 2;
+        for (std::size_t a = 0; a + 1 < inductors; ++a) {
+            for (std::size_t b = a + 1; b < inductors; ++b) {
+                TokenizedLine pair;
+                pair.line_number = line.line_number;
+                pair.designator_pos = line.designator_pos;
+                pair.tokens = {tokens[0] + "_" + std::to_string(a + 1) + "_" +
+                                   std::to_string(b + 1),
+                               tokens[1 + a], tokens[1 + b], tokens.back()};
+                out.push_back(std::move(pair));
+            }
+        }
+    }
+    lines = std::move(out);
+}
+
 Circuit NetlistParser::parse(const std::string& netlist) {
     auto prepared = prepare(netlist);
     // Keep the extracted definitions inspectable through subcircuit_defs().
@@ -746,6 +1324,12 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     }
 
     prepared.lines = tokenize(trimmed);
+    fix_gnd_names(prepared.lines, ps_mode(dialect_));
+    brace_assignment_values(prepared.lines);
+    poly_2g6_compat(prepared.lines);
+    split_multi_inductor_k(prepared.lines);
+    if (ps_mode(dialect_)) add_pspice_predefined_params(prepared.lines);
+    fix_temper_in_param(prepared.lines);
     pass0_extract_subcircuits(prepared.lines, prepared.subcircuit_defs);
     return prepared;
 }
@@ -780,6 +1364,7 @@ Circuit NetlistParser::build_circuit(
     pass1_collect_models_params(state);
     pass2_parse_elements(state);
     pass3_resolve_deferred(state);
+    bind_hierarchy_metadata(state);
 
     ckt.finalize();
     return ckt;
@@ -790,7 +1375,8 @@ Circuit NetlistParser::build_circuit(
 // ---------------------------------------------------------------------------
 void NetlistParser::pass0_extract_subcircuits(
     std::vector<TokenizedLine>& lines,
-    std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs) {
+    std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
+    bool root_is_circuit) {
     {
         subcircuit_defs.clear();
         std::vector<TokenizedLine> remaining_lines;
@@ -800,6 +1386,19 @@ void NetlistParser::pass0_extract_subcircuits(
         SubcircuitDef current_def;
         // Stack of outer defs when nesting deeper than 1
         std::vector<SubcircuitDef> def_stack;
+        // Top-level names already declared (declare_subcircuit renames later ones).
+        std::unordered_set<std::string> declared;
+        // Names declared in each open scope, outermost first, for the ngspice
+        // 47 inp_add_levels()/add_subckt() redefinition warning. Nested
+        // definitions are renamed when their enclosing body is expanded.
+        std::vector<std::unordered_set<std::string>> scope_names(1);
+        // For an .ends with no open .subckt (ngspice 47 inp_check_syntax in
+        // inpcom.c: "Mismatch of .subckt ... .ends statements!"): the
+        // top-level definition closed most recently, and the index into
+        // remaining_lines where the text after it starts. That text was
+        // meant to be inside a definition, but now reads as top-level.
+        std::string last_closed;
+        size_t after_last_close = 0;
 
         for (const auto& line : lines) {
             if (line.tokens.empty()) {
@@ -838,6 +1437,10 @@ void NetlistParser::pass0_extract_subcircuits(
 
                 // Parse the .subckt header: .subckt name [port...] [key=val ...]
                 current_def.name = to_lower(line.tokens[1]);
+                if (!scope_names.back().insert(current_def.name).second)
+                    fprintf(stderr, "Warning: redefinition of .subckt %s, ignored\n",
+                            current_def.name.c_str());
+                scope_names.emplace_back();
                 current_def.ports.clear();
                 current_def.default_params.clear();
                 current_def.optional_nodes.clear();
@@ -846,8 +1449,9 @@ void NetlistParser::pass0_extract_subcircuits(
 
                 bool seen_param = false;
                 bool in_optional = false;  // inside a PSpice OPTIONAL: section
-                for (size_t i = 2; i < line.tokens.size(); ++i) {
-                    std::string tok = line.tokens[i];
+                const std::vector<std::string> fields = subckt_header_fields(line.tokens);
+                for (size_t i = 0; i < fields.size(); ++i) {
+                    std::string tok = fields[i];
                     // Commas separate parameters in PSpice subckt headers
                     // ("Params:B0=1, B1=1,"): drop a standalone comma and strip
                     // a trailing comma glued to a token.
@@ -877,12 +1481,11 @@ void NetlistParser::pass0_extract_subcircuits(
                         // key=value => parameter default
                         std::string key = to_lower(tok.substr(0, eq_pos));
                         std::string val = tok.substr(eq_pos + 1);
-                        // Handle "key= value" (space after =)
-                        if (val.empty() && i + 1 < line.tokens.size() &&
-                            line.tokens[i + 1].find('=') == std::string::npos &&
-                            to_lower(line.tokens[i + 1]) != "params:" &&
-                            to_lower(line.tokens[i + 1]) != "optional:") {
-                            val = line.tokens[++i];
+                        if (key.empty()) {
+                            fprintf(stderr, "Warning: Line %d: .subckt %s: assignment '%s' has no "
+                                            "parameter name — ignored\n",
+                                    line.line_number, current_def.name.c_str(), tok.c_str());
+                            continue;
                         }
                         if (in_optional) {
                             // OPTIONAL: declares interface nodes with default node
@@ -892,16 +1495,6 @@ void NetlistParser::pass0_extract_subcircuits(
                         }
                         current_def.default_params.emplace_back(key, val);
                         seen_param = true;
-                    } else if ((seen_param || in_optional) && i + 1 < line.tokens.size() &&
-                               line.tokens[i + 1] == "=" && i + 2 < line.tokens.size()) {
-                        // Handle "key = value" (spaces around =)
-                        std::string key = to_lower(tok);
-                        std::string val = line.tokens[i + 2];
-                        if (in_optional)
-                            current_def.optional_nodes.emplace_back(key, to_lower(val));
-                        else
-                            current_def.default_params.emplace_back(key, val);
-                        i += 2;
                     } else {
                         // No '=' => port name (some dialects mix ports and params freely)
                         current_def.ports.push_back(to_lower(tok));
@@ -912,15 +1505,47 @@ void NetlistParser::pass0_extract_subcircuits(
 
             } else if (is_ends) {
                 if (depth == 0) {
-                    // Stray .ends without matching .subckt — silently skip
+                    // An .ends that closes nothing: an earlier .ends ended a
+                    // definition early. That definition is truncated, so an
+                    // instance of it is an error. The text between the two
+                    // .ends lines now reads as top-level circuit; any card
+                    // there other than a .model is used by every circuit
+                    // reading this text, so it is an error now.
+                    const std::string mismatch =
+                        "Mismatch of .subckt ... .ends statements: .ends at line " +
+                        std::to_string(line.line_number) + " has no open .subckt";
+                    std::string victim = last_closed;
+                    if (line.tokens.size() >= 2 &&
+                        subcircuit_defs.count(to_lower(line.tokens[1])))
+                        victim = to_lower(line.tokens[1]);
+                    if (!victim.empty())
+                        subcircuit_defs.at(victim).body.push_back(
+                            input_error_line(mismatch, line.line_number));
+                    for (size_t k = after_last_close; k < remaining_lines.size(); ++k) {
+                        const auto& leaked = remaining_lines[k];
+                        if (leaked.tokens.empty() || iequals(leaked.tokens[0], ".model") ||
+                            input_error_message(leaked))
+                            continue;
+                        throw ParseError("Line " + std::to_string(leaked.line_number) + ": " +
+                                         mismatch + "; card '" + leaked.tokens[0] +
+                                         "' lies outside every .subckt");
+                    }
+                    last_closed.clear();
+                    after_last_close = remaining_lines.size();
                     continue;
                 }
 
                 depth--;
+                scope_names.pop_back();
 
                 if (depth == 0) {
                     // Finished the outermost subcircuit definition
-                    subcircuit_defs[current_def.name] = std::move(current_def);
+                    // declare_subcircuit renames a redefinition to '_' + rest.
+                    last_closed = current_def.name;
+                    if (declared.count(last_closed) && last_closed[0] != '_')
+                        last_closed[0] = '_';
+                    declare_subcircuit(subcircuit_defs, declared, std::move(current_def));
+                    after_last_close = remaining_lines.size();
                     current_def = SubcircuitDef{};
                 } else {
                     // End of a nested subcircuit. Collect the inner def, pop the
@@ -971,11 +1596,19 @@ void NetlistParser::pass0_extract_subcircuits(
             }
         }
 
+        if (depth > 0 && root_is_circuit)
+            throw ParseError("Line " + std::to_string(current_def.source_line) +
+                             ": Mismatch of .subckt ... .ends statements: .subckt " +
+                             current_def.name + " has no .ends");
         while (depth > 0) {
-            fprintf(stderr, "Warning: implicitly closing unterminated .subckt '%s'\n",
-                    current_def.name.c_str());
+            // A definitions library: the open definitions are defective and
+            // fail only when instantiated.
+            current_def.body.push_back(input_error_line(
+                "Mismatch of .subckt ... .ends statements: .subckt " +
+                    current_def.name + " has no .ends",
+                current_def.source_line));
             if (depth == 1) {
-                subcircuit_defs[current_def.name] = std::move(current_def);
+                declare_subcircuit(subcircuit_defs, declared, std::move(current_def));
                 current_def = SubcircuitDef{};
             } else if (!def_stack.empty()) {
                 current_def = std::move(def_stack.back());
@@ -1098,6 +1731,11 @@ void NetlistParser::pass04_collect_globals(ParseState& state) {
 // Pass 0.5: Expand subcircuit instances
 // ---------------------------------------------------------------------------
 void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
+    // A defect recorded in top-level text (an unresolved include, say) is in
+    // input the circuit uses. Defects inside definitions fail on instantiation.
+    for (const auto& line : state.lines)
+        if (const auto msg = input_error_message(line))
+            throw ParseError("Line " + std::to_string(line.line_number) + ": " + *msg);
     {
         int balance = dot_if_balance(state.lines);
         for (const auto& [name, def] : state.subcircuit_defs)
@@ -1356,6 +1994,10 @@ void NetlistParser::materialize_all_models(ParseState& state) {
 // Pass 2: Parse element lines and dot commands
 // ---------------------------------------------------------------------------
 void NetlistParser::pass2_parse_elements(ParseState& state) {
+    for (const auto& line : state.lines)
+        if (line.designator_pos != 0)
+            state.hierarchical_designators.emplace(to_lower(line.tokens[0]), line.designator_pos);
+
     auto& ckt = state.ckt;
     auto& node_raw = state.node_raw;
     auto& func_defs = state.func_defs;
@@ -1398,6 +2040,27 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         return parse_spice_number(token);
     };
 
+    // The value of a key=value token whose key is one of `keys` (any case),
+    // or nullptr. INP2R/INP2C/INP2L (ngspice 47 inp2r.c, inp2c.c, inp2l.c)
+    // read "R=val", "C=val" and "L=val" in the value position as the device
+    // value on the default model; the instance parameter names resistance,
+    // capacitance and cap, and inductance reach the same value through
+    // INPdevParse (res.c, cap.c, ind.c parameter tables).
+    std::string assigned;
+    auto assignment_value = [&](const std::string& token,
+                                std::initializer_list<const char*> keys) -> const std::string* {
+        const auto eq = token.find('=');
+        if (eq == std::string::npos || eq + 1 == token.size()) return nullptr;
+        const std::string key = to_lower(token.substr(0, eq));
+        for (const char* k : keys) {
+            if (key == k) {
+                assigned = token.substr(eq + 1);
+                return &assigned;
+            }
+        }
+        return nullptr;
+    };
+
     // Lazy-model pre-pass: materialize every .model card that is actually
     // referenced by an element line before we start parsing elements. This
     // guarantees that membership tests against state.models / the typed
@@ -1413,21 +2076,22 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             if (line.tokens.empty()) continue;
             if (!line.tokens[0].empty() && line.tokens[0][0] == '.') continue;
             const auto instance = to_lower(line.tokens[0]);
-            const auto dot = instance.rfind('.');
-            const auto leaf = dot == std::string::npos ? 0 : dot + 1;
+            const auto leaf = line.designator_pos;
             if (leaf >= instance.size()) continue;
             size_t first_model = 1;
             switch (instance[leaf]) {
             case 'r': case 'c': case 'l': case 'd': first_model = 3; break;
-            case 'm': case 'q': case 'j': case 'z': case 'w': case 'u':
+            case 'm': case 'q': case 'j': case 'z': case 'u':
                 first_model = 4; break;
             case 'o': case 'y': first_model = 5; break;
             case 'a': first_model = line.tokens.size() - 1; break;
-            case 's': {
+            case 's': case 'w': {
+                // S: 4 node atoms; W: 2 node atoms and the controlling source.
+                const int atoms = instance[leaf] == 's' ? 4 : 3;
                 NodeAtomScanner scanner(line.tokens, 1);
                 std::string node;
                 bool complete = true;
-                for (int i = 0; i < 4; ++i) complete = scanner.next(node) && complete;
+                for (int i = 0; i < atoms; ++i) complete = scanner.next(node) && complete;
                 first_model = complete ? scanner.resume_token_index() : line.tokens.size();
                 break;
             }
@@ -1501,9 +2165,42 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     else if (mode == "oct") ac.mode = ACMode::OCT;
                     else if (mode == "lin") ac.mode = ACMode::LIN;
                     else { fprintf(stderr, "Warning: Line %d: Unknown AC mode '%s' — skipping\n", line.line_number, tokens[1].c_str()); continue; }
+                    // ngspice 47 dot_ac (inp2dot.c) replaces each bad value
+                    // with a default and warns once: npoints < 1 becomes 10,
+                    // fstart < 0 becomes 1, and fstop < fstart becomes
+                    // 1000 * fstart. It also warns when fstart or fstop does
+                    // not start as a plain number.
+                    const auto not_number_start = [](const std::string& t) {
+                        return t.empty() ||
+                               (t[0] != '.' && !std::isdigit(static_cast<unsigned char>(t[0]))) ||
+                               (t[0] == '.' && (t.size() < 2 ||
+                                    !std::isdigit(static_cast<unsigned char>(t[1]))));
+                    };
+                    bool defaulted = false;
                     ac.npoints = parse_spice_int(tokens[2]);
+                    if (ac.npoints < 1) {
+                        defaulted = true;
+                        ac.npoints = 10;
+                    }
+                    if (not_number_start(tokens[3])) defaulted = true;
                     ac.fstart = parse_spice_number(tokens[3]);
+                    if (ac.fstart < 0) {
+                        defaulted = true;
+                        ac.fstart = 1.0;
+                    }
+                    if (not_number_start(tokens[4])) defaulted = true;
                     ac.fstop = parse_spice_number(tokens[4]);
+                    if (ac.fstop < ac.fstart) {
+                        defaulted = true;
+                        ac.fstop = 1000.0 * ac.fstart;
+                    }
+                    if (defaulted) {
+                        std::string rest;
+                        for (size_t k = 1; k < tokens.size(); ++k)
+                            rest += (k > 1 ? " " : "") + tokens[k];
+                        fprintf(stderr, "Warning: Line %d: assuming default parameter(s) for ac simulation\n"
+                                        "    Check your input line '.ac %s'\n", line.line_number, rest.c_str());
+                    }
                     ckt.analyses.push_back(ac);
                 } catch (...) {
                     fprintf(stderr, "Warning: Line %d: .ac has invalid parameters — skipping\n", line.line_number);
@@ -1583,6 +2280,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         else if (flag == "nonewtrunc") ckt.options.newtrunc = false;
                         else if (flag == "verbose") ckt.options.verbose = true;
                         else if (flag == "nodedamping") ckt.options.node_damping = true;
+                        // inp.c stores every .options word as a front-end
+                        // variable; a bare word is a CP_BOOL, which is what
+                        // traninit.c asks cp_getvar for.
+                        else if (flag == "nostepsizelimit") ckt.options.nostepsizelimit = true;
                         continue;
                     }
                     std::string key = to_lower(tokens[i].substr(0, eq_pos));
@@ -1599,6 +2300,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             else if (key == "gmin")   ckt.options.gmin   = val;
                             else if (key == "trtol")  ckt.options.trtol  = val;
                             else if (key == "chgtol") ckt.options.chgtol = val;
+                            else if (key == "minbreak") ckt.options.minbreak = val;
                             else if (key == "temp") {
                                 ckt.options.temp = val + 273.15;
                             } else if (key == "tnom") {
@@ -1615,7 +2317,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             } else if (key == "restart_step_scale") {
                                 ckt.options.restart_step_scale = val;
                             } else if (key == "xmu") {
-                                ckt.options.xmu = std::max(0.0, std::min(0.5, val));
+                                // ngspice 47 cktsopt.c OPT_XMU stores the value
+                                // unchanged; nicomcof.c uses it directly.
+                                ckt.options.xmu = val;
                             } else if (key == "maxord") {
                                 // ngspice 47 cktsopt.c OPT_MAXORD (IF_INTEGER,
                                 // inpgval.c rounds with floor(0.5 + x)).
@@ -1683,17 +2387,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     std::string sig = to_lower(tokens[i]);
                     if (sig.empty()) continue;
                     // Normalize branch current names to ngspice format:
-                    // i(x1.ehf) → i(e.x1.ehf) for hierarchical devices
+                    // i(x1.ehf) → i(e.x1.ehf) for hierarchical devices.
+                    // Only an expanded device name qualifies: a top-level
+                    // dotted name such as i(l_2.2u) keeps its spelling, and a
+                    // name already in ngspice format (i(e.x1.ehf)) is not one.
                     if (sig.size() > 3 && sig[0] == 'i' && sig[1] == '(') {
                         std::string inner = sig.substr(2, sig.size() - 3);
-                        auto dot = inner.rfind('.');
-                        if (dot != std::string::npos && dot + 1 < inner.size()) {
-                            char tl = inner[dot + 1];
-                            // Only normalize if not already in ngspice format
-                            // (ngspice format has type letter, dot, then subckt path)
-                            if (inner.find('.') != 1)
-                                sig = "i(" + std::string(1, tl) + "." + inner + ")";
-                        }
+                        auto hier = state.hierarchical_designators.find(inner);
+                        if (hier != state.hierarchical_designators.end())
+                            sig = "i(" + std::string(1, inner[hier->second]) + "." + inner + ")";
                     }
                     ckt.save_signals.push_back(sig);
                 }
@@ -1996,23 +2698,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             continue;
         }
 
-        // Element lines — dispatch by first character of the device name.
-        // For hierarchical names from subcircuit expansion (e.g., "x1.r1"),
-        // extract the element type from the leaf component (after last '.').
-        char elem_type;
-        {
-            auto dot_pos = first.rfind('.');
-            if (dot_pos != std::string::npos && dot_pos + 1 < first.size()) {
-                elem_type = first[dot_pos + 1];
-            } else {
-                elem_type = std::tolower(static_cast<unsigned char>(first[0]));
-            }
-        }
+        // Element lines — dispatch on the device designator, the first
+        // character of the name as written (inppas2.c).  Expansion recorded
+        // where that is in a hierarchical name such as "x1.r_1.5".
+        const char elem_type = first[line.designator_pos];
 
-        // Filter out lines that don't look like valid SPICE elements.
-        // Valid element names: letter + alphanumeric/underscore/dot chars.
-        // Comment continuation lines (e.g., "Inc.", "These", "International")
-        // often contain periods at the end or are just words.
+        // Every card must name a device type.  ngspice 47 turns the leading
+        // characters listed below into comments (inp_sanitize_deck, inp_casefix,
+        // inpcom.c); anything else reaches INPpas2's "unknown device type"
+        // and stops the run.
         {
             static const std::string valid_prefixes = "rvlcdikmqjzxefghbostw";
             if (valid_prefixes.find(elem_type) == std::string::npos) {
@@ -2022,7 +2716,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // analog operating point for a circuit that is missing its
                 // devices -- 441 corpus cases did exactly that.  neospice does
                 // not implement digital simulation, so the deck is rejected.
-                // The keyword test keeps prose starting with a `u` out of it.
+                // The keyword test leaves other `u` cards to the general
+                // rejection below.
                 if (elem_type == 'n' && has_digital_net_attribute(tokens)) {
                     throw ParseError(
                         "Line " + std::to_string(line.line_number) +
@@ -2037,19 +2732,73 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         ") is not supported; neospice has no digital simulation "
                         "engine. See docs/capabilities.md.");
                 }
-                continue; // not a known element type
-            }
-            // Skip bare words that ended with punctuation (comment text)
-            if (!first.empty() && (first.back() == '.' || first.back() == ',' ||
-                                    first.back() == ':' || first.back() == ';')) {
-                continue;
+                // An XSPICE A device.  ngspice 47 MIF_INP2A (mif_inp2.c) takes
+                // the last token as the model and fails the deck when no
+                // .model defines it (MIFgetMod, mifgetmod.c: "unable to find
+                // definition of model").  With a code model, 47 builds the
+                // device, inserts the automatic bridges (evtcheck_nodes.c)
+                // and solves the event-driven circuit.  neospice has no
+                // code models and no event-driven engine, so that deck is
+                // rejected as well: dropping the card returned 0 V on gate
+                // outputs that 47 drives to 3.3 V.
+                if (elem_type == 'a') {
+                    const std::string where = "Line " + std::to_string(line.line_number);
+                    if (tokens.size() < 2)
+                        throw ParseError(where + ": missing model on A type device '" +
+                                         tokens[0] + "'");
+                    const std::string& model = tokens.back();
+                    const auto rit = state.model_raw.find(to_lower(model));
+                    if (rit == state.model_raw.end())
+                        throw ParseError(where + ": unable to find definition of model '" +
+                                         model + "' for A device '" + tokens[0] + "'");
+                    const auto& card = rit->second.tokens;
+                    const std::string code_model =
+                        card.size() > 2 ? card[2].substr(0, card[2].find('(')) : "";
+                    throw ParseError(
+                        where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
+                        "', code model '" + code_model +
+                        "') is not supported; neospice has no XSPICE code models and no "
+                        "event-driven simulation engine. See docs/capabilities.md.");
+                }
+                static const std::string comment_leaders = "=[]?()&%$\"!:,\f;#";
+                if (comment_leaders.find(elem_type) != std::string::npos)
+                    continue;
+                // inp_casefix also comments out a lone non-printable character
+                // (a DOS end-of-file ^Z at the end of a vendor library).
+                if (line.designator_pos + 1 == first.size() &&
+                    !std::isprint(static_cast<unsigned char>(elem_type)))
+                    continue;
+                // ngspice 47 builds these device types (inppas2.c); neospice
+                // has no implementation, so the deck cannot run as written.
+                static const std::string unimplemented = "npuy";
+                if (unimplemented.find(elem_type) != std::string::npos) {
+                    throw ParseError(
+                        "Line " + std::to_string(line.line_number) +
+                        ": device '" + tokens[0] + "' has type '" + elem_type +
+                        "', which neospice does not implement.");
+                }
+                throw ParseError(
+                    "Line " + std::to_string(line.line_number) +
+                    ": unknown device type '" + elem_type + "' in '" + tokens[0] + "'");
             }
         }
+
+        if (elem_type == 'e' || elem_type == 'f' || elem_type == 'g' || elem_type == 'h')
+            reject_short_controlled_source(line, elem_type);
+
+        // A voltage-defined branch between one node and itself: ngspice 47
+        // vsrcset.c, vcvsset.c and ccvsset.c stop the run ("instance v2 is a
+        // shorted VSRC"); asrcset.c does the same for a V= B source below.
+        if ((elem_type == 'v' || elem_type == 'e' || elem_type == 'h') && tokens.size() >= 3 &&
+            node_raw(tokens[1]) == node_raw(tokens[2]))
+            card_error("Line %d: instance %s is a shorted %s", line.line_number,
+                       to_lower(tokens[0]).c_str(),
+                       elem_type == 'v' ? "VSRC" : elem_type == 'e' ? "VCVS" : "CCVS");
 
         if (elem_type == 'r') {
             // R name n+ n- value [model] [TC1=val] [TC2=val] [SCALE=val] [TEMP=val] [DTEMP=val]
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: Resistor requires name, n+, n-, value — skipping\n", line.line_number);
+                card_error("Line %d: Resistor requires name, n+, n-, value", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2060,8 +2809,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             size_t model_start = 4;
             std::string resistor_model_key = "__default_r__";
             try {
-                val = parse_value(tokens[3]);
-            } catch (const ParseError&) {
+                if (const std::string* v = assignment_value(tokens[3], {"r", "resistance"}))
+                    val = parse_value(*v);
+                else
+                    val = parse_value(tokens[3]);
+            } catch (const ParseError& value_error) {
                 // tokens[3] is not a number — treat as model name.
                 // ngspice accepts both token orders:
                 //   Rname n+ n- value MODEL   and   Rname n+ n- MODEL value
@@ -2075,8 +2827,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     for (size_t k = 4; k < tokens.size(); ++k) {
                         std::string tl = to_lower(tokens[k]);
                         if (tl.starts_with("r=")) {
-                            try { val = parse_value(tokens[k].substr(2)); val_given = true; }
-                            catch (const ParseError&) {}
+                            val = parse_value(tokens[k].substr(2));
+                            val_given = true;
                             break;
                         }
                         if (tl.find('=') != std::string::npos) continue; // skip TC1=, etc.
@@ -2084,9 +2836,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         catch (const ParseError&) {}
                     }
                 } else {
-                    fprintf(stderr, "Warning: Line %d: Resistor '%s' has unrecognized value/model '%s' — skipping\n",
-                            line.line_number, name.c_str(), tokens[3].c_str());
-                    continue;
+                    card_error("Line %d: Resistor '%s' has unrecognized value/model '%s': %s",
+                               line.line_number, name.c_str(), tokens[3].c_str(),
+                               value_error.what());
                 }
                 model_start = 4;
             }
@@ -2111,6 +2863,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
 
             // Second pass: apply instance params (override model)
+            check_instance_keywords(line, 4, {"resistance", "r", "ac", "temp", "dtemp", "l", "w",
+                                              "m", "tc", "tc1", "tc2", "tce", "bv_max", "scale",
+                                              "noisy", "noise", "rac"});
             for (size_t k = 4; k < tokens.size(); ++k) {
                 std::string tok = to_lower(tokens[k]);
                 if (tok.starts_with("tc1="))
@@ -2139,7 +2894,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         } else if (elem_type == 'c') {
             // C name n+ n- value [model] [TC1=val] [TC2=val] [SCALE=val] [TEMP=val] [DTEMP=val]
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: Capacitor requires name, n+, n-, value — skipping\n", line.line_number);
+                card_error("Line %d: Capacitor requires name, n+, n-, value", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2147,11 +2902,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t nn = node_raw(tokens[2]);
             double val;
             try {
-                val = parse_value(tokens[3]);
-            } catch (const ParseError&) {
-                fprintf(stderr, "Warning: Line %d: Capacitor '%s' has unrecognized value '%s' — skipping\n",
-                        line.line_number, name.c_str(), tokens[3].c_str());
-                continue;
+                if (const std::string* v = assignment_value(tokens[3], {"c", "cap", "capacitance"}))
+                    val = parse_value(*v);
+                else
+                    val = parse_value(tokens[3]);
+            } catch (const ParseError& value_error) {
+                card_error("Line %d: Capacitor '%s' has unrecognized value '%s': %s",
+                           line.line_number, name.c_str(), tokens[3].c_str(),
+                           value_error.what());
             }
             auto c = std::make_unique<Capacitor>(name, np, nn, val);
 
@@ -2169,6 +2927,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
 
             // Second pass: apply instance params (override model)
+            check_instance_keywords(line, 4, {"capacitance", "cap", "c", "ic", "temp", "dtemp",
+                                              "w", "l", "m", "tc1", "tc2", "bv_max", "scale"});
             for (size_t k = 4; k < tokens.size(); ++k) {
                 std::string tok = to_lower(tokens[k]);
                 if (tok.starts_with("tc1="))
@@ -2193,7 +2953,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // ngspice allows:  L name n+ n- model value   (model before value)
             //                  L name n+ n- value          (no model)
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: Inductor requires name, n+, n-, value — skipping\n", line.line_number);
+                card_error("Line %d: Inductor requires name, n+, n-, value", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2206,24 +2966,27 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             auto model_it = ind_models.find(tok3_lower);
             if (model_it != ind_models.end()) {
                 if (tokens.size() < 5) {
-                    fprintf(stderr, "Warning: Line %d: Inductor with model requires a value — skipping\n", line.line_number);
+                    card_error("Line %d: Inductor with model requires a value", line.line_number);
                     continue;
                 }
                 try {
                     val = parse_value(tokens[4]);
-                } catch (const ParseError&) {
-                    fprintf(stderr, "Warning: Line %d: Inductor '%s' has unrecognized value '%s' — skipping\n",
-                            line.line_number, name.c_str(), tokens[4].c_str());
-                    continue;
+                } catch (const ParseError& value_error) {
+                    card_error("Line %d: Inductor '%s' has unrecognized value '%s': %s",
+                               line.line_number, name.c_str(), tokens[4].c_str(),
+                               value_error.what());
                 }
                 param_start = 5;
             } else {
                 try {
-                    val = parse_value(tokens[3]);
-                } catch (const ParseError&) {
-                    fprintf(stderr, "Warning: Line %d: Inductor '%s' has unrecognized value '%s' — skipping\n",
-                            line.line_number, name.c_str(), tokens[3].c_str());
-                    continue;
+                    if (const std::string* v = assignment_value(tokens[3], {"l", "inductance"}))
+                        val = parse_value(*v);
+                    else
+                        val = parse_value(tokens[3]);
+                } catch (const ParseError& value_error) {
+                    card_error("Line %d: Inductor '%s' has unrecognized value '%s': %s",
+                               line.line_number, name.c_str(), tokens[3].c_str(),
+                               value_error.what());
                 }
                 param_start = 4;
             }
@@ -2250,6 +3013,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             }
 
             // Second pass: apply instance params (override model)
+            check_instance_keywords(line, param_start, {"inductance", "ic", "temp", "dtemp", "m",
+                                                        "tc1", "tc2", "scale", "nt"});
             for (size_t k = param_start; k < tokens.size(); ++k) {
                 std::string tok = to_lower(tokens[k]);
                 if (tok.starts_with("tc1="))
@@ -2272,7 +3037,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         } else if (elem_type == 'v') {
             // V name n+ n- [DC val] [AC mag [phase]] [PULSE(...)] [SIN(...)]
             if (tokens.size() < 3) {
-                fprintf(stderr, "Warning: Line %d: VSource requires name, n+, n- — skipping\n", line.line_number);
+                card_error("Line %d: VSource requires name, n+, n-", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2295,7 +3060,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
 
         } else if (elem_type == 'i') {
             if (tokens.size() < 3) {
-                fprintf(stderr, "Warning: Line %d: ISource requires name, n+, n- — skipping\n", line.line_number);
+                card_error("Line %d: ISource requires name, n+, n-", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2338,7 +3103,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         } else if (elem_type == 'e') {
             // E name np nn [POLY(N) cp1 cn1 ... coeffs | TABLE {V(in)} = (x,y)... | nc+ nc- gain]
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: VCVS requires name, np, nn, and source specification — skipping\n", line.line_number);
+                card_error("Line %d: VCVS requires name, np, nn, and source specification", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2408,7 +3173,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 for (int k = 0; k < poly_dim; ++k) {
                     std::string sp, sn;
                     if (!psc.next(sp) || !psc.next(sn)) {
-                        fprintf(stderr, "Warning: Line %d: POLY VCVS: not enough control node pairs — skipping\n", line.line_number);
+                        card_error("Line %d: POLY VCVS: not enough control node pairs", line.line_number);
                         poly_ok = false;
                         break;
                     }
@@ -2422,58 +3187,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 ckt.add_device(std::make_unique<NonlinearVCVS>(
                     name, np, nn, std::move(ctrl_pairs), std::move(coeffs)));
 
-            } else if (tok3 == "table" || tok3.substr(0, 6) == "table{") {
-                // TABLE {V(in)} = (x1,y1) (x2,y2) ...
-                // Also handle PSpice-style TABLE{V(in)} (no space between TABLE and {)
-                // Parse control expression: token[4] should be "{V(node)}" or similar
-                std::string table_ctrl_token;
-                size_t table_data_start;
-                if (tok3.substr(0, 6) == "table{") {
-                    // No space: tok3 = "table{v(in)}" — extract from tok3 after "table"
-                    table_ctrl_token = tokens[3 - e_tok_offset].substr(5);  // use original case
-                    table_data_start = 4 - e_tok_offset;
-                } else {
-                    if (tokens.size() < 6 - e_tok_offset) {
-                        fprintf(stderr, "Warning: Line %d: TABLE VCVS requires control expression and table points — skipping\n", line.line_number);
-                        continue;
-                    }
-                    table_ctrl_token = tokens[4 - e_tok_offset];
-                    table_data_start = 5 - e_tok_offset;
-                    // Multi-token expression: join tokens until closing '}'
-                    if (table_ctrl_token.find('{') != std::string::npos &&
-                        table_ctrl_token.find('}') == std::string::npos) {
-                        for (size_t ti = table_data_start; ti < tokens.size(); ++ti) {
-                            table_ctrl_token += tokens[ti];
-                            table_data_start = ti + 1;
-                            if (tokens[ti].find('}') != std::string::npos) break;
-                        }
-                    }
-                }
-                // Extract node name from {V(node)}.
-                // The control expression is brace-delimited; the '=' separator and
-                // even the first table-point pair may be GLUED to the control token
-                // with no surrounding whitespace, e.g. "{ABS(V(a,b))}=(0,0.029)"
-                // (elantec.lib, Sborka.lib).  Split at the first '}' that closes the
-                // control: the remainder (after an optional leading '=') is the lead
-                // chunk of table data that must still be parsed.
-                std::string ctrl_expr = table_ctrl_token;
-                std::string glued_table_data;  // table text glued after the control '}'
-                {
-                    size_t close_brace = ctrl_expr.find('}');
-                    if (close_brace != std::string::npos &&
-                        close_brace + 1 < ctrl_expr.size()) {
-                        std::string tail = ctrl_expr.substr(close_brace + 1);
-                        ctrl_expr.erase(close_brace + 1);
-                        // Drop a leading '=' separator if glued to the control.
-                        if (!tail.empty() && tail.front() == '=') tail.erase(0, 1);
-                        glued_table_data = std::move(tail);
-                    }
-                }
-                // A trailing '=' separator may still be glued (e.g. "{V(14,15)}=").
-                if (!ctrl_expr.empty() && ctrl_expr.back() == '=') ctrl_expr.pop_back();
-                // Strip braces
-                if (!ctrl_expr.empty() && ctrl_expr.front() == '{') ctrl_expr.erase(0, 1);
-                if (!ctrl_expr.empty() && ctrl_expr.back() == '}') ctrl_expr.pop_back();
+            } else if (tok3 == "table" || tok3.substr(0, 6) == "table{" ||
+                       tok3.substr(0, 6) == "table=") {
+                // TABLE {expr} [=] (x1,y1) (x2,y2) ..., read as one statement
+                // (see read_table_card): the control may be glued to the
+                // keyword, to '=' or to the points, or hold nested braces.
+                TableCard table_card =
+                    read_table_card(tokens, 3 - e_tok_offset, line.line_number);
+                std::string ctrl_expr = std::move(table_card.control);
                 // Detect a SIMPLE bare V(node)/V(n1,n2) control (the whole control
                 // is exactly one V() term) vs a compound EXPRESSION control such as
                 // {(V(inp)-V(inm))*5000}. The compound case must evaluate the full
@@ -2499,26 +3220,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         }
                     }
                 }
-                // Skip "=" token if present
-                size_t idx = table_data_start;
-                if (idx < tokens.size() && tokens[idx] == "=") ++idx;
-
-                // Parse table points: (x,y) may be in one token or spread across tokens
-                // Join remaining tokens and parse (x,y) pairs.  Any table data that
-                // was glued to the control token ("{...}=(0,0.029)") is the first
-                // chunk and must be prepended.
-                std::string joined;
-                if (!glued_table_data.empty()) {
-                    joined += glued_table_data;
-                    joined += ' ';
-                }
-                for (size_t i = idx; i < tokens.size(); ++i) {
-                    joined += tokens[i];
-                    joined += ' ';
-                }
-                std::vector<TablePoint> pts = parse_table_points(joined);
+                std::vector<TablePoint> pts = parse_table_points(table_card.points);
                 if (pts.empty()) {
-                    fprintf(stderr, "Warning: Line %d: TABLE VCVS: no table points found — skipping\n", line.line_number);
+                    card_error("Line %d: TABLE VCVS: no table points found", line.line_number);
                     continue;
                 }
 
@@ -2534,7 +3238,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     try {
                         compiled = asrc::CompiledExpression::compile(ctrl_expr);
                     } catch (const ParseError& e) {
-                        fprintf(stderr, "Warning: Line %d: TABLE VCVS expression error: %s — skipping\n", line.line_number, e.what());
+                        card_error("Line %d: TABLE VCVS expression error: %s", line.line_number, e.what());
                         continue;
                     }
                     const auto& refs = compiled.var_refs();
@@ -2563,15 +3267,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         switch (ref.kind) {
                         case asrc::VarKind::NODE_VOLTAGE: {
                             std::string lname = ref.name1;
-                            t_node_indices[i] = (lname == "0" || lname == "gnd")
+                            t_node_indices[i] = (lname == "0")
                                 ? GROUND_INTERNAL : node_raw(lname);
                             break;
                         }
                         case asrc::VarKind::DIFF_VOLTAGE: {
                             std::string ln1 = ref.name1, ln2 = ref.name2;
-                            t_node_indices[i]  = (ln1 == "0" || ln1 == "gnd")
+                            t_node_indices[i]  = (ln1 == "0")
                                 ? GROUND_INTERNAL : node_raw(ln1);
-                            t_node_indices2[i] = (ln2 == "0" || ln2 == "gnd")
+                            t_node_indices2[i] = (ln2 == "0")
                                 ? GROUND_INTERNAL : node_raw(ln2);
                             break;
                         }
@@ -2641,7 +3345,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             expr_str += tokens[i];
                         }
                     } else {
-                        fprintf(stderr, "Warning: Line %d: E element VALUE form requires VALUE={expr} — skipping\n", line.line_number);
+                        card_error("Line %d: E element VALUE form requires VALUE={expr}", line.line_number);
                         continue;
                     }
                 }
@@ -2660,7 +3364,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     expr_str.pop_back();
 
                 if (expr_str.empty()) {
-                    fprintf(stderr, "Warning: Line %d: E element VALUE form has empty expression — skipping\n", line.line_number);
+                    card_error("Line %d: E element VALUE form has empty expression", line.line_number);
                     continue;
                 }
 
@@ -2676,7 +3380,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 try {
                     compiled = asrc::CompiledExpression::compile(expr_str);
                 } catch (const ParseError& e) {
-                    fprintf(stderr, "Warning: Line %d: E element VALUE expression error: %s — skipping\n", line.line_number, e.what());
+                    card_error("Line %d: E element VALUE expression error: %s", line.line_number, e.what());
                     continue;
                 }
 
@@ -2713,7 +3417,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     switch (ref.kind) {
                     case asrc::VarKind::NODE_VOLTAGE: {
                         std::string lname = ref.name1;
-                        if (lname == "0" || lname == "gnd") {
+                        if (lname == "0") {
                             e_node_indices[i] = GROUND_INTERNAL;
                         } else {
                             e_node_indices[i] = node_raw(lname);
@@ -2723,9 +3427,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     case asrc::VarKind::DIFF_VOLTAGE: {
                         std::string ln1 = ref.name1;
                         std::string ln2 = ref.name2;
-                        e_node_indices2[i] = (ln2 == "0" || ln2 == "gnd")
+                        e_node_indices2[i] = (ln2 == "0")
                                              ? GROUND_INTERNAL : node_raw(ln2);
-                        e_node_indices[i]  = (ln1 == "0" || ln1 == "gnd")
+                        e_node_indices[i]  = (ln1 == "0")
                                              ? GROUND_INTERNAL : node_raw(ln1);
                         break;
                     }
@@ -2750,7 +3454,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     name, np, nn, expr_node, GROUND_INTERNAL, 1.0));
 
                 DeferredASRC bd;
-                bd.name = "b" + name;
+                // ngspice 47 lowers the card before subcircuit expansion, so
+                // the 'b' joins the local name: b.x1.be1 (inpcom.c).
+                bd.name = name.substr(0, line.designator_pos) + "b" +
+                          name.substr(line.designator_pos);
+                if (line.designator_pos != 0)
+                    state.hierarchical_designators[to_lower(bd.name)] = line.designator_pos;
                 bd.np = expr_node;
                 bd.nn = GROUND_INTERNAL;
                 bd.mode = ASRCDevice::Mode::VOLTAGE;
@@ -2775,7 +3484,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     NodeAtomScanner csc(tokens, 3 - e_tok_offset);
                     std::string s_ncp, s_ncn;
                     if (!csc.next(s_ncp) || !csc.next(s_ncn)) {
-                        fprintf(stderr, "Warning: Line %d: VCVS requires name, np, nn, nc+, nc-, gain — skipping\n", line.line_number);
+                        card_error("Line %d: VCVS requires name, np, nn, nc+, nc-, gain", line.line_number);
                         continue;
                     }
                     ncp = node_raw(s_ncp);
@@ -2784,37 +3493,24 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
 
                 if (gain_idx >= tokens.size()) {
-                    fprintf(stderr, "Warning: Line %d: VCVS requires gain value — skipping\n", line.line_number);
+                    card_error("Line %d: VCVS requires gain value", line.line_number);
                     continue;
                 }
                 try {
                     gain = parse_spice_number(tokens[gain_idx]);
                 } catch (...) {
-                    fprintf(stderr, "Warning: Line %d: VCVS '%s' has invalid gain — skipping\n", line.line_number, name.c_str());
+                    card_error("Line %d: VCVS '%s' has invalid gain", line.line_number, name.c_str());
                     continue;
                 }
-                // PSpice implicit polynomial: "E n+ n- nc+ nc- c0 c1 c2 ..."
-                // with no POLY keyword is POLY(1) — V = c0 + c1·Vc + c2·Vc² + …
-                std::vector<double> e_coeffs;
-                e_coeffs.push_back(gain);
-                for (size_t k = gain_idx + 1; k < tokens.size(); ++k) {
-                    if (to_lower(tokens[k]).starts_with("m=")) break;
-                    try { e_coeffs.push_back(parse_spice_number(tokens[k])); }
-                    catch (...) { break; }
-                }
-                if (e_coeffs.size() > 1) {
-                    std::vector<CtrlPair> ctrl_pairs{ {ncp, ncn} };
-                    ckt.add_device(std::make_unique<NonlinearVCVS>(
-                        name, np, nn, std::move(ctrl_pairs), std::move(e_coeffs)));
-                } else {
-                    ckt.add_device(std::make_unique<VCVS>(name, np, nn, ncp, ncn, gain));
-                }
+                // An implicit coefficient list ("nc+ nc- c0 c1 ...") already
+                // got "poly(1)" in poly_2g6_compat, so this card is linear.
+                ckt.add_device(std::make_unique<VCVS>(name, np, nn, ncp, ncn, gain));
             }
 
         } else if (elem_type == 'g') {
             // G name np nn [POLY(N) cp1 cn1 ... coeffs | TABLE {V(in)} = (x,y)... | nc+ nc- gm]
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: VCCS requires name, np, nn, and source specification — skipping\n", line.line_number);
+                card_error("Line %d: VCCS requires name, np, nn, and source specification", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -2874,7 +3570,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 for (int k = 0; k < poly_dim; ++k) {
                     std::string sp, sn;
                     if (!psc.next(sp) || !psc.next(sn)) {
-                        fprintf(stderr, "Warning: Line %d: POLY VCCS: not enough control node pairs — skipping\n", line.line_number);
+                        card_error("Line %d: POLY VCCS: not enough control node pairs", line.line_number);
                         poly_ok = false;
                         break;
                     }
@@ -2887,51 +3583,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 ckt.add_device(std::make_unique<NonlinearVCCS>(
                     name, np, nn, std::move(ctrl_pairs), std::move(coeffs)));
 
-            } else if (tok3g == "table" || tok3g.substr(0, 6) == "table{") {
-                // TABLE {V(node)} = (x,y) ...
-                // Also handle PSpice-style TABLE{V(in)} (no space between TABLE and {)
-                std::string table_ctrl_token;
-                size_t table_data_start;
-                if (tok3g.substr(0, 6) == "table{") {
-                    table_ctrl_token = tokens[3 - g_tok_offset].substr(5);
-                    table_data_start = 4 - g_tok_offset;
-                } else {
-                    if (tokens.size() < 6 - g_tok_offset) {
-                        fprintf(stderr, "Warning: Line %d: TABLE VCCS requires control expression and table points — skipping\n", line.line_number);
-                        continue;
-                    }
-                    table_ctrl_token = tokens[4 - g_tok_offset];
-                    table_data_start = 5 - g_tok_offset;
-                    // Multi-token expression: join tokens until closing '}'
-                    if (table_ctrl_token.find('{') != std::string::npos &&
-                        table_ctrl_token.find('}') == std::string::npos) {
-                        for (size_t ti = table_data_start; ti < tokens.size(); ++ti) {
-                            table_ctrl_token += tokens[ti];
-                            table_data_start = ti + 1;
-                            if (tokens[ti].find('}') != std::string::npos) break;
-                        }
-                    }
-                }
-                std::string ctrl_expr = table_ctrl_token;
-                // The '=' separator and even the first table-point pair may be
-                // GLUED to the control token ("{...}=(0,0.029)").  Split at the
-                // first '}' closing the control; the remainder (after an optional
-                // leading '=') is the lead chunk of table data.
-                std::string glued_table_data;
-                {
-                    size_t close_brace = ctrl_expr.find('}');
-                    if (close_brace != std::string::npos &&
-                        close_brace + 1 < ctrl_expr.size()) {
-                        std::string tail = ctrl_expr.substr(close_brace + 1);
-                        ctrl_expr.erase(close_brace + 1);
-                        if (!tail.empty() && tail.front() == '=') tail.erase(0, 1);
-                        glued_table_data = std::move(tail);
-                    }
-                }
-                // A trailing '=' separator may still be glued (e.g. "{V(14,15)}=").
-                if (!ctrl_expr.empty() && ctrl_expr.back() == '=') ctrl_expr.pop_back();
-                if (!ctrl_expr.empty() && ctrl_expr.front() == '{') ctrl_expr.erase(0, 1);
-                if (!ctrl_expr.empty() && ctrl_expr.back() == '}') ctrl_expr.pop_back();
+            } else if (tok3g == "table" || tok3g.substr(0, 6) == "table{" ||
+                       tok3g.substr(0, 6) == "table=") {
+                // TABLE {expr} [=] (x,y) ..., read as one statement by the
+                // same reader as the E card (see read_table_card).
+                TableCard table_card =
+                    read_table_card(tokens, 3 - g_tok_offset, line.line_number);
+                std::string ctrl_expr = std::move(table_card.control);
                 std::string ctrl_lower = to_lower(ctrl_expr);
 
                 // Detect simple V(node) or V(n1,n2) vs complex expression
@@ -2952,22 +3610,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     }
                 }
 
-                // Parse table points
-                size_t idx = table_data_start;
-                if (idx < tokens.size() && tokens[idx] == "=") ++idx;
-
-                std::string joined;
-                if (!glued_table_data.empty()) {
-                    joined += glued_table_data;
-                    joined += ' ';
-                }
-                for (size_t i = idx; i < tokens.size(); ++i) {
-                    joined += tokens[i];
-                    joined += ' ';
-                }
-                std::vector<TablePoint> pts = parse_table_points(joined);
+                std::vector<TablePoint> pts = parse_table_points(table_card.points);
                 if (pts.empty()) {
-                    fprintf(stderr, "Warning: Line %d: TABLE VCCS: no table points found — skipping\n", line.line_number);
+                    card_error("Line %d: TABLE VCCS: no table points found", line.line_number);
                     continue;
                 }
 
@@ -2975,13 +3620,16 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     ckt.add_device(std::make_unique<TableVCCS>(
                         name, np, nn, ctrl_pos, ctrl_neg, std::move(pts)));
                 } else {
-                    // Complex expression — compile and defer for I() resolution
+                    // Complex expression — compile and defer for I() resolution.
+                    // Parameters are substituted as on the E card: a nested
+                    // {K} group reaches here as (K).
                     ctrl_expr = expand_funcs(ctrl_expr, func_defs);
+                    ctrl_expr = subst_param_names(ctrl_expr, state.params);
                     asrc::CompiledExpression compiled;
                     try {
                         compiled = asrc::CompiledExpression::compile(ctrl_expr);
                     } catch (const ParseError& e) {
-                        fprintf(stderr, "Warning: Line %d: TABLE VCCS expression error: %s — skipping\n", line.line_number, e.what());
+                        card_error("Line %d: TABLE VCCS expression error: %s", line.line_number, e.what());
                         continue;
                     }
                     const auto& refs = compiled.var_refs();
@@ -3010,15 +3658,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         switch (ref.kind) {
                         case asrc::VarKind::NODE_VOLTAGE: {
                             std::string lname = ref.name1;
-                            t_node_indices[i] = (lname == "0" || lname == "gnd")
+                            t_node_indices[i] = (lname == "0")
                                 ? GROUND_INTERNAL : node_raw(lname);
                             break;
                         }
                         case asrc::VarKind::DIFF_VOLTAGE: {
                             std::string ln1 = ref.name1, ln2 = ref.name2;
-                            t_node_indices[i]  = (ln1 == "0" || ln1 == "gnd")
+                            t_node_indices[i]  = (ln1 == "0")
                                 ? GROUND_INTERNAL : node_raw(ln1);
-                            t_node_indices2[i] = (ln2 == "0" || ln2 == "gnd")
+                            t_node_indices2[i] = (ln2 == "0")
                                 ? GROUND_INTERNAL : node_raw(ln2);
                             break;
                         }
@@ -3086,7 +3734,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             expr_str += tokens[i];
                         }
                     } else {
-                        fprintf(stderr, "Warning: Line %d: G element VALUE form requires VALUE={expr} — skipping\n", line.line_number);
+                        card_error("Line %d: G element VALUE form requires VALUE={expr}", line.line_number);
                         continue;
                     }
                 }
@@ -3102,7 +3750,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     expr_str.pop_back();
 
                 if (expr_str.empty()) {
-                    fprintf(stderr, "Warning: Line %d: G element VALUE form has empty expression — skipping\n", line.line_number);
+                    card_error("Line %d: G element VALUE form has empty expression", line.line_number);
                     continue;
                 }
 
@@ -3113,7 +3761,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 try {
                     compiled = asrc::CompiledExpression::compile(expr_str);
                 } catch (const ParseError& e) {
-                    fprintf(stderr, "Warning: Line %d: G element VALUE expression error: %s — skipping\n", line.line_number, e.what());
+                    card_error("Line %d: G element VALUE expression error: %s", line.line_number, e.what());
                     continue;
                 }
 
@@ -3148,7 +3796,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     switch (ref.kind) {
                     case asrc::VarKind::NODE_VOLTAGE: {
                         std::string lname = ref.name1;
-                        if (lname == "0" || lname == "gnd") {
+                        if (lname == "0") {
                             g_node_indices[i] = GROUND_INTERNAL;
                         } else {
                             g_node_indices[i] = node_raw(lname);
@@ -3158,9 +3806,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     case asrc::VarKind::DIFF_VOLTAGE: {
                         std::string ln1 = ref.name1;
                         std::string ln2 = ref.name2;
-                        g_node_indices[i]  = (ln1 == "0" || ln1 == "gnd")
+                        g_node_indices[i]  = (ln1 == "0")
                                              ? GROUND_INTERNAL : node_raw(ln1);
-                        g_node_indices2[i] = (ln2 == "0" || ln2 == "gnd")
+                        g_node_indices2[i] = (ln2 == "0")
                                              ? GROUND_INTERNAL : node_raw(ln2);
                         break;
                     }
@@ -3178,7 +3826,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     name, np, nn, expr_node, GROUND_INTERNAL, 1.0));
 
                 DeferredASRC bd;
-                bd.name = "b" + name;
+                // ngspice 47 lowers the card before subcircuit expansion, so
+                // the 'b' joins the local name: b.x1.be1 (inpcom.c).
+                bd.name = name.substr(0, line.designator_pos) + "b" +
+                          name.substr(line.designator_pos);
+                if (line.designator_pos != 0)
+                    state.hierarchical_designators[to_lower(bd.name)] = line.designator_pos;
                 bd.np = expr_node;
                 bd.nn = GROUND_INTERNAL;
                 bd.mode = ASRCDevice::Mode::VOLTAGE;
@@ -3203,7 +3856,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     NodeAtomScanner csc(tokens, 3 - g_tok_offset);
                     std::string s_ncp, s_ncn;
                     if (!csc.next(s_ncp) || !csc.next(s_ncn)) {
-                        fprintf(stderr, "Warning: Line %d: VCCS requires name, np, nn, nc+, nc-, gm — skipping\n", line.line_number);
+                        card_error("Line %d: VCCS requires name, np, nn, nc+, nc-, gm", line.line_number);
                         continue;
                     }
                     ncp = node_raw(s_ncp);
@@ -3212,45 +3865,30 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
 
                 if (gm_idx >= tokens.size()) {
-                    fprintf(stderr, "Warning: Line %d: VCCS requires gm value — skipping\n", line.line_number);
+                    card_error("Line %d: VCCS requires gm value", line.line_number);
                     continue;
                 }
                 try {
                     gm = parse_spice_number(tokens[gm_idx]);
                 } catch (...) {
-                    fprintf(stderr, "Warning: Line %d: VCCS '%s' has invalid gm — skipping\n", line.line_number, name.c_str());
+                    card_error("Line %d: VCCS '%s' has invalid gm", line.line_number, name.c_str());
                     continue;
                 }
-                // PSpice implicit polynomial: "G n+ n- nc+ nc- c0 c1 c2 ..."
-                // with no POLY keyword is POLY(1) — I = c0 + c1·Vc + c2·Vc² + …
-                // Collect all trailing numeric coefficients; if more than one,
-                // build a polynomial VCCS instead of a linear (single-gain) one.
-                std::vector<double> g_coeffs;
-                g_coeffs.push_back(gm);
+                // An implicit coefficient list ("nc+ nc- c0 c1 ...") already
+                // got "poly(1)" in poly_2g6_compat, so this card is linear.
+                auto vccs = std::make_unique<VCCS>(name, np, nn, ncp, ncn, gm);
                 for (size_t k = gm_idx + 1; k < tokens.size(); ++k) {
-                    if (to_lower(tokens[k]).starts_with("m=")) break;
-                    try { g_coeffs.push_back(parse_spice_number(tokens[k])); }
-                    catch (...) { break; }
+                    std::string tok = to_lower(tokens[k]);
+                    if (tok.starts_with("m="))
+                        vccs->set_multiplier(parse_spice_number(tok.substr(2)));
                 }
-                if (g_coeffs.size() > 1) {
-                    std::vector<CtrlPair> ctrl_pairs{ {ncp, ncn} };
-                    ckt.add_device(std::make_unique<NonlinearVCCS>(
-                        name, np, nn, std::move(ctrl_pairs), std::move(g_coeffs)));
-                } else {
-                    auto vccs = std::make_unique<VCCS>(name, np, nn, ncp, ncn, gm);
-                    for (size_t k = gm_idx + 1; k < tokens.size(); ++k) {
-                        std::string tok = to_lower(tokens[k]);
-                        if (tok.starts_with("m="))
-                            vccs->set_multiplier(parse_spice_number(tok.substr(2)));
-                    }
-                    ckt.add_device(std::move(vccs));
-                }
+                ckt.add_device(std::move(vccs));
             }
 
         } else if (elem_type == 'h') {
             // H name np nn [POLY(N) Vs1 ... coeffs | Vsense transresistance]
             if (tokens.size() < 5) {
-                fprintf(stderr, "Warning: Line %d: CCVS requires name, np, nn, Vsense, transresistance — skipping\n", line.line_number);
+                card_error("Line %d: CCVS requires name, np, nn, Vsense, transresistance", line.line_number);
                 continue;
             }
             // Output nodes may be a parenthesized group "(n+,n-)" — flatten.
@@ -3281,7 +3919,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 for (int k = 0; k < poly_dim; ++k) {
                     std::string vs;
                     if (!vsc.next(vs)) {
-                        fprintf(stderr, "Warning: Line %d: POLY CCVS: not enough sensing VSource names — skipping\n", line.line_number);
+                        card_error("Line %d: POLY CCVS: not enough sensing VSource names", line.line_number);
                         break;
                     }
                     vsense_names.push_back(vs);
@@ -3310,14 +3948,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     hd.line_number = line.line_number;
                     deferred_ccvs.push_back(std::move(hd));
                 } catch (...) {
-                    fprintf(stderr, "Warning: Line %d: CCVS '%s' has invalid transresistance — skipping\n", line.line_number, tokens[0].c_str());
+                    card_error("Line %d: CCVS '%s' has invalid transresistance", line.line_number, tokens[0].c_str());
                 }
             }
 
         } else if (elem_type == 'f') {
             // F name np nn [POLY(N) Vs1 ... coeffs | Vsense gain]
             if (tokens.size() < 5) {
-                fprintf(stderr, "Warning: Line %d: CCCS requires name, np, nn, Vsense, gain — skipping\n", line.line_number);
+                card_error("Line %d: CCCS requires name, np, nn, Vsense, gain", line.line_number);
                 continue;
             }
             // Output nodes may be a parenthesized group "(n+,n-)" (cadlab). When
@@ -3350,7 +3988,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 for (int k = 0; k < poly_dim; ++k) {
                     std::string vs;
                     if (!vsc.next(vs)) {
-                        fprintf(stderr, "Warning: Line %d: POLY CCCS: not enough sensing VSource names — skipping\n", line.line_number);
+                        card_error("Line %d: POLY CCCS: not enough sensing VSource names", line.line_number);
                         break;
                     }
                     vsense_names.push_back(vs);
@@ -3384,14 +4022,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     }
                     deferred_cccs.push_back(std::move(fd));
                 } catch (...) {
-                    fprintf(stderr, "Warning: Line %d: CCCS '%s' has invalid gain — skipping\n", line.line_number, tokens[0].c_str());
+                    card_error("Line %d: CCCS '%s' has invalid gain", line.line_number, tokens[0].c_str());
                 }
             }
 
         } else if (elem_type == 'k') {
             // K name L1 L2 [L3 ...] coupling_coefficient
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: K element requires name, L1, L2, coupling_coefficient — skipping\n", line.line_number);
+                card_error("Line %d: K element requires name, L1, L2, coupling_coefficient", line.line_number);
                 continue;
             }
             // Last token is the coupling coefficient; everything between
@@ -3400,7 +4038,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             try {
                 coupling = parse_spice_number(tokens.back());
             } catch (...) {
-                fprintf(stderr, "Warning: Line %d: K element '%s' has invalid coupling coefficient '%s' — skipping\n",
+                card_error("Line %d: K element '%s' has invalid coupling coefficient '%s'",
                         line.line_number, tokens[0].c_str(), tokens.back().c_str());
                 continue;
             }
@@ -3424,7 +4062,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         } else if (elem_type == 't') {
             // T name p1+ p1- p2+ p2- Z0=val TD=val
             if (tokens.size() < 6) {
-                fprintf(stderr, "Warning: Line %d: T element requires name, p1+, p1-, p2+, p2-, Z0=... TD=... — skipping\n", line.line_number);
+                card_error("Line %d: T element requires name, p1+, p1-, p2+, p2-, Z0=... TD=...", line.line_number);
                 continue;
             }
             std::string tname = tokens[0];
@@ -3462,7 +4100,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         try {
                             val = eval_expression(val_str, state.params);
                         } catch (...) {
-                            fprintf(stderr, "Warning: Line %d: T element '%s' cannot evaluate '%s=%s' — skipping\n",
+                            card_error("Line %d: T element '%s' cannot evaluate '%s=%s'",
                                     line.line_number, tname.c_str(), key.c_str(), val_str.c_str());
                             continue;
                         }
@@ -3474,22 +4112,18 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
             }
             if (!z0_given) {
-                fprintf(stderr, "Warning: Line %d: T element '%s' missing Z0= — skipping\n", line.line_number, tname.c_str());
+                card_error("Line %d: T element '%s' missing Z0=", line.line_number, tname.c_str());
                 continue;
             }
             if (tz0 <= 0.0) {
-                fprintf(stderr, "Warning: Line %d: T element '%s' Z0 must be positive — skipping\n", line.line_number, tname.c_str());
+                card_error("Line %d: T element '%s' Z0 must be positive", line.line_number, tname.c_str());
                 continue;
             }
             if (ttd < 0.0) {
-                if (tf > 0.0 && tnl > 0.0) {
-                    ttd = tnl / tf;
-                } else if (tf > 0.0 && tnl < 0.0) {
-                    ttd = 0.25 / tf;
-                } else {
-                    fprintf(stderr, "Warning: Line %d: T element '%s' requires TD= or F= — skipping\n", line.line_number, tname.c_str());
-                    continue;
-                }
+                // ngspice 47 TRAsetup (trasetup.c) defaults NL to 0.25 and F
+                // to 1e9 when not given; TRAtemp (tratemp.c) then sets
+                // TD = NL / F.
+                ttd = (tnl >= 0.0 ? tnl : 0.25) / (tf >= 0.0 ? tf : 1e9);
             }
             auto tl = std::make_unique<TransmissionLine>(tname, tp1p, tp1n, tp2p, tp2n, tz0, ttd);
             if (ic_given)
@@ -3499,7 +4133,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         } else if (elem_type == 'o') {
             // O name p1+ p1- p2+ p2- modelname [IC=v1,i1,v2,i2]
             if (tokens.size() < 6) {
-                fprintf(stderr, "Warning: Line %d: O element requires name, p1+, p1-, p2+, p2-, modelname — skipping\n", line.line_number);
+                card_error("Line %d: O element requires name, p1+, p1-, p2+, p2-, modelname", line.line_number);
                 continue;
             }
             DeferredLTRA ol;
@@ -3556,19 +4190,19 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // errors out itself if it cannot, so this guard only rejects
             // hopelessly short lines. (The W element below uses the same logic.)
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: S element requires name, n+, n-, nc+, nc-, modelname — skipping\n", line.line_number);
+                card_error("Line %d: S element requires name, n+, n-, nc+, nc-, modelname", line.line_number);
                 continue;
             }
             NodeAtomScanner s_scan(tokens, 1);
             std::string s_np, s_nn, s_ncp, s_ncn;
             if (!s_scan.next(s_np) || !s_scan.next(s_nn) ||
                 !s_scan.next(s_ncp) || !s_scan.next(s_ncn)) {
-                fprintf(stderr, "Warning: Line %d: S element requires name, n+, n-, nc+, nc-, modelname — skipping\n", line.line_number);
+                card_error("Line %d: S element requires name, n+, n-, nc+, nc-, modelname", line.line_number);
                 continue;
             }
             size_t s_model_idx = s_scan.resume_token_index();
             if (s_model_idx >= tokens.size()) {
-                fprintf(stderr, "Warning: Line %d: S element requires a model name — skipping\n", line.line_number);
+                card_error("Line %d: S element requires a model name", line.line_number);
                 continue;
             }
             DeferredVSwitch sd;
@@ -3583,16 +4217,22 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
 
         } else if (elem_type == 'w') {
             // W name n+ n- Vsense modelname
-            if (tokens.size() < 5) {
-                fprintf(stderr, "Warning: Line %d: W element requires name, n+, n-, Vsense, modelname — skipping\n", line.line_number);
+            // ngspice 47 INP2W reads both nodes and the controlling source
+            // with INPgetNetTok, which skips '(', ')' and ',' as separators,
+            // so "(n+,n-) (Vsense)" is the same card as "n+ n- Vsense".
+            NodeAtomScanner w_scan(tokens, 1);
+            std::string w_np, w_nn, w_vsense;
+            if (!w_scan.next(w_np) || !w_scan.next(w_nn) || !w_scan.next(w_vsense) ||
+                w_scan.resume_token_index() >= tokens.size()) {
+                card_error("Line %d: W element requires name, n+, n-, Vsense, modelname", line.line_number);
                 continue;
             }
             DeferredCSwitch wd;
             wd.name        = tokens[0];
-            wd.np          = node_raw(tokens[1]);
-            wd.nn          = node_raw(tokens[2]);
-            wd.vsense_name = tokens[3];
-            wd.model_name  = tokens[4];
+            wd.np          = node_raw(w_np);
+            wd.nn          = node_raw(w_nn);
+            wd.vsense_name = w_vsense;
+            wd.model_name  = tokens[w_scan.resume_token_index()];
             wd.line_number = line.line_number;
             deferred_cswitches.push_back(std::move(wd));
 
@@ -3600,7 +4240,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // B name np nn V={expression} or I={expression} [tc1=val] [tc2=val] [temp=val] [dtemp=val]
             // Syntax: Bname node+ node- V={expr} | I={expr}
             if (tokens.size() < 4) {
-                fprintf(stderr, "Warning: Line %d: B element requires name, np, nn, V={expr} or I={expr} — skipping\n", line.line_number);
+                card_error("Line %d: B element requires name, np, nn, V={expr} or I={expr}", line.line_number);
                 continue;
             }
             std::string name = tokens[0];
@@ -3655,9 +4295,12 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
             }
             if (!b_ok) {
-                fprintf(stderr, "Warning: Line %d: B element requires V={expr} or I={expr}, got '%s' — skipping\n", line.line_number, rest.c_str());
+                card_error("Line %d: B element requires V={expr} or I={expr}, got '%s'", line.line_number, rest.c_str());
                 continue;
             }
+            if (mode == ASRCDevice::Mode::VOLTAGE && np == nn)
+                card_error("Line %d: instance %s is a shorted ASRC", line.line_number,
+                           to_lower(name).c_str());
 
             // Strip optional surrounding braces from expression
             while (!expr_str.empty() && std::isspace(static_cast<unsigned char>(expr_str.front())))
@@ -3674,7 +4317,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             try {
                 compiled = asrc::CompiledExpression::compile(expr_str);
             } catch (const ParseError& e) {
-                fprintf(stderr, "Warning: Line %d: B element expression error: %s — skipping\n", line.line_number, e.what());
+                card_error("Line %d: B element expression error: %s", line.line_number, e.what());
                 continue;
             }
 
@@ -3706,7 +4349,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 switch (ref.kind) {
                 case asrc::VarKind::NODE_VOLTAGE: {
                     std::string lname = ref.name1;
-                    if (lname == "0" || lname == "gnd") {
+                    if (lname == "0") {
                         node_indices[i] = GROUND_INTERNAL;
                     } else {
                         node_indices[i] = node_raw(lname);
@@ -3716,9 +4359,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 case asrc::VarKind::DIFF_VOLTAGE: {
                     std::string ln1 = ref.name1;
                     std::string ln2 = ref.name2;
-                    node_indices[i]  = (ln1 == "0" || ln1 == "gnd")
+                    node_indices[i]  = (ln1 == "0")
                                        ? GROUND_INTERNAL : node_raw(ln1);
-                    node_indices2[i] = (ln2 == "0" || ln2 == "gnd")
+                    node_indices2[i] = (ln2 == "0")
                                        ? GROUND_INTERNAL : node_raw(ln2);
                     break;
                 }
@@ -3769,101 +4412,46 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
     auto& deferred_table_vcvs = state.deferred_table_vcvs;
     auto& parsed_elements = state.parsed_elements;
 
-    // Resolve deferred CCVS (H elements) — find sensing VSource by name.
-    // VSource devices were already added to ckt during Pass 2.
+    // F, H, F POLY and H POLY controls. ngspice 47 resolves each control at
+    // setup with CKTfndBranch (cccsset.c, ccvsset.c, mifsetup.c), after every
+    // card is in the circuit, so a control may name a device on a later card.
+    // The devices are added here, in card order, and bound at the end of this
+    // pass once every branch provider exists (see bind_fh_controls below).
+    struct PendingFhControl {
+        Device* dev;
+        std::vector<std::string> names;
+        std::string element;
+        int line_number;
+    };
+    std::vector<PendingFhControl> pending_fh_controls;
+
     for (const auto& hd : deferred_ccvs) {
-        const VSource* vs = nullptr;
-        for (const auto& dev : ckt.devices()) {
-            if (auto* v = dynamic_cast<const VSource*>(dev.get())) {
-                if (to_lower(v->name()) == to_lower(hd.vsense_name)) {
-                    vs = v;
-                    break;
-                }
-            }
-        }
-        if (!vs) {
-            fprintf(stderr, "Warning: Line %d: CCVS '%s' references unknown voltage source '%s' — skipping\n",
-                    hd.line_number, hd.name.c_str(), hd.vsense_name.c_str());
-            continue;
-        }
-        ckt.add_device(std::make_unique<CCVS>(hd.name, hd.np, hd.nn, hd.rm, vs));
+        auto ccvs = std::make_unique<CCVS>(hd.name, hd.np, hd.nn, hd.rm);
+        pending_fh_controls.push_back({ccvs.get(), {hd.vsense_name}, hd.name, hd.line_number});
+        ckt.add_device(std::move(ccvs));
     }
 
-    // Resolve deferred CCCS (F elements) — find sensing VSource by name.
     for (const auto& fd : deferred_cccs) {
-        const VSource* vs = nullptr;
-        for (const auto& dev : ckt.devices()) {
-            if (auto* v = dynamic_cast<const VSource*>(dev.get())) {
-                if (to_lower(v->name()) == to_lower(fd.vsense_name)) {
-                    vs = v;
-                    break;
-                }
-            }
-        }
-        if (!vs) {
-            fprintf(stderr, "Warning: Line %d: CCCS '%s' references unknown voltage source '%s' — skipping\n",
-                    fd.line_number, fd.name.c_str(), fd.vsense_name.c_str());
-            continue;
-        }
-        auto cccs = std::make_unique<CCCS>(fd.name, fd.np, fd.nn, fd.gain, vs);
+        auto cccs = std::make_unique<CCCS>(fd.name, fd.np, fd.nn, fd.gain);
         if (fd.m != 1.0) cccs->set_multiplier(fd.m);
+        pending_fh_controls.push_back({cccs.get(), {fd.vsense_name}, fd.name, fd.line_number});
         ckt.add_device(std::move(cccs));
     }
 
-    // Resolve deferred POLY CCVS (H POLY elements) — find sensing VSources by name.
     for (const auto& hpd : deferred_poly_ccvs) {
-        std::vector<const VSource*> vsenses;
-        vsenses.reserve(hpd.vsense_names.size());
-        bool poly_ccvs_ok = true;
-        for (const auto& vsname : hpd.vsense_names) {
-            const VSource* vs = nullptr;
-            for (const auto& dev : ckt.devices()) {
-                if (auto* v = dynamic_cast<const VSource*>(dev.get())) {
-                    if (to_lower(v->name()) == to_lower(vsname)) {
-                        vs = v;
-                        break;
-                    }
-                }
-            }
-            if (!vs) {
-                fprintf(stderr, "Warning: Line %d: POLY CCVS '%s' references unknown voltage source '%s' — skipping\n",
-                        hpd.line_number, hpd.name.c_str(), vsname.c_str());
-                poly_ccvs_ok = false;
-                break;
-            }
-            vsenses.push_back(vs);
-        }
-        if (!poly_ccvs_ok) continue;
-        ckt.add_device(std::make_unique<NonlinearCCVS>(
-            hpd.name, hpd.np, hpd.nn, std::move(vsenses), hpd.coeffs));
+        auto poly = std::make_unique<NonlinearCCVS>(
+            hpd.name, hpd.np, hpd.nn,
+            std::vector<const Device*>(hpd.vsense_names.size(), nullptr), hpd.coeffs);
+        pending_fh_controls.push_back({poly.get(), hpd.vsense_names, hpd.name, hpd.line_number});
+        ckt.add_device(std::move(poly));
     }
 
-    // Resolve deferred POLY CCCS (F POLY elements) — find sensing VSources by name.
     for (const auto& fpd : deferred_poly_cccs) {
-        std::vector<const VSource*> vsenses;
-        vsenses.reserve(fpd.vsense_names.size());
-        bool poly_cccs_ok = true;
-        for (const auto& vsname : fpd.vsense_names) {
-            const VSource* vs = nullptr;
-            for (const auto& dev : ckt.devices()) {
-                if (auto* v = dynamic_cast<const VSource*>(dev.get())) {
-                    if (to_lower(v->name()) == to_lower(vsname)) {
-                        vs = v;
-                        break;
-                    }
-                }
-            }
-            if (!vs) {
-                fprintf(stderr, "Warning: Line %d: POLY CCCS '%s' references unknown voltage source '%s' — skipping\n",
-                        fpd.line_number, fpd.name.c_str(), vsname.c_str());
-                poly_cccs_ok = false;
-                break;
-            }
-            vsenses.push_back(vs);
-        }
-        if (!poly_cccs_ok) continue;
-        ckt.add_device(std::make_unique<NonlinearCCCS>(
-            fpd.name, fpd.np, fpd.nn, std::move(vsenses), fpd.coeffs));
+        auto poly = std::make_unique<NonlinearCCCS>(
+            fpd.name, fpd.np, fpd.nn,
+            std::vector<const Device*>(fpd.vsense_names.size(), nullptr), fpd.coeffs);
+        pending_fh_controls.push_back({poly.get(), fpd.vsense_names, fpd.name, fpd.line_number});
+        ckt.add_device(std::move(poly));
     }
 
     // Resolve semiconductor devices via DeviceRegistry element parsers
@@ -3896,12 +4484,12 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             }
         }
         if (!l1) {
-            fprintf(stderr, "Warning: Line %d: K element '%s' references unknown inductor '%s' — skipping\n",
+            card_error("Line %d: K element '%s' references unknown inductor '%s'",
                     kd.line_number, kd.name.c_str(), kd.l1_name.c_str());
             continue;
         }
         if (!l2) {
-            fprintf(stderr, "Warning: Line %d: K element '%s' references unknown inductor '%s' — skipping\n",
+            card_error("Line %d: K element '%s' references unknown inductor '%s'",
                     kd.line_number, kd.name.c_str(), kd.l2_name.c_str());
             continue;
         }
@@ -3921,7 +4509,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         }
         std::string model_type = to_lower(it->second.type);
         if (model_type != "sw") {
-            fprintf(stderr, "Warning: Line %d: S element references non-SW model '%s' — skipping\n",
+            card_error("Line %d: S element references non-SW model '%s'",
                     sd.line_number, sd.model_name.c_str());
             continue;
         }
@@ -3943,7 +4531,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         }
         std::string model_type = to_lower(it->second.type);
         if (model_type != "csw") {
-            fprintf(stderr, "Warning: Line %d: W element references non-CSW model '%s' — skipping\n",
+            card_error("Line %d: W element references non-CSW model '%s'",
                     wd.line_number, wd.model_name.c_str());
             continue;
         }
@@ -3959,9 +4547,30 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             }
         }
         if (!vs) {
-            fprintf(stderr, "Warning: Line %d: W element '%s' references unknown voltage source '%s' — skipping\n",
-                    wd.line_number, wd.name.c_str(), wd.vsense_name.c_str());
-            continue;
+            // ngspice 47 CSWsetup finds the control with CKTfndBranch and
+            // stops the run with "unknown controlling source" when no V, E, H
+            // or voltage-mode B device of that name exists (only those
+            // implement DEVfindBranch). An E, H or B control is one neospice
+            // does not model yet: reject the deck.
+            const std::string want = to_lower(wd.vsense_name);
+            bool branch_device = false;
+            for (const auto& dev : ckt.devices()) {
+                if (to_lower(dev->name()) != want) continue;
+                const std::string type = dev->device_type();
+                branch_device = type == "E" || type == "H" || type == "B";
+                break;
+            }
+            for (const auto& bd : deferred_asrcs)
+                if (!branch_device && bd.mode == ASRCDevice::Mode::VOLTAGE &&
+                    to_lower(bd.name) == want)
+                    branch_device = true;
+            if (!branch_device)
+                throw ParseError("Line " + std::to_string(wd.line_number) + ": " +
+                                 to_lower(wd.name) + ": unknown controlling source " +
+                                 want);
+            card_error("Line %d: W element '%s' is controlled by '%s', an E, H or B "
+                       "branch; neospice supports only a V source as W control",
+                       wd.line_number, wd.name.c_str(), wd.vsense_name.c_str());
         }
         ckt.add_device(std::make_unique<CSwitch>(wd.name, wd.np, wd.nn, vs, sm));
     }
@@ -4018,7 +4627,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 else if (key == "truncdontcut") { lmodel->truncDontCut = true; }
             }
             if (!lmodel->setup(1e-3, 1e-12)) {
-                fprintf(stderr, "Warning: Line %d: Invalid LTRA model parameters for '%s' — skipping\n",
+                card_error("Line %d: Invalid LTRA model parameters for '%s'",
                         ol.line_number, ol.model_name.c_str());
                 continue;
             }
@@ -4054,6 +4663,11 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 r->set_neg_node(sense_node);
                 auto sense = std::make_unique<VSource>(
                     "__visns_" + devname, sense_node, orig_nn, 0.0);
+                // A helper for hierarchical device: keeps its device's scope.
+                if (auto hier = state.hierarchical_designators.find(key);
+                    hier != state.hierarchical_designators.end())
+                    state.hierarchical_designators[to_lower(sense->name())] =
+                        hier->second + std::string("__visns_").size();
                 const VSource* sp = sense.get();
                 ckt.add_device(std::move(sense));
                 rsense_sources[key] = sp;
@@ -4130,7 +4744,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             if (rk == bd_key0) continue;                 // I(self): own branch
             if (voltage_asrc_names.count(rk)) continue;   // forward E-ref (pass 2a)
             if (branch_provider_for(bd.vsrc_names[i])) continue;
-            fprintf(stderr, "Warning: Line %d: B element '%s' references unknown voltage source '%s' in I() — skipping\n",
+            card_error("Line %d: B element '%s' references unknown voltage source '%s' in I()",
                     bd.line_number, bd.name.c_str(), bd.vsrc_names[i].c_str());
             resolvable = false;
             break;
@@ -4195,7 +4809,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 !bd.vsrc_names[i].empty()) {
                 const Device* vs = branch_provider_for(bd.vsrc_names[i]);
                 if (!vs) {
-                    fprintf(stderr, "Warning: Line %d: B element '%s' references unknown voltage source '%s' in I() — skipping\n",
+                    card_error("Line %d: B element '%s' references unknown voltage source '%s' in I()",
                             bd.line_number, bd.name.c_str(), bd.vsrc_names[i].c_str());
                     asrc_ok = false;
                     break;
@@ -4240,7 +4854,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                     }
                 }
                 if (!vs) {
-                    fprintf(stderr, "Warning: Line %d: TABLE VCCS '%s' references unknown voltage source '%s' in I() — skipping\n",
+                    card_error("Line %d: TABLE VCCS '%s' references unknown voltage source '%s' in I()",
                             td.line_number, td.name.c_str(), td.vsrc_names[i].c_str());
                     table_ok = false;
                     break;
@@ -4279,7 +4893,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                     }
                 }
                 if (!vs) {
-                    fprintf(stderr, "Warning: Line %d: TABLE VCVS '%s' references unknown voltage source '%s' in I() — skipping\n",
+                    card_error("Line %d: TABLE VCVS '%s' references unknown voltage source '%s' in I()",
                             td.line_number, td.name.c_str(), td.vsrc_names[i].c_str());
                     table_ok = false;
                     break;
@@ -4296,6 +4910,49 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             std::move(td.node_indices2),
             std::move(vsource_ptrs),
             std::move(td.table_points)));
+    }
+
+    // Bind the F/H controls now that every branch provider is in the circuit.
+    // CKTfndBranch asks only the devices that implement DEVfindBranch: the
+    // independent V source, linear E (VCVS) and H (CCVS) sources, and B
+    // sources (ASRC). The frontend turns E VALUE and E TABLE cards into a
+    // linear E driven by a B source, so those E cards are controls as well.
+    // E POLY and H POLY become XSPICE A devices, and inductors and
+    // current-mode B sources own no usable branch, so none of them controls.
+    // No match stops the run with "unknown controlling source".
+    auto fh_branch_provider = [&](const std::string& name) -> const Device* {
+        const std::string key = to_lower(name);
+        for (const auto& dev : ckt.devices()) {
+            if (to_lower(dev->name()) != key) continue;
+            const Device* d = dev.get();
+            if (dynamic_cast<const VSource*>(d) || dynamic_cast<const VCVS*>(d) ||
+                dynamic_cast<const CCVS*>(d) || dynamic_cast<const TableVCVS*>(d))
+                return d;
+            if (auto* b = dynamic_cast<const ASRCDevice*>(d);
+                b && b->mode() == ASRCDevice::Mode::VOLTAGE)
+                return d;
+        }
+        return nullptr;
+    };
+    for (const auto& pc : pending_fh_controls) {
+        std::vector<const Device*> controls;
+        controls.reserve(pc.names.size());
+        for (const auto& cname : pc.names) {
+            const Device* provider = fh_branch_provider(cname);
+            if (!provider)
+                throw ParseError("Line " + std::to_string(pc.line_number) + ": " +
+                                 to_lower(pc.element) + ": unknown controlling source " +
+                                 to_lower(cname));
+            controls.push_back(provider);
+        }
+        if (auto* f = dynamic_cast<CCCS*>(pc.dev))
+            f->bind_control(controls.front());
+        else if (auto* h = dynamic_cast<CCVS*>(pc.dev))
+            h->bind_control(controls.front());
+        else if (auto* fp = dynamic_cast<NonlinearCCCS*>(pc.dev))
+            fp->bind_controls(std::move(controls));
+        else if (auto* hp = dynamic_cast<NonlinearCCVS*>(pc.dev))
+            hp->bind_controls(std::move(controls));
     }
 }
 
@@ -4414,16 +5071,18 @@ std::string NetlistParser::resolve_includes(const std::string& content,
             while (pos < line.size() && std::isspace(static_cast<unsigned char>(line[pos])))
                 ++pos;
 
+            // ngspice 47 inp_read() (inpcom.c) stops the run when an include
+            // has no file name or the file cannot be found. Here the failure
+            // is recorded in place and is fatal when the text is reached
+            // (input_error_card, docs/source-compatibility.md).
             if (pos >= line.size()) {
-                fprintf(stderr, "Warning: .include directive missing filename — skipping\n");
-                result << '\n';
+                result << input_error_card(".include filename missing") << '\n';
                 continue;
             }
 
             std::string filename = parse_filename_token(line, pos);
             if (filename.empty()) {
-                fprintf(stderr, "Warning: .include directive has empty filename — skipping\n");
-                result << '\n';
+                result << input_error_card(".include filename missing") << '\n';
                 continue;
             }
 
@@ -4441,7 +5100,11 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                 std::string expanded = resolve_includes(file_content, included_base_dir, include_stack);
                 include_stack.erase(canonical_str);
 
-                // Auto-close unbalanced .subckt/.ends in included files
+                // A .subckt left open at the end of an included file would
+                // swallow the including text. Close it there, and record the
+                // defect inside each open definition so that instantiating
+                // one is an error (ngspice 47: "Mismatch of .subckt ... .ends
+                // statements!" for the whole deck).
                 {
                     int sub_depth = 0;
                     std::istringstream scan(expanded);
@@ -4457,6 +5120,9 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                     }
                     if (sub_depth > 0) {
                         for (int k = 0; k < sub_depth; ++k) {
+                            expanded += '\n' + input_error_card(
+                                "Mismatch of .subckt ... .ends statements: a .subckt in " +
+                                canonical_str + " has no .ends");
                             expanded += "\n.ends";
                         }
                         expanded += '\n';
@@ -4507,7 +5173,9 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                 result << expanded;
                 if (!expanded.empty() && expanded.back() != '\n') result << '\n';
             } catch (const ParseError& e) {
-                fprintf(stderr, "Warning: %s — skipping\n", e.what());
+                result << input_error_card(std::string("Could not find include file ") +
+                                           filename + " (" + e.what() + ")")
+                       << '\n';
             }
             continue;
         }
@@ -4580,7 +5248,7 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                         if (!expanded.empty() && expanded.back() != '\n') result << '\n';
                     }
                 } catch (const ParseError& e) {
-                    fprintf(stderr, "Warning: %s — skipping\n", e.what());
+                    result << input_error_card(e.what()) << '\n';
                 }
             }
             // 0 or 1 tokens after .lib => bare ".lib" or ".lib section_name" delimiter — skip
@@ -4698,6 +5366,12 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
 
     // Tokenize
     auto lines = tokenize(expanded);
+    fix_gnd_names(lines, ps_mode(d));
+    brace_assignment_values(lines);
+    poly_2g6_compat(lines);
+    split_multi_inductor_k(lines);
+    if (ps_mode(d)) add_pspice_predefined_params(lines);
+    fix_temper_in_param(lines);
 
     // Create temporary circuit and state for extraction passes
     Circuit tmp_ckt;
@@ -4707,7 +5381,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     state.dialect = d;
 
     // Run only the definition-extraction passes
-    pass0_extract_subcircuits(state.lines, tmp_subdefs);  // extracts .subckt/.ends
+    pass0_extract_subcircuits(state.lines, tmp_subdefs, false);  // extracts .subckt/.ends
     pass025_resolve_funcs_params(state);   // .func + .param resolution
     pass1_collect_models_params(state);    // collect raw .model cards (lazy)
     // The API path must hand back a fully-populated model map, so force every
@@ -4768,6 +5442,7 @@ void NetlistParser::expand_subcircuit_into(
     pass1_collect_models_params(state);  // picks up .model from expanded subcircuit body
     pass2_parse_elements(state);         // adds devices to ckt
     pass3_resolve_deferred(state);       // resolves deferred devices
+    bind_hierarchy_metadata(state);
 }
 
 } // namespace neospice

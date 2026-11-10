@@ -3,6 +3,7 @@
 #include <vector>
 #include <set>
 #include <map>
+#include <limits>
 
 namespace neospice {
 
@@ -12,8 +13,10 @@ public:
     /// reduction; SOFT crossings (SIN, AM, SFFM) use a milder scale.
     enum class BreakpointType { HARD, SOFT };
 
+    /// `min_break` is CKTminBreak. NaN (the default) selects 5e-5*max_step,
+    /// the non-XSPICE dctran.c fallback; any other value is used as given.
     void init(double initial_dt, double tstop, double max_step = 0.0,
-              double min_break = -1.0);
+              double min_break = std::numeric_limits<double>::quiet_NaN());
 
     double current_dt() const { return dt_; }
     double current_time() const { return time_; }

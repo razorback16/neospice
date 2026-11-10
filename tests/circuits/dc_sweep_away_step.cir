@@ -1,0 +1,9 @@
+DC sweep whose step points away from stop
+* inp2dot.c accepts the sweep; dctrcurv.c's stop test ends it before the
+* first point, so the plot has no rows and V1 keeps its value.
+V1 in 0 0.25
+R1 in out 1k
+D1 out 0 DX
+.model DX D IS=1e-14
+.dc V1 0 1 -0.5
+.end

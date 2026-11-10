@@ -29,16 +29,6 @@ static std::string to_lower(std::string s) {
     return s;
 }
 
-static std::string make_branch_key(const std::string& dname) {
-    std::string lower = to_lower(dname);
-    auto dot = lower.rfind('.');
-    if (dot != std::string::npos && dot + 1 < lower.size()) {
-        char type_letter = lower[dot + 1];
-        return "i(" + std::string(1, type_letter) + "." + lower + ")";
-    }
-    return "i(" + lower + ")";
-}
-
 static SimOptions direct_attempt_options(const SimOptions& opts) {
     SimOptions direct_opts = opts;
     direct_opts.max_iter = opts.itl1;
@@ -73,6 +63,12 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
+
+    // ngspice 47 refuses bad sweep parameters in ACsetParm and at the top of
+    // ACan, before the operating point runs.
+    if (const char* error = frequency_sweep_error(mode, npoints, fstart, fstop))
+        throw SimulationError(std::string("AC analysis: ") + error,
+                              SimStatus{.converged = false});
 
     // 1. DC operating point.  If a same-circuit .op just ran, reuse its full
     // MNA vector and only do the small-signal initialization below.
@@ -191,15 +187,15 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         voltage_slots.push_back({"v(" + to_lower(ckt.node_name(i)) + ")", i});
     }
     std::vector<CurrentSlot> current_slots;
-    auto add_current = [&](int32_t br, const std::string& dname) {
+    auto add_current = [&](int32_t br, const std::string& key) {
         if (br >= 0 && br < n)
-            current_slots.push_back({make_branch_key(dname), br});
+            current_slots.push_back({key, br});
     };
     for (auto& dev : ckt.devices()) {
-        add_current(dev->branch_index(), dev->name());
+        add_current(dev->branch_index(), dev->branch_current_key());
         if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-            for (const auto& [key, br] : ltra->published_port_currents())
-                add_current(br, key);
+            for (const auto& [suffix, br] : ltra->published_port_currents())
+                add_current(br, ltra->branch_current_key(suffix));
     }
 
     // Prepare result + cache direct pointers for zero-lookup frequency loop

@@ -46,7 +46,7 @@ namespace neospice {
 constexpr double kInitialStopDivisor = 100.0;
 constexpr double kInitialStepDivisor = 10.0;
 
-/// Maximum dt = min(tstep, tstop/50) (ngspice dctran.c:317)
+/// Maximum dt: transient_max_step() (ngspice traninit.c)
 
 /// Minimum dt = max_step * kMinTimeStepRatio
 constexpr double kMinTimeStepRatio = 1e-11;
@@ -84,16 +84,6 @@ constexpr int kLteMinStepCount = 2;
 static std::string to_lower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), ::tolower);
     return s;
-}
-
-static std::string make_branch_key(const std::string& dname) {
-    std::string lower = to_lower(dname);
-    auto dot = lower.rfind('.');
-    if (dot != std::string::npos && dot + 1 < lower.size()) {
-        char type_letter = lower[dot + 1];
-        return "i(" + std::string(1, type_letter) + "." + lower + ")";
-    }
-    return "i(" + lower + ")";
 }
 
 // Classify a source function as HARD or SOFT breakpoint type.
@@ -235,29 +225,29 @@ static ExtractionSlots build_extraction_slots(const Circuit& ckt, int32_t num_no
         slots.v_slots.push_back({"v(" + to_lower(ckt.node_name(i)) + ")", i});
     }
 
-    auto add_slot = [&](int32_t br, const std::string& dname) {
+    auto add_slot = [&](int32_t br, const std::string& key) {
         if (br >= 0 && br < n)
-            slots.c_slots.push_back({make_branch_key(dname), br});
+            slots.c_slots.push_back({key, br});
     };
     for (const auto& dev : ckt.devices()) {
         if (auto* vs = dynamic_cast<const VSource*>(dev.get()))
-            add_slot(vs->branch_index(), dev->name());
+            add_slot(vs->branch_index(), dev->branch_current_key());
         else if (auto* ind = dynamic_cast<const Inductor*>(dev.get()))
-            add_slot(ind->branch_index(), dev->name());
+            add_slot(ind->branch_index(), dev->branch_current_key());
         else if (auto* e = dynamic_cast<const VCVS*>(dev.get()))
-            add_slot(e->branch_index(), dev->name());
+            add_slot(e->branch_index(), dev->branch_current_key());
         else if (auto* h = dynamic_cast<const CCVS*>(dev.get()))
-            add_slot(h->branch_index(), dev->name());
+            add_slot(h->branch_index(), dev->branch_current_key());
         else if (auto* enl = dynamic_cast<const NonlinearVCVS*>(dev.get()))
-            add_slot(enl->branch_index(), dev->name());
+            add_slot(enl->branch_index(), dev->branch_current_key());
         else if (auto* etbl = dynamic_cast<const TableVCVS*>(dev.get()))
-            add_slot(etbl->branch_index(), dev->name());
+            add_slot(etbl->branch_index(), dev->branch_current_key());
         else if (auto* bs = dynamic_cast<const ASRCDevice*>(dev.get())) {
             if (bs->mode() == ASRCDevice::Mode::VOLTAGE)
-                add_slot(bs->branch_index(), dev->name());
+                add_slot(bs->branch_index(), dev->branch_current_key());
         } else if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
-            for (const auto& [key, br] : ltra->published_port_currents())
-                add_slot(br, key);
+            for (const auto& [suffix, br] : ltra->published_port_currents())
+                add_slot(br, ltra->branch_current_key(suffix));
         }
     }
 
@@ -609,8 +599,17 @@ static void accept_step_on_devices(const CachedDevicePtrs& c, double t,
 // ===================================================================
 // Main entry point: solve_transient
 // ===================================================================
+double transient_max_step(double tstep, double tstop, double tstart, double tmax,
+                          bool nostepsizelimit) {
+    // traninit.c:29-34. A TMAX of 0 means it was not given.
+    if (tmax != 0.0) return tmax;
+    const double span = (tstop - tstart) / 50.0;
+    if (tstep < span && !nostepsizelimit) return tstep;
+    return span;
+}
+
 TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
-                                bool uic, double tstart) {
+                                bool uic, double tstart, double tmax) {
     auto t_start = std::chrono::steady_clock::now();
     int total_newton_iters = 0;
     const int32_t n = ckt.num_vars();
@@ -772,15 +771,18 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // ---------------------------------------------------------------
     // 4. Set up timestep controller
     // ---------------------------------------------------------------
-    // ngspice dctran.c:317: maxStep = min(tstep, (tstop-tstart)/50)
-    const double max_step = std::min(tstep, tstop / 50.0);
+    // ngspice 47 traninit.c: CKTmaxStep from TMAX, TSTEP or (TSTOP-TSTART)/50,
+    // then CKTdelmin = 1e-11 * CKTmaxStep.
+    const double max_step = transient_max_step(tstep, tstop, tstart, tmax,
+                                               ckt.options.nostepsizelimit);
     const double dt_min = max_step * kMinTimeStepRatio;
     const double dt_max = max_step;
 
     TimeStepController ctrl;
-    // The reference shared-library/XSPICE build uses 10*delmin, including
-    // independent source corner requests (dctran.c), not 5e-5*maxStep.
-    const double min_break = 10.0 * dt_min;
+    // CKTminBreak is `.options minbreak` (cktdojob.c). When it is zero the
+    // reference XSPICE build sets it to 10*delmin (dctran.c:161-164).
+    const double min_break = ckt.options.minbreak != 0.0 ? ckt.options.minbreak
+                                                         : 10.0 * dt_min;
     ctrl.init(tstep, tstop, max_step, min_break);
     collect_breakpoints(ckt, ctrl, tstop);
     // dctran.c sets CKTbreak before accepting the t = 0 point.
@@ -1023,9 +1025,9 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
 
         // Rotate state history ring and accept on devices
         ckt.rotate_state();
-        // Shared ngspice/XSPICE uses 10*delmin as its history spacing floor.
+        // traacct.c spaces the delay history by CKTminBreak.
         accept_step_on_devices(cached, ctrl.current_time(), solution,
-                               ckt.integrator_ctx, ctrl, 10.0 * dt_min);
+                               ckt.integrator_ctx, ctrl, min_break);
 
         // SOA (Safe Operating Area) checking — informational, once per device
         for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
@@ -1105,7 +1107,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
             }
         }
     }
-    return solve_transient(ckt, tstep, tstop, opts.uic, opts.tstart);
+    return solve_transient(ckt, tstep, tstop, opts.uic, opts.tstart, opts.tmax);
 }
 
 } // namespace neospice

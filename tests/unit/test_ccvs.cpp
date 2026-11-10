@@ -246,9 +246,12 @@ R3 outn 0 1k
 }
 
 // ---------------------------------------------------------------------------
-// Error test: referencing a non-existent voltage source
+// Error test: referencing a non-existent controlling source. ngspice 47
+// CCVSsetup stops the run with "unknown controlling source" when
+// CKTfndBranch finds no device of that name (see the ngspice comparison in
+// NgspiceCompareTest.*WithUnknownControlIsRejectedLikeNgspice47).
 // ---------------------------------------------------------------------------
-TEST(CCVS, ParseErrorUnknownVSourceSkipsWithWarning) {
+TEST(CCVS, ParseErrorUnknownControllingSourceIsRejected) {
     Simulator sim;
     std::string netlist = R"(
 Bad CCVS reference
@@ -258,11 +261,13 @@ R1 out 0 1k
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    EXPECT_THROW(sim.parse(netlist), ParseError);
 }
 
 // ---------------------------------------------------------------------------
-// Error test: too few tokens on H line
+// Error test: too few tokens on H line. ngspice 47 inp_poly_2g6_compat
+// (inpcom.c:9793) stops the run with "not enough parameters in line" when
+// the card ends before its gain, so no circuit is loaded.
 // ---------------------------------------------------------------------------
 TEST(CCVS, ParseErrorTooFewTokens) {
     Simulator sim;
@@ -273,7 +278,7 @@ H1 out 0 Vsense
 .op
 .end
 )";
-    EXPECT_NO_THROW(sim.parse(netlist));
+    EXPECT_THROW(sim.parse(netlist), std::exception);
 }
 
 // ---------------------------------------------------------------------------

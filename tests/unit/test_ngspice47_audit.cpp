@@ -250,3 +250,137 @@ TEST_F(Ngspice47AuditTest, Jfet2InstanceTempDtempAndOff) {
     const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
+
+// Root cause device_model-recon-11. ngspice 47 applies a capacitor's or an
+// inductor's m once: captemp.c leaves CAPcapac per device and capload.c and
+// capacld.c multiply the stamp by CAPm; indload.c and indacld.c use
+// INDinduct / INDm. neospice multiplied the capacitor's companion stamp by m
+// a second time (m^2 * C) and divided the inductor's transient inductance by
+// m a second time (L / m^2). The fixture's L1 (4m, m=4) and C1 (0.5n, m=2)
+// therefore resonated at a different frequency than ngspice's 1m and 1n.
+TEST_F(Ngspice47AuditTest, CapacitorAndInductorMultiplicityInTransient) {
+    const auto cmp = transient("multiplicity47_cl_tran.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// The charge state is CAPcapac * IC per device and the flux state is
+// INDinduct / INDm * IC (capload.c, indload.c), so the UIC start also uses m
+// once.
+TEST_F(Ngspice47AuditTest, CapacitorAndInductorMultiplicityWithUic) {
+    const auto cmp = transient("multiplicity47_cl_tran_uic.cir");
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+TEST_F(Ngspice47AuditTest, CapacitorAndInductorMultiplicityInAc) {
+    const auto path = circuit("multiplicity47_cl_ac.cir");
+    const auto expected = ngspice_.run_ac(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(actual.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(actual.analysis), {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+
+    // m devices in parallel equal one device with m, and m inductors in
+    // parallel equal L / m. The C and L values also report the m total.
+    auto parallel = sim_.parse(
+        "x\nV1 in 0 DC 0 AC 1\nR1 in n1 100\nL1a n1 n2 4m\nL1b n1 n2 4m\nL1c n1 n2 4m\n"
+        "L1d n1 n2 4m\nC1a n2 0 0.5n\nC1b n2 0 0.5n\nR3 in n3 1k\nC3a n3 0 1n\n"
+        "C3b n3 0 1n\nC3c n3 0 1n\n.ac dec 20 1k 100meg\n.end\n");
+    const auto run = sim_.run(parallel);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto& lumped = std::get<ACResult>(actual.analysis);
+    const auto& split = std::get<ACResult>(run.analysis);
+    ASSERT_EQ(lumped.frequency.size(), split.frequency.size());
+    for (const char* node : {"n2", "n3"}) {
+        const auto& a = lumped.voltage(node);
+        const auto& b = split.voltage(node);
+        for (size_t i = 0; i < a.size(); ++i)
+            EXPECT_NEAR(std::abs(a[i] - b[i]), 0.0, 1e-9 * std::abs(b[i])) << node << " " << i;
+    }
+    EXPECT_NEAR(*ckt.device_info("C1").value, 1e-9, 1e-24);
+    EXPECT_NEAR(*ckt.device_info("C3").value, 3e-9, 1e-24);
+}
+
+// hsmhv2noi.c: the drain and source resistance noise is 4kT times
+// HSMHV2drainConductance and HSMHV2sourceConductance, which hsmhv2eval.c
+// already sets to Mfactor / R. neospice multiplied them by M again.
+TEST_F(Ngspice47AuditTest, HisimHvResistanceNoiseUsesMultiplicityOnce) {
+    const auto path = circuit("multiplicity47_hisimhv_rdrs_noise.cir");
+    const auto expected = ngspice_.run_noise(path);
+    auto ckt = sim_.load(path);
+    const auto actual = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(actual.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(actual.analysis), {1e-6, 1e-30});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+// TRAN-1 / TRAN-10. ngspice 47 traninit.c sets CKTmaxStep to TMAX when it is
+// given, otherwise to TSTEP when TSTEP < (TSTOP-TSTART)/50 and the front-end
+// variable nostepsizelimit is unset, otherwise to (TSTOP-TSTART)/50. It then
+// sets CKTdelmin = 1e-11*CKTmaxStep. dctran.c:161-164 uses `.options minbreak`
+// for CKTminBreak and 10*delmin only when it is zero. neospice dropped TMAX,
+// minbreak and nostepsizelimit and ignored TSTART, using min(TSTEP, TSTOP/50).
+// Each fixture's accepted time grid then differed from 47's (point counts
+// 97, 1037, 11, 1037 and 1073 instead of 237, 79, 51, 99 and 1023).
+namespace {
+
+void expect_same_time_grid(NgspiceRunner& ngspice, Simulator& sim, const std::string& name) {
+    const auto path = circuit(name);
+    const auto expected = ngspice.run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    ASSERT_EQ(actual.time.size(), expected.time.size()) << name;
+    const double tstop = expected.time.back();
+    for (size_t i = 0; i < expected.time.size(); ++i)
+        ASSERT_NEAR(actual.time[i], expected.time[i], 1e-12 * tstop) << name << " point " << i;
+    const auto cmp = compare_transient(expected, actual, {1e-5, 1e-9});
+    ASSERT_FALSE(cmp.signals.empty());
+    EXPECT_TRUE(cmp.passed) << name << " " << cmp.worst_signal << " " << cmp.worst_error;
+}
+
+}  // namespace
+
+TEST_F(Ngspice47AuditTest, TranMaxStepPrecedenceFollowsTraninit) {
+    // TMAX wins whether it is below or above TSTEP and (TSTOP-TSTART)/50.
+    EXPECT_DOUBLE_EQ(transient_max_step(100e-6, 1e-3, 0, 5e-6, false), 5e-6);
+    EXPECT_DOUBLE_EQ(transient_max_step(1e-6, 1e-3, 0, 100e-6, false), 100e-6);
+    EXPECT_DOUBLE_EQ(transient_max_step(1e-6, 1e-3, 0, 100e-6, true), 100e-6);
+    // Without TMAX: TSTEP when it is below (TSTOP-TSTART)/50 ...
+    EXPECT_DOUBLE_EQ(transient_max_step(1e-6, 1e-3, 0, 0, false), 1e-6);
+    // ... (TSTOP-TSTART)/50 under nostepsizelimit or for a larger TSTEP.
+    EXPECT_DOUBLE_EQ(transient_max_step(1e-6, 1e-3, 0, 0, true), 1e-3 / 50.0);
+    EXPECT_DOUBLE_EQ(transient_max_step(10e-6, 1e-3, 0.9e-3, 0, false),
+                     (1e-3 - 0.9e-3) / 50.0);
+
+    auto ckt = sim_.load(circuit("tran47_minbreak.cir"));
+    EXPECT_DOUBLE_EQ(ckt.options.minbreak, 20e-9);
+    EXPECT_FALSE(ckt.options.nostepsizelimit);
+    ckt = sim_.load(circuit("tran47_nostepsizelimit.cir"));
+    EXPECT_TRUE(ckt.options.nostepsizelimit);
+    // cp_getvar(..., CP_BOOL, ...) is false for a numeric variable.
+    ckt = sim_.parse("x\nV1 a 0 1\nR1 a 0 1\n.options nostepsizelimit=1\n.tran 1u 1m\n.end\n");
+    EXPECT_FALSE(ckt.options.nostepsizelimit);
+}
+
+TEST_F(Ngspice47AuditTest, TranTmaxBelowTstopOver50) {
+    expect_same_time_grid(ngspice_, sim_, "tran47_tmax_below.cir");
+}
+
+TEST_F(Ngspice47AuditTest, TranTmaxAboveTstopOver50) {
+    expect_same_time_grid(ngspice_, sim_, "tran47_tmax_above.cir");
+}
+
+TEST_F(Ngspice47AuditTest, TranNonzeroTstartLimitsStep) {
+    expect_same_time_grid(ngspice_, sim_, "tran47_tstart.cir");
+}
+
+TEST_F(Ngspice47AuditTest, TranNostepsizelimitOption) {
+    expect_same_time_grid(ngspice_, sim_, "tran47_nostepsizelimit.cir");
+}
+
+TEST_F(Ngspice47AuditTest, TranMinbreakOption) {
+    expect_same_time_grid(ngspice_, sim_, "tran47_minbreak.cir");
+}

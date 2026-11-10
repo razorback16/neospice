@@ -8,7 +8,7 @@ namespace neospice {
 CCCS::CCCS(std::string name,
            int32_t node_pos, int32_t node_neg,
            double gain,
-           const VSource* vsense)
+           const Device* vsense)
     : Device(std::move(name))
     , np_(node_pos)
     , nn_(node_neg)
@@ -19,7 +19,24 @@ CCCS::CCCS(std::string name,
         throw std::invalid_argument("CCCS: vsense pointer must not be null");
 }
 
+CCCS::CCCS(std::string name,
+           int32_t node_pos, int32_t node_neg,
+           double gain)
+    : Device(std::move(name))
+    , np_(node_pos)
+    , nn_(node_neg)
+    , gain_(gain)
+{}
+
+void CCCS::bind_control(const Device* vsense) {
+    if (!vsense)
+        throw std::invalid_argument("CCCS: vsense pointer must not be null");
+    vsense_ = vsense;
+}
+
 void CCCS::stamp_pattern(SparsityBuilder& builder) const {
+    if (!vsense_)
+        throw std::logic_error("CCCS::stamp_pattern: controlling device not bound");
     int32_t sense_branch = vsense_->branch_index();
     if (sense_branch < 0)
         throw std::logic_error("CCCS::stamp_pattern: sensing VSource branch index not yet assigned");

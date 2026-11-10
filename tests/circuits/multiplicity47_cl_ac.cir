@@ -1,0 +1,9 @@
+Multiplicity on C and L in AC (ngspice 47 capacld.c, indacld.c)
+V1 in 0 DC 0 AC 1
+R1 in n1 100
+L1 n1 n2 4m m=4
+C1 n2 0 0.5n m=2
+R3 in n3 1k
+C3 n3 0 1n m=3
+.ac dec 20 1k 100meg
+.end

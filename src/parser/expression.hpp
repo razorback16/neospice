@@ -31,9 +31,11 @@ std::string expand_funcs(const std::string& expr,
 
 /// Evaluate a single arithmetic expression string.
 /// The expression may be surrounded by braces: {expr} — braces are stripped.
+/// An identifier that is neither a parameter in `params` nor a predefined
+/// constant (pi, e) throws ParseError("Undefined parameter [name]"), as
+/// ngspice 47 numparam does; no value is ever substituted for it.
 double eval_expression(const std::string& expr,
-                       const std::unordered_map<std::string, double>& params,
-                       bool strict_unknown = false);
+                       const std::unordered_map<std::string, double>& params);
 
 /// Evaluate a deferred model-card TEMPER expression as ngspice 47 does.
 /// inp_parse_temper (inp.c) hands the text inside the value's braces to the
@@ -61,10 +63,18 @@ std::string subst_param_names(
     const std::string& expr,
     const std::unordered_map<std::string, double>& params);
 
+/// True when a .param value has a brace other than one pair enclosing the
+/// whole value. ngspice 47 numparam rejects it ("Syntax error: letter [{]").
+bool numparam_value_has_inner_brace(const std::string& value);
+
 /// Resolve a list of (name, expression) parameter pairs in dependency order.
-/// Handles forward references and detects circular dependencies.
-/// Throws ParseError on circular dependencies or unknown parameter references.
+/// Handles forward references. Names not in raw_params are looked up in
+/// `base` when given; the result then also holds base's entries. A parameter
+/// that is circular, refers to an undefined name or has a numparam syntax
+/// error is reported on stderr and left out of the result, so any later use
+/// of it fails as an undefined parameter.
 std::unordered_map<std::string, double> resolve_params(
-    const std::vector<std::pair<std::string, std::string>>& raw_params);
+    const std::vector<std::pair<std::string, std::string>>& raw_params,
+    const std::unordered_map<std::string, double>* base = nullptr);
 
 } // namespace neospice

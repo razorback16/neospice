@@ -12,6 +12,7 @@
 #include <fstream>
 #include <string>
 #include <unistd.h>
+#include <vector>
 #include <variant>
 
 using namespace neospice;
@@ -295,4 +296,1667 @@ TEST(ParserPsaCompare, DotIfErrorsFollowNgspice47) {
     auto ckt = sim.parse("t\nV1 in 0 1\nR1 in a 1k\nRa a 0 1k\n.if (0)\nRb a 0 1k\n");
     const auto result = sim.run_dc(ckt);
     EXPECT_NEAR(result.voltage("a"), 0.5, 1e-12);
+}
+
+// ngspice 47 reads a device type from the first character of the card
+// (inppas2.c) and keeps it when it flattens a subcircuit (translate_inst_name
+// in subckt.c). A dot inside an instance name is part of the name. The type
+// was read from after the last dot, so R_1.5 had type '5' and was dropped.
+TEST(ParserPsaCompare, DottedInstanceNamesMatchNgspice47) {
+    expect_op_matches_ngspice47("dotted_top", R"(dotted names at top level
+V1 in 0 1
+R_1.5 in out 1k
+R2. out 0 1k
+L_2.2u out x 1m
+R3 x 0 2k
+C_2.2u x 0 1u
+.op
+.end
+)");
+    expect_op_matches_ngspice47("dotted_sub", R"(dotted names in subcircuits
+.subckt inner a b
+R_1.5 a n 1k
+L_3.3 n b 1m
+C_2.2u n 0 1u
+.ends
+.subckt outer a b
+X_7.5 a m inner
+R.tail m b 2k
+.ends
+V1 in 0 1
+X1 in out outer
+X_2.5 out 0 inner
+R2 out 0 1k
+.op
+.end
+)");
+}
+
+// A lowered E or G source keeps the 'b' on the local name: b.x1.be_1.5, and
+// the E card itself stays e.x1.e_1.5. The _int1 helper nodes are out of scope
+// here, so this checks the two branch-current names and values directly.
+TEST(ParserPsaCompare, LoweredValueSourceNamesMatchNgspice47) {
+    psa_configuration();
+    const auto path = write_deck("dotted_value", R"(lowered E and G sources in a subcircuit
+.subckt s a b
+E_1.5 n 0 VALUE={V(a)*2}
+G_2.5 m 0 VALUE={V(a)*1m}
+Rm m 0 1k
+R1 n b 1k
+.ends
+V1 in 0 1
+X1 in out s
+R2 out 0 1k
+.op
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    for (const char* key : {"i(e.x1.e_1.5)", "i(b.x1.be_1.5)", "i(b.x1.bg_2.5)"}) {
+        ASSERT_TRUE(expected.branch_currents.count(key)) << key;
+        ASSERT_TRUE(actual.branch_currents.count(key)) << key;
+        EXPECT_NEAR(actual.branch_currents.at(key), expected.branch_currents.at(key), 1e-12) << key;
+    }
+    std::filesystem::remove(path);
+}
+
+// The corpus case: a dotted resistor gives the node its only connection.
+TEST(ParserPsaCompare, DottedResistorKeepsItsNodeLikeNgspice47) {
+    expect_op_matches_ngspice47("dotted_only_connection", R"(WE-PD3 style deck
+.subckt Type S_74451022_2.2u 1 2
+L1 1 n3 2.2u
+R1 n3 2 1k
+.ends
+X1 net_s_74451022_2.2u net_1 net_2 Type
+R_s_74451022_2.2u net_s_74451022_2.2u 0 100k
+R_1 net_1 0 100k
+R_2 net_2 0 100k
+.op
+.end
+)");
+}
+
+TEST(ParserPsaCompare, DottedInstanceNamesInAcMatchNgspice47) {
+    expect_ac_matches_ngspice47("dotted_ac", R"(dotted names in .ac
+.subckt f a b
+L_3.3 a b 1m
+C_2.2u b 0 1u
+.ends
+V1 in 0 AC 1
+X_1.5 in out f
+R_1.5 out 0 1k
+L_2.2u out y 1m
+Ry y 0 1k
+.ac dec 2 1k 1e5
+.end
+)");
+}
+
+namespace {
+
+// ngspice 47 reports the card in the deck and runs no analysis.
+void expect_rejected_by_ngspice47(const std::string& name, const std::string& text) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    bool rejected = false;
+    try {
+        rejected = !ngspice.run_dc(path).status.converged;
+    } catch (const std::exception&) {
+        rejected = true;
+    }
+    EXPECT_TRUE(rejected) << name;
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    EXPECT_THROW(sim.parse(text), std::exception) << name;
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+// INPpas2 fails with "unknown device type" on any other leading character,
+// and inp_sanitize_deck turns these listed characters into comments first.
+TEST(ParserPsaCompare, UnknownDeviceTypeIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("unknown_digit",
+                                 "t\nV1 in 0 1\nR1 in 0 1k\n7seg in 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47("unknown_underscore",
+                                 "t\nV1 in 0 1\nR1 in 0 1k\n_foo in 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47(
+        "unknown_in_subckt",
+        "t\nV1 in 0 1\nR1 in 0 1k\n.subckt s a\n1bad a 0 1k\n.ends\nX1 in s\n.op\n.end\n");
+    expect_rejected_by_ngspice47(
+        "uncommented_prose",
+        "t\nUse of this model is subject to the terms below\nV1 in 0 1\nR1 in 0 1k\n.op\n.end\n");
+}
+
+namespace {
+
+std::string neospice_parse_error(const std::string& text) {
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    try {
+        (void)sim.parse(text);
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+    return {};
+}
+
+} // namespace
+
+// An XSPICE A device with a digital code model (54hc32 in the KiCad corpus,
+// one d_or gate in a subcircuit). ngspice 47 builds the code model, inserts an
+// automatic dac bridge on the analog output (evtcheck_nodes.c) and drives it
+// to out_high = vcc, which falls back to 3.3 V. neospice has no code models
+// and no event-driven engine. It used to drop the card without a word and
+// return 0 V on the output. It must refuse the deck instead.
+TEST(ParserPsaCompare, XspiceCodeModelDeviceIsRefusedNotDropped) {
+    const std::string deck = R"(xspice d_or gate in a subcircuit
+.subckt 54hc32 in1 in2 out
+aor [in1 in2] out ls_or
+.model ls_or d_or(rise_delay=18n fall_delay=18n)
+.ends
+X1 net_in1 net_in2 out_net 54hc32
+RLOAD out_net 0 10k
+VSTIM stim 0 DC 5
+RSTIM stim net_in1 1k
+R_in2 net_in2 0 100k
+.op
+.end
+)";
+    psa_configuration();
+    const auto path = write_deck("xspice_d_or", deck);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    std::filesystem::remove(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    EXPECT_NEAR(expected.voltage("out_net"), 3.3, 1e-9);
+
+    const std::string message = neospice_parse_error(deck);
+    EXPECT_NE(message.find("XSPICE A device 'x1.aor'"), std::string::npos) << message;
+    EXPECT_NE(message.find("code model 'd_or'"), std::string::npos) << message;
+    EXPECT_NE(message.find("docs/capabilities.md"), std::string::npos) << message;
+}
+
+// MIF_INP2A (mif_inp2.c) fails the deck when no .model defines the A
+// device's model (mifgetmod.c: "unable to find definition of model"), as 47
+// does on the LTspice A devices of UCC38084. Any A card is refused, so a line
+// of prose that starts with an A is rejected too, as in 47.
+TEST(ParserPsaCompare, XspiceDeviceWithoutModelIsRejectedLikeNgspice47) {
+    const std::string top = "t\nV1 in 0 1\nR1 in 0 1k\na1 in out nomodel\nRo out 0 1k\n.op\n.end\n";
+    expect_rejected_by_ngspice47("a_no_model", top);
+    EXPECT_NE(neospice_parse_error(top).find("unable to find definition of model 'nomodel'"),
+              std::string::npos);
+    const std::string nested =
+        "t\nV1 in 0 1\nR1 in 0 1k\n.subckt s a y\nagate a y missing\n.ends\nX1 in o s\n"
+        "Ro o 0 1k\n.op\n.end\n";
+    expect_rejected_by_ngspice47("a_no_model_subckt", nested);
+    EXPECT_NE(neospice_parse_error(nested).find("unable to find definition of model"),
+              std::string::npos);
+    expect_rejected_by_ngspice47(
+        "a_prose", "t\nAll rights reserved by the vendor\nV1 in 0 1\nR1 in 0 1k\n.op\n.end\n");
+}
+
+TEST(ParserPsaCompare, IgnoredLeadersAreCommentsLikeNgspice47) {
+    expect_op_matches_ngspice47("ignored_leader",
+                                "t\nV1 in 0 1\nR1 in 0 1k\n\"quoted words\n.op\n.end\n");
+    expect_op_matches_ngspice47("ignored_hash",
+                                "t\nV1 in 0 1\nR1 in 0 1k\n#foo words\n.op\n.end\n");
+    // A DOS end-of-file ^Z, as vendor libraries end.
+    expect_op_matches_ngspice47("ignored_ctrl_z", "t\nV1 in 0 1\nR1 in 0 1k\n\x1a\n.op\n.end\n");
+    expect_op_matches_ngspice47(
+        "ignored_leader_subckt",
+        "t\nV1 in 0 1\nR1 in 0 1k\n.subckt s a\n\"bad a 0 1k\nR2 a 0 2k\n.ends\nX1 in s\n.op\n.end\n");
+}
+
+// ngspice 47 inp_fix_gnd_name (inpcom.c:2354) rewrites gnd to 0 on the
+// lower-cased deck. In ps mode a .subckt line that names gnd makes every card
+// through the next .ends leave gnd alone, so there it is an ordinary formal
+// node. The baseline kept gnd global inside the subcircuit (and a mixed-case
+// Gnd became a literal shared node).
+TEST(ParserPsaCompare, SubcktPortNamedGndIsAFormalNodeLikeNgspice47) {
+    const std::string deck = R"(gnd port bound to a non-ground net
+.subckt s in PORT
+R1 in PORT 1k
+R2 in n1 1k
+R3 n1 PORT 1k
+.ends
+V1 a 0 1
+X1 a b s
+Rb b 0 1k
+Rc a 0 1k
+.op
+.end
+)";
+    for (const std::string spelling : {"gnd", "GND", "Gnd"}) {
+        SCOPED_TRACE(spelling);
+        std::string text = deck;
+        for (std::size_t at; (at = text.find("PORT")) != std::string::npos;)
+            text.replace(at, 4, spelling);
+        expect_op_matches_ngspice47("gnd_port", text);
+    }
+}
+
+// Outside such a subcircuit every spelling of gnd is ground.
+TEST(ParserPsaCompare, GndNotOnSubcktLineIsGroundLikeNgspice47) {
+    expect_op_matches_ngspice47("gnd_unlisted", R"(gnd without a port
+.subckt s in
+R1 in gnd 1k
+R2 in Gnd 2k
+R3 in GND 3k
+.ends
+V1 a 0 1
+X1 b s
+Rb a b 1k
+.op
+.end
+)");
+    expect_op_matches_ngspice47("gnd_top", R"(gnd at the top level
+V1 a gnd 1
+R1 a b 1k
+R2 b Gnd 1k
+R3 b GND 1k
+R4 b 0 1k
+.op
+.end
+)");
+    // The expression and the parenthesized node forms are rewritten as well.
+    expect_op_matches_ngspice47("gnd_forms", R"(gnd in behavioral forms
+.subckt s in
+B1 n gnd V=V(in,gnd)*2
+Rn n Gnd 1k
+E1 m gnd (in, gnd) 2
+Rm m gnd 1k
+R1 in gnd 1k
+.ends
+V1 a gnd 1
+R0 a b 1k
+X1 b s
+.op
+.end
+)");
+}
+
+TEST(ParserPsaCompare, GndPortThroughHierarchyMatchesNgspice47) {
+    // Both levels list gnd.
+    expect_op_matches_ngspice47("gnd_passthrough", R"(gnd passed down
+.subckt inner x gnd
+R1 x gnd 1k
+.ends
+.subckt outer in gnd
+X1 in gnd inner
+R2 in n 1k
+R3 n gnd 1k
+.ends
+V1 a 0 1
+X1 a b outer
+Rb b 0 1k
+.op
+.end
+)");
+    // Only the inner definition lists it: the caller's gnd is ground.
+    expect_op_matches_ngspice47("gnd_inner_only", R"(inner gnd port only
+.subckt inner x gnd
+R1 x gnd 1k
+.ends
+.subckt outer in
+X1 in gnd inner
+R2 in gnd 1k
+.ends
+V1 a 0 1
+R0 a b 1k
+X1 b outer
+.op
+.end
+)");
+    // The range ends at the first .ends, also a nested one: the inner R1 keeps
+    // a local gnd, and the outer R2 after that .ends is grounded.
+    expect_op_matches_ngspice47("gnd_nested_ends", R"(first ends closes the range
+.subckt outer in gnd
+.subckt inner x
+R1 x gnd 1k
+.ends
+X1 in inner
+R2 in gnd 1k
+.ends
+V1 a 0 1
+X1 a b outer
+Rb b 0 1k
+.op
+.end
+)");
+}
+
+// search_plain_identifier also matches a gnd in the parameter list, and a
+// parameter called gnd survives the rewrite.
+TEST(ParserPsaCompare, GndParameterNamesMatchNgspice47) {
+    expect_op_matches_ngspice47("gnd_header_param", R"(gnd only as a header parameter
+.subckt s in out params: gnd=1k
+R1 in out {gnd}
+R2 in gnd 1k
+.ends
+V1 a 0 1
+X1 a b s
+Rb b 0 1k
+.op
+.end
+)");
+    expect_op_matches_ngspice47("gnd_spaced_param", R"(spaced .param named gnd
+.param gnd = 1k
+V1 a 0 1
+R1 a b {gnd}
+Rb b 0 1k
+.op
+.end
+)");
+}
+
+// The corpus case (Sborka.lib::74AHC1G02): the fixture binds the gnd port to
+// the amplifier output. The baseline shorted the port to ground inside the
+// model, and v(x1.av) settled at -2.5 instead of -4.2451.
+TEST(ParserPsaCompare, CmosGateWithGndPortMatchesNgspice47) {
+    expect_op_matches_ngspice47("gnd_74ahc1g02", R"(Test subcircuit 74AHC1G02
+.subckt 74AHC1G02 a b y vcc gnd
+c vcc gnd 2p
+ra a av 100
+rb b bv 100
+da1 av vcc di
+da2 gnd av di
+db1 bv vcc di
+db2 gnd bv di
+raw aw gnd 1Gig
+mpi1 aw av vcc vcc lvp w=88u l=2u ad=290p as=550p pd=10u ps=100u
+mni1 aw av gnd gnd lvn w=56u l=2u ad=162p as=550p pd=10u ps=75u
+mpi2 bw bv vcc vcc lvp w=88u l=2u ad=290p as=550p pd=10u ps=100u
+mni2 bw bv gnd gnd lvn w=56u l=2u ad=162p as=550p pd=10u ps=75u
+MPL1 3 aw vcc vcc LVp w=112u L=2u AD=150P AS=300P PD= 75U PS=150U
+MPL2 3 bw vcc vcc LVp w=112u L=2u AD=150P AS=300P PD= 75U PS=150U
+MNL1 3 aw p gnd LVN w=300u L=2u AD=300P AS=300P PD=300U PS=300U
+MNL2 p bw gnd gnd LVN w=300u L=2u AD=300P AS=300P PD=300U PS=300U
+rfik1 p gnd 1Gig
+rfik2 p 3 1Gig
+cfik p gnd 10f
+r2 3 4 170
+mpout y 4 vcc vcc lvpo w=1080u l=2u ad=1200p as=1200p pd=30u ps=540u
+mnout y 4 gnd gnd lvno w=420u l=2u ad=600p as=600p pd=30u ps=390u
+cout y gnd 1.5p ic=0
+.model di d cjo=3p
+.model lvn nmos level=3 kp=65u vto=0.8 tox=30n nsub=2.8e15 gamma=0.94 phi=0.65 vmax=150k
++ xj=0.11u ld=0.4u theta=0.054
+.model lvp pmos level=3 kp=20.3u vto=-0.8 tox=30n nsub=3.3e16 gamma=0.92 phi=0.65
++ vmax=970k xj=0.63u ld=0.15u theta=0.108
+.model lvno nmos level=3 kp=65u vto=0.8 tox=30n nsub=2.8e15 gamma=0.94 phi=0.65 vmax=150k
++ xj=0.11u ld=0.4u theta=0.054
+.model lvpo pmos level=3 kp=20.3u vto=-0.8 tox=30n nsub=3.3e16 gamma=0.92 phi=0.65
++vmax=970k xj=0.63u ld=0.15u theta=0.108
+.ends 74AHC1G02
+VCC vcc_net 0 5
+VEE vee_net 0 -5
+X1 in_p in_m vcc_net vee_net out_net 74AHC1G02
+VIN in_p 0 DC 0.5
+RFB out_net in_m 10k
+RIN in_m 0 10k
+RLOAD out_net 0 10k
+.op
+.end
+)");
+}
+
+namespace {
+
+// A driven deck around duplicate .subckt definitions. Each definition gives
+// node 1 a distinct resistance and, through its internal nodes, a distinct
+// signal count, so a comparison shows which definition was bound.
+std::string duplicate_subckt_deck(const std::string& definitions, const std::string& call) {
+    return "duplicate subckt definitions\n" + definitions + "I1 0 in 1m\n" + call +
+           "\n.op\n.end\n";
+}
+
+} // namespace
+
+// ngspice 47 add_subckt() (inpcom.c) warns "redefinition of .subckt foo,
+// ignored" and renames each later definition in the same scope to "_oo". The
+// first definition keeps the name. The baseline stored every definition under
+// one map key, so the last definition was bound (corpus case
+// OpAmp_AD.lib::OP227G, where 47 binds the first OP227G macromodel).
+TEST(ParserPsaCompare, FirstDuplicateSubcktDefinitionIsBoundLikeNgspice47) {
+    const std::string chain = ".subckt foo a b\nR1 a m1 300\nR2 m1 m2 300\nR3 m2 b 400\n.ends\n";
+    const std::string single = ".subckt foo a b\nR1 a b 2k\n.ends\n";
+    expect_op_matches_ngspice47("dup_chain_first",
+                                duplicate_subckt_deck(chain + single, "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_single_first",
+                                duplicate_subckt_deck(single + chain, "X1 in 0 foo"));
+}
+
+// The renamed definitions stay callable by the new name. subckt.c binds a name
+// to the newest definition holding it, so "_oo" is the last redefinition, or a
+// literal "_oo" defined after it.
+TEST(ParserPsaCompare, RenamedDuplicateSubcktDefinitionsMatchNgspice47) {
+    const std::string three = ".subckt foo a b\nR1 a b 1k\n.ends\n"
+                              ".subckt foo a b\nR1 a m 1k\nR2 m b 1k\n.ends\n"
+                              ".subckt foo a b\nR1 a m 1k\nR2 m n 1k\nR3 n b 1k\n.ends\n";
+    expect_op_matches_ngspice47("dup_three_first", duplicate_subckt_deck(three, "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_three_renamed", duplicate_subckt_deck(three, "X1 in 0 _oo"));
+    const std::string literal = ".subckt _oo a b\nR1 a b 9k\n.ends\n";
+    const std::string pair = ".subckt foo a b\nR1 a b 1k\n.ends\n"
+                             ".subckt foo a b\nR1 a m 1k\nR2 m b 1k\n.ends\n";
+    expect_op_matches_ngspice47("dup_literal_before",
+                                duplicate_subckt_deck(literal + pair, "X1 in 0 _oo"));
+    expect_op_matches_ngspice47("dup_literal_after",
+                                duplicate_subckt_deck(pair + literal, "X1 in 0 _oo"));
+}
+
+// inp_add_levels() gives every .subckt body its own scope. A duplicate inside
+// one body binds the first of that body, and a nested definition still
+// shadows a top-level name that is itself redefined.
+TEST(ParserPsaCompare, NestedDuplicateSubcktDefinitionsMatchNgspice47) {
+    expect_op_matches_ngspice47("dup_nested", duplicate_subckt_deck(
+        ".subckt out a b\n"
+        ".subckt in a b\nR1 a m 400\nR2 m b 600\n.ends\n"
+        ".subckt in a b\nR1 a b 2k\n.ends\n"
+        "X1 a b in\n.ends\n",
+        "X1 in 0 out"));
+    expect_op_matches_ngspice47("dup_nested_and_top", duplicate_subckt_deck(
+        ".subckt in a b\nR1 a b 5k\n.ends\n"
+        ".subckt out a b\n.subckt in a b\nR1 a m 400\nR2 m b 600\n.ends\nX1 a b in\n.ends\n"
+        ".subckt in a b\nR1 a b 7k\n.ends\n",
+        "X1 in 0 out\nI2 0 in2 1m\nX2 in2 0 in"));
+    expect_op_matches_ngspice47("dup_top_shadowed", duplicate_subckt_deck(
+        ".subckt foo a b params: r=1k\nR1 a b {r}\n.ends\n"
+        ".subckt foo a b params: r=2k\nR1 a b {r}\n.ends\n"
+        ".subckt top a b\n.subckt foo a b params: r=4k\nR1 a b {r}\n.ends\nX1 a b foo\n.ends\n",
+        "X1 in 0 top"));
+}
+
+// inp_fix_inst_calls_for_numparam() looks the call up with find_subckt(),
+// which returns the newest definition of the name. When the bound definition
+// has parameters, the X line is rewritten to the newest header's values, each
+// replaced by an X assignment of the same name, and nupa_subcktcall() binds
+// them by position. So the first body runs with the last header's defaults.
+TEST(ParserPsaCompare, DuplicateSubcktCallParametersMatchNgspice47) {
+    const std::string r1k = ".subckt foo a b params: r=1k\nR1 a b {r}\n.ends\n";
+    const std::string r2k = ".subckt foo a b params: r=2k\nR1 a m {r/2}\nR2 m b {r/2}\n.ends\n";
+    const std::string r3k = ".subckt foo a b params: r=3k\nR1 a b {r*3}\n.ends\n";
+    const std::string q2k = ".subckt foo a b params: q=2k\nR1 a b {q}\n.ends\n";
+    expect_op_matches_ngspice47("dup_param_last_default", duplicate_subckt_deck(r1k + r2k, "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_param_three", duplicate_subckt_deck(r1k + r2k + r3k, "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_param_override", duplicate_subckt_deck(r1k + r2k, "X1 in 0 foo r=4k"));
+    expect_op_matches_ngspice47("dup_param_other_name", duplicate_subckt_deck(r1k + q2k, "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_param_dropped", duplicate_subckt_deck(r1k + q2k, "X1 in 0 foo r=4k"));
+    expect_op_matches_ngspice47("dup_param_positional", duplicate_subckt_deck(r1k + q2k, "X1 in 0 foo q=5k"));
+    expect_op_matches_ngspice47("dup_param_no_keyword", duplicate_subckt_deck(
+        ".subckt foo a b r=1k\nR1 a b {r}\n.ends\n.subckt foo a b r=2k\nR1 a b {r}\n.ends\n",
+        "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_param_first_plain", duplicate_subckt_deck(
+        ".subckt foo a b\nR1 a b 1k\n.ends\n" + r2k, "X1 in 0 foo"));
+    expect_op_matches_ngspice47("dup_param_in_subckt", duplicate_subckt_deck(
+        r1k + r2k + ".subckt top a b\nX1 a b foo\n.ends\n", "X1 in 0 top"));
+    expect_op_matches_ngspice47("dup_param_nested", duplicate_subckt_deck(
+        ".subckt top a b\n" + r1k + r2k + "X1 a b foo\n.ends\n", "X1 in 0 top"));
+}
+
+// The calls below end in a numparam error, which ngspice 47 treats as fatal.
+// A fatal error detaches the shared library for the rest of the process, so
+// each rejection is its own test.
+
+// The last header has no parameters, so the first definition's r gets no value.
+TEST(ParserPsaCompare, DuplicateSubcktMissingCallValueIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("dup_too_few", duplicate_subckt_deck(
+        ".subckt foo a b params: r=1k\nR1 a b {r}\n.ends\n.subckt foo a b\nR1 a b 2k\n.ends\n",
+        "X1 in 0 foo"));
+}
+
+// The last header has two parameters for the first definition's one.
+TEST(ParserPsaCompare, DuplicateSubcktExtraCallValueIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("dup_too_many", duplicate_subckt_deck(
+        ".subckt foo a b params: r=1k\nR1 a b {r}\n.ends\n"
+        ".subckt foo a b params: r=2k s=3k\nR1 a b {r+s}\n.ends\n",
+        "X1 in 0 foo"));
+}
+
+// An X-line m adds m=1 to the last header only (inp_fix_subckt_multiplier).
+TEST(ParserPsaCompare, DuplicateSubcktMultiplierIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("dup_m", duplicate_subckt_deck(
+        ".subckt foo a b params: r=1k\nR1 a b {r}\n.ends\n"
+        ".subckt foo a b params: r=2k\nR1 a b {r}\n.ends\n",
+        "X1 in 0 foo m=2"));
+}
+
+// The renamed name is not in the add_subckt() list, so its call gets no values.
+TEST(ParserPsaCompare, RenamedSubcktWithParametersIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("dup_renamed_params", duplicate_subckt_deck(
+        ".subckt foo a b params: r=1k\nR1 a b {r}\n.ends\n"
+        ".subckt foo a b params: r=2k\nR1 a b {r}\n.ends\n",
+        "X1 in 0 _oo"));
+}
+
+// Led_Light_and_IR.lib declares ".Subckt IR A C P tt =200n". ngspice 47
+// inp_fix_subckt (inpcom.c) finds each parameter name by scanning back over
+// white space from its '=', and inp_remove_ws then drops the white space
+// around '='. So "tt =200n", "tt= 200n" and "tt = 200n" all declare a
+// three-port subcircuit with tt=200n. The baseline read "tt" as a fourth port
+// and "=200n" as a default with an empty name, and "tt = 200n" as three ports.
+// tt sets the diode diffusion capacitance, which AC sees; rs sets a DC value.
+TEST(ParserPsaCompare, SpacedSubcktDefaultAssignmentsMatchNgspice47) {
+    std::string deck = "spaced subcircuit default assignments\n";
+    const char* headers[] = {
+        ".subckt ir1 a c p tt=200n",
+        ".subckt ir2 a c p tt =200n",
+        ".subckt ir3 a c p tt= 200n",
+        ".subckt ir4 a c p tt = 200n",
+        ".subckt ir5 a c p params: tt = 300n rs =2k",
+    };
+    for (int i = 0; i < 5; ++i) {
+        const std::string n = std::to_string(i + 1);
+        deck += std::string(headers[i]) + "\nD1 a c dir\nR1 c p " +
+                (i == 4 ? "{rs}" : "1k") +
+                "\n.model dir d is=1e-14 tt={tt}\n.ends\n";
+        deck += "Rs" + n + " in a" + n + " 1k\nX" + n + " a" + n + " k" + n + " 0 ir" + n + "\n";
+    }
+    deck += "V1 in 0 DC 1 AC 1\n.ac dec 5 1k 10meg\n.end\n";
+    expect_ac_matches_ngspice47("spaced_subckt_defaults", deck);
+}
+
+// ngspice 47 inp_fix_param_values (inpcom.c:4922) braces the right-hand side
+// of an assignment unless it reads as a number, a brace expression, a string
+// or a boolean. INP2R/INP2C/INP2L then take "r=", "c=" and "l=" in the value
+// position as the device value on the default model (inp2r.c, inp2c.c,
+// inp2l.c). Sborka.lib SWeq writes R 1 2 R=if((x==y),Rmin,Rmax): the baseline
+// dropped the resistor ("unrecognized value/model") and left net_2 at 0 V.
+// X1 has x==y (Rmin), X2 has x!=y (Rmax).
+TEST(ParserPsaCompare, UnbracedResistorAssignmentInSubcktMatchesNgspice47) {
+    expect_op_matches_ngspice47("unbraced_sweq", R"(unbraced resistor assignment
+.SUBCKT SWeq 1 2 PARAMS: x=1 y=1 Rmin=1u Rmax=1T
+R 1 2 R=if((x==y),Rmin,Rmax)
+.ENDS
+X1 net_1 net_2 SWeq PARAMS: x=1 y=1 Rmin=1u Rmax=1T
+X2 net_1 net_3 SWeq PARAMS: x=1 y=2 Rmin=1u Rmax=1T
+VSTIM stim 0 DC 5
+RSTIM stim net_1 1k
+R_2 net_2 0 100k
+R_3 net_3 0 100k
+.op
+.end
+)");
+}
+
+// R, C and L cards written key=identifier, key=expression and key={braced},
+// at top level and in a subcircuit, plus a call argument list written with
+// spaces, which 47 keeps inside one brace expression. AC checks the C and L
+// values as well as R.
+TEST(ParserPsaCompare, UnbracedPassiveAssignmentsMatchNgspice47) {
+    expect_ac_matches_ngspice47("unbraced_rcl", R"(unbraced passive assignments
+.param rv=2k cv=1n lv=1m
+.subckt blk a b PARAMS: rs=1k cs=2n ls=3m
+R1 a m R=rs
+C1 m b C=cs*2
+L1 m b L=max(ls,1u)
+R2 a b r=rs*2
+C2 a b c={cs}
+L2 a b inductance=ls
+.ends
+V1 in 0 DC 1 AC 1
+R1 in n1 R=rv
+C1 n1 0 C=cv
+L1 n1 n2 L=lv*2
+R2 n2 0 r=min(rv, 5k)
+C3 n2 0 capacitance={cv/2}
+R3 n1 0 resistance={rv*10}
+X1 n2 n3 blk PARAMS: rs=3k cs=1n ls=2m
+R4 n3 0 1k
+.ac dec 5 1k 1meg
+.end
+)");
+}
+
+// ngspice 47 reads V and I instance parameters with INPdevParse
+// (inp2v.c/inp2i.c), where INPgetTok (inpgtok.c) treats '=' as a separator:
+// "DC 5", "DC=5", "DC= 5", "DC =5" and "DC = 5" all set "dc". A leading
+// bare number is applied as "dc" after the keywords, so it wins over a later
+// DC assignment. Covers top level and a subcircuit with parameters, the
+// MC33201 card forms "V4 19 98 DC=5.23" and "I2 50 99 DC=.604M", and a
+// unit suffix as in "Vref 50 GND DC=4.8V".
+TEST(ParserPsaCompare, SourceDcAssignmentsMatchNgspice47) {
+    expect_op_matches_ngspice47("source_dc_assign", R"(source dc assignments
+.param vp=1.5 ip=2m
+.subckt blk a b PARAMS: vs=2 is=1m
+V4 a m DC=5.23
+I2 m b DC=.604M
+R1 m b 1k
+V5 b n DC={vs*2}
+I3 n 0 dc = is
+R2 n 0 2k
+.ends
+V1 n1 0 DC=5
+R1 n1 0 1k
+V2 n2 0 DC = 3
+R2 n2 0 1k
+V3 n3 0 DC =2
+R3 n3 0 1k
+V6 n4 0 DC= 4
+R4 n4 0 1k
+V7 n5 0 dc=4.8V
+R5 n5 0 1k
+V8 n6 0 DC={vp*2}
+R6 n6 0 1k
+V9 n7 0 3 DC=5
+R7 n7 0 1k
+V10 n8 0 DC=5 DC=2
+R8 n8 0 1k
+I1 0 n9 DC=5m
+R9 n9 0 1k
+I4 0 n10 DC = ip
+R10 n10 0 1k
+I5 0 n11 DC =1m
+R11 n11 0 1k
+X1 n12 0 blk PARAMS: vs=1 is=2m
+R12 n12 0 1k
+.op
+.end
+)");
+}
+
+// A DC assignment whose value is missing or cannot be evaluated stops
+// ngspice 47 with an error on the card instead of giving a 0 V source.
+TEST(ParserPsaCompare, UnreadableSourceDcAssignmentIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("dc_assign_empty",
+                                 "t\nV1 in 0 DC=\nR1 in 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47("dc_assign_undefined",
+                                 "t\nV1 in 0 DC=foo\nR1 in 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47("dc_assign_isrc_undefined",
+                                 "t\nI1 0 in DC = foo\nR1 in 0 1k\n.op\n.end\n");
+}
+
+// ngspice 47 numparam has no XOR operator. fetchoperator() (xpressn.c) maps
+// '**' to '^', both are power at precedence level 2 (above '*' and '/'),
+// formula() evaluates them left to right, and operate() returns
+// pow(fabs(x), y). A sign that opens a formula is the level-4 binary minus
+// (-2^2 is -4); a '-' after a binary operator negates the number that
+// follows it (2*-3^2 is 18). The baseline read '^' as a logical XOR, so
+// 12^2 was 0.
+TEST(ParserPsaCompare, CaretIsNumparamPowerLikeNgspice47) {
+    expect_op_matches_ngspice47("caret_power", R"(caret is power in .param
+.param x=3 two=2
+.param p0={12^2} p1={2**3} p2={-2^2} p3={2^3^2} p4={2**3**2} p5={(-2)^3}
+.param p6={(-8)^(1/3)} p7={2^-2} p8={2*-3^2} p9={-2^0.5} p10={2+-3^2}
+.param p11={8^1/3} p12={1+2*3^2-4} p13={x^two} p14={-x^2} p15={(-x)^3}
+.param p16={2^(-x)} p17={1-2^2} p18={p0^0.5+p3}
+V0 n0 0 {p0}
+R0 n0 0 1k
+V1 n1 0 {p1}
+R1 n1 0 1k
+V2 n2 0 {p2}
+R2 n2 0 1k
+V3 n3 0 {p3}
+R3 n3 0 1k
+V4 n4 0 {p4}
+R4 n4 0 1k
+V5 n5 0 {p5}
+R5 n5 0 1k
+V6 n6 0 {p6}
+R6 n6 0 1k
+V7 n7 0 {p7}
+R7 n7 0 1k
+V8 n8 0 {p8}
+R8 n8 0 1k
+V9 n9 0 {p9}
+R9 n9 0 1k
+V10 n10 0 {p10}
+R10 n10 0 1k
+V11 n11 0 {p11}
+R11 n11 0 1k
+V12 n12 0 {p12}
+R12 n12 0 1k
+V13 n13 0 {p13}
+R13 n13 0 1k
+V14 n14 0 {p14}
+R14 n14 0 1k
+V15 n15 0 {p15}
+R15 n15 0 1k
+V16 n16 0 {p16}
+R16 n16 0 1k
+V17 n17 0 {p17}
+R17 n17 0 1k
+V18 n18 0 {p18}
+R18 n18 0 1k
+V19 n19 0 {3*two^x}
+R19 n19 0 1k
+.op
+.end
+)");
+}
+
+// smps_cb.lib BOOSTDCM computes IA={-((VOUT^2)/RL/VIN)*D}. With '^' read as
+// XOR, IA was 0, the PWM switch resistor Ri={VAC/IA} was infinite and was
+// dropped, and the operating point did not converge. ngspice 47 reads
+// VOUT^2 as 144 and solves it. Subcircuits copied from smps_cb.lib; the
+// driver is the corpus isolated_driven deck. In PSpice mode ngspice 47 also
+// reports the internal nodes and branches of the B sources it makes from the
+// E/G VALUE cards, which neospice does not create, so the comparison covers
+// the nodes and sources the netlist names.
+TEST(ParserPsaCompare, BoostDcmCaretParameterMatchesNgspice47) {
+    psa_configuration();
+    const auto path = write_deck("boostdcm_caret", R"(BOOSTDCM average model
+.SUBCKT PWMDCM 1 2 3 4 5 PARAMS: RI=0.33 L=37.5U FS=50K RL=1 D=0.45 VAP=11 VAC=6 VCP=5 IC=0.8 IA=0.16 IP=0.64 VP=2V
+.PARAM TS = {1/FS}
+.PARAM KF = {-(D*TS*RI/L)}
+Ri 1 3 { VAC/IA }
+Gdi 1 3 VALUE= { V(17)*2*IA/D }
+Gf 2 3 VALUE = { V(1,3)*2*IP/VAC }
+Gdo 2 3 VALUE = { V(17)*2*IP/D }
+Ro 2 3 { VCP/IP }
+Rvc 5 0 10MEG
+Ed 16 0 VALUE = { V(1,4)*KF + V(5) }
+Rd 16 0 10MEG
+EFm 17 0 VALUE = { V(16)*1/(VP+(VAC*TS*RI/L)) }
+RFm 17 0 10MEG
+.ENDS PWMDCM
+.SUBCKT BOOSTDCM Vin Vout Gnd Control D PARAMS: RI=0.803 L=2.93U RS=90M FS=219K VOUT=12V RL=12 VIN=9.9V MC=1 VR=2
+.PARAM D={SQRT(2*L*VOUT*(VOUT/VIN-1)/VIN*FS/RL)}
+.PARAM VAP={-VOUT}
+.PARAM VAC={-VIN}
+.PARAM VCP={-VOUT+VIN}
+.PARAM IA={-((VOUT^2)/RL/VIN)*D}
+.PARAM IP={-VOUT/RL}
+.PARAM IC={-VOUT/RL/(1-D)}
+.PARAM VP={-VAC*(1/FS)*RI*(MC-1)/L}
+EBD D 0 VALUE = {D}
+RL Vin LL {RS}
+L LL C {L}
+X1 Gnd Vout C Vin Control PWMDCM PARAMS: RI={-RI} L={L} FS={FS} RL={RL} D={D}
++ VAP={VAP} VAC={VAC} VCP={VCP} IC={IC} IA={IA} IP={IP} VP={VP}
+.ENDS
+VCC vcc_net 0 5
+VEE vee_net 0 -5
+X1 in_p in_m vcc_net vee_net out_net BOOSTDCM PARAMS: RI=0.803 L=2.93U RS=90M FS=219K VOUT=12V RL=12 VIN=9.9V MC=1 VR=2
+VIN in_p 0 DC 0.5
+RFB out_net in_m 10k
+RIN in_m 0 10k
+RLOAD out_net 0 10k
+.op
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto reference = ngspice.run_dc(path);
+    ASSERT_TRUE(reference.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    DCResult expected;
+    expected.status = reference.status;
+    for (const char* node : {"in_m", "in_p", "out_net", "vcc_net", "vee_net",
+                             "x1.c", "x1.ll", "x1.x1.16", "x1.x1.17"})
+        expected.node_voltages["v(" + std::string(node) + ")"] = reference.voltage(node);
+    for (const char* source : {"vcc", "vee", "vin", "l.x1.l"})
+        expected.branch_currents["i(" + std::string(source) + ")"] =
+            reference.current(source);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(13u, cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
+namespace {
+
+// Run one .dc deck through both simulators and compare every signal at every
+// sweep point.
+void expect_dc_sweep_matches_ngspice47(const std::string& name, const std::string& text) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc_sweep(path);
+    ASSERT_FALSE(expected.sweep_values.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto& actual = std::get<DCSweepResult>(run.analysis);
+    const auto cmp = compare_dc_sweep(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
+// Harris MOV varistor subcircuit copied from movs.lib (corpus case
+// movs.lib::V112CA60). BUPTURN and B3 use the C conditional a ? b : c.
+const char* kV112ca60 = R"(.SUBCKT V112CA60 1 7
+LIN 1 2 5.00E-009H
+B1 5 0 V = (ABS(V(2)-V(3)))*9.42E-003
+BUPTURN 100 0 V = ABS(I(VC)) < 8.80E+003 ? 23 : 23 - ((ABS(I(VC))/8.80E+003)-1)^2
+B2 6 0 V = 1E-32 * (V(5)^V(100))
+B3 2 3 I = V(2,3) > 0 ? V(6) : -1 * V(6)
+ROFF 2 3 1G
+C1 2 3 2.20E-009
+RON 3 4 1.48E-002
+VC 4 7
+.ENDS
+)";
+
+} // namespace
+
+// ngspice 47 B-source grammar (spicelib/parser/inpptree-parser.y) has
+// exp '?' exp ':' exp, %right and below TOK_OR, built as ternary_fcn
+// (PT_TERN). The baseline parser stopped before '?', reported "unexpected
+// character '?'" and dropped BUPTURN and B3, so the varistor had no
+// conduction path and the operating point did not converge. ngspice 47
+// solves it with v(x1.100) = 23.
+TEST(ParserPsaCompare, BsourceTernaryVaristorOpMatchesNgspice47) {
+    expect_op_matches_ngspice47("ternary_mov_op", std::string("varistor .op\n") +
+                                                      kV112ca60 + R"(X1 net_1 net_7 V112CA60
+VSTIM stim 0 DC 5
+RSTIM stim net_1 1k
+R_7 net_7 0 100k
+.op
+.end
+)");
+}
+
+// The DC sweep drives V(2,3) through zero, so B3 switches between its two
+// branches, and up to the varistor knee, where V(6) and its Jacobian through
+// the selected branch carry the current.
+TEST(ParserPsaCompare, BsourceTernaryVaristorSweepMatchesNgspice47) {
+    expect_dc_sweep_matches_ngspice47("ternary_mov_dc", std::string("varistor .dc\n") +
+                                                            kV112ca60 + R"(X1 net_1 0 V112CA60
+VSTIM stim 0 DC 0
+RSTIM stim net_1 10
+.dc VSTIM -300 300 25
+.end
+)");
+}
+
+// Chained conditionals in the else operand group to the right, a conditional
+// in the middle operand needs no parentheses, the condition takes a whole
+// relational and logical expression, and a conditional may be a function
+// argument or a parenthesised factor.
+TEST(ParserPsaCompare, BsourceNestedTernaryMatchesNgspice47) {
+    expect_dc_sweep_matches_ngspice47("ternary_nested_dc", R"(nested conditionals
+VA a 0 DC 0
+RA a 0 1k
+B1 o1 0 V = V(a) > 2 ? 3 : V(a) > 1 ? 2 : V(a) > 0 ? 1 : 0
+R1 o1 0 1k
+B2 o2 0 V = V(a) > 0 ? V(a) > 1.5 ? 5 : 6 : 7
+R2 o2 0 1k
+B3 o3 0 V = V(a) > -1 & V(a) < 1 ? 10*V(a) : -V(a)*V(a)
+R3 o3 0 1k
+B4 o4 0 V = 1 + max(V(a) > 0 ? V(a)*V(a) : 0, 0.5) * (V(a) < 0 ? 2 : 3)
+R4 o4 0 1k
+B5 o5 0 I = V(o5) > 1 ? V(o5)*V(o5) : V(o5)
+R5 o5 a 1k
+.dc VA -3 3 0.25
+.end
+)");
+}
+
+// ngspice 47 numparam (frontend/numparam/xpressn.c fetchoperator) gives '?'
+// level 9 and ':' level 8, above OR, and formula() selects the middle
+// operand when the condition is non-zero. The baseline numparam parser had
+// no '?' at all.
+TEST(ParserPsaCompare, NumparamTernaryMatchesNgspice47) {
+    expect_op_matches_ngspice47("ternary_param", R"(numparam conditionals
+.param a=2 b=1
+.param p0={a>b?1:2} p1={a<b?1:2} p2={a<b ? 1 : b>0 ? 3 : 4}
+.param p3={a<b ? 1 : b<0 ? 3 : 4} p4={1+(a==2?10:20)*2} p5={max(a>b?5:6, 1)}
+.param p6={a>1 & b>1 ? 7 : 8} p7={a-b ? a*b : a+b}
+.subckt sub o PARAMS: k=1
+V1 o 0 {k>0 ? k*2 : 0-k}
+R1 o 0 1k
+.ends
+V0 n0 0 {p0}
+R0 n0 0 1k
+V1 n1 0 {p1}
+R1 n1 0 1k
+V2 n2 0 {p2}
+R2 n2 0 1k
+V3 n3 0 {p3}
+R3 n3 0 1k
+V4 n4 0 {p4}
+R4 n4 0 1k
+V5 n5 0 {p5}
+R5 n5 0 1k
+V6 n6 0 {p6}
+R6 n6 0 1k
+V7 n7 0 {p7}
+R7 n7 0 1k
+X1 s1 sub PARAMS: k=3
+X2 s2 sub PARAMS: k=-4
+.op
+.end
+)");
+}
+
+// PSpice mode predefines TEMP, VT and GMIN (ngspice 47 inpcompat.c:687-693),
+// and repeats TEMP and VT inside every .subckt (inpcompat.c:720-726).
+// inp_fix_temper_in_param (inpcom.c:8018) turns TEMP, VT and every .param
+// built on them into functions of TEMPER, so B sources follow the simulation
+// temperature. The baseline had none of the names and evaluated them as 0.
+// The quoted value shares its .param line with a plain parameter, which must
+// stay a parameter. The spaced "VT = 2.5" is the switch model's own
+// threshold, not a use of the predefined VT.
+TEST(ParserPsaCompare, PspicePredefinedTempVtGminMatchNgspice47) {
+    expect_op_matches_ngspice47("ps_predefined", R"(predefined parameters at a fixed temperature
+.temp 85
+.param kq='Temp+1' a=3
+.model SW1 SW(VT = 2.5 VH=0.1 RON=1 ROFF=1MEG)
+.subckt pair o
+.param kb={VT*a}
+B1 o 0 V={kb*1000 + gmin*1e12}
+R1 o 0 1k
+.ends
+X1 n1 pair
+B2 n2 0 V={kq*2}
+R2 n2 0 1k
+V3 n3 0 4
+S1 n4 0 n3 0 SW1
+R4 n3 n4 1k
+V6 n6 0 {a}
+R6 n6 0 1k
+.op
+.end
+)");
+}
+
+// A .dc TEMP sweep re-evaluates the functions at every point, so TEMP and VT
+// cannot be constants fixed when the deck is read. Each subcircuit body,
+// nested ones included, gets its own TEMP and VT; a top-level parameter
+// built on TEMP chains through a second one. The nested B source is a
+// current source, which has no branch current to name.
+TEST(ParserPsaCompare, PspicePredefinedTempVtFollowTemperatureSweep) {
+    expect_dc_sweep_matches_ngspice47("ps_predefined_dc", R"(predefined temp sweep
+.param kt={1+0.01*(TEMP-25)}
+.param kv={VT*kt}
+.subckt cell o
+.param kc={2*Temp+1}
+.subckt inner o
+B1 0 o I={(VT*1000+TEMP)*1m}
+R1 o 0 1k
+.ends
+X1 a inner
+B2 o 0 V={kc+v(a)+gmin*1e12}
+R2 o 0 1k
+.ends
+B3 n3 0 V={kt*kv*1000}
+R3 n3 0 1k
+X5 n5 cell
+V1 n1 0 1
+.dc temp -15 75 15
+.end
+)");
+}
+
+// Model parameters taken from .param values built on TEMP and VT become
+// TEMPER expressions that the model evaluates at the circuit temperature
+// (inp_temper_compat, inpcom.c:7463). AC at 60 C checks VJ, FC and M
+// through the depletion capacitance.
+TEST(ParserPsaCompare, PspicePredefinedParamsInModelCardMatchNgspice47) {
+    expect_ac_matches_ngspice47("ps_predefined_model", R"(diode model from predefined parameters
+.temp 60
+.param vj0={0.7*(1-0.002*(TEMP-27))}
+.param fc0={0.4+VT}
+.MODEL DDS D(CJO=450p VJ={vj0} FC={fc0} M={0.3+0.001*TEMP})
+V1 in 0 DC 2 AC 1
+R1 in k 10k
+D1 0 k DDS
+.ac dec 5 1k 100meg
+.end
+)");
+}
+
+namespace {
+
+// ngspice 47 stops while it translates the subcircuit and names the card.
+// neospice must stop too, and give the same reason.
+void expect_subckt_poly_rejected_by_ngspice47(const std::string& name,
+                                              const std::string& text) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    std::string reason;
+    bool rejected = false;
+    try {
+        ngspice.load(path);
+        reason = ngspice.diagnostics();
+        ngspice.command("run");
+        rejected = !ngspice.read_dc().status.converged;
+    } catch (const std::exception& e) {
+        rejected = true;
+        reason += e.what();
+    }
+    EXPECT_TRUE(rejected) << name;
+    EXPECT_NE(reason.find("no left paren after POLY"), std::string::npos)
+        << name << ": " << reason;
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    try {
+        sim.parse(text);
+        ADD_FAILURE() << name << ": neospice accepted the card";
+    } catch (const std::exception& e) {
+        EXPECT_NE(std::string(e.what()).find("no left paren after POLY"),
+                  std::string::npos) << name << ": " << e.what();
+    }
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+// SPICE2 POLY cards with a bare count and no parentheses (harris.lib,
+// harhip.lib). Inside a subcircuit, ngspice 47 translate() (subckt.c) looks
+// for a '(' after "poly" with get_l_paren and stops the run with
+// "no left paren after POLY" when the card has none. neospice read the count
+// as the first control name ("x1.2") and simulated without the source.
+TEST(ParserPsaCompare, SubcktBarePolyCountIsRejectedLikeNgspice47) {
+    expect_subckt_poly_rejected_by_ngspice47("subckt_bare_poly_e", R"(bare poly count in a subcircuit E card
+.subckt amp in out
+rin in m 1k
+rm m 0 1k
+e1 out 0 poly 2 in 0 m 0 0 1 0.5
+rl out 0 1k
+.ends
+V1 a 0 1
+X1 a b amp
+R1 b 0 1k
+.op
+.end
+)");
+    expect_subckt_poly_rejected_by_ngspice47("subckt_bare_poly_f", R"(bare poly count in a subcircuit F card
+.subckt mir in out
+vs1 in m 0
+rm m 0 1k
+vs2 in n 0
+rn n 0 2k
+f1 out 0 poly 2 vs1 vs2 0 1 2
+rl out 0 1k
+.ends
+V1 a 0 1
+X1 a b mir
+R1 b 0 1k
+.op
+.end
+)");
+}
+
+// At the top level, ngspice 47 translates POLY cards with ENHtranslate_poly
+// (xspice/enh/enhtrans.c). get_poly_dimension takes atoi() of the token after
+// "poly", read with MIFgettok, which treats parentheses as whitespace, so the
+// bare count is the dimension there. neospice read it as a control node.
+TEST(ParserPsaCompare, TopLevelBarePolyCountMatchesNgspice47) {
+    expect_op_matches_ngspice47("top_bare_poly", R"(bare poly count at the top level
+V1 a 0 1
+V2 b 0 0.5
+R1 a 0 1k
+R2 b 0 1k
+e1 eo 0 poly 2 a 0 b 0 0.1 1 0.5 0.2 0.3
+re eo 0 1k
+g1 0 go poly 2 a 0 b 0 0 1e-3 2e-3 0 5e-4
+rg go 0 1k
+vs1 a c 0
+rc c 0 2k
+vs2 b d 0
+rd d 0 3k
+f1 0 fo poly 2 vs1 vs2 0 1 2
+rf fo 0 1k
+h1 ho 0 poly 2 vs1 vs2 0.1 1000 500 2e5
+rh ho 0 1k
+.op
+.end
+)");
+}
+
+// The parenthesised POLY(2) form of the same cards inside a subcircuit is
+// translated by ngspice 47 and must match it.
+TEST(ParserPsaCompare, SubcktParenthesisedPolyMatchesNgspice47) {
+    expect_op_matches_ngspice47("subckt_poly_paren", R"(poly(2) cards in a subcircuit
+.subckt blk a b eo fo
+e1 eo 0 poly(2) a 0 b 0 0.1 1 0.5 0.2 0.3
+re eo 0 1k
+vs1 a c 0
+rc c 0 2k
+vs2 b d 0
+rd d 0 3k
+f1 0 fo poly(2) vs1 vs2 0 1 2
+rf fo 0 1k
+.ends
+V1 a 0 1
+V2 b 0 0.5
+R1 a 0 1k
+R2 b 0 1k
+X1 a b eo fo blk
+.op
+.end
+)");
+}
+
+// ngspice 47 reads POLY coefficients with MIFgettok (xspice/enh/enhtrans.c
+// two2three_translate), which treats ',' as a delimiter like whitespace
+// (xspice/mif/mifutil.c). "2.5M,-2.0M,-2.0M" (OpAmp_AD.lib, AD9617/AD9618)
+// is therefore three coefficients. neospice parsed the whole token as one
+// number and kept only the constant term.
+TEST(ParserPsaCompare, TopLevelCommaPolyCoefficientsMatchNgspice47) {
+    expect_op_matches_ngspice47("top_poly_comma", R"(comma-separated poly coefficients at the top level
+V1 a 0 1
+V2 b 0 0.5
+R1 a 0 1k
+R2 b 0 1k
+e1 eo 0 poly(2) a 0 b 0 0.1,1,0.5,0.2,0.3
+re eo 0 1k
+g1 0 go poly(2) a 0 b 0 0,1e-3 2e-3,0 5e-4
+rg go 0 1k
+vs1 a c 0
+rc c 0 2k
+vs2 b d 0
+rd d 0 3k
+f1 0 fo poly(2) vs1 vs2 0 , 1 , 2
+rf fo 0 1k
+h1 ho 0 poly(2) vs1 vs2 0.1,1000,500,2e5
+rh ho 0 1k
+.op
+.end
+)");
+}
+
+// The same comma-separated coefficients inside a subcircuit, in the form the
+// ADI macromodels use (GM1 12 9 POLY(2) 0 5 0 6 2.5M,-2.0M,-2.0M).
+TEST(ParserPsaCompare, SubcktCommaPolyCoefficientsMatchNgspice47) {
+    expect_op_matches_ngspice47("subckt_poly_comma", R"(comma-separated poly coefficients in a subcircuit
+.subckt blk a b eo go fo ho
+e1 eo 0 poly(2) a 0 b 0 0.1,1,0.5,0.2,0.3
+re eo 0 1k
+gm1 0 go poly(2) 0 a 0 b 2.5M,-2.0M,-2.0M
+rg go 0 1k
+vs1 a c 0
+rc c 0 2k
+vs2 b d 0
+rd d 0 3k
+f1 0 fo poly(2) vs1 vs2 0,1,2
+rf fo 0 1k
+h1 ho 0 poly(2) vs1 vs2 0.1,1000 500,2e5
+rh ho 0 1k
+.ends
+V1 a 0 1
+V2 b 0 0.5
+R1 a 0 1k
+R2 b 0 1k
+X1 a b eo go fo ho blk
+.op
+.end
+)");
+}
+
+// SPICE2G6 one-dimensional polynomials without the POLY keyword. ngspice 47
+// inp_poly_2g6_compat (inpcom.c:9793) inserts "poly(1)" as the fourth token
+// of an E, F, G or H card when more tokens follow the controls and the gain,
+// unless the next one starts with "ic=" or "m=". The baseline read the F and
+// H cards as linear and dropped every coefficient after the first, so
+// "h1 h 0 vs -.8 93.3 5" gave V(h) = -0.8 * I(vs) instead of
+// -0.8 + 93.3 * I(vs) + 5 * I(vs)^2.
+TEST(ParserPsaCompare, ImplicitPolyControlledSourcesMatchNgspice47) {
+    expect_op_matches_ngspice47("implicit_poly", R"(implicit one-dimensional poly sources
+.subckt blk a h f e g f2
+vs2 a c 0
+rc c 0 2k
+h1 h 0 vs2 0.2 -40 3e3
+rh h 0 1k
+f1 f 0 vs2 -0.05 1.5 20
+rf f 0 1k
+e1 e 0 a 0 0.3 0.7 -0.1 0.02
+re e 0 1k
+g1 g 0 a 0 {0.5m} 1m 0.25m
+rg g 0 1k
+f2 f2 0 vs2 {2*1.5} 0.5
+rf2 f2 0 1k
+.ends
+v1 a 0 2
+r1 a 0 1k
+vs a b 0
+rb b 0 1k
+h1 h 0 vs -.8 93.3 5
+rh h 0 1k
+f1 f 0 vs 0.1 2 3
+rf f 0 1k
+e1 e 0 a 0 1 2 0.5
+re e 0 1k
+g1 g 0 a 0 1m 2m 3m
+rg g 0 1k
+f4 f4 0 vs 2 m=3
+rf4 f4 0 1k
+g4 g4 0 a 0 1m m=2
+rg4 g4 0 1k
+x1 a xh xf xe xg xf2 blk
+.op
+.end
+)");
+}
+
+// Sborka.lib 4N40 (Bordodynovs Electronics Lib), the corpus case of the
+// defect: H1 2 0 VLED -.8 93.3 is V(2) = -0.8 + 93.3 * I(VLED). First the
+// source alone behind the LED, then the complete optocoupler in the corpus
+// fixture's harness.
+TEST(ParserPsaCompare, OptocouplerImplicitPolyCcvsMatchesNgspice47) {
+    expect_op_matches_ngspice47("opto_h_equation", R"(4N40 H-source equation
+.SUBCKT LEDH 17 18 2
+.MODEL DLED D (IS=140P RS=520M N=2.63 BV=6 IBV=10U
++ CJO=50P VJ=.75 M=.333 TT=432N)
+H1 2 0 VLED -.8 93.3
+VLED 17 16 0
+D1 16 18 DLED
+.ENDS LEDH
+VIN in 0 1.4
+X1 in 0 out LEDH
+RLOAD out 0 10k
+.op
+.end
+)");
+    expect_op_matches_ngspice47("opto_4n40", R"(Test subcircuit 4N40
+.SUBCKT 4N40 17 18 1 3 2
+* TERMINALS: LA LC A K G
+QP 6 4 1 POUT; OFF
+QN 4 6 5 NOUT; OFF
+RF 6 4 16MEG
+RR 1 4 10.6MEG
+RGK 6 5 5.62K
+RG 2 6 92.3
+RK 3 5 .233
+DF 6 4 ZF
+DR 1 4 ZR
+DGK 6 5 ZGK
+.MODEL ZF D (IS=.12F IBV=5U BV=400 RS=2.4MEG)
+.MODEL ZR D (IS=.12F IBV=5U BV=533)
+.MODEL ZGK D (IS=.12F IBV=5U BV=6)
+.MODEL POUT PNP (IS=120F BF=1 CJE=1.34P)
+.MODEL NOUT NPN (IS=120F BF=100 RC=.933
++ CJE=1.34P CJC=268F TF=14.47U TR=637U)
+.MODEL DLED D (IS=140P RS=520M N=2.63 BV=6 IBV=10U
++ CJO=50P VJ=.75 M=.333 TT=432N)
+H1 2 0 VLED -.8 93.3
+VLED 17 16 0
+D1 16 18 DLED
+.ENDS 4N40
+VCC vcc_net 0 5
+VEE vee_net 0 -5
+X1 in_p in_m vcc_net vee_net out_net 4N40
+VIN in_p 0 DC 0.5
+RFB out_net in_m 10k
+RIN in_m 0 10k
+RLOAD out_net 0 10k
+.op
+.end
+)");
+}
+
+// The inp_poly_2g6_compat walk stops the run with "not enough parameters"
+// when an E or G card ends before its gain, or an F or H card ends before
+// its gain or controlling source, wherever the card is used. A card in a
+// subcircuit that nothing instantiates is already commented out
+// (comment_out_unused_subckt_models), so 47 runs that deck.
+TEST(ParserPsaCompare, ShortControlledSourceIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("short_e",
+                                 "t\nv1 a 0 1\nr1 a 0 1k\ne1 b 0 a 0\nrb b 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47("short_g",
+                                 "t\nv1 a 0 1\nr1 a 0 1k\ng1 b 0 a\nrb b 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47(
+        "short_f", "t\nv1 a 0 1\nvs a c 0\nr1 c 0 1k\nf1 b 0 vs\nrb b 0 1k\n.op\n.end\n");
+    expect_rejected_by_ngspice47(
+        "short_h_subckt",
+        "t\nv1 a 0 1\nvs a c 0\nr1 c 0 1k\n.subckt s o\nh1 o 0\nr o 0 1k\n.ends\n"
+        "x1 a s\n.op\n.end\n");
+    expect_op_matches_ngspice47(
+        "short_h_unused_subckt",
+        "t\nv1 a 0 1\nvs a c 0\nr1 c 0 1k\n.subckt s o\nh1 o 0\nr o 0 1k\n.ends\n"
+        ".op\n.end\n");
+}
+
+namespace {
+
+// ngspice 47 inp_compat (frontend/inpcom.c:6203-6330, G at 6530-6640) lowers
+// an E or G TABLE card NAME into the nodes NAME_int1 and NAME_int2, a B source
+// bNAME and an XSPICE pwl instance aNAME. neospice evaluates the card as one
+// device, so these vectors have no counterpart. They are removed from the
+// reference; every other 47 vector must be published by neospice and match.
+void drop_table_lowering(DCResult& dc, const std::vector<std::string>& tables) {
+    for (const auto& table : tables) {
+        const size_t dot = table.rfind('.');
+        const std::string prefix = dot == std::string::npos ? "" : table.substr(0, dot + 1);
+        const std::string local = table.substr(prefix.size());
+        EXPECT_EQ(dc.node_voltages.erase("v(" + table + "_int1)"), 1u) << table;
+        dc.node_voltages.erase("v(" + table + "_int2)");
+        for (const char* kind : {"b", "a"}) {
+            const std::string device = prefix.empty()
+                ? std::string(kind) + local
+                : std::string(kind) + "." + prefix + kind + local;
+            dc.branch_currents.erase("i(" + device + ")");
+        }
+    }
+}
+
+void expect_table_op_matches_ngspice47(const std::string& name, const std::string& text,
+                                       const std::vector<std::string>& tables) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << name << ": " << ngspice.diagnostics();
+    drop_table_lowering(expected, tables);
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged) << name;
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size()) << name;
+    std::filesystem::remove(path);
+}
+
+// Compare the named signals of a corpus fixture with ngspice 47.
+void expect_op_signals_match_ngspice47(const std::string& name, const std::string& text,
+                                       const std::vector<std::string>& signals) {
+    psa_configuration();
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << name << ": " << ngspice.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged) << name;
+    DCResult want, got;
+    want.status = expected.status;
+    got.status = actual.status;
+    for (const auto& signal : signals) {
+        const bool voltage = signal.starts_with("v(");
+        const auto& from = voltage ? expected.node_voltages : expected.branch_currents;
+        const auto& to = voltage ? actual.node_voltages : actual.branch_currents;
+        ASSERT_TRUE(from.contains(signal)) << name << ": ngspice 47 has no " << signal;
+        ASSERT_TRUE(to.contains(signal)) << name << ": neospice has no " << signal;
+        (voltage ? want.node_voltages : want.branch_currents)[signal] = from.at(signal);
+        (voltage ? got.node_voltages : got.branch_currents)[signal] = to.at(signal);
+    }
+    const auto cmp = compare_dc(want, got, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(signals.size(), cmp.signals.size()) << name;
+    std::filesystem::remove(path);
+}
+
+std::string table_forms_deck(const std::string& bias) {
+    return "E and G TABLE control and point forms\n"
+           "V1 a 0 " + bias + "\n" + R"(R1 a 0 1k
+Vid a b 0
+Rb b 0 2k
+* control continued onto the next line and glued to its points (Laser.lib)
+E1 e1 0 TABLE {if(I(Vid)<0.2m,(2*V(a)),
++ (3*V(a)-0.1))}(0,0)(100,100)
+Re1 e1 0 1k
+* control, '=' and points in one token (Sborka.lib VCVS_LIMIT_1)
+E2 e2 0 TABLE {ABS(V(a,0))}=(0.0,0.018)(1.8,0.095)(9,0.43)(64.9,4.0)
+Re2 e2 0 1k
+G1 0 g1 TABLE {V(a)*2}(0,0)(10,1m)
+Rg1 g1 0 1k
+G2 0 g2 TABLE {ABS(V(a,0))}=(0,0)(1,2m)
+Rg2 g2 0 1k
+* the keyword glued to '=' or to the control
+E3 e3 0 TABLE={V(a)*3} (0,0) (2,4)
+Re3 e3 0 1k
+E4 e4 0 TABLE{V(a)*3}=(0,0)(2,4)
+Re4 e4 0 1k
+G3 0 g3 TABLE={V(a)*3} ((0,0)(2,4m))
+Rg3 g3 0 1k
+G4 0 g4 TABLE{V(a)*3}((0,0)(2,4m))
+Rg4 g4 0 1k
+* the same cards separated by whitespace, and the points continued
+E5 e5 0 TABLE { V(a)*3 } =
++ (0,0)
++ (2,4)
+Re5 e5 0 1k
+G5 0 g5 TABLE { V(a)*3 } = ( (0,0) (2,4m) )
+Rg5 g5 0 1k
+.subckt blk a o1 o2 o3
+E1 o1 0 TABLE={V(a)*3} (0,0) (2,4)
+R1 o1 0 1k
+G2 0 o2 TABLE{V(a)*3}((0,0)(2,4m))
+R2 o2 0 1k
+E3 o3 0 TABLE {ABS(V(a))}=(0,0.01)(5,0.5)
+R3 o3 0 1k
+.ends
+X1 a x1 x2 x3 blk
+.op
+.end
+)";
+}
+
+} // namespace
+
+// ngspice 47 reads an E or G TABLE card as one statement: it takes the
+// balanced {...} after the keyword with gettok_char and reads the points from
+// the rest, whatever the whitespace (inpcom.c:6250-6317). neospice skipped a
+// card whose control and points were one token ("TABLE VCVS requires control
+// expression and table points") and did not recognise "TABLE=". Several bias
+// points cover both if() branches, ABS() of a negative control, and points
+// below, inside and above each table.
+TEST(ParserPsaCompare, TableControlAndPointFormsMatchNgspice47) {
+    const std::vector<std::string> tables = {"e1", "e2", "g1", "g2", "e3", "e4", "g3",
+                                             "g4", "e5", "g5", "x1.e1", "x1.g2", "x1.e3"};
+    for (const char* bias : {"-0.6", "0.1", "0.7", "1.5"})
+        expect_table_op_matches_ngspice47(std::string("table_forms_") + bias,
+                                          table_forms_deck(bias), tables);
+}
+
+// A control with nested parameter braces (smps_cb.lib BOOSTCM:
+// "{ ((V(CONTROL)-I(VLM)*{RI})*{FS})/(...) }"). 47 takes the outermost group;
+// in PSpice mode rem_double_braces (inpcompat.c) has already made the inner
+// braces parentheses. neospice cut the control at the first '}' ("missing
+// closing parenthesis"), and the G card ignored .param names.
+TEST(ParserPsaCompare, TableNestedBraceControlMatchesNgspice47) {
+    expect_table_op_matches_ngspice47("table_nested_subckt", R"(nested braces in a subcircuit
+.subckt blk c o go PARAMS: RI=100 FS=2 MC=1.5
+EDON o 0 TABLE { ((V(c)-0.1*{RI}/100)*{FS})/({MC}+0.5*{RI}/100) }
++ ( (10m,10m) (.999,.999) )
+Ro o 0 1k
+GD 0 go TABLE { V(c)*{FS} } ( (0,0) (10,1m) )
+Rgo go 0 1k
+.ends
+V1 a 0 0.6
+R1 a 0 1k
+X1 a o go blk PARAMS: RI=50 FS=1.5 MC=2
+.op
+.end
+)", {"x1.edon", "x1.gd"});
+    expect_table_op_matches_ngspice47("table_nested_top", R"(nested braces at the top level
+.param K=2 G0=1m
+V1 a 0 0.7
+R1 a 0 1k
+E1 e 0 TABLE {V(a)*{K}} = (0,0) (4,8)
+Re e 0 1k
+G1 0 g TABLE {V(a)*{K}+{G0}} (0,0) (4,1m)
+Rg g 0 1k
+.op
+.end
+)", {"e1", "g1"});
+}
+
+// 47 stops the run with "bad syntax" when the card has no '{' or the control
+// braces do not balance. A rejection detaches the shared library, so each
+// case is its own test (ctest runs every test in its own process).
+TEST(ParserPsaCompare, TableWithoutBracedControlIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47(
+        "table_no_brace", "t\nV1 a 0 0.7\nR1 a 0 1k\nE1 e 0 TABLE V(a) (0,0) (2,4)\n"
+                          "Re e 0 1k\n.op\n.end\n");
+}
+
+TEST(ParserPsaCompare, TableWithUnbalancedControlIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47(
+        "table_unbalanced", "t\nV1 a 0 0.7\nR1 a 0 1k\nG1 0 g TABLE {V(a)*{2} (0,0) (2,4m)\n"
+                            "Rg g 0 1k\n.op\n.end\n");
+}
+
+// The corpus fixtures of the defect. Laser.lib stm81004 glues its continued
+// if() control to the points; neospice dropped Eop and gave v(out_net) = 0.094
+// against 2.498. smps_cb.lib BOOSTCM has the nested-brace control; neospice
+// failed to converge. Sborka.lib OPA192 uses VCVS_LIMIT_1/2, whose cards are
+// one glued token; neospice dropped both and failed to converge.
+TEST(ParserPsaCompare, TableCorpusFixturesMatchNgspice47) {
+    expect_op_signals_match_ngspice47("table_stm81004", R"(Test subcircuit stm81004
+.SUBCKT stm81004 PDC PDA LDC LDA OP
+*  stm81004 from Siemens   * I-Team@Nikkel  12/23/00
+Dld LDA I dlaser
+Vid I LDC
+Eop op 0 TABLE {if(I(Vid)<20m,(2.00E-03*I(Vid)+0),
++ (3.00E-02*I(Vid)-0.00059974))}(0,0)(100,100)
+Rdummy op 0 1k
+Gopd PDC PDA TABLE {V(op)} (0,0) (0.5m,550u)
+Dpd PDA PDC pdetec
+.model dlaser D  IS=300.25E-9 N=3.5824 RS=3.10024 IKF=7.8269 ISR=100.00E-12 BV=2 IBV=10u
+.model pdetec D CJO=5p BV=10 IBV=10u ISR=4.0E-10
+.ends
+VCC vcc_net 0 5
+VEE vee_net 0 -5
+X1 in_p in_m vcc_net vee_net out_net stm81004
+VIN in_p 0 DC 0.5
+RFB out_net in_m 10k
+RIN in_m 0 10k
+RLOAD out_net 0 10k
+.op
+.end
+)", {"v(out_net)", "i(vcc)"});
+    expect_op_signals_match_ngspice47("table_boostcm", R"(Test subcircuit BOOSTCM
+.SUBCKT BOOSTCM CONTROL IN OUT GND PARAMS: RI=100 FS=200k MC=1.5 L=2.5u RS=.02
+GC IN GND VALUE = { I(VLM) }
+ELM OUT1 GND VALUE = { -(V(DON)*V(GND,IN)+V(DOFF)*V(B,IN)) }
+RM OUT1 5 {RS}
+LM 5 8 {L}
+VLM 8 GND
+GB GND B VALUE = { V(DOFF)*I(VLM)/(V(DON)+V(DOFF)) }
+D5 B OUT DBREAK
+VCLP VC 0 9M
+D2 VC DOFF DBREAK
+D3 DOFF 6 DBREAK
+R4 DOFF 7 10
+EDOFFM 6 GND VALUE = { 1-V(DON)-9M }
+EDOFF 7 GND VALUE = { 2*I(VLM)*{L}/({1/FS}*V(IN)*(V(DON)))-V(DON) }
+EDON  DON GND TABLE { ((V(CONTROL)-I(VLM)*{RI})*{FS})/({MC}+((0.5*{RI}*V(IN))/{L})) }
++ ( (10m,10m) (.999,.999) )
+.MODEL DBREAK D (TT=1N CJO=10P N=0.01)
+.ENDS
+VEE vee_net 0 -5
+X1 net_control in_p out_net 0 BOOSTCM PARAMS: RI=100 FS=200k MC=1.5 L=2.5u RS=.02
+VIN in_p 0 DC 0.5
+RLOAD out_net 0 10k
+R_control net_control 0 100k
+.op
+.end
+)", {"v(x1.don)", "i(vin)"});
+    expect_op_signals_match_ngspice47("table_opa192", std::string(R"(Test subcircuit OPA192
+.include ")") + TEST_CIRCUITS_DIR + R"(/sborka_opa192.lib"
+VCC vcc_net 0 5
+VEE vee_net 0 -5
+X1 in_p in_m vcc_net vee_net out_net OPA192
+VIN in_p 0 DC 0.5
+RFB out_net in_m 10k
+RIN in_m 0 10k
+RLOAD out_net 0 10k
+.op
+.end
+)", {"v(out_net)", "v(in_m)", "v(x1.22)", "v(x1.23)", "i(vin)"});
+}
+
+// ngspice 47 translate() renames the controlling source of a subcircuit W
+// with translate_inst_name, since numdevs() counts one source for W
+// (frontend/subckt.c, "2 lines here added to fix w bug"). INP2W reads the
+// nodes and the source with INPgetNetTok, so '(', ')' and ',' separate them.
+// neospice left the name unprefixed, missed the flattened x1.vs and dropped
+// the switch with a warning. Each control source is defined after its W line.
+// The switches are well past It +/- Ih, on (Wt, X1, X3) and off (X2.W2).
+TEST(ParserPsaCompare, SubcircuitCurrentSwitchControlMatchesNgspice47) {
+    expect_op_matches_ngspice47("w_control_hierarchy", R"(W control source in subcircuits
+.model sw CSW(Ron=1 Roff=1meg It=1m Ih=0.2m)
+V1 a 0 5
+R1 a c 1k
+Wt c 0 Vt sw
+Rp a p 1k
+Wp (p,0) (Vt) sw
+Vt a t 0
+Rt t 0 1k
+.subckt one in out
+W1 (out,0) (Vs) sw
+Ro in out 1k
+Vs in m 0
+Rm m 0 2k
+.ends
+.subckt two in out
+X1 in out one
+Rq in q 1k
+W2 q 0 Vk sw
+Vk in k 0
+Rk k 0 10k
+.ends
+.subckt three in out
+X2 in out two
+Rr in r 1k
+W3 r 0 Vr sw
+Vr in rr 0
+Rrr rr 0 1k
+.ends
+X1 a o1 one
+X2 a o2 two
+X3 a o3 three
+Rl1 o1 0 1meg
+Rl2 o2 0 1meg
+Rl3 o3 0 1meg
+.op
+.end
+)");
+}
+
+// The corpus fixture of the defect (Bordodynovs ScrB.sub SCRB): neospice
+// dropped WSCR and gave v(net_g) = 1e-39 against 47's 4.18 mV.
+TEST(ParserPsaCompare, ScrbCurrentSwitchFixtureMatchesNgspice47) {
+    expect_op_matches_ngspice47("w_scrb", R"(Test subcircuit SCRB
+.subckt SCRB A G C
+D1 n1 G D
+WSCR A n1 V1 Iswitch
+V1 G C 0
+.model D D
+.model Iswitch CSW(Ron=0.1 Roff=1MEG It=1m)
+.ends
+X1 in_p net_g net_c SCRB
+VIN in_p 0 DC 0.5
+R_g net_g 0 100k
+R_c net_c 0 100k
+.op
+.end
+)");
+}
+
+// CSWsetup stops the run with "unknown controlling source" when no device of
+// that name owns a branch. neospice dropped the switch with a warning and
+// solved the rest. A rejection detaches the shared library, so each case is
+// its own test.
+TEST(ParserPsaCompare, CurrentSwitchUnknownControlIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47(
+        "w_unknown_top", "t\n.model sw CSW(It=1m)\nV1 a 0 1\nR1 a b 1k\n"
+                         "W1 b 0 Vnone sw\n.op\n.end\n");
+}
+
+// The control is resolved in the instance's scope: a top-level V1 does not
+// satisfy x1.v1.
+TEST(ParserPsaCompare, CurrentSwitchTopLevelControlInSubcircuitIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47(
+        "w_unknown_subckt", "t\n.model sw CSW(It=1m)\nV1 a 0 1\nR1 a b 1k\n"
+                            ".subckt s p\nW1 p 0 V1 sw\n.ends\nX1 b s\n.op\n.end\n");
+}
+
+// A resistor owns no branch, so it is not a controlling source in 47.
+TEST(ParserPsaCompare, CurrentSwitchResistorControlIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47(
+        "w_resistor_control", "t\n.model sw CSW(It=1m)\nV1 a 0 1\nR1 a b 1k\n"
+                              "W1 b 0 R1 sw\n.op\n.end\n");
 }

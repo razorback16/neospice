@@ -43,6 +43,11 @@ public:
     /// cannot infer for keyword-free vendor libraries. std::nullopt = auto.
     void set_force_pspice_compat(std::optional<bool> v) { force_pspice_compat_ = v; }
 
+    /// Force ngspice 47 newcompat.ps, the part of `ngbehavior` that contains
+    /// "ps". It selects the gnd rule of inp_fix_gnd_name, which `lt` does not
+    /// share. std::nullopt = follow the compatibility mode above.
+    void set_force_ps_mode(std::optional<bool> v) { force_ps_mode_ = v; }
+
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs() const {
         return subcircuit_defs_;
     }
@@ -74,6 +79,10 @@ private:
     std::map<std::string, double> parameter_overrides_;
     SpiceDialect dialect_ = SpiceDialect::AUTO;
     std::optional<bool> force_pspice_compat_;  // nullopt = derive from dialect_
+    std::optional<bool> force_ps_mode_;        // nullopt = follow force_pspice_compat_
+    bool ps_mode(SpiceDialect dialect) const {
+        return force_ps_mode_.value_or(force_pspice_compat_.value_or(dialect == SpiceDialect::PSPICE));
+    }
     std::unordered_map<std::string, SubcircuitDef> subcircuit_defs_;
 
     SpiceDialect detect_dialect(const std::string& content) const;
@@ -89,9 +98,14 @@ private:
 
     // Parser pass functions (share state via ParseState struct). Pass 0 runs
     // before a ParseState exists, so prepared definitions remain read-only.
+    // `root_is_circuit` is true when `lines` is a deck to simulate: its own
+    // text is then used input, and a .subckt left open at its end is fatal.
+    // For a definitions library it is false, and the open definition is
+    // marked defective instead (fatal only if instantiated).
     static void pass0_extract_subcircuits(
         std::vector<TokenizedLine>& lines,
-        std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs);
+        std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
+        bool root_is_circuit = true);
     static void pass025_resolve_funcs_params(ParseState& state);
     static void pass04_collect_globals(ParseState& state);
     static void pass05_expand_subcircuits(ParseState& state);

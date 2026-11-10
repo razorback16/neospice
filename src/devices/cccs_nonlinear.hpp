@@ -30,8 +30,12 @@ public:
     bool is_nonlinear() const override { return true; }
     NonlinearCCCS(std::string name,
                   int32_t node_pos, int32_t node_neg,
-                  std::vector<const VSource*> vsenses,
+                  std::vector<const Device*> vsenses,
                   std::vector<double> coefficients);
+
+    /// Replace the controlling branch devices (same count, none null).  The
+    /// parser binds a controller that a later card defines this way.
+    void bind_controls(std::vector<const Device*> vsenses);
 
     std::string device_type() const override { return "F"; }
     int ngspice_load_rank_override() const override { return 118; }
@@ -62,7 +66,7 @@ private:
 
     int32_t np_;
     int32_t nn_;
-    std::vector<const VSource*> vsenses_;
+    std::vector<const Device*> vsenses_;
     std::vector<double>   coeffs_;
     double* input_state0_ = nullptr;
     double* input_state1_ = nullptr;

@@ -132,3 +132,72 @@ tolerance or a physical assertion about an amplifier's useful gain. Output
 noise is unchanged. The new regressions check an analytically solvable divider
 driven by an ideal controlled source at zero gain and below, at and above the
 boundary. The larger paired RC/diode-RC noise cases retain their pre-fix failures.
+
+## Input errors
+
+**Rule.** Input that the simulated circuit uses must be correct. If it is not,
+neospice stops with a parse error that names the card. It never repairs the
+input, gives it a default value or drops it, so it never simulates a partial
+circuit. A defect in library text that the circuit does not use is tolerated.
+This is a deliberate difference from ngspice 47.
+
+**Reason.** If a run repairs or drops a card, its result describes a circuit
+that the netlist does not contain, and nothing in that result shows this.
+Before this rule, neospice warned and continued. It ran circuits with an
+included file missing, a subcircuit cut short by an early `.ends`, an X card
+truncated to the port count, undefined parameters set to 0, `Rser=` ignored on
+an inductor, and a B source dropped. ngspice 47 stops on all of these. Vendor
+libraries hold hundreds of definitions, and a defect in one of them does not
+change a circuit that never instantiates it. ngspice 47 still rejects the
+whole deck for some of these defects, even when the circuit does not use the
+defective text. neospice does not.
+
+**What "used" means.** Reachability follows what is actually instantiated:
+
+- All text of the deck being simulated is used. Text included at top level
+  (`.include`, the selected `.lib` section) is used.
+- The body of a subcircuit is used only when an X card that is reached
+  instantiates it, directly or through other subcircuits. Nested definitions
+  follow the same rule.
+- A `.param` value that cannot be evaluated (undefined name, circular
+  definition, a brace inside the formula) is left undefined. It becomes an
+  error only when a card that is used refers to it.
+
+**Fatal when used** (the ngspice 47 source is given for each):
+
+| Condition | ngspice 47 |
+|---|---|
+| `.include`/`.lib` file not found, `.lib` section not found, no file name | `inpcom.c` inp_read: "Could not find include file" |
+| `.subckt` without `.ends`, `.ends` without `.subckt` | `inpcom.c` inp_check_syntax: "Mismatch of .subckt ... .ends statements!" |
+| X card naming an unknown subcircuit | `subckt.c`: "unknown subckt" |
+| X card with too many or too few connections | `subckt.c` translate: "Too many/Too few parameters for subcircuit type" |
+| Undefined parameter in `{}`, in an X parameter, in a source value or in a B expression | `numparam/xpressn.c` fetchnumentry: "Undefined parameter [name]" |
+| Brace inside a `.param` formula, e.g. `.param b=2*{a}` | `numparam/xpressn.c` formula: "Syntax error: letter [{]" |
+| Unknown instance keyword on R, C, L, D or J, e.g. `L1 a b 1u Rser=1` | `parser/inpdpar.c` INPdevParse: "unknown parameter (rser)" |
+| B expression that does not parse or uses an unknown function | `inpptree.c`: "no such function" |
+| V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
+| Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
+
+**Tolerated when unused.** If no reached X card instantiates a definition,
+neospice reads that definition but does not report its defects. This covers a
+missing include inside the definition, a definition cut short by an extra
+`.ends`, and a `.subckt` left open at the end of an included file. In that last
+case, the open definition closes at the end of the file, so it cannot absorb
+the text that includes it. If the circuit instantiates such a definition, the
+run stops with the original defect.
+
+There is one exception. Suppose an early `.ends` leaves cards outside every
+definition, so they read as top-level circuit. That happens in
+`Ltc_Old_Big.lib`, where `XLT1797` follows `.ENDS LT1800MD`. Every circuit that
+includes the text uses those cards, so this is an error for all of them.
+
+**Named extensions.** `RAC=` on a resistor is a neospice extension that
+ngspice 47 rejects. Keywords that ngspice 47 accepts but neospice does not
+implement are still accepted, for example `noisy` and `bv_max` on R. A transmission
+line without `TD=` or `F=` uses the ngspice 47 defaults `NL=0.25` and
+`F=1e9`.
+
+`tests/unit/test_input_error_parity.cpp` runs a deck for each fatal class
+through the ngspice 47 CLI and through neospice. It asserts that both reject
+the deck, and that a valid companion deck gives the same operating point in
+both. It also checks the tolerated cases.

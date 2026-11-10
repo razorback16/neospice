@@ -706,21 +706,24 @@ TEST(Parser, DigitalRejectionSurvivesSubcircuitExpansion) {
     EXPECT_THROW(parser.parse(deck), ParseError);
 }
 
-TEST(Parser, CommentProseIsNotMistakenForADigitalPrimitive) {
-    // The rejection keys on a device-card shape, not on the leading letter.
-    // Vendor libraries carry uncommented prose; rejecting a netlist over its
-    // own documentation text would be worse than the defect being fixed.
+TEST(Parser, UncommentedProseIsRejectedLikeNgspice47) {
+    // ngspice 47 reads an uncommented "Use of this ..." line as a U card and
+    // stops on it (test_parser_psa_compare.cpp checks the reference run).
+    // The reason names the card, not digital simulation.
     NetlistParser parser;
     const std::string deck =
         "* prose that begins with the digital device letter\n"
         "Use of this model is subject to the terms below\n"
-        "Unless otherwise noted, all values are typical\n"
         "V1 in 0 DC 1\n"
         "R1 in 0 1k\n"
         ".op\n"
         ".end\n";
-    auto ckt = parser.parse(deck);
-    EXPECT_EQ(ckt.devices().size(), 2u);
+    try {
+        parser.parse(deck);
+        FAIL() << "expected a parse error";
+    } catch (const ParseError& error) {
+        EXPECT_EQ(std::string(error.what()).find("digital"), std::string::npos) << error.what();
+    }
 }
 
 TEST(Parser, DigitalInterfaceDevicesFailExplicitly) {

@@ -14,15 +14,41 @@ enum class FrequencyAnalysis { AC, Noise };
 /// tolerance and incremental floating-point arithmetic. AC DEC redistributes
 /// intervals only for ranges of at least one decade; narrower ranges and noise
 /// use a fixed exp(log(10)/npoints) ratio. See acan.c/noisean.c.
-/// Returns empty on invalid input.
+/// Why ngspice 47 refuses an AC sweep before it runs, or nullptr when it
+/// accepts the parameters. ACsetParm (acsetp.c) rejects only negative start
+/// and stop frequencies. ACan (acan.c) rejects a zero start only for DEC and
+/// OCT; LIN runs from 0 Hz. Noise rejects a start or stop <= 0 (nsetparm.c)
+/// and fewer than one point (noisean.c).
+inline const char* frequency_sweep_error(ACMode mode, int npoints, double fstart,
+                                         double fstop,
+                                         FrequencyAnalysis analysis = FrequencyAnalysis::AC) {
+    if (!std::isfinite(fstart) || !std::isfinite(fstop)) return "frequency is not finite";
+    if (analysis == FrequencyAnalysis::Noise) {
+        if (fstart <= 0 || fstop <= 0) return "Frequency of 0 is invalid";
+        if (npoints < 1) return "number of steps < 1";
+        return nullptr;
+    }
+    if (fstart < 0) return "Frequency of < 0 is invalid for AC start";
+    if (fstop < 0) return "Frequency of < 0 is invalid for AC stop";
+    if (mode != ACMode::LIN && fstart <= 0) return "AC startfreq <= 0";
+    return nullptr;
+}
+
+/// Returns empty on input ngspice 47 rejects, and for a sweep that holds no
+/// point (an AC stop below its start, reachable only by bypassing .ac).
 inline std::vector<double> generate_frequencies(ACMode mode, int npoints,
                                                 double fstart, double fstop,
                                                 double reltol = 1e-3,
                                                 FrequencyAnalysis analysis = FrequencyAnalysis::AC) {
     std::vector<double> freqs;
-    if (!std::isfinite(fstart) || !std::isfinite(fstop) || !std::isfinite(reltol) ||
-        fstart <= 0 || fstop < fstart || npoints < 1 || reltol < 0)
+    if (!std::isfinite(reltol) || reltol < 0 ||
+        frequency_sweep_error(mode, npoints, fstart, fstop, analysis))
         return freqs;
+    if (analysis == FrequencyAnalysis::Noise) {
+        if (fstop < fstart) return freqs;
+    } else if (npoints < 1) {
+        npoints = 1;  // ACan: ACnumberSteps < 1 becomes 1
+    }
     double delta = 0.0;
     bool logarithmic = mode != ACMode::LIN;
     switch (mode) {

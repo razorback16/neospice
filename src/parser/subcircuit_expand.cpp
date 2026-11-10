@@ -11,6 +11,68 @@
 namespace neospice {
 
 namespace {
+// The message travels hex-encoded in a single token so that no tokenizer or
+// preprocessing step can split or rewrite it.
+constexpr const char* kInputErrorKeyword = ".neospice_input_error";
+} // namespace
+
+std::string input_error_card(const std::string& message) {
+    static const char* hex = "0123456789abcdef";
+    std::string card = std::string(kInputErrorKeyword) + " ";
+    for (unsigned char c : message) {
+        card += hex[c >> 4];
+        card += hex[c & 0xf];
+    }
+    return card;
+}
+
+TokenizedLine input_error_line(const std::string& message, int line_number) {
+    TokenizedLine line;
+    line.line_number = line_number;
+    std::string card = input_error_card(message);
+    const size_t sp = card.find(' ');
+    line.tokens = {card.substr(0, sp), card.substr(sp + 1)};
+    return line;
+}
+
+std::optional<std::string> input_error_message(const TokenizedLine& line) {
+    if (line.tokens.size() != 2 || line.tokens[0] != kInputErrorKeyword)
+        return std::nullopt;
+    const std::string& h = line.tokens[1];
+    auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
+    std::string message;
+    for (size_t i = 0; i + 1 < h.size(); i += 2)
+        message += static_cast<char>((nibble(h[i]) << 4) | nibble(h[i + 1]));
+    return message;
+}
+
+namespace {
+
+[[noreturn]] void throw_unknown_subckt(const TokenizedLine& line) {
+    std::string card;
+    for (const auto& tok : line.tokens) card += (card.empty() ? "" : " ") + tok;
+    // ngspice 47 subckt.c doit(): "Error: unknown subckt: <card>".
+    throw ParseError("Line " + std::to_string(line.line_number) +
+                     ": unknown subckt: " + card);
+}
+
+// Value of a parameter assignment on an X card, evaluated in the caller's
+// scope. A value that does not evaluate fails the deck, as numparam does.
+double instance_param_value(const std::string& text,
+                            const std::unordered_map<std::string, double>& scope,
+                            int line_number) {
+    try {
+        return eval_expression(text, scope);
+    } catch (const ParseError& eval_error) {
+        try {
+            return parse_spice_number(text);
+        } catch (const ParseError&) {
+            throw ParseError("Line " + std::to_string(line_number) +
+                             ": subcircuit parameter value '" + text + "': " +
+                             eval_error.what());
+        }
+    }
+}
 
 std::string to_lower(const std::string& s) {
     std::string result = s;
@@ -58,11 +120,13 @@ int mos_terminal_count(const std::vector<std::string>& tokens) {
 }
 
 /// Check whether a node name is global (ground or declared via .global).
-/// Global nodes are never substituted during subcircuit expansion.
+/// Global nodes are never substituted during subcircuit expansion. A "gnd"
+/// that means ground was already rewritten to "0" by fix_gnd_names(); one
+/// that survives to expansion is an ordinary formal or local node.
 bool is_global_node(const std::string& name,
                     const std::unordered_set<std::string>& global_nodes) {
     std::string lower = to_lower(name);
-    return lower == "0" || lower == "gnd" || global_nodes.count(lower) > 0;
+    return lower == "0" || global_nodes.count(lower) > 0;
 }
 
 /// Determine the number of node tokens for an element line based on the
@@ -169,6 +233,35 @@ std::vector<std::string> extract_node_atoms(
     return atoms;
 }
 
+/// ngspice 47 translate() (frontend/subckt.c, case e/f/g/h) reads the two
+/// output nodes of a subcircuit E/F/G/H card with gettok_node, then the next
+/// token with gettok_noparens, which stops at whitespace, '(', ')' and ','.
+/// When that token is "poly", get_l_paren() moves forward to the next '(' on
+/// the rest of the card. If there is none, as in the SPICE2 form with a bare
+/// count ("poly 2 a 0 b 0 ..."), translation stops the whole run with
+/// "Error: no left paren after POLY". Outside subcircuits the XSPICE POLY
+/// translation reads the bare count instead (see parse_poly_header).
+void reject_poly_without_left_paren(const TokenizedLine& line) {
+    size_t consumed = 0;
+    extract_node_atoms(line.tokens, 1, 2, consumed);
+    const size_t k = 1 + consumed;
+    if (k >= line.tokens.size()) return;
+    const std::string& tok = line.tokens[k];
+    const size_t word_end = std::min(tok.find_first_of("(),"), tok.size());
+    if (to_lower(tok.substr(0, word_end)) != "poly") return;
+    // get_l_paren scans from the start of the POLY token to the end of the card.
+    if (tok.find('(') != std::string::npos) return;
+    for (size_t i = k + 1; i < line.tokens.size(); ++i)
+        if (line.tokens[i].find('(') != std::string::npos) return;
+    std::string card;
+    for (const auto& t : line.tokens) {
+        if (!card.empty()) card += ' ';
+        card += t;
+    }
+    throw ParseError("Line " + std::to_string(line.line_number) +
+                     ": Error: no left paren after POLY " + card);
+}
+
 /// Replace every {expr} in a string with its evaluated numeric value,
 /// preserving all surrounding text (parens, punctuation, etc.).
 std::string subst_brace_params(
@@ -202,7 +295,7 @@ std::string subst_brace_params(
                     // runtime. Substitute local constants without freezing TEMP.
                     result += subst_param_names(expr, params);
                 } else {
-                    double val = eval_expression(expr, params, true);
+                    double val = eval_expression(expr, params);
                     char buf[64];
                     std::snprintf(buf, sizeof(buf), "%.15g", val);
                     result += buf;
@@ -465,6 +558,42 @@ std::string eval_value_token(const std::string& token,
     }
 }
 
+} // namespace
+
+std::vector<std::string> subckt_header_fields(const std::vector<std::string>& tokens) {
+    std::vector<std::string> fields;
+    for (size_t i = 2; i < tokens.size(); ++i) {
+        const std::string& tok = tokens[i];
+        if (!fields.empty() && !tok.empty() &&
+            (tok.front() == '=' || (!fields.back().empty() && fields.back().back() == '='))) {
+            fields.back() += tok;
+        } else {
+            fields.push_back(tok);
+        }
+    }
+    return fields;
+}
+
+void declare_subcircuit(std::unordered_map<std::string, SubcircuitDef>& defs,
+                        std::unordered_set<std::string>& declared,
+                        SubcircuitDef&& def) {
+    if (!declared.insert(def.name).second) {
+        // The first definition stays bound to the name, but takes its call
+        // parameter values from the newest definition of that name.
+        auto first = defs.find(def.name);
+        if (first != defs.end())
+            first->second.redefined_call_params = def.default_params;
+        if (def.name[0] != '_') {
+            def.name[0] = '_';
+            def.renamed_redefinition = true;
+        }
+    }
+    std::string key = def.name;
+    defs[key] = std::move(def);
+}
+
+namespace {
+
 /// Extract subcircuit definitions from a body (handles nested .subckt/.ends).
 /// Returns the definitions and the remaining lines (with .subckt/.ends removed).
 void extract_nested_defs(
@@ -475,6 +604,9 @@ void extract_nested_defs(
     int depth = 0;
     SubcircuitDef current_def;
     std::vector<SubcircuitDef> def_stack;
+    // Names declared directly in this body (one ngspice 47 nscope). The
+    // redefinition warning was already given once when the deck was read.
+    std::unordered_set<std::string> declared;
 
     for (const auto& line : body) {
         if (line.tokens.empty()) {
@@ -504,8 +636,9 @@ void extract_nested_defs(
 
             bool seen_param = false;
             bool in_optional = false;  // inside a PSpice OPTIONAL: section
-            for (size_t i = 2; i < line.tokens.size(); ++i) {
-                std::string tok = line.tokens[i];
+            const std::vector<std::string> fields = subckt_header_fields(line.tokens);
+            for (size_t i = 0; i < fields.size(); ++i) {
+                std::string tok = fields[i];
                 std::string tok_lower = to_lower(tok);
                 // A PSpice section keyword may be glued to the first parameter,
                 // e.g. "Params:B0=1" — strip the prefix so the remainder ("B0=1")
@@ -530,12 +663,7 @@ void extract_nested_defs(
                 if (eq_pos != std::string::npos) {
                     std::string key = to_lower(tok.substr(0, eq_pos));
                     std::string val = tok.substr(eq_pos + 1);
-                    if (val.empty() && i + 1 < line.tokens.size() &&
-                        line.tokens[i + 1].find('=') == std::string::npos &&
-                        to_lower(line.tokens[i + 1]) != "params:" &&
-                        to_lower(line.tokens[i + 1]) != "optional:") {
-                        val = line.tokens[++i];
-                    }
+                    if (key.empty()) continue;  // warned when the deck was read
                     if (in_optional) {
                         // OPTIONAL: declares interface nodes with default node
                         // connections, not parameters (PSpice .SUBCKT syntax).
@@ -544,15 +672,6 @@ void extract_nested_defs(
                     }
                     current_def.default_params.emplace_back(key, val);
                     seen_param = true;
-                } else if ((seen_param || in_optional) && i + 1 < line.tokens.size() &&
-                           line.tokens[i + 1] == "=" && i + 2 < line.tokens.size()) {
-                    std::string key = to_lower(tok);
-                    std::string val = line.tokens[i + 2];
-                    if (in_optional)
-                        current_def.optional_nodes.emplace_back(key, to_lower(val));
-                    else
-                        current_def.default_params.emplace_back(key, val);
-                    i += 2;
                 } else {
                     current_def.ports.push_back(to_lower(tok));
                 }
@@ -569,7 +688,7 @@ void extract_nested_defs(
             depth--;
 
             if (depth == 0) {
-                nested_defs[current_def.name] = std::move(current_def);
+                declare_subcircuit(nested_defs, declared, std::move(current_def));
                 current_def = SubcircuitDef{};
             } else {
                 // End of a doubly-nested subcircuit
@@ -712,6 +831,20 @@ std::unordered_set<std::string> collect_internal_nodes(
                 continue;  // node_positions path below not used for S
             }
 
+            // W (CSWITCH): 2 node atoms in any gettok_node form; the
+            // controlling source after them is a device name, not a node.
+            if (elem_type == 'w') {
+                size_t consumed = 0;
+                auto atoms = extract_node_atoms(line.tokens, 1, 2, consumed);
+                for (const auto& a : atoms) {
+                    std::string an = to_lower(a);
+                    if (!is_global_node(an, global_nodes) &&
+                        port_set.find(an) == port_set.end())
+                        internal_nodes.insert(an);
+                }
+                continue;
+            }
+
             // F/H with a parenthesized OUTPUT group, e.g. "Fl (Ground,0) Vmon 3e-4":
             // collect the 2 output node atoms (control is a Vsense name, not a node).
             if ((elem_type == 'f' || elem_type == 'h') &&
@@ -782,6 +915,64 @@ std::unordered_set<std::string> collect_internal_nodes(
     }
 
     return internal_nodes;
+}
+
+std::string format_instance_value(double value) {
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.15g", value);
+    return buf;
+}
+
+[[noreturn]] void throw_call_param_mismatch(int line_number, size_t formal, size_t actual) {
+    throw ParseError("Line " + std::to_string(line_number) + ": Mismatch: " +
+                     std::to_string(formal) + " formal but " + std::to_string(actual) +
+                     " actual params.");
+}
+
+/// Parameter values of a call to a redefined or renamed subcircuit, as ngspice
+/// 47 inpcom.c inp_fix_inst_calls_for_numparam() and numparam's
+/// nupa_subcktcall() produce them. When the bound (first) definition has
+/// parameters, the X line is rewritten to the values of the newest
+/// definition's header, each replaced by an X assignment of the same name;
+/// other X assignments are dropped. The values then bind by position to the
+/// bound definition's parameters, and a count difference is fatal. An 'm' on
+/// the X line first appends m=1 to the newest header (inp_fix_subckt_multiplier).
+/// Without parameters on the bound definition the X line is not rewritten,
+/// so any X assignment is an actual with no formal.
+std::vector<std::pair<std::string, std::string>> redefined_subckt_call_params(
+    const SubcircuitDef& def,
+    const std::unordered_map<std::string, double>& instance_params,
+    int line_number) {
+    const size_t formal = def.default_params.size();
+    // A renamed definition is not in the add_subckt() list under its new
+    // name: its X lines are never filled in.
+    if (def.renamed_redefinition) {
+        if (formal != 0 || !instance_params.empty())
+            throw_call_param_mismatch(line_number, formal, instance_params.size());
+        return {};
+    }
+    auto call = *def.redefined_call_params;
+    if (instance_params.count("m") &&
+        std::none_of(call.begin(), call.end(),
+                     [](const auto& kv) { return kv.first == "m"; }))
+        call.emplace_back("m", "1");
+    if (formal == 0) {
+        if (!instance_params.empty())
+            throw_call_param_mismatch(line_number, 0, instance_params.size());
+        return {};
+    }
+    if (call.size() != formal)
+        throw_call_param_mismatch(line_number, formal, call.size());
+    std::vector<std::pair<std::string, std::string>> raw_params;
+    raw_params.reserve(formal);
+    for (size_t i = 0; i < formal; ++i) {
+        auto it = instance_params.find(call[i].first);
+        raw_params.emplace_back(def.default_params[i].first,
+                                it == instance_params.end()
+                                    ? call[i].second
+                                    : format_instance_value(it->second));
+    }
+    return raw_params;
 }
 
 /// Expand a single X instance into flat element lines (internal helper).
@@ -859,19 +1050,16 @@ std::vector<TokenizedLine> expand_instance(
                          "them outside digital U-device translation)");
     }
 
-    // Verify port count matches — use a local copy so we can truncate
-    std::vector<std::string> conns = connections;
-    if (conns.size() != def.ports.size()) {
-        if (conns.size() > def.ports.size()) {
-            fprintf(stderr, "Warning: Line %d: Subcircuit '%s' expects %zu port(s) but got %zu connection(s) — truncating\n",
-                    line_number, def.name.c_str(), def.ports.size(), conns.size());
-            conns.resize(def.ports.size());
-        } else {
-            fprintf(stderr, "Warning: Line %d: Subcircuit '%s' expects %zu port(s) but got %zu connection(s) — skipping\n",
-                    line_number, def.name.c_str(), def.ports.size(), conns.size());
-            return {};
-        }
-    }
+    // ngspice 47 subckt.c translate() fails the deck when the connection
+    // count differs from the definition's port count ("Too many parameters
+    // for subcircuit type" / "Too few parameters for subcircuit type").
+    const std::vector<std::string>& conns = connections;
+    if (conns.size() != def.ports.size())
+        throw ParseError("Line " + std::to_string(line_number) + ": " +
+                         (conns.size() > def.ports.size() ? "Too many" : "Too few") +
+                         " parameters for subcircuit type \"" + def.name + "\" (instance: " +
+                         instance_prefix + "): " + std::to_string(def.ports.size()) +
+                         " port(s), " + std::to_string(conns.size()) + " connection(s)");
 
     // Build port-to-connection map
     std::unordered_map<std::string, std::string> node_map;
@@ -883,6 +1071,15 @@ std::vector<TokenizedLine> expand_instance(
     std::unordered_map<std::string, SubcircuitDef> nested_defs;
     std::vector<TokenizedLine> body_lines;
     extract_nested_defs(def.body, nested_defs, body_lines);
+
+    // An instance of a definition whose own text is defective (an unresolved
+    // include, unbalanced .subckt/.ends) would run a partial circuit. Defects
+    // inside nested definitions are reached only if those are instantiated.
+    for (const auto& bl : body_lines)
+        if (const auto msg = input_error_message(bl))
+            throw ParseError("Line " + std::to_string(line_number) + ": instance '" +
+                             instance_prefix + "' of subcircuit '" + def.name +
+                             "' uses defective input: " + *msg);
 
     // Normalize a stray leading '(' glued onto the POLY keyword of an E/G
     // element (e.g. "E4 97 22 (POLY(1) (99,98) ..." in some ADI macromodels).
@@ -924,38 +1121,36 @@ std::vector<TokenizedLine> expand_instance(
     // Build merged parameter map: defaults + overrides
     // Start with subcircuit defaults, then apply instance overrides
     std::vector<std::pair<std::string, std::string>> raw_params;
-    for (const auto& [key, expr] : def.default_params) {
-        raw_params.emplace_back(key, expr);
-    }
-    // Override with instance params (converted back to string for resolve_params)
-    for (const auto& [key, val] : instance_params) {
-        // Check if this overrides a default — replace it
-        bool found = false;
-        for (auto& [rkey, rval] : raw_params) {
-            if (rkey == key) {
-                char buf[64];
-                std::snprintf(buf, sizeof(buf), "%.15g", val);
-                rval = std::string(buf);
-                found = true;
-                break;
-            }
+    if (def.renamed_redefinition || def.redefined_call_params) {
+        raw_params = redefined_subckt_call_params(def, instance_params, line_number);
+    } else {
+        for (const auto& [key, expr] : def.default_params) {
+            raw_params.emplace_back(key, expr);
         }
-        if (!found) {
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "%.15g", val);
-            raw_params.emplace_back(key, std::string(buf));
+        // Override with instance params (converted back to string for resolve_params)
+        for (const auto& [key, val] : instance_params) {
+            // Check if this overrides a default — replace it
+            bool found = false;
+            for (auto& [rkey, rval] : raw_params) {
+                if (rkey == key) {
+                    rval = format_instance_value(val);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                raw_params.emplace_back(key, format_instance_value(val));
+            }
         }
     }
 
     // Resolve parameters — start from global_params as a base so that
     // subcircuit expressions can reference top-level .param values.
+    // Default expressions may refer to top-level parameters, so they are
+    // resolved with the global scope as their enclosing scope.
     std::unordered_map<std::string, double> params = global_params;
-    if (!raw_params.empty()) {
-        auto resolved = resolve_params(raw_params);
-        for (auto& [k, v] : resolved) {
-            params[k] = v;
-        }
-    }
+    if (!raw_params.empty())
+        params = resolve_params(raw_params, &global_params);
 
     // PRE-SCAN: collect all body .param lines into the params map before
     // processing any element or .model lines.  SPICE defines .param as
@@ -1078,6 +1273,20 @@ std::vector<TokenizedLine> expand_instance(
 
         // Skip .param lines — already resolved into params map
         if (is_param_card(line.tokens[0])) {
+            // Re-evaluate in card order. A value numparam cannot evaluate is
+            // left undefined (resolve_params already reported it).
+            auto assign_body_param = [&](const std::string& key, const std::string& val_str) {
+                if (numparam_value_has_inner_brace(val_str)) {
+                    params.erase(key);
+                    return;
+                }
+                try {
+                    params[key] = eval_expression(val_str, params);
+                } catch (const ParseError&) {
+                    try { params[key] = parse_spice_number(val_str); }
+                    catch (const ParseError&) { params.erase(key); }
+                }
+            };
             // But add local .param definitions to params map
             for (size_t i = 1; i < line.tokens.size(); ++i) {
                 auto eq_pos = line.tokens[i].find('=');
@@ -1088,11 +1297,7 @@ std::vector<TokenizedLine> expand_instance(
                         val_str = line.tokens[++i];
                     }
                     if (!key.empty() && !val_str.empty()) {
-                        try {
-                            params[key] = eval_expression(val_str, params);
-                        } catch (...) {
-                            try { params[key] = parse_spice_number(val_str); } catch (...) {}
-                        }
+                        assign_body_param(key, val_str);
                     }
                 } else if (line.tokens[i] != "=" &&
                            i + 1 < line.tokens.size() && line.tokens[i + 1] == "=" &&
@@ -1100,11 +1305,7 @@ std::vector<TokenizedLine> expand_instance(
                     std::string key = to_lower(line.tokens[i]);
                     std::string val_str = line.tokens[i + 2];
                     if (!key.empty() && !val_str.empty()) {
-                        try {
-                            params[key] = eval_expression(val_str, params);
-                        } catch (...) {
-                            try { params[key] = parse_spice_number(val_str); } catch (...) {}
-                        }
+                        assign_body_param(key, val_str);
                     }
                     i += 2;
                 } else if (line.tokens[i] != "=" &&
@@ -1115,11 +1316,7 @@ std::vector<TokenizedLine> expand_instance(
                     std::string key = to_lower(line.tokens[i]);
                     std::string val_str = line.tokens[i + 1].substr(1);
                     if (!key.empty() && !val_str.empty()) {
-                        try {
-                            params[key] = eval_expression(val_str, params);
-                        } catch (...) {
-                            try { params[key] = parse_spice_number(val_str); } catch (...) {}
-                        }
+                        assign_body_param(key, val_str);
                     }
                     i += 1;
                 }
@@ -1190,10 +1387,8 @@ std::vector<TokenizedLine> expand_instance(
                 }
             }
 
-            if (subckt_name.empty()) {
-                fprintf(stderr, "Warning: X element '%s' references unknown subcircuit — skipping\n", x_name.c_str());
-                continue;
-            }
+            if (subckt_name.empty())
+                throw_unknown_subckt(line);
 
             const SubcircuitDef& sub_def = merged_defs.at(subckt_name);
 
@@ -1217,11 +1412,7 @@ std::vector<TokenizedLine> expand_instance(
                         val_str = line.tokens[++i];
                     }
                     if (!key.empty() && !val_str.empty()) {
-                        try {
-                            sub_params[key] = eval_expression(val_str, params);
-                        } catch (...) {
-                            try { sub_params[key] = parse_spice_number(val_str); } catch (...) {}
-                        }
+                        sub_params[key] = instance_param_value(val_str, params, line.line_number);
                     }
                 } else if (line.tokens[i] != "=" &&
                            i + 1 < line.tokens.size() && line.tokens[i + 1] == "=" &&
@@ -1229,11 +1420,7 @@ std::vector<TokenizedLine> expand_instance(
                     std::string key = to_lower(line.tokens[i]);
                     std::string val_str = line.tokens[i + 2];
                     if (!key.empty() && !val_str.empty()) {
-                        try {
-                            sub_params[key] = eval_expression(val_str, params);
-                        } catch (...) {
-                            try { sub_params[key] = parse_spice_number(val_str); } catch (...) {}
-                        }
+                        sub_params[key] = instance_param_value(val_str, params, line.line_number);
                     }
                     i += 2;
                 }
@@ -1254,6 +1441,10 @@ std::vector<TokenizedLine> expand_instance(
 
         } else {
             // Regular element line — substitute nodes and evaluate param expressions
+            if (elem_type == 'e' || elem_type == 'f' || elem_type == 'g' ||
+                elem_type == 'h')
+                reject_poly_without_left_paren(line);
+
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
                                          : node_count_for_element(elem_type);
 
@@ -1299,7 +1490,8 @@ std::vector<TokenizedLine> expand_instance(
                 std::string t3 = to_lower(line.tokens[3]);
                 if (t3 == "value" || t3.substr(0, 6) == "value=" ||
                     t3.substr(0, 6) == "value{" ||
-                    t3 == "table" || t3.substr(0, 6) == "table{") {
+                    t3 == "table" || t3.substr(0, 6) == "table{" ||
+                    t3.substr(0, 6) == "table=") {
                     eg_abm = true;
                     ncount = 2;
                 }
@@ -1347,11 +1539,13 @@ std::vector<TokenizedLine> expand_instance(
             new_line.line_number = line.line_number;
 
             // Token 0: device name — prefix with instance hierarchy.
-            // Convention: R1 in instance x1 becomes "x1.r1".
-            // The parser's Pass 2 extracts the element type from the leaf
-            // component (last dot-separated segment) of the device name.
+            // Convention: R1 in instance x1 becomes "x1.r1". The name itself
+            // can hold dots (R_1.5), so the type cannot be recovered from the
+            // joined string: the designator position is recorded with the line,
+            // as ngspice 47's translate_inst_name keeps the type letter.
             std::string orig_name = to_lower(line.tokens[0]);
             new_line.tokens.push_back(instance_prefix + "." + orig_name);
+            new_line.designator_pos = instance_prefix.size() + 1;
 
             // S (VSWITCH): emit 4 substituted node atoms (handling any
             // gettok_node form incl. two parenthesized groups) followed by the
@@ -1396,7 +1590,24 @@ std::vector<TokenizedLine> expand_instance(
             // output node atoms and advance value_start past them so the F/H
             // Vsense/POLY handling below resumes at the right token.
             size_t value_start = static_cast<size_t>(1 + ncount);
-            if (fh_paren_out) {
+            if (elem_type == 'w') {
+                // W (CSWITCH): ngspice 47 translate() reads the 2 nodes with
+                // gettok_node and, since numdevs() counts one controlling
+                // source for W (frontend/subckt.c, "2 lines here added to fix
+                // w bug"), renames the next gettok_node token with
+                // translate_inst_name. The model and any trailing tokens go
+                // through the value loop below.
+                size_t consumed = 0;
+                auto atoms = extract_node_atoms(line.tokens, 1, 2, consumed);
+                for (const auto& a : atoms)
+                    new_line.tokens.push_back(subst_node(a));
+                value_start = 1 + consumed;
+                size_t ctrl_consumed = 0;
+                auto ctrl = extract_node_atoms(line.tokens, value_start, 1, ctrl_consumed);
+                for (const auto& c : ctrl)
+                    new_line.tokens.push_back(instance_prefix + "." + to_lower(c));
+                value_start += ctrl_consumed;
+            } else if (fh_paren_out) {
                 size_t consumed = 0;
                 auto atoms = extract_node_atoms(line.tokens, 1, 2, consumed);
                 for (const auto& a : atoms)
@@ -1553,17 +1764,18 @@ std::vector<TokenizedLine> expand_instance(
                 }
             }
 
-            // Special handling for K (coupled inductor) elements:
-            // tokens 1 and 2 (the two inductor device names) must be prefixed
-            // with the instance hierarchy.  Token 3+ (coupling coefficient) are
-            // ordinary values and pass through the normal evaluation path below.
+            // Special handling for K (coupled inductor) elements: every token
+            // before the last one is an inductor device name and is prefixed
+            // with the instance hierarchy.  The last token (the coupling
+            // coefficient) passes through the value evaluation path below.
+            // The front end has already split a card with more than two
+            // inductors into pairs, as ngspice 47 inp_compat does.
             if (elem_type == 'k' && value_start + 1 < line.tokens.size()) {
-                std::string l1_name = to_lower(line.tokens[value_start]);
-                new_line.tokens.push_back(instance_prefix + "." + l1_name);
-                value_start++;
-                std::string l2_name = to_lower(line.tokens[value_start]);
-                new_line.tokens.push_back(instance_prefix + "." + l2_name);
-                value_start++;
+                while (value_start + 1 < line.tokens.size()) {
+                    std::string l_name = to_lower(line.tokens[value_start]);
+                    new_line.tokens.push_back(instance_prefix + "." + l_name);
+                    value_start++;
+                }
             }
 
             // Remaining tokens: values, model names, key=val pairs — evaluate
@@ -1648,11 +1860,8 @@ std::vector<TokenizedLine> expand_all_instances(
                 }
             }
 
-            if (subckt_name.empty()) {
-                fprintf(stderr, "Warning: Line %d: X element '%s' references unknown subcircuit — skipping\n",
-                        line.line_number, x_name.c_str());
-                continue;
-            }
+            if (subckt_name.empty())
+                throw_unknown_subckt(line);
 
             const SubcircuitDef& def = all_defs.at(subckt_name);
 
@@ -1662,18 +1871,6 @@ std::vector<TokenizedLine> expand_all_instances(
                 connections.push_back(to_lower(line.tokens[i]));
             }
 
-            // Verify port count
-            if (connections.size() != def.ports.size()) {
-                if (connections.size() > def.ports.size()) {
-                    fprintf(stderr, "Warning: Line %d: Subcircuit '%s' expects %zu port(s) but got %zu connection(s) — truncating\n",
-                            line.line_number, subckt_name.c_str(), def.ports.size(), connections.size());
-                    connections.resize(def.ports.size());
-                } else {
-                    fprintf(stderr, "Warning: Line %d: Subcircuit '%s' expects %zu port(s) but got %zu connection(s) — skipping\n",
-                            line.line_number, subckt_name.c_str(), def.ports.size(), connections.size());
-                    continue;
-                }
-            }
 
             // Parse parameter overrides — use global_params so that
             // expressions like R={myR} can reference top-level .param values.
@@ -1685,15 +1882,9 @@ std::vector<TokenizedLine> expand_all_instances(
                     std::string val_str = line.tokens[i].substr(eq_pos + 1);
                     try {
                         instance_params[key] = parse_spice_number(val_str);
-                    } catch (...) {
-                        // Try eval_expression with global_params context
-                        try {
-                            instance_params[key] = eval_expression(val_str, global_params);
-                        } catch (...) {
-                            fprintf(stderr, "Warning: Line %d: Cannot parse parameter value '%s' — defaulting to 0\n",
-                                    line.line_number, val_str.c_str());
-                            instance_params[key] = 0.0;
-                        }
+                    } catch (const ParseError&) {
+                        instance_params[key] =
+                            instance_param_value(val_str, global_params, line.line_number);
                     }
                 }
             }

@@ -132,7 +132,9 @@ NB_MODULE(_core, m) {
 
     nb::class_<TransientOptions>(m, "TransientOptions")
         .def(nb::init<>())
-        .def_rw("uic", &TransientOptions::uic);
+        .def_rw("uic", &TransientOptions::uic)
+        .def_rw("tstart", &TransientOptions::tstart)
+        .def_rw("tmax", &TransientOptions::tmax);
 
     nb::class_<ACOptions>(m, "ACOptions")
         .def(nb::init<>());

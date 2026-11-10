@@ -93,10 +93,17 @@ struct TransientOptions {
     const DCResult* ic_from = nullptr;
     bool uic = false;
     double tstart = 0;  // output start time (simulation still runs from t=0)
+    double tmax = 0;    // .tran TMAX (TRANmaxStep); 0 means not given
 };
 
+/// ngspice 47 TRANinit (traninit.c): the maximum step is TMAX when given.
+/// Otherwise it is TSTEP when TSTEP < (TSTOP - TSTART)/50 and option
+/// nostepsizelimit is unset, and (TSTOP - TSTART)/50 in every other case.
+double transient_max_step(double tstep, double tstop, double tstart, double tmax,
+                          bool nostepsizelimit);
+
 TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
-                                bool uic = false, double tstart = 0);
+                                bool uic = false, double tstart = 0, double tmax = 0);
 TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                                 const TransientOptions& opts);
 

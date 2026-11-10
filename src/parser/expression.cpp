@@ -24,31 +24,40 @@ double uniform_minus1_plus1() { return tls_uniform(tls_rng); }
 // ---------------------------------------------------------------------------
 // Recursive-descent expression parser
 // ---------------------------------------------------------------------------
-// Grammar (lowest to highest precedence):
-//   logical_or     : logical_xor ( '|' logical_xor )*
-//   logical_xor    : logical_and ( '^' logical_and )*
+// Grammar (lowest to highest precedence), following ngspice 47 numparam
+// formula() and fetchoperator() (frontend/numparam/xpressn.c):
+//   ternary        : logical_or [ '?' ternary ':' ternary ]
+//   logical_or     : logical_and ( '|' logical_and )*
 //   logical_and    : equality ( '&' equality )*
 //   equality       : relational ( ('==' | '!=') relational )*
 //   relational     : additive ( ('<' | '<=' | '>' | '>=') additive )*
-//   additive       : multiplicative ( ('+' | '-') multiplicative )*
+//   additive       : [ '+' | '-' ] multiplicative ( ('+' | '-') multiplicative )*
+//                    (the leading sign only at the start of a formula)
 //   multiplicative : power ( ('*' | '/') power )*
-//   power          : unary ( '**' unary )*   (right-associative via recursion)
+//   power          : unary ( ('^' | '**') unary )*   (left-associative)
 //   unary          : ('+' | '-' | '~') unary | primary
-//   primary        : '(' logical_or ')'
+//   primary        : '(' ternary ')'
 //                  | number
 //                  | identifier '(' arg_list ')'    -- function call
 //                  | identifier                      -- parameter lookup
+//
+// numparam has no XOR operator: fetchoperator() maps '**' to '^', and both
+// are power at precedence level 2, above '*' and '/' (level 3). formula()
+// reduces every pending operator of the same or lower level before it
+// pushes the next one, so 2^3^2 is (2^3)^2 = 64. A '-' at the start of a
+// formula is the level-4 binary minus against an empty accumulator, so
+// -2^2 is 0-(2^2) = -4. A '-' after a binary operator negates the number
+// that follows it before any operator runs, so 2*-3^2 is 2*((-3)^2) = 18.
 
 class ExprParser {
 public:
     ExprParser(const std::string& expr,
-               const std::unordered_map<std::string, double>& params,
-               bool strict_unknown = false)
-        : expr_(expr), params_(params), pos_(0), strict_unknown_(strict_unknown) {}
+               const std::unordered_map<std::string, double>& params)
+        : expr_(expr), params_(params), pos_(0) {}
 
     double parse() {
         skip_ws();
-        double result = parse_logical_or();
+        double result = parse_ternary();
         skip_ws();
         if (pos_ < expr_.size()) {
             throw ParseError("Unexpected character in expression: '" +
@@ -61,14 +70,13 @@ public:
     // as ngspice's INPgetTree grammar does (see eval_temperature_expression).
     double parse_prefix() {
         skip_ws();
-        return parse_logical_or();
+        return parse_ternary();
     }
 
 private:
     const std::string& expr_;
     const std::unordered_map<std::string, double>& params_;
     size_t pos_;
-    bool strict_unknown_;
 
     void skip_ws() {
         while (pos_ < expr_.size() && std::isspace(static_cast<unsigned char>(expr_[pos_])))
@@ -80,22 +88,30 @@ private:
         return pos_ < expr_.size() ? expr_[pos_] : '\0';
     }
 
-    double parse_logical_or() {
-        double left = parse_logical_xor();
-        while (peek() == '|') {
-            ++pos_;
-            double right = parse_logical_xor();
-            left = (left != 0.0 || right != 0.0) ? 1.0 : 0.0;
-        }
-        return left;
+    // cond '?' a ':' b. ngspice 47 numparam fetchoperator() gives '?' level 9
+    // and ':' level 8, above OR (7), so the condition is a whole logical_or
+    // expression; formula() then selects a when cond != 0 and b otherwise.
+    // A conditional in the else operand chains to the right:
+    // a ? b : c ? d : e is a ? b : (c ? d : e) (xpressn.c formula(), the
+    // first-of-triple 'x' operator).
+    double parse_ternary() {
+        double cond = parse_logical_or();
+        if (peek() != '?') return cond;
+        ++pos_;
+        double then_val = parse_ternary();
+        if (peek() != ':')
+            throw ParseError("Expected ':' after '?' in expression");
+        ++pos_;
+        double else_val = parse_ternary();
+        return cond != 0.0 ? then_val : else_val;
     }
 
-    double parse_logical_xor() {
+    double parse_logical_or() {
         double left = parse_logical_and();
-        while (peek() == '^') {
+        while (peek() == '|') {
             ++pos_;
             double right = parse_logical_and();
-            left = ((left != 0.0) != (right != 0.0)) ? 1.0 : 0.0;
+            left = (left != 0.0 || right != 0.0) ? 1.0 : 0.0;
         }
         return left;
     }
@@ -154,8 +170,25 @@ private:
         return left;
     }
 
+    // True when pos_ is at the start of a formula: the start of the text,
+    // or just after '(' or ',' (numparam evaluates each parenthesised
+    // sub-formula and each function argument with its own formula() call).
+    bool at_formula_start() const {
+        size_t i = pos_;
+        while (i > 0 && std::isspace(static_cast<unsigned char>(expr_[i - 1]))) --i;
+        return i == 0 || expr_[i - 1] == '(' || expr_[i - 1] == ',';
+    }
+
     double parse_additive() {
-        double left = parse_multiplicative();
+        // A sign that opens a formula is formula()'s level-4 binary operator
+        // applied to the zero accumulator, so it covers the whole
+        // multiplicative term that follows: -2^2 is -(2^2).
+        double left;
+        const bool start = at_formula_start();
+        char c0 = peek();
+        if (start && c0 == '-') { ++pos_; left = -parse_multiplicative(); }
+        else if (start && c0 == '+') { ++pos_; left = parse_multiplicative(); }
+        else left = parse_multiplicative();
         while (true) {
             char c = peek();
             if (c == '+') { ++pos_; left += parse_multiplicative(); }
@@ -184,14 +217,22 @@ private:
         return left;
     }
 
-    // '**' is right-associative: a**b**c == a**(b**c)
+    // '^' and '**' are one left-associative operator: a^b^c == (a^b)^c.
+    // operate() (xpressn.c) evaluates it as pow(fabs(x), y) outside the
+    // HSPICE and LTspice compatibility modes, which neospice does not have.
     double parse_power() {
         double base = parse_unary();
-        skip_ws();
-        if (pos_ + 1 < expr_.size() && expr_[pos_] == '*' && expr_[pos_ + 1] == '*') {
-            pos_ += 2;
-            double exp = parse_power();  // right-associative recursion
-            return std::pow(base, exp);
+        while (true) {
+            skip_ws();
+            if (pos_ < expr_.size() && expr_[pos_] == '^') {
+                pos_ += 1;
+            } else if (pos_ + 1 < expr_.size() && expr_[pos_] == '*' &&
+                       expr_[pos_ + 1] == '*') {
+                pos_ += 2;
+            } else {
+                break;
+            }
+            base = std::pow(std::fabs(base), parse_unary());
         }
         return base;
     }
@@ -213,12 +254,12 @@ private:
             ++pos_;  // empty arg list
             return args;
         }
-        args.push_back(parse_logical_or());
+        args.push_back(parse_ternary());
         while (true) {
             skip_ws();
             if (peek() == ',') {
                 ++pos_;
-                args.push_back(parse_logical_or());
+                args.push_back(parse_ternary());
             } else {
                 break;
             }
@@ -347,7 +388,7 @@ private:
         // Parenthesized sub-expression
         if (c == '(') {
             ++pos_;
-            double val = parse_logical_or();
+            double val = parse_ternary();
             skip_ws();
             if (pos_ >= expr_.size() || expr_[pos_] != ')') {
                 throw ParseError("Missing closing parenthesis");
@@ -403,10 +444,10 @@ private:
                 // the same name takes precedence (handled by the lookup above).
                 if (lname == "pi") return M_PI;
                 if (lname == "e")  return M_E;
-                if (strict_unknown_)
-                    throw ParseError("Unknown parameter '" + name + "' in expression");
-                fprintf(stderr, "Warning: Unknown parameter '%s' — defaulting to 0\n", name.c_str());
-                return 0.0;
+                // numparam fetchnumentry() (ngspice 47 xpressn.c) fails the
+                // deck on an undefined name. Substituting a value would run a
+                // different circuit from the one the netlist describes.
+                throw ParseError("Undefined parameter [" + lname + "]");
             }
             return it->second;
         }
@@ -717,10 +758,9 @@ std::string expand_funcs(const std::string& expr,
 }
 
 double eval_expression(const std::string& expr,
-                       const std::unordered_map<std::string, double>& params,
-                       bool strict_unknown) {
+                       const std::unordered_map<std::string, double>& params) {
     std::string e = strip_braces(expr);
-    ExprParser parser(e, params, strict_unknown);
+    ExprParser parser(e, params);
     return parser.parse();
 }
 
@@ -741,7 +781,7 @@ double eval_temperature_expression(const std::string& expr,
         if (close == last) body = body.substr(first + 1, last - first - 1);
     }
     std::string e = strip_braces(body);
-    ExprParser parser(e, params, true);
+    ExprParser parser(e, params);
     return parser.parse_prefix();
 }
 
@@ -789,9 +829,35 @@ std::string canonical_temperature_expression(const std::string& expression) {
     return result;
 }
 
+// ngspice 47 numparam reads a .param value as one formula. A single pair of
+// braces around the whole value is the numparam delimiter; any other brace
+// inside the formula fails with "Syntax error: letter [{]" (xpressn.c
+// formula(), which has no case for '{'). Element values are different: there
+// inpcom.c rewrites nested braces before numparam sees them.
+bool numparam_value_has_inner_brace(const std::string& value) {
+    const size_t first = value.find_first_not_of(" \t");
+    if (first == std::string::npos) return false;
+    const size_t last = value.find_last_not_of(" \t");
+    size_t begin = first, end = last + 1;
+    if (value[first] == '{') {
+        int depth = 0;
+        size_t close = std::string::npos;
+        for (size_t i = first; i <= last; ++i) {
+            if (value[i] == '{') ++depth;
+            else if (value[i] == '}' && --depth == 0) { close = i; break; }
+        }
+        if (close == last) { begin = first + 1; end = last; }
+    }
+    for (size_t i = begin; i < end; ++i)
+        if (value[i] == '{' || value[i] == '}') return true;
+    return false;
+}
+
 std::unordered_map<std::string, double> resolve_params(
-    const std::vector<std::pair<std::string, std::string>>& raw_params)
+    const std::vector<std::pair<std::string, std::string>>& raw_params,
+    const std::unordered_map<std::string, double>* base)
 {
+    std::unordered_set<std::string> brace_errors;
     // Index by name for fast lookup — lowercase keys for case-insensitive SPICE semantics
     std::unordered_map<std::string, std::string> expr_of;
     expr_of.reserve(raw_params.size());
@@ -806,6 +872,8 @@ std::unordered_map<std::string, double> resolve_params(
         }
         // Last definition wins (matches SPICE semantics where later .param overrides earlier)
         expr_of[lkey] = strip_braces(kv.second);
+        if (numparam_value_has_inner_brace(kv.second)) brace_errors.insert(lkey);
+        else brace_errors.erase(lkey);
     }
 
     // Build adjacency list (who does each param depend on?)
@@ -853,28 +921,33 @@ std::unordered_map<std::string, double> resolve_params(
         }
     }
 
+    // A parameter that cannot be evaluated (circular, undefined reference,
+    // syntax error) is left undefined rather than given a value. ngspice 47
+    // stops on it; neospice stops only when something the circuit uses refers
+    // to it, at which point the reference fails as an undefined parameter
+    // (docs/source-compatibility.md, "Input errors").
     if (order.size() != names.size()) {
-        fprintf(stderr, "Warning: Circular dependency detected in .param definitions — defaulting unresolved to 0\n");
-        // Add unresolved params to order so they default to 0
-        for (const auto& name : names) {
-            bool found = false;
-            for (const auto& o : order) {
-                if (o == name) { found = true; break; }
-            }
-            if (!found) order.push_back(name);
-        }
+        std::unordered_set<std::string> ordered(order.begin(), order.end());
+        for (const auto& name : names)
+            if (!ordered.count(name))
+                fprintf(stderr, "Warning: .param '%s' has a circular definition — left undefined\n",
+                        name.c_str());
     }
 
-    // Evaluate in topological order
+    // Evaluate in topological order. Names that are not in raw_params are
+    // looked up in `base` (the enclosing scope).
     std::unordered_map<std::string, double> resolved;
-    resolved.reserve(names.size());
+    if (base) resolved = *base;
+    resolved.reserve(resolved.size() + names.size());
     for (const auto& name : order) {
         try {
+            if (brace_errors.count(name)) throw ParseError("Syntax error: letter [{]");
             ExprParser parser(expr_of.at(name), resolved);
             resolved[name] = parser.parse();
-        } catch (const ParseError&) {
-            fprintf(stderr, "Warning: failed to evaluate .param '%s' — defaulting to 0\n", name.c_str());
-            resolved[name] = 0.0;
+        } catch (const ParseError& e) {
+            resolved.erase(name);
+            fprintf(stderr, "Warning: .param '%s' cannot be evaluated (%s) — left undefined\n",
+                    name.c_str(), e.what());
         }
     }
 

@@ -1,0 +1,11 @@
+tran47 nostepsizelimit
+* ngspice 47 traninit.c / dctran.c transient time controls.
+* .options nostepsizelimit makes the step limit TSTOP/50 = 20u, not TSTEP = 1u.
+V1 in 0 PULSE(0 1 50u 10u 10u 200u 500u)
+R1 in a 1k
+C1 a 0 47n
+R2 a b 2k
+C2 b 0 22n
+.options nostepsizelimit
+.tran 1u 1m
+.end

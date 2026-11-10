@@ -187,7 +187,7 @@ int ExpressionParser::get_or_add_var(const VarRef& ref) {
 
 std::unique_ptr<ASTNode> ExpressionParser::parse() {
     skip_ws();
-    auto root = parse_logical_or();
+    auto root = parse_ternary();
     skip_ws();
     if (pos_ < expr_.size()) {
         throw ParseError("ASRC expression: unexpected character '" +
@@ -195,6 +195,33 @@ std::unique_ptr<ASTNode> ExpressionParser::parse() {
                          std::to_string(pos_));
     }
     return root;
+}
+
+// exp '?' exp ':' exp, as in ngspice 47 spicelib/parser/inpptree-parser.y:
+// '?' ':' are %right and bind below TOK_OR, so the condition is a full
+// logical_or expression and a ? b : c ? d : e is a ? b : (c ? d : e).  The
+// middle operand sits between '?' and ':', so it is any expression.  47
+// builds ternary_fcn(cond, a, b) (PT_TERN), which neospice represents as
+// IF_FN: cond != 0 selects a, and the derivative is that of the selected
+// branch (inpptree.c PTdifferentiate, ifeval.c PTeval).
+std::unique_ptr<ASTNode> ExpressionParser::parse_ternary() {
+    auto cond = parse_logical_or();
+    skip_ws();
+    if (pos_ >= expr_.size() || expr_[pos_] != '?') return cond;
+    ++pos_;
+    auto then_node = parse_ternary();
+    skip_ws();
+    if (pos_ >= expr_.size() || expr_[pos_] != ':')
+        throw ParseError("ASRC expression: expected ':' after '?' at position " +
+                         std::to_string(pos_));
+    ++pos_;
+    auto else_node = parse_ternary();
+    auto node = std::make_unique<ASTNode>();
+    node->type = NodeType::IF_FN;
+    node->left = std::move(cond);
+    node->mid = std::move(then_node);
+    node->right = std::move(else_node);
+    return node;
 }
 
 std::unique_ptr<ASTNode> ExpressionParser::parse_logical_or() {
@@ -444,7 +471,7 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_primary() {
     // Parenthesized sub-expression
     if (c == '(') {
         ++pos_;
-        auto inner = parse_logical_or();
+        auto inner = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ')')
             throw ParseError("ASRC expression: missing closing parenthesis");
@@ -545,11 +572,10 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_primary() {
             return parse_function(lname);
         }
 
-        fprintf(stderr, "Warning: ASRC expression: unknown identifier '%s' — defaulting to 0\n", name.c_str());
-        auto node = std::make_unique<ASTNode>();
-        node->type = NodeType::CONSTANT;
-        node->value = 0.0;
-        return node;
+        // ngspice 47 inp_modify_exp (inpcom.c) wraps
+        // every other identifier in braces for numparam, which fails the deck
+        // with "Undefined parameter [name]" (xpressn.c fetchnumentry).
+        throw ParseError("Undefined parameter [" + lname + "]");
     }
 
     throw ParseError("ASRC expression: unexpected character '" +
@@ -715,7 +741,7 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_number() {
 std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& name) {
     // Parse argument list (already consumed '(')
     auto make_unary = [&](NodeType type) -> std::unique_ptr<ASTNode> {
-        auto arg = parse_logical_or();
+        auto arg = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ')')
             throw ParseError("ASRC expression: missing ')' for function " + name);
@@ -727,12 +753,12 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
     };
 
     auto make_binary = [&](NodeType type) -> std::unique_ptr<ASTNode> {
-        auto arg1 = parse_logical_or();
+        auto arg1 = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ',')
             throw ParseError("ASRC expression: expected ',' in function " + name);
         ++pos_;
-        auto arg2 = parse_logical_or();
+        auto arg2 = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ')')
             throw ParseError("ASRC expression: missing ')' for function " + name);
@@ -745,17 +771,17 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
     };
 
     auto make_ternary = [&](NodeType type) -> std::unique_ptr<ASTNode> {
-        auto arg1 = parse_logical_or();
+        auto arg1 = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ',')
             throw ParseError("ASRC expression: expected ',' in function " + name);
         ++pos_;
-        auto arg2 = parse_logical_or();
+        auto arg2 = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ',')
             throw ParseError("ASRC expression: expected second ',' in function " + name);
         ++pos_;
-        auto arg3 = parse_logical_or();
+        auto arg3 = parse_ternary();
         skip_ws();
         if (pos_ >= expr_.size() || expr_[pos_] != ')')
             throw ParseError("ASRC expression: missing ')' for function " + name);
@@ -799,12 +825,12 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
 
     // IDT(expr [, ic [, assert]]) — time integral with optional initial condition
     if (name == "idt") {
-        auto arg = parse_logical_or();
+        auto arg = parse_ternary();
         double ic = 0.0;
         skip_ws();
         if (pos_ < expr_.size() && expr_[pos_] == ',') {
             ++pos_;
-            auto ic_node = parse_logical_or();
+            auto ic_node = parse_ternary();
             if (ic_node->type != NodeType::CONSTANT)
                 throw ParseError("ASRC expression: IDT initial condition must be constant");
             ic = ic_node->value;
@@ -812,7 +838,7 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
             skip_ws();
             if (pos_ < expr_.size() && expr_[pos_] == ',') {
                 ++pos_;
-                parse_logical_or(); // parse and discard
+                parse_ternary(); // parse and discard
             }
         }
         skip_ws();
@@ -840,21 +866,21 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_function(const std::string& nam
     if (name == "limit") return make_ternary(NodeType::LIMIT);
 
     if (name == "pwl" || name == "table") {
-        auto x_arg = parse_logical_or();
+        auto x_arg = parse_ternary();
         std::vector<std::pair<double,double>> points;
         while (true) {
             skip_ws();
             if (pos_ < expr_.size() && expr_[pos_] == ')') break;
             if (!match(','))
                 throw ParseError("ASRC expression: PWL: expected ','");
-            auto x_node = parse_logical_or();
+            auto x_node = parse_ternary();
             double x_val = 0.0;
             if (!try_fold_constant(x_node.get(), x_val))
                 throw ParseError("ASRC expression: PWL breakpoint x must be constant");
             skip_ws();
             if (!match(','))
                 throw ParseError("ASRC expression: PWL: expected ',' between x,y pair");
-            auto y_node = parse_logical_or();
+            auto y_node = parse_ternary();
             double y_val = 0.0;
             if (!try_fold_constant(y_node.get(), y_val))
                 throw ParseError("ASRC expression: PWL breakpoint y must be constant");

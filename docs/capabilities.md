@@ -42,7 +42,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | Passives | R (TC, RAC, thermal/flicker noise), C, L, K (mutual) |
 | Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM) |
 | Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms |
-| Behavioral | B (ASRC), expression derivatives, DDT, IDT, PWL, TABLE |
+| Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE |
 | Switches | S (voltage), W (current), with hysteresis |
 | Transmission lines | T (lossless Branin), O (LTRA: RC/RG/LC/RLC) |
 | Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
@@ -69,7 +69,7 @@ transient analysis. AC, noise and self-heating requests fail explicitly.
 
 ### Netlist Features
 
-`.param` expressions, `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T)
+`.param` expressions (including `a ? b : c`), `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T)
 
 `.if(expr)` / `.elseif(expr)` / `.else` / `.endif` follow ngspice 47 numparam.
 The condition is the text between the first `(` and the last `)` of the line.
@@ -89,6 +89,22 @@ an undefined parameter on an active top-level line with a warning.
 `ParserPsaCompare.TopLevelDotIfMatchesNgspice47`,
 `ParserPsaCompare.SubcircuitDotIfPerInstanceMatchesNgspice47` and
 `ParserPsaCompare.DotIfErrorsFollowNgspice47` cover these cases.
+
+A `.param` whose value names `temper` becomes a function of the simulation
+temperature, as ngspice 47 `inp_fix_temper_in_param` makes it one. Each
+`.param` or `.func` that uses it on the lines of the same subcircuit body is
+converted too, and each use is replaced by the expression. In PSpice
+compatibility mode (`ps`, `psa`), `temp` (= `temper`), `vt`
+(= `(temper+273.15)*8.6173303e-5`) and `gmin` (= `1e-12`) are predefined at the
+top level. `temp` and `vt` are predefined again in every `.subckt`, as 47
+`pspice_compat` does. B sources, E/G `value=` expressions and model parameters
+then follow the temperature, including a `.dc temp` sweep. A
+temperature-dependent R, C or L value still needs 47's behavioral lowering to
+a B source. neospice does not have that lowering yet, so `temper` in those
+values evaluates to 0 with a warning. As in 47, a function defined in one scope
+is not visible as a parameter in another scope. `ParserPsaCompare.PspicePredefined*`
+and `NgspiceCompareTest.TemperParametersBecomeFunctionsOfTemperature` cover
+these cases.
 
 neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
 these blocks, as ngspice does when it builds the circuit, so script lines never
@@ -137,9 +153,18 @@ their expanded hierarchy) are out of scope and excluded. The criterion is
 static (`tools/digital_scope.py`). Excluded cases are reported as a separate
 count, never as a comparison outcome. See the
 [scope evidence](evidence/corpus/2026-11-04-digital-scope/README.md) and the
-[corpus triage](corpus-mismatch-triage.md). XSPICE `A` devices with digital
-code models are not rejected yet. neospice drops them without an error, so
-their 153 corpus cases remain in scope as an open defect.
+[corpus triage](corpus-mismatch-triage.md).
+
+The parser also rejects every XSPICE `A` device. neospice has no XSPICE code
+models (`d_and`, `d_or` and the others) and no event-driven engine, so it does
+not insert the automatic bridges that ngspice 47 adds. The error names the
+device and its code model. As in ngspice 47, an `A` device whose model has no
+`.model` card fails with "unable to find definition of model". Before this
+check, neospice dropped `A` cards without an error and reported 0 V on gate
+outputs that ngspice 47 drives to 3.3 V.
+`ParserPsaCompare.XspiceCodeModelDeviceIsRefusedNotDropped` and
+`ParserPsaCompare.XspiceDeviceWithoutModelIsRejectedLikeNgspice47` cover these
+cases.
 
 ### BJT and VBIC initialization
 

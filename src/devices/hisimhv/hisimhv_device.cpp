@@ -727,10 +727,12 @@ HSMHVDevice::noise_sources(double freq,
     const auto* model = model_;
     const auto& inst  = inst_;
 
-    const double m     = inst.HSMHV_m;
     const double TTEMP = (inst.HSMHV_dtemp_Given) ? (sim_temp_ + inst.HSMHV_dtemp)
                        : sim_temp_;
-    const double fourKT = 4.0 * BOLTZMANN * TTEMP;
+    // hsmhv2noi.c multiplies every source by 4 * C_KB * TTEMP, with HiSIM's
+    // own C_KB = 1.3806226e-23 (hsmhv2evalenv.h), not CONSTboltz.
+    constexpr double C_KB_HSMHV = 1.3806226e-23;
+    const double fourKT = 4.0 * C_KB_HSMHV * TTEMP;
 
     // Node indices (neospice convention)
     const int32_t dp_neo = ucb_to_neo(inst.HSMHVdNodePrime);
@@ -747,14 +749,16 @@ HSMHVDevice::noise_sources(double freq,
     // 1. Drain / Source series resistance thermal noise
     //    ngspice: corsrd == 1 || corsrd == 3
     // -----------------------------------------------------------------------
+    //    HSMHVdrainConductance and HSMHVsourceConductance are Mfactor / R
+    //    (eval code), so they are used without another factor of m.
     if (model->HSMHV_corsrd == 1 || model->HSMHV_corsrd == 3) {
         const double gdpr = inst.HSMHVdrainConductance;
         const double gspr = inst.HSMHVsourceConductance;
 
         if (gdpr > 0.0)
-            sources.push_back({dp_neo, d_neo, fourKT * gdpr * m});
+            sources.push_back({dp_neo, d_neo, fourKT * gdpr});
         if (gspr > 0.0)
-            sources.push_back({sp_neo, s_neo, fourKT * gspr * m});
+            sources.push_back({sp_neo, s_neo, fourKT * gspr});
     }
 
     // -----------------------------------------------------------------------

@@ -28,7 +28,8 @@ void TimeStepController::init(double initial_dt, double tstop, double max_step, 
     breakpoints_.clear();
     source_breakpoints_.clear();
     max_seen_.clear();
-    min_break_ = min_break >= 0 ? min_break : ((max_step > 0.0) ? 5e-5 * max_step : 0.0);
+    min_break_ = !std::isnan(min_break) ? min_break
+                                        : ((max_step > 0.0) ? 5e-5 * max_step : 0.0);
 }
 
 void TimeStepController::advance(double dt) {

@@ -4,7 +4,10 @@
 #include "framework/comparator.hpp"
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
+#include <unistd.h>
+#include <variant>
 #include <vector>
 
 using namespace neospice;
@@ -51,6 +54,85 @@ TEST_F(NgspiceCompareTest, ModelExpressionsRefreshDcAndCachedAcAcrossTemperature
             else EXPECT_NEAR(actual_dc.current("vcc"), original_current, 1e-12);
         }
     }
+}
+
+// ngspice 47 outside ps mode rewrites every gnd to 0 (inp_fix_gnd_name,
+// inpcom.c:2354), also on a .subckt line. The formal then names ground and the
+// net bound to it is not connected inside. A mixed-case Gnd behaves the same.
+TEST_F(NgspiceCompareTest, SubcktPortNamedGndIsGroundOutsidePsMode) {
+    const std::string deck = R"(gnd port in the default mode
+.subckt s in PORT
+R1 in PORT 1k
+R2 in n1 1k
+R3 n1 PORT 1k
+.ends
+V1 a 0 1
+X1 a b s
+Rb b 0 1k
+Rc a 0 1k
+.op
+.end
+)";
+    int index = 0;
+    for (const std::string spelling : {"gnd", "GND", "Gnd"}) {
+        SCOPED_TRACE(spelling);
+        std::string text = deck;
+        for (std::size_t at; (at = text.find("PORT")) != std::string::npos;)
+            text.replace(at, 4, spelling);
+        const auto path = std::filesystem::temp_directory_path() /
+                          ("neospice_gnd_port_" + std::to_string(::getpid()) + "_" +
+                           std::to_string(index++) + ".cir");
+        std::ofstream(path) << text;
+        auto expected = ngspice_->run_dc(path.string());
+        ASSERT_TRUE(expected.status.converged) << ngspice_->diagnostics();
+        Simulator sim;
+        sim.set_pspice_compat(false);
+        auto ckt = sim.load(path.string());
+        const auto actual = sim.run_dc(ckt);
+        const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+                  cmp.signals.size());
+        std::filesystem::remove(path);
+    }
+}
+
+// ngspice 47 inp_fix_temper_in_param (inpcom.c:8018) runs in every mode: a
+// .param whose value names TEMPER becomes a function, and so does each
+// .param or .func that uses it, on the lines of the same subcircuit body.
+// B sources then follow a .dc TEMP sweep. The plain parameter sharing the
+// first .param line stays a parameter. The baseline evaluated TEMPER as 0.
+TEST_F(NgspiceCompareTest, TemperParametersBecomeFunctionsOfTemperature) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_temper_param_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << R"(temper parameters become functions
+.param kt={1+0.01*(temper-25)} a=2
+.func f(x) {x*kt}
+.subckt cell o
+.param kc='2*temper+a' kd={kc*f(1)}
+B2 o 0 V={kd+a}
+R2 o 0 1k
+.ends
+B1 n1 0 V={kt*1000}
+R1 n1 0 1k
+X1 n2 cell
+V3 n3 0 {a}
+R3 n3 0 1k
+.dc temp -15 75 30
+.end
+)";
+    const auto expected = ngspice_->run_dc_sweep(path.string());
+    ASSERT_FALSE(expected.sweep_values.empty()) << ngspice_->diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(false);
+    auto ckt = sim.load(path.string());
+    auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis),
+                                      {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(path);
 }
 
 TEST_F(NgspiceCompareTest, ResistorDividerDC) {
@@ -514,6 +596,55 @@ TEST_F(NgspiceCompareTest, AmOffsetsAndPhasesTransient) {
         EXPECT_NEAR(voltage[i], current[i], 1e-12);
 }
 
+// ngspice 47 cktsopt.c OPT_XMU stores .options xmu unchanged and nicomcof.c
+// builds the order-2 trapezoidal coefficients ag0 = 1/(dt*(1-xmu)) and
+// ag1 = xmu/(1-xmu) from it. Values outside [0, 0.5] are not clamped:
+// xmu=0.75 gives ag0=4/dt, ag1=3 and xmu=-0.25 gives ag0=0.8/dt, ag1=-0.2.
+// The baseline clamped xmu into [0, 0.5], so these decks ran with 0.5 and 0.
+TEST_F(NgspiceCompareTest, XmuOutsideHalfIntervalIsUsedUnchanged) {
+    const auto deck = [](const std::string& xmu) {
+        return "RC xmu trapezoidal coefficient\n"
+               "V1 in 0 PULSE(0 5 0 10n 10n 1u 2u)\n"
+               "R1 in out 1k\n"
+               "C1 out 0 1n\n"
+               ".options xmu=" + xmu + "\n"
+               ".tran 10n 6u\n"
+               ".end\n";
+    };
+    const auto write = [&](const std::string& xmu, const std::string& tag) {
+        const auto path = std::filesystem::temp_directory_path() /
+                          ("neospice_xmu_" + tag + "_" + std::to_string(::getpid()) + ".cir");
+        std::ofstream(path) << deck(xmu);
+        return path;
+    };
+    struct Case { std::string xmu; std::string clamped; double value; std::string tag; };
+    for (const Case& c : {Case{"0.75", "0.5", 0.75, "above"},
+                          Case{"-0.25", "0", -0.25, "negative"}}) {
+        SCOPED_TRACE(c.xmu);
+        const auto path = write(c.xmu, c.tag);
+        const auto clamped_path = write(c.clamped, c.tag + "_clamped");
+        const auto expected = ngspice_->run_transient(path.string());
+        ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+        const auto clamped = ngspice_->run_transient(clamped_path.string());
+        ASSERT_FALSE(clamped.time.empty()) << ngspice_->diagnostics();
+
+        auto ckt = sim_.load(path.string());
+        EXPECT_EQ(ckt.options.xmu, c.value);
+        auto run = sim_.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+        const auto& actual = std::get<TransientResult>(run.analysis);
+        const auto cmp = compare_transient(expected, actual, {1e-6, 1e-9});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+
+        // The clamped value gives a measurably different 47 waveform, so the
+        // comparison above detects a clamp.
+        const auto differs = compare_transient(expected, clamped, {1e-6, 1e-9});
+        EXPECT_FALSE(differs.passed) << differs.worst_signal << ": " << differs.worst_error;
+        std::filesystem::remove(path);
+        std::filesystem::remove(clamped_path);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Temperature coefficient tests
 // ---------------------------------------------------------------------------
@@ -780,4 +911,442 @@ TEST_F(NgspiceCompareTest, LongRLCPulseCornerSampling) {
     auto expected = reference.read_transient();
     auto result = compare_transient(expected, actual, {1e-3, 1e-9});
     EXPECT_TRUE(result.passed) << result.worst_signal << ": " << result.worst_error;
+}
+
+// ngspice 47 inp_compat (inpcom.c:7061-7098) splits a K card that names more
+// than two inductors into one card per pair before subcircuit expansion, so
+// every pair couples inside the instance. Before the split, neospice
+// prefixed only the first two names on expansion, did not find the third
+// inductor and dropped the coupling. A three-winding transformer (one
+// reversed winding) and a four-winding one nested two levels deep are
+// compared in AC and transient.
+namespace {
+const char* const kMultiInductorKDeck = R"(multi-inductor K cards in subcircuits
+.subckt xfmr p s1 s2
+Lp p 0 1m
+Ls1 s1 0 4m
+Ls2 0 s2 0.25m
+K1 Lp Ls1 Ls2 0.99
+.ends
+.subckt quad a b c d
+L1 a 0 1m
+L2 b 0 2m
+L3 c 0 3m
+L4 0 d 0.5m
+Kq L1 L2 L3 L4 0.95
+.ends
+.subckt nest p s1 s2 a b c d
+X1 p s1 s2 xfmr
+X2 a b c d quad
+.ends
+V1 in 0 DC 0 AC 1 SIN(0 1 10k)
+R1 in p 1
+R2 s1 0 1k
+R3 s2 0 100
+V2 in2 0 DC 0 AC 1 SIN(0 1 20k)
+R4 in2 a 10
+R5 b 0 1k
+R6 c 0 500
+R7 d 0 50
+Xn p s1 s2 a b c d nest
+)";
+} // namespace
+
+TEST_F(NgspiceCompareTest, MultiInductorKInSubcircuitCouplesEveryPairAC) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_multi_k_ac_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << kMultiInductorKDeck << ".ac dec 10 100 1meg\n.end\n";
+    auto expected = ngspice_->run_ac(path.string());
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path.string());
+    auto result = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(result.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(result.analysis), {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_GE(cmp.signals.size(), 9u);
+    std::filesystem::remove(path);
+}
+
+// In transient the subcircuit deck must give the same waveforms as the same
+// windings written flat with one card per pair, as in 47 after inp_compat.
+// The comparison is against neospice itself: coupled-inductor time-step
+// control does not yet follow 47 (device_model-recon-12-mutual-inductance-
+// lifecycle), so a single flat K pair already departs from 47 near t=0.
+TEST_F(NgspiceCompareTest, MultiInductorKInSubcircuitMatchesFlatPairsTransient) {
+    const std::string flat = R"(the same windings written flat, one K per pair
+Lp p 0 1m
+Ls1 s1 0 4m
+Ls2 0 s2 0.25m
+K1_1_2 Lp Ls1 0.99
+K1_1_3 Lp Ls2 0.99
+K1_2_3 Ls1 Ls2 0.99
+L1 a 0 1m
+L2 b 0 2m
+L3 c 0 3m
+L4 0 d 0.5m
+Kq_1_2 L1 L2 0.95
+Kq_1_3 L1 L3 0.95
+Kq_1_4 L1 L4 0.95
+Kq_2_3 L2 L3 0.95
+Kq_2_4 L2 L4 0.95
+Kq_3_4 L3 L4 0.95
+V1 in 0 DC 0 AC 1 SIN(0 1 10k)
+R1 in p 1
+R2 s1 0 1k
+R3 s2 0 100
+V2 in2 0 DC 0 AC 1 SIN(0 1 20k)
+R4 in2 a 10
+R5 b 0 1k
+R6 c 0 500
+R7 d 0 50
+.tran 0.5u 300u
+.end
+)";
+    const std::string nested = std::string(kMultiInductorKDeck) + ".tran 0.5u 300u\n.end\n";
+    auto run = [&](const std::string& text) {
+        auto ckt = sim_.parse(text);
+        auto result = sim_.run(ckt);
+        EXPECT_TRUE(std::holds_alternative<TransientResult>(result.analysis));
+        return std::get<TransientResult>(result.analysis);
+    };
+    const auto expected = run(flat);
+    const auto actual = run(nested);
+    ASSERT_EQ(expected.time.size(), actual.time.size());
+    for (std::size_t i = 0; i < expected.time.size(); ++i)
+        ASSERT_NEAR(expected.time[i], actual.time[i], 1e-15) << i;
+    for (const char* node : {"p", "s1", "s2", "a", "b", "c", "d"}) {
+        const auto& want = expected.voltage(node);
+        const auto& got = actual.voltage(node);
+        double peak = 0;
+        for (double v : want) peak = std::max(peak, std::abs(v));
+        ASSERT_GT(peak, 1e-3) << node;
+        for (std::size_t i = 0; i < want.size(); ++i)
+            ASSERT_NEAR(want[i], got[i], 1e-9 * peak) << node << " at " << expected.time[i];
+    }
+}
+
+// ---------------------------------------------------------------------------
+// F and H controls bind to any branch provider, as CKTfndBranch does.
+//
+// ngspice 47 resolves the control of F, H, F POLY and H POLY at setup with
+// CKTfndBranch (cccsset.c:36, ccvsset.c:45, mifsetup.c:370). It asks every
+// device type that implements DEVfindBranch: V, linear E, linear H and B
+// (vsrcfbr.c, vcvsfbr.c, ccvsfbr.c, asrcfbr.c). Every card is in the circuit
+// by then, so a control may name a device on a later card. The baseline bound
+// only independent V sources and dropped the F or H source with a warning
+// (corpus UCC38084.lib: "F1 Vdd 1 E1 -1" with "E1 Rt COM ok 0 1.5").
+// ---------------------------------------------------------------------------
+namespace {
+
+// Run one .op deck through both simulators and compare every signal that
+// 47 reports, except signals of 47's own card translations: '$' names
+// (POLY cards become XSPICE A devices) and the names in `ng_internal`.
+void expect_fh_op_matches_ngspice47(const std::string& name, const std::string& text,
+                                    const std::vector<std::string>& ng_internal = {}) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_fh_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    NgspiceRunner ngspice;
+    auto expected = ngspice.run_dc(path.string());
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    auto is_internal = [&](const std::string& signal) {
+        return signal.find('$') != std::string::npos ||
+               std::find(ng_internal.begin(), ng_internal.end(), signal) != ng_internal.end();
+    };
+    for (auto* signals : {&expected.node_voltages, &expected.branch_currents})
+        for (auto it = signals->begin(); it != signals->end();)
+            it = is_internal(it->first) ? signals->erase(it) : std::next(it);
+    Simulator sim;
+    sim.set_pspice_compat(false);
+    auto ckt = sim.load(path.string());
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
+// 47 stops the run with "<name>: unknown controlling source <control>".
+void expect_fh_rejected_like_ngspice47(const std::string& name, const std::string& text) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_fh_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    NgspiceRunner ngspice;
+    bool rejected = false;
+    try {
+        rejected = !ngspice.run_dc(path.string()).status.converged;
+    } catch (const std::exception&) {
+        rejected = true;
+    }
+    EXPECT_TRUE(rejected) << name;
+    Simulator sim;
+    sim.set_pspice_compat(false);
+    EXPECT_THROW(sim.load(path.string()), std::exception) << name;
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+// A linear E controls F and H from an earlier card.
+TEST_F(NgspiceCompareTest, FAndHControlledByLinearEMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("lin_e", R"(F and H controlled by a later linear E
+V1 a 0 2
+R1 a b 1k
+Rb b 0 1k
+F1 0 d E1 3
+Rd d 0 1k
+H1 h 0 E1 500
+Rh h 0 1k
+E1 c 0 b 0 1
+Rc c 0 2k
+.op
+.end
+)");
+}
+
+// An H controls H and F, the first through a forward reference.
+TEST_F(NgspiceCompareTest, FAndHControlledByLinearHMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("lin_h", R"(H and F controlled by H
+V1 a 0 2
+R1 a b 1k
+Vs b s 0
+Rs s 0 1k
+H1 h 0 H2 100
+Rh h 0 1k
+F1 0 d H1 2
+Rd d 0 1k
+H2 c 0 Vs 1000
+Rc c 0 2k
+.op
+.end
+)");
+}
+
+// A voltage-mode B source owns a branch (ASRCfindBr).
+TEST_F(NgspiceCompareTest, FAndHControlledByVoltageBMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("volt_b", R"(F and H controlled by a voltage B source
+V1 a 0 2
+R1 a b 1k
+Rb b 0 1k
+F1 0 d B1 3
+Rd d 0 1k
+H1 h 0 B1 250
+Rh h 0 1k
+B1 c 0 V=V(b)*V(b)+1
+Rc c 0 2k
+.op
+.end
+)");
+}
+
+// The 47 frontend turns E VALUE and E TABLE into a linear E driven by a B
+// source (inpcom.c inp_compat), so the E name stays a control.
+TEST_F(NgspiceCompareTest, FAndHControlledByEValueAndTableMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("e_value_table", R"(F and H controlled by E VALUE and E TABLE
+V1 a 0 2
+R1 a b 1k
+Rb b 0 1k
+F1 0 d E1 3
+Rd d 0 1k
+H1 h 0 E2 200
+Rh h 0 1k
+E1 c 0 VALUE={V(b)*2}
+Rc c 0 2k
+E2 g 0 TABLE {V(b)} = (0,0) (2,4)
+Rg g 0 4k
+.op
+.end
+)", {"i(be1)", "i(be2)", "i(ae2)", "v(e1_int1)", "v(e2_int1)", "v(e2_int2)"});
+}
+
+// F POLY and H POLY take their controls through CKTfndBranch as well.
+TEST_F(NgspiceCompareTest, PolyFAndHControlledByEAndHMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("poly", R"(F POLY and H POLY controlled by E and H
+V1 a 0 2
+R1 a b 1k
+Vs b s 0
+Rs s 0 1k
+F1 0 d POLY(2) E1 H2 0 3 2
+Rd d 0 1k
+H1 h 0 POLY(1) E1 0.5 400
+Rh h 0 1k
+E1 c 0 b 0 1
+Rc c 0 2k
+H2 g 0 Vs 1000
+Rg g 0 2k
+.op
+.end
+)");
+}
+
+// Inside subcircuits the control names the instance's own E, through two
+// levels of nesting.
+TEST_F(NgspiceCompareTest, FAndHControlledByEInNestedSubcircuitsMatchNgspice47) {
+    expect_fh_op_matches_ngspice47("nested", R"(F and H controlled by E in nested subcircuits
+.subckt inner in out
+F1 0 out E1 -2
+Rout out 0 1k
+E1 m 0 in 0 1
+Rm m 0 500
+.ends
+.subckt outer in out hout
+X1 in out inner
+H1 hout 0 E1 300
+Rh hout 0 1k
+E1 n 0 in 0 2
+Rn n 0 1k
+.ends
+V1 a 0 1.5
+R1 a b 1k
+Rb b 0 1k
+X1 b o1 h1 outer
+X2 b o2 h2 outer
+.op
+.end
+)");
+}
+
+TEST_F(NgspiceCompareTest, FWithUnknownControlIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "unknown", "t\nV1 a 0 2\nR1 a 0 1k\nF1 0 d Vnone 3\nRd d 0 1k\n.op\n.end\n");
+}
+
+TEST_F(NgspiceCompareTest, HWithUnknownControlIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "unknown_h", "t\nV1 a 0 2\nR1 a 0 1k\nH1 d 0 Vnone 3\nRd d 0 1k\n.op\n.end\n");
+}
+
+// The inductor implements no DEVfindBranch.
+TEST_F(NgspiceCompareTest, FControlledByInductorIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "inductor", "t\nV1 a 0 2\nR1 a b 1k\nL1 b 0 1m\nF1 0 d L1 3\nRd d 0 1k\n.op\n.end\n");
+}
+
+// E POLY becomes the XSPICE device a$poly$e1, which owns no findable branch.
+TEST_F(NgspiceCompareTest, FControlledByPolyEIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "poly_e", "t\nV1 a 0 2\nR1 a b 1k\nRb b 0 1k\nE1 c 0 POLY(1) b 0 0 1\n"
+                  "Rc c 0 2k\nF1 0 d E1 3\nRd d 0 1k\n.op\n.end\n");
+}
+
+TEST_F(NgspiceCompareTest, HControlledByPolyHIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "poly_h", "t\nV1 a 0 2\nR1 a b 1k\nVs b s 0\nRs s 0 1k\n"
+                  "H2 c 0 POLY(1) Vs 0 1000\nRc c 0 2k\nH1 d 0 H2 3\nRd d 0 1k\n.op\n.end\n");
+}
+
+// The control is looked up in the instance's scope: x1.e1, not the top E1.
+TEST_F(NgspiceCompareTest, FInSubcircuitWithTopLevelControlIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47(
+        "scope", "t\nV1 a 0 2\nR1 a b 1k\nRb b 0 1k\nE1 c 0 b 0 1\nRc c 0 2k\n"
+                 ".subckt s p\nF1 0 p E1 3\nRp p 0 1k\n.ends\nX1 d s\n.op\n.end\n");
+}
+
+// The corpus fixture: with F1 and F2 now bound to E1 and E2, the deck is
+// still rejected by both simulators for its LTspice A-device cards (47:
+// "MIF-ERROR - unable to find definition of model"), a separate cause.
+TEST_F(NgspiceCompareTest, Ucc38084FixtureIsStillRejectedLikeNgspice47) {
+    const std::string lib = std::string(TEST_CIRCUITS_DIR) +
+        "/../../third_party/KiCad-Spice-Library/Models/uncategorized/"
+        "Bordodynovs Electronics Lib/sub/UCC38084.lib";
+    ASSERT_TRUE(std::filesystem::exists(lib)) << lib;
+    expect_fh_rejected_like_ngspice47("ucc38084", "* Test subcircuit UCC38084\n"
+        ".include \"" + lib + "\"\n"
+        "VCC vcc_net 0 5\n"
+        "X1 net_vfb net_iset net_ifb net_rt net_com out_net out_net vcc_net UCC38084\n"
+        "RLOAD out_net 0 10k\nR_vfb net_vfb 0 100k\nR_iset net_iset 0 100k\n"
+        "R_ifb net_ifb 0 100k\nR_rt net_rt 0 100k\nR_com net_com 0 100k\n.op\n.end\n");
+}
+
+// ---------------------------------------------------------------------------
+// .ac sweep parameters. ngspice 47 checks them in three layers: dot_ac
+// (inp2dot.c) replaces npoints < 1 with 10, fstart < 0 with 1 and
+// fstop < fstart with 1000 * fstart; ACsetParm (acsetp.c) rejects only
+// negative frequencies; ACan (acan.c) rejects fstart <= 0 only for DEC and
+// OCT, so a LIN sweep may start at 0 Hz. neospice rejected every fstart <= 0
+// and every fstop < fstart.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::string write_ac_sweep_deck(const std::string& name, const std::string& ac_line) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_ac_sweep_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << "ac sweep parameters\nV1 in 0 DC 0 AC 1\nR1 in out 1k\n"
+                           "C1 out 0 1u\nL1 out x 10m\nR2 x 0 100\n"
+                        << ac_line << "\n.end\n";
+    return path.string();
+}
+
+void expect_ac_sweep_matches_ngspice47(const std::string& name, const std::string& ac_line,
+                                       size_t expected_points) {
+    SCOPED_TRACE(ac_line);
+    const auto path = write_ac_sweep_deck(name, ac_line);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_ac(path);
+    ASSERT_EQ(expected.frequency.size(), expected_points) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = std::get<ACResult>(sim.run(ckt).analysis);
+    ASSERT_EQ(actual.frequency.size(), expected.frequency.size());
+    for (size_t i = 0; i < expected.frequency.size(); ++i)
+        EXPECT_EQ(actual.frequency[i], expected.frequency[i]) << i;
+    const auto cmp = compare_ac(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_FALSE(cmp.signals.empty());
+    std::filesystem::remove(path);
+}
+
+void expect_ac_sweep_rejected_like_ngspice47(const std::string& name, const std::string& ac_line) {
+    SCOPED_TRACE(ac_line);
+    const auto path = write_ac_sweep_deck(name, ac_line);
+    NgspiceRunner ngspice;
+    try {
+        ngspice.run_ac(path);
+        ADD_FAILURE() << "ngspice 47 accepted " << ac_line;
+    } catch (const std::exception&) {
+        EXPECT_NE(ngspice.diagnostics().find("AC startfreq <= 0"), std::string::npos)
+            << ngspice.diagnostics();
+    }
+    Simulator sim;
+    auto ckt = sim.load(path);
+    try {
+        sim.run(ckt);
+        ADD_FAILURE() << "neospice accepted " << ac_line;
+    } catch (const SimulationError& e) {
+        EXPECT_NE(std::string(e.what()).find("AC startfreq <= 0"), std::string::npos) << e.what();
+    }
+    std::filesystem::remove(path);
+}
+
+} // namespace
+
+TEST_F(NgspiceCompareTest, AcLinearSweepFromZeroHertzMatchesNgspice47) {
+    expect_ac_sweep_matches_ngspice47("lin_zero", ".ac lin 3 0 2", 3);
+    expect_ac_sweep_matches_ngspice47("lin_zero_single", ".ac lin 1 0 0", 1);
+    expect_ac_sweep_matches_ngspice47("lin_zero_two", ".ac lin 2 0 5", 1);
+}
+
+TEST_F(NgspiceCompareTest, AcInvertedSweepRunsToThousandTimesStartLikeNgspice47) {
+    expect_ac_sweep_matches_ngspice47("lin_inverted", ".ac lin 4 5 2", 4);
+    expect_ac_sweep_matches_ngspice47("dec_inverted", ".ac dec 2 10 1", 7);
+    expect_ac_sweep_matches_ngspice47("oct_inverted", ".ac oct 1 10 1", 10);
+}
+
+TEST_F(NgspiceCompareTest, AcNegativeStartAndZeroPointsUseNgspice47Defaults) {
+    // fstart < 0 becomes 1, then fstop < 1 becomes 1000.
+    expect_ac_sweep_matches_ngspice47("dec_negative", ".ac dec 2 -5 -1", 7);
+    expect_ac_sweep_matches_ngspice47("lin_negative", ".ac lin 3 -5 2", 3);
+    // npoints < 1 becomes 10.
+    expect_ac_sweep_matches_ngspice47("dec_zero_points", ".ac dec 0 1 100", 21);
+    expect_ac_sweep_matches_ngspice47("lin_zero_points", ".ac lin 0 0 9", 10);
+}
+
+TEST_F(NgspiceCompareTest, AcLogarithmicSweepFromZeroIsRejectedLikeNgspice47) {
+    expect_ac_sweep_rejected_like_ngspice47("dec_zero", ".ac dec 10 0 1k");
+    expect_ac_sweep_rejected_like_ngspice47("oct_zero", ".ac oct 4 0 1k");
+    // dot_ac makes fstop 0 from 1000 * 0; ACan then rejects the DEC start.
+    expect_ac_sweep_rejected_like_ngspice47("dec_zero_inverted", ".ac dec 10 0 -1");
 }

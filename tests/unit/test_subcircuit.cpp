@@ -4,7 +4,11 @@
 #include "parser/subcircuit.hpp"
 #include "devices/coupled_inductor.hpp"
 #include "core/ac.hpp"
+#include <array>
+#include <cctype>
 #include <cmath>
+#include <string>
+#include <vector>
 
 using namespace neospice;
 
@@ -37,7 +41,9 @@ M2 out in gnd gnd nmos W=1u L=100n
     EXPECT_EQ(def.ports[0], "in");
     EXPECT_EQ(def.ports[1], "out");
     EXPECT_EQ(def.ports[2], "vdd");
-    EXPECT_EQ(def.ports[3], "gnd");
+    // Outside ps mode ngspice 47 rewrites gnd to 0 on the .subckt line as well
+    // (inp_fix_gnd_name, inpcom.c:2354), which is the name left on the port.
+    EXPECT_EQ(def.ports[3], "0");
 
     // Body should contain 2 lines (M1 and M2)
     EXPECT_EQ(def.body.size(), 2u);
@@ -169,29 +175,31 @@ Xinv2 inv mid out
 }
 
 // -----------------------------------------------------------------------
-// 6. Unmatched .subckt (missing .ends) => implicitly closed with warning
+// 6. Unmatched .subckt (missing .ends) in the deck => ParseError
+// (ngspice 47: "Mismatch of .subckt ... .ends statements!")
 // -----------------------------------------------------------------------
-TEST(Subcircuit, UnmatchedSubcktSkipsWithWarning) {
+TEST(Subcircuit, UnmatchedSubcktThrows) {
     std::string netlist = wrap(R"(
 .subckt orphan a b
 R1 a b 1k
 )");
 
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
 // -----------------------------------------------------------------------
-// 7. Unmatched .ends (no .subckt) => skipped with warning
+// 7. Unmatched .ends (no .subckt) => ParseError: R1 sits in text that an
+// .ends claims belongs to a definition, yet it reads as top-level circuit.
 // -----------------------------------------------------------------------
-TEST(Subcircuit, UnmatchedEndsSkipsWithWarning) {
+TEST(Subcircuit, UnmatchedEndsThrows) {
     std::string netlist = wrap(R"(
 R1 a b 1k
 .ends
 )");
 
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
 // -----------------------------------------------------------------------
@@ -263,7 +271,7 @@ R1 a k rleak
 // 11. X element referencing unknown subcircuit throws ParseError
 // -----------------------------------------------------------------------
 TEST(Subcircuit, XElementUnknownSubcircuitThrows) {
-    // X element referencing a subcircuit that doesn't exist is skipped with warning
+    // ngspice 47 subckt.c: "Error: unknown subckt: xinv inv a b"
     std::string netlist = wrap(R"(
 R1 a b 1k
 Xinv inv a b
@@ -271,7 +279,7 @@ Xinv inv a b
 )");
 
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
 // -----------------------------------------------------------------------
@@ -397,6 +405,41 @@ Xinv pri sec xfmr
     EXPECT_EQ(l2_name, "xinv.l2");
 
     EXPECT_DOUBLE_EQ(ki->coupling(), 0.99);
+}
+
+// ngspice 47 inp_compat (inpcom.c:7061-7098) turns K1 L1 L2 L3 k into the
+// pair cards K1_1_2, K1_1_3 and K1_2_3 before subcircuit expansion, so every
+// inductor of every pair carries the instance prefix.
+TEST(Subcircuit, MultiInductorKElementSplitsIntoPrefixedPairs) {
+    std::string netlist = wrap(R"(
+.subckt xfmr p s1 s2
+Lp p 0 1mH
+Ls1 s1 0 4mH
+Ls2 s2 0 1mH
+K1 Lp Ls1 Ls2 0.99
+.ends xfmr
+X1 p s1 s2 xfmr
+.op
+)");
+    NetlistParser parser;
+    auto ckt = parser.parse(netlist);
+    std::vector<std::array<std::string, 3>> pairs;
+    for (const auto& dev : ckt.devices()) {
+        if (const auto* k = dynamic_cast<const CoupledInductor*>(dev.get())) {
+            ASSERT_NE(k->inductor1(), nullptr);
+            ASSERT_NE(k->inductor2(), nullptr);
+            EXPECT_DOUBLE_EQ(k->coupling(), 0.99);
+            std::string name = k->name();
+            for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            pairs.push_back({name, k->inductor1()->name(), k->inductor2()->name()});
+        }
+    }
+    const std::vector<std::array<std::string, 3>> expected = {
+        {"x1.k1_1_2", "x1.lp", "x1.ls1"},
+        {"x1.k1_1_3", "x1.lp", "x1.ls2"},
+        {"x1.k1_2_3", "x1.ls1", "x1.ls2"},
+    };
+    EXPECT_EQ(pairs, expected);
 }
 
 // -----------------------------------------------------------------------

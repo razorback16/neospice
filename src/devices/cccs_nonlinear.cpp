@@ -4,13 +4,14 @@
 #include "devices/spice2poly.hpp"
 #include "devices/xspice_input_limiter.hpp"
 #include <cmath>
+#include <stdexcept>
 #include <functional>
 
 namespace neospice {
 
 NonlinearCCCS::NonlinearCCCS(std::string name,
                               int32_t node_pos, int32_t node_neg,
-                              std::vector<const VSource*> vsenses,
+                              std::vector<const Device*> vsenses,
                               std::vector<double> coefficients)
     : Device(std::move(name))
     , np_(node_pos)
@@ -18,6 +19,15 @@ NonlinearCCCS::NonlinearCCCS(std::string name,
     , vsenses_(std::move(vsenses))
     , coeffs_(std::move(coefficients))
 {}
+
+void NonlinearCCCS::bind_controls(std::vector<const Device*> vsenses) {
+    if (vsenses.size() != vsenses_.size())
+        throw std::invalid_argument("NonlinearCCCS: control count mismatch");
+    for (const auto* vs : vsenses)
+        if (!vs)
+            throw std::invalid_argument("NonlinearCCCS: control pointer must not be null");
+    vsenses_ = std::move(vsenses);
+}
 
 // ---------------------------------------------------------------------------
 // Polynomial evaluation — identical to NonlinearVCCS::eval_poly

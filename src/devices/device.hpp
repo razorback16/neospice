@@ -31,15 +31,31 @@ public:
     virtual ~Device() = default;
     const std::string& name() const { return name_; }
 
+    /// Position in name() of the device designator. Non-zero only for a device
+    /// from a subcircuit, where it skips the instance hierarchy.
+    std::size_t designator_pos() const { return designator_pos_; }
+    void set_designator_pos(std::size_t pos) { designator_pos_ = pos; }
+
+    /// Output key for a branch current, optionally of a named port (#i1).
+    /// ngspice 47 names a device in a subcircuit r.x1.r1 (translate_inst_name
+    /// in subckt.c) and leaves a top-level name as it is, dots included.
+    std::string branch_current_key(const std::string& suffix = {}) const {
+        std::string out = "i(";
+        if (designator_pos_ != 0 && designator_pos_ < name_.size()) {
+            out += name_[designator_pos_];
+            out += '.';
+        }
+        out += name_ + suffix + ")";
+        for (char& c : out)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return out;
+    }
+
     virtual std::string device_type() const {
         if (name_.empty()) return "unknown";
-        // Subcircuit expansion prefixes device names with hierarchy
-        // (for example x1.m3). The local instance name after the final dot
-        // is the SPICE device designator that ngspice uses for type lookup.
-        std::size_t pos = 0;
-        const std::size_t dot = name_.rfind('.');
-        if (dot != std::string::npos && dot + 1 < name_.size())
-            pos = dot + 1;
+        // The designator position is recorded by subcircuit expansion. Dots
+        // inside an instance name (R_1.5) are part of the name.
+        const std::size_t pos = designator_pos_ < name_.size() ? designator_pos_ : 0;
         switch (static_cast<unsigned char>(std::toupper(name_[pos]))) {
             case 'R': return "R"; case 'C': return "C"; case 'L': return "L";
             case 'V': return "V"; case 'I': return "I"; case 'K': return "K";
@@ -261,6 +277,7 @@ public:
 
 protected:
     std::string name_;
+    std::size_t designator_pos_ = 0;
     std::vector<int32_t> ext_nodes_;
     double sim_temp_ = T_NOMINAL;  ///< simulation temperature for noise (K)
     int ngspice_model_order_ = std::numeric_limits<int>::max();

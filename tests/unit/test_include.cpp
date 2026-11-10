@@ -212,8 +212,9 @@ TEST_F(IncludeTest, MissingFile) {
         ".op\n"
         ".end\n");
 
+    // ngspice 47 inpcom.c: "Could not find include file", fatal.
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse_file(main_path.string()));
+    EXPECT_THROW(parser.parse_file(main_path.string()), ParseError);
 }
 
 // ---------------------------------------------------------------------------

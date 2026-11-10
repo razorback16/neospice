@@ -188,7 +188,7 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
                         i = vi + 1;
                         continue;
                     }
-                    val = eval_expression(expression, {}, true);
+                    val = eval_expression(expression, {});
                 } else {
                     try {
                         val = parse_spice_number(value_token);

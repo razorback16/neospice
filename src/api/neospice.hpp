@@ -118,6 +118,10 @@ public:
     /// `-D ngbehavior=ps/lt/psa`. std::nullopt (default) = auto-detect.
     void set_pspice_compat(std::optional<bool> v) { pspice_compat_override_ = v; }
 
+    /// Force ngspice 47 newcompat.ps for the gnd rule of subcircuit ports.
+    /// std::nullopt (default) = follow set_pspice_compat().
+    void set_ps_mode(std::optional<bool> v) { ps_mode_override_ = v; }
+
     DCResult run_dc(Circuit& ckt);
     DCResult re_solve(Circuit& ckt);
     ACResult re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double fstart, double fstop);
@@ -165,6 +169,7 @@ private:
     };
     std::vector<RegistryEntry> registry_;
     std::optional<bool> pspice_compat_override_;
+    std::optional<bool> ps_mode_override_;
 };
 
 } // namespace neospice

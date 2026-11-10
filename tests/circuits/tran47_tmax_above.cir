@@ -1,0 +1,10 @@
+tran47 tmax above tstop/50
+* ngspice 47 traninit.c / dctran.c transient time controls.
+* TMAX = 100u overrides TSTEP = 1u and TSTOP/50 = 20u.
+V1 in 0 PULSE(0 1 50u 10u 10u 200u 500u)
+R1 in a 1k
+C1 a 0 47n
+R2 a b 2k
+C2 b 0 22n
+.tran 1u 1m 0 100u
+.end

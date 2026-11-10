@@ -13,7 +13,7 @@
 //   V(n1, n2)       — differential voltage V(n1) - V(n2)
 //   I(Vname)        — branch current through a voltage source
 //
-// Supported operators:  + - * / ^ (or **)
+// Supported operators:  + - * / ^ (or **), cond ? a : b
 // Supported functions:  sin cos tan asin acos atan atan2
 //                       exp log log10 sqrt abs pow min max
 //                       sinh cosh tanh acosh asinh atanh
@@ -202,8 +202,9 @@ private:
     int get_or_add_var(const VarRef& ref);
     static std::string var_key(const VarRef& ref);
 
-    // Grammar: logical_or > logical_xor > logical_and > equality > relational
-    //        > additive > multiplicative > power > unary > primary
+    // Grammar: ternary > logical_or > logical_xor > logical_and > equality
+    //        > relational > additive > multiplicative > power > unary > primary
+    std::unique_ptr<ASTNode> parse_ternary();
     std::unique_ptr<ASTNode> parse_logical_or();
     std::unique_ptr<ASTNode> parse_logical_xor();
     std::unique_ptr<ASTNode> parse_logical_and();

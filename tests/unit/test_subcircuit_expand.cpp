@@ -160,7 +160,7 @@ R_load outp 0 1Meg
 // -----------------------------------------------------------------------
 // 5. Port count mismatch => ParseError
 // -----------------------------------------------------------------------
-TEST(SubcircuitExpand, PortCountMismatchSkipsWithWarning) {
+TEST(SubcircuitExpand, PortCountMismatchThrows) {
     std::string netlist = wrap(R"(
 .subckt rdiv in out
 R1 in out 1k
@@ -172,13 +172,13 @@ X1 a b c rdiv
 )");
 
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
 // -----------------------------------------------------------------------
-// 6. Unknown subcircuit => warning + skip
+// 6. Unknown subcircuit => ParseError
 // -----------------------------------------------------------------------
-TEST(SubcircuitExpand, UnknownSubcircuitSkipsWithWarning) {
+TEST(SubcircuitExpand, UnknownSubcircuitThrows) {
     std::string netlist = wrap(R"(
 V1 a 0 10
 X1 a b nonexistent
@@ -186,7 +186,7 @@ X1 a b nonexistent
 )");
 
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
 // -----------------------------------------------------------------------
@@ -741,7 +741,7 @@ R_load outp 0 1Meg
 // 22. Line numbers in depth-exceeded and port-mismatch errors
 // -----------------------------------------------------------------------
 TEST(SubcircuitExpand, ErrorMessagesContainLineNumbers) {
-    // Port count mismatch now truncates with warning (no throw)
+    // Port count mismatch should include "Line N:"
     {
         std::string netlist = wrap(R"(
 .subckt rdiv in out
@@ -753,7 +753,14 @@ X1 a b c rdiv
 .op
 )");
         NetlistParser parser;
-        EXPECT_NO_THROW(parser.parse(netlist));
+        try {
+            parser.parse(netlist);
+            FAIL() << "Expected ParseError for port count mismatch";
+        } catch (const ParseError& e) {
+            const std::string msg = e.what();
+            EXPECT_NE(msg.find("Line "), std::string::npos) << msg;
+            EXPECT_NE(msg.find("Too many parameters"), std::string::npos) << msg;
+        }
     }
 
     // Infinite recursion should include "Line N:"

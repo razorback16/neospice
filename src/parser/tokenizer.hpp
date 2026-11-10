@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,11 @@ namespace neospice {
 struct TokenizedLine {
     std::vector<std::string> tokens;
     int line_number;
+    // Index in tokens[0] of the device designator: the first character of the
+    // instance name as written in the netlist.  Top-level cards use 0.
+    // Subcircuit expansion sets it past the instance hierarchy, so x1.r_1.5
+    // still dispatches on the 'r'; a dot inside the name is not a separator.
+    std::size_t designator_pos = 0;
 };
 
 // Tokenize a SPICE netlist string into logical lines.

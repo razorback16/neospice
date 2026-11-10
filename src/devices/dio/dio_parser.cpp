@@ -72,6 +72,12 @@ std::unique_ptr<ParsedElement> parse_diode_element(
         else if (key == "dtemp") dd->geom.dtemp = v;
         else if (key == "ic")   { dd->ic_vd = v; dd->ic_vd_given = true; }
         else if (key == "off")  dd->geom.off = (v != 0.0);
+        else if (key == "thermal")
+            ctx.error("Diode '" + dd->name + "': self-heating (THERMAL) is not supported");
+        else
+            // ngspice 47 INPdevParse (inpdpar.c): a keyword missing from
+            // DIOpTable (dio.c) fails the card.
+            ctx.error("Diode '" + dd->name + "': unknown parameter (" + key + ")");
     }
     return dd;
 }

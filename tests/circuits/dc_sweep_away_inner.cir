@@ -1,0 +1,11 @@
+Nested DC sweep whose inner step points away from stop
+* The inner level is done at once, so the outer level steps before any point
+* is solved: one point per outer value after the first, each at V1's start.
+V1 in 0 0.25
+V2 b 0 1
+R1 in out 1k
+R2 out b 2k
+D1 out 0 DX
+.model DX D IS=1e-14
+.dc V1 0 1 -0.5 V2 0 2 1
+.end

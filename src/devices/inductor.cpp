@@ -53,8 +53,9 @@ void Inductor::evaluate(const std::vector<double>& voltages,
         if (!ic) return;
 
 
-        double m = m_;
-        double newmind = inductance_eff_ / m;
+        // indload.c: newmind = INDinduct / INDm. inductance_eff_ already
+        // holds that quotient (process_temperature), so m is not applied here.
+        const double newmind = inductance_eff_;
 
         if (!(ic->mode & (MODEDC_BIT | MODEINITPRED_BIT))) {
             if ((ic->mode & MODEUIC_BIT) && (ic->mode & MODEINITTRAN_BIT)) {
@@ -283,6 +284,9 @@ void Inductor::process_temperature(double sim_temp, double sim_tnom) {
     double dtemp = (temp_ > 0) ? 0.0 : dtemp_;
     double difference = (temp + dtemp) - tnom;
     double factor = 1.0 + tc1_ * difference + tc2_ * difference * difference;
+    // The m parallel devices are folded in once here: inductance_eff_ is
+    // indload.c's newmind = INDinduct / INDm, used by the load, the flux
+    // state, the AC stamp (indacld.c) and the legacy companion model.
     inductance_eff_ = inductance_nom_ * factor * scale_ / m_;
 }
 

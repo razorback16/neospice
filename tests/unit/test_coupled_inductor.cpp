@@ -206,8 +206,9 @@ K1 L1 L_nonexistent 0.5
 .op
 .end
 )";
+    // ngspice 47: "k1: coupling to non-existent inductor l_nonexistent."
     NetlistParser parser;
-    EXPECT_NO_THROW(parser.parse(netlist));
+    EXPECT_THROW(parser.parse(netlist), ParseError);
 }
 
 TEST(CoupledInductorParser, CaseInsensitive) {

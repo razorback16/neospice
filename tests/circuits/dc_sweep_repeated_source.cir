@@ -1,0 +1,9 @@
+Nested DC sweep that names one source twice
+* The first point is at the outer start value, which dctrcurv.c applies last.
+* The outer level saves the inner start value, so V1 is left at 0, not 0.25.
+V1 in 0 0.25
+R1 in out 1k
+D1 out 0 DX
+.model DX D IS=1e-14
+.dc V1 0 1 0.25 V1 0.5 1.5 1
+.end
