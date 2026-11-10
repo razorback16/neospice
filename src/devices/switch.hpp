@@ -30,7 +30,8 @@ struct SwitchModel {
 };
 
 // ---------------------------------------------------------------------------
-// 4-state hysteresis model (matches ngspice swload.c / cswload.c)
+// 4-state hysteresis model. The values are the doubles that ngspice 47
+// swload.c and cswload.c store in CKTstate0[SWswitchstate].
 // ---------------------------------------------------------------------------
 
 enum class SwitchState : int {
@@ -63,11 +64,14 @@ public:
         return model_.smooth ? 118 : -1;
     }
     bool is_xspice_a_device() const override { return model_.smooth; }
-    int32_t state_vars() const override { return model_.smooth ? 2 : 0; }
+    // Native SW: SWswitchstate and SWctrlvalue (SWnumStates = 2, swsetup.c).
+    // The PSpice pswitch translation uses the two slots for its XSPICE
+    // analog-input history instead.
+    int32_t state_vars() const override { return 2; }
     void set_state_ptrs(double* s0, double* s1, double*, double*,
                         int32_t base) override {
-        input_state0_ = s0 + base;
-        input_state1_ = s1 + base;
+        state0_ = s0 + base;
+        state1_ = s1 + base;
     }
     VSwitch(std::string name,
             int32_t node_pos, int32_t node_neg,
@@ -117,13 +121,13 @@ private:
                                                     : default_off_conductance_;
     }
 
-    SwitchState current_state_;
-    SwitchState previous_state_;
     bool state_changed_ = false;
-    bool prev_state_changed_ = false;
-    double last_g_ = 0.0;   // cached conductance from last evaluate() for AC
-    double* input_state0_ = nullptr;
-    double* input_state1_ = nullptr;
+    double last_g_ = 0.0;   // pswitch conductance from the last evaluate()
+    // Unbound fallback (a device evaluated outside a Circuit).
+    double own_state0_[2] = {};
+    double own_state1_[2] = {};
+    double* state0_ = own_state0_;
+    double* state1_ = own_state1_;
     std::vector<double> last_inputs_;
     bool inputs_limited_ = false;
 
@@ -170,6 +174,13 @@ public:
     bool matrix_structure_changed() const override { return state_changed_; }
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
+    // CSWswitchstate and CSWctrlvalue (CSWnumStates = 2, cswsetup.c).
+    int32_t state_vars() const override { return model_.smooth ? 0 : 2; }
+    void set_state_ptrs(double* s0, double* s1, double*, double*,
+                        int32_t base) override {
+        state0_ = s0 + base;
+        state1_ = s1 + base;
+    }
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
 
@@ -200,11 +211,13 @@ private:
                                                     : default_off_conductance_;
     }
 
-    SwitchState current_state_;
-    SwitchState previous_state_;
     bool state_changed_ = false;
-    bool prev_state_changed_ = false;
-    double last_g_ = 0.0;   // cached conductance from last evaluate() for AC
+    double last_g_ = 0.0;   // smooth-model conductance from the last evaluate()
+    // Unbound fallback (a device evaluated outside a Circuit).
+    double own_state0_[2] = {};
+    double own_state1_[2] = {};
+    double* state0_ = own_state0_;
+    double* state1_ = own_state1_;
 
     MatrixOffset off_pp_ = -1;
     MatrixOffset off_pn_ = -1;

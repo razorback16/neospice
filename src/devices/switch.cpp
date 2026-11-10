@@ -53,109 +53,186 @@ static double smooth_conductance(double ctrl, double Von, double Voff,
     return g;
 }
 
-// Mode flag bits (ngspice cktdefs.h)
-
 // ---------------------------------------------------------------------------
-// compute_switch_state — ngspice 4-state hysteresis algorithm
-//
-// Mirrors swload.c / cswload.c logic exactly.  The "init" phase corresponds
-// to MODEINITFIX|MODEINITJCT; "float" to MODEINITFLOAT; "tran/pred" to
-// MODEINITTRAN|MODEINITPRED.
+// Switch state decisions, translated separately from ngspice 47 swload.c and
+// cswload.c. The two routines differ and must not be merged:
+//   - In MODEINITFLOAT with positive hysteresis and the control inside the
+//     band, SW keeps state0 (old_current_state) and CSW keeps state1
+//     (previous_state).
+//   - In MODEINITTRAN|MODEINITPRED with non-positive hysteresis and the
+//     control inside the band, SW maps REALLY_ON to REALLY_OFF and
+//     REALLY_OFF to REALLY_ON, and CSW maps them to HYST_OFF and HYST_ON.
+// Zero hysteresis takes the non-positive ("negative hysteresis") branch in
+// both, as in 47. When no branch assigns a state (no matching mode bit, or
+// the internalerror() path for a previous state outside 0..3), 47 keeps
+// whatever its loop variable last held; here the state is -1 (off).
+// Neither case occurs in an analysis: state1 always holds 0..3.
+// States are the doubles that 47 stores in CKTstate0[...switchstate].
 // ---------------------------------------------------------------------------
 
-static SwitchState compute_switch_state(double ctrl,
-                                        double Vt, double Vh,
-                                        SwitchState old_current_state,
-                                        SwitchState previous_state,
-                                        int mode,
-                                        bool initial_on)
-{
-    SwitchState current_state = old_current_state;
+namespace {
 
+constexpr double REALLY_OFF = 0, REALLY_ON = 1;
+constexpr double HYST_OFF = 2, HYST_ON = 3;
+
+// State offsets: SWswitchstate/SWctrlvalue and CSWswitchstate/CSWctrlvalue.
+constexpr int kSwitchState = 0;
+constexpr int kCtrlValue = 1;
+
+// swload.c SWload, "decide the state of the switch".
+double sw_decide_state(double v_ctrl, double vt, double vh,
+                       double old_current_state, double previous_state,
+                       int mode, bool zero_state_given) {
+    double current_state = -1;
     if (mode & (MODEINITFIX_BIT | MODEINITJCT_BIT)) {
-        // Initialization phase
-        if (initial_on) {
-            // switch specified "on"
-            if ((Vh >= 0) && (ctrl > (Vt + Vh)))
-                current_state = SwitchState::REALLY_ON;
-            else if ((Vh < 0) && (ctrl > (Vt - Vh)))
-                current_state = SwitchState::REALLY_ON;
+        if (zero_state_given) {
+            /* switch specified "on" */
+            if (vh >= 0 && v_ctrl > vt + vh)
+                current_state = REALLY_ON;
+            else if (vh < 0 && v_ctrl > vt - vh)
+                current_state = REALLY_ON;
             else
-                current_state = SwitchState::HYST_ON;
+                current_state = HYST_ON;
         } else {
-            // switch specified "off" (default)
-            if ((Vh >= 0) && (ctrl < (Vt - Vh)))
-                current_state = SwitchState::REALLY_OFF;
-            else if ((Vh < 0) && (ctrl < (Vt + Vh)))
-                current_state = SwitchState::REALLY_OFF;
+            if (vh >= 0 && v_ctrl < vt - vh)
+                current_state = REALLY_OFF;
+            else if (vh < 0 && v_ctrl < vt + vh)
+                current_state = REALLY_OFF;
             else
-                current_state = SwitchState::HYST_OFF;
+                current_state = HYST_OFF;
         }
     } else if (mode & MODEINITSMSIG_BIT) {
-        // Small-signal init: keep previous state
         current_state = previous_state;
     } else if (mode & MODEINITFLOAT_BIT) {
-        // Corrector (Newton iteration) phase
-        if (Vh > 0) {
-            if (ctrl > (Vt + Vh))
-                current_state = SwitchState::REALLY_ON;
-            else if (ctrl < (Vt - Vh))
-                current_state = SwitchState::REALLY_OFF;
+        /* use state0 since INITTRAN or INITPRED already called */
+        if (vh > 0) {
+            if (v_ctrl > (vt + vh))
+                current_state = REALLY_ON;
+            else if (v_ctrl < (vt - vh))
+                current_state = REALLY_OFF;
             else
                 current_state = old_current_state;
-        } else if (Vh < 0) {
-            // Negative hysteresis
-            if (ctrl > (Vt - Vh))
-                current_state = SwitchState::REALLY_ON;
-            else if (ctrl < (Vt + Vh))
-                current_state = SwitchState::REALLY_OFF;
+        } else {        // negative hysteresis case.
+            if (v_ctrl > (vt - vh))
+                current_state = REALLY_ON;
+            else if (v_ctrl < (vt + vh))
+                current_state = REALLY_OFF;
             else {
-                // In hysteresis region
-                if (previous_state == SwitchState::HYST_OFF ||
-                    previous_state == SwitchState::HYST_ON)
+                if (previous_state == HYST_OFF || previous_state == HYST_ON)
                     current_state = previous_state;
-                else if (previous_state == SwitchState::REALLY_ON)
-                    current_state = SwitchState::HYST_OFF;
-                else if (previous_state == SwitchState::REALLY_OFF)
-                    current_state = SwitchState::HYST_ON;
+                else if (previous_state == REALLY_ON)
+                    current_state = HYST_OFF;
+                else if (previous_state == REALLY_OFF)
+                    current_state = HYST_ON;
+                else
+                    current_state = -1;  // 47: internalerror()
             }
-        } else {
-            // Vh == 0: simple comparator
-            current_state = (ctrl > Vt) ? SwitchState::REALLY_ON
-                                        : SwitchState::REALLY_OFF;
         }
     } else if (mode & (MODEINITTRAN_BIT | MODEINITPRED_BIT)) {
-        // Predictor phase (first and subsequent transient steps)
-        if (Vh > 0) {
-            if (ctrl > (Vt + Vh))
-                current_state = SwitchState::REALLY_ON;
-            else if (ctrl < (Vt - Vh))
-                current_state = SwitchState::REALLY_OFF;
+        if (vh > 0) {
+            if (v_ctrl > (vt + vh))
+                current_state = REALLY_ON;
+            else if (v_ctrl < (vt - vh))
+                current_state = REALLY_OFF;
             else
                 current_state = previous_state;
-        } else if (Vh < 0) {
-            // Negative hysteresis
-            if (ctrl > (Vt - Vh))
-                current_state = SwitchState::REALLY_ON;
-            else if (ctrl < (Vt + Vh))
-                current_state = SwitchState::REALLY_OFF;
+        } else {        // negative hysteresis case.
+            if (v_ctrl > (vt - vh))
+                current_state = REALLY_ON;
+            else if (v_ctrl < (vt + vh))
+                current_state = REALLY_OFF;
             else {
-                if (previous_state == SwitchState::HYST_ON ||
-                    previous_state == SwitchState::HYST_OFF)
+                current_state = 0.0;
+                if (previous_state == HYST_ON || previous_state == HYST_OFF)
                     current_state = previous_state;
-                else if (previous_state == SwitchState::REALLY_ON)
-                    current_state = SwitchState::REALLY_OFF;
-                else if (previous_state == SwitchState::REALLY_OFF)
-                    current_state = SwitchState::REALLY_ON;
+                else if (previous_state == REALLY_ON)
+                    current_state = REALLY_OFF;
+                else if (previous_state == REALLY_OFF)
+                    current_state = REALLY_ON;
             }
-        } else {
-            // Vh == 0: simple comparator
-            current_state = (ctrl > Vt) ? SwitchState::REALLY_ON
-                                        : SwitchState::REALLY_OFF;
         }
     }
     return current_state;
 }
+
+// cswload.c CSWload, "decide the state of the switch".
+double csw_decide_state(double i_ctrl, double it, double ih,
+                        double previous_state,
+                        int mode, bool zero_state_given) {
+    double current_state = -1;
+    if (mode & (MODEINITFIX_BIT | MODEINITJCT_BIT)) {
+        if (zero_state_given) {
+            /* switch specified "on" */
+            if (ih >= 0 && i_ctrl > it + ih)
+                current_state = REALLY_ON;
+            else if (ih < 0 && i_ctrl > it - ih)
+                current_state = REALLY_ON;
+            else
+                current_state = HYST_ON;
+        } else {
+            if (ih >= 0 && i_ctrl < it - ih)
+                current_state = REALLY_OFF;
+            else if (ih < 0 && i_ctrl < it + ih)
+                current_state = REALLY_OFF;
+            else
+                current_state = HYST_OFF;
+        }
+    } else if (mode & MODEINITSMSIG_BIT) {
+        current_state = previous_state;
+    } else if (mode & MODEINITFLOAT_BIT) {
+        /* use state0 since INITTRAN or INITPRED already called */
+        if (ih > 0) {
+            if (i_ctrl > (it + ih))
+                current_state = REALLY_ON;
+            else if (i_ctrl < (it - ih))
+                current_state = REALLY_OFF;
+            else
+                current_state = previous_state;
+        } else {
+            if (i_ctrl > (it - ih))
+                current_state = REALLY_ON;
+            else if (i_ctrl < (it + ih))
+                current_state = REALLY_OFF;
+            else {
+                if (previous_state == HYST_OFF || previous_state == HYST_ON)
+                    current_state = previous_state;
+                else if (previous_state == REALLY_ON)
+                    current_state = HYST_OFF;
+                else if (previous_state == REALLY_OFF)
+                    current_state = HYST_ON;
+                else
+                    current_state = -1;  // 47: internalerror()
+            }
+        }
+    } else if (mode & (MODEINITTRAN_BIT | MODEINITPRED_BIT)) {
+        if (ih > 0) {
+            if (i_ctrl > (it + ih))
+                current_state = REALLY_ON;
+            else if (i_ctrl < (it - ih))
+                current_state = REALLY_OFF;
+            else
+                current_state = previous_state;
+        } else {
+            if (i_ctrl > (it - ih))
+                current_state = REALLY_ON;
+            else if (i_ctrl < (it + ih))
+                current_state = REALLY_OFF;
+            else {
+                if (previous_state == HYST_OFF || previous_state == HYST_ON)
+                    current_state = previous_state;
+                else if (previous_state == REALLY_ON)
+                    current_state = HYST_OFF;
+                else if (previous_state == REALLY_OFF)
+                    current_state = HYST_ON;
+                else
+                    current_state = -1;  // 47: internalerror()
+            }
+        }
+    }
+    return current_state;
+}
+
+} // namespace
 
 // ===========================================================================
 // VSwitch — Voltage-controlled switch
@@ -171,10 +248,8 @@ VSwitch::VSwitch(std::string name,
     , ncp_(node_ctrl_pos), ncn_(node_ctrl_neg)
     , model_(model)
     , initial_on_(initial_on)
-    , current_state_(initial_on ? SwitchState::HYST_ON : SwitchState::HYST_OFF)
-    , previous_state_(current_state_)
 {
-    last_g_ = switch_is_on(current_state_) ? (1.0 / model_.Ron) : off_conductance();
+    last_g_ = initial_on ? (1.0 / model_.Ron) : off_conductance();
 }
 
 void VSwitch::stamp_pattern(SparsityBuilder& builder) const {
@@ -238,42 +313,32 @@ void VSwitch::evaluate(const std::vector<double>& voltages,
         // The persistent input values are deliberately not continuation
         // checkpoints; ngspice restores state0 but retains these port values.
         std::vector<double> inputs{v_ctrl, vout};
+        const bool bound = state0_ != own_state0_;
         inputs_limited_ = xspice_limit_analog_inputs(
-            inputs, last_inputs_, input_state0_, input_state1_);
+            inputs, last_inputs_, bound ? state0_ : nullptr,
+            bound ? state1_ : nullptr);
         v_ctrl = inputs[0];
         vout = inputs[1];
         g = smooth_conductance(v_ctrl, model_.Von, model_.Voff,
                                model_.Ron, model_.Roff, dg_dctrl);
         state_changed_ = false;
     } else {
-        // Read mode from integrator context
-        int mode = 0;
-        if (tls_integrator_ctx)
-            mode = tls_integrator_ctx->mode;
-
-        if (mode & (MODEINITTRAN_BIT | MODEINITPRED_BIT)) {
-            prev_state_changed_ = state_changed_;
-            previous_state_ = current_state_;
-        }
-
-        SwitchState old_current = current_state_;
-
-        SwitchState new_state = compute_switch_state(
-            v_ctrl, model_.Vt, model_.Vh,
-            old_current, previous_state_, mode, initial_on_);
-
-        if (mode & MODEINITFLOAT_BIT)
-            state_changed_ = (new_state != old_current);
-        else
-            state_changed_ = false;
-
-        current_state_ = new_state;
-
-        if (mode & (MODEINITFIX_BIT | MODEINITJCT_BIT))
-            previous_state_ = current_state_;
-
-        g = switch_is_on(current_state_) ? (1.0 / model_.Ron)
-                                         : off_conductance();
+        // swload.c SWload.
+        const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
+        const double old_current_state = state0_[kSwitchState];
+        const double previous_state = state1_[kSwitchState];
+        const double current_state = sw_decide_state(
+            v_ctrl, model_.Vt, model_.Vh, old_current_state, previous_state,
+            mode, initial_on_);
+        // CKTnoncon++ ("ensure one more iteration") in MODEINITFLOAT only.
+        state_changed_ = (mode & MODEINITFLOAT_BIT) &&
+                         !(mode & (MODEINITFIX_BIT | MODEINITJCT_BIT |
+                                   MODEINITSMSIG_BIT)) &&
+                         current_state != old_current_state;
+        state0_[kSwitchState] = current_state;
+        state0_[kCtrlValue] = v_ctrl;
+        g = (current_state == REALLY_ON || current_state == HYST_ON)
+                ? (1.0 / model_.Ron) : off_conductance();
     }
     last_g_ = g;
 
@@ -331,8 +396,15 @@ void VSwitch::evaluate(const std::vector<double>& voltages,
 
 void VSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
                        NumericMatrix& G, NumericMatrix& /*C*/) {
-    // Use the DC operating point conductance
+    // swacload.c SWacLoad: "just propagate the state" written by the
+    // MODEINITSMSIG load, which copies state1. Any nonzero integer state,
+    // HYST_OFF included, takes the on conductance. The pswitch translation
+    // keeps its operating-point conductance.
     double g = last_g_;
+    if (!model_.smooth) {
+        const int current_state = static_cast<int>(state0_[kSwitchState]);
+        g = current_state ? (1.0 / model_.Ron) : off_conductance();
+    }
     add_if_valid(G, off_pp_,  g);
     add_if_valid(G, off_pn_, -g);
     add_if_valid(G, off_np_, -g);
@@ -360,13 +432,11 @@ CSwitch::CSwitch(std::string name,
     , sense_(sense)
     , model_(model)
     , initial_on_(initial_on)
-    , current_state_(initial_on ? SwitchState::HYST_ON : SwitchState::HYST_OFF)
-    , previous_state_(current_state_)
 {
     if (!sense_)
         throw std::invalid_argument("CSwitch: sense pointer must not be null");
 
-    last_g_ = switch_is_on(current_state_) ? (1.0 / model_.Ron) : off_conductance();
+    last_g_ = initial_on ? (1.0 / model_.Ron) : off_conductance();
 }
 
 void CSwitch::stamp_pattern(SparsityBuilder& builder) const {
@@ -397,33 +467,24 @@ void CSwitch::evaluate(const std::vector<double>& voltages,
                                model_.Ron, model_.Roff, unused_dg);
         state_changed_ = false;
     } else {
-        int mode = 0;
-        if (tls_integrator_ctx)
-            mode = tls_integrator_ctx->mode;
-
-        if (mode & (MODEINITTRAN_BIT | MODEINITPRED_BIT)) {
-            prev_state_changed_ = state_changed_;
-            previous_state_ = current_state_;
-        }
-
-        SwitchState old_current = current_state_;
-
-        SwitchState new_state = compute_switch_state(
-            i_ctrl, model_.Vt, model_.Vh,
-            old_current, previous_state_, mode, initial_on_);
-
-        if (mode & MODEINITFLOAT_BIT)
-            state_changed_ = (new_state != old_current);
-        else
-            state_changed_ = false;
-
-        current_state_ = new_state;
-
-        if (mode & (MODEINITFIX_BIT | MODEINITJCT_BIT))
-            previous_state_ = current_state_;
-
-        g = switch_is_on(current_state_) ? (1.0 / model_.Ron)
-                                         : off_conductance();
+        // cswload.c CSWload.
+        const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
+        const double old_current_state = state0_[kSwitchState];
+        const double previous_state = state1_[kSwitchState];
+        const double current_state = csw_decide_state(
+            i_ctrl, model_.Vt, model_.Vh, previous_state, mode, initial_on_);
+        // CKTnoncon++ ("ensure one more iteration") in MODEINITFLOAT only.
+        state_changed_ = (mode & MODEINITFLOAT_BIT) &&
+                         !(mode & (MODEINITFIX_BIT | MODEINITJCT_BIT |
+                                   MODEINITSMSIG_BIT)) &&
+                         current_state != old_current_state;
+        state0_[kSwitchState] = current_state;
+        state1_[kSwitchState] = previous_state;
+        // 47 leaves the CSWctrlvalue store commented out ("FIXME: without
+        // this statement truncation is not used, as with SW"), so the
+        // control-value slots stay zero and CSWtrunc never limits the step.
+        g = (current_state == REALLY_ON || current_state == HYST_ON)
+                ? (1.0 / model_.Ron) : off_conductance();
     }
     last_g_ = g;
 
@@ -436,8 +497,13 @@ void CSwitch::evaluate(const std::vector<double>& voltages,
 
 void CSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
                        NumericMatrix& G, NumericMatrix& /*C*/) {
-    // Use the DC operating point conductance
+    // cswacld.c CSWacLoad: the integer state written by the MODEINITSMSIG
+    // load. Any nonzero state, HYST_OFF included, takes the on conductance.
     double g = last_g_;
+    if (!model_.smooth) {
+        const int current_state = static_cast<int>(state0_[kSwitchState]);
+        g = current_state ? (1.0 / model_.Ron) : off_conductance();
+    }
     add_if_valid(G, off_pp_,  g);
     add_if_valid(G, off_pn_, -g);
     add_if_valid(G, off_np_, -g);
@@ -445,23 +511,65 @@ void CSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
 }
 
 // ===========================================================================
-// compute_trunc — reduce timestep after switch state changes
+// compute_trunc — swtrunc.c SWtrunc and cswtrunc.c CSWtrunc
 // ===========================================================================
 
+// Limits the next step so that the control value, extrapolated from its
+// last change, moves at most 75% of the way to the next switching threshold
+// plus a fixed margin.
 double VSwitch::compute_trunc(const IntegratorCtx& ctx,
                               const SimOptions& /*opts*/) const {
-    if (prev_state_changed_) {
-        return 0.1 * ctx.delta;
+    double time_step = 1e30;
+    if (model_.smooth) return time_step;  // pswitch has no DEVtrunc
+    const double lastChange = state0_[kCtrlValue] - state1_[kCtrlValue];
+    double maxChange, maxStep, ref;
+    if (state0_[kSwitchState] == 0) {
+        ref = model_.Vt + model_.Vh;
+        if (state0_[kCtrlValue] < ref && lastChange > 0) {
+            maxChange = (ref - state0_[kCtrlValue]) * 0.75 + 0.05;
+            maxStep = maxChange / lastChange * ctx.delta_old[0];
+            if (time_step > maxStep)
+                time_step = maxStep;
+        }
+    } else {
+        ref = model_.Vt - model_.Vh;
+        if (state0_[kCtrlValue] > ref && lastChange < 0) {
+            maxChange = (ref - state0_[kCtrlValue]) * 0.75 - 0.05;
+            maxStep = maxChange / lastChange * ctx.delta_old[0];
+            if (time_step > maxStep)
+                time_step = maxStep;
+        }
     }
-    return 1e30;
+    return time_step;
 }
 
+// CSWtrunc has the same form with a 5e-5 margin, but CSWload never stores
+// CSWctrlvalue, so both slots stay zero, lastChange is 0 and neither branch
+// can limit the step.
 double CSwitch::compute_trunc(const IntegratorCtx& ctx,
                               const SimOptions& /*opts*/) const {
-    if (prev_state_changed_) {
-        return 0.1 * ctx.delta;
+    double time_step = 1e30;
+    if (model_.smooth) return time_step;
+    const double lastChange = state0_[kCtrlValue] - state1_[kCtrlValue];
+    double maxChange, maxStep, ref;
+    if (state0_[kSwitchState] == 0) {
+        ref = model_.Vt + model_.Vh;
+        if (state0_[kCtrlValue] < ref && lastChange > 0) {
+            maxChange = (ref - state0_[kCtrlValue]) * 0.75 + 0.00005;
+            maxStep = maxChange / lastChange * ctx.delta_old[0];
+            if (time_step > maxStep)
+                time_step = maxStep;
+        }
+    } else {
+        ref = model_.Vt - model_.Vh;
+        if (state0_[kCtrlValue] > ref && lastChange < 0) {
+            maxChange = (ref - state0_[kCtrlValue]) * 0.75 - 0.00005;
+            maxStep = maxChange / lastChange * ctx.delta_old[0];
+            if (time_step > maxStep)
+                time_step = maxStep;
+        }
     }
-    return 1e30;
+    return time_step;
 }
 
 } // namespace neospice

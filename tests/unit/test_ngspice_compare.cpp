@@ -443,6 +443,223 @@ TEST_F(NgspiceCompareTest, SwitchHysteresisTransient) {
 }
 
 // ---------------------------------------------------------------------------
+// SW and CSW state machines (swload.c, cswload.c, swtrunc.c, cswtrunc.c,
+// swacload.c, cswacld.c). The switch state and control value live in the
+// circuit state ring, so state1 is the last accepted point as in 47.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::string write_switch_deck(const std::string& name, const std::string& text) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_switch_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    return path.string();
+}
+
+} // namespace
+
+// swtrunc.c limits each step so that the control value, extrapolated from
+// its last change, covers at most 75% of the distance to the next threshold
+// plus 0.05. The switch is the only device with a truncation limit here, so
+// the accepted time points are those of SWtrunc. Zero hysteresis takes the
+// non-positive branch of swload.c.
+TEST_F(NgspiceCompareTest, SwitchTruncationFollowsControlSlopeLikeNgspice47) {
+    for (const std::string vh : {"0.3", "-0.3", "0"}) {
+        SCOPED_TRACE("vh=" + vh);
+        const auto path = write_switch_deck("trunc", R"(sw truncation
+vc c 0 sin(0 5 1k)
+vin in 0 5
+s1 in out c 0 sm
+r1 out 0 1k
+.model sm sw vt=2.5 vh=)" + vh + R"( ron=1 roff=1meg
+.tran 50u 3m
+.end
+)");
+        const auto expected = ngspice_->run_transient(path);
+        ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+        auto ckt = sim_.load(path);
+        const auto run = sim_.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+        const auto& actual = std::get<TransientResult>(run.analysis);
+        EXPECT_EQ(actual.time.size(), expected.time.size());
+        const auto cmp = compare_transient(expected, actual, {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        std::filesystem::remove(path);
+    }
+}
+
+// CSWload never stores CSWctrlvalue (the store is commented out in 47), so
+// CSWtrunc never limits the step.
+TEST_F(NgspiceCompareTest, CurrentSwitchHasNoTruncationLimitLikeNgspice47) {
+    for (const std::string ih : {"0.3m", "-0.3m", "0"}) {
+        SCOPED_TRACE("ih=" + ih);
+        const auto path = write_switch_deck("csw_trunc", R"(csw truncation
+vc c 0 sin(0 5 1k)
+vs c c2 0
+rc c2 0 1k
+vin in 0 5
+w1 in out vs wm
+r1 out 0 1k
+.model wm csw it=2.5m ih=)" + ih + R"( ron=1 roff=1meg
+.tran 50u 3m
+.end
+)");
+        const auto expected = ngspice_->run_transient(path);
+        ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+        auto ckt = sim_.load(path);
+        const auto run = sim_.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+        const auto& actual = std::get<TransientResult>(run.analysis);
+        EXPECT_EQ(actual.time.size(), expected.time.size());
+        const auto cmp = compare_transient(expected, actual, {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        std::filesystem::remove(path);
+    }
+}
+
+// Zero and negative hysteresis use the "negative hysteresis" branch. With
+// the control inside the band (for zero hysteresis: exactly at threshold)
+// MODEINITFLOAT maps the previous state: during the operating point state1
+// is still REALLY_OFF, so an OFF switch becomes HYST_ON and conducts.
+// Positive-hysteresis and ON switches are included for the other branches.
+TEST_F(NgspiceCompareTest, SwitchOperatingPointStatesFollowNgspice47) {
+    const std::string body = R"(vc c 0 1
+vin in 0 5
+s1 in o1 c 0 s0
+r1 o1 0 1k
+s2 in o2 c 0 sn
+r2 o2 0 1k
+s3 in o3 c 0 sn on
+r3 o3 0 1k
+s4 in o6 c 0 sp
+r6 o6 0 1k
+s5 in o7 c 0 sp on
+r7 o7 0 1k
+vs c c2 0
+rc c2 0 1k
+w1 in o4 vs w0
+r4 o4 0 1k
+w2 in o5 vs wn
+r5 o5 0 1k
+w3 in o8 vs wp on
+r8 o8 0 1k
+.model s0 sw vt=1 vh=0 ron=1 roff=1meg
+.model sn sw vt=1 vh=-0.5 ron=1 roff=1meg
+.model sp sw vt=1 vh=0.5 ron=1 roff=1meg
+.model w0 csw it=1m ih=0 ron=1 roff=1meg
+.model wn csw it=1m ih=-0.5m ron=1 roff=1meg
+.model wp csw it=1m ih=0.5m ron=1 roff=1meg
+)";
+    {
+        const auto path = write_switch_deck("op", "switch op states\n" + body + ".op\n.end\n");
+        const auto expected = ngspice_->run_dc(path);
+        ASSERT_TRUE(expected.status.converged) << ngspice_->diagnostics();
+        auto ckt = sim_.load(path);
+        const auto actual = sim_.run_dc(ckt);
+        const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        // s1 (zero hysteresis, control exactly at threshold) conducts.
+        EXPECT_NEAR(actual.voltage("o1"), 5.0 * 1000.0 / 1001.0, 1e-9);
+        std::filesystem::remove(path);
+    }
+    {
+        const auto path = write_switch_deck("dc", "switch dc states\n" + body +
+                                                      ".dc vc 0 2 0.25\n.end\n");
+        const auto expected = ngspice_->run_dc_sweep(path);
+        ASSERT_FALSE(expected.sweep_values.empty()) << ngspice_->diagnostics();
+        auto ckt = sim_.load(path);
+        const auto run = sim_.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+        const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis),
+                                          {1e-9, 1e-15});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        std::filesystem::remove(path);
+    }
+}
+
+// SWacLoad and CSWacLoad stamp the state that the MODEINITSMSIG load copies
+// from state1. A plain operating point never writes state1, so it is still
+// zero (REALLY_OFF) and every native switch has its off conductance in AC,
+// whatever its operating-point state.
+TEST_F(NgspiceCompareTest, SwitchAcStampsSmallSignalStateLikeNgspice47) {
+    const auto path = write_switch_deck("ac", R"(switch ac states
+vc c 0 2
+vb b 0 1
+v1 in 0 dc 1 ac 1
+s1 in o1 c 0 sm
+r1 o1 0 1k
+s2 in o2 b 0 sm
+r2 o2 0 1k
+s3 in o3 b 0 sm on
+r3 o3 0 1k
+vs c c2 0
+rc c2 0 1k
+w1 in o4 vs wm
+r4 o4 0 1k
+w2 in o5 vs wm on
+r5 o5 0 1k
+.model sm sw vt=1 vh=0.5 ron=1 roff=1e6
+.model wm csw it=1m ih=0.5m ron=1 roff=1e6
+.ac lin 1 1k 1k
+.end
+)");
+    const auto expected = ngspice_->run_ac(path);
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto& actual = std::get<ACResult>(run.analysis);
+    const auto cmp = compare_ac(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    const double off_gain = 1000.0 / (1e6 + 1000.0);
+    for (const char* node : {"v(o1)", "v(o3)", "v(o4)", "v(o5)"})
+        EXPECT_NEAR(std::abs(actual.voltages.at(node).at(0)), off_gain, 1e-12) << node;
+    std::filesystem::remove(path);
+}
+
+// With positive hysteresis and the control inside the band, CSWload keeps
+// the last accepted state (state1) where SWload keeps the latest iterate
+// (state0). Here turning W1 on halves its own control current back into
+// the band, so CSW returns to REALLY_OFF on every iteration and the
+// transient cannot pass 5 mA. ngspice 47 aborts with "Timestep too small".
+TEST_F(NgspiceCompareTest, CurrentSwitchInBandKeepsAcceptedStateLikeNgspice47) {
+    const auto path = write_switch_deck("csw_band", R"(csw in-band feedback
+i1 0 a pwl(0 0 1m 8m)
+vs a b 0
+rb b 0 1k
+w1 a 0 vs wm
+.model wm csw it=3m ih=2m ron=1k roff=1meg
+.tran 10u 1m
+.end
+)");
+    bool reference_failed = false;
+    double reference_end = 0;
+    try {
+        const auto expected = ngspice_->run_transient(path);
+        reference_end = expected.time.empty() ? 0 : expected.time.back();
+    } catch (const std::exception&) {
+        reference_failed = true;
+    }
+    const auto diagnostics = ngspice_->diagnostics();
+    reference_failed = reference_failed ||
+                       diagnostics.find("Timestep too small") != std::string::npos;
+    ASSERT_TRUE(reference_failed) << "ngspice 47 finished at " << reference_end;
+    auto ckt = sim_.load(path);
+    try {
+        sim_.run(ckt);
+        ADD_FAILURE() << "neospice passed the CSW threshold";
+    } catch (const SimulationError& e) {
+        // The control current reaches it+ih = 5 mA at t = 0.625 ms.
+        const auto& message = std::string(e.what());
+        const auto at = message.find("t=");
+        ASSERT_NE(at, std::string::npos) << message;
+        EXPECT_NEAR(std::stod(message.substr(at + 2)), 0.625e-3, 0.002e-3) << message;
+    }
+    std::filesystem::remove(path);
+}
+
+// ---------------------------------------------------------------------------
 // Noise analysis tests — compare noise spectral density against ngspice.
 // neospice stores V^2/Hz; ngspice stores V/sqrt(Hz). The comparator handles
 // the unit conversion (sqrt).

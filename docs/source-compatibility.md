@@ -88,6 +88,19 @@ setup and temperature processing use the 47 presence (`Given`) flags:
   wins). A model without `ROFF` has the off conductance `CKTgmin`, the
   `.options gmin` value at setup (swsetup.c, cswsetup.c). The PSpice
   `VON`/`VOFF` form keeps the pswitch default `r_off = 1e12`.
+- S and W state machines: `SWload` and `CSWload` are translated separately,
+  and the state and control value are kept in the circuit state ring, so
+  state1 is the last accepted time point. Zero hysteresis takes the
+  non-positive-hysteresis branch: a control exactly at threshold maps the
+  previous state, so an OFF switch at the operating point becomes HYST_ON
+  and conducts. Inside a positive-hysteresis band, SW keeps the latest
+  iterate and CSW keeps the last accepted state; in the predictor step with
+  non-positive hysteresis, SW maps REALLY_ON/OFF to REALLY_OFF/ON and CSW to
+  HYST_OFF/ON. `SWtrunc` limits each step from the control-value slope;
+  CSW never limits it, because 47 does not store `CSWctrlvalue`. AC uses the
+  state of the `MODEINITSMSIG` load, which copies state1. After a plain
+  operating point state1 is still zero, so every native switch has its off
+  conductance in AC; a nonzero state, HYST_OFF included, would be on.
 
 `TEMPER` expressions on these model cards are re-evaluated before each
 analysis, and the setup derivations above (CJ, NARROW/SHORT from DEL, the
