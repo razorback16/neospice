@@ -23,11 +23,16 @@ struct FreqCard {
     bool ri = false;
     bool rad = false;
     bool db = true;
-    std::string list;        // the value list, minus its last character
+    std::string list;        // the value list, minus its last character; a
+                             // {...} group in it is evaluated by numparam
 };
 
-// `text` is the whole card as one string (any case). Returns nullopt when
-// replace_freq leaves the card alone.
+// `text` is the whole card as one string (any case). It is read as 47 holds
+// it when replace_freq runs: inp_remove_ws has dropped the white space around
+// '=' and inp_fix_param_values has braced the value of each assignment, so
+// "{v(a)} = ( 0, 13, 0) ( 1k, 12, 0)" has the list "{( 0, 13, 0)} ( 1k, 12, 0"
+// and "{v(a)}=(0,13,0) ..." is left alone. Returns nullopt when replace_freq
+// leaves the card alone.
 std::optional<FreqCard> parse_freq_card(const std::string& text);
 
 } // namespace neospice

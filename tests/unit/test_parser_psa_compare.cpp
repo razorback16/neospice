@@ -2653,6 +2653,97 @@ TEST(ParserPsaCompare, FreqInputThatLooksLikeVoltageButIsAnExpressionIsRejected)
         ".end\n");
 }
 
+// Before replace_freq runs, inp_remove_ws drops the blanks around '=' and
+// inp_fix_param_values braces the assignment's value up to the next blank
+// outside parentheses. "{V(t0,200)} = ( 0, 13, 0) ( 150k, ..." thereby
+// becomes "{V(t0,200)}={( 0, 13, 0)} ( 150k, ...": numparam evaluates the
+// first row as the last part of its comma list, cm_xfer finds 3N-2 table
+// values, reports "badly formed table" and leaves its output at 0. The
+// LQ0 inductor of the KiCad other.lib converges that way in 47; read as a
+// proper table its 4.47 gain stopped neospice's operating point.
+TEST(ParserPsaCompare, FreqFirstRowBracedAfterEqualsMatchesNgspice47) {
+    // The G VALUE card's internal node and the XSPICE branch are named
+    // differently in neospice, so the node voltages are compared by name.
+    expect_named_op_matches_ngspice47("freq_braced_lq0", R"(LQ0 from other.lib, driven
+.subckt LQ0 t0 t1 params: h=2.53uH f0=10Meg, q=80
+l00 200 t1 { h } ;inductance
+ri0 t0 100 1m
+rp0 100 200 1G
+gr0 100 200 value = { v(20)*q/80*f0/10Meg }
+rp1 20 0 1G
+er0 20 0 freq {v(t0,200)} = ;coefficient
++ ( 0, 13, 0) ;DC
++ ( 150k, 12, 0)
++ ( 10Meg, -6, 0)
++ (100Meg, -16, 0)
++ ( 1G , -26, 0)
++ ( 10G , -36, 0)
+.ends
+X1 net_t0 net_t1 LQ0 PARAMS: h=2.53uH f0=10Meg, q=80
+VSTIM stim 0 DC 5
+RSTIM stim net_t0 1k
+R_t1 net_t1 0 100k
+.op
+.end
+)", {"v(stim)", "v(net_t0)", "v(net_t1)", "v(x1.20)", "v(x1.100)", "v(x1.200)"});
+    expect_ac_matches_ngspice47("freq_braced_ac", R"(FREQ rows braced by inp_fix_param_values
+V1 a 0 DC 0.5 AC 1
+Vb b 0 DC 0.2 AC 0.5
+Ra a 0 1k
+Rb b 0 1k
+* the first row becomes 0: a badly formed table
+E1 e1 0 FREQ {V(a,b)} = ( 0, 13, 0) ( 150k, 12, 0) ( 10Meg, -6, 0)
+Re1 e1 0 1k
+* (f, mag) is its last part, 0.5
+E2 e2 0 FREQ {V(a)} = ( 1e3, 0.5) ( 1e5, 0.25, -45) ( 1e6, 0.1, -120)
+Re2 e2 0 1k
+G3 0 g3 FREQ {V(a)*2} = ( 0, 1m, 0) ( 1e5, 2m, 30) ( 1e6, 3m, -90)
+Rg3 g3 0 1k
+* a braced keyword is read by replace_freq and the table stays whole
+E4 e4 0 FREQ {V(a)} = DB ( 0, 13, 0) ( 150k, 12, 0) ( 10Meg, -6, 0)
+Re4 e4 0 1k
+.ac dec 2 100 1e7
+.end
+)");
+}
+
+// A first row with three commas fails numparam formula(): "Syntax error:
+// letter [,]".
+TEST(ParserPsaCompare, FreqFirstRowWithThreeCommasIsRejectedLikeNgspice47) {
+    expect_rejected_by_ngspice47("freq_braced_commas",
+        "FREQ row with four values\n"
+        "V1 a 0 1\n"
+        "Ra a 0 1k\n"
+        "E1 e1 0 FREQ {V(a)} = ( 0, 13, 0, 1) ( 150k, 12, 0)\n"
+        "Re1 e1 0 1k\n"
+        ".op\n"
+        ".end\n");
+}
+
+// numparam formula() reads a parenthesised comma list without a function
+// name as its last part, and rejects a list with more than two commas.
+TEST(ParserPsaCompare, NumparamCommaGroupMatchesNgspice47) {
+    expect_op_matches_ngspice47("numparam_comma_group", R"(comma groups in numparam
+.param x1={(1,2,3)} x2={(5, 7)} x3={2*(1,2,3)+1} x4={(1+1, 2*3, 4/2)}
+V1 a 0 {x1}
+R1 a 0 1k
+V2 b 0 {x2}
+R2 b 0 1k
+V3 c 0 {x3}
+R3 c 0 1k
+V4 d 0 {x4}
+R4 d 0 1k
+.op
+.end
+)");
+    expect_rejected_by_ngspice47("numparam_comma_group_four",
+        "comma group with four parts\n"
+        "V1 a 0 {(1,2,3,4)}\n"
+        "R1 a 0 1k\n"
+        ".op\n"
+        ".end\n");
+}
+
 namespace {
 
 // The ne97733 vendor macromodel: S-parameter tables on E cards, a negative

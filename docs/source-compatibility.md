@@ -333,6 +333,7 @@ defective text. neospice does not.
 | R card naming `v(`, `i(`, `temper`, `hertz` or `time`, or C card holding `q=`, without a `{...}` equation, e.g. `R1 a 0 1k*v(a)` or `C1 b 0 Q=1e-9` | `inpcom.c` inp_compat: "mal formed resistor instance R", "mal formed capacitor instance C" |
 | V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
 | E/G `FREQ {expr}` card whose expression starts with `v(` and ends with `)` but holds more than a node, e.g. `{V(a)+V(b)}`, or a table value that is not a number | `inpcom.c` replace_freq reads `a)+v(b` as the input node; `mif_inp2.c`: "Too many connections -- expecting model name but encountered other tokens" |
+| E/G `FREQ {expr} = ( f, a, b, c) ...` card whose first row, braced by `inp_fix_param_values`, has more than three parts | `numparam/xpressn.c` formula: "Syntax error: letter [,]" |
 | Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
 
 An unknown keyword on an R, C or L card whose text holds `.model` is the exception: `inp.c` inp_dodeck prints the error as a warning
@@ -441,3 +442,28 @@ the numparam way (`parse_numparam_number`).
 `ParserPsaCompare.NumparamLiteralsMatchNgspice47Exactly` checks an X-card
 value used in a source and a `VALUE=` expression, a `.param` value and a
 literal in braces for exact equality with 47.
+
+numparam `formula` (`xpressn.c`) splits a parenthesised group at its first
+and last top-level commas and evaluates each part. Without a function name the
+group is its last part: `{(1,2,3)}` is 3, `{(5, 7)}` is 7 and `{2*(1,2,3)+1}`
+is 7. A group with three or more commas leaves a comma in its middle part and
+fails with "Syntax error: letter [,]". neospice evaluates `{...}` groups,
+`.param` values and X-card values the same way; model-card TEMPER expressions,
+which 47 reads with the B-source grammar, have no such group.
+`ParserPsaCompare.NumparamCommaGroupMatchesNgspice47` checks both.
+
+On an E/G `FREQ` card, 47 removes the blanks around `=` (`inp_remove_ws`) and
+then braces the value after `=` up to the next blank outside parentheses
+(`inp_fix_param_values`) before `replace_freq` runs. A table written as
+`{V(a)} = ( 0, 13, 0) ( 150k, 12, 0) ...` thereby becomes
+`{V(a)}={( 0, 13, 0)} ( 150k, 12, 0) ...`, numparam reads the first row as 0,
+and cm_xfer gets 3N-2 values, reports "badly formed table" and leaves its
+output at 0. A keyword after `=` (`= MAG (...)`) is braced instead, and
+`replace_freq` reads it through the braces, so that table stays whole.
+When the braced row has no blank in its first three characters, as in
+`=(0,13,0)`, it defeats the keyword scan
+and `replace_freq` leaves the card as it is; 47 then stops at
+"Undefined parameter [v]". neospice reads that card as an ordinary E or G
+card and does not reach a result either; it does not yet report 47's message.
+`ParserPsaCompare.FreqFirstRowBracedAfterEqualsMatchesNgspice47` checks the
+KiCad `other.lib` LQ0 inductor and the AC response of four such cards.

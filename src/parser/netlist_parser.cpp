@@ -2490,10 +2490,34 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         const std::string prefix = name.substr(0, dpos);
 
         // The model's table: numbers, with '(' ')' and ',' as separators as
-        // in the MIF array reader.
+        // in the MIF array reader. numparam has first replaced each {...}
+        // group of the .model line with its value, printed as
+        // double_to_string prints it ("{( 0, 13, 0)}" is the last value of
+        // its comma list, 0).
         std::vector<double> table;
         {
-            std::string text = fc.list;
+            std::string text;
+            for (size_t i = 0; i < fc.list.size();) {
+                if (fc.list[i] != '{') {
+                    text += fc.list[i++];
+                    continue;
+                }
+                size_t end = i;
+                for (int depth = 0; end < fc.list.size(); ++end) {
+                    if (fc.list[end] == '{') ++depth;
+                    else if (fc.list[end] == '}' && --depth == 0) break;
+                }
+                const std::string group =
+                    fc.list.substr(i, std::min(end + 1, fc.list.size()) - i);
+                try {
+                    text += ' ' + format_numparam_value(eval_expression(group, state.params)) + ' ';
+                } catch (const std::exception& e) {
+                    card_error("Line %d: %s %s: %s", line.line_number,
+                               is_g ? "VCCS" : "VCVS", name.c_str(), e.what());
+                    return;
+                }
+                i = end + 1;
+            }
             for (char& c : text)
                 if (c == '(' || c == ')' || c == ',') c = ' ';
             std::istringstream in(text);

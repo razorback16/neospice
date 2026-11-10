@@ -53,8 +53,10 @@ double uniform_minus1_plus1() { return tls_uniform(tls_rng); }
 class ExprParser {
 public:
     ExprParser(const std::string& expr,
-               const std::unordered_map<std::string, double>& params)
-        : expr_(expr), params_(params), pos_(0) {}
+               const std::unordered_map<std::string, double>& params,
+               bool numparam_comma_groups = true)
+        : expr_(expr), params_(params), pos_(0),
+          numparam_comma_groups_(numparam_comma_groups) {}
 
     double parse() {
         skip_ws();
@@ -78,6 +80,7 @@ private:
     const std::string& expr_;
     const std::unordered_map<std::string, double>& params_;
     size_t pos_;
+    bool numparam_comma_groups_;
 
     void skip_ws() {
         while (pos_ < expr_.size() && std::isspace(static_cast<unsigned char>(expr_[pos_])))
@@ -393,6 +396,19 @@ private:
             ++pos_;
             double val = parse_ternary();
             skip_ws();
+            // numparam formula() (xpressn.c) splits a parenthesised group at
+            // its first and last top-level commas and evaluates each part
+            // with its own formula() call; without a function name the group
+            // is the last part, so (1,2) is 2 and (0, 13, 0) is 0. A middle
+            // part that still holds a comma, as in (1,2,3,4), is a syntax
+            // error. The B-source grammar of TEMPER expressions has no such
+            // group.
+            for (int commas = 0; numparam_comma_groups_ && peek() == ','; ++commas) {
+                if (commas == 2) throw ParseError("Syntax error: letter [,]");
+                ++pos_;
+                val = parse_ternary();
+                skip_ws();
+            }
             if (pos_ >= expr_.size() || expr_[pos_] != ')') {
                 throw ParseError("Missing closing parenthesis");
             }
@@ -784,7 +800,7 @@ double eval_temperature_expression(const std::string& expr,
         if (close == last) body = body.substr(first + 1, last - first - 1);
     }
     std::string e = strip_braces(body);
-    ExprParser parser(e, params);
+    ExprParser parser(e, params, false);
     return parser.parse_prefix();
 }
 
