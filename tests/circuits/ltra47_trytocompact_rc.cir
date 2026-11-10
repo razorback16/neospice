@@ -1,0 +1,9 @@
+* trytocompact on an RC line: linear interpolation and history compaction
+.options trytocompact
+V1 in 0 PULSE(0 1 1n 1n 1n 10n 40n)
+R1 in a 25
+O1 a 0 b 0 LRC
+R2 b 0 300
+.model LRC LTRA(R=50 C=100p LEN=0.5)
+.tran 0.1n 60n
+.end

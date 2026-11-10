@@ -139,6 +139,7 @@ ModelId Circuit::add_model_card_raw(std::unique_ptr<ModelCardHolder> holder,
 // circuit.hpp.  newton_solve sets this before the per-device stamping
 // loop and clears it (via RAII) on the way out.
 thread_local const IntegratorCtx* tls_integrator_ctx = nullptr;
+thread_local bool tls_device_load_error = false;
 
 NodeId Circuit::node(const std::string& name) {
     // Treat "0", "gnd", "GND" as ground

@@ -472,6 +472,9 @@ static bool evaluate_lte(Circuit& ckt, const CachedDevicePtrs& cached,
         for (auto* tl : cached.tline)
             device_dt_out = std::min(device_dt_out,
                 tl->trunc_timestep(ckt.integrator_ctx, solution));
+        for (auto* ltl : cached.ltline)
+            device_dt_out = std::min(device_dt_out,
+                ltl->trunc_timestep(ckt.integrator_ctx, solution));
         device_dt_out = std::min(kMaxDtGrowthFactor * dt, device_dt_out);
         if (device_dt_out < dt * kDeviceLteRejectRatio && dt > dt_min * 1.01) {
             accepted = false;
@@ -582,6 +585,16 @@ static void accept_step_on_devices(const CachedDevicePtrs& c, double t,
         if (const auto bp = ltl->accept_step(t, solution, ctx.options->reltol,
                                              ctx.options->abstol))
             ctrl.add_source_breakpoint(*bp);
+    // ltraacct.c with the trytocompact option: when the last three
+    // timepoints of every LTRA instance lie on a straight line, the middle
+    // one is dropped from all of them (CKTtimeIndex--).
+    if (ctx.options->trytocompact && !c.ltline.empty()) {
+        bool compact = true;
+        for (auto* ltl : c.ltline)
+            if (compact) compact = ltl->history_on_straight_line();
+        if (compact)
+            for (auto* ltl : c.ltline) ltl->compact_history();
+    }
     for (auto* asrc : c.asrc) asrc->expression().accept_idt();
 }
 
@@ -1003,6 +1016,9 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
             for (auto* tl : cached.tline)
                 device_dt_order2 = std::min(device_dt_order2,
                     tl->trunc_timestep(ckt.integrator_ctx, solution));
+            for (auto* ltl : cached.ltline)
+                device_dt_order2 = std::min(device_dt_order2,
+                    ltl->trunc_timestep(ckt.integrator_ctx, solution));
             // CKTtrunc's speculative order-two proposal becomes the next
             // interval even when its size is insufficient to promote order.
             device_dt = device_dt_order2;

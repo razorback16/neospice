@@ -115,7 +115,9 @@ struct LTRAModel {
 
     // Classification and options
     LTRASpecialCase specialCase = LTRA_CASE_LTRA;
-    LTRAInterpMethod howToInterp = LTRA_INTERP_QUAD;
+    // ltradefs.h has no "unset" value; ltraset.c replaces anything that is
+    // not one of the three methods. 0 stands for "not given".
+    LTRAInterpMethod howToInterp = static_cast<LTRAInterpMethod>(0);
     LTRALteControl lteConType = LTRA_CTRL_NONE;
     LTRAStepLimit stepLimit = LTRA_STEP_LIMIT;
     bool truncNR = false;
@@ -133,7 +135,10 @@ struct LTRAModel {
 
     /// Classify the line type and compute derived parameters.
     /// Returns false if the parameters are invalid.
-    bool setup(double ckt_reltol, double ckt_abstol);
+    /// ckt_reltol/ckt_abstol are CKTreltol/CKTabstol; try_to_compact is the
+    /// trytocompact option (CKTtryToCompact), which makes linear
+    /// interpolation the default (ltraset.c).
+    bool setup(double ckt_reltol, double ckt_abstol, bool try_to_compact = false);
 };
 
 /// A single lossy transmission line instance.
@@ -169,8 +174,20 @@ public:
     void set_transient(bool enable);
     void init_dc_state(const std::vector<double>& solution);
 
+    /// LTRAaccept with the trytocompact option: whether this instance's last
+    /// three timepoints lie on a straight line for v1, v2, i1 and i2.
+    bool history_on_straight_line() const;
+    /// LTRAaccept compaction: timepoint k-1 is replaced by timepoint k.
+    void compact_history();
+
     // Timestep control
     double compute_trunc_ltra(double current_time, double timestep) const;
+
+    /// The NOSTEPLIMIT branch of LTRAtrunc (ltratrun.c): limit the step to
+    /// TD when the incident-wave slope changes. Needs the converged
+    /// solution (CKTrhsOld).
+    double trunc_timestep(const IntegratorCtx& ctx,
+                          const std::vector<double>& solution) const;
 
     // Timestep control (base class override)
     double compute_trunc(const IntegratorCtx& ctx,

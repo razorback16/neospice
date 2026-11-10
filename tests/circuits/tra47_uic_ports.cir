@@ -1,0 +1,10 @@
+* UIC with V1/I1/V2/I2 and an IC vector; REL and ABS given
+V1 in 0 PULSE(0 1 3n 1n 1n 4n 30n)
+R1 in a 50
+T1 a 0 b 0 Z0=50 TD=2.5n V1=0.4 I1=2m V2=-0.2 I2=-1m
+R2 b 0 120
+R3 b x 33
+T2 x 0 y 0 Z0=90 NL=0.5 IC=0.1,1m,0.3 REL=2 ABS=0.5
+R4 y 0 500
+.tran 0.05n 25n UIC
+.end

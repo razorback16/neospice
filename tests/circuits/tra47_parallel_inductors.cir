@@ -1,0 +1,33 @@
+* T line with parallel DC inductor shorts (KFB101/KFB801 of other.lib)
+.subckt KFB101  ina   inb  outa outb params:   T=5     N=1
+L00  ina  5    { 609nH * T*T*N }
+L01  inb  6    { 609nH * T*T*N }
+K00  L00  L01  0.99999
+T    5    6    outa outb z0=150    td={ (9*T-3)/300/0.7*N*1n   }
+L10  5    outa .1uH
+L11  6    outb .1uH
+C01  ina  inb  1pF
+C02  5    6    1pF
+.ends
+.subckt KFB801  ina   inb  outa outb params:   T=5     N=1
+L00  ina  5    { 609nH * T*T*N }
+L01  inb  6    { 609nH * T*T*N }
+K00  L00  L01  0.99999
+T    5    6    outa outb z0=150    td={ (20*T-12)/300/0.7*N*1n   }
+L10  5    outa .1uH
+L11  6    outb .1uH
+C01  ina  inb  1pF
+C02  5    6    1pF
+.ends
+X1 in_p in_m out_net out_net KFB101 PARAMS: T=5 N=1
+VIN in_p 0 DC 0.5
+RFB out_net in_m 10k
+RIN in_m 0 10k
+RLOAD out_net 0 10k
+X2 b_p b_m b_out b_out KFB801 PARAMS: T=3 N=2
+VB b_p 0 DC 1.5
+RB1 b_out b_m 1k
+RB2 b_m 0 2k
+RB3 b_out 0 5k
+.op
+.end

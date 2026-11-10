@@ -1,0 +1,8 @@
+* LTRA IC= without UIC uses the operating point
+V1 in 0 PULSE(1 2 3n 1n 1n 10n 40n)
+R1 in a 25
+O1 a 0 b 0 LRLC IC=0.3,1m,0.2,-1m
+R2 b 0 150
+.model LRLC LTRA(R=2 L=250n C=100p LEN=0.2)
+.tran 0.1n 40n
+.end

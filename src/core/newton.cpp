@@ -204,9 +204,15 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         // tls_one_based_eval_arrays), while native devices get the same
         // storage as a zero-based view.  No bridging copies, and no way for a
         // device to be wired to the wrong convention.
+        tls_device_load_error = false;
         for (Device* dev : load_order)
             dev->evaluate(solution, mat,
                           std::span<double>(one_based_rhs.data() + 1, n));
+        // niiter.c:82-88: a CKTload error ends NIiter with that error.
+        if (tls_device_load_error) {
+            tls_device_load_error = false;
+            return {false, iter + 1, 0.0, -1};
+        }
 
         // NIiter's UIC preamble loads initial device states once, without
         // solving an operating point. Keep the prescribed initial voltages;

@@ -1,0 +1,8 @@
+* An LC line shorter than the first timestep
+V1 in 0 PULSE(0 1 1n 1n 1n 10n 40n)
+R1 in a 25
+O1 a 0 b 0 LLC
+R2 b 0 150
+.model LLC LTRA(L=250n C=100p LEN=0.0005)
+.tran 1n 40n
+.end

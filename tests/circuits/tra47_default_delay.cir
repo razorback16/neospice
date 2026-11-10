@@ -1,0 +1,9 @@
+* T lines without TD or F (TD = 0.25/1e9) and with NL only (TD = NL/1e9)
+V1 in 0 PULSE(0 1 0.2n 0.1n 0.1n 1n 3n)
+R1 in a 25
+T1 a 0 b 0 Z0=50
+R2 b 0 100
+T2 b 0 c 0 Z0=40 NL=0.6
+R3 c 0 10
+.tran 0.01n 6n
+.end

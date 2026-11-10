@@ -287,6 +287,38 @@ R2 n1 0 {b}
 )");
 }
 
+// T cards: INP2T reads the keywords through INPdevParse and TRApTable
+// (tra.c). TRAparam takes an IC vector of one to four values, else
+// E_BADPARM; TRAsetup fails when Z0 is not given. (A negative Z0 is accepted:
+// Tra47Test.TransientFromOperatingPointAndNegativeZ0.)
+TEST(InputErrorParity, TransmissionLineCards) {
+    expect_both_reject("t_unknown", R"(T with foo
+V1 in 0 1
+R1 in a 50
+T1 a 0 b 0 Z0=50 TD=1n foo=1
+R2 b 0 50
+.op
+.end
+)", "unknown parameter (foo)", "unknown parameter (foo)");
+    expect_both_reject("t_ic5", R"(T with five initial conditions
+V1 in 0 1
+R1 in a 50
+T1 a 0 b 0 Z0=50 TD=1n IC=1,2,3,4,5
+R2 b 0 50
+.op
+.end
+)", "no such parameter on this device or parameter is missing",
+        "no such parameter on this device or parameter is missing");
+    expect_both_reject("t_noz0", R"(T without z0
+V1 in 0 1
+R1 in a 50
+T1 a 0 b 0 TD=1n
+R2 b 0 50
+.op
+.end
+)", "transmission line z0 must be given", "transmission line z0 must be given");
+}
+
 TEST(InputErrorParity, UnknownInstanceParameters) {
     expect_both_reject("l_rser", R"(L with rser
 V1 n1 0 1
@@ -567,7 +599,7 @@ const LibraryTextCase kLibraryTextCases[] = {
      "unknown device type"},
     // vishay.lib line 1
     {"t_prose", "This file contain the following P-spice models", "unknown parameter (p)",
-     "unknown parameter (p)", "missing Z0="},
+     "unknown parameter (p)", "unknown parameter (p)"},
     // onsemi.lib: a comment wrapped onto its own line
     {"s_short", "subcircuit", "Unable to find definition of model", "too few nodes",
      "S element requires name"},

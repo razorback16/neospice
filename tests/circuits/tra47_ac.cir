@@ -1,0 +1,10 @@
+* T line AC with ports on floating returns
+V1 in 0 DC 0 AC 1
+R1 in a 30
+T1 a r1 b r2 Z0=75 TD=4n
+R5 r1 0 10
+R6 r2 0 20
+R2 b r2 220
+C2 b 0 2p
+.ac dec 15 1meg 2g
+.end

@@ -322,9 +322,19 @@ includes the text uses those cards, so this is an error for all of them.
 resistance is the ngspice 47 instance parameter `AC=`, and `RAC=` is rejected
 with `unknown parameter (rac)` as in 47 (a `.model` card ignores `RAC`).
 Keywords that ngspice 47 accepts but neospice does not
-implement are still accepted, for example `noisy` on a constant R and `bv_max` on R. A transmission
-line without `TD=` or `F=` uses the ngspice 47 defaults `NL=0.25` and
-`F=1e9`.
+implement are still accepted, for example `noisy` on a constant R and `bv_max` on R.
+
+**Transmission lines.** The T card reads the ngspice 47 TRApTable keywords:
+`Z0` (or `ZO`), `TD`, `F`, `NL`, `V1`, `I1`, `V2`, `I2`, `IC=v1,i1,v2,i2`,
+`REL` and `ABS`. Another keyword fails with "unknown parameter (x)", an IC
+with more than four values or an output-only keyword fails as in 47, and a
+card without `Z0` fails with "transmission line z0 must be given". `Z0` has
+no sign check. Without `TD`, the delay is `NL/F` with the defaults
+`NL=0.25` and `F=1e9`. The O card reads `V1`, `I1`, `V2`, `I2` and `IC=` as
+SPICE numbers. The LTRA model reads the LTRAmPTable keywords; `HALFCONTROL`,
+`FULLCONTROL`, `CHOPREL` and `CHOPABS` are not in it and are ignored.
+`.options trytocompact` makes LTRA use linear interpolation and compact its
+history, as `ltrasetup.c` and `LTRAaccept` do.
 
 `tests/unit/test_input_error_parity.cpp` runs a deck for each fatal class
 through the ngspice 47 CLI and through neospice. It asserts that both reject

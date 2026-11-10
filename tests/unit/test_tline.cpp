@@ -7,6 +7,7 @@
 #include "core/ac.hpp"
 #include "core/transient.hpp"
 #include "core/types.hpp"
+#include "core/ckt_mode.hpp"
 #include <cmath>
 #include <vector>
 
@@ -22,48 +23,74 @@ TEST(TLine, ConstructionBasic) {
     EXPECT_DOUBLE_EQ(tl.td(), 1e-9);
 }
 
+// TRAsetup creates i1, i2, int1 and int2 with CKTmkVolt, after the ports.
+static void declare_unknowns(TransmissionLine& tl, Circuit& ckt, int ports) {
+    for (int i = 0; i < ports; ++i) ckt.node("p" + std::to_string(i));
+    tl.declare_internal_nodes(ckt);
+}
+
 TEST(TLine, StampPattern) {
     TransmissionLine tl("T1", 0, GROUND_INTERNAL, 1, GROUND_INTERNAL, 50.0, 1e-9);
-    int32_t next = 2;
-    tl.assign_branch_index(next);
-    EXPECT_EQ(next, 4);
-    SparsityBuilder builder(next);
+    Circuit ckt;
+    declare_unknowns(tl, ckt, 2);
+    EXPECT_EQ(ckt.num_nodes(), 6);
+    EXPECT_EQ(tl.br1(), 2);
+    EXPECT_EQ(tl.br2(), 3);
+    EXPECT_EQ(tl.int1(), 4);
+    EXPECT_EQ(tl.int2(), 5);
+    // The internal unknowns are voltage-type, as CKTmkVolt makes them.
+    for (int i = 2; i < 6; ++i) EXPECT_TRUE(ckt.is_voltage_variable(i));
+    SparsityBuilder builder(ckt.num_nodes());
     tl.stamp_pattern(builder);
     auto pattern = builder.build();
-    // Two port KCL entries and two rows with four branch-equation entries.
-    EXPECT_EQ(pattern.nnz(), 10);
+    // The 22 TSTALLOC entries less the six on the grounded negative nodes.
+    EXPECT_EQ(pattern.nnz(), 16);
 }
 
 TEST(TLine, StampPatternBothPortsFloating) {
     TransmissionLine tl("T1", 0, 1, 2, 3, 50.0, 1e-9);
-    int32_t next = 4;
-    tl.assign_branch_index(next);
-    SparsityBuilder builder(next);
+    Circuit ckt;
+    declare_unknowns(tl, ckt, 4);
+    SparsityBuilder builder(ckt.num_nodes());
     tl.stamp_pattern(builder);
     auto pattern = builder.build();
-    EXPECT_EQ(pattern.nnz(), 16);
+    EXPECT_EQ(pattern.nnz(), 22);
+    // TRAsetup reserves no diagonal on the branch rows.
+    EXPECT_LT(pattern.find_offset(tl.br1(), tl.br1()), 0);
+    EXPECT_LT(pattern.find_offset(tl.br2(), tl.br2()), 0);
 }
 
 TEST(TLine, DCStampShortCircuit) {
     TransmissionLine tl("T1", 0, GROUND_INTERNAL, 1, GROUND_INTERNAL, 50.0, 1e-9);
-    int32_t next = 2;
-    tl.assign_branch_index(next);
-    SparsityBuilder builder(next);
+    Circuit ckt;
+    declare_unknowns(tl, ckt, 2);
+    const int n = ckt.num_nodes();
+    SparsityBuilder builder(n);
     tl.stamp_pattern(builder);
     auto pattern = builder.build();
     tl.assign_offsets(pattern);
     NumericMatrix mat(pattern);
-    std::vector<double> rhs(next, 0.0), voltages(next, 0.0);
+    std::vector<double> rhs(n, 0.0), voltages(n, 0.0);
+    SimOptions options;
+    options.gmin = 1e-3;
+    IntegratorCtx ctx;
+    ctx.mode = MODEDCOP_BIT;
+    ctx.options = &options;
+    tls_integrator_ctx = &ctx;
     tl.evaluate(voltages, mat, rhs);
-    // V1 - V2 - Z0*(I1+I2) = 0 and its symmetric counterpart enforce
-    // an exact differential short and current continuity without huge stamps.
-    EXPECT_DOUBLE_EQ(mat.value(pattern.offset(2, 0)), 1.0);
-    EXPECT_DOUBLE_EQ(mat.value(pattern.offset(2, 1)), -1.0);
-    EXPECT_DOUBLE_EQ(mat.value(pattern.offset(3, 0)), -1.0);
-    EXPECT_DOUBLE_EQ(mat.value(pattern.offset(3, 1)), 1.0);
-    for (int row : {2, 3})
-        for (int col : {2, 3})
-            EXPECT_DOUBLE_EQ(mat.value(pattern.offset(row, col)), -50.0);
+    tls_integrator_ctx = nullptr;
+    // traload.c MODEDC: V(int1) - V(pos2) - (1-gmin)*Z0*I2 = 0 and the
+    // symmetric row, with the port conductance 1/Z0 from pos to int.
+    const auto at = [&](int r, int c) { return mat.value(pattern.offset(r, c)); };
+    EXPECT_DOUBLE_EQ(at(tl.br1(), tl.int1()), 1.0);
+    EXPECT_DOUBLE_EQ(at(tl.br1(), 1), -1.0);
+    EXPECT_DOUBLE_EQ(at(tl.br1(), tl.br2()), -(1 - 1e-3) * 50.0);
+    EXPECT_DOUBLE_EQ(at(tl.br2(), tl.int2()), 1.0);
+    EXPECT_DOUBLE_EQ(at(tl.br2(), 0), -1.0);
+    EXPECT_DOUBLE_EQ(at(tl.br2(), tl.br1()), -(1 - 1e-3) * 50.0);
+    EXPECT_DOUBLE_EQ(at(0, 0), 1.0 / 50.0);
+    EXPECT_DOUBLE_EQ(at(0, tl.int1()), -1.0 / 50.0);
+    EXPECT_DOUBLE_EQ(at(tl.int1(), tl.br1()), 1.0);
     for (double value : rhs) EXPECT_EQ(value, 0.0);
 }
 
@@ -257,8 +284,12 @@ TEST(TLineDC, PreservesIndependentPortCommonMode) {
     const auto result = solve_dc(ckt);
     ASSERT_TRUE(result.status.converged);
     EXPECT_NEAR(result.voltage("ret"), 3.0, 1e-13);
-    EXPECT_NEAR(result.voltage("out"), 4.0, 1e-13);
-    EXPECT_NEAR(result.current("v1"), -0.02, 1e-14);
+    // traload.c MODEDC stamps -(1-CKTgmin)*Z0 on the cross terms, so the line
+    // is a gmin*Z0 series resistance: ngspice 47 gives v(out)-4 = -9.99645e-13
+    // and i(v1)+0.02 = 1.999095e-14 for this deck.
+    const double series = 1e-12 * 50.0;
+    EXPECT_NEAR(result.voltage("out"), 3.0 + 50.0 / (50.0 + series), 1e-15);
+    EXPECT_NEAR(result.current("v1"), -1.0 / (50.0 + series), 1e-16);
 }
 
 TEST(TLineAC, MatchedPhaseAtAndAroundResonances) {
@@ -450,10 +481,10 @@ TEST(TLineTransient, DelayedWaveSlopeControlsBreakpointsAndTruncation) {
     for (int coordinate = 0; coordinate < 4; ++coordinate) {
         SCOPED_TRACE(coordinate);
         TransmissionLine tl("T1", 0, GROUND_INTERNAL, 1, GROUND_INTERNAL, 50, 10e-9);
-        int32_t next = 2;
-        tl.assign_branch_index(next);
+        Circuit ckt;
+        declare_unknowns(tl, ckt, 2);
         tl.set_transient(true);
-        std::vector<double> solution(4, 0.0);
+        std::vector<double> solution(ckt.num_nodes(), 0.0);
         tl.init_dc_state(solution);
         IntegratorCtx ctx;
         ctx.delta = ctx.delta_old[0] = ctx.delta_old[1] = ctx.delta_old[2] = 1e-9;
@@ -477,10 +508,10 @@ TEST(TLineTransient, DelayedWaveSlopeControlsBreakpointsAndTruncation) {
 
 TEST(TLineTransient, CloselySpacedAcceptDoesNotReplaceDelayedHistory) {
     TransmissionLine tl("T1", 0, GROUND_INTERNAL, 1, GROUND_INTERNAL, 50, 10e-9);
-    int32_t next = 2;
-    tl.assign_branch_index(next);
+    Circuit ckt;
+    declare_unknowns(tl, ckt, 2);
     tl.set_transient(true);
-    std::vector<double> solution(4, 0.0);
+    std::vector<double> solution(ckt.num_nodes(), 0.0);
     tl.init_dc_state(solution);
     IntegratorCtx ctx;
     ctx.delta_old[0] = ctx.delta_old[1] = 1e-9;

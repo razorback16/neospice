@@ -44,7 +44,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device. E/G `FREQ {expr} [=] [MAG\|DB\|RAD\|DEG\|R_I] table` (Touchstone converters) is lowered as `replace_freq` does: an XSPICE `xfer` A device (DC and transient gain `table[0].real`, AC gain interpolated from the table), with a B source when the expression is not a node or `v(node[,node])` |
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE |
 | Switches | S (voltage), W (current), with the 47 hysteresis state machines, step truncation and AC state, `ON`/`OFF` initial state and the `gmin` default off conductance. See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
-| Transmission lines | T (lossless Branin), O (LTRA: RC/RG/LC/RLC) |
+| Transmission lines | T (lossless, ngspice 47 TRA), O (LTRA: RC/RG/LC/RLC, `.options trytocompact`) |
 | Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS9 (levels 1/2/3/9) |
@@ -270,7 +270,7 @@ OFF during VBIC UIC initialization. See [VBIC scope](vbic-compatibility.md).
 
 ### Transient behavior
 
-Transient tests cover JFET2, MOS3, VBIC, RLC, and LTRA fixtures against ngspice 47.
+Transient tests cover JFET2, MOS3, VBIC, RLC, T and LTRA fixtures against ngspice 47.
 UIC loads prescribed state without a DC solve, retains the flag during time
 stepping, and starts output at the first accepted step. Capacitor node `.ic`
 values supply omitted instance ICs. Output interpolation changes sampling,

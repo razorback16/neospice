@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #ifndef M_PI
@@ -423,7 +424,8 @@ void rlcCoeffsSetup(double* h1dashfirstcoeff, double* h2firstcoeff,
                 besselarg = (hilimit1 > T) ? alpha * std::sqrt(hilimit1*hilimit1 - T*T) : 0.0;
 
             if (doh2) {
-                double h2hivalue2 = h2hivalue1;
+                double h2lovalue2 = h2lovalue1;  // previous lovalue1
+                double h2hivalue2 = h2hivalue1;  // previous hivalue1
                 double h2dummy2 = h2dummy1;
                 h2lovalue1 = h2hivalue2;
                 bessi1overxterm = bessI1xOverX(besselarg);
@@ -432,7 +434,7 @@ void rlcCoeffsSetup(double* h1dashfirstcoeff, double* h2firstcoeff,
                 h2dummy1 = twiceintlinfunc(lolimit1, hilimit1, lolimit1,
                     h2lovalue1, h2hivalue1, lolimit1, hilimit1) / delta1;
                 h2coeffs[i] = h2dummy1 - h2dummy2 +
-                    intlinfunc(lolimit2, hilimit2, h2lovalue1, h2hivalue1,
+                    intlinfunc(lolimit2, hilimit2, h2lovalue2, h2hivalue2,
                                lolimit2, hilimit2);
                 if (std::fabs(h2coeffs[i]) <= h2relval) doh2 = 0;
             } else {
@@ -675,7 +677,7 @@ double lteCalculate(double curtime,
 // LTRAModel::setup()
 // ========================================================================
 
-bool LTRAModel::setup(double ckt_reltol, double ckt_abstol) {
+bool LTRAModel::setup(double ckt_reltol, double ckt_abstol, bool try_to_compact) {
     if (stLineReltol == 0.0) stLineReltol = ckt_reltol;
     if (stLineAbstol == 0.0) stLineAbstol = ckt_abstol;
 
@@ -706,11 +708,17 @@ bool LTRAModel::setup(double ckt_reltol, double ckt_abstol) {
         return false;
     }
 
-    // Set interpolation defaults
+    // Set interpolation defaults (ltraset.c)
     if (howToInterp != LTRA_INTERP_LIN &&
         howToInterp != LTRA_INTERP_QUAD &&
         howToInterp != LTRA_INTERP_MIXED) {
-        howToInterp = LTRA_INTERP_QUAD;
+        if (try_to_compact) {
+            howToInterp = LTRA_INTERP_LIN;
+            std::fprintf(stderr, "Warning: using linear interpolation because "
+                                 "trytocompact option specified\n");
+        } else {
+            howToInterp = LTRA_INTERP_QUAD;
+        }
     }
 
     // Compute derived parameters
@@ -748,13 +756,12 @@ bool LTRAModel::setup(double ckt_reltol, double ckt_abstol) {
                 double y1big = ltra::rlcH2Func(xbig, td, alpha, beta);
                 double y1mid = ltra::rlcH2Func(xmid, td, alpha, beta);
                 double y1small = ltra::rlcH2Func(xsmall, td, alpha, beta);
-                double y2big = ltra::rlcH3dashFunc(xbig, td, beta, beta);
-                double y2mid = ltra::rlcH3dashFunc(xmid, td, beta, beta);
-                double y2small = ltra::rlcH3dashFunc(xsmall, td, beta, beta);
+                // ltratemp.c:113-118 evaluates the h2 check twice; its h3dash
+                // samples (y2) are computed but never tested.
                 int done = ltra::straightLineCheck(xbig, y1big, xmid, y1mid, xsmall,
                     y1small, stLineReltol, stLineAbstol) +
-                    ltra::straightLineCheck(xbig, y2big, xmid, y2mid, xsmall,
-                    y2small, stLineReltol, stLineAbstol);
+                    ltra::straightLineCheck(xbig, y1big, xmid, y1mid, xsmall,
+                    y1small, stLineReltol, stLineAbstol);
                 if (done == 2 || iters > maxiter) break;
                 xbig = xmid;
                 xmid = 0.5 * (xbig + xsmall);
@@ -961,23 +968,17 @@ void LossyTransmissionLine::evaluate(
 
     // Save initial conditions at start of transient
     if (initTran) {
+        // ltraload.c: without UIC the initial values always come from
+        // CKTrhsOld; the instance IC values are used only under UIC.
         if (!(ctx.mode & 0x10000)) { // !MODEUIC — use DC OP values
-            if (!icV1Given_) {
-                double vp1p = (p1p_ >= 0) ? voltages[p1p_] : 0.0;
-                double vp1n = (p1n_ >= 0) ? voltages[p1n_] : 0.0;
-                initVolt1_ = vp1p - vp1n;
-            }
-            if (!icV2Given_) {
-                double vp2p = (p2p_ >= 0) ? voltages[p2p_] : 0.0;
-                double vp2n = (p2n_ >= 0) ? voltages[p2n_] : 0.0;
-                initVolt2_ = vp2p - vp2n;
-            }
-            if (!icC1Given_) {
-                initCur1_ = (br1_ >= 0 && br1_ < (int32_t)voltages.size()) ? voltages[br1_] : 0.0;
-            }
-            if (!icC2Given_) {
-                initCur2_ = (br2_ >= 0 && br2_ < (int32_t)voltages.size()) ? voltages[br2_] : 0.0;
-            }
+            double vp1p = (p1p_ >= 0) ? voltages[p1p_] : 0.0;
+            double vp1n = (p1n_ >= 0) ? voltages[p1n_] : 0.0;
+            initVolt1_ = vp1p - vp1n;
+            double vp2p = (p2p_ >= 0) ? voltages[p2p_] : 0.0;
+            double vp2n = (p2n_ >= 0) ? voltages[p2n_] : 0.0;
+            initVolt2_ = vp2p - vp2n;
+            initCur1_ = (br1_ >= 0 && br1_ < (int32_t)voltages.size()) ? voltages[br1_] : 0.0;
+            initCur2_ = (br2_ >= 0 && br2_ < (int32_t)voltages.size()) ? voltages[br2_] : 0.0;
         }
     }
 
@@ -1040,8 +1041,10 @@ void LossyTransmissionLine::evaluate(
             // Clamp: if timestep > delay, i might equal timeIndex
             if (i == timeIndex) i--;
             if (i < 0) {
-                // Cannot find delayed timepoint — should not happen
-                tdover = false;
+                // ltraload.c: "cannot find delayed timepoint" returns
+                // E_INTERN, which ends NIiter; dctran cuts the timestep.
+                tls_device_load_error = true;
+                return;
             } else {
                 isaved = i;
                 double t2 = times_[i];
@@ -1167,7 +1170,7 @@ void LossyTransmissionLine::evaluate(
         // -----------------------------------------------------------
         // RLC convolution
         // -----------------------------------------------------------
-        if (m.specialCase == LTRA_CASE_RLC && timeIndex > 0) {
+        if (m.specialCase == LTRA_CASE_RLC) {
             // Convolution of h1dash with v1 and v2
             double d1 = 0.0, d2 = 0.0;
             for (int i = timeIndex; i > 0; i--) {
@@ -1232,7 +1235,7 @@ void LossyTransmissionLine::evaluate(
         // -----------------------------------------------------------
         // RC convolution
         // -----------------------------------------------------------
-        if (m.specialCase == LTRA_CASE_RC && timeIndex > 0) {
+        if (m.specialCase == LTRA_CASE_RC) {
             // h1dash convolution with v1 and v2
             double d1 = 0.0, d2 = 0.0;
             for (int i = timeIndex; i > 0; i--) {
@@ -1467,19 +1470,14 @@ void LossyTransmissionLine::init_dc_state(const std::vector<double>& solution) {
     double cur1 = (br1_ >= 0 && br1_ < (int32_t)solution.size()) ? solution[br1_] : 0.0;
     double cur2 = (br2_ >= 0 && br2_ < (int32_t)solution.size()) ? solution[br2_] : 0.0;
 
-    // Store initial conditions (from DC OP if not already set by IC=)
-    if (!icV1Given_) initVolt1_ = v1;
-    if (!icV2Given_) initVolt2_ = v2;
-    if (!icC1Given_) initCur1_ = cur1;
-    if (!icC2Given_) initCur2_ = cur2;
-
-    // Seed history with t=0 point
-    // Use IC values if given (they override DC OP), matching ngspice behavior
+    // The initial values (LTRAinitVolt1/2, LTRAinitCur1/2) are set by the
+    // MODEINITTRAN load: from CKTrhsOld without UIC, else from the instance
+    // values. LTRAaccept at time 0 stores CKTrhsOld as timepoint 0.
     if (times_.empty()) {
-        v1_.push_back(icV1Given_ ? initVolt1_ : v1);
-        i1_.push_back(icC1Given_ ? initCur1_ : cur1);
-        v2_.push_back(icV2Given_ ? initVolt2_ : v2);
-        i2_.push_back(icC2Given_ ? initCur2_ : cur2);
+        v1_.push_back(v1);
+        i1_.push_back(cur1);
+        v2_.push_back(v2);
+        i2_.push_back(cur2);
         times_.push_back(0.0);
 
         // Ensure coefficient arrays are large enough
@@ -1531,6 +1529,54 @@ double LossyTransmissionLine::compute_trunc(const IntegratorCtx& ctx,
     }
 
     return result;
+}
+
+double LossyTransmissionLine::trunc_timestep(const IntegratorCtx& ctx,
+        const std::vector<double>& solution) const {
+    const auto& m = *model_;
+    double time_step = 1e30;
+    if (!transient_ || times_.size() < 2) return time_step;
+    if ((m.specialCase != LTRA_CASE_LC && m.specialCase != LTRA_CASE_RLC) ||
+        m.stepLimit == LTRA_STEP_LIMIT)
+        return time_step;
+    const auto x = [&](int32_t index) { return index >= 0 ? solution[index] : 0.0; };
+    const int k = static_cast<int>(times_.size()) - 1;   // CKTtimeIndex
+    const double i1 = ((x(p2p_) - x(p2n_)) * m.Y0 + x(br2_)) * m.attenuation;
+    const double i2 = (v2_[k] * m.Y0 + i2_[k]) * m.attenuation;
+    const double i3 = (v2_[k - 1] * m.Y0 + i2_[k - 1]) * m.attenuation;
+    const double i4 = ((x(p1p_) - x(p1n_)) * m.Y0 + x(br1_)) * m.attenuation;
+    const double i5 = (v1_[k] * m.Y0 + i1_[k]) * m.attenuation;
+    const double i6 = (v1_[k - 1] * m.Y0 + i1_[k - 1]) * m.attenuation;
+    const double d1 = (i1 - i2) / (ctx.current_time - times_[k]);
+    const double d2 = (i2 - i3) / (times_[k] - times_[k - 1]);
+    const double d3 = (i4 - i5) / (ctx.current_time - times_[k]);
+    const double d4 = (i5 - i6) / (times_[k] - times_[k - 1]);
+    if ((std::fabs(d1 - d2) >= m.reltol * std::max(std::fabs(d1), std::fabs(d2)) + m.abstol) ||
+        (std::fabs(d3 - d4) >= m.reltol * std::max(std::fabs(d3), std::fabs(d4)) + m.abstol))
+        time_step = std::min(time_step, m.td);
+    return time_step;
+}
+
+bool LossyTransmissionLine::history_on_straight_line() const {
+    const int k = static_cast<int>(times_.size()) - 1;   // CKTtimeIndex
+    if (k < 2) return false;
+    const auto& m = *model_;
+    const double t1 = times_[k - 2], t2 = times_[k - 1], t3 = times_[k];
+    for (const auto* hist : {&v1_, &v2_, &i1_, &i2_}) {
+        const auto& h = *hist;
+        if (!ltra::straightLineCheck(t1, h[k - 2], t2, h[k - 1], t3, h[k],
+                                     m.stLineReltol, m.stLineAbstol))
+            return false;
+    }
+    return true;
+}
+
+void LossyTransmissionLine::compact_history() {
+    const size_t k = times_.size() - 1;
+    for (auto* hist : {&v1_, &v2_, &i1_, &i2_, &times_}) {
+        (*hist)[k - 1] = (*hist)[k];
+        hist->pop_back();
+    }
 }
 
 double LossyTransmissionLine::compute_trunc_ltra(double /*currentTime*/,

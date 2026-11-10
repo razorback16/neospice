@@ -471,4 +471,9 @@ private:
 // parameter through the Device interface.  nullptr outside a Newton pass.
 extern thread_local const IntegratorCtx* tls_integrator_ctx;
 
+// Set by a device whose load fails (a nonzero return of its ngspice DEVload,
+// such as LTRAload's E_INTERN). NIiter returns that error at once, which the
+// transient driver treats as non-convergence. newton_solve clears it.
+extern thread_local bool tls_device_load_error;
+
 } // namespace neospice

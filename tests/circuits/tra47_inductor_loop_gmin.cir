@@ -1,0 +1,11 @@
+* T line in a loop of DC inductor shorts, with a large gmin
+.options gmin=1e-6
+V1 in 0 DC 2
+R1 in a 100
+T1 a 0 b c Z0=75 TD=3n
+L1 a b 10n
+L2 0 c 10n
+R2 b c 200
+R3 c 0 300
+.op
+.end

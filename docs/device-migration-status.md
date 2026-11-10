@@ -136,7 +136,8 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | SW, CSW | switch.cpp | swload.c, cswload.c, swtrunc.c, cswtrunc.c, swacload.c, cswacld.c | — | — | 47 | None. SW and CSW are translated separately; the switch state and control value are the two circuit states of each instance. Hand-translated (no migrator descriptor). `swpzload.c` and `cswpzld.c` equal the AC load, which neospice's pole-zero analysis uses. Not ported: `swnoise.c`, `cswnoise.c` |
 | RES | resistor.cpp | resnoise.c | 86 | 89 | 47 | None |
 | RES, CAP, IND | resistor.cpp, capacitor.cpp, inductor.cpp | restemp.c, captemp.c, indtemp.c (messages) | — | — | n/a | The "dtemp ignored" message, silenced during sensitivity analysis, is not printed |
-| TRA | tline.cpp | traacct.c | 207 | 207 | 47 | None |
+| TRA | tline.cpp, netlist_parser.cpp | trasetup.c, tratemp.c, traload.c, traacld.c, traacct.c, tratrunc.c, traparam.c | — | — | 47 | None. The four `CKTmkVolt` unknowns (i1, i2, int1, int2) and the 22 TSTALLOC entries; the MODEDC cross terms `-(1-CKTgmin)*Z0`; the MODEINITTRAN delay table from the operating point or from V1/I1/V2/I2 under UIC; the MODEINITPRED interpolation, including the early return when two delay times are equal. The T card reads the TRApTable keywords, needs Z0 and does not check its sign; TD defaults to NL/F. As in 47, TD=0 fails with "Timestep too small" |
+| LTRA | ltra.cpp, netlist_parser.cpp, transient.cpp, newton.cpp | ltraload.c, ltramisc.c, ltratrunc.c, ltraacct.c, ltrasetup.c, ltrampar.c | — | — | 47 | None for the RC, LC and RLC lines. The RLC and RC convolutions run from the first timepoint; the h2 integral uses `h2lovalue2`/`h2hivalue2`; MODEINITTRAN without UIC takes the port values from the operating point; `LTRAtrunc` cuts the step to TD on a slope change with NOSTEPLIMIT; `maxSafeStep` uses the circuit reltol and abstol; `.options trytocompact` selects linear interpolation and compacts the history; a missing delayed timepoint fails the Newton iteration. HALFCONTROL, CHOPREL, CHOPABS and FULLCONTROL are not model parameters. As in 47, `trytocompact` on an LC line does not finish |
 
 ### VBIC
 
@@ -256,6 +257,19 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
    started off, and the default `ROFF` was 1e12 Ω whatever `gmin` was.
    `tests/unit/test_native_passive47.cpp` compares each item with ngspice 47.
 
+10. **Transmission lines (fixed November 2026).** The T element had no
+    internal unknowns and stamped the exact cross term `-Z0` at DC. With an
+    inductor across both ports (the KFB101 and KFB801 subcircuits), the T and
+    inductor equations were then dependent and the operating point was wrong;
+    47's `-(1-CKTgmin)*Z0` leaves a `gmin*Z0` series resistance and every node
+    at 0.5 V. The T card now reads only the TRApTable keywords. The LTRA load
+    skipped the convolutions at the first timepoint, took the h2 integral
+    from the h1 bounds, kept IC= values without UIC, read V1/I1/V2/I2 without
+    SPICE suffixes, ignored the step limit with NOSTEPLIMIT, used fixed
+    tolerances in `maxSafeStep`, ignored `trytocompact` and read four
+    keywords that 47 does not have. `tests/unit/test_tra47.cpp` and
+    `tests/unit/test_ltra47.cpp` compare each item with ngspice 47.
+
 Other open differences:
 
 - JFET and MES `UIC` initial conditions (`getic`) are parsed and stored, but
@@ -280,3 +294,5 @@ The [roadmap](ROADMAP.md) tracks additional models and Verilog-A work.
 | BJT | Re-migrated from 47 (temp/area scaling, load, setup, tables, AC excess phase, noise, trunc, ask, SOA, instance table). |
 | MOS1, MOS3, MOS9 | Noise (`NLEV`, `GDSNOI`, instance temperature, single `M`), ask, convTest and trunc re-migrated from 47; the MOS1 `TRANOP` convTest skip removed. |
 | VBIC | Re-migrated from 47 (def, tables, mpar, setup, temp, electro-thermal load, acld, conv, trunc, ask, noise, instance table, five-terminal Q card). |
+| TRA | Re-migrated from 47 (setup, temp, load, AC load, accept, trunc, parameter table). |
+| LTRA | Load, trunc, setup and model table fixes from 47 (RC, LC and RLC lines). |

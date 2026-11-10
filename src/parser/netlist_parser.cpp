@@ -135,6 +135,33 @@ static bool restore_card_checkpoint(ParseState& state, const CardCheckpoint& cp)
     return true;
 }
 
+// The word INPgetTok (spicelib/parser/inpgtok.c) reads from the start of
+// `text`: it stops at a separator, at '*', '/' or '^', and at a '+' or '-'
+// that follows a digit-less or completed number.
+static std::string inp_get_tok_word(const std::string& text) {
+    size_t end = 0;
+    int signstate = 0;
+    for (; end < text.size(); ++end) {
+        const char c = text[end];
+        if (c == ' ' || c == '\t' || c == '\r' || c == '=' || c == '(' || c == ')' ||
+            c == ',' || c == '*' || c == '/' || c == '^')
+            break;
+        if (c == '+' || c == '-') {
+            if (signstate == 1 || signstate == 3) break;
+            signstate += 1;
+            continue;
+        }
+        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.')
+            signstate = signstate > 1 ? 3 : 1;
+        else if (std::tolower(static_cast<unsigned char>(c)) == 'e' && signstate == 1)
+            signstate = 2;
+        else
+            signstate = 3;
+    }
+    if (end == 0 && !text.empty()) end = 1;
+    return text.substr(0, end);
+}
+
 // ngspice 47 INPdevParse (spicelib/parser/inpdpar.c) looks every keyword
 // after the device value up in the device's instance parameter table and
 // fails the card with "unknown parameter (name)" when it is absent. These
@@ -2861,6 +2888,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         // variable; a bare word is a CP_BOOL, which is what
                         // traninit.c asks cp_getvar for.
                         else if (flag == "nostepsizelimit") ckt.options.nostepsizelimit = true;
+                        else if (flag == "trytocompact") ckt.options.trytocompact = true;
                         continue;
                     }
                     std::string key = to_lower(tokens[i].substr(0, eq_pos));
@@ -4517,63 +4545,100 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t tp2p = node_raw(tokens[3]);
             int32_t tp2n = node_raw(tokens[4]);
 
-            double tz0 = 0.0, ttd = -1.0, tf = -1.0, tnl = -1.0;
+            // ngspice 47 INP2T reads the keywords through INPdevParse and the
+            // TRApTable (tra.c); TRAparam (traparam.c) stores each value with
+            // its Given flag, in card order.
+            double tz0 = 0.0, ttd = 0.0, tf = 0.0, tnl = 0.0;
+            bool z0_given = false, td_given = false, f_given = false, nl_given = false;
             double ic_v1 = 0, ic_i1 = 0, ic_v2 = 0, ic_i2 = 0;
-            bool z0_given = false, ic_given = false;
-            for (size_t i = 5; i < tokens.size(); ++i) {
-                auto eq = tokens[i].find('=');
-                if (eq == std::string::npos) continue;
-                std::string key = to_lower(tokens[i].substr(0, eq));
+            double trel = 1.0, tabs = 1.0;
+            static constexpr const char* kKeys[] = {
+                "z0", "zo", "f", "td", "nl", "v1", "v2", "i1", "i2", "rel", "abs", "ic"};
+            const auto is_key = [](const std::string& k) {
+                return std::find_if(std::begin(kKeys), std::end(kKeys),
+                    [&](const char* kw) { return k == kw; }) != std::end(kKeys);
+            };
+            size_t first = 5;
+            // INPdevParse reads an optional leading number, which INP2T ignores.
+            if (first < tokens.size() && tokens[first].find('=') == std::string::npos) {
+                try { parse_spice_number(tokens[first]); ++first; } catch (...) {}
+            }
+            for (size_t i = first; i < tokens.size(); ++i) {
+                const auto eq = tokens[i].find('=');
+                if (eq == 0) continue;
+                std::string key, val_str;
+                if (eq != std::string::npos) {
+                    key = to_lower(tokens[i].substr(0, eq));
+                    val_str = tokens[i].substr(eq + 1);
+                } else {
+                    // A keyword and its value as separate tokens.
+                    key = to_lower(tokens[i]);
+                    if (is_key(key) && i + 1 < tokens.size()) val_str = tokens[++i];
+                }
                 if (key == "ic") {
-                    std::string ic_str = tokens[i].substr(eq + 1);
+                    // IF_REALVEC; TRAparam takes one to four values.
                     std::vector<double> ic_vals;
-                    std::stringstream ss(ic_str);
+                    std::stringstream ss(val_str);
                     std::string tok;
                     while (std::getline(ss, tok, ',')) {
+                        if (tok.empty()) continue;
                         ic_vals.push_back(parse_spice_number(tok));
                     }
-                    if (ic_vals.size() >= 1) ic_v1 = ic_vals[0];
-                    if (ic_vals.size() >= 2) ic_i1 = ic_vals[1];
-                    if (ic_vals.size() >= 3) ic_v2 = ic_vals[2];
+                    if (ic_vals.empty() || ic_vals.size() > 4)
+                        card_error("Line %d: %s: no such parameter on this device or "
+                                   "parameter is missing", line.line_number, tname.c_str());
                     if (ic_vals.size() >= 4) ic_i2 = ic_vals[3];
-                    ic_given = true;
-                } else {
-                    std::string val_str = tokens[i].substr(eq + 1);
-                    double val;
-                    try {
-                        val = parse_spice_number(val_str);
-                    } catch (...) {
-                        try {
-                            val = eval_expression(val_str, state.params);
-                        } catch (...) {
-                            card_error("Line %d: T element '%s' cannot evaluate '%s=%s'",
-                                    line.line_number, tname.c_str(), key.c_str(), val_str.c_str());
-                            continue;
-                        }
-                    }
-                    if      (key == "z0" || key == "zo") { tz0 = val; z0_given = true; }
-                    else if (key == "td") { ttd = val; }
-                    else if (key == "f")  { tf  = val; }
-                    else if (key == "nl") { tnl = val; }
+                    if (ic_vals.size() >= 3) ic_v2 = ic_vals[2];
+                    if (ic_vals.size() >= 2) ic_i1 = ic_vals[1];
+                    ic_v1 = ic_vals[0];
+                    continue;
                 }
+                if (!is_key(key)) {
+                    // Output-only entries of TRApTable reach TRAparam's default.
+                    if (key == "pos_node1" || key == "neg_node1" || key == "pos_node2" ||
+                        key == "neg_node2" || key == "delays")
+                        card_error("Line %d: %s: no such parameter on this device or "
+                                   "parameter is missing", line.line_number, tname.c_str());
+                    card_error("Line %d: %s: unknown parameter (%s)", line.line_number,
+                               tname.c_str(), inp_get_tok_word(key).c_str());
+                }
+                double val;
+                try {
+                    val = parse_spice_number(val_str);
+                } catch (...) {
+                    try {
+                        val = eval_expression(val_str, state.params);
+                    } catch (...) {
+                        card_error("Line %d: T element '%s' cannot evaluate '%s=%s'",
+                                line.line_number, tname.c_str(), key.c_str(), val_str.c_str());
+                    }
+                }
+                if      (key == "z0" || key == "zo") { tz0 = val; z0_given = true; }
+                else if (key == "td") { ttd = val; td_given = true; }
+                else if (key == "f")  { tf  = val; f_given = true; }
+                else if (key == "nl") { tnl = val; nl_given = true; }
+                else if (key == "v1") { ic_v1 = val; }
+                else if (key == "i1") { ic_i1 = val; }
+                else if (key == "v2") { ic_v2 = val; }
+                else if (key == "i2") { ic_i2 = val; }
+                else if (key == "rel") { trel = val; }
+                else if (key == "abs") { tabs = val; }
             }
+            // trasetup.c: "transmission line z0 must be given" (E_BADPARM).
+            // Z0 has no sign check; tratemp.c takes TRAconduct = 1/Z0.
             if (!z0_given) {
-                card_error("Line %d: T element '%s' missing Z0=", line.line_number, tname.c_str());
-                continue;
+                card_error("Line %d: %s: transmission line z0 must be given",
+                           line.line_number, tname.c_str());
             }
-            if (tz0 <= 0.0) {
-                card_error("Line %d: T element '%s' Z0 must be positive", line.line_number, tname.c_str());
-                continue;
-            }
-            if (ttd < 0.0) {
-                // ngspice 47 TRAsetup (trasetup.c) defaults NL to 0.25 and F
-                // to 1e9 when not given; TRAtemp (tratemp.c) then sets
-                // TD = NL / F.
-                ttd = (tnl >= 0.0 ? tnl : 0.25) / (tf >= 0.0 ? tf : 1e9);
-            }
+            // trasetup.c defaults NL to 0.25 and F to 1e9; tratemp.c sets
+            // TD = NL / F when TD is not given. A given TD is used as is.
+            if (!nl_given) tnl = 0.25;
+            if (!f_given) tf = 1e9;
+            if (!td_given) ttd = tnl / tf;
             auto tl = std::make_unique<TransmissionLine>(tname, tp1p, tp1n, tp2p, tp2n, tz0, ttd);
-            if (ic_given)
-                tl->set_ic(ic_v1, ic_i1, ic_v2, ic_i2);
+            tl->set_ic(ic_v1, ic_i1, ic_v2, ic_i2);
+            tl->set_reltol(trel);
+            tl->set_abstol(tabs);
             ckt.add_device(std::move(tl));
 
         } else if (elem_type == 'o') {
@@ -4602,7 +4667,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     std::string val_str;
                     while (std::getline(iss, val_str, ',')) {
                         if (!val_str.empty()) {
-                            try { ic_vals.push_back(std::stod(val_str)); }
+                            try { ic_vals.push_back(parse_spice_number(val_str)); }
                             catch (...) { break; }
                         }
                     }
@@ -4611,16 +4676,16 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     if (ic_vals.size() >= 3) { ol.ic_v2 = ic_vals[2]; ol.ic_v2_given = true; }
                     if (ic_vals.size() >= 4) { ol.ic_i2 = ic_vals[3]; ol.ic_i2_given = true; }
                 } else if (tok_lower.substr(0, 3) == "v1=") {
-                    try { ol.ic_v1 = std::stod(tokens[ti].substr(3)); ol.ic_v1_given = true; }
+                    try { ol.ic_v1 = parse_spice_number(tokens[ti].substr(3)); ol.ic_v1_given = true; }
                     catch (...) {}
                 } else if (tok_lower.substr(0, 3) == "i1=") {
-                    try { ol.ic_i1 = std::stod(tokens[ti].substr(3)); ol.ic_i1_given = true; }
+                    try { ol.ic_i1 = parse_spice_number(tokens[ti].substr(3)); ol.ic_i1_given = true; }
                     catch (...) {}
                 } else if (tok_lower.substr(0, 3) == "v2=") {
-                    try { ol.ic_v2 = std::stod(tokens[ti].substr(3)); ol.ic_v2_given = true; }
+                    try { ol.ic_v2 = parse_spice_number(tokens[ti].substr(3)); ol.ic_v2_given = true; }
                     catch (...) {}
                 } else if (tok_lower.substr(0, 3) == "i2=") {
-                    try { ol.ic_i2 = std::stod(tokens[ti].substr(3)); ol.ic_i2_given = true; }
+                    try { ol.ic_i2 = parse_spice_number(tokens[ti].substr(3)); ol.ic_i2_given = true; }
                     catch (...) {}
                 }
             }
@@ -5250,11 +5315,10 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 else if (key == "abs") { lmodel->abstol = val; }
                 else if (key == "compactrel") { lmodel->stLineReltol = val; }
                 else if (key == "compactabs") { lmodel->stLineAbstol = val; }
-                else if (key == "choprel") { lmodel->chopReltol = val; }
-                else if (key == "chopabs") { lmodel->chopAbstol = val; }
+                // LTRAmPTable (ltra.c) has no choprel, chopabs, fullcontrol,
+                // halfcontrol, nl, freq, print or noprint entry, so 47 never
+                // sets them from a .model card.
                 else if (key == "nocontrol") { lmodel->lteConType = LTRA_CTRL_NONE; }
-                else if (key == "fullcontrol") { lmodel->lteConType = LTRA_CTRL_FULL; }
-                else if (key == "halfcontrol") { lmodel->lteConType = LTRA_CTRL_HALF; }
                 else if (key == "steplimit") { lmodel->stepLimit = LTRA_STEP_LIMIT; }
                 else if (key == "nosteplimit") { lmodel->stepLimit = LTRA_STEP_NOLIMIT; }
                 else if (key == "lininterp") { lmodel->howToInterp = LTRA_INTERP_LIN; }
@@ -5263,7 +5327,10 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 else if (key == "truncnr") { lmodel->truncNR = true; }
                 else if (key == "truncdontcut") { lmodel->truncDontCut = true; }
             }
-            if (!lmodel->setup(1e-3, 1e-12)) {
+            // ltraset.c takes the straight-line tolerances from CKTreltol
+            // and CKTabstol when compactrel/compactabs are not given.
+            if (!lmodel->setup(ckt.options.reltol, ckt.options.abstol,
+                               ckt.options.trytocompact)) {
                 card_error("Line %d: Invalid LTRA model parameters for '%s'",
                         ol.line_number, ol.model_name.c_str());
                 continue;

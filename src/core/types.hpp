@@ -59,6 +59,7 @@ struct SimOptions {
     bool newtrunc = false; // .option newtrunc: global node-voltage LTE
     double minbreak = 0.0; // .option minbreak (cktsopt.c OPT_MINBREAK); 0 = derive from delmin
     bool nostepsizelimit = false; // front-end variable read by traninit.c
+    bool trytocompact = false;    // cktsopt.c OPT_TRYTOCOMPACT (LTRA history compaction)
 
     // PSpice/LTspice compatibility mode (ngspice newcompat.ps || newcompat.lt,
     // selected via -D ngbehavior=ps/lt/psa). When set, devices apply the same
