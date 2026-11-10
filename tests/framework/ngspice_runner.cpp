@@ -117,6 +117,20 @@ DCResult NgspiceRunner::read_dc() {
     return result;
 }
 
+std::map<std::string, double> NgspiceRunner::read_last_values(const std::string& prefix) {
+    const std::string plot = find_plot(prefix);
+    std::map<std::string, double> values;
+    for (const auto& raw_name : vec_names(plot)) {
+        pvector_info vi = ng_.get_vec_info(plot + "." + raw_name);
+        if (!vi || vi->v_length == 0) continue;
+        const int last = vi->v_length - 1;
+        std::string name = raw_name;
+        std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+        values[name] = vi->v_compdata ? vi->v_compdata[last].cx_real : vi->v_realdata[last];
+    }
+    return values;
+}
+
 DCSweepResult NgspiceRunner::run_dc_sweep(const std::string& cir_path) {
     ng_.reset();
     ng_.load_circuit(cir_path);

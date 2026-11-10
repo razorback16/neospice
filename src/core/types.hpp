@@ -44,6 +44,18 @@ struct SimOptions {
     int itl1      = 100;    // DC iteration limit (alias for max_iter)
     int itl2      = 50;     // DC transfer/gmin continuation iteration limit
     int itl4      = 50;     // transient iteration limit per timepoint
+    // CKTop policy (ngspice 47 cktop.c, cktsopt.c; defaults from cktntask.c
+    // and the default 'optran 1 1 1 100n 10u 0' that cp_init runs).
+    bool noopiter = false;     // .options noopiter: skip CKTop's first NIiter
+    int gminsteps = 1;         // .options gminsteps: 1 dynamic+true gmin, >1 spice3 gmin, <1 none
+    int srcsteps  = 1;         // .options srcsteps: 1 Gillespie, >1 spice3 source stepping, <1 none
+    double gminfactor = 10.0;  // .options gminfactor (CKTgminFactor)
+    bool dyngmin = false;      // .options dyngmin front-end variable: only dynamic gmin
+    // OPtran (optran.c): the state the 'optran' command sets.  ngspice 47
+    // runs it by default with step 100n and final time 10u.
+    bool optran = true;
+    double optran_step  = 100e-9;
+    double optran_final = 10e-6;
     std::string method = "trap"; // integration method: "trap" or "gear"
     int lte_ref_mode = 0;       // LTE reference mode: 0=per-node, 1=max-all, 2=max-per-signal-over-time
     bool verbose  = false;

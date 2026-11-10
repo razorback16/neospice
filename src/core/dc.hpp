@@ -1,6 +1,7 @@
 #pragma once
 #include "core/circuit.hpp"
 #include "core/sim_status.hpp"
+#include "core/newton.hpp"
 #include "neospice/types.hpp"
 #include <span>
 #include <string>
@@ -143,6 +144,23 @@ struct DCSweepResult {
 
 DCResult solve_dc(Circuit& ckt);
 DCResult re_solve_dc(Circuit& ckt);
+
+class ISolver;
+
+/// The operating-point sequence of ngspice 47 CKTop (cktop.c), shared by .op,
+/// DC sweep points, the transient operating point, .tf and .pz.  `firstmode`
+/// and `continuemode` are CKTop's arguments: the analysis bit (MODEDCOP,
+/// MODETRANOP or MODEDCTRANCURVE) and the caller's MODEUIC bit, with
+/// MODEINITJCT and MODEINITFLOAT.  The first NIiter (skipped under
+/// .options noopiter) starts from `first_iter_mode` when it is not -1.
+/// Then come gmin stepping (gminsteps: 1 dynamic and true gmin, or dynamic
+/// only with dyngmin; above 1 spice3 gmin), source stepping (srcsteps: 1
+/// Gillespie, above 1 spice3) and OPtran.  The neospice-only aids run only
+/// after all of these have failed.  `status` records the stage that
+/// converged.
+NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution,
+                    int firstmode, int continuemode, SimStatus& status,
+                    NewtonWorkspace* workspace = nullptr, int first_iter_mode = -1);
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params);
 

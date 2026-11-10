@@ -56,120 +56,128 @@ struct DiagonalGminCleanup {
 };
 } // namespace
 
-// The rest of CKTop (cktop.c) after its first NIiter has failed: dynamic
-// gmin, true gmin, Gillespie source stepping and OPtran, in that order.  The
-// neospice-only aids follow strictly after the whole reference sequence, so
-// a circuit that any reference method solves never reaches them.
-//
-// `base_mode` is the analysis bit CKTop's caller passes in firstmode and
-// continuemode: MODEDCOP for the operating point (dcop.c) and
-// MODEDCTRANCURVE for a DC sweep point (dctrcurv.c).  On entry `result`
-// holds the failed first NIiter; on return it holds the last attempt.
-static void op_fallback_cascade(Circuit& ckt, ISolver& solver,
-                                std::vector<double>& solution,
-                                const std::vector<char>& pinned, int base_mode,
-                                NewtonResult& result, SimStatus& sim_status) {
+// ngspice 47 CKTop (cktop.c:25-110).  `result` and `status` take the last
+// attempt; the stage that converged is recorded in `status`.
+NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution,
+                    int firstmode, int continuemode, SimStatus& sim_status,
+                    NewtonWorkspace* workspace, int first_iter_mode) {
     const int32_t n = ckt.num_vars();
-    try {
-        result = gmin_stepping(ckt, solver, solution, ckt.options,
-                               base_mode | MODEINITJCT_BIT,
-                               base_mode | MODEINITFLOAT_BIT);
-        if (ckt.options.verbose)
-            std::cerr << "[dc] dynamic gmin stepping: converged=" << result.converged
-                      << " iters=" << result.iterations
-                      << " residual=" << result.residual << "\n";
-    } catch (const std::runtime_error& e) {
-        result.converged = false;
-        if (ckt.options.verbose)
-            std::cerr << "[dc] true gmin stepping threw: " << e.what() << "\n";
-    }
-    if (result.converged) {
+    const int base_mode = firstmode & ~INITF_MASK;
+    const SimOptions& o = ckt.options;
+    ckt.integrator_ctx.options = &ckt.options;
+    NewtonResult result;
+
+    auto record = [&](ConvergenceMethod method, const char* warning) {
+        sim_status.converged = true;
         sim_status.iterations = result.iterations;
-        sim_status.convergence_method = ConvergenceMethod::GMIN_STEPPING;
+        sim_status.convergence_method = method;
         sim_status.residual = result.residual;
         sim_status.worst_node_idx = result.worst_node_idx;
-        sim_status.gmin_steps = 1;
-        sim_status.warnings.push_back("dynamic gmin stepping used");
-    }
-    if (!result.converged) {
-        if (ckt.options.verbose)
-            std::cerr << "[dc] trying true gmin stepping\n";
+        if (method == ConvergenceMethod::GMIN_STEPPING) sim_status.gmin_steps = 1;
+        if (method == ConvergenceMethod::SOURCE_STEPPING) sim_status.source_steps = 1;
+        if (warning) sim_status.warnings.push_back(warning);
+    };
+    // One stage: a numerical exception is a failed stage, as a nonzero
+    // return is in CKTop.
+    auto attempt = [&](const char* label, auto&& run) {
         try {
-            result = true_gmin_stepping(ckt, solver, solution, ckt.options,
-                                        base_mode | MODEINITJCT_BIT,
-                                        base_mode | MODEINITFLOAT_BIT);
-            if (ckt.options.verbose)
-                std::cerr << "[dc] true gmin stepping: converged=" << result.converged
-                          << " iters=" << result.iterations
-                          << " residual=" << result.residual << "\n";
+            result = run();
         } catch (const std::runtime_error& e) {
             result.converged = false;
-            if (ckt.options.verbose)
-                std::cerr << "[dc] gmin stepping threw: " << e.what() << "\n";
+            if (o.verbose)
+                std::cerr << "[dc] " << label << " threw: " << e.what() << "\n";
         }
-        if (result.converged) {
-            sim_status.iterations = result.iterations;
-            sim_status.convergence_method = ConvergenceMethod::GMIN_STEPPING;
-            sim_status.residual = result.residual;
-            sim_status.worst_node_idx = result.worst_node_idx;
-            sim_status.gmin_steps = 1;
-            sim_status.warnings.push_back("true gmin stepping used");
+        if (o.verbose)
+            std::cerr << "[dc] " << label << ": converged=" << result.converged
+                      << " iters=" << result.iterations
+                      << " residual=" << result.residual << "\n";
+        return result.converged;
+    };
+
+    // The first NIiter(ckt, iterlim), unless .options noopiter goes
+    // directly to gmin stepping.
+    ckt.integrator_ctx.mode = firstmode;
+    if (!o.noopiter) {
+        if (first_iter_mode != -1) ckt.integrator_ctx.mode = first_iter_mode;
+        const bool ok = attempt("direct Newton", [&] {
+            return workspace
+                ? newton_solve(ckt, solver, solution, direct_attempt_options(ckt.options),
+                               *workspace)
+                : newton_solve(ckt, solver, solution, direct_attempt_options(ckt.options));
+        });
+        if (ok) {
+            record(ConvergenceMethod::DIRECT, nullptr);
+            return result;
+        }
+    } else {
+        result = NewtonResult{};
+    }
+
+    // Gmin stepping: gminsteps 1 runs dynamic gmin and then, unless the
+    // dyngmin variable is set, true gmin; a larger count runs spice3 gmin.
+    if (o.gminsteps >= 1) {
+        if (o.gminsteps == 1) {
+            if (attempt("dynamic gmin stepping", [&] {
+                    return gmin_stepping(ckt, solver, solution, ckt.options,
+                                         firstmode, continuemode);
+                })) {
+                record(ConvergenceMethod::GMIN_STEPPING, "dynamic gmin stepping used");
+                return result;
+            }
+            if (!o.dyngmin && attempt("true gmin stepping", [&] {
+                    return true_gmin_stepping(ckt, solver, solution, ckt.options,
+                                              firstmode, continuemode);
+                })) {
+                record(ConvergenceMethod::GMIN_STEPPING, "true gmin stepping used");
+                return result;
+            }
+        } else if (attempt("spice3 gmin stepping", [&] {
+                       return spice3_gmin_stepping(ckt, solver, solution, ckt.options,
+                                                   firstmode, continuemode);
+                   })) {
+            record(ConvergenceMethod::GMIN_STEPPING, "spice3 gmin stepping used");
+            return result;
         }
     }
-    if (!result.converged) {
-        if (ckt.options.verbose)
-            std::cerr << "[dc] trying source stepping\n";
-        // 5. Try source stepping
-        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
-        try {
-            result = source_stepping(ckt, solver, solution, ckt.options);
-            if (ckt.options.verbose)
-                std::cerr << "[dc] source stepping: converged=" << result.converged
-                          << " iters=" << result.iterations
-                          << " residual=" << result.residual << "\n";
-        } catch (const std::runtime_error& e) {
-            result.converged = false;
-            if (ckt.options.verbose)
-                std::cerr << "[dc] source stepping threw: " << e.what() << "\n";
-        }
-        if (result.converged) {
-            sim_status.iterations = result.iterations;
-            sim_status.convergence_method = ConvergenceMethod::SOURCE_STEPPING;
-            sim_status.residual = result.residual;
-            sim_status.worst_node_idx = result.worst_node_idx;
-            sim_status.source_steps = 1;
-            sim_status.warnings.push_back("source stepping used");
+
+    // Source stepping: srcsteps 1 runs Gillespie's, a larger count spice3's.
+    if (o.srcsteps >= 1) {
+        if (o.srcsteps == 1) {
+            ckt.integrator_ctx.mode = firstmode;
+            if (attempt("source stepping", [&] {
+                    return source_stepping(ckt, solver, solution, ckt.options);
+                })) {
+                record(ConvergenceMethod::SOURCE_STEPPING, "source stepping used");
+                return result;
+            }
+        } else if (attempt("spice3 source stepping", [&] {
+                       return spice3_source_stepping(ckt, solver, solution, ckt.options,
+                                                     firstmode, continuemode);
+                   })) {
+            record(ConvergenceMethod::SOURCE_STEPPING, "spice3 source stepping used");
+            return result;
         }
     }
-    if (!result.converged) {
-        if (ckt.options.verbose)
-            std::cerr << "[dc] trying op-transient (OPtran)\n";
-        // Match CKTop ordering exactly: OPtran follows failed source
-        // stepping immediately and starts from its last accepted state.
-        // Additional neospice-only fallbacks remain available below only
-        // if the reference OPtran path itself fails.
-        ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
-        try {
-            result = transient_operating_point(ckt, solver, solution, ckt.options);
-            if (ckt.options.verbose)
-                std::cerr << "[dc] op-transient: converged=" << result.converged
-                          << " iters=" << result.iterations
-                          << " residual=" << result.residual << "\n";
-        } catch (const std::runtime_error& e) {
-            result.converged = false;
-            if (ckt.options.verbose)
-                std::cerr << "[dc] op-transient threw: " << e.what() << "\n";
-        }
-        if (result.converged) {
-            // ngspice returns the final accepted transient point directly;
-            // a subsequent DC solve can select a different operating-point
-            // basin and therefore must not be inserted here.
-            sim_status.iterations = result.iterations;
-            sim_status.convergence_method = ConvergenceMethod::OP_TRANSIENT;
-            sim_status.residual = result.residual;
-            sim_status.worst_node_idx = result.worst_node_idx;
-            sim_status.warnings.push_back("op-transient (OPtran) used");
-        }
+
+    // OPtran; it returns at once when 'optran' has deselected it.  ngspice
+    // returns the final accepted transient point directly; a following DC
+    // solve could select another basin and so is not inserted here.
+    ckt.integrator_ctx.mode = base_mode | MODEINITJCT_BIT;
+    if (attempt("op-transient (OPtran)", [&] {
+            return transient_operating_point(ckt, solver, solution, ckt.options);
+        })) {
+        record(ConvergenceMethod::OP_TRANSIENT, "op-transient (OPtran) used");
+        return result;
+    }
+
+    // Here ngspice 47 reports that the operating point could not be found.
+    // The neospice-only aids below are deliberate exceptions to 47: they run
+    // only after the whole reference sequence has failed, so a circuit that
+    // any reference stage solves never reaches them.
+    std::vector<char> pinned(n, 0);
+    for (auto& [node_id, value] : ckt.nodeset) {
+        int32_t node_idx = static_cast<int32_t>(node_id);
+        if (node_idx >= 0 && node_idx < n) pinned[node_idx] = 1;
     }
     if (!result.converged) {
         if (ckt.options.verbose)
@@ -341,6 +349,13 @@ static void op_fallback_cascade(Circuit& ckt, ISolver& solver,
             sim_status.warnings.push_back("matrix equilibration used");
         }
     }
+    if (!result.converged) {
+        sim_status.converged = false;
+        sim_status.iterations = result.iterations;
+        sim_status.residual = result.residual;
+        sim_status.worst_node_idx = result.worst_node_idx;
+    }
+    return result;
 }
 
 static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
@@ -357,11 +372,6 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     // .ic, which wins on a node that has both).  newton_solve enforces the
     // nodesets in MODEINITJCT and MODEINITFIX as CKTload does.
     std::vector<double> solution(n, 0.0);
-    std::vector<char> pinned(n, 0);
-    for (auto& [node_id, value] : ckt.nodeset) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) pinned[node_idx] = 1;
-    }
     seed_nodeset_ic(ckt, solution);
 
     // 2. Create solver and perform symbolic analysis
@@ -401,44 +411,16 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
 
     SimStatus sim_status;
 
-    // 3. Try newton_solve first (initial junction guess mode)
-    ckt.integrator_ctx.mode = MODEDCOP_BIT |
-        ((reuse && reuse->dc_ready && ckt.is_linear()) ? MODEINITFLOAT_BIT : MODEINITJCT_BIT);
-    NewtonResult result;
-    try {
-        if (reuse)
-            result = newton_solve(ckt,*solver,solution,direct_attempt_options(ckt.options),*reuse->dc_workspace);
-        else
-            result = newton_solve(ckt, *solver, solution, direct_attempt_options(ckt.options));
-    } catch (const std::runtime_error& e) {
-        result.converged = false;
-        if (ckt.options.verbose)
-            std::cerr << "[dc] direct Newton threw: " << e.what() << "\n";
-    }
-    if (result.converged) {
-        sim_status.iterations = result.iterations;
-        sim_status.residual = result.residual;
-        sim_status.worst_node_idx = result.worst_node_idx;
-
-    }
-    if (!result.converged) {
-        if (ckt.options.verbose)
-            std::cerr << "[dc] direct Newton failed (iters=" << result.iterations
-                      << " residual=" << result.residual << "), trying dynamic gmin stepping\n";
-        op_fallback_cascade(ckt, *solver, solution, pinned, MODEDCOP_BIT,
-                            result, sim_status);
-        if (!result.converged) {
-            // 8. All failed
-            sim_status.converged = false;
-            sim_status.iterations = result.iterations;
-            sim_status.residual = result.residual;
-            sim_status.worst_node_idx = result.worst_node_idx;
-            if (!ckt.options.no_throw) {
-                throw SimulationError("DC operating point failed to converge", sim_status);
-            }
-            // Fall through to build partial result with converged=false
-        }
-    }
+    // 3. CKTop(ckt, MODEDCOP|MODEINITJCT, MODEDCOP|MODEINITFLOAT,
+    // CKTdcMaxIter) (dcop.c).  A re-solve of a linear circuit whose previous
+    // solve converged starts its first NIiter from MODEINITFLOAT.
+    const int first_iter_mode =
+        (reuse && reuse->dc_ready && ckt.is_linear()) ? (MODEDCOP_BIT | MODEINITFLOAT_BIT) : -1;
+    NewtonResult result = ckt_op(ckt, *solver, solution, MODEDCOP_BIT | MODEINITJCT_BIT,
+                                 MODEDCOP_BIT | MODEINITFLOAT_BIT, sim_status,
+                                 reuse ? reuse->dc_workspace.get() : nullptr, first_iter_mode);
+    if (!result.converged && !ckt.options.no_throw)
+        throw SimulationError("DC operating point failed to converge", sim_status);
 
     // A partial failed solution is useful diagnostic output, but cannot be
     // reused as a valid small-signal bias by AC or another analysis.
@@ -778,11 +760,6 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     // in MODEINITJCT and MODEINITFIX as CKTload does; .ic is enforced only
     // in MODETRANOP, so here it is a start value only.
     std::vector<double> solution(n, 0.0);
-    std::vector<char> pinned(n, 0);
-    for (auto& [node_id, value] : ckt.nodeset) {
-        int32_t node_idx = static_cast<int32_t>(node_id);
-        if (node_idx >= 0 && node_idx < n) pinned[node_idx] = 1;
-    }
     seed_nodeset_ic(ckt, solution);
 
     // Pre-compute extraction slots once (outside sweep loop)
@@ -856,18 +833,8 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
             std::cerr << "[dc-sweep] ITL2 Newton failed (iters=" << res.iterations
                       << "), running the operating-point sequence\n";
         SimStatus point_status;
-        ckt.integrator_ctx.mode = MODEDCTRANCURVE_BIT | MODEINITJCT_BIT;
-        try {
-            res = newton_solve(ckt, *solver, solution, direct_attempt_options(ckt.options),
-                               workspace);
-        } catch (const std::runtime_error& e) {
-            res.converged = false;
-            if (ckt.options.verbose)
-                std::cerr << "[dc-sweep] CKTop Newton threw: " << e.what() << "\n";
-        }
-        if (!res.converged)
-            op_fallback_cascade(ckt, *solver, solution, pinned, MODEDCTRANCURVE_BIT,
-                                res, point_status);
+        res = ckt_op(ckt, *solver, solution, MODEDCTRANCURVE_BIT | MODEINITJCT_BIT,
+                     MODEDCTRANCURVE_BIT | MODEINITFLOAT_BIT, point_status, &workspace);
         if (res.converged) return true;
 
         SimStatus sweep_fail_status;

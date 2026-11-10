@@ -13,6 +13,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/transient.hpp"
 #include "core/newton.hpp"
 #include "core/convergence.hpp"
+#include "core/dc.hpp"
 #include "core/neo_solver.hpp"
 #include "core/solver_iface.hpp"
 #include "core/timestep.hpp"
@@ -124,11 +125,14 @@ static void collect_breakpoints(Circuit& ckt, TimeStepController& ctrl, double t
 // ===================================================================
 // Helper: Compute DC operating point
 // ===================================================================
-// Tries Newton, then gmin stepping, source stepping, pseudo-transient.
-// Returns the converged solution; throws SimulationError on failure.
+// dctran.c:237: CKTop(ckt, (mode & MODEUIC) | MODETRANOP | MODEINITJCT,
+// (mode & MODEUIC) | MODETRANOP | MODEINITFLOAT, CKTdcMaxIter), the same
+// sequence as .op.  Returns the converged solution in `solution` and the
+// stage in `op_status`; throws SimulationError on failure.
 static void compute_dc_operating_point(Circuit& ckt, ISolver& solver,
                                        std::vector<double>& solution,
-                                       int& total_newton_iters, bool uic) {
+                                       int& total_newton_iters, bool uic,
+                                       SimStatus& op_status) {
     // ngspice 47 CKTic (cktic.c): CKTrhs holds zeros, then each node's
     // .nodeset value, then its .ic value, which wins on a node with both.
     // Without UIC, newton_solve then enforces the nodesets in MODEINITJCT
@@ -146,50 +150,18 @@ static void compute_dc_operating_point(Circuit& ckt, ISolver& solver,
             dev->set_uic_initial_conditions(ckt_rhs.data());
     }
 
-    // DC preamble — the transient initial operating point uses MODETRANOP
-    // (0x20), NOT the full MODEDC mask (0x70) or MODEDCOP (0x10).
-    ckt.integrator_ctx.mode = MODETRANOP_BIT | MODEINITJCT_BIT |
-                              (uic ? MODEUIC_BIT : 0);
-    auto result = newton_solve(ckt, solver, solution, ckt.options);
+    // The transient initial operating point uses MODETRANOP (0x20), NOT the
+    // full MODEDC mask (0x70) or MODEDCOP (0x10).
+    const int uic_bit = uic ? MODEUIC_BIT : 0;
+    const auto result = ckt_op(ckt, solver, solution,
+                               uic_bit | MODETRANOP_BIT | MODEINITJCT_BIT,
+                               uic_bit | MODETRANOP_BIT | MODEINITFLOAT_BIT, op_status);
+    ckt.options.diag_gmin = ckt.options.gshunt;
     if (result.converged) {
         total_newton_iters += result.iterations;
-        ckt.options.diag_gmin = ckt.options.gshunt;
         return;
     }
-
-    result = gmin_stepping(ckt, solver, solution, ckt.options,
-                           MODETRANOP_BIT | MODEINITJCT_BIT,
-                           MODETRANOP_BIT | MODEINITFLOAT_BIT);
-    if (result.converged) {
-        total_newton_iters += result.iterations;
-        ckt.options.diag_gmin = ckt.options.gshunt;
-        return;
-    }
-
-    ckt.integrator_ctx.mode = MODETRANOP_BIT | MODEINITJCT_BIT;
-    result = source_stepping(ckt, solver, solution, ckt.options);
-    if (result.converged) {
-        total_newton_iters += result.iterations;
-        ckt.options.diag_gmin = ckt.options.gshunt;
-        return;
-    }
-
-    ckt.integrator_ctx.mode = MODETRANOP_BIT | MODEINITJCT_BIT;
-    result = pseudo_transient(ckt, solver, solution, ckt.options);
-    if (ckt.options.verbose)
-        std::fprintf(stderr, "[dc] Pseudo-transient %s (%d iters)\n",
-                     result.converged ? "converged" : "failed", result.iterations);
-    if (result.converged) {
-        total_newton_iters += result.iterations;
-        ckt.options.diag_gmin = ckt.options.gshunt;
-        return;
-    }
-
-    SimStatus dc_fail_status;
-    dc_fail_status.converged = false;
-    dc_fail_status.residual = result.residual;
-    dc_fail_status.worst_node_idx = result.worst_node_idx;
-    throw SimulationError("DC operating point failed to converge", dc_fail_status);
+    throw SimulationError("DC operating point failed to converge", op_status);
 }
 
 // ===================================================================
@@ -620,10 +592,12 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // the DC solve. Otherwise establish the transient operating point.
     update_source_time(ckt, 0.0);
     std::vector<double> solution(n, 0.0);
+    SimStatus op_status;
     auto dc_solver = make_solver(ckt.num_vars(), ckt.is_linear());
     dc_solver->symbolic(ckt.pattern());
     try {
-        compute_dc_operating_point(ckt, *dc_solver, solution, total_newton_iters, uic);
+        compute_dc_operating_point(ckt, *dc_solver, solution, total_newton_iters, uic,
+                                   op_status);
     } catch (const SimulationError& e) {
         if (!ckt.options.no_throw) throw;
         TransientResult fail_result;
@@ -654,6 +628,11 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // 2. Prepare result storage
     // ---------------------------------------------------------------
     TransientResult tran_result;
+    // The operating-point stage and its notes lead the run's status.
+    tran_result.status.convergence_method = op_status.convergence_method;
+    tran_result.status.gmin_steps = op_status.gmin_steps;
+    tran_result.status.source_steps = op_status.source_steps;
+    tran_result.status.warnings = op_status.warnings;
     auto slots = build_extraction_slots(ckt, num_nodes, n);
 
     std::vector<std::vector<double>*> v_ptrs, c_ptrs;

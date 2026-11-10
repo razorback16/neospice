@@ -181,10 +181,10 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 | niconv.c | newton.cpp | 247 | 247 | 47 | — |
 | niiter.c | newton.cpp | 359 | 359 | equivalent | Bookkeeping only. The `ipass` extra MODEINITFLOAT iteration after MODEINITFIX with nodesets is ported |
 | cktload.c (nodeset and `.ic` block), cktic.c | newton.cpp (`load_nodeset_ic`, `seed_nodeset_ic`), circuit.cpp | — | — | 47 | None. See the `.nodeset` and `.ic` finding below |
-| dctrcurv.c | dc.cpp | 516 | 516 | 47 (re-translated) | XSPICE event-driven path, sensitivity, pause/resume and `hs` compatibility are not ported. See the DC sweep finding below |
-| cktop.c | convergence.cpp | 857 | 857 | 47 | — |
+| dctrcurv.c | dc.cpp | 516 | 516 | 47 (re-translated) | XSPICE event-driven path, sensitivity, pause/resume and the `newcompat.hs` branch are not ported. The `hs` branch calls CKTop for every point without the ITL2 NIiter; neospice has no HSPICE compatibility mode to select it. See the DC sweep finding below |
+| cktop.c | dc.cpp (`ckt_op`), convergence.cpp | 857 | 857 | 47 | None. One `ckt_op` serves `.op`, DC sweep points, the transient operating point, `.tf` and `.pz`. It reads `noopiter`, `gminsteps` (dynamic and true gmin, `dyngmin`, spice3 gmin), `srcsteps` (Gillespie, spice3), `gminfactor` and `gshunt`. See the CKTop finding below |
 | dcop.c | dc.cpp | 542 | 532 | n/a | Final-reload failure handling only |
-| optran.c | convergence.cpp | 930 | 933 | 47 | None. `CKTag[]` is cleared when OPtran finishes, and `maxord` gates the order raise |
+| optran.c | convergence.cpp | 930 | 933 | 47 | `CKTag[]` is cleared when OPtran finishes, and `maxord` gates the order raise. The `optran` command is a `.control` command, so neospice sets its state only through `SimOptions` (`optran`, `optran_step`, `optran_final`). The ramp time is not ported |
 | dctran.c | transient.cpp, timestep.cpp | 809 | 793 | 47 | None. `CKTag[]` is cleared before the OP, at the end and on "Timestep too small"; `.options maxord=1` keeps backward Euler; `.options minbreak` sets CKTminBreak, with 10*delmin only when it is zero |
 | traninit.c | transient.cpp (`transient_max_step`) | — | — | 47 | None. CKTmaxStep is TMAX when given, else TSTEP or (TSTOP-TSTART)/50 as `.options nostepsizelimit` selects; CKTdelmin = 1e-11*CKTmaxStep |
 | acan.c | freq_utils.hpp | 281 | 264 | 47 | — |
@@ -332,6 +332,48 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     deck has a `.nodeset` and no earlier `do_ic` analysis makes 47 crash:
     `CKTload` writes through the diagonal pointer that only CKTic creates.
     neospice forces the nodeset rows there as 47 does after an `.op`.
+
+13. **CKTop operating-point policy (fixed November 2026).** ngspice 47
+    `CKTop` (cktop.c:25-110) runs one NIiter unless `.options noopiter` is
+    set. It then runs gmin stepping when `gminsteps` >= 1: with 1,
+    `dynamic_gmin` and then `new_gmin`, or `dynamic_gmin` alone when the
+    `dyngmin` variable is set; above 1, `spice3_gmin`. Next comes source
+    stepping when `srcsteps` >= 1: with 1, `gillespie_src`; above 1,
+    `spice3_src`. Last comes OPtran. `gminfactor` is `CKTgminFactor` in the
+    gmin methods, and `gillespie_src` starts its zero-source gmin steps from
+    `CKTgshunt` when that is positive. `.op`, the transient operating point
+    (dctran.c:237), `.tf` (tfanal.c:44) and `.pz` (pzan.c:41) all call it.
+    neospice read none of these options, not even `gshunt`, and always ran
+    the default sequence. The transient operating point, `.tf` and `.pz`
+    each had a private chain: Newton without the 100-iteration floor,
+    dynamic gmin, Gillespie and then neospice's pseudo-transient, with no
+    true gmin and no OPtran. `.tf` also ran a full `.op` first, threw it
+    away and solved again from the state that `.op` left. Gillespie's
+    stepping used `ITL1` instead of `ITL2`, started its zero-source steps
+    from `max(gmin, gshunt)`, and stepped with the analysis's diagonal
+    instead of `CKTgshunt`. Now one `ckt_op` in `dc.cpp` is the CKTop
+    translation and every analysis calls it once. `spice3_gmin` and
+    `spice3_src` are translated. `tests/unit/test_cktop_policy_compare.cpp`
+    checks the stage that gives the operating point, from the 47 notes
+    ("Dynamic gmin stepping completed", "Source stepping completed", ...),
+    and the solution against 47. It covers `noopiter`, `dyngmin`,
+    `gminfactor`, `gminsteps` 0 and 3, `srcsteps` 0 and 4, `gshunt` below
+    `gmin`, the transient operating point, `.tf` and `.pz`, and `optran`
+    deselected.
+
+    Deliberate exceptions: after the whole 47 sequence fails, where 47
+    reports that the operating point could not be simulated, neospice still
+    tries its own aids. These are gain stepping, pseudo-transient
+    continuation, an OPtran retry from the continuation state, a guess from
+    the node classification, variable-gain homotopy and Newton with matrix
+    equilibration. They never run while a 47 stage can still succeed, so
+    any circuit that 47 solves takes the 47 path. A failed earlier stage
+    can leave a limiting state from which one of them finds a point that 47
+    does not. Such a point is not a 47 result. Not ported: the `newcompat.hs`
+    DC sweep branch, as neospice has no HSPICE mode, and the OPtran ramp
+    time. With `noopiter` and UIC, 47's NIiter swaps `CKTrhs` and
+    `CKTrhsOld` on every UIC load inside the gmin steps; neospice does not
+    model that swap.
 
 Other open differences:
 

@@ -2889,6 +2889,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         // traninit.c asks cp_getvar for.
                         else if (flag == "nostepsizelimit") ckt.options.nostepsizelimit = true;
                         else if (flag == "trytocompact") ckt.options.trytocompact = true;
+                        // cktsopt.c OPT_NOOPITER (IF_FLAG).
+                        else if (flag == "noopiter") ckt.options.noopiter = true;
+                        // cktop.c asks cp_getvar("dyngmin", CP_BOOL).
+                        else if (flag == "dyngmin") ckt.options.dyngmin = true;
                         continue;
                     }
                     std::string key = to_lower(tokens[i].substr(0, eq_pos));
@@ -2922,6 +2926,18 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                 ckt.options.itl2 = static_cast<int>(val);
                             } else if (key == "itl4") {
                                 ckt.options.itl4 = static_cast<int>(val);
+                            } else if (key == "gshunt") {
+                                ckt.options.gshunt = val;
+                            } else if (key == "gminfactor") {
+                                ckt.options.gminfactor = val;
+                            } else if (key == "gminsteps" || key == "srcsteps" ||
+                                       key == "noopiter") {
+                                // IF_INTEGER and IF_FLAG options: if_option
+                                // rounds a real with floor(x + 0.5).
+                                const int iv = static_cast<int>(std::floor(val + 0.5));
+                                if (key == "gminsteps") ckt.options.gminsteps = iv;
+                                else if (key == "srcsteps") ckt.options.srcsteps = iv;
+                                else ckt.options.noopiter = (iv != 0);
                             } else if (key == "lte_ref_mode") {
                                 ckt.options.lte_ref_mode = static_cast<int>(val);
                             } else if (key == "restart_step_scale") {

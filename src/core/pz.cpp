@@ -48,51 +48,31 @@ PZResult solve_pz(Circuit& ckt,
     ckt.integrator_ctx.options = &ckt.options;
 
 
-    ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-    auto dc_result = newton_solve(ckt, *dc_solver, dc_solution, ckt.options);
-    if (dc_result.converged) {
-        // dc_solution modified in-place by newton_solve
-    } else {
-        dc_result = gmin_stepping(ckt, *dc_solver, dc_solution, ckt.options,
-                                  MODEDCOP_BIT | MODEINITJCT_BIT,
-                                  MODEDCOP_BIT | MODEINITFLOAT_BIT);
-        if (dc_result.converged) {
-            // dc_solution modified in-place
-        } else {
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            dc_result = source_stepping(ckt, *dc_solver, dc_solution, ckt.options);
-            if (dc_result.converged) {
-                // dc_solution modified in-place
-            } else {
-                ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-                dc_result = pseudo_transient(ckt, *dc_solver, dc_solution, ckt.options);
-                if (dc_result.converged) {
-                    // dc_solution modified in-place
-                } else {
-                    SimStatus fail_status;
-                    fail_status.converged = false;
-                    fail_status.residual = dc_result.residual;
-                    fail_status.worst_node_idx = dc_result.worst_node_idx;
-                    if (!ckt.options.no_throw) {
-                        throw SimulationError(
-                            "PZ analysis: DC operating point failed to converge",
-                            fail_status);
-                    }
-                    auto t_end = std::chrono::steady_clock::now();
-                    fail_status.elapsed_seconds =
-                        std::chrono::duration<double>(t_end - t_start).count();
-                    PZResult fail_result;
-                    fail_result.type = type;
-                    fail_result.transfer_type = transfer;
-                    fail_result.input_pos = in_pos;
-                    fail_result.input_neg = in_neg;
-                    fail_result.output_pos = out_pos;
-                    fail_result.output_neg = out_neg;
-                    fail_result.status = fail_status;
-                    return fail_result;
-                }
-            }
+    // pzan.c:41: CKTop(ckt, MODEDCOP|MODEINITJCT, MODEDCOP|MODEINITFLOAT,
+    // CKTdcMaxIter).
+    SimStatus op_status;
+    const auto dc_result = ckt_op(ckt, *dc_solver, dc_solution, MODEDCOP_BIT | MODEINITJCT_BIT,
+                                  MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
+    if (!dc_result.converged) {
+        ckt.options.diag_gmin = ckt.options.gshunt;
+        SimStatus fail_status = op_status;
+        if (!ckt.options.no_throw) {
+            throw SimulationError(
+                "PZ analysis: DC operating point failed to converge",
+                fail_status);
         }
+        auto t_end = std::chrono::steady_clock::now();
+        fail_status.elapsed_seconds =
+            std::chrono::duration<double>(t_end - t_start).count();
+        PZResult fail_result;
+        fail_result.type = type;
+        fail_result.transfer_type = transfer;
+        fail_result.input_pos = in_pos;
+        fail_result.input_neg = in_neg;
+        fail_result.output_pos = out_pos;
+        fail_result.output_neg = out_neg;
+        fail_result.status = fail_status;
+        return fail_result;
     }
     // Persist diag_gmin baseline after DC convergence
     ckt.options.diag_gmin = ckt.options.gshunt;
@@ -195,6 +175,7 @@ PZResult solve_pz(Circuit& ckt,
     }
 
     auto t_end = std::chrono::steady_clock::now();
+    result.status = op_status;
     result.status.converged = true;
     result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
     return result;

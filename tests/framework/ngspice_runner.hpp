@@ -4,6 +4,7 @@
 #include "core/ac.hpp"
 #include "framework/ngspice_lib.hpp"
 #include <complex>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,10 @@ public:
     TransientResult read_transient();
     ACResult read_ac();
     NgspiceNoiseResult read_noise();
+    // The last real value of every vector in the newest plot whose name
+    // starts with `prefix` (for example "tf"), keyed by the lowercase
+    // vector name as ngspice gives it.
+    std::map<std::string, double> read_last_values(const std::string& prefix);
 
 private:
     NgspiceLib ng_;

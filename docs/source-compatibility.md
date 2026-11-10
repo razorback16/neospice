@@ -179,6 +179,30 @@ and reusing omitted defaults across analyses still need a final scope audit.
 The new reuse test covers explicitly supplied pulse parameters and request-state
 reset. It does not claim that omitted defaults are re-resolved correctly.
 
+## Operating-point options
+
+`.options` sets the CKTop policy as in ngspice 47 (cktsopt.c, cktop.c):
+
+- `noopiter` (bare, or `noopiter=1`) skips the first Newton iteration and
+  goes directly to gmin stepping.
+- `gminsteps` is 1 by default: dynamic gmin, then true gmin. The bare
+  `dyngmin` option keeps dynamic gmin only. A value above 1 selects spice3
+  gmin stepping with that many steps, and 0 or less skips gmin stepping.
+- `srcsteps` is 1 by default: Gillespie source stepping. A value above 1
+  selects spice3 source stepping in that many equal steps, and 0 or less
+  skips it.
+- `gminfactor` (default 10) is the gmin step factor.
+- `gshunt` is the diagonal that the stepping methods leave behind. Gillespie
+  source stepping starts its zero-source gmin steps from it when it is
+  positive.
+- Integer options round a real value with `floor(x + 0.5)`, as `if_option`
+  does.
+
+OPtran runs by default with a 100 ns step to 10 us, as after 47's
+`optran 1 1 1 100n 10u 0`. The `optran` command lives in `.control`, which
+neospice does not run, so the API sets its state through `SimOptions`
+(`optran`, `optran_step`, `optran_final`). The ramp time is not supported.
+
 ## Source waveform defaults and source stepping
 
 V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and

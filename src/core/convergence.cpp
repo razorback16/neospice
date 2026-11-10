@@ -227,7 +227,8 @@ NewtonResult gmin_continuation(Circuit& ckt, ISolver& solver,
                                int firstmode, int continuemode,
                                double gtarget, const char* label, double slow_step_factor_floor,
                                ApplyStep apply_step, SetupFinal setup_final) {
-    const double gmin_factor = 10.0;
+    // CKTgminFactor (.options gminfactor) seeds and caps the step factor.
+    const double gmin_factor = opts.gminfactor;
     double factor = gmin_factor;
     double OldGmin = 1e-2;
     double g = OldGmin / factor;  // starts at 1e-3
@@ -322,8 +323,10 @@ NewtonResult gmin_continuation(Circuit& ckt, ISolver& solver,
     }
 
     // ngspice always resets the swept knob and runs one final solve,
-    // regardless of how the continuation loop terminated.
+    // regardless of how the continuation loop terminated.  It is
+    // NIiter(ckt, iterlim) with CKTop's CKTdcMaxIter, floored at 100.
     SimOptions final_opts = opts;
+    final_opts.max_iter = std::max(opts.itl1, 100);
     setup_final(final_opts);
     NewtonResult final_result;
     try {
@@ -373,6 +376,86 @@ NewtonResult true_gmin_stepping(Circuit& ckt, ISolver& solver,
         });
 }
 
+// spice3_gmin (ngspice 47 cktop.c), used for .options gminsteps > 1.
+// CKTdiagGmin starts at CKTgshunt, or CKTgmin when CKTgshunt is zero,
+// raised gminsteps times by CKTgminFactor.  Each of the gminsteps + 1 levels
+// is one NIiter(ckt, CKTdcTrcvMaxIter) from the previous iterate (nothing is
+// cleared and nothing is restored); a failure ends the levels.  CKTdiagGmin
+// then returns to CKTgshunt for the final NIiter(ckt, iterlim).
+NewtonResult spice3_gmin_stepping(Circuit& ckt, ISolver& solver,
+                                  std::vector<double>& solution,
+                                  const SimOptions& opts,
+                                  int firstmode, int continuemode) {
+    ckt.integrator_ctx.mode = firstmode;
+    SimOptions step_opts = opts;
+    step_opts.max_iter = std::max(opts.itl2, 100);
+    double diag = (opts.gshunt == 0.0) ? opts.gmin : opts.gshunt;
+    for (int i = 0; i < opts.gminsteps; ++i) diag *= opts.gminfactor;
+
+    int total_iterations = 0;
+    for (int i = 0; i <= opts.gminsteps; ++i) {
+        step_opts.diag_gmin = diag;
+        if (opts.verbose)
+            std::cerr << "[spice3_gmin] trying gmin=" << diag << "\n";
+        NewtonResult step;
+        try {
+            step = newton_solve(ckt, solver, solution, step_opts);
+        } catch (const std::runtime_error&) {
+            step.converged = false;
+        }
+        total_iterations += step.iterations;
+        if (!step.converged) break;
+        diag /= opts.gminfactor;
+        ckt.integrator_ctx.mode = continuemode;
+    }
+
+    SimOptions final_opts = opts;
+    final_opts.diag_gmin = opts.gshunt;
+    final_opts.max_iter = std::max(opts.itl1, 100);
+    NewtonResult result;
+    try {
+        result = newton_solve(ckt, solver, solution, final_opts, false);
+    } catch (const std::runtime_error&) {
+        result.converged = false;
+    }
+    result.iterations += total_iterations;
+    return result;
+}
+
+// spice3_src (ngspice 47 cktop.c), used for .options srcsteps > 1.
+// CKTsrcFact takes i / srcsteps for i = 0 .. srcsteps, each level one
+// NIiter(ckt, CKTdcTrcvMaxIter) from the previous iterate.  The first failure
+// ends it with CKTsrcFact back at 1; otherwise the last level, at full
+// sources, is the operating point.
+NewtonResult spice3_source_stepping(Circuit& ckt, ISolver& solver,
+                                    std::vector<double>& solution,
+                                    const SimOptions& opts,
+                                    int firstmode, int continuemode) {
+    ckt.integrator_ctx.mode = firstmode;
+    SimOptions step_opts = opts;
+    step_opts.max_iter = std::max(opts.itl2, 100);
+    NewtonResult result;
+    int total_iterations = 0;
+    for (int i = 0; i <= opts.srcsteps; ++i) {
+        const double fact = static_cast<double>(i) / static_cast<double>(opts.srcsteps);
+        step_opts.src_fact = fact;
+        ckt.options.src_fact = fact;
+        if (opts.verbose)
+            std::cerr << "[spice3_src] source fraction=" << fact << "\n";
+        try {
+            result = newton_solve(ckt, solver, solution, step_opts);
+        } catch (const std::runtime_error&) {
+            result.converged = false;
+        }
+        total_iterations += result.iterations;
+        ckt.integrator_ctx.mode = continuemode;
+        if (!result.converged) break;
+    }
+    ckt.options.src_fact = 1.0;
+    result.iterations = total_iterations;
+    return result;
+}
+
 NewtonResult source_stepping(Circuit& ckt, ISolver& solver,
                              std::vector<double>& solution,
                              const SimOptions& opts) {
@@ -394,6 +477,8 @@ NewtonResult source_stepping(Circuit& ckt, ISolver& solver,
     clear_state0(ckt);
 
     SimOptions step_opts = opts;
+    // Every NIiter here is NIiter(ckt, CKTdcTrcvMaxIter), floored at 100.
+    step_opts.max_iter = std::max(opts.itl2, 100);
     step_opts.src_fact = 0.0;
     ckt.options.src_fact = 0.0;
 
@@ -404,10 +489,9 @@ NewtonResult source_stepping(Circuit& ckt, ISolver& solver,
         result.converged = false;
     }
     if (!result.converged) {
-        // Try gmin stepping at zero sources
-        double zg = std::max(opts.gmin, opts.gshunt);
-        if (zg == 0.0) zg = opts.gmin;
-        double diag = zg;
+        // Try gmin stepping at zero sources, from CKTgshunt when it is
+        // positive and CKTgmin otherwise (cktop.c gillespie_src).
+        double diag = (opts.gshunt <= 0.0) ? opts.gmin : opts.gshunt;
         for (int i = 0; i < 10; ++i) diag *= 10.0;
         SimOptions zg_opts = step_opts;
         bool zg_ok = false;
@@ -429,6 +513,8 @@ NewtonResult source_stepping(Circuit& ckt, ISolver& solver,
             ckt.options.diag_gmin = std::max(opts.gshunt, 0.0);
             return {false, total_iterations, result.residual, result.worst_node_idx};
         }
+        // The stepping below runs with CKTdiagGmin back at CKTgshunt.
+        step_opts.diag_gmin = opts.gshunt;
     }
     if (opts.verbose)
         std::cerr << "[source] fraction=0 converged=" << result.converged
@@ -741,6 +827,10 @@ NewtonResult variable_gain_homotopy(Circuit& ckt, ISolver& solver,
 NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
                                         std::vector<double>& solution,
                                         const SimOptions& opts) {
+    // optran.c:320: with OPtran deselected ('optran' with step size 0)
+    // CKTop's earlier failure stands and nothing is changed.
+    if (!opts.optran) return {false, 0, 0.0, -1};
+
     const std::vector<double> entry_solution = solution;
     const StateCheckpoint entry_state = save_state(ckt);
     const int saved_mode = ckt.integrator_ctx.mode;
@@ -751,8 +841,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     // have failed.  Unlike diagonal pseudo-transient continuation, OPtran runs
     // the real transient companion models and returns the final transient state
     // as the operating point; it does not require a final singular DC solve.
-    constexpr double op_step = 100e-9;
-    constexpr double op_final = 10e-6;
+    const double op_step = opts.optran_step;
+    const double op_final = opts.optran_final;
     constexpr double kNewtonFailureDtFactor = 8.0;
     constexpr int kMaxOptranSteps = 200000;
 

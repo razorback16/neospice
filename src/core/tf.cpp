@@ -31,86 +31,47 @@ static std::string to_lower(std::string s) {
 TFResult solve_tf(Circuit& ckt, const std::string& output_var,
                   const std::string& input_src) {
     auto t_start = std::chrono::steady_clock::now();
-    // ---------------------------------------------------------------
-    // 1. DC operating point
-    // ---------------------------------------------------------------
-    solve_dc(ckt);
-
-    // ---------------------------------------------------------------
-    // 2. Re-assemble the Jacobian at the converged operating point
-    //    and factor it so we can do two sensitivity solves.
-    // ---------------------------------------------------------------
     const int32_t n = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
     const auto& pattern = ckt.pattern();
 
-    // Get the converged solution by running DC again — but since the
-    // circuit is already at the operating point the Newton loop will
-    // converge in one iteration.  Instead, we rebuild the Jacobian
-    // matrix directly from the converged state.
-
-    // First, collect the converged solution vector.  solve_dc() only
-    // returns a DCResult (maps), so we reconstruct the dense vector
-    // by running one device evaluation at the OP.
-
-    // A simpler approach: do a fresh DC solve keeping the solver and
-    // solution around.  We mirror the core of solve_dc() here.
+    // ---------------------------------------------------------------
+    // 1. DC operating point: tfanal.c:44, CKTop(ckt, MODEDCOP|MODEINITJCT,
+    //    MODEDCOP|MODEINITFLOAT, CKTdcMaxIter), once.
+    // ---------------------------------------------------------------
     // TF has do_ic 0 (tfsetp.c), so CKTdoJob does not call CKTic and the
     // .nodeset and .ic values are not start values.  newton_solve still
     // enforces the nodesets in MODEINITJCT and MODEINITFIX, as CKTload does
     // once a do_ic analysis has created their diagonal elements.
+    ckt.clear_operating_point();
+    // Invalid model expressions are input errors, not nonconvergence.
+    ckt.prepare_temperature(ckt.options.temp, ckt.options.tnom);
     std::vector<double> solution(n, 0.0);
 
     auto solver = std::make_unique<NeoSolver>();
     solver->symbolic(pattern);
 
-    ckt.integrator_ctx.options = &ckt.options;
-
-
-    // DC operating point — try newton, then gmin stepping, then source stepping
-    ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-    auto result = newton_solve(ckt, *solver, solution, ckt.options);
-    if (result.converged) {
-        // solution modified in-place by newton_solve
-    } else {
-        result = gmin_stepping(ckt, *solver, solution, ckt.options,
-                               MODEDCOP_BIT | MODEINITJCT_BIT,
-                               MODEDCOP_BIT | MODEINITFLOAT_BIT);
-        if (result.converged) {
-            // solution modified in-place
-        } else {
-            ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-            result = source_stepping(ckt, *solver, solution, ckt.options);
-            if (result.converged) {
-                // solution modified in-place
-            } else {
-                ckt.integrator_ctx.mode = MODEDCOP_BIT | MODEINITJCT_BIT;
-                result = pseudo_transient(ckt, *solver, solution, ckt.options);
-                if (result.converged) {
-                    // solution modified in-place
-                } else {
-                    SimStatus fail_status;
-                    fail_status.converged = false;
-                    fail_status.residual = result.residual;
-                    fail_status.worst_node_idx = result.worst_node_idx;
-                    if (!ckt.options.no_throw) {
-                        throw SimulationError("TF: DC operating point failed to converge",
-                                              fail_status);
-                    }
-                    auto t_end = std::chrono::steady_clock::now();
-                    fail_status.elapsed_seconds =
-                        std::chrono::duration<double>(t_end - t_start).count();
-                    TFResult fail_result;
-                    fail_result.output_var = output_var;
-                    fail_result.input_src = input_src;
-                    fail_result.transfer_function = 0.0;
-                    fail_result.input_impedance = 0.0;
-                    fail_result.output_impedance = 0.0;
-                    fail_result.status = fail_status;
-                    return fail_result;
-                }
-            }
+    SimStatus op_status;
+    const auto result = ckt_op(ckt, *solver, solution, MODEDCOP_BIT | MODEINITJCT_BIT,
+                               MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
+    if (!result.converged) {
+        ckt.options.diag_gmin = ckt.options.gshunt;
+        SimStatus fail_status = op_status;
+        if (!ckt.options.no_throw) {
+            throw SimulationError("TF: DC operating point failed to converge",
+                                  fail_status);
         }
+        auto t_end = std::chrono::steady_clock::now();
+        fail_status.elapsed_seconds =
+            std::chrono::duration<double>(t_end - t_start).count();
+        TFResult fail_result;
+        fail_result.output_var = output_var;
+        fail_result.input_src = input_src;
+        fail_result.transfer_function = 0.0;
+        fail_result.input_impedance = 0.0;
+        fail_result.output_impedance = 0.0;
+        fail_result.status = fail_status;
+        return fail_result;
     }
     // Persist diag_gmin baseline after DC convergence
     ckt.options.diag_gmin = ckt.options.gshunt;
@@ -282,6 +243,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
         if (out_dev == src_lower) {
             tf.output_impedance = tf.input_impedance;
             auto t_end = std::chrono::steady_clock::now();
+            tf.status = op_status;
             tf.status.converged = true;
             tf.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
             return tf;
@@ -317,6 +279,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
     }
 
     auto t_end = std::chrono::steady_clock::now();
+    tf.status = op_status;
     tf.status.converged = true;
     tf.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
     return tf;

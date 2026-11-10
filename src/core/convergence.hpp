@@ -39,4 +39,16 @@ NewtonResult true_gmin_stepping(Circuit& ckt, ISolver& solver,
                                 const SimOptions& opts,
                                 int firstmode, int continuemode);
 
+// ngspice 47 cktop.c spice3_gmin (.options gminsteps > 1).
+NewtonResult spice3_gmin_stepping(Circuit& ckt, ISolver& solver,
+                                  std::vector<double>& solution,
+                                  const SimOptions& opts,
+                                  int firstmode, int continuemode);
+
+// ngspice 47 cktop.c spice3_src (.options srcsteps > 1).
+NewtonResult spice3_source_stepping(Circuit& ckt, ISolver& solver,
+                                    std::vector<double>& solution,
+                                    const SimOptions& opts,
+                                    int firstmode, int continuemode);
+
 } // namespace neospice
