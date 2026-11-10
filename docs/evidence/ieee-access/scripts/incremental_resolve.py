@@ -51,7 +51,7 @@ CASES = [
 
 
 def main():
-    out_path = sys.argv[1]
+    out_path = os.path.abspath(sys.argv[1])  # resolve before the chdir below
     reps = int(sys.argv[2]) if len(sys.argv) > 2 else 21
     os.chdir(CIRCUITS)  # .include ths4131.lib is relative
     ng = ngshared.NgShared(ngshared.default_libpath(REPO))

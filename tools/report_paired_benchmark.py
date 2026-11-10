@@ -45,9 +45,12 @@ def load_experiment(directory):
     case = command[command.index('--case')+1] if '--case' in command else None
     scripts = manifest.get('environment', {}).get('SPICE_SCRIPTS')
     require(bool(scripts), 'missing recorded startup directory')
+    solver = command[command.index('--reference-solver')+1] if '--reference-solver' in command else 'sparse'
+    require(manifest.get('reference_solver', 'sparse') == solver,
+            'recorded reference solver disagrees with the command')
     summary = check_protocol(records, manifest['description'], version,
                              meta['verify_only'], meta['samples'], meta['warmup'],
-                             case, Path(scripts)/'spinit')
+                             case, Path(scripts)/'spinit', solver)
     require(summary == json.loads((directory/'summary.json').read_text()),
             'saved summary differs from raw records')
     require(manifest.get('all_workloads_qualified') is all(c['accepted'] for c in summary['cases']),
