@@ -88,10 +88,25 @@ def runtime_environment(spinit):
 
 
 def linked_libraries(path):
-    """Record the resolved ELF dependencies; non-ELF test executables have none."""
+    """Record the resolved ELF or Mach-O dependencies; other executables have none."""
     with Path(path).open('rb') as stream:
-        if stream.read(4) != b'\x7fELF':
-            return []
+        magic = stream.read(4)
+    if magic == b'\xcf\xfa\xed\xfe':
+        result = subprocess.run(['otool', '-L', str(path)], capture_output=True, text=True, timeout=10)
+        if result.returncode != 0:
+            raise ValueError(f'cannot read runtime libraries for {path}: {result.stderr}')
+        records = []
+        for line in result.stdout.splitlines()[1:]:
+            match = re.match(r'\s*(\S+) \(compatibility', line)
+            if not match:
+                continue
+            if Path(match[1]).is_file():
+                records.append(file_record(match[1]))
+            elif not match[1].startswith(('/usr/lib/', '/System/')):
+                raise ValueError(f'unresolved runtime libraries for {path}: {result.stdout}')
+        return records
+    if magic != b'\x7fELF':
+        return []
     result = subprocess.run(['ldd', str(path)], capture_output=True, text=True, timeout=10)
     if result.returncode != 0 or 'not found' in result.stdout:
         raise ValueError(f'unresolved runtime libraries for {path}: {result.stdout} {result.stderr}')

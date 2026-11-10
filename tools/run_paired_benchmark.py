@@ -106,7 +106,31 @@ def source_inventory(repo):
     return {str(p): file_record(p) for p in sorted(paths)}
 
 
+def macos_linked_libraries(binary):
+    """Return otool output and the on-disk dylibs that a Mach-O binary loads.
+
+    Libraries in the dyld shared cache have no file on disk and are skipped.
+    """
+    output = command(['otool', '-L', str(binary)])
+    paths = []
+    for line in output.splitlines()[1:]:
+        match = re.match(r'\s*(\S+) \(compatibility', line)
+        if not match:
+            continue
+        path = Path(match[1])
+        if path.is_file():
+            paths.append(path.resolve(strict=True))
+        elif not match[1].startswith(('/usr/lib/', '/System/')):
+            raise ValueError('Unresolved benchmark dependency: ' + output)
+    return output, paths
+
+
 def linked_libraries(binary, require_reference=True):
+    if sys.platform == 'darwin':
+        output, paths = macos_linked_libraries(binary)
+        if require_reference and not any('libngspice' in p.name for p in paths):
+            raise ValueError('Benchmark does not resolve a libngspice dependency')
+        return {'ldd': output, 'files': {str(p): file_record(p) for p in sorted(set(paths))}}
     output = command(['ldd', str(binary)])
     if 'not found' in output:
         raise ValueError('Unresolved benchmark dependency: ' + output)
@@ -207,6 +231,13 @@ def system_observation():
             return Path(path).read_text().strip()
         except OSError:
             return None
+    if sys.platform == 'darwin':
+        keys = ('machdep.cpu.brand_string', 'hw.perflevel0.physicalcpu', 'hw.perflevel1.physicalcpu', 'hw.memsize')
+        return {'utc': datetime.now(timezone.utc).isoformat(), 'platform': platform.platform(),
+                'machine': platform.machine(), 'python': sys.version, 'affinity': None,
+                'cpu': command(['sysctl', *keys]).splitlines(), 'load_average': list(os.getloadavg()),
+                'memory': command(['vm_stat']), 'clocksource': None, 'governor_cpu0': None,
+                'visible_processes': command(['ps', '-axo', 'pid,comm,pcpu,etime'])}
     cpu = read('/proc/cpuinfo') or ''
     selected_cpu = [line for line in cpu.splitlines()
                     if line.startswith(('model name', 'vendor_id', 'microcode', 'cpu MHz'))]
