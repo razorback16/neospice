@@ -1,0 +1,707 @@
+{
+ "run_dir": "/Users/subhagato/Codes/corpus/final-ieee-access-evidence-2026-11-10",
+ "fixtures_in_plan": 62897,
+ "cases_in_plan": 32677,
+ "counts_by_variant": {
+  "isolated_driven": {
+   "BOTH_FAIL": 4591,
+   "MATCH": 23522,
+   "MISMATCH": 37,
+   "NEO_ONLY": 2010,
+   "NG_ONLY": 60
+  },
+  "primary": {
+   "BOTH_FAIL": 6970,
+   "MATCH": 20934,
+   "MISMATCH": 7,
+   "NEO_ONLY": 3555,
+   "NEO_TRIVIAL": 1151,
+   "NG_ONLY": 60
+  }
+ },
+ "class_counts": {
+  "A_validated": 2356,
+  "B_ng_fails_both": 1486,
+  "C_primary_only": 86,
+  "D_disagree": 7,
+  "E_other_neo": 40,
+  "N_driven_only": 463,
+  "T_trivial_other": 15,
+  "T_trivial_valid": 425,
+  "X_timeout": 295
+ },
+ "neospice_flags_by_class": {
+  "N_driven_only": {
+   "dropped": 4,
+   "topo_err": 0,
+   "clean": 459
+  },
+  "X_timeout": {
+   "dropped": 239,
+   "topo_err": 0,
+   "clean": 56
+  },
+  "C_primary_only": {
+   "dropped": 52,
+   "topo_err": 0,
+   "clean": 34
+  },
+  "B_ng_fails_both": {
+   "dropped": 196,
+   "topo_err": 0,
+   "clean": 1290
+  },
+  "T_trivial_valid": {
+   "dropped": 340,
+   "topo_err": 1,
+   "clean": 85
+  },
+  "T_trivial_other": {
+   "dropped": 11,
+   "topo_err": 0,
+   "clean": 4
+  },
+  "A_validated": {
+   "dropped": 1523,
+   "topo_err": 0,
+   "clean": 833
+  },
+  "D_disagree": {
+   "dropped": 4,
+   "topo_err": 0,
+   "clean": 3
+  },
+  "E_other_neo": {
+   "dropped": 23,
+   "topo_err": 0,
+   "clean": 17
+  }
+ },
+ "neospice_driven_flags_by_class": {
+  "N_driven_only": {
+   "driven_clean": 459,
+   "driven_dropped": 4
+  },
+  "X_timeout": {
+   "driven_clean": 294,
+   "driven_dropped": 1
+  },
+  "C_primary_only": {
+   "driven_clean": 0,
+   "driven_dropped": 0
+  },
+  "B_ng_fails_both": {
+   "driven_clean": 1473,
+   "driven_dropped": 13
+  },
+  "T_trivial_valid": {
+   "driven_clean": 405,
+   "driven_dropped": 19
+  },
+  "T_trivial_other": {
+   "driven_clean": 5,
+   "driven_dropped": 10
+  },
+  "A_validated": {
+   "driven_clean": 2337,
+   "driven_dropped": 19
+  },
+  "D_disagree": {
+   "driven_clean": 7,
+   "driven_dropped": 0
+  },
+  "E_other_neo": {
+   "driven_clean": 16,
+   "driven_dropped": 24
+  }
+ },
+ "ngspice_primary_failure_class_by_class": {
+  "N_driven_only": {
+   "null": 449,
+   "process_error": 13,
+   "timeout": 1
+  },
+  "X_timeout": {
+   "timeout": 289,
+   "null": 3,
+   "process_error": 2,
+   "parse_error": 1
+  },
+  "C_primary_only": {
+   "parse_error": 54,
+   "process_error": 32
+  },
+  "B_ng_fails_both": {
+   "parse_error": 1121,
+   "process_error": 307,
+   "analysis_error": 58
+  },
+  "T_trivial_valid": {
+   "process_error": 286,
+   "parse_error": 124,
+   "analysis_error": 15
+  },
+  "T_trivial_other": {
+   "process_error": 15
+  },
+  "A_validated": {
+   "process_error": 1510,
+   "parse_error": 818,
+   "analysis_error": 28
+  },
+  "D_disagree": {
+   "process_error": 7
+  },
+  "E_other_neo": {
+   "process_error": 18,
+   "parse_error": 16,
+   "analysis_error": 6
+  }
+ },
+ "ngspice_primary_cause_by_class": {
+  "N_driven_only": {
+   "singular_or_convergence": 290,
+   "other": 160,
+   "utf8_or_binary_garbage": 12,
+   "too_few_or_bad_parameters": 1
+  },
+  "X_timeout": {
+   "other": 237,
+   "singular_or_convergence": 55,
+   "too_few_or_bad_parameters": 3
+  },
+  "C_primary_only": {
+   "unknown_subckt_or_model": 31,
+   "too_few_or_bad_parameters": 30,
+   "undefined_parameter_or_function": 20,
+   "other": 5
+  },
+  "B_ng_fails_both": {
+   "unknown_subckt_or_model": 1087,
+   "undefined_parameter_or_function": 267,
+   "double_free_or_crash": 58,
+   "too_few_or_bad_parameters": 36,
+   "other": 25,
+   "utf8_or_binary_garbage": 13
+  },
+  "T_trivial_valid": {
+   "too_few_or_bad_parameters": 270,
+   "unknown_subckt_or_model": 66,
+   "other": 38,
+   "undefined_parameter_or_function": 32,
+   "double_free_or_crash": 15,
+   "utf8_or_binary_garbage": 4
+  },
+  "T_trivial_other": {
+   "undefined_parameter_or_function": 14,
+   "too_few_or_bad_parameters": 1
+  },
+  "A_validated": {
+   "too_few_or_bad_parameters": 919,
+   "utf8_or_binary_garbage": 568,
+   "other": 540,
+   "undefined_parameter_or_function": 272,
+   "unknown_subckt_or_model": 29,
+   "double_free_or_crash": 28
+  },
+  "D_disagree": {
+   "other": 4,
+   "utf8_or_binary_garbage": 3
+  },
+  "E_other_neo": {
+   "too_few_or_bad_parameters": 16,
+   "undefined_parameter_or_function": 10,
+   "utf8_or_binary_garbage": 6,
+   "double_free_or_crash": 6,
+   "other": 2
+  }
+ },
+ "ngspice_driven_cause_by_class": {
+  "N_driven_only": {
+   "double_free_or_crash": 284,
+   "other": 167,
+   "unknown_subckt_or_model": 11,
+   "too_few_or_bad_parameters": 1
+  },
+  "X_timeout": {
+   "other": 233,
+   "double_free_or_crash": 50,
+   "singular_or_convergence": 5,
+   "undefined_parameter_or_function": 3,
+   "unknown_device_or_dialect": 2,
+   "too_few_or_bad_parameters": 2
+  },
+  "C_primary_only": {
+   "null": 86
+  },
+  "B_ng_fails_both": {
+   "unknown_subckt_or_model": 1093,
+   "undefined_parameter_or_function": 276,
+   "double_free_or_crash": 65,
+   "other": 25,
+   "too_few_or_bad_parameters": 23,
+   "unknown_device_or_dialect": 4
+  },
+  "T_trivial_valid": {
+   "other": 383,
+   "unknown_device_or_dialect": 23,
+   "singular_or_convergence": 19
+  },
+  "T_trivial_other": {
+   "unknown_subckt_or_model": 10,
+   "undefined_parameter_or_function": 4,
+   "double_free_or_crash": 1
+  },
+  "A_validated": {
+   "other": 2305,
+   "singular_or_convergence": 32,
+   "unknown_device_or_dialect": 19
+  },
+  "D_disagree": {
+   "other": 7
+  },
+  "E_other_neo": {
+   "unknown_subckt_or_model": 24,
+   "double_free_or_crash": 7,
+   "singular_or_convergence": 3,
+   "undefined_parameter_or_function": 3,
+   "too_few_or_bad_parameters": 3
+  }
+ },
+ "distinct_library_files_by_class": {
+  "N_driven_only": 14,
+  "X_timeout": 10,
+  "C_primary_only": 12,
+  "B_ng_fails_both": 84,
+  "T_trivial_valid": 14,
+  "T_trivial_other": 3,
+  "A_validated": 17,
+  "D_disagree": 3,
+  "E_other_neo": 8
+ },
+ "top_library_files_by_class": {
+  "N_driven_only": [
+   [
+    "uncategorized/spice_complete/siov.lib",
+    270
+   ],
+   [
+    "uncategorized/spice_complete/analog.lib",
+    131
+   ],
+   [
+    "uncategorized/spice_complete/ph_fet.lib",
+    14
+   ],
+   [
+    "uncategorized/spice_complete/phil_fet.lib",
+    12
+   ],
+   [
+    "uncategorized/spice_complete/zaseries.lib",
+    10
+   ],
+   [
+    "uncategorized/spice_complete/caps.lib",
+    8
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Dg_nmos.lib",
+    5
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Dg_Mos.lib",
+    4
+   ],
+   [
+    "uncategorized/spice_complete/cores.lib",
+    3
+   ],
+   [
+    "uncategorized/spice_complete/laseries.lib",
+    2
+   ],
+   [
+    "Manufacturer/Linear Technology Corporation/LinearTech.lib",
+    1
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Ltc_Old_Big.lib",
+    1
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/anlg_dev.lib",
+    1
+   ]
+  ],
+  "X_timeout": [
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib",
+    237
+   ],
+   [
+    "uncategorized/spice_complete/siov.lib",
+    50
+   ],
+   [
+    "Manufacturer/Linear Technology Corporation/LinearTech.lib",
+    1
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Ltc_Old_Big.lib",
+    1
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/LTC_ampliop.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/laseries.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/lin_tech.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/linear.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/zaseries.lib",
+    1
+   ]
+  ],
+  "C_primary_only": [
+   [
+    "uncategorized/spice_complete/onsemi.lib",
+    31
+   ],
+   [
+    "uncategorized/spice_complete/burr-brn.lib",
+    19
+   ],
+   [
+    "uncategorized/spice_complete/burrbn.lib",
+    13
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/NECbjt.lib",
+    6
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/IGBT_ST.lib",
+    5
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    5
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    2
+   ],
+   [
+    "uncategorized/2n222mix.cir",
+    1
+   ],
+   [
+    "uncategorized/bsim3test1.cir",
+    1
+   ],
+   [
+    "uncategorized/bsim3test2.cir",
+    1
+   ],
+   [
+    "uncategorized/psmdeval.cir",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/GenSemiTVS1.lib",
+    1
+   ]
+  ],
+  "B_ng_fails_both": [
+   [
+    "uncategorized/spice_complete/siemens.lib",
+    1004
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    139
+   ],
+   [
+    "uncategorized/spice_complete/siov.lib",
+    55
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-DD.lib",
+    34
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub",
+    29
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/nk_triode.sub",
+    27
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    20
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib",
+    13
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-TDC.lib",
+    13
+   ],
+   [
+    "uncategorized/spice_complete/anlg_dev.lib",
+    13
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-CFWI.lib",
+    10
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-DPC_HV.lib",
+    6
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-MCRI.lib",
+    6
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-DCT.lib",
+    5
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/ixdd.lib",
+    5
+   ]
+  ],
+  "T_trivial_valid": [
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    194
+   ],
+   [
+    "uncategorized/spice_complete/onsemi.lib",
+    66
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/NECbjt.lib",
+    44
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/scr.sub",
+    19
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/IGBT_ST.lib",
+    18
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/SiC_MOS_ROHM.lib",
+    16
+   ],
+   [
+    "uncategorized/spice_complete/smps_cb.lib",
+    15
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/EPCGaNLibrary.lib",
+    14
+   ],
+   [
+    "uncategorized/spice_complete/burrbn.lib",
+    14
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    10
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    5
+   ],
+   [
+    "uncategorized/spice_complete/anlg_dev.lib",
+    4
+   ],
+   [
+    "uncategorized/spice_complete/elantec.lib",
+    4
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/relay-custom.lib",
+    2
+   ]
+  ],
+  "T_trivial_other": [
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    11
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub",
+    3
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/IGBT_ST.lib",
+    1
+   ]
+  ],
+  "A_validated": [
+   [
+    "uncategorized/spice_complete/anlg_dev.lib",
+    548
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    425
+   ],
+   [
+    "uncategorized/spice_complete/LTC_ampliop.lib",
+    346
+   ],
+   [
+    "uncategorized/spice_complete/burr-brn.lib",
+    271
+   ],
+   [
+    "uncategorized/spice_complete/burrbn.lib",
+    237
+   ],
+   [
+    "uncategorized/spice_complete/maxim.lib",
+    154
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    130
+   ],
+   [
+    "uncategorized/spice_complete/elantec.lib",
+    95
+   ],
+   [
+    "uncategorized/spice_complete/m_opamp.lib",
+    51
+   ],
+   [
+    "uncategorized/spice_complete/onsemi.lib",
+    28
+   ],
+   [
+    "uncategorized/spice_complete/smps_cb.lib",
+    28
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/Laser.lib",
+    20
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib",
+    18
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/scr.sub",
+    2
+   ],
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/OP275.sub",
+    1
+   ]
+  ],
+  "D_disagree": [
+   [
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_ST.lib",
+    3
+   ],
+   [
+    "uncategorized/spice_complete/anlg_dev.lib",
+    3
+   ],
+   [
+    "uncategorized/spice_complete/elantec.lib",
+    1
+   ]
+  ],
+  "E_other_neo": [
+   [
+    "uncategorized/spice_complete/burrbn.lib",
+    14
+   ],
+   [
+    "uncategorized/spice_complete/burr-brn.lib",
+    10
+   ],
+   [
+    "uncategorized/spice_complete/anlg_dev.lib",
+    6
+   ],
+   [
+    "uncategorized/spice_complete/smps_cb.lib",
+    5
+   ],
+   [
+    "uncategorized/spice_complete/elantec.lib",
+    2
+   ],
+   [
+    "uncategorized/spice_complete/LTC_ampliop.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/m_ic.lib",
+    1
+   ],
+   [
+    "uncategorized/spice_complete/stmicro.lib",
+    1
+   ]
+  ]
+ },
+ "declaration_kind_by_class": {
+  "N_driven_only": {
+   "subckt": 463
+  },
+  "X_timeout": {
+   "subckt": 295
+  },
+  "C_primary_only": {
+   "model": 86
+  },
+  "B_ng_fails_both": {
+   "subckt": 1486
+  },
+  "T_trivial_valid": {
+   "subckt": 425
+  },
+  "T_trivial_other": {
+   "subckt": 15
+  },
+  "A_validated": {
+   "subckt": 2356
+  },
+  "D_disagree": {
+   "subckt": 7
+  },
+  "E_other_neo": {
+   "subckt": 40
+  }
+ }
+}

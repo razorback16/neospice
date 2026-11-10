@@ -1,0 +1,17 @@
+{
+ "runs": {
+  "sparse": {
+   "raw_file": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/benchmark-sparse/run/pairs.jsonl",
+   "raw_sha256": "357d9c60f9cd5bb135268f682166d758f33d5afd2f0f653c49264a9638684e44",
+   "raw_bytes": 537488433,
+   "samples": 30,
+   "warmup": 3,
+   "reference_version_line": "stdout ** ngspice-47 : Circuit level simulation program",
+   "cases": 42,
+   "accepted": 42,
+   "rejected": [],
+   "geomean_reference_over_neo_total": 2.4549318464593326,
+   "neospice_wins": 41
+  }
+ }
+}

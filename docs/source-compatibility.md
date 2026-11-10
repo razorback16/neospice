@@ -310,6 +310,12 @@ defective text. neospice does not.
   defective real element at the top level of an included file too. That
   card is dropped with a warning, not reported as an error. Put circuit
   elements in the deck or in a subcircuit to get the error.
+- Known difference: a top-level library line made of binary bytes that
+  happens to read as a buildable card is kept, like any buildable card.
+  ngspice 47 rejects the whole file with a UTF-8 syntax error. In the KiCad
+  corpus this affects `transil_ST.lib`: the kept cards leave floating nodes
+  and the operating point fails (47 fails too). Treating a line with invalid
+  UTF-8 as unbuildable library text would remove the difference.
 - Exceptions: a card that neospice cannot simulate but ngspice 47 may build
   stays fatal everywhere. Examples are an XSPICE A card with its model, a
   PSpice digital primitive, and an N, P, U or Y card that names a defined

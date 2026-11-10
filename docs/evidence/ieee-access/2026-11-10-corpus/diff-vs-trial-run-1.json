@@ -1,0 +1,1467 @@
+{
+ "transitions": {
+  "NEO_TRIVIAL->BOTH_FAIL": 2895,
+  "NEO_ONLY->BOTH_FAIL": 4105,
+  "MISMATCH->MATCH": 912,
+  "BOTH_FAIL->NEO_ONLY": 457,
+  "MISMATCH->NG_ONLY": 120,
+  "NG_ONLY->MATCH": 20,
+  "BOTH_FAIL->NEO_TRIVIAL": 12,
+  "NEO_ONLY->NEO_TRIVIAL": 1,
+  "NEO_TRIVIAL->NEO_ONLY": 6
+ },
+ "examples": {
+  "NEO_TRIVIAL->BOTH_FAIL": [
+   [
+    "case-v1-0004dceec5e2558924a12d49fe16f86a2d550b4a04bec123620b185d501a2b73",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "smcj40ca"
+   ],
+   [
+    "case-v1-002affd3d32624a5f9e0d1a683f6f59ba66f7a343b0a41e6eb92f1ee809462b3",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "smcj18a"
+   ],
+   [
+    "case-v1-005492526266b166d33748715259f7df975758101ddf5d98891dc0027e2bb435",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "k164_330"
+   ],
+   [
+    "case-v1-0058951410a4de5da2b47f823b5e939dcb77c505efe219406468228a413b1a5c",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "cn1206m4g"
+   ],
+   [
+    "case-v1-00731e617adaa2ccf659895be6bb5aff4cef6209481a56325d4d407edc3e3c73",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750510505_b"
+   ],
+   [
+    "case-v1-00743bb04e368b68c5a188331310b708dcad3063591fa5a61452b00150bf9c98",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "ke7v5a"
+   ],
+   [
+    "case-v1-0079d5a34f1cf577396a6457ac58e8eb93c144761662553a20339b0154d880ac",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stn1hnk60"
+   ],
+   [
+    "case-v1-008b22496d2dfaa18f6ea966eeff14023b2cd61d60786ad3710b961a3e51295a",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "k164_3300"
+   ],
+   [
+    "case-v1-00d5067fe7446a0183a4cfa0e92c5f9ea24150f13e1270609ef840c0c9a20474",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "p6ke250a"
+   ],
+   [
+    "case-v1-00f54a350bddcd4d4e9ca3b53440440e4d56fb5ce4b8daad71853faaad5a9d85",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "7508112110_b"
+   ],
+   [
+    "case-v1-0102708423b27cab8ad37118175c0cfee652f6e7283ee191f1ebc80e89819c5b",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/MOV.lib",
+    "v56za05"
+   ],
+   [
+    "case-v1-01177fcb26d87e6bc3d36ecc1efd3d5532a86530ec354b2eda972a051a66893f",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/emic.sub",
+    "emic"
+   ],
+   [
+    "case-v1-01424b37c14b5ce21e1f7a95f391341d758aa915c6aa0af3a99b7ba735b64dc7",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750315847_b"
+   ],
+   [
+    "case-v1-01713a30be402b781f703fe5303c185da5bc5930e86dfb0caa8b82685af212c2",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/PC817.sub",
+    "pc817"
+   ],
+   [
+    "case-v1-0174e7f26a7c4a2bbec8a1c7b8737b34ef3461bb4c78ea23b5f1fca5b14186f9",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750310617_b"
+   ],
+   [
+    "case-v1-0177d6aa241d28974f96e322fa3ee46e9f14bd3072be34ec8a4891ad65f290d7",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "m891_22000"
+   ],
+   [
+    "case-v1-0179cc5198b9a389073838d4bcd2bc1199d88b676a44897e3b82f43f30a454ba",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Motor.cir",
+    "motor"
+   ],
+   [
+    "case-v1-018df0d9033df529dcc03ce0d94ce04d39ea16f56c8186bc7d03135e63b8c7be",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp20nm60fd"
+   ],
+   [
+    "case-v1-01937d9f868dce6e67bdd3c76f90c2eccfa5e84d8cc2e89ed1d843560f85afd3",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "7508113417_b"
+   ],
+   [
+    "case-v1-0196f40c58607b721d922a500fa2896267b77c669be764e3eebb13b66ee28cf6",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "bzw06-26b"
+   ],
+   [
+    "case-v1-01ac0b421b480a0077d71bf8778579bf19916f3f3f54300bed9138ade6f46eaa",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp6nk60z"
+   ],
+   [
+    "case-v1-01ee2d5460e5a1d1121205d96611c80a8bf98c38044a4559c84a9d4cb9651ed5",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "ke180a"
+   ],
+   [
+    "case-v1-020631f35404d71b41cd4545214288afcdbf2f07cb9cda26ee84b67d9559fd35",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "cu3225k50g2"
+   ],
+   [
+    "case-v1-0209d58a0161127134448e6432386cf948c2c9b8ca918618eecebb6f16bc18e3",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    "indnonlin"
+   ],
+   [
+    "case-v1-02585f873b9fc35505db6f56bfddc79b0c2b1bb79a4eb79f8dda1eeaf36d877c",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "s867_2000"
+   ],
+   [
+    "case-v1-027e06957dd739106904325fd2f43855b69c653e7bb7e649d784ef19082995c9",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "v421_470"
+   ],
+   [
+    "case-v1-028fbd36f9bd2e1edb3b0a6f9ff97f76da435a09c3ce5994d7d6f8b5dba97775",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp16n65m5"
+   ],
+   [
+    "case-v1-02a26cf5e110fc27d0296ad6d6f1b25aa2025bb80b2cfb167508b58eb28daeab",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "smbj15a"
+   ],
+   [
+    "case-v1-02a43b473f4606885e0e4a069aa4e9d224de3a261926c8105b4e31b172cc2fc7",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "smbj30a"
+   ],
+   [
+    "case-v1-02af1179faedb402603d35bdbf344e038e552b86836c216210613bc28d160867",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "sti42n65m5"
+   ],
+   [
+    "case-v1-02c2a6267f92ab3116be859a1501223c26fed8112bc9060284c8fb2fdea97164",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/source.lib",
+    "rectified_voltage"
+   ],
+   [
+    "case-v1-02c5ef40e175fb580f400075f7dc8b88a5583d3ef59fa8f946d9e14aa632c954",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750314400_b"
+   ],
+   [
+    "case-v1-02c6d60cb8c6ce0a8a1263a5c0444551021b20dac9c747e0ef828d3e9f697a23",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750510476_b"
+   ],
+   [
+    "case-v1-02db645eba4dc606960f21090309543cd6eeb5c7fce3bc9bd8a626be98fd2549",
+    "primary",
+    "uncategorized/spice_complete/transil_ST.lib",
+    "bzw04-23b"
+   ],
+   [
+    "case-v1-02e35926dfed4d12f240613f5177adc5f154e9e4fe84578cf5610cd185735440",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "b40k420"
+   ],
+   [
+    "case-v1-032da73730252692a7749388f84d2542893f86653caf22c8db1a4657dec37091",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "cn1812l8g"
+   ],
+   [
+    "case-v1-037244e17c3838e14095b1f4e3095b0b2c6a0ccd1b6af0cb240ce5633f85af63",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp190n55lf3"
+   ],
+   [
+    "case-v1-03c091fae983aa523d0160b96bc7bde907ededd6ac9442f6167ed3c005e0868c",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/CoolMOS_950V_P7_L0.lib",
+    "ipn95r3k7p7_l0"
+   ],
+   [
+    "case-v1-03e894846af45654a97b1db5b8672f4f2ab2b50cb7386bd43b9928ee42c3044d",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/PhTrans_Opt_CE.lib",
+    "sfh3204"
+   ],
+   [
+    "case-v1-03f34f9fcf324582a286bc4075c69f6cb93d774167f23d188b718d318e92820f",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp19nf20"
+   ]
+  ],
+  "NEO_ONLY->BOTH_FAIL": [
+   [
+    "case-v1-00254874bd68c240dea2fc556b924259230b11092e4c8a2315fbed4b27a8940a",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/fault.lib",
+    "open"
+   ],
+   [
+    "case-v1-00254874bd68c240dea2fc556b924259230b11092e4c8a2315fbed4b27a8940a",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/fault.lib",
+    "open"
+   ],
+   [
+    "case-v1-005492526266b166d33748715259f7df975758101ddf5d98891dc0027e2bb435",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "k164_330"
+   ],
+   [
+    "case-v1-0058951410a4de5da2b47f823b5e939dcb77c505efe219406468228a413b1a5c",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "cn1206m4g"
+   ],
+   [
+    "case-v1-00731e617adaa2ccf659895be6bb5aff4cef6209481a56325d4d407edc3e3c73",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750510505_b"
+   ],
+   [
+    "case-v1-0079d5a34f1cf577396a6457ac58e8eb93c144761662553a20339b0154d880ac",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stn1hnk60"
+   ],
+   [
+    "case-v1-007f6a3d1832c4ddf760d62b152320dd5dc4ad7a4ae7196d2438390e08a8a284",
+    "isolated_driven",
+    "uncategorized/spice_complete/siemens.lib",
+    "bcr108w/sie"
+   ],
+   [
+    "case-v1-008b22496d2dfaa18f6ea966eeff14023b2cd61d60786ad3710b961a3e51295a",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "k164_3300"
+   ],
+   [
+    "case-v1-00b45b875a4ce247e15a30eedc7a7ea41b3c49ba3253431ccf8dfc891da1344d",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/DigitalLogic.lib",
+    "and_4"
+   ],
+   [
+    "case-v1-00b45b875a4ce247e15a30eedc7a7ea41b3c49ba3253431ccf8dfc891da1344d",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/DigitalLogic.lib",
+    "and_4"
+   ],
+   [
+    "case-v1-00b8850201ad368bbe683e215e5e7b36eead0b0030010076e9f30153c2ef42a0",
+    "isolated_driven",
+    "uncategorized/spice_complete/demoind.lib",
+    "1206121"
+   ],
+   [
+    "case-v1-00bd06a5bbb1b32f171d66d39c37bbd025056892b4ec30918e433316cd048f22",
+    "isolated_driven",
+    "uncategorized/spice_complete/simid.lib",
+    "b82496-c3120-j"
+   ],
+   [
+    "case-v1-00bd06a5bbb1b32f171d66d39c37bbd025056892b4ec30918e433316cd048f22",
+    "primary",
+    "uncategorized/spice_complete/simid.lib",
+    "b82496-c3120-j"
+   ],
+   [
+    "case-v1-00dcf6500425c27bc494a7d0c217ea20984f35f3261a35d61cec2515647d323e",
+    "isolated_driven",
+    "uncategorized/spice_complete/motorsen.lib",
+    "mpx2012/mc"
+   ],
+   [
+    "case-v1-00f54a350bddcd4d4e9ca3b53440440e4d56fb5ce4b8daad71853faaad5a9d85",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "7508112110_b"
+   ],
+   [
+    "case-v1-0102708423b27cab8ad37118175c0cfee652f6e7283ee191f1ebc80e89819c5b",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/MOV.lib",
+    "v56za05"
+   ],
+   [
+    "case-v1-01177fcb26d87e6bc3d36ecc1efd3d5532a86530ec354b2eda972a051a66893f",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/emic.sub",
+    "emic"
+   ],
+   [
+    "case-v1-012fbc89bca80155ad168594eab8f4d639e0fa26def3150e3a376ee90d75a197",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/MPP cores.lib",
+    "mp58270"
+   ],
+   [
+    "case-v1-012fbc89bca80155ad168594eab8f4d639e0fa26def3150e3a376ee90d75a197",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/MPP cores.lib",
+    "mp58270"
+   ],
+   [
+    "case-v1-01424b37c14b5ce21e1f7a95f391341d758aa915c6aa0af3a99b7ba735b64dc7",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750315847_b"
+   ],
+   [
+    "case-v1-01686b92a07766489cf14961c8c0a97e4053d9ada1f776d5ec182995c43ce486",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Ltc_Old_Big.lib",
+    "lt1028a"
+   ],
+   [
+    "case-v1-01713a30be402b781f703fe5303c185da5bc5930e86dfb0caa8b82685af212c2",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/PC817.sub",
+    "pc817"
+   ],
+   [
+    "case-v1-0174e7f26a7c4a2bbec8a1c7b8737b34ef3461bb4c78ea23b5f1fca5b14186f9",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750310617_b"
+   ],
+   [
+    "case-v1-0177d6aa241d28974f96e322fa3ee46e9f14bd3072be34ec8a4891ad65f290d7",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "m891_22000"
+   ],
+   [
+    "case-v1-0179cc5198b9a389073838d4bcd2bc1199d88b676a44897e3b82f43f30a454ba",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Motor.cir",
+    "motor"
+   ],
+   [
+    "case-v1-018df0d9033df529dcc03ce0d94ce04d39ea16f56c8186bc7d03135e63b8c7be",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp20nm60fd"
+   ],
+   [
+    "case-v1-01937d9f868dce6e67bdd3c76f90c2eccfa5e84d8cc2e89ed1d843560f85afd3",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "7508113417_b"
+   ],
+   [
+    "case-v1-01ac0b421b480a0077d71bf8778579bf19916f3f3f54300bed9138ade6f46eaa",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp6nk60z"
+   ],
+   [
+    "case-v1-020631f35404d71b41cd4545214288afcdbf2f07cb9cda26ee84b67d9559fd35",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "cu3225k50g2"
+   ],
+   [
+    "case-v1-0209d58a0161127134448e6432386cf948c2c9b8ca918618eecebb6f16bc18e3",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    "indnonlin"
+   ],
+   [
+    "case-v1-025603ca7051bb7c03c9ed08176313f7655d9c51dccbadcd80ca8ad762f4fced",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/R-poti.lib",
+    "log15c"
+   ],
+   [
+    "case-v1-025603ca7051bb7c03c9ed08176313f7655d9c51dccbadcd80ca8ad762f4fced",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/R-poti.lib",
+    "log15c"
+   ],
+   [
+    "case-v1-02585f873b9fc35505db6f56bfddc79b0c2b1bb79a4eb79f8dda1eeaf36d877c",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "s867_2000"
+   ],
+   [
+    "case-v1-027e06957dd739106904325fd2f43855b69c653e7bb7e649d784ef19082995c9",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib",
+    "v421_470"
+   ],
+   [
+    "case-v1-028fbd36f9bd2e1edb3b0a6f9ff97f76da435a09c3ce5994d7d6f8b5dba97775",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "stp16n65m5"
+   ],
+   [
+    "case-v1-02af1179faedb402603d35bdbf344e038e552b86836c216210613bc28d160867",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib",
+    "sti42n65m5"
+   ],
+   [
+    "case-v1-02c2a6267f92ab3116be859a1501223c26fed8112bc9060284c8fb2fdea97164",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/source.lib",
+    "rectified_voltage"
+   ],
+   [
+    "case-v1-02c5ef40e175fb580f400075f7dc8b88a5583d3ef59fa8f946d9e14aa632c954",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750314400_b"
+   ],
+   [
+    "case-v1-02c6d60cb8c6ce0a8a1263a5c0444551021b20dac9c747e0ef828d3e9f697a23",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+    "750510476_b"
+   ],
+   [
+    "case-v1-02e35926dfed4d12f240613f5177adc5f154e9e4fe84578cf5610cd185735440",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib",
+    "b40k420"
+   ]
+  ],
+  "MISMATCH->MATCH": [
+   [
+    "case-v1-005004f55274a29719e7ccf9dbed45f8ce9d3428d09f0ba4bfe87dae216f2464",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/NMOS_Philips.lib",
+    "pht6nq10t"
+   ],
+   [
+    "case-v1-005e064767deedbd852d6e9d944cd764ae72c7253807c35503727c8ce7bbb5d4",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "b80k385"
+   ],
+   [
+    "case-v1-0098205152ffa8d84fb18591d3ad8e035fe0c02b226c72e6cb00200dd23bb886",
+    "isolated_driven",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v120za4"
+   ],
+   [
+    "case-v1-0098205152ffa8d84fb18591d3ad8e035fe0c02b226c72e6cb00200dd23bb886",
+    "primary",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v120za4"
+   ],
+   [
+    "case-v1-00a07721270604e071217edc5e3849451bedcb5acc0dbdc30cd72da14ebaf891",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/EPCGaNLibrary.lib",
+    "epc2104q1"
+   ],
+   [
+    "case-v1-011408d3438135d0c1ccf887cae7e193cf9dadccf327c4d21a7606ec01b2b5fa",
+    "isolated_driven",
+    "uncategorized/spice_complete/laseries.lib",
+    "v420la40b"
+   ],
+   [
+    "case-v1-011408d3438135d0c1ccf887cae7e193cf9dadccf327c4d21a7606ec01b2b5fa",
+    "primary",
+    "uncategorized/spice_complete/laseries.lib",
+    "v420la40b"
+   ],
+   [
+    "case-v1-01bc4b3ddcb406569212c645371a6c34c6afa72bda0370b2593b208b4369953e",
+    "isolated_driven",
+    "uncategorized/spice_complete/laseries.lib",
+    "v275la4"
+   ],
+   [
+    "case-v1-01bc4b3ddcb406569212c645371a6c34c6afa72bda0370b2593b208b4369953e",
+    "primary",
+    "uncategorized/spice_complete/laseries.lib",
+    "v275la4"
+   ],
+   [
+    "case-v1-021509dd6d8e3c110a2c86386c19373a0d69759c2b53d5ab0f7fabe814015df2",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Laser.lib",
+    "sth51007"
+   ],
+   [
+    "case-v1-02b63b5b833d583e90bd9cd3d573afd2dff1157b2a646197695a44014467da11",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib",
+    "bsh201"
+   ],
+   [
+    "case-v1-02ba45ca533777a911155ae2136e803682759d5e6d1f0df7e507412e75c518d9",
+    "isolated_driven",
+    "uncategorized/spice_complete/ph_mos.lib",
+    "php18nq10t_ph"
+   ],
+   [
+    "case-v1-0303c50e7cee4e9e17e36bd4803225f9eac57800b5097466e6a249ca9dcae309",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "s18k460"
+   ],
+   [
+    "case-v1-033bff6b3bd4590afbcf9b9d4177a1c135e12d4d7d994cd63934c174f14504a2",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_AD.lib",
+    "ad9618"
+   ],
+   [
+    "case-v1-033bff6b3bd4590afbcf9b9d4177a1c135e12d4d7d994cd63934c174f14504a2",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_AD.lib",
+    "ad9618"
+   ],
+   [
+    "case-v1-03818dab5a916c0d2d64e38118659e5f3cca2cce0ab1bf9c05e121e1d422addc",
+    "isolated_driven",
+    "uncategorized/spice_complete/laseries.lib",
+    "v140la20a"
+   ],
+   [
+    "case-v1-03818dab5a916c0d2d64e38118659e5f3cca2cce0ab1bf9c05e121e1d422addc",
+    "primary",
+    "uncategorized/spice_complete/laseries.lib",
+    "v140la20a"
+   ],
+   [
+    "case-v1-0430ff53f929e7a73cfafd66eab9e635496f2765a5c6665ddd5b5db85ea3d3ca",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    "rsu002p03"
+   ],
+   [
+    "case-v1-04592cd5c53a767d3ddb5cce3800c59add0a1b2d26edd27d7657749ab504649d",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/EPCGaNLibrary.lib",
+    "epc2038"
+   ],
+   [
+    "case-v1-049b11bc33277b7caad9f6586d7e221515cd15d3c263ff0a6cab2d35e0f9519d",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "b80k460"
+   ],
+   [
+    "case-v1-050cb396ababb3d092bfae13ce49788d0ca841adcbebbc48bf3361868cc62fe2",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/EPCGaNLibrary.lib",
+    "epc2107q2"
+   ],
+   [
+    "case-v1-058c0ef3eb2ed9d5b4c842b71896f4c1cb4d3eb6610932d9f525af085b5fd1da",
+    "isolated_driven",
+    "uncategorized/spice_complete/ph_mos.lib",
+    "bsh101_ph"
+   ],
+   [
+    "case-v1-059746cda572c3a4a010104cf957994e30beae504949deba9561758739ff679d",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "s20k25auto"
+   ],
+   [
+    "case-v1-05ddc7fa735d10a3b3d0e91149343da3bf2e910771ff5c8538a0f14297c0790c",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/UCC28C42_TRANS.lib",
+    "ucc28c42_start"
+   ],
+   [
+    "case-v1-08de1d9b560f91ab0b4b01f34bcfc8122c9cd38146ce83956499ba885fe44177",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    "74ahc1g02"
+   ],
+   [
+    "case-v1-09813a7af1a5d8674793615b7e0330b63a33c894f0fdd13f394178d44a0a71b1",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/NMOS_Philips.lib",
+    "phd23nq10t"
+   ],
+   [
+    "case-v1-09cc3481441b3ce9e5e97b195790dea9a0f87d82fcc9aed1d9b8e0191924652f",
+    "isolated_driven",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v100za05"
+   ],
+   [
+    "case-v1-09cc3481441b3ce9e5e97b195790dea9a0f87d82fcc9aed1d9b8e0191924652f",
+    "primary",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v100za05"
+   ],
+   [
+    "case-v1-09d470f115188d909a2ee6605014fa79a9e33161c396611d3dd202a70182d044",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "b32k230"
+   ],
+   [
+    "case-v1-0a18f11871a2e3db3558fa843a6928193f47c30d13e6b61059b2f73ea40cd7df",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "cu3225k95g2"
+   ],
+   [
+    "case-v1-0a747fb3a1af6ed5c98df0f791d6ef35a3df67ffd1de55b471fab9c24eba770f",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/WE-PD3.lib",
+    "type"
+   ],
+   [
+    "case-v1-0aaeb47dbfbf3b39096d89ef6e8067b8462e8686c9b0eb3e1799a8105343dcc2",
+    "isolated_driven",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v18za40"
+   ],
+   [
+    "case-v1-0aaeb47dbfbf3b39096d89ef6e8067b8462e8686c9b0eb3e1799a8105343dcc2",
+    "primary",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v18za40"
+   ],
+   [
+    "case-v1-0acaed13198d6b62155801cdbef2d44c36fa17aaa575c4f523a66768bd74d1f3",
+    "primary",
+    "uncategorized/spice_complete/zaseries.lib",
+    "v715za05"
+   ],
+   [
+    "case-v1-0b3feb9d4446acdba5c69eed34007bb7e22141e3ae7b2b8f8f7278b4381cdd04",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/EPCGaNLibrary.lib",
+    "epc2107q3"
+   ],
+   [
+    "case-v1-0be3b65ef8e9ec31e51b1290815182f1ec9db2d4db963cab9fe04cdd5851a6b1",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "cu3225k250g2"
+   ],
+   [
+    "case-v1-0bec8e48107e4db0da54d6d77a427b5b2236a228d15f30831b5a05c29c30bd3b",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "s10k150"
+   ],
+   [
+    "case-v1-0bfcd22411a3a0ec07b9b80a2ee5ecb16133d762340bf7a535e2282e1d30cadd",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "cu3225k40g2"
+   ],
+   [
+    "case-v1-0db0f73553dbbc3d7832a13ac199f0671662af10a315f0e085dcb7fc5ac340f1",
+    "primary",
+    "uncategorized/spice_complete/siov.lib",
+    "s20k14"
+   ],
+   [
+    "case-v1-0e5ecd8aa5138d2374e99729f496689af49c4e617094be6657ff3dd7c5abc114",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/EPCGaNLibrary.lib",
+    "epc2047"
+   ]
+  ],
+  "BOTH_FAIL->NEO_ONLY": [
+   [
+    "case-v1-00b7cb74038ac557f8bf78ed52d0b2c8f519116c2d58605a6dcd5f0f8b7ca5b4",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddzx33"
+   ],
+   [
+    "case-v1-011effcb48dbec51e767927d5b6ccc1de0db6657c3320f7e7a7e6c31b880e093",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddz9700s"
+   ],
+   [
+    "case-v1-01378701328b5ec8d4548062088cc2f710303240c73e2e02e9dd50e86e9bbdaf",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c10"
+   ],
+   [
+    "case-v1-015cd90c5ec68d8e89cc24bd198dd70a16803a4b88845004697744213f66fb0d",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddz20c"
+   ],
+   [
+    "case-v1-017d04b536a9ebdea3d307b3039dde385778e3f3f6e55f86ca35b300d4ef00c7",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c20ts"
+   ],
+   [
+    "case-v1-01ff4ca88a271648da24a46cdcca1eff8cf32c42a44a4de60d494e7714a8e31b",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c39"
+   ],
+   [
+    "case-v1-022bb0c72b957a330aa698b3bc0d98f66ed6de474a6131bac13ef9069f2bac6a",
+    "isolated_driven",
+    "uncategorized/spice_complete/caps.lib",
+    "capx7r"
+   ],
+   [
+    "case-v1-02e87f833f6854dea7592271470afdb9f3ecb43e28551dc472fadbe48d732011",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c7v5ts"
+   ],
+   [
+    "case-v1-0425184fa9e2e93480536e6b5ed47cb57d55a21b710a4f07ff5ee3a17a78b6d6",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n4740a"
+   ],
+   [
+    "case-v1-04818000b00f0224ccf3033d1682d4fe1323bd4e7fdc787f6d01253f558f77fe",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddz27ds"
+   ],
+   [
+    "case-v1-057dcbfd399e74e40fc06f135cb5aacb758eb41d91a653b138fb7cc721ae4fd6",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n4755a"
+   ],
+   [
+    "case-v1-066204be7905d1b48c5220a9c232497b377d9febf6bcde1ae58b43a942260c61",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddz9709"
+   ],
+   [
+    "case-v1-0761df9ee85eed72f0d1e61a15b288dd51e61e846870678c8a5a6ec73deaebe4",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddzx30d"
+   ],
+   [
+    "case-v1-07a577a851da4b4877f6b43725dfe0ca2d9c9574765aae6ee6b64514f989dc84",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n4730a"
+   ],
+   [
+    "case-v1-07bbe97cc218a02b227b187d40979957209bd36912b9a567eaa2582bea4533f6",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n4746a"
+   ],
+   [
+    "case-v1-07eba5fab301540f723f31634a2740d1e9668229e34fb6fda35d14ea5b0e75af",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddz10c"
+   ],
+   [
+    "case-v1-084e7f6a9d6945357f18d23efae4e376f401fa724d8da78d489553b23964a682",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddzx27dts"
+   ],
+   [
+    "case-v1-092a4ee447ae280a41c11f302b27bc63934de297534a906ce719893326fa05ce",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c5v6s"
+   ],
+   [
+    "case-v1-0958ae1a42bfb2155ed5c676c5984de440412968d4b7bca27b01e7f04ef5be22",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c5v1t"
+   ],
+   [
+    "case-v1-09f096d3bfa0a61cec729dec7f2ebe4f3ef6c54bb67c1241a83c6c31243a1dba",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddzx16ts"
+   ],
+   [
+    "case-v1-0aa2553d687c4feab821c029e6826403d8a9662c2c45455cc4bc0f3ce917dd4e",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c22ts"
+   ],
+   [
+    "case-v1-0aad1493d7bc61c730c686875682d6a50e02bd8548b94e0d4d6342a1b1be3e39",
+    "primary",
+    "uncategorized/spice_complete/burr-brn.lib",
+    "opa2658x/bb"
+   ],
+   [
+    "case-v1-0b5a92b67786be7e70a0b3ce7a7d955378fc5f66a2b550938b1e371be30b64e5",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c15"
+   ],
+   [
+    "case-v1-0baa527c2e57d0e0a8248d415332cbffda8e73cd78c19a5da5f1ad00da85cf1b",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c3v6"
+   ],
+   [
+    "case-v1-0bb7fb38cc30f10ec86feb9b8d6beffab715acd4eaf8edd65e8bea1896131bec",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddzx22d"
+   ],
+   [
+    "case-v1-0c4a9aeb4bd9983a348a8d2151389d43f5095110001410a7775290072a6e95f8",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c30w"
+   ],
+   [
+    "case-v1-0cec3a83ff6a57be23d6b722500690396121a56218dd99ee2a84750b26ec3e76",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c12"
+   ],
+   [
+    "case-v1-0d27f910be1f426c8866c558fcf1c4ba488854bb11dbb2fded9b5f261cccb757",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_ddz12cs"
+   ],
+   [
+    "case-v1-0d2de86870ba8c1ba7988a342707ed4f9bd58e823316df7972ed58174e2729af",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c12"
+   ],
+   [
+    "case-v1-0d6a8b99882e527ef1324bc67247b4da2ef998ab8f33901380a5b997101ef3c2",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n4751a"
+   ],
+   [
+    "case-v1-0db0d634ce9b7cdc9c6781c9a8a96c6dd44ca6f5831f5035e99df081ced7debc",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c6v8s"
+   ],
+   [
+    "case-v1-0df2806c5b6f06631f364bc389d16e58ee838ae2f5043683f8a6dc9cb8d154ef",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c3v0t"
+   ],
+   [
+    "case-v1-0e572b3257d24806b6e2c01d3b9370787fc6900976c54032557ebf6b2d322bf0",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c6v8"
+   ],
+   [
+    "case-v1-0eca4f74972cc8acce40c04b1f73f9f0221d00e2cae74f2e12c19e7e3e0e9803",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c39s"
+   ],
+   [
+    "case-v1-0f0513d1cc1b5a1ca962fdf0add3e587840566975118a360dae8184a0ff72294",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n4737a"
+   ],
+   [
+    "case-v1-0f06ffc2c33a39fa83c87203256f3993107a13877ac0a7275995a0815797c744",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c8v2s"
+   ],
+   [
+    "case-v1-0f9a7ca39ecba1efa55d9ba833db62a04cb13e6b9ad8232c704354800503a9c1",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c7v5"
+   ],
+   [
+    "case-v1-102f205f2003cdb6ae6e51e94cb382bec9dd1cd546105bc2adf9ef62b99f90cc",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c11s"
+   ],
+   [
+    "case-v1-118404a78b64a737cfb52e9c115300aa5de3052d5f5e5e1e232006e720fcbb1b",
+    "primary",
+    "uncategorized/spice_complete/smps_cb.lib",
+    "boostvm"
+   ],
+   [
+    "case-v1-139062dcaca72c1bac7e9c5fd8f1d314712abcdd8086611622c9650c85ad2c97",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_az23c27"
+   ]
+  ],
+  "MISMATCH->NG_ONLY": [
+   [
+    "case-v1-098b7e658f665b8894e9e415e3a55a8ef593d32cfec7235cb6d3602f01f7cb3b",
+    "isolated_driven",
+    "Digital Logic/54hcxx.lib",
+    "54hc21"
+   ],
+   [
+    "case-v1-098b7e658f665b8894e9e415e3a55a8ef593d32cfec7235cb6d3602f01f7cb3b",
+    "primary",
+    "Digital Logic/54hcxx.lib",
+    "54hc21"
+   ],
+   [
+    "case-v1-0b878ff3562598537e0160fa7bbd6e0de31874290a783a77f007ec33b07d1b0d",
+    "isolated_driven",
+    "Digital Logic/54hctxx.lib",
+    "54hct04"
+   ],
+   [
+    "case-v1-0b878ff3562598537e0160fa7bbd6e0de31874290a783a77f007ec33b07d1b0d",
+    "primary",
+    "Digital Logic/54hctxx.lib",
+    "54hct04"
+   ],
+   [
+    "case-v1-17bc61cddc84069a656674b797b2f34954b750ff12837b75bbc6bcfe44a28939",
+    "isolated_driven",
+    "Digital Logic/54hcxx.lib",
+    "54hc20"
+   ],
+   [
+    "case-v1-17bc61cddc84069a656674b797b2f34954b750ff12837b75bbc6bcfe44a28939",
+    "primary",
+    "Digital Logic/54hcxx.lib",
+    "54hc20"
+   ],
+   [
+    "case-v1-17c6be4c94785bcd3fbaac9f344a45f787d67ae509401b2cbe5efead2652d030",
+    "isolated_driven",
+    "Digital Logic/54hctxx.lib",
+    "54hct08"
+   ],
+   [
+    "case-v1-17c6be4c94785bcd3fbaac9f344a45f787d67ae509401b2cbe5efead2652d030",
+    "primary",
+    "Digital Logic/54hctxx.lib",
+    "54hct08"
+   ],
+   [
+    "case-v1-2282b3f367f2576a6cfc7026e453fb621ce5fb008cadb08f7d74eefbce325067",
+    "isolated_driven",
+    "Digital Logic/74fxx.lib",
+    "mc74f02"
+   ],
+   [
+    "case-v1-2282b3f367f2576a6cfc7026e453fb621ce5fb008cadb08f7d74eefbce325067",
+    "primary",
+    "Digital Logic/74fxx.lib",
+    "mc74f02"
+   ],
+   [
+    "case-v1-22f19e95d5ffa702d5ac78a818a7bd1dfeb05ab9cf935672c6621a5e38233550",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als00a"
+   ],
+   [
+    "case-v1-22f19e95d5ffa702d5ac78a818a7bd1dfeb05ab9cf935672c6621a5e38233550",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als00a"
+   ],
+   [
+    "case-v1-24f672b1666e19169d6439bc54efd9691691eb382a2c27d5a28aae4317e8b72a",
+    "isolated_driven",
+    "Digital Logic/54hcxx.lib",
+    "54hc08"
+   ],
+   [
+    "case-v1-24f672b1666e19169d6439bc54efd9691691eb382a2c27d5a28aae4317e8b72a",
+    "primary",
+    "Digital Logic/54hcxx.lib",
+    "54hc08"
+   ],
+   [
+    "case-v1-271db5b230e5ae35d307416dc243b323ff513438fd8e4a7e7a74646e65488850",
+    "isolated_driven",
+    "Digital Logic/74fxx.lib",
+    "mc74f00"
+   ],
+   [
+    "case-v1-271db5b230e5ae35d307416dc243b323ff513438fd8e4a7e7a74646e65488850",
+    "primary",
+    "Digital Logic/74fxx.lib",
+    "mc74f00"
+   ],
+   [
+    "case-v1-30e13f222a874c3ed122a4e076482838c62ec5aaad2fe1ea6ae0b897ec7501c2",
+    "isolated_driven",
+    "Digital Logic/54fxx.lib",
+    "mc54f02"
+   ],
+   [
+    "case-v1-30e13f222a874c3ed122a4e076482838c62ec5aaad2fe1ea6ae0b897ec7501c2",
+    "primary",
+    "Digital Logic/54fxx.lib",
+    "mc54f02"
+   ],
+   [
+    "case-v1-3221ed33b47b48e00c49beb22b856212eebfd664a3a675b98ffda646f26604e7",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als86"
+   ],
+   [
+    "case-v1-3221ed33b47b48e00c49beb22b856212eebfd664a3a675b98ffda646f26604e7",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als86"
+   ],
+   [
+    "case-v1-33fa4f5f423d979e8d054355cedbb562470b663626ed210dd22ec72af72e8895",
+    "isolated_driven",
+    "Digital Logic/74fxx.lib",
+    "mc74f08"
+   ],
+   [
+    "case-v1-33fa4f5f423d979e8d054355cedbb562470b663626ed210dd22ec72af72e8895",
+    "primary",
+    "Digital Logic/74fxx.lib",
+    "mc74f08"
+   ],
+   [
+    "case-v1-359ce424efdaadefc5e99b3e8e03d517fc8dd75449b6a6b23946fb1faeed83eb",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als08"
+   ],
+   [
+    "case-v1-359ce424efdaadefc5e99b3e8e03d517fc8dd75449b6a6b23946fb1faeed83eb",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als08"
+   ],
+   [
+    "case-v1-3d8b4559b690b41ccd7ebe4ac298bb9a7086d7a7a77c848bcbd2bca4f6ce00cc",
+    "isolated_driven",
+    "Digital Logic/54hcxx.lib",
+    "54hc10"
+   ],
+   [
+    "case-v1-3d8b4559b690b41ccd7ebe4ac298bb9a7086d7a7a77c848bcbd2bca4f6ce00cc",
+    "primary",
+    "Digital Logic/54hcxx.lib",
+    "54hc10"
+   ],
+   [
+    "case-v1-4021ddccc6ca583d9511bbdd5a1fc450c9478ce7c6461031469acac2dda8db44",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als37a"
+   ],
+   [
+    "case-v1-4021ddccc6ca583d9511bbdd5a1fc450c9478ce7c6461031469acac2dda8db44",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als37a"
+   ],
+   [
+    "case-v1-412840b2b84ac4d0b1cae4e5ec6eaf8790a4da2a552efb8e9ee9df6524a8b9ae",
+    "isolated_driven",
+    "Digital Logic/74fxx.lib",
+    "mc74f86"
+   ],
+   [
+    "case-v1-412840b2b84ac4d0b1cae4e5ec6eaf8790a4da2a552efb8e9ee9df6524a8b9ae",
+    "primary",
+    "Digital Logic/74fxx.lib",
+    "mc74f86"
+   ],
+   [
+    "case-v1-415cc93b81fe4c5554e8beebe0d8c1ba57ac5469eb8d9f6b5e260d35f33425d5",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als32"
+   ],
+   [
+    "case-v1-415cc93b81fe4c5554e8beebe0d8c1ba57ac5469eb8d9f6b5e260d35f33425d5",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als32"
+   ],
+   [
+    "case-v1-417b40c13e859236fd5fd78e34d5306de3c6fdea396b1d5556d1f35d70e5b99b",
+    "isolated_driven",
+    "Digital Logic/74fxx.lib",
+    "mc74f11"
+   ],
+   [
+    "case-v1-417b40c13e859236fd5fd78e34d5306de3c6fdea396b1d5556d1f35d70e5b99b",
+    "primary",
+    "Digital Logic/74fxx.lib",
+    "mc74f11"
+   ],
+   [
+    "case-v1-4760db7f4e235ef25c39caaacad9cb35df419873d1d28314e5ac46737c364c3a",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als04b"
+   ],
+   [
+    "case-v1-4760db7f4e235ef25c39caaacad9cb35df419873d1d28314e5ac46737c364c3a",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als04b"
+   ],
+   [
+    "case-v1-4e5dac5f5efe5924b254f674ebd1239713954352a67e9d6333f3a57494a42e1d",
+    "isolated_driven",
+    "Digital Logic/54hcxx.lib",
+    "54hc126"
+   ],
+   [
+    "case-v1-4e5dac5f5efe5924b254f674ebd1239713954352a67e9d6333f3a57494a42e1d",
+    "primary",
+    "Digital Logic/54hcxx.lib",
+    "54hc126"
+   ],
+   [
+    "case-v1-52d8e5cbcbbab246d34b3b753a4fa97810b8b6710ed42a0065dbbd4cbd5ce7ea",
+    "isolated_driven",
+    "Digital Logic/54ALS.lib",
+    "54als33a"
+   ],
+   [
+    "case-v1-52d8e5cbcbbab246d34b3b753a4fa97810b8b6710ed42a0065dbbd4cbd5ce7ea",
+    "primary",
+    "Digital Logic/54ALS.lib",
+    "54als33a"
+   ]
+  ],
+  "NG_ONLY->MATCH": [
+   [
+    "case-v1-118404a78b64a737cfb52e9c115300aa5de3052d5f5e5e1e232006e720fcbb1b",
+    "isolated_driven",
+    "uncategorized/spice_complete/smps_cb.lib",
+    "boostvm"
+   ],
+   [
+    "case-v1-11b7a68e18048d39de7f11506bbb6c4ad1db1746c3bc61f4fe07c0b652c49b21",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sig&SysProc.lib",
+    "div"
+   ],
+   [
+    "case-v1-158ae8b7b59114f08cdced296aa5ce482165f40d1cc0a9dcd006d1fd26e7b2bc",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v130l20c"
+   ],
+   [
+    "case-v1-17c074350ba4b6828c94658b0c6ae2e22aa9b7a00f799085cd0a8f2fdcde0b79",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v250l40a"
+   ],
+   [
+    "case-v1-1a88c8cfcc9fa4380412516017d8ca552debcce8d86d7087ab9f4d40088dc562",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/TAUelements.lib",
+    "div"
+   ],
+   [
+    "case-v1-1f1297a226fb211fd91f7091b2898680b142073f57ff14078f89bac77911e0d2",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v230l20c"
+   ],
+   [
+    "case-v1-228c0053d7c350455f1ff88a07de1cbf0eced3d489303700c5020c44d618b11a",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v130l20a"
+   ],
+   [
+    "case-v1-2aeb021810ff277e4fcb47fe091bda7632a0620d0ea7b8c105743bb8f31645a1",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v230l40c"
+   ],
+   [
+    "case-v1-3cdc0509f17d09bfe19dba9047c4a692ace0faed2faa636e9a02fcb1106a785a",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v150l10c"
+   ],
+   [
+    "case-v1-4371f93081be8af1761f0e16eae0355695e00d4256705cce5a5d0d4ec9ede1eb",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v142ca60"
+   ],
+   [
+    "case-v1-46f1fbc3293f65aba695a7b270dda6a75dff9c3a55fcc5a0c3f369d75bf703e9",
+    "isolated_driven",
+    "uncategorized/spice_complete/smps_cb.lib",
+    "boostdcm"
+   ],
+   [
+    "case-v1-55a29093243903749958886e77214a0f812e39abea27ea8104dd093474e5757b",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v130l10c"
+   ],
+   [
+    "case-v1-5e7c7fe03b9a80fdcfb67f5d9515e7d9deac41a0f820499d5c5094d7e1e16f7e",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Maths.lib",
+    "div"
+   ],
+   [
+    "case-v1-672f5ca13bd373c82a9611fef58edf311f18435261e388cc82b78935d6edce8d",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib",
+    "opa623x2"
+   ],
+   [
+    "case-v1-672f5ca13bd373c82a9611fef58edf311f18435261e388cc82b78935d6edce8d",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/OpAmp_BB.lib",
+    "opa623x2"
+   ],
+   [
+    "case-v1-6d0180374f854786979a1207af2a6796f6ec00ad2f5d600748b189a1cbc0698c",
+    "isolated_driven",
+    "uncategorized/spice_complete/smps_cb.lib",
+    "boostcm"
+   ],
+   [
+    "case-v1-99e25ee185178d895567d9c1515dcb63b37bc317870ca4f30e360fbac861f6c4",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v112ca60"
+   ],
+   [
+    "case-v1-b0c296ee5bf09295ba02a27f1995dad7ac104f7f6393938cb506ab2337d39699",
+    "isolated_driven",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    "opa192"
+   ],
+   [
+    "case-v1-cce0a8b79d15d7471bbe76979cc3fe099b9c747a7894252ce9035cc951c3cb29",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v242ca60"
+   ],
+   [
+    "case-v1-e5b1f99364b045573dc9ed41d6ea9462761e51e72cda7f46e1443e42add2a952",
+    "isolated_driven",
+    "uncategorized/spice_complete/movs.lib",
+    "v150l20c"
+   ]
+  ],
+  "BOTH_FAIL->NEO_TRIVIAL": [
+   [
+    "case-v1-1fc16e5f85975dbc78ce39b6533896381577ee89e81ebae96dbe3ad44bd2ca76",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c2v4"
+   ],
+   [
+    "case-v1-30d9835491d952886d5a816539ed575f6f88878600865d12a599bd07eb6f6c41",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c2v4s"
+   ],
+   [
+    "case-v1-36a854d7df7f29aacffc198035310b111b262824f7309439b8e6e20d1cd020b4",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c2v4t"
+   ],
+   [
+    "case-v1-373b079882866c23582d12de36c5020a4cba6ed52a2a42c41d01c0102ec89799",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_1n5221b"
+   ],
+   [
+    "case-v1-5387c8f4ea7ed6502fbb8c255a9eec0a7b57c58398a920bb92f8965e8e18b995",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c2v4"
+   ],
+   [
+    "case-v1-5af8b9d95ea9294da8ad830b9e3dfef38866fff490665d13594f879341b478a7",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c2v0"
+   ],
+   [
+    "case-v1-6e3c325a7cd750e171386871fad26eef1f59ef6374e2335897e51e9efe0eed1b",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    "6gw8t"
+   ],
+   [
+    "case-v1-89888b45e506a943d3381c21d282ebd5af3da705544188c521ba22760b7648fe",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c2v4s"
+   ],
+   [
+    "case-v1-9bb0d5b0fd866f89dc059e8888c48e9444c3f62cab38ca4cdb6f7d313e27d932",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c2v4ts"
+   ],
+   [
+    "case-v1-aef196336dd0ffd6d4863995885d30c7504a6bed15ac243c377ca981239db4ad",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    "ecl86t"
+   ],
+   [
+    "case-v1-d3f00c2a0e6066f263d59ca1457d97d55509af5588c54f51a22bddb1f239b9b2",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzt52c2v0s"
+   ],
+   [
+    "case-v1-e79ec10f006b0773b3b019a6af1018d37036532fa070d128688a0e02f3757b7a",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/zener.lib",
+    "di_bzx84c2v4w"
+   ]
+  ],
+  "NEO_ONLY->NEO_TRIVIAL": [
+   [
+    "case-v1-26e8d9fcab03128d23f9d235044e0132cd5534e6a12f82578faf89f20202f434",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Pwm/AmpSimp.sub",
+    "ampsimp"
+   ]
+  ],
+  "NEO_TRIVIAL->NEO_ONLY": [
+   [
+    "case-v1-45e48db2812fc4d30217c66fc15be059c0e4319f484d8c4ef0bc4ea33b38c346",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    "ecl80p"
+   ],
+   [
+    "case-v1-4adcda695687a391560b7720304b6257b6b355d85736cd3e9ae441a485df47ba",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    "svkt88"
+   ],
+   [
+    "case-v1-7933ed87f995687a6e061fac6637887557d610d9ba7b7359ed4a1918b0ade28a",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub",
+    "6ag7"
+   ],
+   [
+    "case-v1-81d6de7ad7cbeb6871cac0b71e451cb31930f73ed54fa337fd6c3be83a95b3db",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib",
+    "6ab8p"
+   ],
+   [
+    "case-v1-dfc91c2a79c6be213fd716d37a3b07d4938c65fc18a9cd38df558d1421690b51",
+    "primary",
+    "uncategorized/spice_complete/smps_cb.lib",
+    "ampsimp"
+   ],
+   [
+    "case-v1-e9f269d08789453aa989011fc6f725db0e29139ce9137c891442b62c4bf9a3d5",
+    "primary",
+    "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+    "coresat"
+   ]
+  ]
+ }
+}

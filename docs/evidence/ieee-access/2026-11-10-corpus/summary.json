@@ -1,0 +1,81 @@
+{
+ "label": "ieee-access-evidence-2026-11-10",
+ "neospice_commit": "52e7418cc3533db21586a3eb38c4ba94e323c6c6",
+ "neospice_describe": "ieee-access-evidence-2026-11-10",
+ "neospice_tree_clean": true,
+ "reference": "ngspice 47 CLI",
+ "reference_tarball_sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
+ "input_manifest_sha256": "19c52c747a7aab5d22604dc545881e0bbca62786a794c10aa6e1c1001e7e320f",
+ "input_manifest_bytes": 99127060,
+ "jobs": 24,
+ "timeout_seconds": 120.0,
+ "complete": true,
+ "completed_fixtures": 62897,
+ "fixtures_in_scope": 62897,
+ "cases_in_plan": 32677,
+ "out_of_scope": {
+  "criterion_id": "pspice-digital-primitives-v1",
+  "per_variant": {
+   "isolated_driven": {
+    "digital_primitives": 2231
+   },
+   "primary": {
+    "digital_primitives": 2231
+   }
+  }
+ },
+ "comparison": {
+  "reltol": 0.001,
+  "vntol": 1e-06,
+  "abstol": 1e-09,
+  "formula": "abs(neo-ng) <= reltol*max(abs(neo),abs(ng))+absolute_tolerance",
+  "signals": "required generated public nodes/source currents plus all non-internal reference outputs"
+ },
+ "counts_by_variant": {
+  "isolated_driven": {
+   "BOTH_FAIL": 4591,
+   "MATCH": 23522,
+   "MISMATCH": 37,
+   "NEO_ONLY": 2010,
+   "NG_ONLY": 60
+  },
+  "primary": {
+   "BOTH_FAIL": 6970,
+   "MATCH": 20934,
+   "MISMATCH": 7,
+   "NEO_ONLY": 3555,
+   "NEO_TRIVIAL": 1151,
+   "NG_ONLY": 60
+  }
+ },
+ "trial_run_1_counts_by_variant": {
+  "primary": {
+   "MATCH": 20463,
+   "MISMATCH": 537,
+   "NEO_ONLY": 3862,
+   "NEO_TRIVIAL": 4039,
+   "NG_ONLY": 1,
+   "BOTH_FAIL": 3775
+  },
+  "isolated_driven": {
+   "MATCH": 23061,
+   "MISMATCH": 539,
+   "NEO_ONLY": 5346,
+   "NG_ONLY": 19,
+   "BOTH_FAIL": 1255
+  }
+ },
+ "transitions_vs_trial_run_1": {
+  "NEO_TRIVIAL->BOTH_FAIL": 2895,
+  "NEO_ONLY->BOTH_FAIL": 4105,
+  "MISMATCH->MATCH": 912,
+  "BOTH_FAIL->NEO_ONLY": 457,
+  "MISMATCH->NG_ONLY": 120,
+  "NG_ONLY->MATCH": 20,
+  "BOTH_FAIL->NEO_TRIVIAL": 12,
+  "NEO_ONLY->NEO_TRIVIAL": 1,
+  "NEO_TRIVIAL->NEO_ONLY": 6
+ },
+ "run_json_sha256": "9778faae8e44a67e336c857b5eb3f9f166da246cb92c8cffa77cdc5634f90e50",
+ "run_json_bytes": 18861002
+}

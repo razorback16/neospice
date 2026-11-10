@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "source_manifest": {
+    "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/benchmark-klu/run/manifest.json",
+    "bytes": 1088447,
+    "sha256": "ab72c02ec3c79164e9f29b3eab3d082d4701c59c0235c9a0f37d9996a977bc10"
+  },
+  "source_pairs": {
+    "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/benchmark-klu/run/pairs.jsonl",
+    "bytes": 570459626,
+    "sha256": "7b662542b728e9d75445ad7ceae37d11d11fe560e587432ed14a32323f2fe3c3"
+  },
+  "generator": {
+    "path": "/Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-10/tools/report_paired_benchmark.py",
+    "bytes": 13284,
+    "sha256": "b762175183fb66771156609fd3e4572a71dbe5eb382d197e3e694c8c2698add9"
+  },
+  "python": "3.13.18 (main, Oct 25 2026, 18:31:23) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "matplotlib": "3.11.2",
+  "reference_version": 47,
+  "verify_only": false,
+  "population": [
+    "dc_ths4131",
+    "dc_divider",
+    "ac_ths4131_10",
+    "ac_ths4131_1000",
+    "ac_rc",
+    "tran_rc",
+    "tran_rlc",
+    "tran_pulse",
+    "noise_divider",
+    "sweep_divider",
+    "op_ac_ths4131",
+    "op_ac_opa1632",
+    "dc_mesh_10",
+    "dc_mesh_32",
+    "dc_mesh_71",
+    "dc_mesh_141",
+    "dc_diode_ladder_100",
+    "dc_diode_ladder_1000",
+    "dc_diode_ladder_5000",
+    "dc_diode_ladder_20000",
+    "ac_rc_grid_8",
+    "tran_rc_grid_8",
+    "ac_rc_grid_24",
+    "tran_rc_grid_24",
+    "ac_rc_grid_48",
+    "tran_rc_grid_48",
+    "noise_rc_grid_24",
+    "ac_diode_rc_grid_8",
+    "tran_diode_rc_grid_8",
+    "ac_diode_rc_grid_24",
+    "tran_diode_rc_grid_24",
+    "ac_diode_rc_grid_48",
+    "tran_diode_rc_grid_48",
+    "noise_diode_rc_grid_24",
+    "tran_bsim4_inv_chain_8",
+    "tran_bsim4_inv_chain_32",
+    "tran_bsim3_inv_chain_8",
+    "tran_bsim3_inv_chain_32",
+    "op_ac_bsim4_opamp",
+    "tran_bsim4_opamp",
+    "op_ac_bsim3_opamp",
+    "tran_bsim3_opamp"
+  ],
+  "validation_policy": null,
+  "artifacts": {
+    "qualification.csv": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/qualification.csv",
+      "bytes": 4844,
+      "sha256": "ac8992388f8d9142d896b77bcfac41f8feaf263e746892a0a84add44feb0bca6"
+    },
+    "qualification.pdf": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/qualification.pdf",
+      "bytes": 25842,
+      "sha256": "1c9d46572220d98e56072fb165be24a1b525a88e8bcbaacd22b2fdaf6f2d21b4"
+    },
+    "qualification.svg": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/qualification.svg",
+      "bytes": 46304,
+      "sha256": "77163fd257ee9f1a23d1635f38b845491f3cc1288ce190cc3c0e19bfec01cc15"
+    },
+    "report.md": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/report.md",
+      "bytes": 3894,
+      "sha256": "a57409c60cf4b26d1f2ae0c2395218a82f8f6773a982ebdd17f1cc620890d384"
+    },
+    "timing-total.pdf": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/timing-total.pdf",
+      "bytes": 36163,
+      "sha256": "5fbe742fd6f0cb635efbe57430a810fb4f74bd5d3eeb892a4117cc7b398c89df"
+    },
+    "timing-total.svg": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/timing-total.svg",
+      "bytes": 88527,
+      "sha256": "eb50dfc9f7bddd68e4ab9a621414b22bc86d646788ab33e1f7727e921ac6210e"
+    },
+    "timings.csv": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/report-klu/timings.csv",
+      "bytes": 15735,
+      "sha256": "e03caef4aa114d769224a4c77a2b547c12420d7d248a3f4d14c488b041f8cb45"
+    }
+  },
+  "limits": [
+    "Pre/post hashes detect persistent changes, not every transient mutation.",
+    "Build/source association requires the recorded build verification; inventory alone does not prove a clean rebuild.",
+    "System observations do not prove absence of competing host jobs.",
+    "Literal include/startup reader supports the declared benchmark inputs, not arbitrary SPICE control scripts."
+  ]
+}

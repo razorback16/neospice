@@ -1,0 +1,22 @@
+{
+ "runs": {
+  "klu": {
+   "raw_file": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-10/benchmark-klu/run/pairs.jsonl",
+   "raw_sha256": "7b662542b728e9d75445ad7ceae37d11d11fe560e587432ed14a32323f2fe3c3",
+   "raw_bytes": 570459626,
+   "samples": 30,
+   "warmup": 3,
+   "reference_version_line": "stdout ** ngspice-47 : Circuit level simulation program",
+   "cases": 42,
+   "accepted": 38,
+   "rejected": [
+    "noise_divider",
+    "op_ac_opa1632",
+    "noise_rc_grid_24",
+    "noise_diode_rc_grid_24"
+   ],
+   "geomean_reference_over_neo_total": 1.787194862799688,
+   "neospice_wins": 33
+  }
+ }
+}

@@ -1,0 +1,2 @@
+before: 13:35  up 18 days, 14:52, 4 users, load averages: 1.64 2.11 8.99
+after:  13:35  up 18 days, 14:52, 4 users, load averages: 1.50 2.06 8.85

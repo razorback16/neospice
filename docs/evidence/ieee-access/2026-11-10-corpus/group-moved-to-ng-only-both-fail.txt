@@ -1,0 +1,156 @@
+===== NEO_TRIVIAL->BOTH_FAIL 2895
+ 1131 | Parse error: Line #: #: unknown parameter (rser)
+        e.g. Parse error: Line 2903: x1.lpri1: unknown parameter (rser)
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib': 575, 'uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib': 386, 'uncategorized/Bordodynovs Electronics Lib/sub/MLV_SIOV.lib': 76, 'uncategorized/Bordodynovs Electronics Lib/sub/EPCOS_MLV_ESerie.lib': 61}
+  495 | Simulation error: DC operating point failed to converge
+        e.g. Simulation error: DC operating point failed to converge
+        files {'uncategorized/spice_complete/transil_ST.lib': 493, 'uncategorized/Bordodynovs Electronics Lib/sub/CoolMOSsimp.lib': 1, 'uncategorized/other.lib': 1}
+  377 | Parse error: Line #: #: unknown parameter (rpar)
+        e.g. Parse error: Line 10747: x1.lg: unknown parameter (rpar)
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib': 313, 'uncategorized/Bordodynovs Electronics Lib/sub/Sidac_Littelfuse.lib': 19, 'uncategorized/Bordodynovs Electronics Lib/sub/CoolMOS_950V_P7_L0.lib': 15, 'uncategorized/Bordodynovs Electronics Lib/sub/tecc_sidac.lib': 14}
+  277 | Parse error: Line #: G element VALUE expression error: ASRC expression: missing <q> in V()
+        e.g. Parse error: Line 27: G element VALUE expression error: ASRC expression: missing ')' in V()
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib': 277}
+  209 | Parse error: Line #: B element expression error: ASRC expression: unexpected character <q> at position #
+        e.g. Parse error: Line 33: B element expression error: ASRC expression: unexpected character 'R' at position 817
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/MOV.lib': 84, 'uncategorized/Bordodynovs Electronics Lib/sub/CoolMOS_CFD7_600V_L0_L1.lib': 37, 'uncategorized/Bordodynovs Electronics Lib/sub/PhTrans_Opt_CE.lib': 25, 'uncategorized/Bordodynovs Electronics Lib/sub/Littelfuse_LTspice_UltraMOV.lib': 18}
+  106 | Warning: Line #: S element references unknown model <q> — ignored: the card is at the top level of an included file and cannot be built
+        e.g. Warning: Line 11: S element references unknown model 'SUD30N03_30' — ignored: the card is at the top level of an included file and cannot be built
+        files {'uncategorized/spice_complete/vishay.lib': 106}
+   94 | Parse error: Line #: Too few parameters for subcircuit type <q> (instance: #): # port(s), # connection(s)
+        e.g. Parse error: Line 541: Too few parameters for subcircuit type "rg188au" (instance: x1): 8 port(s), 4 connection(s)
+        files {'uncategorized/spice_complete/trans.lib': 40, 'Digital Logic/54hcxx.lib': 10, 'uncategorized/spice_complete/harhip.lib': 8, 'Digital Logic/54fxx.lib': 8}
+   54 | Parse error: Line #: unable to find definition of model <q> for A device <q>
+        e.g. Parse error: Line 197: unable to find definition of model 'Ref=1.500000000000000e+00' for A device 'x1.a6'
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/DigitalLogic.lib': 45, 'uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/PulseModulations.lib': 3, 'uncategorized/Bordodynovs Electronics Lib/sub/NCP5183_r1_LT.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/LM2679xx.lib': 1}
+   40 | Parse error: Line #: subcircuit parameter value <q>: Undefined parameter <q>
+        e.g. Parse error: Line 2559: subcircuit parameter value '{td1a}': Undefined parameter [td1a]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/74HC_v.lib': 7, 'uncategorized/Bordodynovs Electronics Lib/sub/74hc.lib': 7, 'uncategorized/Bordodynovs Electronics Lib/sub/74Hc_Don.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/74hct.lib': 5}
+   12 | Parse error: Line #: XSPICE A device <q> (model <q>, code model <q>) is not supported; neospice has no XSPICE code models and no event-drive
+        e.g. Parse error: Line 153: XSPICE A device 'x1.adff' (model 'x1.ls_dff', code model 'd_dff') is not supported; neospice has no XSPICE code models and no event-driven simulation engine. See docs/capabilities.md.
+        files {'Digital Logic/54actxx.lib': 3, 'Digital Logic/74fxx.lib': 2, 'Digital Logic/54hcxx.lib': 2, 'Digital Logic/54ALS.lib': 2}
+   11 | Parse error: Line #: Resistor <q> has unrecognized value<path> <q>: Undefined parameter <q>
+        e.g. Parse error: Line 658: Resistor 'x1.rsw12' has unrecognized value/model '{1T*(1-SET)+.001}': Undefined parameter [set]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Pote.lib': 8, 'uncategorized/Bordodynovs Electronics Lib/sub/1P3T.sub': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/control.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/SOAtherm-PCB.lib': 1}
+   10 | Warning: Line #: W element references unknown model <q> — ignored: the card is at the top level of an included file and cannot be built
+        e.g. Warning: Line 1196: W element references unknown model 'model' — ignored: the card is at the top level of an included file and cannot be built
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Cree_Shottky.lib': 10}
+    7 | Parse error: Line #: B element expression error: ASRC expression: unknown function <q>
+        e.g. Parse error: Line 5: B element expression error: ASRC expression: unknown function 'rand'
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/source.lib': 2, 'uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/PulseModulations.lib': 2, 'uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/TransferFunctions.lib': 2, 'uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/CoordinateTransformations.lib': 1}
+    7 | Parse error: Line #: #<q>: unknown parameter (rser)
+        e.g. Parse error: Line 764: x1.l1[1]: unknown parameter (rser)
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/symmetric_line.lib': 5, 'uncategorized/Bordodynovs Electronics Lib/sub/Twisted_pair.lib': 2}
+    7 | Parse error: Line #: G element VALUE expression error: Undefined parameter <q>
+        e.g. Parse error: Line 389: G element VALUE expression error: Undefined parameter [tfil]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Lamp.sub': 4, 'uncategorized/Bordodynovs Electronics Lib/sub/OptiMOS3-60V.lib': 2, 'uncategorized/Bordodynovs Electronics Lib/sub/OptiMOS3_80V.lib': 1}
+    6 | Parse error: Line #: #: unknown parameter (t)
+        e.g. Parse error: Line 4535: x1.rd: unknown parameter (t)
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib': 6}
+    5 | Parse error: Line #: B element requires V={expr} or I={expr}, got <q>
+        e.g. Parse error: Line 2145: B element requires V={expr} or I={expr}, got '8 NE71300N'
+        files {'uncategorized/spice_complete/cel.lib': 5}
+    5 | Parse error: source function argument <q>: Undefined parameter <q>
+        e.g. Parse error: source function argument '{Vs*1.3}': Undefined parameter [vs]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/source.lib': 3, 'uncategorized/Bordodynovs Electronics Lib/sub/Pote.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/VcoProg.sub': 1}
+    5 | Parse error: Line #: VCCS <q> has invalid gm
+        e.g. Parse error: Line 43: VCCS 'x1.g0' has invalid gm
+        files {'uncategorized/other.lib': 2, 'uncategorized/Bordodynovs Electronics Lib/sub/PC817.sub': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/opamp.sub': 1}
+    5 | Parse error: Line #: B element expression error: Undefined parameter <q>
+        e.g. Parse error: Line 180: B element expression error: Undefined parameter [area_mm2]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 3, 'uncategorized/Bordodynovs Electronics Lib/sub/SOAtherm-PCB.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/GaN_LTspice_GS66516T_L1V4P1.lib': 1}
+    3 | Parse error: Line #: E element VALUE expression error: Undefined parameter <q>
+        e.g. Parse error: Line 1133: E element VALUE expression error: Undefined parameter [vct]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib': 3}
+    3 | Parse error: Line #: unknown subckt: # # # # # #
+        e.g. Parse error: Line 119: unknown subckt: X1 1 2 3 4 EL80
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub': 3}
+    2 | Parse error: Line #: Mismatch: # formal but # actual params.
+        e.g. Parse error: Line 20430: Mismatch: 3 formal but 4 actual params.
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 2}
+    2 | Parse error: Line #: subcircuit parameter value <q>: Unexpected end of expression
+        e.g. Parse error: Line 411: subcircuit parameter value '': Unexpected end of expression
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/ina301a2_1.lib': 1, 'uncategorized/other.lib': 1}
+    2 | Parse error: Line #: Inductor <q> has unrecognized value <q>: Invalid number: Hc=#
+        e.g. Parse error: Line 12815: Inductor 'x1.l' has unrecognized value 'Hc=1.600000000000000e+01': Invalid number: Hc=1.600000000000000e+01
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/Transformers.lib': 1}
+===== NEO_ONLY->BOTH_FAIL 4105
+ 1229 | Parse error: Line #: #: unknown parameter (rser)
+        e.g. Parse error: Line 3: x1.lpri1: unknown parameter (rser)
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib': 631, 'uncategorized/Bordodynovs Electronics Lib/sub/SIOV.lib': 386, 'uncategorized/Bordodynovs Electronics Lib/sub/MLV_SIOV.lib': 76, 'uncategorized/Bordodynovs Electronics Lib/sub/EPCOS_MLV_ESerie.lib': 61}
+  469 | Parse error: Line #: VCCS <q> has invalid gm
+        e.g. Parse error: Line 13: VCCS 'x1.x1.grxa' has invalid gm
+        files {'uncategorized/spice_complete/siemens.lib': 216, 'uncategorized/spice_complete/simid.lib': 216, 'uncategorized/Bordodynovs Electronics Lib/sub/control.lib': 22, 'uncategorized/Bordodynovs Electronics Lib/sub/OptoAcop.lib': 4}
+  413 | Parse error: Line #: #: unknown parameter (rpar)
+        e.g. Parse error: Line 8: x1.lg: unknown parameter (rpar)
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Nmos_ST.lib': 313, 'uncategorized/Bordodynovs Electronics Lib/sub/Sidac_Littelfuse.lib': 19, 'uncategorized/Bordodynovs Electronics Lib/sub/CoolMOS_950V_P7_L0.lib': 15, 'uncategorized/Bordodynovs Electronics Lib/sub/tecc_sidac.lib': 14}
+  372 | Parse error: Line #: B element expression error: ASRC expression: unexpected character <q> at position #
+        e.g. Parse error: Line 4: B element expression error: ASRC expression: unexpected character 'R' at position 817
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/MOV.lib': 84, 'uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/Math.lib': 45, 'uncategorized/Bordodynovs Electronics Lib/sub/CoolMOS_CFD7_600V_L0_L1.lib': 37, 'uncategorized/Bordodynovs Electronics Lib/sub/Core.lib': 26}
+  277 | Parse error: Line #: G element VALUE expression error: ASRC expression: missing <q> in V()
+        e.g. Parse error: Line 11: G element VALUE expression error: ASRC expression: missing ')' in V()
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/ntc_V_control.lib': 277}
+  236 | Parse error: Line #: unable to find definition of model <q> for A device <q>
+        e.g. Parse error: Line 3: unable to find definition of model 'Ref=1.500000000000000e+00' for A device 'x1.a6'
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/DigitalLogic.lib': 69, 'uncategorized/Bordodynovs Electronics Lib/sub/fuse2.lib': 46, 'uncategorized/Bordodynovs Electronics Lib/sub/LMR36015FB_AB.lib': 14, 'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 12}
+  176 | Parse error: Line #: Too few parameters for subcircuit type <q> (instance: #): # port(s), # connection(s)
+        e.g. Parse error: Line 12: Too few parameters for subcircuit type "rg188au" (instance: x1): 8 port(s), 4 connection(s)
+        files {'uncategorized/spice_complete/trans.lib': 40, 'Digital Logic/54hcxx.lib': 26, 'Digital Logic/54ALS.lib': 23, 'Digital Logic/54fxx.lib': 22}
+  126 | Parse error: Line #: Resistor <q> has unrecognized value<path> <q>: Invalid number: RPLMOD
+        e.g. Parse error: Line 6: Resistor 'x1.r1' has unrecognized value/model 'RPLMOD': Invalid number: RPLMOD
+        files {'uncategorized/spice_complete/siemens.lib': 126}
+  115 | Parse error: Line #: B element expression error: Undefined parameter <q>
+        e.g. Parse error: Line 3: B element expression error: Undefined parameter [f]
+        files {'uncategorized/spice_complete/demoind.lib': 102, 'uncategorized/Bordodynovs Electronics Lib/sub/control.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 3, 'uncategorized/Bordodynovs Electronics Lib/sub/Pwm/PWM-CM.sub': 2}
+   97 | Parse error: Line #: Resistor <q> has unrecognized value<path> <q>: Undefined parameter <q>
+        e.g. Parse error: Line 3: Resistor 'x1.r1' has unrecognized value/model '{DCR}': Undefined parameter [dcr]
+        files {'uncategorized/spice_complete/motorsen.lib': 18, 'uncategorized/spice_complete/msensor.lib': 18, 'uncategorized/Bordodynovs Electronics Lib/sub/Pote.lib': 14, 'uncategorized/Bordodynovs Electronics Lib/sub/MPPcores.lib': 12}
+   81 | Parse error: Line #: subcircuit parameter value <q>: Undefined parameter <q>
+        e.g. Parse error: Line 20: subcircuit parameter value '{td1a}': Undefined parameter [td1a]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/R-poti.lib': 24, 'uncategorized/Bordodynovs Electronics Lib/sub/Pote.lib': 8, 'uncategorized/Bordodynovs Electronics Lib/sub/74HC_v.lib': 7, 'uncategorized/Bordodynovs Electronics Lib/sub/74hc.lib': 7}
+   59 | Parse error: Line #: B element expression error: ASRC expression: unknown function <q>
+        e.g. Parse error: Line 7: B element expression error: ASRC expression: unknown function 'inv'
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/Math.lib': 18, 'uncategorized/Bordodynovs Electronics Lib/sub/Sig&SysProc.lib': 14, 'uncategorized/Bordodynovs Electronics Lib/sub/TAUelements.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/74hc365_v.lib': 4}
+   49 | Parse error: Line #: Capacitor <q> has unrecognized value <q>: Undefined parameter <q>
+        e.g. Parse error: Line 11: Capacitor 'x1.c1' has unrecognized value '{Cval}': Undefined parameter [cval]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/74hc.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/74HC_v.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/74Hc_Don.lib': 5, 'uncategorized/Bordodynovs Electronics Lib/sub/74Hct_Don.lib': 5}
+   45 | Parse error: Line #: VCVS <q> has invalid gain
+        e.g. Parse error: Line 62: VCVS 'x1.ecomp' has invalid gain
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/TAUelements.lib': 10, 'uncategorized/Bordodynovs Electronics Lib/sub/Sig&SysProc.lib': 8, 'uncategorized/Bordodynovs Electronics Lib/sub/74LVC1G.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/cd4000.lib': 2}
+   36 | Warning: Line #: W element references unknown model <q> — ignored: the card is at the top level of an included file and cannot be built
+        e.g. Warning: Line 1196: W element references unknown model 'model' — ignored: the card is at the top level of an included file and cannot be built
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Cree_Shottky.lib': 36}
+   33 | Parse error: Line #: E element VALUE expression error: Undefined parameter <q>
+        e.g. Parse error: Line 18: E element VALUE expression error: Undefined parameter [sens]
+        files {'uncategorized/spice_complete/motorsen.lib': 14, 'uncategorized/spice_complete/msensor.lib': 14, 'uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib': 3, 'uncategorized/Bordodynovs Electronics Lib/sub/bsp135_small_signal.sub': 2}
+   31 | Parse error: source value <q> cannot be evaluated: Undefined parameter <q>
+        e.g. Parse error: source value '{value}' cannot be evaluated: Undefined parameter [value]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib': 19, 'uncategorized/spice_complete/dmod.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/1P3T_.sub': 2, 'uncategorized/spice_complete/anlg_dev.lib': 2}
+   31 | Parse error: Line #: Mismatch of .subckt ... .ends statements: .ends at line # has no open .subckt; card <q> lies outside every .subckt
+        e.g. Parse error: Line 24857: Mismatch of .subckt ... .ends statements: .ends at line 24858 has no open .subckt; card 'XLT1797' lies outside every .subckt
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Ltc_Old_Big.lib': 31}
+   24 | Parse error: Line #: XSPICE A device <q> (model <q>, code model <q>) is not supported; neospice has no XSPICE code models and no event-drive
+        e.g. Parse error: Line 8: XSPICE A device 'x1.adff' (model 'x1.ls_dff', code model 'd_dff') is not supported; neospice has no XSPICE code models and no event-driven simulation engine. See docs/capabilities.md.
+        files {'Digital Logic/54actxx.lib': 5, 'Digital Logic/74fxx.lib': 4, 'Digital Logic/54hcxx.lib': 4, 'Digital Logic/54ALS.lib': 4}
+   16 | Parse error: Line #: subcircuit parameter value <q>: Unexpected end of expression
+        e.g. Parse error: Line 12: subcircuit parameter value '': Unexpected end of expression
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/LMR36015FB_AB.lib': 4, 'uncategorized/Bordodynovs Electronics Lib/sub/ina301a2_1.lib': 3, 'uncategorized/other.lib': 3, 'uncategorized/Bordodynovs Electronics Lib/sub/UCC27519_TRANS_LT.lib': 2}
+   11 | Parse error: Line #: B element requires V={expr} or I={expr}, got <q>
+        e.g. Parse error: Line 3: B element requires V={expr} or I={expr}, got '8 NE71300N'
+        files {'uncategorized/spice_complete/cel.lib': 5, 'uncategorized/Bordodynovs Electronics Lib/sub/LM5113.lib': 4, 'uncategorized/spice_complete/GenSemiUltraRect.lib': 2}
+   11 | Parse error: Line #: unknown subckt: # # # # # #
+        e.g. Parse error: Line 4: unknown subckt: X1 1 2 3 4 ECF80P
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib': 6, 'uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub': 3, 'uncategorized/spice_complete/burrbn.lib': 2}
+   11 | Parse error: source function argument <q>: Undefined parameter <q>
+        e.g. Parse error: source function argument '{Vs*1.3}': Undefined parameter [vs]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/source.lib': 9, 'uncategorized/Bordodynovs Electronics Lib/sub/Pote.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/VcoProg.sub': 1}
+   10 | Parse error: Undefined parameter <q>
+        e.g. Parse error: Undefined parameter [tap1]
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/Pote.lib': 10}
+    9 | Simulation error: DC operating point failed to converge
+        e.g. Simulation error: DC operating point failed to converge
+        files {'uncategorized/Bordodynovs Electronics Lib/sub/nk_pentode.sub': 3, 'uncategorized/spice_complete/elantec.lib': 2, 'uncategorized/Bordodynovs Electronics Lib/sub/Tubes_Koren.lib': 1, 'uncategorized/Bordodynovs Electronics Lib/sub/CoolMOSsimp.lib': 1}
+===== MISMATCH->NG_ONLY 120
+  120 | Parse error: Line #: XSPICE A device <q> (model <q>, code model <q>) is not supported; neospice has no XSPICE code models and no event-drive
+        e.g. Parse error: Line 6: XSPICE A device 'x1.ainv' (model 'x1.ls_inv', code model 'd_inverter') is not supported; neospice has no XSPICE code models and no event-driven simulation engine. See docs/capabilities.md.
+        files {'Digital Logic/54ALS.lib': 34, 'Digital Logic/54hcxx.lib': 34, 'Digital Logic/54fxx.lib': 18, 'Digital Logic/74fxx.lib': 18}
