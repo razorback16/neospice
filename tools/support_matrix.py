@@ -82,6 +82,18 @@ NON_DEVICE_FILES = {
     'tests/unit/test_subcircuit_expand.cpp': CIRCUIT,
     'tests/framework/ngspice_runner.cpp': CIRCUIT,
     'tests/wasm/gallery_reference.cpp': CIRCUIT,
+    'tests/unit/test_asrc_factor_compare.cpp': ['B (ASRC)'],
+    'tests/unit/test_ltra47.cpp': ['O (LTRA)'],
+    'tests/unit/test_mos_element_params.cpp': ['MOS1', 'BSIM3', 'BSIM4v7', 'BSIMSOI'],
+    'tests/unit/test_behavioral_passive_compare.cpp': CIRCUIT,
+    'tests/unit/test_cktop_policy_compare.cpp': CIRCUIT,
+    'tests/unit/test_dctran47_compare.cpp': CIRCUIT,
+    'tests/unit/test_dead_node_pin.cpp': CIRCUIT,
+    'tests/unit/test_input_error_parity.cpp': CIRCUIT,
+    'tests/unit/test_nodeset_ic_compare.cpp': CIRCUIT,
+    'tests/unit/test_noise_sources47.cpp': CIRCUIT,
+    'tests/unit/test_optran_psa_compare.cpp': CIRCUIT,
+    'tests/unit/test_tra47.cpp': CIRCUIT,
 }
 
 TEST_RE = re.compile(r'^\s*TEST(_F|_P)?\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)',
@@ -98,11 +110,60 @@ def split_tests(text: str):
     if not marks:
         return text, []
     preamble = text[:marks[0][0]]
-    out = []
+    masked = mask_literals(text)
+    # A TEST body ends at its closing brace. Code between one TEST and the next
+    # (file-local helpers) belongs to the tests that call it, not to the TEST
+    # that happens to precede it.
+    bodies, between = [], []
     for i, (start, suite, name) in enumerate(marks):
-        end = marks[i + 1][0] if i + 1 < len(marks) else len(text)
-        out.append((suite, name, text[start:end]))
+        nxt = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+        end = block_end(masked, start, nxt)
+        bodies.append((suite, name, start, end))
+        between.append((end, nxt))
+    helpers = {}
+    for lo, hi in between:
+        for m in FUNC_DEF_RE.finditer(masked, lo, hi):
+            close = block_end(masked, m.end() - 1, hi)
+            helpers.setdefault(m.group(1), text[m.start():close])
+    out = []
+    for suite, name, start, end in bodies:
+        body = text[start:end]
+        seen, todo = set(), [body]
+        while todo:          # inline the helpers a test calls, transitively
+            chunk = todo.pop()
+            for h, hbody in helpers.items():
+                if h not in seen and re.search(r'\b' + re.escape(h) + r'\s*\(', chunk):
+                    seen.add(h)
+                    todo.append(hbody)
+        out.append((suite, name, body + ''.join('\n' + helpers[h] for h in sorted(seen))))
     return preamble, out
+
+
+FUNC_DEF_RE = re.compile(r'\b([A-Za-z_]\w*)\s*\([^;{}()]*(?:\([^;{}()]*\)[^;{}()]*)*\)\s*(?:const\s*)?\{')
+LITERAL_RE = re.compile(r'R"([^(\s]*)\((?:.|\n)*?\)\1"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*(?:.|\n)*?\*/')
+
+
+def mask_literals(text: str) -> str:
+    """Blank out string, character and comment text so braces in netlists do not count."""
+    return LITERAL_RE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+
+
+def block_end(masked: str, start: int, limit: int) -> int:
+    """End of the brace block whose first '{' is at or after `start`; `limit` if unbalanced."""
+    depth = 0
+    i = masked.find('{', start, limit)
+    if i < 0:
+        return limit
+    while i < limit:
+        c = masked[i]
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return limit
 
 
 # A reference call is qualified by an NgspiceRunner-typed receiver. Anything

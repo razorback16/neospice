@@ -77,3 +77,12 @@ def test_analyses_with_no_reference_path_have_no_verified_cell():
 def test_wide_tolerance_cells_are_recorded():
     # BSIM3 transient compares at 2e-1; it must not look like a 1e-3 claim.
     assert sm.WIDE.get(('BSIM3', 'transient'), 0) > 1e-3
+
+
+def test_file_helpers_credit_the_tests_that_call_them():
+    # tests/devices/bsim3v32/test_bsim3v32_compare.cpp defines reference
+    # helpers between TESTs. Their analyses belong to the tests that call them,
+    # not to the TEST that happens to precede the helper in the file.
+    noise = {name for name, _ in CELLS['BSIM3v32']['noise'].get('V', [])}
+    assert 'BSIM3v32Validation.Version322NoiseMatchesNgspice47' in noise
+    assert 'BSIM3v32Validation.NMOS_AC_NonZero_Output' not in noise

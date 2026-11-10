@@ -17,20 +17,20 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 
 | Device                | dc_op | dc_sweep | transient | ac  | noise | tf  | sens | pz  | four |
 | --------------------- | ----- | -------- | --------- | --- | ----- | --- | ---- | --- | ---- |
-| B (ASRC)              | V     | -        | -         | V   | -     | -   | -    | -   | -    |
+| B (ASRC)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
-| BSIM3v32              | V     | -        | -         | V   | -     | -   | -    | -   | -    |
-| BSIM4v7               | V*    | -        | V         | V   | -     | -   | -    | -   | -    |
-| BSIMSOI               | V     | -        | -         | V   | -     | -   | -    | -   | -    |
+| BSIM3v32              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM4v7               | V*    | V        | V         | V   | -     | -   | -    | -   | -    |
+| BSIMSOI               | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | Diode                 | V     | V        | V*        | V   | V     | -   | -    | -   | -    |
 | HFET1                 | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | HFET2                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
-| HiSIM2                | V     | V        | -         | V   | -     | -   | -    | -   | -    |
+| HiSIM2                | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | JFET                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | JFET2                 | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
-| K (mutual inductance) | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
+| K (mutual inductance) | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | MES                   | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS1                  | V*    | V        | V*        | V   | V     | -   | -    | -   | -    |
 | MOS2                  | V*    | V        | -         | V*  | V     | -   | -    | -   | -    |
@@ -38,7 +38,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| VDMOS                 | V     | V        | V         | X   | X     | -   | -    | -   | -    |
+| VDMOS                 | V     | V        | V         | V   | X     | -   | -    | -   | -    |
 
 ### What this table does not cover
 
@@ -50,21 +50,31 @@ inside multi-device circuit tests, which support no per-device
 claim and so contribute to no cell:
 
 - `tests/framework/ngspice_runner.cpp`
+- `tests/unit/test_behavioral_passive_compare.cpp`
+- `tests/unit/test_cktop_policy_compare.cpp`
 - `tests/unit/test_dc_sweep.cpp`
+- `tests/unit/test_dctran47_compare.cpp`
+- `tests/unit/test_dead_node_pin.cpp`
 - `tests/unit/test_gradient.cpp`
+- `tests/unit/test_input_error_parity.cpp`
 - `tests/unit/test_kicad_lm358_ns.cpp`
 - `tests/unit/test_kicad_opa1632.cpp`
+- `tests/unit/test_native_passive47.cpp`
 - `tests/unit/test_ngspice47_audit.cpp`
 - `tests/unit/test_ngspice_compare.cpp`
+- `tests/unit/test_nodeset_ic_compare.cpp`
 - `tests/unit/test_noise.cpp`
 - `tests/unit/test_noise_flicker.cpp`
+- `tests/unit/test_noise_sources47.cpp`
 - `tests/unit/test_noise_temp.cpp`
+- `tests/unit/test_optran_psa_compare.cpp`
 - `tests/unit/test_paired_measurement.cpp`
 - `tests/unit/test_parallel_sweep.cpp`
 - `tests/unit/test_parser_psa_compare.cpp`
 - `tests/unit/test_rff70n06.cpp`
 - `tests/unit/test_subcircuit_expand.cpp`
 - `tests/unit/test_ths4131.cpp`
+- `tests/unit/test_tra47.cpp`
 - `tests/wasm/gallery_reference.cpp`
 
 So "of N cells" below counts only the rows present. It is not a
@@ -94,7 +104,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **80 reference-verified**, 0 exercised only, 2 explicitly rejected, **116 with no coverage**.
+Of 198 cells: **88 reference-verified**, 0 exercised only, 1 explicitly rejected, **109 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -111,7 +121,6 @@ test passes to a comparator.
 | Diode | transient | **0.15** |
 | HFET2 | transient | **0.035** |
 | JFET2 | transient | **0.1** |
-| K (mutual inductance) | transient | **0.5** |
 | MOS1 | dc_op | **0.01** |
 | MOS1 | transient | **0.2** |
 | MOS2 | ac | **0.05** |
@@ -141,7 +150,10 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `ASRCValidation.TempCoVoltageMode` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.TrigSin` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.VoltageDoublerDC` | `tests/devices/asrc/test_asrc_compare.cpp` |
+| dc_op | `V` | `AsrcFactorCompare.OperatingPointMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
+| transient | `V` | `AsrcFactorCompare.TransientOperatingPointSourceSteppingMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
 | ac | `V` | `ASRCValidation.ACGain` | `tests/devices/asrc/test_asrc_compare.cpp` |
+| ac | `V` | `AsrcFactorCompare.AcMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
 
 #### BJT (Gummel-Poon)
 
@@ -174,30 +186,60 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `BSIM3Validation.Acm0RdcOnlyCreatesNoSeriesNodeLikeNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| dc_op | `V` | `BSIM3Validation.Acm2SeriesResistanceMatchesNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | dc_op | `V` | `BSIM3Validation.NMOS_DC_OperatingPoint` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| dc_op | `V` | `BSIM3Validation.NegativeRds0AtTemperatureIsKeptLikeNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| dc_op | `V` | `BSIM3Validation.NgateUnitThresholdMatchesNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | dc_op | `V` | `BSIM3Validation.PMOS_DC_OperatingPoint` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| dc_op | `V` | `BSIM3Validation.Rds0BelowMilliohmIsZeroedLikeNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| dc_op | `V` | `BSIM3Validation.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| dc_sweep | `V` | `BSIM3Validation.Acm2DcSweepMatchesNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | dc_sweep | `V` | `BSIM3Validation.NMOS_IV_Sweep` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| transient | `V` | `BSIM3Validation.Acm12JunctionsTransientMatchesNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | transient | `V` | `BSIM3Validation.CMOS_Inverter_Transient` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| transient | `V` | `BSIM3Validation.IcvInstanceParametersMatchNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| ac | `V` | `BSIM3Validation.AcNqsFollowsFrequencyLikeNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+| ac | `V` | `BSIM3Validation.Acm3GeoJunctionsAcMatchesNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | ac | `V` | `BSIM3Validation.NMOS_CS_Amplifier_AC` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 
 #### BSIM3v32
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `BSIM3v32Validation.Acm0RdcOnlyCreatesNoSeriesNodeLikeNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| dc_op | `V` | `BSIM3v32Validation.Acm2SeriesResistanceMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| dc_op | `V` | `BSIM3v32Validation.LmltScalesChannelLengthLikeNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
 | dc_op | `V` | `BSIM3v32Validation.NMOS_DC_OperatingPoint` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| dc_op | `V` | `BSIM3v32Validation.NgateUnitThresholdMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| dc_op | `V` | `BSIM3v32Validation.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| dc_sweep | `V` | `BSIM3v32Validation.Acm2DcSweepMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| transient | `V` | `BSIM3v32Validation.Acm12JunctionsTransientMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| ac | `V` | `BSIM3v32Validation.Acm3TemperatureJunctionsAcMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
 | ac | `V` | `BSIM3v32Validation.NMOS_CS_Amplifier_AC` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| ac | `V` | `BSIM3v32Validation.Version32SidewallJunctionsAcMatchNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| noise | `V` | `BSIM3v32Validation.Version322NoiseMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+| noise | `V` | `BSIM3v32Validation.VersionPrefixSelects324LikeNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
 
 #### BSIM4v7
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
 | dc_op | `V` | `NgspiceCompareTest.BSIM4v7_DC_Audit_SingleNMOS` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_op | `V` | `NgspiceCompareTest.FractionalMultiplierSimulatesLikeNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_op | `V` | `NgspiceCompareTest.LodWpeMobilityUsesMulu0AssignmentLikeNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_op | `V` | `NgspiceCompareTest.Mulu0Delvt0WnflagInstanceParametersLikeNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | dc_op | `V` | `NgspiceCompareTest.NMOS_DC_IV` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | dc_op | `V` | `NgspiceCompareTest.NMOS_DC_RBODYMOD` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | dc_op | `V` | `NgspiceCompareTest.NMOS_DC_RDSMOD` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | dc_op | `V` | `NgspiceCompareTest.NMOS_DC_RGATEMOD` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_op | `V` | `NgspiceCompareTest.NgateUnitThresholdMatchesNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_op | `V` | `NgspiceCompareTest.NsdUnitThresholdMatchesNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_op | `V` | `NgspiceCompareTest.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| dc_sweep | `V` | `NgspiceCompareTest.DcSweepSkipsChargeIntegrationLikeNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | transient | `V` | `NgspiceCompareTest.CMOSInverterTransient` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | transient | `V` | `NgspiceCompareTest.CMOSInverterTransientWithResistance` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
+| transient | `V` | `NgspiceCompareTest.ReverseGateSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | transient | `V` | `NgspiceCompareTest.RingOscillator5Stage` | `tests/devices/bsim4v7/test_bsim4v7_compare.cpp` |
 | ac | `V` | `BSIM4v7ACTest.NMOS_CS_Amplifier_AC` | `tests/unit/test_bsim4v7_ac.cpp` |
 | ac | `V` | `BSIM4v7ACTest.NMOS_NQS_AC` | `tests/unit/test_bsim4v7_ac.cpp` |
@@ -206,8 +248,13 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `BsimsoiValidation.Delvt0InstanceAliasLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | dc_op | `V` | `BsimsoiValidation.NmosOperatingPoint` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | dc_op | `V` | `BsimsoiValidation.PmosOperatingPoint` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| transient | `V` | `BsimsoiValidation.DrainSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| transient | `V` | `BsimsoiValidation.ReverseGateSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| ac | `V` | `BsimsoiValidation.GateElectrodeResistanceAcMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | ac | `V` | `BsimsoiValidation.NmosAcResponse` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 
 #### Diode
@@ -249,6 +296,7 @@ device does not appear as one. Known restrictions:
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
 | dc_op | `V` | `HFET1Validation.NhfetOperatingPoint` | `tests/devices/hfet1/test_hfet1_compare.cpp` |
+| ac | `V` | `HFET1Validation.KappaOutputConductanceFollowsFrequencyLikeNgspice47` | `tests/devices/hfet1/test_hfet1_compare.cpp` |
 | ac | `V` | `HFET1Validation.NhfetAcResponse` | `tests/devices/hfet1/test_hfet1_compare.cpp` |
 
 #### HFET2
@@ -264,10 +312,20 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `HiSIM2Validation.CoddltZeroMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_op | `V` | `HiSIM2Validation.DepletionModeOperatingPointMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_op | `V` | `HiSIM2Validation.ExplicitVersion280IsAcceptedLikeNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_op | `V` | `HiSIM2Validation.NinvdLengthDependenceMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | dc_op | `V` | `HiSIM2Validation.NmosOperatingPoint` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | dc_op | `V` | `HiSIM2Validation.PmosOperatingPoint` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_op | `V` | `HiSIM2Validation.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_op | `V` | `HiSIM2Validation.ShortChannelDefaultsMatchNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_sweep | `V` | `HiSIM2Validation.DepletionModeGateSweepMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | dc_sweep | `V` | `HiSIM2Validation.NmosIvCurveSweep` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| dc_sweep | `V` | `HiSIM2Validation.SubstrateCurrentDcSweepMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| transient | `V` | `HiSIM2Validation.ShortChannelTransientMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | ac | `V` | `HiSIM2Validation.NmosAcResponse` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| ac | `V` | `HiSIM2Validation.ShortChannelAcMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 
 #### HiSIM_HV
 
@@ -300,6 +358,7 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `JFET2Validation.NjfDcOperatingPoint` | `tests/devices/jfet2/test_jfet2_compare.cpp` |
 | transient | `V` | `JFET2Validation.NjfSwitchingTransient` | `tests/devices/jfet2/test_jfet2_compare.cpp` |
 | ac | `V` | `JFET2Validation.NjfAcSmallSignal` | `tests/devices/jfet2/test_jfet2_compare.cpp` |
+| ac | `V` | `JFET2Validation.PsDispersionFollowsFrequencyLikeNgspice47` | `tests/devices/jfet2/test_jfet2_compare.cpp` |
 
 #### K (mutual inductance)
 
@@ -307,6 +366,9 @@ device does not appear as one. Known restrictions:
 | --- | --- | --- | --- |
 | dc_op | `V` | `CoupledInductorNgspiceTest.DCShortCircuit` | `tests/unit/test_coupled_inductor.cpp` |
 | transient | `V` | `CoupledInductorNgspiceTest.CoupledInductorTransient` | `tests/unit/test_coupled_inductor.cpp` |
+| transient | `V` | `CoupledInductorNgspiceTest.TransientDrivenTransformerFollowsMutualFlux` | `tests/unit/test_coupled_inductor.cpp` |
+| transient | `V` | `CoupledInductorNgspiceTest.TransientUicMutualFluxAndInitialCurrents` | `tests/unit/test_coupled_inductor.cpp` |
+| ac | `V` | `CoupledInductorNgspiceTest.ACMutualFollowsInductorTemperatureScaleAndMultiplier` | `tests/unit/test_coupled_inductor.cpp` |
 | ac | `V` | `CoupledInductorNgspiceTest.ACTransformer` | `tests/unit/test_coupled_inductor.cpp` |
 
 #### MES
@@ -439,6 +501,7 @@ device does not appear as one. Known restrictions:
 | dc_sweep | `V` | `VDMOSValidation.NmosIvCurveSweep` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | transient | `V` | `VDMOSValidation.BodyDiodeSoftReverseRecoveryNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | transient | `V` | `VDMOSValidation.TransientGateAndBodyDiodeChargeNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
-| ac | `X` | `VDMOSValidation.RejectsUnsupportedAC` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| ac | `V` | `VDMOSValidation.AcCapacitancesAndBodyDiodeMatchNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| ac | `V` | `VDMOSValidation.AcSmallSignalMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | noise | `X` | `VDMOSValidation.RejectsUnsupportedNoise` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 
