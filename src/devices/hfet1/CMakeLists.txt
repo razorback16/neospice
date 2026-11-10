@@ -2,6 +2,7 @@ add_library(hfet1_obj OBJECT
     hfet1_setup.cpp
     hfet1_load.cpp
     hfet1_temp.cpp
+    hfet1_getic.cpp
     hfet1_param.cpp
     hfet1_mpar.cpp
     hfet1_devsup.cpp

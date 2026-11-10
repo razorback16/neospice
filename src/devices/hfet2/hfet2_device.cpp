@@ -21,6 +21,10 @@ namespace neospice::hfet2 {
     int HFET2load(HFET2Model*, Shim::Ckt*);
 }
 
+namespace neospice::hfet2 {
+    int HFET2getic(HFET2Model*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::hfet2;
@@ -395,6 +399,19 @@ bool HFET2Device::set_instance_param(std::string_view key, double value) {
         return hfet2::HFET2param(hfet2::HFET2pTable[i].id, &v, &inst_, nullptr) == 0;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (HFET2getic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void HFET2Device::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(HFET2);
+    HFET2getic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(HFET2);
 }
 
 } // namespace neospice

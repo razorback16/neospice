@@ -272,8 +272,10 @@ OFF during VBIC UIC initialization. See [VBIC scope](vbic-compatibility.md).
 
 Transient tests cover JFET2, MOS3, VBIC, RLC, T and LTRA fixtures against ngspice 47.
 UIC loads prescribed state without a DC solve, retains the flag during time
-stepping, and starts output at the first accepted step. Capacitor node `.ic`
-values supply omitted instance ICs. Output interpolation changes sampling,
+stepping, and starts output at the first accepted step. As in ngspice 47
+`CKTic`, each capacitor, diode and transistor IC that the card does not give
+comes from the node `.ic` values, else the `.nodeset` values, before the
+first load. Output interpolation changes sampling,
 not the integration trajectory. A timestep that cannot advance reports failure.
 
 [Validation methods](validation-methods.md) defines adaptive-grid comparison.

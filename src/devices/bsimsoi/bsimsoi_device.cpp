@@ -20,6 +20,10 @@ namespace neospice::bsimsoi {
     int B4SOIload(B4SOIModel*, Shim::Ckt*);
 }
 
+namespace neospice::bsimsoi {
+    int B4SOIgetic(B4SOIModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::bsimsoi;
@@ -1467,6 +1471,19 @@ void B4SOIDevice::set_ic(double vds, bool vds_given,
 bool B4SOIDevice::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(bsimsoi::B4SOIpTable, bsimsoi::B4SOIpTSize, bsimsoi::B4SOIparam,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (B4SOIgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void B4SOIDevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(B4SOI);
+    B4SOIgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(B4SOI);
 }
 
 } // namespace neospice

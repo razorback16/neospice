@@ -613,6 +613,11 @@ extern int MOS3mPTSize;
 int MOS3mParam(int param, Shim::IfValue *value, MOS3Model *model);
 int MOS3param(int param, Shim::IfValue *value, MOS3Instance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define MOS3nextInstance(inst) ((inst)->MOS3nextInstance)
+#define MOS3nextModel(mod)     ((mod)->MOS3nextModel)
+#define MOS3instances(mod)     ((mod)->MOS3instances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int MOS3setup(Shim::Matrix*, MOS3Model*, Shim::Ckt*, int*);
 int MOS3temp(MOS3Model*, Shim::Ckt*);

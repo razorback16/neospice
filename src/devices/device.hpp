@@ -115,6 +115,14 @@ public:
     // semiconductor nodes.  Devices may opt into that early allocation phase.
     virtual void assign_early_branch_index(int32_t& /*next*/) {}
 
+    /// ngspice 47 DEVsetic, which CKTic (cktic.c) calls for every device when
+    /// a transient runs with UIC, before the first device load. The device
+    /// fills each initial condition not given on its card (diode IC, BJT
+    /// ICVBE/ICVCE, MOSFET ICVDS/ICVGS/ICVBS, ...) from the initial node
+    /// values. `rhs` is the one-based CKTrhs array CKTic builds: index 0 is
+    /// ground, and node i holds its .ic value, else its .nodeset value, else 0.
+    virtual void set_uic_initial_conditions(double* /*rhs*/) {}
+
     virtual void stamp_pattern(SparsityBuilder& builder) const = 0;
     virtual void assign_offsets(const SparsityPattern& pattern) = 0;
     virtual void evaluate(const std::vector<double>& voltages,

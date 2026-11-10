@@ -20,6 +20,10 @@ namespace neospice::vbic {
     int VBICload(VBICModel*, Shim::Ckt*);
 }
 
+namespace neospice::vbic {
+    int VBICgetic(VBICModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::vbic;
@@ -883,6 +887,19 @@ std::vector<Device::NoiseSource> VBICDevice::noise_sources(
     sources.push_back({baseBX_node, baseBP_node, flicker(s[inst_.VBICibep])});
 
     return sources;
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (VBICgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void VBICDevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(VBIC);
+    VBICgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(VBIC);
 }
 
 } // namespace neospice

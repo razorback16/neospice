@@ -146,6 +146,18 @@ static void compute_dc_operating_point(Circuit& ckt, ISolver& solver,
         }
     }
 
+    // ngspice 47 CKTic (cktic.c): CKTrhs holds zeros, then each node's
+    // .nodeset and .ic value, which is what `solution` holds now. Under
+    // MODEUIC it then calls DEVsetic for every device, before the one UIC
+    // load below, so device initial conditions not given on the card take
+    // their values from these node voltages.
+    if (uic) {
+        std::vector<double> ckt_rhs(static_cast<std::size_t>(n) + 1, 0.0);
+        std::copy(solution.begin(), solution.begin() + n, ckt_rhs.begin() + 1);
+        for (auto& dev : ckt.devices())
+            dev->set_uic_initial_conditions(ckt_rhs.data());
+    }
+
     // DC preamble — the transient initial operating point uses MODETRANOP
     // (0x20), NOT the full MODEDC mask (0x70) or MODEDCOP (0x10).
     ckt.integrator_ctx.mode = MODETRANOP_BIT | MODEINITJCT_BIT |

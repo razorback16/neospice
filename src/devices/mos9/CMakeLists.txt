@@ -2,6 +2,7 @@ add_library(mos9_obj OBJECT
     mos9_setup.cpp
     mos9_load.cpp
     mos9_temp.cpp
+    mos9_getic.cpp
     mos9_param.cpp
     mos9_mpar.cpp
     mos9_devsup.cpp

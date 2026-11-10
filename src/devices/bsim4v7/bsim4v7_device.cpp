@@ -20,6 +20,10 @@ namespace neospice::bsim4v7 {
     int BSIM4v7load(BSIM4v7Model*, Shim::Ckt*);
 }
 
+namespace neospice::bsim4v7 {
+    int BSIM4v7getic(BSIM4v7Model*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::bsim4v7;
@@ -1609,6 +1613,19 @@ BSIM4v7Device::check_soa(const std::vector<double>& solution) const {
 bool BSIM4v7Device::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(bsim4v7::BSIM4v7pTable, bsim4v7::BSIM4v7pTSize, bsim4v7::BSIM4v7param,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (BSIM4v7getic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void BSIM4v7Device::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(BSIM4v7);
+    BSIM4v7getic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(BSIM4v7);
 }
 
 } // namespace neospice

@@ -2,6 +2,7 @@ add_library(hisimhv_obj OBJECT
     hisimhv_setup.cpp
     hisimhv_load.cpp
     hisimhv_temp.cpp
+    hisimhv_getic.cpp
     hisimhv_mpar.cpp
     hisimhv_param.cpp
     hisimhv_eval.cpp

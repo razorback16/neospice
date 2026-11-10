@@ -2,6 +2,7 @@ add_library(jfet_obj OBJECT
     jfet_setup.cpp
     jfet_load.cpp
     jfet_temp.cpp
+    jfet_getic.cpp
     jfet_param.cpp
     jfet_mpar.cpp
     jfet_devsup.cpp

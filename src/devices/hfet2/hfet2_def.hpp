@@ -284,6 +284,11 @@ extern int HFET2mPTSize;
 int HFET2mParam(int param, Shim::IfValue *value, HFET2Model *model);
 int HFET2param(int param, Shim::IfValue *value, HFET2Instance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define HFET2nextInstance(inst) ((inst)->HFET2nextInstance)
+#define HFET2nextModel(mod)     ((mod)->HFET2nextModel)
+#define HFET2instances(mod)     ((mod)->HFET2instances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int HFET2setup(Shim::Matrix*, HFET2Model*, Shim::Ckt*, int*);
 int HFET2temp(HFET2Model*, Shim::Ckt*);

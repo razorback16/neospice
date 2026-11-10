@@ -21,6 +21,10 @@ namespace neospice::vdmos {
     int VDMOSload(VDMOSModel*, Shim::Ckt*);
 }
 
+namespace neospice::vdmos {
+    int VDMOSgetic(VDMOSModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::vdmos;
@@ -429,6 +433,19 @@ std::vector<Device::NoiseSource> VDMOSDevice::noise_sources(
 bool VDMOSDevice::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(vdmos::VDMOSpTable, vdmos::VDMOSpTSize, vdmos::VDMOSparam,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (VDMOSgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void VDMOSDevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(VDMOS);
+    VDMOSgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(VDMOS);
 }
 
 } // namespace neospice

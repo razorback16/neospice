@@ -1,0 +1,13 @@
+Diode: UIC fills an omitted IC from .ic and .nodeset node voltages
+V1 in 0 1
+R1 in a 1k
+D1 a 0 dmod
+R4 in e 1k
+D4 e 0 dmod
+R5 in f 1k
+D5 f 0 dmod
+.model dmod d is=1e-14 cjo=10p rs=10 tt=0.1n
+.ic v(a)=0.8
+.nodeset v(e)=0.6
+.tran 0.1n 2n uic
+.end

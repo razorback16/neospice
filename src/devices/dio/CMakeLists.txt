@@ -2,6 +2,7 @@ add_library(dio_obj OBJECT
     dio_setup.cpp
     dio_load.cpp
     dio_temp.cpp
+    dio_getic.cpp
     dio_param.cpp
     dio_mpar.cpp
     dio_devsup.cpp

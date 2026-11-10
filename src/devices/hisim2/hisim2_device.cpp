@@ -21,6 +21,10 @@ namespace neospice::hisim2 {
     int HSM2load(HSM2Model*, Shim::Ckt*);
 }
 
+namespace neospice::hisim2 {
+    int HSM2getic(HSM2Model*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::hisim2;
@@ -1001,6 +1005,19 @@ HSM2Device::noise_sources(double freq,
 bool HSM2Device::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(hisim2::HSM2pTable, hisim2::HSM2pTSize, hisim2::HSM2param,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (HSM2getic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void HSM2Device::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(HSM2);
+    HSM2getic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(HSM2);
 }
 
 } // namespace neospice

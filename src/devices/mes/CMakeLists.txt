@@ -2,6 +2,7 @@ add_library(mes_obj OBJECT
     mes_setup.cpp
     mes_load.cpp
     mes_temp.cpp
+    mes_getic.cpp
     mes_param.cpp
     mes_mpar.cpp
     mes_devsup.cpp

@@ -21,6 +21,10 @@ namespace neospice::hfet1 {
     int HFETAload(HFETAModel*, Shim::Ckt*);
 }
 
+namespace neospice::hfet1 {
+    int HFETAgetic(HFETAModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::hfet1;
@@ -441,6 +445,19 @@ bool HFETADevice::set_instance_param(std::string_view key, double value) {
         return hfet1::HFETAparam(hfet1::HFETApTable[i].id, &v, &inst_, nullptr) == 0;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (HFETAgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void HFETADevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(HFETA);
+    HFETAgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(HFETA);
 }
 
 } // namespace neospice

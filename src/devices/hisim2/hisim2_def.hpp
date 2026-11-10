@@ -2411,6 +2411,11 @@ extern int HSM2mPTSize;
 int HSM2mParam(int param, Shim::IfValue *value, HSM2Model *model);
 int HSM2param(int param, Shim::IfValue *value, HSM2Instance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define HSM2nextInstance(inst) ((inst)->HSM2nextInstance)
+#define HSM2nextModel(mod)     ((mod)->HSM2nextModel)
+#define HSM2instances(mod)     ((mod)->HSM2instances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int HSM2setup(Shim::Matrix*, HSM2Model*, Shim::Ckt*, int*);
 int HSM2temp(HSM2Model*, Shim::Ckt*);

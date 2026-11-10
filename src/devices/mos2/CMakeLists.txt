@@ -2,6 +2,7 @@ add_library(mos2_obj OBJECT
     mos2_setup.cpp
     mos2_load.cpp
     mos2_temp.cpp
+    mos2_getic.cpp
     mos2_param.cpp
     mos2_mpar.cpp
     mos2_devsup.cpp

@@ -4288,6 +4288,11 @@ extern int B4SOImPTSize;
 int B4SOImParam(int param, Shim::IfValue *value, B4SOIModel *model);
 int B4SOIparam(int param, Shim::IfValue *value, B4SOIInstance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define B4SOInextInstance(inst) ((inst)->B4SOInextInstance)
+#define B4SOInextModel(mod)     ((mod)->B4SOInextModel)
+#define B4SOIinstances(mod)     ((mod)->B4SOIinstances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int B4SOIsetup(Shim::Matrix*, B4SOIModel*, Shim::Ckt*, int*);
 int B4SOItemp(B4SOIModel*, Shim::Ckt*);

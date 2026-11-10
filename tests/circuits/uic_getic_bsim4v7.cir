@@ -1,0 +1,15 @@
+BSIM4v7: UIC fills omitted device ICs from .ic node voltages
+V1 vdd 0 1.2
+RD vdd d 10k
+RG vdd g 100k
+M1 d g 0 0 nmod w=1u l=0.1u
+RD2 vdd d2 10k
+RG2 vdd g2 100k
+M2 d2 g2 0 0 nmod w=1u l=0.1u ic=0.8,0.6,0
+RD3 vdd d3 10k
+RG3 vdd g3 100k
+M3 d3 g3 0 0 nmod w=1u l=0.1u ic=0.3,0.4
+.model nmod nmos level=14 version=4.7
+.ic v(d)=0.8 v(g)=0.6 v(d3)=1.0 v(g3)=0.9
+.tran 1p 50p uic
+.end

@@ -21,6 +21,10 @@ namespace neospice::bsim3 {
     int BSIM3load(BSIM3Model*, Shim::Ckt*);
 }
 
+namespace neospice::bsim3 {
+    int BSIM3getic(BSIM3Model*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::bsim3;
@@ -812,6 +816,19 @@ BSIM3Device::noise_sources(double freq,
 bool BSIM3Device::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(bsim3::BSIM3pTable, bsim3::BSIM3pTSize, bsim3::BSIM3param,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (BSIM3getic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void BSIM3Device::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(BSIM3);
+    BSIM3getic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(BSIM3);
 }
 
 } // namespace neospice

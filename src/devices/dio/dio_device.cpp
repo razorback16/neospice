@@ -19,6 +19,10 @@ namespace neospice::dio {
     int DIOload(DIOModel*, Shim::Ckt*);
 }
 
+namespace neospice::dio {
+    int DIOgetic(DIOModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::dio;
@@ -529,6 +533,19 @@ bool DIODevice::set_instance_param(std::string_view key, double value) {
         return dio::DIOparam(dio::DIOpTable[i].id, &v, &inst_, nullptr) == 0;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (DIOgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void DIODevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(DIO);
+    DIOgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(DIO);
 }
 
 } // namespace neospice

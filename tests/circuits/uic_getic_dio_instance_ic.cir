@@ -1,0 +1,10 @@
+Diode: ngspice 47 never marks the instance IC as given
+V1 in 0 1
+R2 in b 1k
+D2 b 0 dmod ic=0.3
+R3 in c 1k
+D3 c 0 dmod ic=0.2
+.model dmod d is=1e-14 cjo=10p rs=10 tt=0.1n
+.ic v(c)=0.75
+.tran 0.1n 2n uic
+.end

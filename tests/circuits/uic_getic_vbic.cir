@@ -1,0 +1,15 @@
+VBIC: UIC fills omitted ICVBE/ICVCE from .ic node voltages
+V1 vcc 0 5
+RC vcc c 1k
+RB vcc b 100k
+Q1 c b 0 qmod
+RC2 vcc c2 1k
+RB2 vcc b2 100k
+Q2 c2 b2 0 qmod ic=0.7,2
+RC3 vcc c3 1k
+RB3 vcc b3 100k
+Q3 c3 b3 0 qmod ic=0.2,0.5
+.model qmod npn level=4 is=1e-15 betf=100 cje=2p cjc=1p tf=0.1n
+.ic v(b)=0.7 v(c)=2 v(b3)=0.75 v(c3)=3
+.tran 0.1n 2n uic
+.end

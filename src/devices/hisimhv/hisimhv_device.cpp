@@ -19,6 +19,10 @@ namespace neospice::hisimhv {
     int HSMHVload(HSMHVModel*, Shim::Ckt*);
 }
 
+namespace neospice::hisimhv {
+    int HSMHVgetic(HSMHVModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::hisimhv;
@@ -814,6 +818,19 @@ HSMHVDevice::noise_sources(double freq,
 bool HSMHVDevice::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(hisimhv::HSMHVpTable, hisimhv::HSMHVpTSize, hisimhv::HSMHVparam,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (HSMHVgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void HSMHVDevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(HSMHV);
+    HSMHVgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(HSMHV);
 }
 
 } // namespace neospice

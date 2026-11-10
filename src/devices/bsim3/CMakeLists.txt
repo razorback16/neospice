@@ -2,6 +2,7 @@ add_library(bsim3_obj OBJECT
     bsim3_setup.cpp
     bsim3_load.cpp
     bsim3_temp.cpp
+    bsim3_getic.cpp
     bsim3_check.cpp
     bsim3_mpar.cpp
     bsim3_param.cpp

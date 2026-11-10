@@ -749,6 +749,70 @@ TEST_F(NgspiceCompareTest, UICInitialStepBreakpoint) {
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
 
+// ngspice 47 CKTic (cktic.c:75-82) calls DEVsetic for every device under
+// MODEUIC, before the first load. Each *getic routine fills an instance IC
+// that the card does not give from CKTrhs, which holds the .ic values (else
+// the .nodeset values) of the external nodes. Each deck has an instance with
+// node-only .ic, one with instance-only IC=, and one where both are given and
+// the instance IC wins. The diode deck takes ICs from .ic and .nodeset.
+TEST_F(NgspiceCompareTest, UicDeviceInitialConditionsFromNodeValues) {
+    for (const char* device : {"dio", "bjt", "vbic", "mos1", "mos2", "mos3", "mos9",
+                               "bsim3", "bsim3v32", "bsim4v7", "jfet", "jfet2", "mes",
+                               "hfet1", "vdmos"}) {
+        SCOPED_TRACE(device);
+        const std::string path = std::string(TEST_CIRCUITS_DIR) + "/uic_getic_" +
+                                 device + ".cir";
+        auto reference = ngspice_->run_transient(path);
+        ASSERT_TRUE(reference.status.converged) << ngspice_->diagnostics();
+        std::erase_if(reference.voltages, [](const auto& item) {
+            return item.first.find('#') != std::string::npos;
+        });
+        Simulator sim;
+        auto ckt = sim.load(path);
+        ckt.options.no_throw = true;
+        const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
+        ASSERT_TRUE(actual.status.converged);
+        ASSERT_FALSE(actual.time.empty());
+        ASSERT_FALSE(reference.time.empty());
+        // The first accepted point carries the device initial state.
+        EXPECT_NEAR(actual.time.front(), reference.time.front(), 1e-22);
+        for (const auto& [name, values] : reference.voltages) {
+            ASSERT_TRUE(actual.voltages.count(name)) << name;
+            EXPECT_NEAR(actual.voltages.at(name).front(), values.front(),
+                        1e-6 * std::abs(values.front()) + 1e-9) << name;
+        }
+        const auto cmp = compare_transient(reference, actual);
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+        EXPECT_FALSE(cmp.signals.empty());
+    }
+}
+
+// ngspice 47 dioparam.c:62-64 stores the diode IC= without setting
+// DIOinitCondGiven, and nothing else sets it, so DIOgetic (diogetic.c:28)
+// always replaces it with the node voltages: IC= has no effect in 47. neospice
+// keeps the documented instance IC. Equal 47 output on the deck with and
+// without IC= shows the defect is still there; this test flags an upstream fix.
+TEST_F(NgspiceCompareTest, UicDiodeInstanceIcIsIgnoredByNgspice47) {
+    const std::string with_ic =
+        std::string(TEST_CIRCUITS_DIR) + "/uic_getic_dio_instance_ic.cir";
+    const std::string without_ic =
+        std::string(TEST_CIRCUITS_DIR) + "/uic_getic_dio_no_instance_ic.cir";
+    const auto ng_with = ngspice_->run_transient(with_ic);
+    const auto ng_without = ngspice_->run_transient(without_ic);
+    ASSERT_TRUE(ng_with.status.converged);
+    ASSERT_TRUE(ng_without.status.converged);
+    const auto same = compare_transient(ng_without, ng_with, {1e-12, 1e-15});
+    EXPECT_TRUE(same.passed) << same.worst_signal << " " << same.worst_error;
+
+    // neospice starts each diode from its instance IC, not the node voltage.
+    Simulator sim;
+    auto ckt = sim.load(with_ic);
+    const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
+    ASSERT_TRUE(actual.status.converged);
+    EXPECT_GT(actual.voltage("b").front(), 0.25);
+    EXPECT_LT(actual.voltage("c").front(), 0.25);
+}
+
 TEST_F(NgspiceCompareTest, UicCurrentIntegratorSkipsDcOperatingPoint) {
     const std::string path = std::string(TEST_CIRCUITS_DIR) + "/uic_current_integrator.cir";
     const auto reference = ngspice_->run_transient(path);

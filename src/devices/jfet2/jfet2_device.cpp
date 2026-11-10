@@ -21,6 +21,10 @@ namespace neospice::jfet2 {
     int JFET2load(JFET2Model*, Shim::Ckt*);
 }
 
+namespace neospice::jfet2 {
+    int JFET2getic(JFET2Model*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::jfet2;
@@ -437,6 +441,19 @@ JFET2Device::query_param(const std::string& name) const {
 bool JFET2Device::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(jfet2::JFET2pTable, jfet2::JFET2pTSize, jfet2::JFET2param,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (JFET2getic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void JFET2Device::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(JFET2);
+    JFET2getic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(JFET2);
 }
 
 } // namespace neospice

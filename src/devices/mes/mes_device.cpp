@@ -19,6 +19,10 @@ namespace neospice::mes {
     int MESload(MESModel*, Shim::Ckt*);
 }
 
+namespace neospice::mes {
+    int MESgetic(MESModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::mes;
@@ -413,6 +417,19 @@ std::vector<Device::NoiseSource> MESDevice::noise_sources(
     }
 
     return ns;
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (MESgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void MESDevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(MES);
+    MESgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(MES);
 }
 
 } // namespace neospice

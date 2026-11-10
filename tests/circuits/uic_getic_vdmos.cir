@@ -1,0 +1,9 @@
+VDMOS: UIC fills omitted ICs from .ic node voltages
+V1 vdd 0 10
+RD vdd d 1k
+RG vdd g 100k
+M1 d g 0 vmod
+.model vmod vdmos vto=2 kp=1 cgdmax=1n cgdmin=0.1n cgs=1n
+.ic v(d)=6 v(g)=4
+.tran 0.1n 2n uic
+.end

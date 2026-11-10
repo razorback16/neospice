@@ -414,6 +414,11 @@ extern int HFETAmPTSize;
 int HFETAmParam(int param, Shim::IfValue *value, HFETAModel *model);
 int HFETAparam(int param, Shim::IfValue *value, HFETAInstance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define HFETAnextInstance(inst) ((inst)->HFETAnextInstance)
+#define HFETAnextModel(mod)     ((mod)->HFETAnextModel)
+#define HFETAinstances(mod)     ((mod)->HFETAinstances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int HFETAsetup(Shim::Matrix*, HFETAModel*, Shim::Ckt*, int*);
 int HFETAtemp(HFETAModel*, Shim::Ckt*);

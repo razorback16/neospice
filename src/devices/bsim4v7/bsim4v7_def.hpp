@@ -3789,6 +3789,11 @@ extern int BSIM4v7mPTSize;
 int BSIM4v7mParam(int param, Shim::IfValue *value, BSIM4v7Model *model);
 int BSIM4v7param(int param, Shim::IfValue *value, BSIM4v7Instance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define BSIM4v7nextInstance(inst) ((inst)->BSIM4v7nextInstance)
+#define BSIM4v7nextModel(mod)     ((mod)->BSIM4v7nextModel)
+#define BSIM4v7instances(mod)     ((mod)->BSIM4v7instances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int BSIM4v7setup(Shim::Matrix*, BSIM4v7Model*, Shim::Ckt*, int*);
 int BSIM4v7temp(BSIM4v7Model*, Shim::Ckt*);

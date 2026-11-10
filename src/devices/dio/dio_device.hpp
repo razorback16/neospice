@@ -62,6 +62,7 @@ public:
     // Device interface
     void declare_internal_nodes(Circuit& ckt) override;
     void stamp_pattern(SparsityBuilder& builder) const override;
+    void set_uic_initial_conditions(double* rhs) override;
     void assign_offsets(const SparsityPattern& pattern) override;
     void evaluate(const std::vector<double>& voltages,
                   NumericMatrix& mat, std::span<double> rhs) override;

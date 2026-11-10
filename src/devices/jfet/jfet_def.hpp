@@ -357,6 +357,11 @@ extern int JFETmPTSize;
 int JFETmParam(int param, Shim::IfValue *value, JFETModel *model);
 int JFETparam(int param, Shim::IfValue *value, JFETInstance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define JFETnextInstance(inst) ((inst)->JFETnextInstance)
+#define JFETnextModel(mod)     ((mod)->JFETnextModel)
+#define JFETinstances(mod)     ((mod)->JFETinstances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int JFETsetup(Shim::Matrix*, JFETModel*, Shim::Ckt*, int*);
 int JFETtemp(JFETModel*, Shim::Ckt*);

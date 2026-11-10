@@ -19,6 +19,10 @@ namespace neospice::bjt {
     int BJTload(BJTModel*, Shim::Ckt*);
 }
 
+namespace neospice::bjt {
+    int BJTgetic(BJTModel*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::bjt;
@@ -596,6 +600,19 @@ BJTDevice::check_soa(const std::vector<double>& solution) const {
     }
     if (pd > pd_max) return {false, "Pd", pd, pd_max};
     return {};
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (BJTgetic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void BJTDevice::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(BJT);
+    BJTgetic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(BJT);
 }
 
 } // namespace neospice

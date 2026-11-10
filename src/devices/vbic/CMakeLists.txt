@@ -2,6 +2,7 @@ add_library(vbic_obj OBJECT
     vbic_setup.cpp
     vbic_load.cpp
     vbic_temp.cpp
+    vbic_getic.cpp
     vbic_param.cpp
     vbic_mpar.cpp
     vbic_devsup.cpp

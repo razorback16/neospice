@@ -2,6 +2,7 @@ add_library(vdmos_obj OBJECT
     vdmos_setup.cpp
     vdmos_load.cpp
     vdmos_temp.cpp
+    vdmos_getic.cpp
     vdmos_param.cpp
     vdmos_mpar.cpp
     vdmos_devsup.cpp

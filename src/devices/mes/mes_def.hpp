@@ -323,6 +323,11 @@ extern int MESmPTSize;
 int MESmParam(int param, Shim::IfValue *value, MESModel *model);
 int MESparam(int param, Shim::IfValue *value, MESInstance *inst, Shim::IfValue *select);
 
+// ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
+#define MESnextInstance(inst) ((inst)->MESnextInstance)
+#define MESnextModel(mod)     ((mod)->MESnextModel)
+#define MESinstances(mod)     ((mod)->MESinstances)
+
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int MESsetup(Shim::Matrix*, MESModel*, Shim::Ckt*, int*);
 int MEStemp(MESModel*, Shim::Ckt*);

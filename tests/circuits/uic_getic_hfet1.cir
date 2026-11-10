@@ -1,0 +1,15 @@
+HFET1: UIC fills omitted device ICs from .ic node voltages
+V1 vdd 0 5
+RD vdd d 10k
+RG g 0 100k
+Z1 d g 0 jmod
+RD2 vdd d2 10k
+RG2 g2 0 100k
+Z2 d2 g2 0 jmod icvds=3 icvgs=-1
+RD3 vdd d3 10k
+RG3 g3 0 100k
+Z3 d3 g3 0 jmod icvds=1 icvgs=-0.5
+.model jmod nhfet level=5
+.ic v(d)=3 v(g)=-1 v(d3)=4 v(g3)=-1.5
+.tran 0.1n 2n uic
+.end

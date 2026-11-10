@@ -21,6 +21,10 @@ namespace neospice::mos9 {
     int MOS9load(MOS9Model*, Shim::Ckt*);
 }
 
+namespace neospice::mos9 {
+    int MOS9getic(MOS9Model*, Shim::Ckt*);
+}
+
 namespace neospice {
 
 using namespace neospice::mos9;
@@ -581,6 +585,19 @@ std::vector<Device::NoiseSource> MOS9Device::noise_sources(
 bool MOS9Device::set_instance_param(std::string_view key, double value) {
     return set_ucb_instance_param(mos9::MOS9pTable, mos9::MOS9pTSize, mos9::MOS9param,
                                   &inst_, key, value);
+}
+
+// ---------------------------------------------------------------------------
+// set_uic_initial_conditions — ngspice 47 DEVsetic (MOS9getic), which CKTic
+// runs under MODEUIC. Initial conditions not given on the instance are taken
+// from the initial node values.
+// ---------------------------------------------------------------------------
+void MOS9Device::set_uic_initial_conditions(double* rhs) {
+    Shim::Ckt ckt;
+    ckt.CKTrhs = rhs;
+    UCB_SPLICE_INSTANCE(MOS9);
+    MOS9getic(model_, &ckt);
+    UCB_UNSPLICE_INSTANCE(MOS9);
 }
 
 } // namespace neospice

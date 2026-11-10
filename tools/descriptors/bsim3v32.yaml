@@ -27,6 +27,7 @@ model:
     setup: "b3v32set.c"
     load: "b3v32ld.c"
     temp: "b3v32temp.c"
+    getic: "b3v32getic.c"
     check: "b3v32check.c"
     param: "b3v32par.c"
     mpar: "b3v32mpar.c"
@@ -40,7 +41,6 @@ model:
     - "b3v32mask.c"
     - "b3v32del.c"
     - "b3v32dest.c"
-    - "b3v32getic.c"
     - "b3v32trunc.c"
     - "bsim3v32init.c"
   defines: []

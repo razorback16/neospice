@@ -1,0 +1,15 @@
+MOS3: UIC fills omitted device ICs from .ic node voltages
+V1 vdd 0 5
+RD vdd d 10k
+RG vdd g 100k
+M1 d g 0 0 nmod w=10u l=1u
+RD2 vdd d2 10k
+RG2 vdd g2 100k
+M2 d2 g2 0 0 nmod w=10u l=1u ic=3,2,0
+RD3 vdd d3 10k
+RG3 vdd g3 100k
+M3 d3 g3 0 0 nmod w=10u l=1u ic=1,1.5
+.model nmod nmos level=3 vto=0.7 kp=50u cgso=1n cgdo=1n cbd=1p cbs=1p tox=1e-8
+.ic v(d)=3 v(g)=2 v(d3)=4 v(g3)=2.5
+.tran 0.1n 2n uic
+.end

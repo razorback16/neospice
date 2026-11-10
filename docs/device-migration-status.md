@@ -1,6 +1,6 @@
 # Device integration and migration
 
-Updated November 4, 2026. The [capabilities guide](capabilities.md) lists
+Updated November 10, 2026. The [capabilities guide](capabilities.md) lists
 implemented devices. The generated [support matrix](support-matrix.md) records
 which device/analysis combinations have reference tests.
 
@@ -270,10 +270,36 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     keywords that 47 does not have. `tests/unit/test_tra47.cpp` and
     `tests/unit/test_ltra47.cpp` compare each item with ngspice 47.
 
+11. **UIC device initial conditions (fixed November 2026).** ngspice 47
+    `CKTic` (cktic.c) calls `DEVsetic` for every device under `MODEUIC`,
+    before the first load. Each `*getic` routine fills an instance IC that the
+    card does not give from `CKTrhs`, which holds the `.ic` value of each
+    node, else its `.nodeset` value, else 0. neospice had no such pass, so a
+    transistor or diode with only node `.ic` values started from 0 V: a diode
+    with `.ic v(a)=0.8` gave 9.9 mV at the first point against 47's 0.799 V.
+    The getic routines of BJT, VBIC, diode, JFET, JFET2, MES, HFET1, HFET2,
+    MOS1/2/3/9, BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV and VDMOS
+    are now translated by the migrator into `<device>_getic.cpp` (the
+    descriptors list them as the `getic` source). `Device::set_uic_initial_conditions`
+    runs them from `compute_dc_operating_point` before the UIC load. Hand
+    fills: the gendefs.h accessor macros in the def headers that lacked them,
+    and the `hfetdefs.h` include the migrator leaves in `hfet1_getic.cpp`.
+    The capacitor already took an omitted IC from the node voltages, and IND
+    has no `DEVsetic`. `UicDeviceInitialConditionsFromNodeValues` in
+    `tests/unit/test_ngspice_compare.cpp` compares node-only `.ic`,
+    instance-only `IC=` and both given with 47 for 15 devices.
+
 Other open differences:
 
-- JFET and MES `UIC` initial conditions (`getic`) are parsed and stored, but
-  the framework does not apply them.
+- ngspice 47 `dioparam.c` stores the diode `IC=` without setting
+  `DIOinitCondGiven`, and nothing else sets it, so `DIOgetic` always replaces
+  it with the node voltages and `IC=` has no effect. neospice keeps the
+  instance IC. `UicDiodeInstanceIcIsIgnoredByNgspice47` flags an upstream fix.
+- Under UIC with nonzero device ICs, HiSIM2 drifts from 47 (2e-2 V on the
+  drain after 50 ps in a 1.2 V deck), whether the IC comes from `IC=` or a
+  node `.ic`. BSIMSOI and HFET2 UIC decks with `.ic` fail to converge at
+  t = 0 and HiSIM_HV level 73 fails `HSMHVtemp`, with or without the getic
+  pass. These are not in the UIC comparison.
 - With `OFF`, the 47 JFET and MES loads keep `icheck` set in `MODEINITFIX`.
   ngspice 47 then reaches the operating point only through gmin and source
   stepping, then the transient OP. The final operating point matches neospice.

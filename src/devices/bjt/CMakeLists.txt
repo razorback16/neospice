@@ -2,6 +2,7 @@ add_library(bjt_obj OBJECT
     bjt_setup.cpp
     bjt_load.cpp
     bjt_temp.cpp
+    bjt_getic.cpp
     bjt_param.cpp
     bjt_mpar.cpp
     bjt_devsup.cpp
