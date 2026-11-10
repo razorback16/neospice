@@ -394,7 +394,11 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     Without that, the matrix OPtran factored at every delta down to a
     denormal one with an infinite `ag[0]` (CKTdelmin = 0) changed every aid
     after it; `OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`
-    (LTC1541 of `lin_tech.lib`, which 47 fails) checks the restored path. A
+    (LTC1541 of `lin_tech.lib`, which 47 fails) checks the restored path.
+    Which decks the aids rescue depends on this starting state. With the
+    restore, the five LTC1541 fixtures of the KiCad corpus are rescued and
+    the driven AD605 fixture of `analog.lib` is not; without it, the reverse.
+    47 fails all six. A
     failed earlier stage can leave a limiting state from which one of them
     finds a point that 47 does not. Such a point is not a 47 result. On
     arm64, 47's OPtran of the SIOV decks of that family never returns (the
