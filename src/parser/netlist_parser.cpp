@@ -665,6 +665,14 @@ static std::optional<std::pair<std::string, std::string>> source_keyed_value(
     return std::nullopt;
 }
 
+// ngspice 47 vsrcpar.c/isrcpar.c return E_BADPARM for a PULSE, SIN, EXP,
+// PWL, SFFM or AM vector with fewer than two values, and the card fails.
+static void require_waveform_values(const std::vector<double>& vals, const char* kind) {
+    if (vals.size() < 2)
+        throw ParseError(std::string("source waveform ") + kind +
+                         " needs at least two values");
+}
+
 ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_t start_idx,
                                    const std::unordered_map<std::string, double>* params = nullptr,
                                    bool current_source = false) {
@@ -759,9 +767,24 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
                 spec.ac_mag_given = true;
                 ac_number(spec.ac_phase, "AC phase");
             }
+        } else if (lower == "trnoise" || lower.starts_with("trnoise(") ||
+                   lower == "trrandom" || lower.starts_with("trrandom(") ||
+                   lower == "external") {
+            // ngspice 47 VSRC_TRNOISE / VSRC_TRRANDOM draw from its random
+            // number generators (1-f-code.c, randnumb.c), which neospice does
+            // not reproduce. VSRC_EXTERNAL reads a value from the host program
+            // through the shared-library callback and is an unknown parameter
+            // in the ngspice 47 CLI. Refuse each one rather than read its
+            // values as a DC value.
+            const auto open = lower.find('(');
+            std::string kind = open == std::string::npos ? lower : lower.substr(0, open);
+            std::transform(kind.begin(), kind.end(), kind.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            throw ParseError("source waveform " + kind + " is not supported");
         } else if (lower == "pulse" || lower.substr(0, 5) == "pulse") {
             // PULSE(...) — could be "PULSE(..." or "PULSE" "(" ...
             auto vals = parse_paren_params(tokens, i, params);
+            require_waveform_values(vals, "PULSE");
             spec.func = SourceFunction::PULSE;
             if (vals.size() >= 1) spec.pulse.v1  = vals[0];
             if (vals.size() >= 2) spec.pulse.v2  = vals[1];
@@ -775,6 +798,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             spec.pulse.nvals = static_cast<int>(vals.size());
         } else if (lower == "sin" || lower.substr(0, 3) == "sin") {
             auto vals = parse_paren_params(tokens, i, params);
+            require_waveform_values(vals, "SIN");
             spec.func = SourceFunction::SIN;
             if (vals.size() >= 1) spec.sin.v0    = vals[0];
             if (vals.size() >= 2) spec.sin.va    = vals[1];
@@ -782,14 +806,18 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 4) spec.sin.td    = vals[3];
             if (vals.size() >= 5) spec.sin.theta = vals[4];
             if (vals.size() >= 6) spec.sin.phase = vals[5];
+            // ngspice 47 defaults depend on the number of values given.
+            spec.sin.nvals = static_cast<int>(vals.size());
         } else if (lower == "pwl" || lower.substr(0, 3) == "pwl") {
             auto vals = parse_paren_params(tokens, i, params);
+            require_waveform_values(vals, "PWL");
             spec.func = SourceFunction::PWL;
             for (size_t j = 0; j + 1 < vals.size(); j += 2) {
                 spec.pwl.points.emplace_back(vals[j], vals[j + 1]);
             }
         } else if (lower == "exp" || lower.substr(0, 3) == "exp") {
             auto vals = parse_paren_params(tokens, i, params);
+            require_waveform_values(vals, "EXP");
             spec.func = SourceFunction::EXP;
             if (vals.size() >= 1) spec.exp.v1   = vals[0];
             if (vals.size() >= 2) spec.exp.v2   = vals[1];
@@ -797,8 +825,11 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             if (vals.size() >= 4) spec.exp.tau1 = vals[3];
             if (vals.size() >= 5) spec.exp.td2  = vals[4];
             if (vals.size() >= 6) spec.exp.tau2 = vals[5];
+            // ngspice 47 defaults depend on the number of values given.
+            spec.exp.nvals = static_cast<int>(vals.size());
         } else if (lower == "sffm" || lower.substr(0, 4) == "sffm") {
             auto vals = parse_paren_params(tokens, i, params);
+            require_waveform_values(vals, "SFFM");
             spec.func = SourceFunction::SFFM;
             if (vals.size() >= 1) spec.sffm.vo  = vals[0];
             if (vals.size() >= 2) spec.sffm.va  = vals[1];
@@ -811,7 +842,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
             spec.sffm.nvals = static_cast<int>(vals.size());
         } else if (lower == "am" || lower.substr(0, 2) == "am") {
             auto vals = parse_paren_params(tokens, i, params);
-            if (vals.size() < 2) throw ParseError("AM requires output and modulation offsets");
+            require_waveform_values(vals, "AM");
             spec.func = SourceFunction::AM;
             spec.am.vo = vals[0];
             spec.am.vmo = vals[1];

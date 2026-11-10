@@ -1,6 +1,7 @@
 #include "devices/isource.hpp"
 #include <span>
 #include "core/circuit.hpp"
+#include "core/ckt_mode.hpp"
 #include <cmath>
 
 namespace neospice {
@@ -22,7 +23,9 @@ void ISource::set_pulse(PulseParams p) {
 
 void ISource::set_sin(SinParams p) {
     func_ = SourceFunction::SIN;
-    sin_  = p;
+    sin_spec_ = p;
+    // CKTfinalTime is 0 until a .tran sets it.
+    sin_ = p.resolved(0.0);
 }
 
 void ISource::set_pwl(PwlParams p) {
@@ -32,7 +35,9 @@ void ISource::set_pwl(PwlParams p) {
 
 void ISource::set_exp(ExpParams p) {
     func_ = SourceFunction::EXP;
-    exp_  = p;
+    exp_spec_ = p;
+    // CKTstep is 0 until a .tran sets it.
+    exp_ = p.resolved(0.0);
 }
 
 void ISource::set_sffm(SffmParams p) {
@@ -53,14 +58,9 @@ void ISource::resolve_defaults(double tstep, double tstop) {
         // ngspice 47 vsrcload.c/isrcload.c: see PulseParams::resolved().
         pulse_ = pulse_spec_.resolved(tstep, tstop);
     } else if (func_ == SourceFunction::SIN) {
-        if (sin_.freq <= 0) sin_.freq = (tstop > 0) ? 1.0 / tstop : 0.0;
+        sin_ = sin_spec_.resolved(tstop);
     } else if (func_ == SourceFunction::EXP) {
-        // ngspice (vsrcload.c): all EXP params treat explicit 0 as "unspecified".
-        // TD1 defaults to tstep, TAU1 to tstep, TD2 to TD1+tstep, TAU2 to tstep.
-        if (exp_.td1  <= 0) exp_.td1  = tstep;
-        if (exp_.tau1 <= 0) exp_.tau1 = tstep;
-        if (exp_.td2  <= 0) exp_.td2  = exp_.td1 + tstep;
-        if (exp_.tau2 <= 0) exp_.tau2 = tstep;
+        exp_ = exp_spec_.resolved(tstep);
     } else if (func_ == SourceFunction::SFFM) {
         sffm_ = sffm_spec_.resolved(tstop);
     } else if (func_ == SourceFunction::AM) {
@@ -78,32 +78,15 @@ double ISource::value_at(double t) const {
     case SourceFunction::PULSE:
         return pulse_.value_at(t);
 
-    case SourceFunction::SIN: {
-        const auto& s    = sin_;
-        double phase_rad = s.phase * (M_PI / 180.0);
-        if (t < s.td) {
-            return s.v0 + s.va * std::sin(phase_rad);
-        }
-        double dt = t - s.td;
-        return s.v0 + s.va * std::sin(2.0 * M_PI * s.freq * dt + phase_rad)
-                           * std::exp(-s.theta * dt);
-    }
+    case SourceFunction::SIN:
+        return sin_.value_at(t);
 
     case SourceFunction::PWL:
         if (pwl_.points.empty()) return dc_value_;
         return pwl_.value_at(t);
 
-    case SourceFunction::EXP: {
-        const auto& e = exp_;
-        if (t <= e.td1) {
-            return e.v1;
-        } else if (t <= e.td2) {
-            return e.v1 + (e.v2 - e.v1) * (1.0 - std::exp(-(t - e.td1) / e.tau1));
-        } else {
-            return e.v1 + (e.v2 - e.v1) * (1.0 - std::exp(-(t - e.td1) / e.tau1))
-                        + (e.v1 - e.v2) * (1.0 - std::exp(-(t - e.td2) / e.tau2));
-        }
-    }
+    case SourceFunction::EXP:
+        return exp_.value_at(t);
 
     case SourceFunction::SFFM:
         return sffm_.value_at(t);
@@ -124,19 +107,27 @@ void ISource::evaluate(const std::vector<double>& /*voltages*/,
     // Convention: current flows from np to nn through the source.
     // KCL: current leaves np  -> -I at np
     //      current enters nn  -> +I at nn
-    // Match ngspice isrcload.c: in the DC operating-point and DC-transfer-curve
-    // solves, a source with an explicit DC value uses that value instead of the
-    // transient waveform's time=0 value. MODEDCOP=0x10, MODEDCTRANCURVE=0x40.
+    // ngspice 47 isrcload.c (built without XSPICE_EXP). In MODEDCOP and
+    // MODEDCTRANCURVE a source with a DC value loads DC * CKTsrcFact.
+    // Otherwise the waveform is evaluated, at time 0 in any MODEDC solve;
+    // a source with no waveform loads DC * CKTsrcFact, and MODETRANOP then
+    // scales the value by CKTsrcFact again (so a DC source loads
+    // DC * CKTsrcFact^2 in MODETRANOP). A source with no waveform and no DC
+    // value loads 0, so it is treated here as DC-given.
+    const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
+    const double src_fact = tls_integrator_ctx && tls_integrator_ctx->options
+                                ? tls_integrator_ctx->options->src_fact : 1.0;
     double I;
-    if (dc_given_ && func_ != SourceFunction::DC &&
-        tls_integrator_ctx &&
-        (tls_integrator_ctx->mode & (0x10 | 0x40))) {
-        I = dc_value_;
+    if ((mode & (MODEDCOP_BIT | MODEDCTRANCURVE_BIT)) &&
+        (dc_given_ || func_ == SourceFunction::DC)) {
+        I = dc_value_ * src_fact;
     } else {
-        I = value_at(current_time_);
+        if (func_ == SourceFunction::DC)
+            I = dc_value_ * src_fact;
+        else
+            I = value_at((mode & MODEDC_BIT) ? 0.0 : current_time_);
+        if (mode & MODETRANOP_BIT) I *= src_fact;
     }
-    if (tls_integrator_ctx && tls_integrator_ctx->options)
-        I *= tls_integrator_ctx->options->src_fact;
     // isrcload.c: the RHS gets m * value.
     I = m_ * I;
     add_rhs_if_valid(rhs, np_, -I);

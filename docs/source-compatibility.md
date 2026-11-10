@@ -159,6 +159,42 @@ and reusing omitted defaults across analyses still need a final scope audit.
 The new reuse test covers explicitly supplied pulse parameters and request-state
 reset. It does not claim that omitted defaults are re-resolved correctly.
 
+## Source waveform defaults and source stepping
+
+V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
+`isrcload.c` do:
+
+- SIN `FREQ` and EXP `TD1`, `TAU1`, `TD2` and `TAU2` take their defaults
+  (`1/TSTOP`, `TSTEP`, `TD1+TSTEP`) only when they are omitted or exactly 0.
+  A negative value is used as given. The defaults are resolved again for each
+  transient analysis, so a second `.tran` on the same circuit uses its own
+  step and stop time.
+- PULSE, SIN, EXP, PWL, SFFM and AM need at least two values. A card with fewer
+  is an error, as in 47 (`vsrcpar.c`, `isrcpar.c`).
+- Source stepping (`CKTsrcFact`): in a DC operating point and a DC sweep a
+  source with a DC value loads `DC * srcFact`. A waveform source without a DC
+  value loads its time-0 value unscaled. In the transient operating point the
+  time-0 waveform value is scaled by `srcFact`. A DC current source is scaled
+  in its default branch as well, so it loads `DC * srcFact^2` there. In every
+  DC solve the waveform is read at time 0.
+
+Not supported:
+
+- TRNOISE and TRRANDOM. 47 draws their values from its random number
+  generators (`1-f-code.c`, `randnumb.c`), which neospice does not reproduce.
+  neospice refuses the card with an error. Before, it read the waveform's
+  numbers as a DC value.
+- EXTERNAL. The 47 CLI reads it as an unknown parameter and the shared library
+  needs a host callback. neospice refuses it, as the CLI does.
+- `ngbehavior=xs`. In that mode 47 reads the eighth PULSE value as a phase.
+  neospice has no xs mode and always reads it as the number of pulses.
+
+`SinExpSource.*`, `SourceStepping.*`,
+`NgspiceCompareTest.NegativeSinFrequencyAndExpDelaysMatchNgspice47`,
+`NgspiceCompareTest.SinExpDefaultsFollowEachTransientLikeNgspice47`,
+`InputErrorParity.SourceWaveformsNeedTwoValues` and
+`InputErrorParity.ExternalSourceIsRejected` cover these rules.
+
 ## Input-referred noise at very small or zero gain
 
 Noise analysis follows ngspice 47's `N_MINGAIN` convention:

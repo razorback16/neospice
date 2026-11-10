@@ -1,6 +1,7 @@
 #include "devices/vsource.hpp"
 #include <span>
 #include "core/circuit.hpp"
+#include "core/ckt_mode.hpp"
 #include <cmath>
 #include <stdexcept>
 
@@ -27,7 +28,9 @@ void VSource::set_pulse(PulseParams p) {
 
 void VSource::set_sin(SinParams p) {
     func_ = SourceFunction::SIN;
-    sin_  = p;
+    sin_spec_ = p;
+    // CKTfinalTime is 0 until a .tran sets it.
+    sin_ = p.resolved(0.0);
 }
 
 void VSource::set_pwl(PwlParams p) {
@@ -37,7 +40,9 @@ void VSource::set_pwl(PwlParams p) {
 
 void VSource::set_exp(ExpParams p) {
     func_ = SourceFunction::EXP;
-    exp_  = p;
+    exp_spec_ = p;
+    // CKTstep is 0 until a .tran sets it.
+    exp_ = p.resolved(0.0);
 }
 
 void VSource::set_sffm(SffmParams p) {
@@ -59,15 +64,9 @@ void VSource::resolve_defaults(double tstep, double tstop) {
         // ngspice 47 vsrcload.c/isrcload.c: see PulseParams::resolved().
         pulse_ = pulse_spec_.resolved(tstep, tstop);
     } else if (func_ == SourceFunction::SIN) {
-        // ngspice (vsrcload.c): FREQ defaults to 1/CKTfinalTime when 0 or unspecified.
-        if (sin_.freq <= 0) sin_.freq = (tstop > 0) ? 1.0 / tstop : 0.0;
+        sin_ = sin_spec_.resolved(tstop);
     } else if (func_ == SourceFunction::EXP) {
-        // ngspice (vsrcload.c): all EXP params treat explicit 0 as "unspecified".
-        // TD1 defaults to tstep, TAU1 to tstep, TD2 to TD1+tstep, TAU2 to tstep.
-        if (exp_.td1  <= 0) exp_.td1  = tstep;
-        if (exp_.tau1 <= 0) exp_.tau1 = tstep;
-        if (exp_.td2  <= 0) exp_.td2  = exp_.td1 + tstep;
-        if (exp_.tau2 <= 0) exp_.tau2 = tstep;
+        exp_ = exp_spec_.resolved(tstep);
     } else if (func_ == SourceFunction::SFFM) {
         sffm_ = sffm_spec_.resolved(tstop);
     } else if (func_ == SourceFunction::AM) {
@@ -85,32 +84,15 @@ double VSource::value_at(double t) const {
     case SourceFunction::PULSE:
         return pulse_.value_at(t);
 
-    case SourceFunction::SIN: {
-        const auto& s  = sin_;
-        double phase_rad = s.phase * (M_PI / 180.0);
-        if (t < s.td) {
-            return s.v0 + s.va * std::sin(phase_rad);
-        }
-        double dt = t - s.td;
-        return s.v0 + s.va * std::sin(2.0 * M_PI * s.freq * dt + phase_rad)
-                           * std::exp(-s.theta * dt);
-    }
+    case SourceFunction::SIN:
+        return sin_.value_at(t);
 
     case SourceFunction::PWL:
         if (pwl_.points.empty()) return dc_value_;
         return pwl_.value_at(t);
 
-    case SourceFunction::EXP: {
-        const auto& e = exp_;
-        if (t <= e.td1) {
-            return e.v1;
-        } else if (t <= e.td2) {
-            return e.v1 + (e.v2 - e.v1) * (1.0 - std::exp(-(t - e.td1) / e.tau1));
-        } else {
-            return e.v1 + (e.v2 - e.v1) * (1.0 - std::exp(-(t - e.td1) / e.tau1))
-                        + (e.v1 - e.v2) * (1.0 - std::exp(-(t - e.td2) / e.tau2));
-        }
-    }
+    case SourceFunction::EXP:
+        return exp_.value_at(t);
 
     case SourceFunction::SFFM:
         return sffm_.value_at(t);
@@ -151,23 +133,25 @@ void VSource::evaluate(const std::vector<double>& /*voltages*/,
     // Branch equation: V(np) - V(nn) = V_source
     add_if_valid(mat, off_branch_np_,  1.0);
     add_if_valid(mat, off_branch_nn_, -1.0);
-    // RHS for the branch equation row.
-    // Match ngspice vsrcload.c: in the DC operating-point and DC-transfer-curve
-    // solves, a source with an explicit DC value uses that value instead of the
-    // transient waveform's time=0 value. MODEDCOP=0x10, MODEDCTRANCURVE=0x40.
-    // MODETRANOP (0x20) is intentionally excluded: ngspice evaluates the
-    // transient function at time=0 for the transient preamble.
+    // RHS for the branch equation row, as ngspice 47 vsrcload.c (built
+    // without XSPICE_EXP). In MODEDCOP and MODEDCTRANCURVE a source with a
+    // DC value loads DC * CKTsrcFact. Otherwise the waveform is evaluated,
+    // at time 0 in any MODEDC solve, and only MODETRANOP scales it by
+    // CKTsrcFact; a waveform source without a DC value is not scaled in
+    // MODEDCOP. A source with no waveform and no DC value loads 0, so it is
+    // treated here as DC-given.
     if (branch_idx_ >= 0) {
+        const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
+        const double src_fact = tls_integrator_ctx && tls_integrator_ctx->options
+                                    ? tls_integrator_ctx->options->src_fact : 1.0;
         double val;
-        if (dc_given_ && func_ != SourceFunction::DC &&
-            tls_integrator_ctx &&
-            (tls_integrator_ctx->mode & (0x10 | 0x40))) {
-            val = dc_value_;
+        if ((mode & (MODEDCOP_BIT | MODEDCTRANCURVE_BIT)) &&
+            (dc_given_ || func_ == SourceFunction::DC)) {
+            val = dc_value_ * src_fact;
         } else {
-            val = value_at(current_time_);
+            val = value_at((mode & MODEDC_BIT) ? 0.0 : current_time_);
+            if (mode & MODETRANOP_BIT) val *= src_fact;
         }
-        if (tls_integrator_ctx && tls_integrator_ctx->options)
-            val *= tls_integrator_ctx->options->src_fact;
         rhs[branch_idx_] += val;
     }
 }

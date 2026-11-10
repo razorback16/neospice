@@ -6,6 +6,11 @@
 #include "devices/isource.hpp"
 #include "parser/netlist_parser.hpp"
 #include "parser/tokenizer.hpp"
+#include "core/ckt_mode.hpp"
+#include "core/matrix.hpp"
+#include <algorithm>
+#include <cctype>
+#include <type_traits>
 
 using namespace neospice;
 
@@ -333,4 +338,160 @@ TEST(PulseSource, AcceptedCornerScheduleRespectsSpacingAndResetsForReuse) {
     EXPECT_EQ(current.accept_pulse_breakpoint(6, 0.01, true), 7);
     EXPECT_EQ(current.accept_pulse_breakpoint(7, 0.01, true), 12);
     EXPECT_EQ(current.accept_pulse_breakpoint(12, 0.01, true), 13);
+}
+
+// ---------------------------------------------------------------------------
+// CKTsrcFact gating (ngspice 47 vsrcload.c / isrcload.c, no XSPICE_EXP)
+// ---------------------------------------------------------------------------
+namespace {
+
+// The right-hand side one source loads in `mode` with CKTsrcFact = 0.5.
+// For a voltage source this is its branch row; for a current source it is
+// the current leaving the positive node.
+template <typename Source>
+double loaded_value(Source& source, int mode) {
+    SimOptions options;
+    options.src_fact = 0.5;
+    IntegratorCtx ctx;
+    ctx.mode = mode;
+    ctx.options = &options;
+    tls_integrator_ctx = &ctx;
+    const int32_t n = std::is_same_v<Source, VSource> ? 2 : 1;
+    SparsityBuilder builder(n);
+    source.stamp_pattern(builder);
+    auto pattern = builder.build();
+    NumericMatrix mat(pattern);
+    source.assign_offsets(pattern);
+    std::vector<double> voltages(n, 0.0);
+    std::vector<double> rhs(n, 0.0);
+    source.evaluate(voltages, mat, rhs);
+    tls_integrator_ctx = nullptr;
+    return std::is_same_v<Source, VSource> ? rhs[1] : -rhs[0];
+}
+
+PulseParams pulse_from_two() {
+    PulseParams p;
+    p.v1 = 2.0;
+    p.v2 = 7.0;
+    p.nvals = 2;
+    return p;
+}
+
+} // namespace
+
+// In MODEDCOP and MODEDCTRANCURVE a DC value is scaled by CKTsrcFact; a
+// waveform without a DC value loads its time-0 value unscaled.
+TEST(SourceStepping, DcOperatingPointScalesOnlyTheDcValue) {
+    VSource dc_voltage("V1", 0, GROUND_INTERNAL, 4.0);
+    dc_voltage.set_branch_index(1);
+    dc_voltage.set_dc_given(true);
+    ISource dc_current("I1", 0, GROUND_INTERNAL, 4.0);
+    dc_current.set_dc_given(true);
+    for (int mode : {MODEDCOP_BIT, MODEDCTRANCURVE_BIT}) {
+        EXPECT_DOUBLE_EQ(loaded_value(dc_voltage, mode | MODEINITJCT_BIT), 2.0);
+        EXPECT_DOUBLE_EQ(loaded_value(dc_current, mode | MODEINITJCT_BIT), 2.0);
+    }
+
+    VSource pulse_voltage("V2", 0, GROUND_INTERNAL, 0.0);
+    pulse_voltage.set_branch_index(1);
+    pulse_voltage.set_pulse(pulse_from_two());
+    ISource pulse_current("I2", 0, GROUND_INTERNAL, 0.0);
+    pulse_current.set_pulse(pulse_from_two());
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_voltage, MODEDCOP_BIT | MODEINITFLOAT_BIT), 2.0);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_current, MODEDCOP_BIT | MODEINITFLOAT_BIT), 2.0);
+
+    // With a DC value, MODEDCOP loads that value, scaled.
+    pulse_voltage.set_dc_value(6.0);
+    pulse_voltage.set_dc_given(true);
+    pulse_current.set_dc_value(6.0);
+    pulse_current.set_dc_given(true);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_voltage, MODEDCOP_BIT | MODEINITFLOAT_BIT), 3.0);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_current, MODEDCOP_BIT | MODEINITFLOAT_BIT), 3.0);
+}
+
+// MODETRANOP evaluates the waveform at time 0 and scales it by CKTsrcFact.
+// isrcload.c also scales a DC current source in its default branch, so a DC
+// current source loads DC * CKTsrcFact^2 there.
+TEST(SourceStepping, TransientOperatingPointScalesTheWaveform) {
+    const int mode = MODETRANOP_BIT | MODEINITJCT_BIT;
+    VSource dc_voltage("V1", 0, GROUND_INTERNAL, 4.0);
+    dc_voltage.set_branch_index(1);
+    dc_voltage.set_dc_given(true);
+    ISource dc_current("I1", 0, GROUND_INTERNAL, 4.0);
+    dc_current.set_dc_given(true);
+    EXPECT_DOUBLE_EQ(loaded_value(dc_voltage, mode), 2.0);
+    EXPECT_DOUBLE_EQ(loaded_value(dc_current, mode), 1.0);
+
+    VSource pulse_voltage("V2", 0, GROUND_INTERNAL, 6.0);
+    pulse_voltage.set_branch_index(1);
+    pulse_voltage.set_dc_given(true);
+    pulse_voltage.set_pulse(pulse_from_two());
+    ISource pulse_current("I2", 0, GROUND_INTERNAL, 6.0);
+    pulse_current.set_dc_given(true);
+    pulse_current.set_pulse(pulse_from_two());
+    // The source time is ignored in MODEDC: the waveform is read at time 0.
+    pulse_voltage.set_time(1.0);
+    pulse_current.set_time(1.0);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_voltage, mode), 1.0);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_current, mode), 1.0);
+
+    // Outside MODETRANOP only the default (DC) branch of isrcload.c scales.
+    EXPECT_DOUBLE_EQ(loaded_value(dc_voltage, MODETRAN_BIT | MODEINITPRED_BIT), 4.0);
+    EXPECT_DOUBLE_EQ(loaded_value(dc_current, MODETRAN_BIT | MODEINITPRED_BIT), 2.0);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_voltage, MODETRAN_BIT | MODEINITPRED_BIT), 2.0);
+    EXPECT_DOUBLE_EQ(loaded_value(pulse_current, MODETRAN_BIT | MODEINITPRED_BIT), 2.0);
+}
+
+// ---------------------------------------------------------------------------
+// SIN and EXP defaults (ngspice 47 vsrcload.c / isrcload.c)
+// ---------------------------------------------------------------------------
+
+// A value is replaced only when it is omitted or exactly 0. A negative SIN
+// frequency or EXP delay is used as given, and each .tran resolves the
+// omitted values from its own step and stop time.
+TEST(SinExpSource, DefaultsComeFromPresenceAndEachTransient) {
+    NetlistParser parser;
+    auto circuit = parser.parse("SIN and EXP defaults\n"
+        "V1 a 0 SIN(0 1 -2k)\nI1 b 0 SIN(0 1 -2k)\n"
+        "V2 c 0 SIN(0 1)\nI2 d 0 SIN(0 1 0)\n"
+        "V3 e 0 EXP(0 1 -5u 10u 1)\nI3 f 0 EXP(0 1 0 10u 1)\n"
+        "R1 b 0 1\nR2 d 0 1\nR3 f 0 1\n.end\n");
+    const double t = 0.1e-3;
+    int checked = 0;
+    const auto check = [&](auto& source) {
+        std::string name = source.name();
+        std::transform(name.begin(), name.end(), name.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        for (double stop : {1e-3, 2e-3}) {
+            const double step = stop / 100;
+            source.resolve_defaults(step, stop);
+            const double value = source.value_at(t);
+            if (name == "V1" || name == "I1")
+                EXPECT_NEAR(value, std::sin(-2e3 * t * 2.0 * M_PI), 1e-15) << name;
+            else if (name == "V2" || name == "I2")
+                EXPECT_NEAR(value, std::sin(1 / stop * t * 2.0 * M_PI), 1e-15) << name;
+            else if (name == "V3")
+                EXPECT_NEAR(value, 1 - std::exp(-(t + 5e-6) / 10e-6), 1e-15) << name;
+            else if (name == "I3")
+                EXPECT_NEAR(value, 1 - std::exp(-(t - step) / 10e-6), 1e-15) << name;
+        }
+        ++checked;
+    };
+    for (auto& device : circuit.devices()) {
+        if (auto* v = dynamic_cast<VSource*>(device.get())) check(*v);
+        if (auto* i = dynamic_cast<ISource*>(device.get())) check(*i);
+    }
+    EXPECT_EQ(checked, 6);
+}
+
+// ngspice 47 runs TRNOISE and TRRANDOM from its own random number
+// generators, which neospice does not reproduce, so neospice refuses them
+// instead of reading their values as a DC value.
+TEST(SinExpSource, RandomWaveformsAreRefused) {
+    NetlistParser parser;
+    for (const char* card : {"V1 a 0 DC 0 TRNOISE(1n 1u 0 0)", "I1 a 0 TRNOISE (0 0 0 0)",
+                             "V1 a 0 TRRANDOM(1 1u)", "I1 a 0 dc 1 trrandom(2 1u 0 1 0)"}) {
+        const std::string deck = std::string("random\n") + card + "\nR1 a 0 1\n.end\n";
+        EXPECT_THROW(parser.parse(deck), ParseError) << card;
+    }
 }

@@ -680,3 +680,34 @@ TEST(InputErrorParity, Utf8ByteOrderMark) {
     // BOM on the main deck's title line.
     expect_both_match("bom_main", bom + "bom main deck\nV1 n1 0 1\nR1 n1 n2 1k\nR2 n2 0 3k\n.op\n.end\n");
 }
+
+// vsrcpar.c and isrcpar.c return E_BADPARM for a PULSE, SIN, EXP, PWL, SFFM
+// or AM vector with fewer than two values. neospice used to take the missing
+// values as omitted and simulate the card.
+TEST(InputErrorParity, SourceWaveformsNeedTwoValues) {
+    for (const std::string kind : {"PULSE", "SIN", "EXP", "PWL", "SFFM", "AM"}) {
+        for (const std::string device : {"V1 n1 0 ", "I1 0 n1 "}) {
+            expect_both_reject(kind, "short " + kind + "\n" + device + kind +
+                                         "(1)\nR1 n1 0 1k\n.op\n.end\n",
+                               "no such parameter on this device or parameter is missing",
+                               "needs at least two values");
+        }
+    }
+    expect_both_match("two_values", R"(two waveform values
+V1 n1 0 SIN(1 2)
+I1 0 n2 PULSE(1m 2m)
+R1 n1 0 1k
+R2 n2 0 1k
+.op
+.end
+)");
+}
+
+// The ngspice 47 CLI reads EXTERNAL as an unknown parameter; the shared
+// library needs a host callback for it.
+TEST(InputErrorParity, ExternalSourceIsRejected) {
+    expect_both_reject("v_external", "external V\nV1 n1 0 external\nR1 n1 0 1k\n.op\n.end\n",
+                       "unknown parameter (external)", "EXTERNAL is not supported");
+    expect_both_reject("i_external", "external I\nI1 0 n1 external\nR1 n1 0 1k\n.op\n.end\n",
+                       "unknown parameter (external)", "EXTERNAL is not supported");
+}

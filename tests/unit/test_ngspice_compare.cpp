@@ -1675,3 +1675,67 @@ TEST_F(NgspiceCompareTest, HierarchicalCurrentProbeIsRejectedLikeNgspice47) {
         "probe_hier", "t\nV1 a 0 2\nX1 a sub1\nB1 o 0 V=I(x1.R1)*1k\nRo o 0 1k\n"
                       ".subckt sub1 p\nR1 p 0 1k\n.ends\n.op\n.end\n");
 }
+
+// ---------------------------------------------------------------------------
+// SIN and EXP defaults: ngspice 47 vsrcload.c and isrcload.c replace FREQ,
+// TD1, TAU1, TD2 and TAU2 only when they are omitted or exactly 0, and
+// resolve them from CKTstep and CKTfinalTime on every load. neospice replaced
+// any value <= 0, so a negative frequency or delay was lost, and it stored
+// the resolved values, so a second .tran reused the first one's defaults.
+// ---------------------------------------------------------------------------
+namespace {
+
+std::string write_source_deck(const std::string& name, const std::string& text) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_srcwave_" + name + "_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << text;
+    return path.string();
+}
+
+const char* kNegativeSinExpDeck = R"(negative SIN frequency and EXP delays
+V1 a 0 SIN(0.5 1 -2k 0 0 30)
+R1 a 0 1k
+I1 0 b SIN(0 1m -3k 50u)
+R2 b 0 1k
+V2 c 0 EXP(0 1 -5u 100u 600u 50u)
+R3 c 0 1k
+I2 0 d EXP(0 2m 100u 50u -20u 80u)
+R4 d 0 1k
+.tran 2u 1m
+.end
+)";
+
+} // namespace
+
+TEST_F(NgspiceCompareTest, NegativeSinFrequencyAndExpDelaysMatchNgspice47) {
+    const auto path = write_source_deck("negative", kNegativeSinExpDeck);
+    const auto expected = ngspice_->run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto cmp = compare_transient(expected, std::get<TransientResult>(run.analysis),
+                                       {1e-6, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
+TEST_F(NgspiceCompareTest, SinExpDefaultsFollowEachTransientLikeNgspice47) {
+    const std::string body = R"(omitted SIN frequency and EXP times
+V1 a 0 SIN(0 1)
+R1 a 0 1k
+I1 0 b EXP(0 1m 0 0 0)
+R2 b 0 1k
+)";
+    const auto second = write_source_deck("repeat", body + ".tran 4u 2m\n.end\n");
+    const auto expected = ngspice_->run_transient(second);
+    ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.parse(body + ".end\n");
+    (void)sim_.run_transient(ckt, 1e-6, 1e-3);
+    const auto actual = sim_.run_transient(ckt, 4e-6, 2e-3);
+    const auto cmp = compare_transient(expected, actual, {1e-6, 1e-9});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(second);
+}

@@ -49,7 +49,8 @@ public:
     void set_sffm(SffmParams p);
     void set_am(AmParams p);
 
-    /// Resolve unspecified PULSE/SIN defaults using .tran parameters.
+    /// Resolve the waveform defaults that ngspice 47 isrcload.c takes from
+    /// CKTstep and CKTfinalTime, from the card values, for this .tran.
     void resolve_defaults(double tstep, double tstop);
 
     /// Called before evaluate() during transient analysis.
@@ -101,9 +102,11 @@ private:
     PulseParams    pulse_;       // resolved for the current .tran
     double pwl_break_time_ = 0.0;  // ISRCbreak_time (zero-initialized)
     double tstop_ = 0.0;
-    SinParams      sin_;
+    SinParams      sin_spec_;  // card values
+    SinParams      sin_;       // resolved for the current .tran
     PwlParams      pwl_;
-    ExpParams      exp_;
+    ExpParams      exp_spec_;  // card values
+    ExpParams      exp_;       // resolved for the current .tran
     SffmParams     sffm_spec_;  // card values
     SffmParams     sffm_;       // resolved for the current .tran
     AmParams       am_;

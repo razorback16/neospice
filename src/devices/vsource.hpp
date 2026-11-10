@@ -117,7 +117,29 @@ struct PulseParams {
 };
 
 struct SinParams {
-    double v0 = 0, va = 0, freq = -1, td = 0, theta = 0, phase = 0;
+    double v0 = 0, va = 0, freq = 0, td = 0, theta = 0, phase = 0;
+    /// Number of values given (ngspice VSRCfunctionOrder).
+    int nvals = 6;
+
+    /// ngspice 47 vsrcload.c/isrcload.c SINE defaults: FREQ omitted or
+    /// exactly 0 -> 1/CKTfinalTime; a negative FREQ is kept. TD, THETA and
+    /// PHASE default to 0 only when omitted.
+    SinParams resolved(double tstop) const {
+        SinParams r = *this;
+        r.freq = nvals > 2 && freq != 0.0 ? freq : 1 / tstop;
+        r.td = nvals > 3 ? td : 0.0;
+        r.theta = nvals > 4 ? theta : 0.0;
+        r.phase = nvals > 5 ? phase : 0.0;
+        return r;
+    }
+
+    /// After resolved(); ngspice 47 operation order.
+    double value_at(double t) const {
+        const double ph = phase * M_PI / 180.0;
+        const double time = t - td;
+        if (time <= 0) return v0 + va * std::sin(ph);
+        return v0 + va * std::sin(freq * time * 2.0 * M_PI + ph) * std::exp(-time * theta);
+    }
 };
 
 struct PwlParams {
@@ -202,7 +224,29 @@ struct PwlParams {
 };
 
 struct ExpParams {
-    double v1 = 0, v2 = 0, td1 = 0, tau1 = -1, td2 = -1, tau2 = -1;
+    double v1 = 0, v2 = 0, td1 = 0, tau1 = 0, td2 = 0, tau2 = 0;
+    /// Number of values given (ngspice VSRCfunctionOrder).
+    int nvals = 6;
+
+    /// ngspice 47 vsrcload.c/isrcload.c EXP defaults: each of TD1, TAU1, TD2
+    /// and TAU2 is replaced only when omitted or exactly 0 (TD1, TAU1, TAU2
+    /// -> CKTstep, TD2 -> TD1 + CKTstep); negative values are kept.
+    ExpParams resolved(double tstep) const {
+        ExpParams r = *this;
+        r.td1 = nvals > 2 && td1 != 0.0 ? td1 : tstep;
+        r.tau1 = nvals > 3 && tau1 != 0.0 ? tau1 : tstep;
+        r.td2 = nvals > 4 && td2 != 0.0 ? td2 : r.td1 + tstep;
+        r.tau2 = nvals > 5 && tau2 != 0.0 ? tau2 : tstep;
+        return r;
+    }
+
+    /// After resolved(); ngspice 47 operation order.
+    double value_at(double t) const {
+        if (t <= td1) return v1;
+        if (t <= td2) return v1 + (v2 - v1) * (1 - std::exp(-(t - td1) / tau1));
+        return v1 + (v2 - v1) * (1 - std::exp(-(t - td1) / tau1)) +
+               (v1 - v2) * (1 - std::exp(-(t - td2) / tau2));
+    }
 };
 
 struct SffmParams {
@@ -308,9 +352,8 @@ public:
     /// Evaluate the source value at time t.
     double value_at(double t) const;
 
-    /// Resolve unspecified PULSE/SIN defaults using .tran parameters.
-    /// ngspice: TR/TF default to tstep, PW/PER default to tstop, FREQ to 1/tstop.
-    /// Also treats explicit 0 as "unspecified" (matching ngspice behaviour).
+    /// Resolve the waveform defaults that ngspice 47 vsrcload.c takes from
+    /// CKTstep and CKTfinalTime, from the card values, for this .tran.
     void resolve_defaults(double tstep, double tstop);
 
     /// Return source breakpoints in (tstart, tstop].
@@ -367,9 +410,11 @@ private:
     double pulse_next_request_ = 0.0;
     double pwl_break_time_ = -1.0;  // VSRCbreak_time (vsrcset.c)
     double tstop_ = 0.0;
-    SinParams      sin_;
+    SinParams      sin_spec_;  // card values
+    SinParams      sin_;       // resolved for the current .tran
     PwlParams      pwl_;
-    ExpParams      exp_;
+    ExpParams      exp_spec_;  // card values
+    ExpParams      exp_;       // resolved for the current .tran
     SffmParams     sffm_spec_;  // card values
     SffmParams     sffm_;       // resolved for the current .tran
     AmParams       am_;
