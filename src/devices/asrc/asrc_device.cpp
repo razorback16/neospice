@@ -61,18 +61,35 @@ ASRCDevice::ASRCDevice(std::string name, int32_t node_pos, int32_t node_neg,
 }
 
 // ===========================================================================
-// process_temperature — compute output scaling factor from tc1/tc2
+// process_temperature — output factor of ngspice 47 asrcload.c/asrcacld.c
 // ===========================================================================
 
-void ASRCDevice::process_temperature(double sim_temp, double sim_tnom) {
-    // Follows ngspice asrcload.c exactly:
-    //   difference = (device_temp + dtemp) - tnom
-    //   factor = 1 + tc1*diff + tc2*diff^2
-    double temp = (temp_ > 0) ? temp_ : sim_temp;
-    // If temp was explicitly given, dtemp is ignored (ngspice behavior)
-    double dtemp = (temp_ > 0) ? 0.0 : dtemp_;
-    double difference = (temp + dtemp) - sim_tnom;
-    output_scale_ = 1.0 + tc1_ * difference + tc2_ * difference * difference;
+void ASRCDevice::process_temperature(double sim_temp, double /*sim_tnom*/) {
+    // ASRCtemp (asrctemp.c): without an instance TEMP the device runs at
+    // CKTtemp plus DTEMP; a given TEMP discards DTEMP.
+    const double temp = temp_given_ ? temp_ : sim_temp;
+    const double dtemp = temp_given_ ? 0.0 : dtemp_;
+    // asrcload.c/asrcacld.c measure the difference from 300.15 K, not from
+    // TNOM ("FIXME: tnmom instead of 300.15" in 47).
+    const double difference = (temp + dtemp) - 300.15;
+    double factor = 1.0 + tc1_ * difference + tc2_ * difference * difference;
+    if (reciproctc_ == 1)
+        factor = 1 / factor;
+    if (reciprocm_ == 1)
+        factor = factor / m_;
+    else
+        factor = factor * m_;
+    output_scale_ = factor;
+}
+
+double ASRCDevice::load_factor() const {
+    // asrcload.c (non-XSPICE_EXP build): the source-stepping factor scales
+    // the output only in the transient operating point (MODETRANOP).
+    double factor = output_scale_;
+    if (tls_integrator_ctx && (tls_integrator_ctx->mode & MODETRANOP_BIT) &&
+        tls_integrator_ctx->options)
+        factor *= tls_integrator_ctx->options->src_fact;
+    return factor;
 }
 
 // ===========================================================================
@@ -328,8 +345,8 @@ void ASRCDevice::evaluate(const std::vector<double>& voltages,
 
     const auto& refs = expr_.var_refs();
 
-    // Temperature coefficient scaling factor (ngspice asrcload.c)
-    const double factor = output_scale_;
+    // Output factor (ngspice 47 asrcload.c)
+    const double factor = load_factor();
 
     if (mode_ == Mode::VOLTAGE) {
         // ---------------------------------------------------------------
@@ -450,7 +467,8 @@ void ASRCDevice::ac_stamp(const std::vector<double>& voltages,
         ac_values_valid_ = true;
     }
 
-    // Temperature coefficient scaling factor (matches DC stamp)
+    // Output factor of asrcacld.c: temperature and multiplier, no
+    // source-stepping factor.
     const double factor = output_scale_;
 
     const auto& refs = expr_.var_refs();

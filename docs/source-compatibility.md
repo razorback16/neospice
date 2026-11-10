@@ -175,6 +175,7 @@ defective text. neospice does not.
 | Brace inside a `.param` formula, e.g. `.param b=2*{a}` | `numparam/xpressn.c` formula: "Syntax error: letter [{]" |
 | Unknown instance keyword on R, C, L, D or J, e.g. `L1 a b 1u Rser=1` | `parser/inpdpar.c` INPdevParse: "unknown parameter (rser)" |
 | B expression that does not parse or uses an unknown function | `inpptree.c`: "no such function" |
+| B card with a word where an instance parameter value goes, e.g. `m=abc`, or a parameter before `V=`/`I=` | `parser/inpdpar.c` INPdevParse: "unknown parameter (abc)"; `numparam`: "Undefined parameter [v]" |
 | V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
 | Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
 

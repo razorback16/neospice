@@ -167,8 +167,13 @@ struct ParseState {
         // Temperature coefficients
         double tc1 = 0.0;
         double tc2 = 0.0;
-        double temp = -1.0;   // Kelvin, -1 = use sim default
+        double temp = -1.0;   // Kelvin, when temp_given
+        bool temp_given = false;
         double dtemp = 0.0;   // Kelvin
+        // ngspice 47 asrc.c M, RECIPROCTC and RECIPROCM
+        double m = 1.0;
+        int reciproctc = 0;
+        int reciprocm = 0;
     };
 
     struct DeferredTableVCCS {

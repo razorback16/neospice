@@ -348,6 +348,33 @@ B1 n2 0 I=V(n2)*1m
 .op
 .end
 )");
+    // INPevaluate reads a non-number as 0 and leaves it in the line, so
+    // INPdevParse then takes abc as a parameter name (asrc.c ASRCpTable).
+    expect_both_reject("b_m_word", R"(B with m=abc
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 I=V(n2)*1m m=abc
+.op
+.end
+)", "unknown parameter (abc)", "unknown parameter (abc)");
+    // A parameter before the expression leaves the first '=' to tc1, and the
+    // expression then names v (inp_bsource_compat, inp_modify_exp).
+    expect_both_reject("b_param_first", R"(B with tc1 first
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 tc1=0.01 I=V(n2)*1m
+.op
+.end
+)", "Undefined parameter [i]", "B element requires V={expr} or I={expr}");
+    expect_both_match("b_instance_parameters", R"(B instance parameters
+V1 n1 0 1
+R1 n1 n2 1k
+B1 n2 0 I=V(n2)*1m m=3 reciprocm=1 tc1=0.02 reciproctc=1 dtemp=4
+B2 n3 0 V=2*V(n1) M=2 tc2=1e-4 temp=40
+R2 n3 0 1k
+.op
+.end
+)");
 }
 
 TEST(InputErrorParity, ShortedVoltageBranches) {

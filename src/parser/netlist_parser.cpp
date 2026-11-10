@@ -4258,57 +4258,184 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             int32_t np = node_raw(tokens[1]);
             int32_t nn = node_raw(tokens[2]);
 
-            // Separate expression tokens from instance parameter tokens (tc1=, tc2=, temp=, dtemp=)
-            // Parameters are recognized as trailing tokens with known prefixes.
-            double b_tc1 = 0.0, b_tc2 = 0.0, b_temp = -1.0, b_dtemp = 0.0;
-            std::vector<std::string> expr_tokens;
-            for (size_t i = 3; i < tokens.size(); ++i) {
-                std::string tok_lower = to_lower(tokens[i]);
-                if (tok_lower.starts_with("tc1=")) {
-                    b_tc1 = parse_spice_number(tok_lower.substr(4));
-                } else if (tok_lower.starts_with("tc2=")) {
-                    b_tc2 = parse_spice_number(tok_lower.substr(4));
-                } else if (tok_lower.starts_with("temp=")) {
-                    b_temp = parse_spice_number(tok_lower.substr(5)) + 273.15;
-                } else if (tok_lower.starts_with("dtemp=")) {
-                    b_dtemp = parse_spice_number(tok_lower.substr(6));
-                } else {
-                    expr_tokens.push_back(tokens[i]);
-                }
-            }
-
-            // Join expression tokens to handle expressions split across tokens
+            // ngspice 47 reads the card in three steps. inp_remove_ws
+            // (inpcom.c) drops the white space around '='. The expression
+            // after the first '=' ends where inp_modify_exp (inpcom.c) or
+            // PTlex (inpptree.c) meets an instance parameter: one of tc1,
+            // tc2, reciproctc, m, reciprocm, temp or dtemp followed by '='.
+            // INPdevParse (inpdpar.c) then reads the rest as ASRCpTable
+            // (asrc.c) name/value pairs; a later v= or i= replaces the
+            // expression.
             std::string rest;
-            for (size_t i = 0; i < expr_tokens.size(); ++i) {
+            for (size_t i = 3; i < tokens.size(); ++i) {
                 if (!rest.empty()) rest += ' ';
-                rest += expr_tokens[i];
+                rest += tokens[i];
             }
+            {
+                std::string packed;
+                for (size_t i = 0; i < rest.size(); ++i) {
+                    const char c = rest[i];
+                    if (std::isspace(static_cast<unsigned char>(c))) {
+                        size_t j = i;
+                        while (j < rest.size() &&
+                               std::isspace(static_cast<unsigned char>(rest[j]))) ++j;
+                        if (j < rest.size() && rest[j] != '=' &&
+                            !(!packed.empty() && packed.back() == '='))
+                            packed += ' ';
+                        i = j - 1;
+                        continue;
+                    }
+                    packed += c;
+                }
+                rest = std::move(packed);
+            }
+            auto is_ident_char = [](char c) {
+                return std::isalnum(static_cast<unsigned char>(c)) || c == '!' ||
+                       c == '#' || c == '$' || c == '%' || c == '_' || c == '[' ||
+                       c == ']';
+            };
+            // Index in rest where the expression starting at `from` ends.
+            auto expression_end = [&](size_t from) {
+                size_t i = from;
+                while (i < rest.size()) {
+                    const char c = static_cast<char>(
+                        std::tolower(static_cast<unsigned char>(rest[i])));
+                    if ((c == 'v' || c == 'i') && i + 1 < rest.size() && rest[i + 1] == '(') {
+                        const size_t close = rest.find(')', i);
+                        i = (close == std::string::npos) ? rest.size() : close + 1;
+                    } else if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
+                        size_t j = i;
+                        while (j < rest.size() && is_ident_char(rest[j])) ++j;
+                        if (j < rest.size() && rest[j] == '=') {
+                            const std::string word = to_lower(rest.substr(i, j - i));
+                            if (word == "tc1" || word == "tc2" || word == "reciproctc" ||
+                                word == "m" || word == "reciprocm" || word == "temp" ||
+                                word == "dtemp")
+                                return i;
+                        }
+                        i = j;
+                    } else if (std::isdigit(static_cast<unsigned char>(c)) || c == '.') {
+                        // A number and its unit or exponent, as INPevaluate reads it.
+                        size_t j = i;
+                        while (j < rest.size()) {
+                            const char d = rest[j];
+                            if (std::isalnum(static_cast<unsigned char>(d)) || d == '.') {
+                                ++j;
+                            } else if ((d == '+' || d == '-') &&
+                                       (rest[j - 1] == 'e' || rest[j - 1] == 'E') &&
+                                       std::isdigit(static_cast<unsigned char>(rest[j - 2]))) {
+                                ++j;
+                            } else {
+                                break;
+                            }
+                        }
+                        i = j;
+                    } else {
+                        ++i;
+                    }
+                }
+                return rest.size();
+            };
+            auto trim = [](std::string text) {
+                const size_t b = text.find_first_not_of(" \t");
+                if (b == std::string::npos) return std::string();
+                const size_t e = text.find_last_not_of(" \t");
+                return text.substr(b, e - b + 1);
+            };
 
             // Determine mode (V= or I=) and extract expression
             ASRCDevice::Mode mode;
             std::string expr_str;
-            std::string rest_lower = to_lower(rest);
-
-            // Accept "V=expr" / "I=expr" with optional whitespace around '='
-            // (e.g. "V = 1e-3 + V(a,b)") as PSpice/ngspice allow.
-            bool b_ok = false;
-            if (!rest_lower.empty() && (rest_lower[0] == 'v' || rest_lower[0] == 'i')) {
-                size_t p = 1;
-                while (p < rest.size() &&
-                       std::isspace(static_cast<unsigned char>(rest[p]))) ++p;
-                if (p < rest.size() && rest[p] == '=') {
-                    mode = (rest_lower[0] == 'v') ? ASRCDevice::Mode::VOLTAGE
-                                                  : ASRCDevice::Mode::CURRENT;
-                    expr_str = rest.substr(p + 1);
-                    size_t s = expr_str.find_first_not_of(" \t");
-                    expr_str = (s == std::string::npos) ? "" : expr_str.substr(s);
-                    b_ok = true;
-                }
-            }
-            if (!b_ok) {
+            size_t eq = rest.find('=');
+            const std::string lead =
+                (eq == std::string::npos) ? std::string() : to_lower(trim(rest.substr(0, eq)));
+            if (lead != "v" && lead != "i") {
                 card_error("Line %d: B element requires V={expr} or I={expr}, got '%s'", line.line_number, rest.c_str());
                 continue;
             }
+            mode = (lead == "v") ? ASRCDevice::Mode::VOLTAGE : ASRCDevice::Mode::CURRENT;
+            size_t pos = expression_end(eq + 1);
+            expr_str = rest.substr(eq + 1, pos - (eq + 1));
+
+            // INPdevParse: ASRCpTable parameters after the expression.
+            double b_tc1 = 0.0, b_tc2 = 0.0, b_temp = -1.0, b_dtemp = 0.0, b_m = 1.0;
+            int b_reciproctc = 0, b_reciprocm = 0;
+            bool b_temp_given = false;
+            bool b_param_ok = true;
+            auto is_separator = [](char c) {
+                return c == ' ' || c == '\t' || c == '\r' || c == '=' || c == '(' ||
+                       c == ')' || c == ',';
+            };
+            while (pos < rest.size()) {
+                while (pos < rest.size() && is_separator(rest[pos])) ++pos;
+                if (pos >= rest.size()) break;
+                size_t name_end = pos;
+                while (name_end < rest.size() && !is_separator(rest[name_end])) ++name_end;
+                const std::string key = to_lower(rest.substr(pos, name_end - pos));
+                pos = name_end;
+                while (pos < rest.size() && is_separator(rest[pos]) && rest[pos] != '(' &&
+                       rest[pos] != ')')
+                    ++pos;
+                if (key == "v" || key == "i") {
+                    mode = (key == "v") ? ASRCDevice::Mode::VOLTAGE
+                                        : ASRCDevice::Mode::CURRENT;
+                    const size_t e = expression_end(pos);
+                    expr_str = rest.substr(pos, e - pos);
+                    pos = e;
+                    continue;
+                }
+                const bool known = key == "temp" || key == "dtemp" || key == "tc1" ||
+                    key == "tc2" || key == "reciproctc" || key == "m" || key == "reciprocm";
+                if (!known) {
+                    card_error("Line %d: %s: unknown parameter (%s)", line.line_number,
+                               name.c_str(), key.c_str());
+                    b_param_ok = false;
+                    break;
+                }
+                // INPevaluate: a value that is not a number reads as 0 and
+                // is left for the next name.
+                double value = 0.0;
+                size_t value_end = pos;
+                if (pos < rest.size() && rest[pos] == '{') {
+                    int depth = 0;
+                    while (value_end < rest.size()) {
+                        if (rest[value_end] == '{') ++depth;
+                        else if (rest[value_end] == '}' && --depth == 0) { ++value_end; break; }
+                        ++value_end;
+                    }
+                    value = parse_value(rest.substr(pos, value_end - pos));
+                    pos = value_end;
+                } else {
+                    while (value_end < rest.size() && !is_separator(rest[value_end]))
+                        ++value_end;
+                    const std::string text = rest.substr(pos, value_end - pos);
+                    const size_t digit = (!text.empty() && (text[0] == '+' || text[0] == '-')) ? 1 : 0;
+                    if (digit < text.size() &&
+                        (std::isdigit(static_cast<unsigned char>(text[digit])) ||
+                         text[digit] == '.')) {
+                        value = parse_spice_number(text);
+                        pos = value_end;
+                    }
+                }
+                if (key == "temp") {
+                    b_temp = value + 273.15;
+                    b_temp_given = true;
+                } else if (key == "dtemp") {
+                    b_dtemp = value;
+                } else if (key == "tc1") {
+                    b_tc1 = value;
+                } else if (key == "tc2") {
+                    b_tc2 = value;
+                } else if (key == "m") {
+                    b_m = value;
+                } else if (key == "reciproctc") {
+                    b_reciproctc = static_cast<int>(std::floor(0.5 + value));
+                } else {
+                    b_reciprocm = static_cast<int>(std::floor(0.5 + value));
+                }
+            }
+            if (!b_param_ok) continue;
+            expr_str = trim(expr_str);
             if (mode == ASRCDevice::Mode::VOLTAGE && np == nn)
                 card_error("Line %d: instance %s is a shorted ASRC", line.line_number,
                            to_lower(name).c_str());
@@ -4395,7 +4522,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             bd.tc1 = b_tc1;
             bd.tc2 = b_tc2;
             bd.temp = b_temp;
+            bd.temp_given = b_temp_given;
             bd.dtemp = b_dtemp;
+            bd.m = b_m;
+            bd.reciproctc = b_reciproctc;
+            bd.reciprocm = b_reciprocm;
             deferred_asrcs.push_back(std::move(bd));
 
         }
@@ -4773,8 +4904,11 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
 
         asrc_dev->set_tc1(bd.tc1);
         asrc_dev->set_tc2(bd.tc2);
-        if (bd.temp > 0) asrc_dev->set_temp(bd.temp);
+        if (bd.temp_given) asrc_dev->set_temp(bd.temp);
         asrc_dev->set_dtemp(bd.dtemp);
+        asrc_dev->set_m(bd.m);
+        asrc_dev->set_reciproctc(bd.reciproctc);
+        asrc_dev->set_reciprocm(bd.reciprocm);
 
         ASRCDevice* raw = asrc_dev.get();
         ckt.add_device(std::move(asrc_dev));
@@ -4839,8 +4973,11 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
 
         asrc_dev->set_tc1(bd.tc1);
         asrc_dev->set_tc2(bd.tc2);
-        if (bd.temp > 0) asrc_dev->set_temp(bd.temp);
+        if (bd.temp_given) asrc_dev->set_temp(bd.temp);
         asrc_dev->set_dtemp(bd.dtemp);
+        asrc_dev->set_m(bd.m);
+        asrc_dev->set_reciproctc(bd.reciproctc);
+        asrc_dev->set_reciprocm(bd.reciprocm);
 
         ckt.add_device(std::move(asrc_dev));
     }

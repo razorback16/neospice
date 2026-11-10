@@ -86,10 +86,16 @@ public:
     /// Temperature coefficient setters (instance-level parameters)
     void set_tc1(double v) { tc1_ = v; }
     void set_tc2(double v) { tc2_ = v; }
-    void set_temp(double v) { temp_ = v; }
+    void set_temp(double v) { temp_ = v; temp_given_ = true; }
     void set_dtemp(double v) { dtemp_ = v; }
+    /// Instance multiplier and reciprocal flags (ngspice 47 asrc.c M,
+    /// RECIPROCTC, RECIPROCM).
+    void set_m(double v) { m_ = v; }
+    void set_reciproctc(int v) { reciproctc_ = v; }
+    void set_reciprocm(int v) { reciprocm_ = v; }
 
-    /// Apply temperature-dependent scaling factor.
+    /// Compute the output factor of asrcload.c from TC1/TC2, the instance
+    /// temperature, RECIPROCTC, M and RECIPROCM.
     /// Called once during circuit finalize (or whenever temperature changes).
     void process_temperature(double sim_temp, double sim_tnom) override;
 
@@ -110,6 +116,9 @@ private:
     /// Get the circuit solution vector index for variable i.
     /// For I() refs, reads the VSource's branch_index (valid after finalize step 1).
     int32_t var_circuit_index(int i) const;
+
+    /// output_scale_ times CKTsrcFact under MODETRANOP (asrcload.c).
+    double load_factor() const;
 
     /// Collect current variable values from the circuit solution vector.
     void fill_var_values(const std::vector<double>& voltages) const;
@@ -142,9 +151,13 @@ private:
     // Temperature coefficients
     double tc1_ = 0.0;          // first temp coefficient (1/K)
     double tc2_ = 0.0;          // second temp coefficient (1/K²)
-    double temp_ = -1.0;        // absolute device temp (K), -1 = use sim temp
+    double temp_ = 0.0;         // absolute device temp (K), when temp_given_
+    bool temp_given_ = false;   // instance TEMP given (ASRCtempGiven)
     double dtemp_ = 0.0;        // delta temp offset (K)
-    double output_scale_ = 1.0; // computed temperature scaling factor
+    double m_ = 1.0;            // output multiplier (ASRCm)
+    int reciproctc_ = 0;        // 1: divide by the temperature factor
+    int reciprocm_ = 0;         // 1: divide by m
+    double output_scale_ = 1.0; // temperature and multiplier factor
 
     // Time variable index (-1 if expression doesn't use TIME)
     int time_var_idx_ = -1;

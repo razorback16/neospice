@@ -127,6 +127,19 @@ derivative is the `PTF_EXP` tree, so in `ps` mode it is the constant
 stays numparam's plain `exp`. `ParserPsaCompare.Exp*` and
 `NgspiceCompareTest.AsrcExpCapAboveArgumentLimit` cover these cases.
 
+B-source instance parameters follow ngspice 47 `asrc.c`: `tc1`, `tc2`,
+`temp`, `dtemp`, `m`, `reciproctc` and `reciprocm`. The expression ends at the
+first of these names followed by `=` (`inp_modify_exp`, `PTlex`). A later
+`v=` or `i=` replaces the expression, and a word that is not a number is read
+as the next parameter name, so `m=abc` fails with `unknown parameter (abc)`.
+The output is scaled by `1 + tc1*d + tc2*d^2`, with `d` the instance
+temperature minus 300.15 K (not TNOM). `reciproctc=1` inverts this factor.
+Then it is multiplied by `m`, or divided by `m` when `reciprocm=1`. During
+source stepping in the transient operating point the B source is scaled with
+the independent sources, as in `asrcload.c`. In `.op` it is not scaled.
+`AsrcFactorCompare.*` compares DC, AC and a transient operating point that
+needs source stepping with ngspice 47.
+
 neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
 these blocks, as ngspice does when it builds the circuit, so script lines never
 become circuit elements. An analysis that appears only inside a control block
