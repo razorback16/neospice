@@ -2965,3 +2965,32 @@ Rl out 0 1k
     EXPECT_EQ(neo[0].imag(), ng[0].imag());
     std::filesystem::remove(path);
 }
+
+// ngspice 47 inp_split_multi_param_lines (inpcom.c:5746) ends a .param value
+// at white space only when no '(' is open, so "ags1=(scale*15.6E-12 + 13.1E-12)"
+// is one value, as is "(2 + 1)*4" after a separate '='. A group left open at
+// the end of a card carries on in the "+" continuation. EPCGaNLibrary.lib
+// (EPC8004..EPC8009) writes ags1 this way and gives C_GS "TC=0,0" too. The
+// baseline cut the group at the space ("Missing closing parenthesis") and left
+// ags1 undefined.
+TEST(ParserPsaCompare, ParenthesisedParamValueWithSpacesMatchesNgspice47) {
+    expect_ac_matches_ngspice47("param_paren_spaces", R"(parenthesised param values
+.param top=(2 + 1)*4 other = (1 +
++ 2) e1=5
+.subckt gan g d s
+.param scale=50.4/25
+.param aWg=scale*25 k2=2.03
++      ags1=(scale*15.6E-12 + 13.1E-12) ags2=scale*8.875E-12 ags3=1.56
+C_GS g s {ags1} TC=0,0
+C_DS d s {ags2} TC=0,0
+Rg g d {1e3/aWg}
+.ends
+V1 in 0 DC 0 AC 1
+Rin in g 1k
+X1 g d 0 gan
+Rd d 0 {top*1k}
+Ro g 0 {other*1k}
+.ac lin 3 1e6 1e8
+.end
+)");
+}

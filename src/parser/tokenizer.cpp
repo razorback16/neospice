@@ -39,6 +39,50 @@ static inline bool next_ws_token(const std::string& line, size_t& pos, std::stri
     return true;
 }
 
+// ngspice 47 inp_split_multi_param_lines (inpcom.c:5746-5826) ends the value
+// of a .param assignment at white space unless a '(' is still open, so
+// ".param ags1=(scale*15.6E-12 + 13.1E-12) x=1" gives ags1 the whole
+// parenthesised group, and an unclosed '(' runs to the end of the line.
+// Join the tokens of a .param card the same way, after its continuation
+// lines are appended. Braced groups are already
+// one token; only '(' and ')' outside braces count, as in 47.
+static void regroup_param_parens(std::vector<std::string>& tokens) {
+    if (tokens.size() < 3 || tokens[0].size() < 5) return;
+    if (to_lower(tokens[0].substr(0, 5)) != ".para") return;
+    std::vector<std::string> out;
+    out.reserve(tokens.size());
+    out.push_back(std::move(tokens[0]));
+    int paren_depth = 0;
+    bool joining = false;
+    for (size_t i = 1; i < tokens.size(); ++i) {
+        // In a token with '=' the parentheses count after the first '='; a
+        // token without one is part of a value (or a name) and counts whole.
+        size_t from = 0;
+        if (!joining) {
+            const size_t eq = tokens[i].find('=');
+            from = eq == std::string::npos ? 0 : eq + 1;
+        }
+        int expr_depth = 0;
+        for (size_t k = from; k < tokens[i].size(); ++k) {
+            const char c = tokens[i][k];
+            if (c == '{') ++expr_depth;
+            else if (c == '}') { if (expr_depth > 0) --expr_depth; }
+            else if (expr_depth == 0) {
+                if (c == '(') ++paren_depth;
+                else if (c == ')' && paren_depth > 0) --paren_depth;
+            }
+        }
+        if (joining) {
+            out.back() += ' ';
+            out.back() += tokens[i];
+        } else {
+            out.push_back(std::move(tokens[i]));
+        }
+        joining = paren_depth > 0;
+    }
+    tokens = std::move(out);
+}
+
 static std::vector<std::string> split_tokens(const std::string& line, size_t pos = 0) {
     std::vector<std::string> tokens;
     tokens.reserve(8);
@@ -257,6 +301,7 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
 
         // New statement line: flush previous if any
         if (!current.tokens.empty()) {
+            regroup_param_parens(current.tokens);
             result.push_back(std::move(current));
             current = TokenizedLine{};
         }
@@ -267,6 +312,7 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
     }
 
     if (!current.tokens.empty()) {
+        regroup_param_parens(current.tokens);
         result.push_back(std::move(current));
     }
 

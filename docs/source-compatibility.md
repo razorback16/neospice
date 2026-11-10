@@ -315,6 +315,11 @@ defective text. neospice does not.
   error only when a card that is used refers to it. A definition that a later
   `.param` of the same name replaces is never evaluated, also inside a
   subcircuit body (ngspice 47 `inp_sort_params` drops it), so it is no error.
+- A `.param` value ends at white space unless a `(` is still open
+  (ngspice 47 `inp_split_multi_param_lines`, `inpcom.c:5746`). So
+  `ags1=(scale*15.6E-12 + 13.1E-12)` and `d = (2 + 1)*4` are one value each,
+  and an open group runs on into the `+` continuation lines. Outside a group,
+  `b = 2 + 3` is still `b=2`.
 
 **Fatal when used** (the ngspice 47 source is given for each):
 
