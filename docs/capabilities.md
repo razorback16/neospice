@@ -119,7 +119,9 @@ compatibility mode (`ps`, `psa`), `temp` (= `temper`), `vt`
 (= `(temper+273.15)*8.6173303e-5`) and `gmin` (= `1e-12`) are predefined at the
 top level. `temp` and `vt` are predefined again in every `.subckt`, as 47
 `pspice_compat` does. B sources, E/G `value=` expressions and model parameters
-then follow the temperature, including a `.dc temp` sweep. A
+then follow the temperature, including a `.dc temp` sweep, also on SW, CSW,
+R, C and L model cards (see
+[model expressions](model-card-compatibility.md#model-expressions)). A
 temperature-dependent R or C value is lowered to a B source network, as
 described below. A temperature-dependent L value still needs 47's L lowering,
 which neospice does not have yet, so `temper` there evaluates to 0 with a

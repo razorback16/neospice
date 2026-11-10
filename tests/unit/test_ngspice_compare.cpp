@@ -135,6 +135,84 @@ R3 n3 0 1k
     std::filesystem::remove(path);
 }
 
+// ngspice 47 inp_parse_temper (inp.c:2243) takes every TEMPER assignment off
+// a .model line, so the device starts from its default. inp_evaluate_temper
+// (inp.c:2369) then sets the value with com_altermod before each analysis and
+// at each point of a .dc TEMP sweep. This works for every model type: here
+// SW RON and VT, CSW ROFF and R TC1/TC2. VT flips S2 inside the sweep, and R6
+// keeps its own TC1 over the model's (RESupdate_conduct, restemp.c). The
+// baseline refused these cards ("temperature expressions for this model type
+// are not implemented").
+TEST_F(NgspiceCompareTest, SwitchAndResistorModelTemperExpressionsFollowTemperature) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_temper_sw_r_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << R"(switch and resistor model temper expressions
+V1 c 0 0.5
+V2 a 0 1
+R1 a b 1k
+S1 b 0 c 0 swr
+R2 a b2 1k
+S2 b2 0 c 0 swt
+V3 a3 0 1
+R3 a3 b3 1k
+W1 b3 0 V1 cswr
+R4 a r4 rm 1k
+R5 r4 0 1k
+R6 a r6 rm 1k tc1=2m
+R7 r6 0 1k
+.model swr sw(ron={10+temper} roff=1meg vt=0.1 vh=0)
+.model swt sw(ron=1 roff=1meg vt={0.25+0.005*temper} vh=0)
+.model cswr csw(ron=1 roff={1000+10*temper} it=1 ih=0)
+.model rm r(tc1={1e-3*temper/27} tc2={1e-6*(1+temper/50)})
+.dc temp 0 100 25
+.end
+)";
+    const auto expected = ngspice_->run_dc_sweep(path.string());
+    ASSERT_FALSE(expected.sweep_values.empty()) << ngspice_->diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(false);
+    auto ckt = sim.load(path.string());
+    auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto& actual = std::get<DCSweepResult>(run.analysis);
+    const auto cmp = compare_dc_sweep(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+    std::filesystem::remove(path);
+}
+
+// The same TEMPER path for an L model, at two .temp values through AC. L3
+// keeps its own TC1 (INDtemp, indtemp.c).
+TEST_F(NgspiceCompareTest, InductorModelTemperExpressionsFollowTemperature) {
+    for (const int temperature : {0, 60}) {
+        SCOPED_TRACE(temperature);
+        const auto path = std::filesystem::temp_directory_path() /
+                          ("neospice_temper_l_" + std::to_string(::getpid()) + "_" +
+                           std::to_string(temperature) + ".cir");
+        std::ofstream(path) << "inductor model temper expressions\n"
+                               "V1 in 0 DC 0 AC 1\n"
+                               "R2 in l 1k\n"
+                               "L1 l 0 lm 1m\n"
+                               "R3 in l3 1k\n"
+                               "L3 l3 0 lm 1m tc1=1m\n"
+                               ".model lm l(tc1={2e-3*temper/30} tc2={1e-5*(1+temper/40)})\n"
+                               ".temp " << temperature << "\n"
+                               ".ac dec 2 10k 1meg\n"
+                               ".end\n";
+        const auto expected = ngspice_->run_ac(path.string());
+        ASSERT_TRUE(expected.status.converged) << ngspice_->diagnostics();
+        Simulator sim;
+        sim.set_pspice_compat(false);
+        auto ckt = sim.load(path.string());
+        const auto run = sim.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+        const auto cmp = compare_ac(expected, std::get<ACResult>(run.analysis), {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        EXPECT_FALSE(cmp.signals.empty());
+        std::filesystem::remove(path);
+    }
+}
+
 TEST_F(NgspiceCompareTest, ResistorDividerDC) {
     std::string path = std::string(TEST_CIRCUITS_DIR) + "/resistor_divider.cir";
     auto ng_result = ngspice_->run_dc(path);

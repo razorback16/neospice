@@ -1329,6 +1329,29 @@ D1 0 k DDS
 )");
 }
 
+// In ps mode the VT that 47 defines in each subcircuit body names TEMPER, so
+// inp_fix_temper_in_param turns it into a function and replaces {VT} on the
+// .model line with the thermal voltage, although the body defines its own
+// .param VT (relay-custom.lib RLY_SIG1NO). The switch threshold then follows
+// the .dc TEMP sweep through inp_evaluate_temper, and the 28 mV control
+// turns the switch off between 50 C and 75 C. The baseline refused the SW
+// card ("temperature expressions for this model type are not implemented").
+TEST(ParserPsaCompare, PspicePredefinedVtOnSubcircuitSwitchModelFollowsTemperature) {
+    expect_dc_sweep_matches_ngspice47("ps_predefined_vt_switch", R"(predefined vt on a switch model
+X1 a b c rel
+V1 c 0 0.028
+V2 a 0 1
+R1 a b 1k
+.subckt rel a b c VON=0.7 VOFF=0.3
+.param VT=(VON+VOFF)/2
+S1 b 0 c 0 swx
+.model swx sw(ron=1 roff=1meg vt={VT} vh=0)
+.ends
+.dc temp 0 100 25
+.end
+)");
+}
+
 namespace {
 
 // ngspice 47 stops while it translates the subcircuit and names the card.

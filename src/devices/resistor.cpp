@@ -93,6 +93,14 @@ std::vector<Device::NoiseSource> Resistor::noise_sources(
 }
 
 void Resistor::process_temperature(double sim_temp, double sim_tnom) {
+    if (temperature_model_) {
+        const ResistorModel& model = *temperature_model_;
+        if (!tc1_given_) tc1_ = model.tc1;
+        if (!tc2_given_) tc2_ = model.tc2;
+        if (!rac_given_ && model.rac > 0.0) rac_ = model.rac;
+        noise_kf = model.kf;
+        noise_af = model.af;
+    }
     // Follows ngspice restemp.c exactly:
     //   difference = (device_temp + dtemp) - tnom
     //   factor = 1 + tc1*diff + tc2*diff^2

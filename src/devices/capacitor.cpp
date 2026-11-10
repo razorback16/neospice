@@ -292,6 +292,10 @@ void Capacitor::apply_ic_override() {
 }
 
 void Capacitor::process_temperature(double sim_temp, double sim_tnom) {
+    if (temperature_model_) {
+        if (!tc1_given_) tc1_ = temperature_model_->tc1;
+        if (!tc2_given_) tc2_ = temperature_model_->tc2;
+    }
     // Follows ngspice captemp.c exactly:
     //   difference = (device_temp + dtemp) - tnom
     //   factor = 1 + tc1*diff + tc2*diff^2

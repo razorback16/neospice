@@ -124,6 +124,26 @@ Runtime temperature updates support:
 | MOS1, MOS3 | `VTO`, `KP` |
 | Classical BJT | `BF` |
 | Diode | `IS`, and every parameter that `DIOsetup` does not read |
+| SW, CSW | Every parameter neospice reads from the card |
+| R | `TC1`, `TC2`, `RAC`, `KF`, `AF` |
+| C, L | `TC1`, `TC2` |
+
+SW, CSW, R, C and L cards are converted by hand, not through a UCB model
+table. A `TEMPER` assignment on one of them is taken off the card, as 47
+`inp_parse_temper` blanks it, so the device starts from the default. Before
+each analysis and at each point of a `.dc temp` sweep the expression is
+evaluated, printed with `%g` as `inp_evaluate_temper` prints it for
+`com_altermod`, and the card is converted again. An R, C or L instance keeps a
+`TC1` or `TC2` of its own over the model's (`RESupdate_conduct`, `CAPtemp`,
+`INDtemp`). Only models that a device uses are evaluated. In PSpice mode the
+`vt` that 47 predefines in each subcircuit replaces a `{VT}` on a model line
+even when the body defines its own `.param VT`, so relay switch models such as
+`relay-custom.lib` `RLY_SIG1NO` get a temperature-dependent threshold.
+`NgspiceCompareTest.SwitchAndResistorModelTemperExpressionsFollowTemperature`,
+`NgspiceCompareTest.InductorModelTemperExpressionsFollowTemperature` and
+`ParserPsaCompare.PspicePredefinedVtOnSubcircuitSwitchModelFollowsTemperature`
+compare these with ngspice 47. A `TEMPER` assignment on an LTRA card fails
+explicitly: the line reads its parameters once, at setup.
 
 ngspice 47 accepts a `TEMPER` expression on any model parameter. `inp.c`
 evaluates it at the end of parsing, before `CKTsetup`, and `cktdojob.c`

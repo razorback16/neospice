@@ -59,7 +59,8 @@ TEST(Parser, UnsupportedModelTemperatureUpdatesFailExplicitly) {
     for (const std::string deck : {
         "Diode topology update\nD1 d 0 DM\n.model DM D(RS={TEMPER})\n.end\n",
         "MOS topology update\nM1 d g 0 POWER\n.model POWER VDMOS(RD={TEMPER})\n.end\n",
-        "Passive model update\nR1 d 0 RM 1k\n.model RM R(TC1={TEMPER})\n.end\n"}) {
+        "LTRA model update\nO1 a 0 b 0 LT\nR1 a 0 50\nR2 b 0 50\n"
+        ".model LT LTRA(R={TEMPER} L=1u C=1n LEN=1)\n.end\n"}) {
         SCOPED_TRACE(deck);
         EXPECT_THROW(parser.parse(deck), ParseError);
     }

@@ -1,5 +1,6 @@
 #pragma once
 #include "devices/device.hpp"
+#include "devices/resistor_model.hpp"
 #include <span>
 
 namespace neospice {
@@ -48,6 +49,17 @@ public:
     /// No resistance on the card: ngspice 47 restemp.c uses 1 mOhm.
     void set_resistance_not_given();
 
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). Its TC1, TC2 and RAC apply unless the instance
+    /// line gave them (RESupdate_conduct, restemp.c); KF and AF always do.
+    void set_temperature_model(const ResistorModel* model, bool tc1_given, bool tc2_given,
+                               bool rac_given) {
+        temperature_model_ = model;
+        tc1_given_ = tc1_given;
+        tc2_given_ = tc2_given;
+        rac_given_ = rac_given;
+    }
+
     /// Apply temperature-dependent adjustment to effective resistance.
     /// Called once during circuit finalize (or whenever temperature changes).
     void process_temperature(double sim_temp, double sim_tnom) override;
@@ -70,6 +82,10 @@ private:
     double temp_ = -1.0;      // device temperature in K (-1 = use simulation default)
     double dtemp_ = 0.0;      // delta temperature in K
     double rac_ = -1.0;       // AC resistance (-1 = use DC resistance)
+    const ResistorModel* temperature_model_ = nullptr;
+    bool tc1_given_ = false;
+    bool tc2_given_ = false;
+    bool rac_given_ = false;
 
     MatrixOffset off_pp_ = -1;
     MatrixOffset off_pn_ = -1;

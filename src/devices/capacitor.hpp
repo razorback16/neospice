@@ -1,5 +1,6 @@
 #pragma once
 #include "devices/device.hpp"
+#include "devices/capacitor_model.hpp"
 #include <span>
 #include <cmath>
 #include <limits>
@@ -49,6 +50,14 @@ public:
     /// Temperature coefficient setters (instance-level parameters)
     void set_tc1(double tc1) { tc1_ = tc1; }
     void set_tc2(double tc2) { tc2_ = tc2; }
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). Its TC1 and TC2 apply unless the instance line
+    /// gave them (CAPtemp, captemp.c).
+    void set_temperature_model(const CapacitorModel* model, bool tc1_given, bool tc2_given) {
+        temperature_model_ = model;
+        tc1_given_ = tc1_given;
+        tc2_given_ = tc2_given;
+    }
     void set_scale(double s) { scale_ = s; }
     void set_multiplier(double m) { m_ = m; }
     void set_temp(double t) { temp_ = t; }
@@ -73,6 +82,9 @@ private:
 
     double tc1_ = 0.0;
     double tc2_ = 0.0;
+    const CapacitorModel* temperature_model_ = nullptr;
+    bool tc1_given_ = false;
+    bool tc2_given_ = false;
     double scale_ = 1.0;
     double m_ = 1.0;      // multiplier (m instances in parallel)
     double temp_ = -1.0;  // device temperature in K (-1 = use simulation default)

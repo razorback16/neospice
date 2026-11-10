@@ -10,6 +10,7 @@
 #include "parser/passive_compat.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
+#include "parser/temperature_model_card.hpp"
 #include "devices/device_registry.hpp"
 #include "devices/resistor.hpp"
 #include "devices/resistor_model.hpp"
@@ -168,6 +169,27 @@ static void bind_hierarchy_metadata(ParseState& state) {
             it != state.hierarchical_designators.end())
             dev->set_designator_pos(it->second);
     }
+}
+
+// The model a device of a hand-converted type (SW, CSW, R, C, L) follows
+// when its card has TEMPER expressions: made once per model, owned by the
+// circuit and updated before each analysis (TemperatureModelCard). Null for
+// a card without them. Only a model that a device uses is made, as 47
+// evaluates only the models entered into the circuit (inp_evaluate_temper).
+template <class T>
+static const T* temperature_model(ParseState& state, const char* kind, const ModelCard* card,
+                                  T (*convert)(const ModelCard&)) {
+    if (card == nullptr || card->temperature_expressions.empty()) return nullptr;
+    std::string key = std::string(kind) + ":" + card->name;
+    std::transform(key.begin(), key.end(), key.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (auto found = state.temperature_models.find(key); found != state.temperature_models.end())
+        return static_cast<const T*>(found->second);
+    auto holder = std::make_unique<TemperatureModelCard<T>>(*card, convert);
+    const T* model = &holder->model;
+    state.ckt.add_model_card(std::move(holder));
+    state.temperature_models.emplace(std::move(key), model);
+    return model;
 }
 
 namespace {
@@ -3209,12 +3231,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             if (!val_given) r->set_resistance_not_given();
 
             // First pass: apply model defaults (if model reference present)
+            const ResistorModel* resistor_temperature_model = nullptr;
             for (size_t k = 3; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = res_models.find(tok_lower);
                     if (mit != res_models.end()) {
                         resistor_model_key = tok_lower;
+                        resistor_temperature_model = temperature_model(
+                            state, "r", ensure_model(state, tok_lower), &to_resistor_model);
                         const auto& rm = mit->second;
                         r->set_tc1(rm.tc1);
                         r->set_tc2(rm.tc2);
@@ -3229,13 +3254,16 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             check_instance_keywords(line, 4, {"resistance", "r", "ac", "temp", "dtemp", "l", "w",
                                               "m", "tc", "tc1", "tc2", "tce", "bv_max", "scale",
                                               "noisy", "noise", "rac"});
+            bool tc1_given = false, tc2_given = false, rac_given = false;
             for (size_t k = 4; k < tokens.size(); ++k) {
                 std::string tok = to_lower(tokens[k]);
-                if (tok.starts_with("tc1="))
+                if (tok.starts_with("tc1=")) {
                     r->set_tc1(parse_spice_number(tok.substr(4)));
-                else if (tok.starts_with("tc2="))
+                    tc1_given = true;
+                } else if (tok.starts_with("tc2=")) {
                     r->set_tc2(parse_spice_number(tok.substr(4)));
-                else if (tok.starts_with("scale="))
+                    tc2_given = true;
+                } else if (tok.starts_with("scale="))
                     r->set_scale(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("m="))
                     r->set_multiplier(parse_spice_number(tok.substr(2)));
@@ -3243,9 +3271,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     r->set_temp(parse_spice_number(tok.substr(5)) + 273.15);
                 else if (tok.starts_with("dtemp="))
                     r->set_dtemp(parse_spice_number(tok.substr(6)));
-                else if (tok.starts_with("rac="))
+                else if (tok.starts_with("rac=")) {
                     r->set_rac(parse_spice_number(tok.substr(4)));
+                    rac_given = true;
+                }
             }
+            if (resistor_temperature_model)
+                r->set_temperature_model(resistor_temperature_model, tc1_given, tc2_given,
+                                         rac_given);
             auto [setup_it, inserted] = state.setup_model_order.emplace(
                 "r:" + resistor_model_key, state.next_setup_model_order);
             if (inserted)
@@ -3277,11 +3310,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             auto c = std::make_unique<Capacitor>(name, np, nn, val);
 
             // First pass: apply model defaults (if model reference present)
+            const CapacitorModel* capacitor_temperature_model = nullptr;
             for (size_t k = 4; k < tokens.size(); ++k) {
                 std::string tok_lower = to_lower(tokens[k]);
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = cap_models.find(tok_lower);
                     if (mit != cap_models.end()) {
+                        capacitor_temperature_model = temperature_model(
+                            state, "c", ensure_model(state, tok_lower), &to_capacitor_model);
                         const auto& cm = mit->second;
                         c->set_tc1(cm.tc1);
                         c->set_tc2(cm.tc2);
@@ -3292,13 +3328,16 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // Second pass: apply instance params (override model)
             check_instance_keywords(line, 4, {"capacitance", "cap", "c", "ic", "temp", "dtemp",
                                               "w", "l", "m", "tc1", "tc2", "bv_max", "scale"});
+            bool c_tc1_given = false, c_tc2_given = false;
             for (size_t k = 4; k < tokens.size(); ++k) {
                 std::string tok = to_lower(tokens[k]);
-                if (tok.starts_with("tc1="))
+                if (tok.starts_with("tc1=")) {
                     c->set_tc1(parse_spice_number(tok.substr(4)));
-                else if (tok.starts_with("tc2="))
+                    c_tc1_given = true;
+                } else if (tok.starts_with("tc2=")) {
                     c->set_tc2(parse_spice_number(tok.substr(4)));
-                else if (tok.starts_with("scale="))
+                    c_tc2_given = true;
+                } else if (tok.starts_with("scale="))
                     c->set_scale(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("m="))
                     c->set_multiplier(parse_spice_number(tok.substr(2)));
@@ -3309,6 +3348,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (tok.starts_with("ic="))
                     c->set_ic(parse_spice_number(tok.substr(3)));
             }
+            if (capacitor_temperature_model)
+                c->set_temperature_model(capacitor_temperature_model, c_tc1_given, c_tc2_given);
             ckt.add_device(std::move(c));
 
         } else if (elem_type == 'l') {
@@ -3358,7 +3399,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // First pass: apply model defaults (if model reference present)
             // Check tokens[3] (already checked above) and also scan remaining
             // tokens for bare model names.
+            const InductorModel* inductor_temperature_model = nullptr;
             if (model_it != ind_models.end()) {
+                inductor_temperature_model = temperature_model(
+                    state, "l", ensure_model(state, tok3_lower), &to_inductor_model);
                 const auto& im = model_it->second;
                 l->set_tc1(im.tc1);
                 l->set_tc2(im.tc2);
@@ -3368,6 +3412,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (tok_lower.find('=') == std::string::npos) {
                     auto mit = ind_models.find(tok_lower);
                     if (mit != ind_models.end()) {
+                        inductor_temperature_model = temperature_model(
+                            state, "l", ensure_model(state, tok_lower), &to_inductor_model);
                         const auto& im = mit->second;
                         l->set_tc1(im.tc1);
                         l->set_tc2(im.tc2);
@@ -3378,13 +3424,16 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // Second pass: apply instance params (override model)
             check_instance_keywords(line, param_start, {"inductance", "ic", "temp", "dtemp", "m",
                                                         "tc1", "tc2", "scale", "nt"});
+            bool l_tc1_given = false, l_tc2_given = false;
             for (size_t k = param_start; k < tokens.size(); ++k) {
                 std::string tok = to_lower(tokens[k]);
-                if (tok.starts_with("tc1="))
+                if (tok.starts_with("tc1=")) {
                     l->set_tc1(parse_spice_number(tok.substr(4)));
-                else if (tok.starts_with("tc2="))
+                    l_tc1_given = true;
+                } else if (tok.starts_with("tc2=")) {
                     l->set_tc2(parse_spice_number(tok.substr(4)));
-                else if (tok.starts_with("scale="))
+                    l_tc2_given = true;
+                } else if (tok.starts_with("scale="))
                     l->set_scale(parse_spice_number(tok.substr(6)));
                 else if (tok.starts_with("m="))
                     l->set_multiplier(parse_spice_number(tok.substr(2)));
@@ -3395,6 +3444,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (tok.starts_with("ic="))
                     l->set_ic(parse_spice_number(tok.substr(3)));
             }
+            if (inductor_temperature_model)
+                l->set_temperature_model(inductor_temperature_model, l_tc1_given, l_tc2_given);
             ckt.add_device(std::move(l));
 
         } else if (elem_type == 'v') {
@@ -4825,8 +4876,10 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
             continue;
         }
         SwitchModel sm = to_switch_model(it->second);
-        ckt.add_device(std::make_unique<VSwitch>(
-            sd.name, sd.np, sd.nn, sd.ncp, sd.ncn, sm));
+        auto vswitch = std::make_unique<VSwitch>(sd.name, sd.np, sd.nn, sd.ncp, sd.ncn, sm);
+        vswitch->set_temperature_model(
+            temperature_model(state, "sw", &it->second, &to_switch_model));
+        ckt.add_device(std::move(vswitch));
     } catch (const ParseError& e) {
         tolerate(sd.library_text, e);
     }
@@ -4886,7 +4939,10 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 "' is controlled by '" + wd.vsense_name +
                 "', an E, H or B branch; neospice supports only a V source as W control");
         }
-        ckt.add_device(std::make_unique<CSwitch>(wd.name, wd.np, wd.nn, vs, sm));
+        auto cswitch = std::make_unique<CSwitch>(wd.name, wd.np, wd.nn, vs, sm);
+        cswitch->set_temperature_model(
+            temperature_model(state, "csw", &it->second, &to_switch_model));
+        ckt.add_device(std::move(cswitch));
     } catch (const ParseError& e) {
         tolerate(wd.library_text, e);
     }
@@ -4913,6 +4969,13 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
                 ": O element references model '" + ol.model_name +
                 "' of type '" + it->second.type + "', not LTRA");
         }
+
+        // LTRA reads its parameters once, when the line is set up. A TEMPER
+        // assignment would be left at its default: refuse the card instead.
+        if (!it->second.temperature_expressions.empty())
+            throw UnsupportedInputError("Model '" + it->second.name +
+                                        "': temperature expressions on LTRA models are not "
+                                        "implemented");
 
         // Get or create the shared LTRA model
         auto& lmodel = ltra_models[ol.model_name];

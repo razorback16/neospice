@@ -61,6 +61,9 @@ struct ParseState {
     std::unordered_map<std::string, ResistorModel> res_models;
     std::unordered_map<std::string, CapacitorModel> cap_models;
     std::unordered_map<std::string, InductorModel> ind_models;
+    // The live models of hand-converted cards with TEMPER expressions, by
+    // device kind and model name; the circuit owns them.
+    std::unordered_map<std::string, const void*> temperature_models;
     int next_model_order = 0;
     int next_element_order = 0;
     int next_setup_model_order = 0;

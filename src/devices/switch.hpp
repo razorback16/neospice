@@ -88,10 +88,18 @@ public:
 
     const SwitchModel& model() const { return model_; }
 
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). The switch copies it at every temperature.
+    void set_temperature_model(const SwitchModel* model) { temperature_model_ = model; }
+    void process_temperature(double, double) override {
+        if (temperature_model_) model_ = *temperature_model_;
+    }
+
 private:
     int32_t np_, nn_;       // output nodes
     int32_t ncp_, ncn_;     // control voltage nodes
     SwitchModel model_;
+    const SwitchModel* temperature_model_ = nullptr;
     bool initial_on_;
 
     SwitchState current_state_;
@@ -152,10 +160,18 @@ public:
 
     const SwitchModel& model() const { return model_; }
 
+    /// A model with TEMPER expressions, updated before each analysis
+    /// (inp_evaluate_temper). The switch copies it at every temperature.
+    void set_temperature_model(const SwitchModel* model) { temperature_model_ = model; }
+    void process_temperature(double, double) override {
+        if (temperature_model_) model_ = *temperature_model_;
+    }
+
 private:
     int32_t np_, nn_;       // output nodes
     const VSource* sense_;  // sensing VSource (non-owning)
     SwitchModel model_;
+    const SwitchModel* temperature_model_ = nullptr;
     bool initial_on_;
 
     SwitchState current_state_;
