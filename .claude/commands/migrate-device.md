@@ -75,7 +75,7 @@ for full-featured ones. The key sections are:
 ```bash
 python -m ngspice_migrate \
     tools/descriptors/<device>.yaml \
-    ~/Codes/ngspice/src/spicelib/devices/<DEVICE>/ \
+    third_party/ngspice47-reference/source/src/spicelib/devices/<DEVICE>/ \
     src/devices/<device>/ \
     --gen-tests
 ```
