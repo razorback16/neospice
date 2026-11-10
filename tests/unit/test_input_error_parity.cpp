@@ -743,3 +743,40 @@ TEST(InputErrorParity, ExternalSourceIsRejected) {
     expect_both_reject("i_external", "external I\nI1 0 n1 external\nR1 n1 0 1k\n.op\n.end\n",
                        "unknown parameter (external)", "EXTERNAL is not supported");
 }
+
+// restemp.c computes RESconduct = m / (resist * factor * scale) with no guard,
+// so a temperature factor of exactly zero gives an infinite conductance and
+// the operating point fails ("Transient op failed, timestep too small").
+// neospice used to clamp that resistance to 1 mOhm and solve the circuit.
+TEST(InputErrorParity, ResistorZeroTemperatureFactorFailsOp) {
+    const auto path = write_deck("res_zero_factor", R"(zero temperature factor
+V1 n1 0 DC 1
+R1 n1 n2 1k tc1=-1
+R2 n2 0 1k
+.options temp=28 tnom=27
+.op
+.end
+)");
+    const std::string ng = ngspice47_batch(path);
+    EXPECT_NE(ng.find("The operating point could not be simulated successfully"),
+              std::string::npos) << ng;
+    EXPECT_EQ(ng.find("Node                                  Voltage"), std::string::npos) << ng;
+    Simulator sim;
+    auto ckt = sim.load(path);
+    try {
+        const auto actual = sim.run_dc(ckt);
+        EXPECT_FALSE(actual.status.converged);
+    } catch (const std::exception& e) {
+        EXPECT_NE(std::string(e.what()).find("failed to converge"), std::string::npos) << e.what();
+    }
+
+    // The same deck with a nonzero factor solves to 47's operating point.
+    expect_both_match("res_nonzero_factor", R"(nonzero temperature factor
+V1 n1 0 DC 1
+R1 n1 n2 1k tc1=-0.5
+R2 n2 0 1k
+.options temp=28 tnom=27
+.op
+.end
+)");
+}

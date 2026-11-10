@@ -147,12 +147,6 @@ void Resistor::process_temperature(double sim_temp, double sim_tnom) {
         ac_conduct_ = conduct_;
 
     resistance_eff_ = resistance_nom_ * factor * scale / m_;
-    // Guard only against a zero/non-finite value (division-by-zero); keep
-    // legitimately-specified small resistances, matching ngspice restemp.c.
-    if (!(std::isfinite(resistance_eff_)) || resistance_eff_ == 0.0) {
-        resistance_eff_ = 1e-3;
-        conduct_ = ac_conduct_ = 1.0 / resistance_eff_;
-    }
     temperature_resistance_ = resistance_eff_;
     temperature_conduct_ = conduct_;
     temperature_ac_conduct_ = ac_conduct_;
