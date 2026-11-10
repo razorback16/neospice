@@ -396,7 +396,10 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     after it; `OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`
     (LTC1541 of `lin_tech.lib`, which 47 fails) checks the restored path. A
     failed earlier stage can leave a limiting state from which one of them
-    finds a point that 47 does not. Such a point is not a 47 result. Not
+    finds a point that 47 does not. Such a point is not a 47 result. On
+    arm64, 47's OPtran of the SIOV decks of that family never returns (the
+    corpus records the failure class `timeout` after 120 s), so there is no
+    47 result to match. Not
     ported: the `newcompat.hs`
     DC sweep branch, as neospice has no HSPICE mode, and the OPtran ramp
     time. With `noopiter` and UIC, 47's NIiter swaps `CKTrhs` and
@@ -416,6 +419,34 @@ Other open differences:
 - With `OFF`, the 47 JFET and MES loads keep `icheck` set in `MODEINITFIX`.
   ngspice 47 then reaches the operating point only through gmin and source
   stepping, then the transient OP. The final operating point matches neospice.
+- A BSIM3, BSIM3v32, BSIM4v7, BSIMSOI or HiSIM instance with no `W` or `L` on
+  the element line, the model card or the options gets `W` = 1u and `L` = 0.1u,
+  marked as given, from the adapter geometry. ngspice 47 setup uses 5u and 5u.
+  The operating point differs: for `M1 d g 0 0 nm` on a BSIM4 model with no
+  `w` or `l`, 47 gives v(d) = 0.8523 V and neospice 0.5785 V. Decks that give
+  `W` and `L` are not affected.
+- The HiSIM2 `ac_stamp` multiplies its stamp by `m` although the eval already
+  scales the currents and charges by `M`, and `hsm2acld.c` has no `m` factor.
+  AC results of a HiSIM2 instance with `m` other than 1 are wrong. DC and
+  transient results are not affected.
+- The VERSION string of a BSIM3, BSIM4v7 or HiSIM_HV 2.x model card is not
+  read: the generic conversion skips string parameters with the warning
+  "string parameter 'version' not supported; using default". The BSIM3 and
+  BSIM3v32 checks print their "Model = (null)" banner to stderr because the
+  model name is never set, and the HiSIM_HV setup message prints "(null)" as
+  the model name. Results are not affected.
+- A HiSIM_HV level-73 card whose `VERSION` is neither 1.1 or 1.2 (refused),
+  nor default, 2.0, 2.1 or 2.2, is reset to 2.20 with a warning (for example
+  `VERSION=3.0` or `VERSION=1`). ngspice 47 rejects it with "Device type
+  HiSIMHV version X not available in this binary". neospice simulates a
+  circuit that 47 refuses.
+- A Z-card HFET1 or HFET2 instance accepts `ic=vds,vgs`. ngspice 47 rejects
+  `ic` with "unknown parameter (ic)" and accepts only `icvds` and `icvgs`.
+- A BSIMSOI instance with self-heating (`shmod=1`) has the same accepted
+  point count as 47, but the accepted times differ by up to 1.5e-14 s (about
+  1e-5 relative); with `rgatemod=3` they differ by up to 3.2e-14 s. The cause
+  is not the truncation state list. A tolerance of 1e-21 s on the time grid
+  fails for these decks, so the transient tests do not cover `shmod=1`.
 
 ## Review requirements
 

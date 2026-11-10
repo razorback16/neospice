@@ -204,6 +204,14 @@ reset. It does not claim that omitted defaults are re-resolved correctly.
 - `gshunt` is the diagonal that the stepping methods leave behind. Gillespie
   source stepping starts its zero-source gmin steps from it when it is
   positive.
+  Known difference for `gshunt` > 0: ngspice 47 keeps CKTdiagGmin at 0 until
+  a stepping stage runs, and leaves it at CKTgmin after Gillespie source
+  stepping succeeds. neospice resets the diagonal to `gshunt` after every
+  operating point of transient, `.tf` and `.pz` (and in the DC cleanup), and
+  `gradient.cpp` uses `gshunt` as the diagonal of the sensitivity matrix. A
+  deck with `gshunt` > 0 and more than one analysis, or a transient after
+  Gillespie, can differ from 47. With the default `gshunt` = 0 nothing
+  differs.
 - Integer options round a real value with `floor(x + 0.5)`, as `if_option`
   does.
 
@@ -227,7 +235,9 @@ V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
   transient analysis, so a second `.tran` on the same circuit uses its own
   step and stop time.
 - PULSE, SIN, EXP, PWL, SFFM and AM need at least two values. A card with fewer
-  is an error, as in 47 (`vsrcpar.c`, `isrcpar.c`).
+  is an error, as in 47 (`vsrcpar.c`, `isrcpar.c`), e.g. `V1 a 0 PWL(0)`. Under
+  the strict-if-used rule of "Input errors", `ustep` of `control.lib` is a
+  BOTH_FAIL corpus fixture for this reason.
 - Source stepping (`CKTsrcFact`): in a DC operating point and a DC sweep a
   source with a DC value loads `DC * srcFact`. A waveform source without a DC
   value loads its time-0 value unscaled. In the transient operating point the
@@ -407,6 +417,29 @@ reject the same line in the deck itself and in an instantiated subcircuit
 body. `InputErrorParity.UnsupportedLibraryCardStaysFatal` checks that a URC
 card with its model, which 47 builds, stays fatal at the top level of an
 included file.
+
+**Known differences in input handling.** neospice accepts or rejects these
+differently from ngspice 47. Each is a gap in neospice, not a deliberate
+rule.
+
+- Unknown bare token after an R, C or L value, e.g. `R1 a b 1k foo`: 47
+  fails with "unknown parameter (foo)". neospice checks only `key=value`
+  keywords and accepts the card.
+- LTspice table form `E1 n+ n- nc+ nc- table=(0,0 1,2)`: 47 accepts it.
+  neospice rejects it with "VCVS 'E1' has invalid gain".
+- A subcircuit whose name contains `/` and whose `.subckt` line has `PARAMS`,
+  e.g. `.subckt AB/CD A B PARAMS: r=1k` with `X1 in 0 AB/CD`: 47 fails with
+  "unknown subckt". neospice instantiates it. Without `PARAMS` both accept.
+  The fixtures that name such subcircuits (`siemens.lib`, `simid.lib`) are
+  BOTH_FAIL for other reasons.
+- `.func` expansion order: 47 expands `.func` before `inp_meas_current`, so an
+  `I()` that appears only inside a `.func` body is rewritten to its branch
+  current. neospice expands `.func` later and does not rewrite it.
+- The inductor branch of `inp_compat` (L lowering) and the `enable_noisy_r`
+  variable (set only from a `.control` script) are not implemented.
+- In an audit of the BOTH_FAIL fixtures (81 error groups, about 530 reruns),
+  47 failed on every sampled deck. No sampled fixture is one that 47 builds
+  and neospice rejects.
 
 ## UTF-8 byte-order mark
 
