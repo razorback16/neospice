@@ -2113,13 +2113,12 @@ TEST_F(NgspiceCompareTest, Bsim4v7AndBsimsoiConvTestRejectsLimitedGateStepLikeNg
 }
 
 // HiSIM2: without NEWCONV and HSM2convTest the drain differs from 47 by
-// 2e-5 V; with them about 3e-7 V remains. neospice still carries the HiSIM2
-// 2.7.0 sources in place of 47's 2.8.0, which is tracked separately.
+// 2e-5 V.
 TEST_F(NgspiceCompareTest, Hisim2ConvTestRejectsLimitedGateStepLikeNgspice47) {
     expect_dc_sweep_matches_ngspice47(
         "hisim2", limited_gate_step_deck("HiSIM2 gate step", ".model nmod nmos level=68",
                                          1.2, 1.2),
-        {1e-6, 1e-12});
+        {1e-9, 1e-12});
 }
 
 // HiSIM_HV flags every DEVfetlim, DEVlimvds and DEVpnjlim limit through

@@ -1,0 +1,7 @@
+HiSIM2 depletion-mode MOSFET CODEP=1 gate sweep
+Vds drain 0 0.5
+Vgs gate 0 0.0
+M1 drain gate 0 0 NMOD W=1u L=0.5u
+.model NMOD NMOS LEVEL=68 TOX=3.0e-9 CODEP=1 NDEPM=1e17 TNDEP=0.2e-6 DEPLEAK=0.5 DEPETA=0.1
+.dc Vgs -1.0 1.0 0.1
+.end

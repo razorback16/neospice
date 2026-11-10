@@ -1,0 +1,9 @@
+HiSIM2 2.80 defaults short-channel inverter transient
+Vdd vdd 0 1.2
+Vin in 0 PULSE(0 1.2 0.1n 50p 50p 0.5n 1.2n)
+Rd vdd out 2k
+Cl out 0 5f
+M1 out in 0 0 NMOD W=1u L=0.1u
+.model NMOD NMOS LEVEL=68 TOX=3.0e-9 NSUBC=5.0e17 VFBC=-1.0
+.tran 5p 1.5n
+.end

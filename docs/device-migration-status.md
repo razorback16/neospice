@@ -119,7 +119,8 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | HFET1 | hfet1_load.cpp | hfetload.c | 10 | 12 | 47 | None. The DC-sweep charge hunks are ported |
 | HFET1 | (KLU binding) | hfetinit.c | — | — | n/a | `HFETAbindCSCComplex` binding name |
 | HFET2 | hfet2_load.cpp | hfet2load.c | 9 | 11 | 47 | None. The DC-sweep charge hunks are ported |
-| HiSIM2 | hisim2_load.cpp, hisim2_eval.cpp | hsm2ld.c, hsm2eval.c | 238, 599 | 241, 599 | 47 (equivalent) | None. Upstream only split a declaration and fixed a comment |
+| HiSIM2 | hisim2_setup.cpp, hisim2_temp.cpp, hisim2_eval.cpp, hsm2eval_dep.hpp, hisim2_load.cpp, hisim2_mpar.cpp, hisim2_param.cpp, hisim2_devsup.cpp, hisim2_def.hpp, hsm2evalenv.hpp | hsm2set.c, hsm2temp.c, hsm2eval.c, hsm2eval_dep.h, hsm2ld.c, hsm2mpar.c, hsm2par.c, hsm2.c, hsm2def.h, hsm2evalenv.h | — | — | 47 (re-migrated, HiSIM2 2.8.0) | None. Generated from 47 with the migrator; the def header fields, `Given` bits and IDs are merged by hand into the adapter header. Setup forces `VERSION` 2.80, defaults `CODDLT` to 1 with the 2.80 `DDLTSLP`/`DDLTICT` defaults and the 2.80 range checks, and stores `wgate` and `lg` for the temperature routine. The temperature routine scales `NINVD` by `NINVDL`/`NINVDLP` and computes the depletion-mode constants. The eval applies the `C_m2cm` effective-field correction (hsm2eval.c:4767) and, with `CODEP=1`, runs the depletion-mode model from `hsm2eval_dep.h`. The tables list `codep`, `coddlt`, `ninvdl`, `ninvdlp`, the depletion-mode entries and the `vgsr_max` .. `vbdr_max` model entries. Adapter changes kept: `.hpp` includes, the `thread_local` load statics and the `mat` reference in the load |
+| HiSIM2 | hisim2_device.cpp (SOA, query) | hsm2soachk.c, hsm2ask.c | — | — | not ported | neospice has no HiSIM2 SOA check, so the `vgs_max` .. `vbdr_max` limits are stored but not checked. The instance queries are hand-written in `query_param` |
 | HiSIM_HV | hisimhv_load.cpp, hisimhv_eval.cpp | hsmhvld.c / hsmhv2ld.c, eval | 299 / 934 | 302 / 937 | 47 (equivalent) | None. Same declaration and comment changes |
 | BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV | `*_convtest.cpp`, `*_device.cpp`, ucb_compat.hpp | `b3cvtest.c`, `b3v32cvtest.c`, `b4v7cvtest.c`, `b4soicvtest.c`, `hsm2cvtest.c`, `hsmhv2cvtest.c`, macros.h | — | — | 47 (translated) | None. `NEWCONV` is defined as in 47, so each load flags `CKTnoncon` only for junction limiting. The DEVconvTest file is translated by the migrator (`convtest` source role). It runs after the load on the same `CKTrhsOld`, state0 and instance values that NIconvTest reads |
 | JFET2 | jfet2_load.cpp | jfet2load.c | 20 | 22 | 47 | None. The DC-sweep charge hunks are ported |
@@ -309,11 +310,10 @@ Other open differences:
   `DIOinitCondGiven`, and nothing else sets it, so `DIOgetic` always replaces
   it with the node voltages and `IC=` has no effect. neospice keeps the
   instance IC. `UicDiodeInstanceIcIsIgnoredByNgspice47` flags an upstream fix.
-- Under UIC with nonzero device ICs, HiSIM2 drifts from 47 (2e-2 V on the
-  drain after 50 ps in a 1.2 V deck), whether the IC comes from `IC=` or a
-  node `.ic`. BSIMSOI and HFET2 UIC decks with `.ic` fail to converge at
-  t = 0 and HiSIM_HV level 73 fails `HSMHVtemp`, with or without the getic
-  pass. These are not in the UIC comparison.
+- BSIMSOI and HFET2 UIC decks with `.ic` fail to converge at t = 0 and
+  HiSIM_HV level 73 fails `HSMHVtemp`, with or without the getic pass. These
+  are not in the UIC comparison. The HiSIM2 UIC drift from 47 came from the
+  2.7.0 sources; with the 2.8.0 sources, `IC=` and node `.ic` decks match 47.
 - With `OFF`, the 47 JFET and MES loads keep `icheck` set in `MODEINITFIX`.
   ngspice 47 then reaches the operating point only through gmin and source
   stepping, then the transient OP. The final operating point matches neospice.

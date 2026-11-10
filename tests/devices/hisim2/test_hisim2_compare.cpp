@@ -12,6 +12,7 @@
 #include <complex>
 #include <string>
 #include <algorithm>
+#include <variant>
 
 using namespace neospice;
 
@@ -284,4 +285,142 @@ TEST_F(HiSIM2Validation, NmosAcResponse) {
     double phase_low_deg = std::arg(v_drain_ac.front()) * 180.0 / M_PI;
     EXPECT_GT(std::abs(phase_low_deg), 90.0)
         << "CS amp should show inverting phase (|phase| > 90 deg) at low frequency";
+}
+
+// ============================================================================
+// HiSIM2 2.80 (ngspice 47 hisim2/) behaviour
+// ============================================================================
+
+namespace {
+
+template <typename Map>
+void erase_internal_signals(Map& signals) {
+    std::erase_if(signals, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+}
+
+void expect_op_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                 const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    erase_internal_signals(expected.node_voltages);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << circuit << " worst: " << cmp.worst_signal
+                            << " error: " << cmp.worst_error;
+    EXPECT_FALSE(expected.branch_currents.empty());
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+void expect_dc_sweep_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                       const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    auto expected = ngspice.run_dc_sweep(path);
+    ASSERT_FALSE(expected.sweep_values.empty()) << ngspice.diagnostics();
+    erase_internal_signals(expected.voltages);
+    erase_internal_signals(expected.currents);
+    auto ckt = sim.load(path);
+    auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<DCSweepResult>(run.analysis));
+    const auto cmp = compare_dc_sweep(expected, std::get<DCSweepResult>(run.analysis),
+                                      {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << circuit << " worst: " << cmp.worst_signal
+                            << " error: " << cmp.worst_error;
+}
+
+std::string load_output(Simulator& sim, const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    testing::internal::CaptureStdout();
+    testing::internal::CaptureStderr();
+    auto ckt = sim.load(path);
+    std::string out = testing::internal::GetCapturedStdout();
+    out += testing::internal::GetCapturedStderr();
+    return out;
+}
+
+} // namespace
+
+// hsm2set.c:126-138: VERSION defaults to, and is forced to, 2.80; 47 prints
+// "2.80 is selected for VERSION". With CODDLT=1 (the 2.80 default,
+// hsm2set.c:168) DDLTSLP defaults to 10 and DDLTICT to 0 (hsm2set.c:192-198),
+// and hsm2temp.c:496-502 uses the 2.80 DDLT formula.
+TEST_F(HiSIM2Validation, ShortChannelDefaultsMatchNgspice47) {
+    expect_op_matches_ngspice47(*ngspice_, sim_, "hisim2_short_default_op.cir");
+}
+
+TEST_F(HiSIM2Validation, ExplicitVersion280IsAcceptedLikeNgspice47) {
+    const std::string out = load_output(sim_, "hisim2_version280_op.cir");
+    EXPECT_EQ(out.find("not available for VERSION"), std::string::npos) << out;
+    EXPECT_EQ(out.find("only available VERSION"), std::string::npos) << out;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "hisim2_version280_op.cir");
+}
+
+// hsm2.c:171-172 and hsm2temp.c:496-499: CODDLT=0 keeps the 2.70 DDLT formula.
+TEST_F(HiSIM2Validation, CoddltZeroMatchesNgspice47) {
+    const std::string out = load_output(sim_, "hisim2_coddlt0_op.cir");
+    EXPECT_EQ(out.find("unrecognized parameter"), std::string::npos) << out;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "hisim2_coddlt0_op.cir");
+}
+
+// hsm2temp.c:280-282 scales NINVD by NINVDL/NINVDLP over LG, and
+// hsm2eval.c:4767-4770 applies the C_m2cm effective-field correction.
+TEST_F(HiSIM2Validation, NinvdLengthDependenceMatchesNgspice47) {
+    const std::string out = load_output(sim_, "hisim2_ninvd_op.cir");
+    EXPECT_EQ(out.find("unrecognized parameter"), std::string::npos) << out;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "hisim2_ninvd_op.cir");
+}
+
+// hsm2eval.c substrate current (COISUB=1) into the bulk resistor.
+TEST_F(HiSIM2Validation, SubstrateCurrentDcSweepMatchesNgspice47) {
+    expect_dc_sweep_matches_ngspice47(*ngspice_, sim_, "hisim2_coisub_dcsweep.cir");
+}
+
+// hsm2.c depletion-mode entries, hsm2set.c:484-528 defaults, hsm2temp.c:597-645
+// and hsm2eval_dep.h: CODEP=1 runs the depletion-mode MOSFET model.
+TEST_F(HiSIM2Validation, DepletionModeOperatingPointMatchesNgspice47) {
+    const std::string out = load_output(sim_, "hisim2_codep_op.cir");
+    EXPECT_EQ(out.find("unrecognized parameter"), std::string::npos) << out;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "hisim2_codep_op.cir");
+}
+
+TEST_F(HiSIM2Validation, DepletionModeGateSweepMatchesNgspice47) {
+    expect_dc_sweep_matches_ngspice47(*ngspice_, sim_, "hisim2_codep_dcsweep.cir");
+}
+
+// hsm2.c:715-720 and hsm2mpar.c: vgsr_max .. vbdr_max are model parameters.
+TEST_F(HiSIM2Validation, ReverseSoaLimitsAreModelParametersLikeNgspice47) {
+    const std::string out = load_output(sim_, "hisim2_soa_reverse_op.cir");
+    EXPECT_EQ(out.find("unrecognized parameter"), std::string::npos) << out;
+    expect_op_matches_ngspice47(*ngspice_, sim_, "hisim2_soa_reverse_op.cir");
+}
+
+TEST_F(HiSIM2Validation, ShortChannelTransientMatchesNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/hisim2_short_default_tran.cir";
+    auto expected = ngspice_->run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice_->diagnostics();
+    erase_internal_signals(expected.voltages);
+    erase_internal_signals(expected.currents);
+    auto ckt = sim_.load(path);
+    auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto cmp = compare_transient(expected, std::get<TransientResult>(run.analysis),
+                                       {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}
+
+TEST_F(HiSIM2Validation, ShortChannelAcMatchesNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/hisim2_short_default_ac.cir";
+    auto expected = ngspice_->run_ac(path);
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice_->diagnostics();
+    erase_internal_signals(expected.voltages);
+    erase_internal_signals(expected.currents);
+    auto ckt = sim_.load(path);
+    auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(run.analysis), {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }

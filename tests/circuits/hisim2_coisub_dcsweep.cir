@@ -1,0 +1,8 @@
+HiSIM2 substrate current COISUB=1 into a bulk resistor
+Vds drain 0 1.8
+Vgs gate 0 1.0
+Rb bulk 0 1k
+M1 drain gate 0 bulk NMOD W=1u L=0.1u
+.model NMOD NMOS LEVEL=68 TOX=3.0e-9 NSUBC=5.0e17 VFBC=-1.0 COISUB=1 SUB1=10 SUB2=25 SVDS=0.8 SVBS=0.5 SVGS=0.8
+.dc Vds 0.2 1.8 0.1
+.end

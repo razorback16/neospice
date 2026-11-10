@@ -1,0 +1,8 @@
+HiSIM2 2.80 defaults short-channel common-source AC
+Vdd vdd 0 1.2
+Vin gate 0 DC 0.8 AC 1
+Rd vdd drain 2k
+M1 drain gate 0 0 NMOD W=1u L=0.1u
+.model NMOD NMOS LEVEL=68 TOX=3.0e-9 NSUBC=5.0e17 VFBC=-1.0
+.ac dec 5 1e3 1e11
+.end

@@ -49,7 +49,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS9 (levels 1/2/3/9) |
 | BSIM bulk | BSIM3v32 (level 49/v3.2, 3.2.2, 3.2.3, 3.2.4), BSIM3 (level 49/v3.3), BSIM4v7 (level 14, AC NQS and correlated gate noise) |
-| SOI/HiSIM | BSIMSOI (levels 10/58, six terminals), HiSIM2 (levels 61/68, induced gate noise), HiSIM_HV (level 73, five terminals with self-heating) |
+| SOI/HiSIM | BSIMSOI (levels 10/58, six terminals), HiSIM2 2.8.0 (levels 61/68, depletion mode with `CODEP=1`, induced gate noise), HiSIM_HV (level 73, five terminals with self-heating) |
 
 The lossless T line uses delayed-wave port equations with branch currents.
 Without `UIC`, its history starts from the DC operating point. With `UIC`, it
