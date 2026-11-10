@@ -215,8 +215,11 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
         else if (key == "sb")  m->geom.SB  = val;
         else if (key == "sd")  m->geom.SD  = val;
         else if (key == "m")   m->geom.M   = val;
-        else if (key == "temp" || key == "dtemp") m->instance_options.emplace_back(key, val);
-        // Silently ignore other unknown M-card keys
+        else {
+            // INPdevParse (inpdpar.c) hands every other key to the device's
+            // instance table; a key the table lacks is rejected at resolve.
+            m->instance_options.emplace_back(key, val);
+        }
     }
     return m;
 }
@@ -233,8 +236,13 @@ void apply_mos_instance_options(Dev& dev, const ModelCardRuntime& card, const Pa
                              "': model instance default (" + key + ") was rejected");
         }
     }
-    for (const auto& [key, value] : m.geometry_params)
-        (void)dev.set_instance_param(key, value);
+    for (const auto& [key, value] : m.geometry_params) {
+        if (!dev.set_instance_param(key, value)) {
+            throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" + m.name +
+                             "': unknown parameter (" + key +
+                             ") for this model level; it is not an instance parameter of this model in ngspice 47");
+        }
+    }
     for (const auto& [key, value] : m.instance_options) {
         if (!dev.set_instance_param(key, value)) {
             throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" + m.name +

@@ -19,15 +19,16 @@ struct ParsedMosfet : ParsedElement {
     /// ngspice 47 VDMOS instance flag enabling self-heating (vdmosset.c:401,
     /// active only when the model also gives Rthjc).
     bool thermal_flag = false;
-    /// Instance options applied through the device's own ngspice parameter
-    /// table after construction: TEMP, DTEMP, OFF and, for VDMOS, the IC
-    /// vector as ICVDS/ICVGS. A level whose table lacks one is rejected, as
-    /// ngspice 47 reports "unknown parameter".
+    /// Every element-line key that is not geometry or ic (TEMP, DTEMP, OFF,
+    /// DELVTO, MULU0, ...), applied through the device's own ngspice
+    /// parameter table after construction, as INPdevParse does. A level
+    /// whose table lacks one is rejected, as ngspice 47 reports "unknown
+    /// parameter".
     std::vector<std::pair<std::string, double>> instance_options;
     /// Geometry keywords of the element line in source order. They are
     /// applied through the instance table after the .model line's instance
     /// defaults (INPdevParse, inpdpar.c), which sets each given flag by
-    /// presence. A keyword missing from a level's table is ignored.
+    /// presence. A keyword missing from a level's table is rejected.
     std::vector<std::pair<std::string, double>> geometry_params;
 };
 

@@ -152,6 +152,8 @@ derivative is the `PTF_EXP` tree, so in `ps` mode it is the constant
 stays numparam's plain `exp`. `ParserPsaCompare.Exp*` and
 `NgspiceCompareTest.AsrcExpCapAboveArgumentLimit` cover these cases.
 
+MOSFET element-line keys all go through the level's ngspice 47 instance table (`INPdevParse`): `delvto`, `mulu0`, `nf`, `icvds` and so on take effect, and a key the table lacks fails with `unknown parameter (key)`.
+
 B-source instance parameters follow ngspice 47 `asrc.c`: `tc1`, `tc2`,
 `temp`, `dtemp`, `m`, `reciproctc` and `reciprocm`. The expression ends at the
 first of these names followed by `=` (`inp_modify_exp`, `PTlex`). A later
