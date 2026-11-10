@@ -8,10 +8,12 @@
 #include "framework/comparator.hpp"
 #include "framework/ngspice_runner.hpp"
 #include <atomic>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 #include <variant>
 
@@ -3035,6 +3037,139 @@ TEST(ParserPsaCompare, NumberSuffixIsNotParameterReferenceMatchesNgspice47) {
 R1 a 0 {u*1k}
 R2 a 0 {q*1k}
 I1 0 a DC 1m
+.op
+.end
+)");
+}
+
+// A number and its scale suffix are one token in ngspice 47, read before any
+// parameter name is replaced: inp_modify_exp (inpcom.c) reads a B-source
+// number with INPevaluate and skips the letters after it, numparam
+// fetchnumber (xpressn.c) does the same for .param and instance values, and
+// .func formals are replaced only after an operator, space, ',' or '='
+// (search_func_arg). So "2n" stays 2e-9 even with a parameter named n.
+// neospice replaced the suffix letters of B, E/G VALUE and .func bodies with
+// the parameter's value ("N*1n" became N*11). Each deck defines one parameter
+// named like a suffix (in upper case) and uses that suffix in one context.
+// 47 reads 1mil as 25.4u in B, E and G (INPevaluate) and as 1m in .param and
+// instance values (parseunit has no mil).
+namespace {
+
+struct ScaleSuffix {
+    std::string s;        // the suffix, also the parameter name
+    std::string inverse;  // brings s*2s back near 6
+};
+
+const std::vector<ScaleSuffix>& scale_suffixes() {
+    static const std::vector<ScaleSuffix> all = {
+        {"f", "1e15"}, {"p", "1e12"}, {"n", "1e9"},  {"u", "1e6"},
+        {"m", "1e3"},  {"k", "1e-3"}, {"g", "1e-9"}, {"t", "1e-12"},
+        {"meg", "1e-6"}, {"mil", "1e3"}, {"a", "1e18"}};
+    return all;
+}
+
+std::string upper_case(std::string text) {
+    for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return text;
+}
+
+// One deck per suffix: ".param S=3", then `body` with "@" standing for the
+// suffix and "#" for its inverse. Every signal is compared except the _int1
+// helper nodes 47 adds when it lowers an E/G VALUE source, which neospice
+// does not create (see LoweredValueSourceNamesMatchNgspice47).
+void expect_scale_suffix_decks_match_ngspice47(const std::string& name,
+                                               const std::string& body) {
+    psa_configuration();
+    for (const auto& [s, inverse] : scale_suffixes()) {
+        SCOPED_TRACE(s);
+        std::string text;
+        for (const char c : body) {
+            if (c == '@') text += s;
+            else if (c == '#') text += inverse;
+            else text += c;
+        }
+        const auto path = write_deck(name + "_" + s,
+            "parameter named like the scale suffix " + s + "\n.param " + upper_case(s) +
+            "=3\nV1 a 0 1\nR1 a 0 1k\n" + text + ".op\n.end\n");
+        NgspiceRunner ngspice;
+        auto expected = ngspice.run_dc(path);
+        ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+        std::erase_if(expected.node_voltages, [](const auto& item) {
+            return item.first.ends_with("_int1)");
+        });
+        Simulator sim;
+        sim.set_pspice_compat(true);
+        auto ckt = sim.load(path);
+        const auto actual = sim.run_dc(ckt);
+        ASSERT_TRUE(actual.status.converged);
+        const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+                  cmp.signals.size());
+        std::filesystem::remove(path);
+    }
+}
+
+} // namespace
+
+TEST(ParserPsaCompare, ScaleSuffixNamedParameterInBehavioralSourcesMatchesNgspice47) {
+    expect_scale_suffix_decks_match_ngspice47("suffix_behavioral", R"(B1 b 0 V={@*2@*#}
+Rb b 0 1
+E1 e 0 VALUE={@*2@*#+1}
+Re e 0 1
+G1 0 g VALUE={@*2@*#+2}
+Rg g 0 1
+.subckt sub o
+.param @=7
+B1 o 0 V={@*2@*#}
+E1 e 0 VALUE={@*3@*#}
+Re e 0 1
+G1 0 o VALUE={V(e)+@*4@*#}
+Ro o 0 1
+.ends
+X1 x sub
+)");
+}
+
+TEST(ParserPsaCompare, ScaleSuffixNamedParameterInParamAndInstanceValuesMatchesNgspice47) {
+    expect_scale_suffix_decks_match_ngspice47("suffix_values", R"(.param ps={@*2@*#}
+Vp p 0 {ps}
+Rp p 0 1
+Rv v 0 {@*2@*#*1k}
+Iv 0 v 1m
+.subckt sub o
+.param @=7
+R1 o 0 {@*1@*#*1k}
+I1 0 o 1m
+.ends
+X1 x sub
+)");
+}
+
+TEST(ParserPsaCompare, ScaleSuffixNamedFuncFormalMatchesNgspice47) {
+    expect_scale_suffix_decks_match_ngspice47("suffix_func", R"(.func fs(@) {@*5@*#}
+.param pf={fs(2)}
+Bf f 0 V={fs(2)}
+Rf f 0 1
+Vp p 0 {pf}
+Rp p 0 1
+)");
+}
+
+// INPevaluate, which reads B-source numbers in ngspice 47, has the mil suffix
+// (25.4e-6); numparam's parseunit has not, so a .param reads 2mil as 2m.
+TEST(ParserPsaCompare, MilSuffixMatchesNgspice47) {
+    expect_op_matches_ngspice47("mil_suffix", R"(mil suffix
+.param q=1
+.param pm={2mil*1e6}
+B1 b 0 V={2mil*1e6}
+Rb b 0 1
+B2 c 0 V=2MIL*1e6
+Rc c 0 1
+B3 d 0 V={q*2mil*1e6+pm}
+Rd d 0 1
+Vp p 0 {pm}
+Rp p 0 1
 .op
 .end
 )");

@@ -68,7 +68,7 @@ transient and AC analysis. Noise and self-heating requests fail explicitly.
 
 ### Netlist Features
 
-`.param` expressions (including `a ? b : c`), `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T)
+`.param` expressions (including `a ? b : c`), `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T/G/meg/mil/a; a parameter named like a suffix does not replace it)
 
 A substituted parameter value is written into the card as numparam's `"% 23.15e"` text and read back with `INPevaluate`, an X-card value is bound as a number, and numparam literals are read with `sscanf` and the numparam unit factor, as in ngspice 47, so device values get 47's last bit (see `docs/source-compatibility.md`).
 

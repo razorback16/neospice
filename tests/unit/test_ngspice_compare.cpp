@@ -2307,3 +2307,46 @@ z1 d g 0 hmod l=1u w=10u
 .end
 )");
 }
+
+// Outside compatibility mode too, a number and its scale suffix are one token
+// in ngspice 47 (inp_modify_exp reads it with INPevaluate and skips the
+// letters after it), so a parameter named like a suffix never replaces the
+// suffix: with .param N=1, {N*1n} is 1e-9. neospice gave 11 (1n became
+// 1 followed by N's value). The deck defines a parameter for every suffix.
+TEST_F(NgspiceCompareTest, ScaleSuffixNamedParametersMatchNgspice47) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("neospice_scale_suffix_" + std::to_string(::getpid()) + ".cir");
+    std::ofstream(path) << R"(parameters named like scale suffixes
+.param N=1 f=2 p=3 u=4 m=5 k=6 g=7 t=8 meg=9 mil=10 a=11
+.func fs(n,u) {n*2n*1e9+u*3u*1e6}
+B1 n 0 V={N*1n}
+Rn n 0 1
+B2 b2 0 V={f*1f*1e15 + p*1p*1e12 + u*1u*1e6 + m*1m*1e3}
+R2 b2 0 1
+B3 b3 0 V={k*1k*1e-3 + g*1g*1e-9 + t*1t*1e-12 + meg*1meg*1e-6}
+R3 b3 0 1
+B4 b4 0 V={mil*1mil*1e6 + a*1a*1e18 + fs(2,3)}
+R4 b4 0 1
+B5 b5 0 V={(N+p)*.5n*1e9 + 1e-3k}
+R5 b5 0 1
+.subckt sub o
+.param n=7
+B1 o 0 V={n*2n*1e9}
+Ro o 0 1
+.ends
+X1 x sub
+.op
+.end
+)";
+    const auto expected = ngspice_->run_dc(path.string());
+    ASSERT_TRUE(expected.status.converged) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path.string());
+    const auto actual = sim_.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+    EXPECT_NEAR(actual.voltage("n"), 1e-9, 1e-21);
+    std::filesystem::remove(path);
+}

@@ -22,6 +22,38 @@ thread_local std::uniform_real_distribution<double> tls_uniform{-1.0, 1.0};
 double gauss0() { return tls_normal(tls_rng); }
 double uniform_minus1_plus1() { return tls_uniform(tls_rng); }
 
+// End of the number token that starts at `start` (a digit or '.'): the
+// mantissa, its exponent and the scale suffix letters, so "1.5e-3", "1n" and
+// "2meg" are each one token. ngspice 47 reads a number and its suffix as one
+// token before any name is looked up: numparam fetchnumber (xpressn.c) swallows
+// the unit letters after sscanf, and inp_modify_exp (inpcom.c) skips the
+// letters after INPevaluate. The suffix letters are therefore never a
+// parameter name.
+size_t number_token_end(const std::string& text, size_t start) {
+    size_t pos = start;
+    while (pos < text.size()) {
+        const char ch = text[pos];
+        if (std::isalnum(static_cast<unsigned char>(ch)) || ch == '.') {
+            ++pos;
+        } else if ((ch == '+' || ch == '-') && pos > start &&
+                   (text[pos - 1] == 'e' || text[pos - 1] == 'E')) {
+            ++pos;
+        } else {
+            break;
+        }
+    }
+    return pos;
+}
+
+// A number token starts here: a digit, or a '.' before a digit. A '.' before
+// a letter belongs to a dotted hierarchical name such as x1.r2.
+bool number_token_starts(const std::string& text, size_t pos) {
+    const auto digit = [&](size_t i) {
+        return i < text.size() && std::isdigit(static_cast<unsigned char>(text[i]));
+    };
+    return digit(pos) || (pos < text.size() && text[pos] == '.' && digit(pos + 1));
+}
+
 // ---------------------------------------------------------------------------
 // Recursive-descent expression parser
 // ---------------------------------------------------------------------------
@@ -419,20 +451,7 @@ private:
         // Number (digit or '.')
         if (std::isdigit(static_cast<unsigned char>(c)) || c == '.') {
             size_t start = pos_;
-            while (pos_ < expr_.size()) {
-                char ch = expr_[pos_];
-                if (std::isalnum(static_cast<unsigned char>(ch)) || ch == '.' ||
-                    ch == '+' || ch == '-') {
-                    // '+' or '-' only valid after 'e'/'E'
-                    if ((ch == '+' || ch == '-') && pos_ > start) {
-                        char prev = expr_[pos_ - 1];
-                        if (prev != 'e' && prev != 'E') break;
-                    }
-                    ++pos_;
-                } else {
-                    break;
-                }
-            }
+            pos_ = number_token_end(expr_, start);
             std::string numstr = expr_.substr(start, pos_ - start);
             return parse_numparam_number(numstr);
         }
@@ -521,18 +540,7 @@ std::unordered_set<std::string> scan_dependencies(const std::string& expr) {
         // not a parameter reference even when a parameter has that name.
         // numparam's fetchnumber() (xpressn.c) reads them the same way.
         if (std::isdigit(static_cast<unsigned char>(c)) || c == '.') {
-            ++pos;
-            while (pos < expr.size()) {
-                const char ch = expr[pos];
-                if (std::isalnum(static_cast<unsigned char>(ch)) || ch == '.') {
-                    ++pos;
-                } else if ((ch == '+' || ch == '-') &&
-                           (expr[pos - 1] == 'e' || expr[pos - 1] == 'E')) {
-                    ++pos;
-                } else {
-                    break;
-                }
-            }
+            pos = number_token_end(expr, pos);
             continue;
         }
         // Skip whitespace and non-identifier chars
@@ -727,7 +735,14 @@ std::string expand_funcs(const std::string& expr,
                 size_t bp = 0;
                 while (bp < body.size()) {
                     char c = body[bp];
-                    if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
+                    // ngspice 47 search_func_arg (inpcom.c) replaces a formal
+                    // only after an operator, a space, ',' or '=', so the
+                    // suffix of "5n" is not the formal n.
+                    if (number_token_starts(body, bp)) {
+                        const size_t end = number_token_end(body, bp);
+                        sub_body.append(body, bp, end - bp);
+                        bp = end;
+                    } else if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
                         size_t id_start = bp;
                         while (bp < body.size() &&
                                (std::isalnum(static_cast<unsigned char>(body[bp])) ||
@@ -1041,7 +1056,13 @@ std::string subst_param_names(
     result.reserve(expr.size());
     size_t i = 0;
     while (i < expr.size()) {
-        if (std::isalpha(static_cast<unsigned char>(expr[i])) || expr[i] == '_') {
+        // A number keeps its scale suffix: "N*1n" with a parameter n is N
+        // times 1e-9, not N times 1 followed by n's value.
+        if (number_token_starts(expr, i)) {
+            const size_t end = number_token_end(expr, i);
+            result.append(expr, i, end - i);
+            i = end;
+        } else if (std::isalpha(static_cast<unsigned char>(expr[i])) || expr[i] == '_') {
             size_t start = i;
             while (i < expr.size() &&
                    (std::isalnum(static_cast<unsigned char>(expr[i])) || expr[i] == '_'))

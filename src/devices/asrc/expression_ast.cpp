@@ -765,19 +765,21 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_number() {
         }
     }
 
-    // Consume an optional SPICE scale suffix (meg, or t/g/k/m/u/n/p/f/a) and
-    // then any trailing unit letters (V, A, s, F, H, Hz, Ohm, ...). We are in a
-    // numeric token (it began with a digit or '.') and SPICE has no implicit
-    // multiplication, so a trailing alpha run is always a scale suffix and/or a
-    // unit: "800mV" -> 0.8, "5V" -> 5, "5meg" -> 5e6, "1.5s" -> 1.5. The scale
-    // suffix is kept in the parsed substring; the unit letters are discarded.
+    // Consume an optional SPICE scale suffix (meg, mil, or t/g/k/m/u/n/p/f/a)
+    // and then any trailing unit letters (V, A, s, F, H, Hz, Ohm, ...). We are
+    // in a numeric token (it began with a digit or '.') and SPICE has no
+    // implicit multiplication, so a trailing alpha run is always a scale suffix
+    // and/or a unit: "800mV" -> 0.8, "5V" -> 5, "5meg" -> 5e6, "1.5s" -> 1.5.
+    // The scale suffix is kept in the parsed substring; the unit letters are
+    // discarded. ngspice 47 inp_modify_exp reads a B-source number with
+    // INPevaluate, which knows mil (25.4e-6), so "2mil" is not 2m.
     size_t num_end = pos_;
     if (pos_ < expr_.size() && std::isalpha(static_cast<unsigned char>(expr_[pos_]))) {
         bool got_scale = false;
         if (pos_ + 3 <= expr_.size()) {
             std::string three = expr_.substr(pos_, 3);
             std::transform(three.begin(), three.end(), three.begin(), ::tolower);
-            if (three == "meg") { pos_ += 3; got_scale = true; }
+            if (three == "meg" || three == "mil") { pos_ += 3; got_scale = true; }
         }
         if (!got_scale) {
             char ch = std::tolower(static_cast<unsigned char>(expr_[pos_]));

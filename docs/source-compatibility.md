@@ -319,6 +319,15 @@ defective text. neospice does not.
   worked out: `u0={1.25u}` does not refer to a parameter named `u`
   (`numparam/xpressn.c` fetchnumber). A `.param` may also use one defined
   later in the same scope (Sborka.lib `coresat`).
+- A parameter named like a scale suffix (`f`, `p`, `n`, `u`, `m`, `k`, `g`,
+  `t`, `meg`, `mil`, `a`) never replaces the suffix of a number. With
+  `.param N=1`, `B1 n 0 V={N*1n}` is 1e-9, in B, E/G `VALUE`, `.param`,
+  instance values, subcircuit bodies and `.func` bodies whose formal is
+  named `n`. ngspice 47 reads the number and its suffix letters as one token
+  first (`inp_modify_exp` with `INPevaluate`, numparam `fetchnumber`), and
+  replaces a `.func` formal only after an operator, a space, `,` or `=`
+  (`search_func_arg`). In B, E and G expressions `mil` is 25.4e-6
+  (`INPevaluate`); in `.param` and instance values it is 1e-3, as below.
 - A `.param` value ends at white space unless a `(` is still open
   (ngspice 47 `inp_split_multi_param_lines`, `inpcom.c:5746`). So
   `ags1=(scale*15.6E-12 + 13.1E-12)` and `d = (2 + 1)*4` are one value each,
