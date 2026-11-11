@@ -9,10 +9,12 @@ inputs. They do not define a second compatibility mode.
 ## Known differences from ngspice 47
 
 This list covers the 95 probe decks in
-[`tools/known_differences`](../tools/known_differences/README.md) and the
-frozen KiCad corpus. Each probe runs on the pinned 47 binary and on neospice;
-no probe gives a different result except the proven 47 defects below. The
-details are in the sections that each entry names.
+[`tools/known_differences`](../tools/known_differences/README.md). Each probe
+runs on the pinned 47 binary and on neospice. No probe that both simulators
+run gives a different result, except the proven 47 defects below. The KiCad
+corpus counts decks that only one simulator runs separately; see
+[the KiCad experiment](kicad-experiment.md). The details are in the sections
+that each entry names.
 
 ### Results differ: proven ngspice 47 defects, not copied
 
