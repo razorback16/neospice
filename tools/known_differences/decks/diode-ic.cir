@@ -1,0 +1,7 @@
+t
+.model dm d
+r1 a 0 1k
+c1 a 0 1u
+d1 a 0 dm ic=0.4
+.tran 1u 10u uic
+.end

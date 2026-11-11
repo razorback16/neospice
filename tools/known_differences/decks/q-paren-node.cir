@@ -1,0 +1,8 @@
+t
+.model qm npn
+v1 vcc 0 5
+rc vcc c(1) 1k
+rb vcc b 100k
+q1 c(1) b 0 qm
+.op
+.end

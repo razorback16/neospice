@@ -1,0 +1,8 @@
+t
+i1 0 a pwl(0 0 1m 8m)
+vs a b 0
+rb b 0 1k
+s1 a 0 b 0 sm
+.model sm sw vt=3 vh=2 ron=1k roff=1meg
+.tran 10u 1m
+.end

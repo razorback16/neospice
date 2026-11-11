@@ -1,0 +1,7 @@
+t
+.options scale=1u
+.model rm r rsh=100 narrow=0.5u
+v1 a 0 1
+r1 a 0 rm w=2 l=10
+.op
+.end

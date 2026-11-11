@@ -1,0 +1,8 @@
+t
+.subckt AB/CD A B PARAMS: r=1k
+r1 A B {r}
+.ends
+v1 in 0 1
+x1 in 0 AB/CD
+.op
+.end

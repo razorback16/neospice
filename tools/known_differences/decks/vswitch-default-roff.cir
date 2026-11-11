@@ -1,0 +1,8 @@
+t
+.model sm vswitch(von=1 voff=0)
+v1 vcc 0 5
+vc c 0 0
+rl vcc x 1k
+s1 x 0 c 0 sm
+.op
+.end

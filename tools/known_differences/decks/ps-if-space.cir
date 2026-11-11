@@ -1,0 +1,9 @@
+t
+.if (1==1)
+r1 a 0 1k
+.else
+r1 a 0 2k
+.endif
+v1 a 0 1
+.op
+.end

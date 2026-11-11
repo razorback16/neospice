@@ -1,0 +1,8 @@
+t
+.param x=1
+.model nm nmos level={x}
+vd d 0 1
+vg g 0 2
+m1 d g 0 0 nm w=1u l=1u
+.op
+.end

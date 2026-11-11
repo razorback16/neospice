@@ -1,0 +1,6 @@
+t
+v1 a 0 1
+r1 a 0 1k tc=0.001,0.002
+.options temp=50
+.op
+.end

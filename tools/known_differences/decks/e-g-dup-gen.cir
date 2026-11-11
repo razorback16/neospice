@@ -1,0 +1,9 @@
+t
+v1 a 0 0.5
+r1 a 0 1k
+e1 o 0 table {v(a)} = (0,0) (1,2)
+g1 p 0 table {v(a)} = (0,0) (1,2)
+r2 o 0 1k
+r3 p 0 1k
+.op
+.end

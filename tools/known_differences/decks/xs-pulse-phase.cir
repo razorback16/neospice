@@ -1,0 +1,5 @@
+t
+v1 a 0 pulse(0 1 1u 1u 1u 5u 20u 90)
+r1 a 0 1k
+.tran 0.5u 40u
+.end

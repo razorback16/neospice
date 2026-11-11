@@ -1,0 +1,6 @@
+t
+.param x:5
+v1 a 0 {x}
+r1 a 0 1k
+.op
+.end

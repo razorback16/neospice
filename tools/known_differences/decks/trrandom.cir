@@ -1,0 +1,5 @@
+t
+v1 a 0 dc 0 trrandom(2 1u 0 1)
+r1 a 0 1k
+.tran 1u 50u
+.end

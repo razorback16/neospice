@@ -1,0 +1,7 @@
+t
+v1 in 0 pulse(0 1 1u 1u 1u 5u 12u)
+r1 in b 1k
+c1 b 0 1n
+b1 b 0 i=1m*v(b)*v(b)
+.tran 0.1u 20u
+.end

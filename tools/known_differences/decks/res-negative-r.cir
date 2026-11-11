@@ -1,0 +1,7 @@
+t
+v1 n1 0 1
+r1 n1 n2 1k tc1=-1
+r2 n2 0 1k
+.options temp=28 tnom=27
+.op
+.end

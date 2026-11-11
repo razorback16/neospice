@@ -1,0 +1,8 @@
+t
+.subckt s a b params: r=1k
+r1 a b {r}
+.ends
+v1 a 0 1
+x1 a 0 s r=2k zz=5
+.op
+.end

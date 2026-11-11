@@ -1,0 +1,8 @@
+t
+.model nm nmos level=1
+v1 vcc 0 5
+rd vcc d(1) 1k
+vg g 0 2
+m1 d(1) g 0 0 nm w=10u l=1u
+.op
+.end

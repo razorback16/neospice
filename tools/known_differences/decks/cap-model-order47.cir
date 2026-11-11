@@ -1,0 +1,7 @@
+t
+.model cm c tc1=0
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+c1 b 0 cm 1n
+.ac lin 1 159154 159154
+.end

@@ -1,0 +1,9 @@
+t
+.model dm d
+v1 in 0 1
+r1 in a 1k
+d1 a 0 dm ic=0.2
+c1 a 0 1p
+.ic v(a)=0.7
+.tran 10p 5n uic
+.end

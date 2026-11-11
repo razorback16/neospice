@@ -1,0 +1,6 @@
+t
+.param p={pwr(-2,3)}
+v1 a 0 {p}
+r1 a 0 1k
+.op
+.end

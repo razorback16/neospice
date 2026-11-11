@@ -1,0 +1,5 @@
+t
+v1 a 0 dc 0 acmag 2
+r1 a 0 1k
+.ac lin 1 1k 1k
+.end

@@ -1,0 +1,8 @@
+t
+.model hv nmos level=73 version=1.2
+vdd vdd 0 3.3
+vgs gate 0 1.5
+rd vdd drain 1k
+m1 drain gate 0 0 hv w=10u l=5u
+.op
+.end

@@ -1,0 +1,9 @@
+t
+.subckt S a b
+.param rp=2 artc=-0.0063
+r1 a b {rp*(1-artc*(Temp-25))}
+.ends
+v1 in 0 1
+x1 in 0 S
+.op
+.end

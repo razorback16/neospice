@@ -1,0 +1,5 @@
+t
+v1 a 0 sin(0 1 1k) foo
+r1 a 0 1k
+.tran 10u 1m
+.end

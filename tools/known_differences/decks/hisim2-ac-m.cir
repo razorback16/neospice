@@ -1,0 +1,8 @@
+t
+.model hm nmos level=68
+vdd vd 0 1
+vg g 0 dc 0.8 ac 1
+rl vd d 1k
+m1 d g 0 0 hm w=1u l=0.1u m=2
+.ac lin 1 100meg 100meg
+.end

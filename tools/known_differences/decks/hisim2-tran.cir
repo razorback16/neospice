@@ -1,0 +1,9 @@
+t
+.model hm nmos level=68
+vdd vd 0 1.2
+vg g 0 pulse(0 1.2 0.5n 0.1n 0.1n 2n 5n)
+rl vd d 2k
+cl d 0 20f
+m1 d g 0 0 hm w=1u l=0.1u
+.tran 10p 8n
+.end

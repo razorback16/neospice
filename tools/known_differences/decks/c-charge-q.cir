@@ -1,0 +1,6 @@
+t
+v1 a 0 pulse(0 1 1u 1n 1n 20u 50u)
+r1 a b 1k
+c1 b 0 q={1n*v(b)}
+.tran 0.1u 10u
+.end

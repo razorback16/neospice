@@ -1,0 +1,7 @@
+t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+l1 b 0 {1m*(1+0.01*(temper-27))}
+.options temp=77
+.ac lin 1 159154 159154
+.end

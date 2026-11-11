@@ -1,0 +1,6 @@
+t
+v1 a 0 1
+r1 a 0 1k
+.include self-include.cir
+.op
+.end

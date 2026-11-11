@@ -1,0 +1,5 @@
+t
+v1 a 0 pwl({1u*2} 0 {3u} 1)
+r1 a 0 1k
+.tran 0.5u 5u
+.end

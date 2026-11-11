@@ -1,0 +1,8 @@
+t
+.subckt s a b
+r1 a b 1k
+.ends
+v1 a 0 1
+x1 a 0 c s
+.op
+.end

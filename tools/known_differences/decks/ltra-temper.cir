@@ -1,0 +1,8 @@
+t
+.model lt ltra r={10+temper} l=8.972e-9 c=0.468e-12 len=16
+v1 in 0 1
+r1 in a 50
+o1 a 0 b 0 lt
+r2 b 0 50
+.dc temp 0 100 50
+.end

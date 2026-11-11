@@ -1,0 +1,10 @@
+t
+.options gshunt=1e-6
+.model dm d
+v1 a 0 1
+r1 a b 1k
+d1 b 0 dm
+.tran 1u 10u
+.op
+.ac lin 1 1k 1k
+.end

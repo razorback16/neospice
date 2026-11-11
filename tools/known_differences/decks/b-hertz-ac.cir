@@ -1,0 +1,7 @@
+t
+v1 a 0 dc 0 ac 1
+r1 a 0 1k
+b1 o 0 v=v(a)*hertz/1k
+r2 o 0 1k
+.ac lin 1 1k 1k
+.end

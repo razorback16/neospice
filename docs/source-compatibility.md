@@ -6,6 +6,72 @@ same pinned release. [JOSS progress](joss-progress.md) records the remaining
 compatibility failures. The migration notes below concern earlier neospice
 inputs. They do not define a second compatibility mode.
 
+## Known differences from ngspice 47
+
+This list covers the 95 probe decks in
+[`tools/known_differences`](../tools/known_differences/README.md) and the
+frozen KiCad corpus. Each probe runs on the pinned 47 binary and on neospice;
+no probe gives a different result except the proven 47 defects below. The
+details are in the sections that each entry names.
+
+### Results differ: proven ngspice 47 defects, not copied
+
+neospice gives the physically correct result. Each defect is proven with
+the 47 binary alone (an equivalent deck without the defective path gives
+neospice's result).
+
+- `pwrs(x, a)` with `x < 0` in PSpice mode: 47 defines it as
+  `sgn(x) * pow(x, a)` (see "numparam functions and the power operator" and
+  `tools/ngspice47_corpus_defects.json`).
+- `.ac` load of PSpice VSWITCH and ISWITCH switches: the 47 XSPICE models
+  negate the AC gain (see "Analysis order and state between analyses").
+- A second `.tran` in one deck: 47 does not reset `VSRCbreak_time`, so the
+  second transient misses source corners (same section).
+- A behavioral capacitor `{expr}` with `m=` in PSpice mode: 47 prints the
+  G gain as `"%se9"` and reads `m` instead of `m*1e9`
+  ([device migration status](device-migration-status.md), RES, CAP row).
+- Three diode paths (RSW sidewall charge, sidewall tF1, level-3 double M):
+  see [the diode investigation](diode-coolmos-investigation.md).
+- Two VBIC noise sources: see [VBIC compatibility](vbic-compatibility.md).
+
+### Input that 47 rejects and neospice accepts
+
+neospice runs these cards. 47 stops with an error, or, for the switches,
+aborts.
+
+- An M card with `off=1`, or with 5 or 6 nodes on a 4-terminal MOS1 model.
+- A Q or M card with parentheses in a node token.
+- A bare unknown token after the value of an R, C or L card, and a C card
+  with its value before its model name.
+- A `.model` value that is an unquoted identifier (`version=default`,
+  `vth0=foo`) or blank (`r=`).
+- An R card with `tc=a,b` in default mode.
+- A subcircuit name with `/` followed by `PARAMS:`.
+- A deck that includes itself.
+- An HFET1 Z card with `ic=`.
+- A PSpice VSWITCH or ISWITCH with only one of `von`/`voff` or
+  `ion`/`ioff` (47 aborts with SIGABRT).
+- An unused `.model` of level 5 in PSpice mode.
+
+### Input that 47 accepts and neospice refuses
+
+neospice stops with an error that names the feature. It never runs these
+with a different meaning.
+
+- TRNOISE, TRRANDOM and EXTERNAL source waveforms, and a parameter named
+  `external` used as a source value (see "Source waveform defaults and
+  source stepping").
+- RF ports (`portnum`, `pwr`, `freq` on a V card).
+- A B source that uses `hertz` in `.ac`.
+- TEMPER expressions on LTRA models, and an L card with a TEMPER
+  expression in PSpice mode.
+- HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), BSIM4 `VERSION=4.0` to `4.6`,
+  and any other model `VERSION` or `LEVEL` that has no neospice device.
+- The ngbehavior modes `hs`, `lt`, `ki`, `s3`, `eg` and `spe` (see
+  "ngbehavior modes").
+- `.sens` output in the raw file.
+- XSPICE code models and digital primitives.
+
 ## AM voltage and current sources
 
 Both source types accept:

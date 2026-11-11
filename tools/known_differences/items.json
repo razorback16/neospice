@@ -1,0 +1,962 @@
+[
+ {
+  "id": "mline-delvt0",
+  "desc": "delvt0= on a BSIMSOI M line",
+  "source": "wf-notes:561 (bsimsoi iopr)",
+  "deck": "mline-delvt0.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "mline-mulu0-bsim4",
+  "desc": "mulu0= on a BSIM4 M line",
+  "source": "wf-notes:529 (recon-07 element-line gap)",
+  "deck": "mline-mulu0-bsim4.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "mline-nf-mos1",
+  "desc": "nf= on a MOS1 M line (47 INPdevParse may reject)",
+  "source": "wf-notes:22 item 4",
+  "deck": "mline-nf-mos1.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "mline-off-value",
+  "desc": "off=1 (value after flag) on M line",
+  "source": "journal bsimsoi-nodes e094ebd",
+  "deck": "mline-off-value.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "mline-6term-mos1",
+  "desc": "6-terminal M card on 4-terminal MOS1 model",
+  "source": "journal bsimsoi-nodes e094ebd",
+  "deck": "mline-6term-mos1.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "mline-5term-mos1",
+  "desc": "5-terminal M card on 4-terminal MOS1 model",
+  "source": "journal bsimsoi-nodes e094ebd",
+  "deck": "mline-5term-mos1.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "bsim4-nowl",
+  "desc": "BSIM4 instance with no W/L (47 default 5u/5u vs adapter 1u/0.1u)",
+  "source": "wf-notes:22 item 1",
+  "deck": "bsim4-nowl.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "bsim3-nowl",
+  "desc": "BSIM3 instance with no W/L",
+  "source": "wf-notes:22 item 1",
+  "deck": "bsim3-nowl.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "bsim4-v48",
+  "desc": "BSIM4 version=4.8 DC op",
+  "source": "journal version-rejects / bsim4-v48",
+  "deck": "bsim4-v48.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "bsim4-version-default-ident",
+  "desc": ".model version=default (unquoted identifier value)",
+  "source": "git c05f94d msg",
+  "deck": "bsim4-version-default-ident.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "model-ident-value",
+  "desc": ".model vth0=foo (unquoted identifier value)",
+  "source": "git c05f94d msg",
+  "deck": "model-ident-value.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "b-quoted-expr",
+  "desc": "B V='2*v(a)' quoted expression",
+  "source": "wf-notes:98",
+  "deck": "b-quoted-expr.cir",
+  "mode": "default",
+  "signals": [
+   "v(o)"
+  ]
+ },
+ {
+  "id": "rcl-bare-token",
+  "desc": "R1 a b 1k foo (unknown bare token)",
+  "source": "wf-notes:207",
+  "deck": "rcl-bare-token.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "cap-bare-token",
+  "desc": "C1 a b 1n foo (unknown bare token)",
+  "source": "wf-notes:207",
+  "deck": "cap-bare-token.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "ind-bare-token",
+  "desc": "L1 a b 1m foo (unknown bare token)",
+  "source": "wf-notes:207",
+  "deck": "ind-bare-token.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "subckt-slash-params",
+  "desc": "subckt name with / and PARAMS:",
+  "source": "wf-notes:255",
+  "deck": "subckt-slash-params.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "param-external",
+  "desc": ".param external=5 then V1 a b external",
+  "source": "wf-notes:302",
+  "deck": "param-external.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "src-bare-param-kw",
+  "desc": ".param freq then \"dc freq\" on V source",
+  "source": "journal source-card-leftovers (2)",
+  "deck": "src-bare-param-kw.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "pwl-expr-breakpoint",
+  "desc": "PWL breakpoint as {expr}",
+  "source": "wf-notes:55",
+  "deck": "pwl-expr-breakpoint.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "src-trailing-token",
+  "desc": "V1 a 0 dc 1 foo (unknown trailing token on source)",
+  "source": "git 48b40e0 / wf-notes:704",
+  "deck": "src-trailing-token.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "src-trailing-token-sin",
+  "desc": "V1 a 0 sin(0 1 1k) foo",
+  "source": "wf-notes:704",
+  "deck": "src-trailing-token-sin.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "xline-undeclared-param",
+  "desc": "X-line assigns undeclared param zz when subckt has params",
+  "source": "wf-notes:707",
+  "deck": "xline-undeclared-param.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "xline-node-count",
+  "desc": "X-line with wrong actual node count",
+  "source": "wf-notes:707",
+  "deck": "xline-node-count.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "r-model-expr",
+  "desc": "R with model and {expr} value",
+  "source": "wf-notes:707",
+  "deck": "r-model-expr.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "param-colon",
+  "desc": ".PARAM name:value",
+  "source": "wf-notes:707",
+  "deck": "param-colon.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "ps-if-space",
+  "desc": ".IF ( with space in ps mode",
+  "source": "wf-notes:707",
+  "deck": "ps-if-space.cir",
+  "mode": "psa",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "subckt-no-ends",
+  "desc": ".subckt without .ends",
+  "source": "wf-notes:707",
+  "deck": "subckt-no-ends.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "self-include",
+  "desc": ".include of the deck itself",
+  "source": "wf-notes:707",
+  "deck": "self-include.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "model-blank-value",
+  "desc": ".model rm r r=  (blank value)",
+  "source": "wf-notes:707",
+  "deck": "model-blank-value.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "node-case",
+  "desc": "top-level node names case (A vs a)",
+  "source": "journal node-tokens-2",
+  "deck": "node-case.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "dc-source-case",
+  "desc": ".dc source name case (V1 vs v1)",
+  "source": "journal node-tokens-2",
+  "deck": "dc-source-case.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "f-poly-case",
+  "desc": "POLY F control name case",
+  "source": "journal node-tokens-2",
+  "deck": "f-poly-case.cir",
+  "mode": "default",
+  "signals": [
+   "v(o)"
+  ]
+ },
+ {
+  "id": "psa-tc-comma",
+  "desc": "R tc=a,b in psa mode",
+  "source": "wf-notes:283 / journal node-tokens-2",
+  "deck": "psa-tc-comma.cir",
+  "mode": "psa",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "psa-tc-missing",
+  "desc": "R tc= with missing token in psa mode",
+  "source": "journal node-tokens-2",
+  "deck": "psa-tc-missing.cir",
+  "mode": "psa",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "r-tc-comma-default",
+  "desc": "R tc=a,b in default mode (47 error)",
+  "source": "wf-notes:206",
+  "deck": "r-tc-comma-default.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "inst-paren-name",
+  "desc": "instance name with parentheses",
+  "source": "git node-token-normalise 0c8b0a4",
+  "deck": "inst-paren-name.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "q-paren-node",
+  "desc": "Q card with parens in node token",
+  "source": "git node-token-normalise 0c8b0a4",
+  "deck": "q-paren-node.cir",
+  "mode": "default",
+  "signals": [
+   "v(c(1))"
+  ]
+ },
+ {
+  "id": "m-paren-node",
+  "desc": "M card with parens in node token",
+  "source": "git node-token-normalise 0c8b0a4",
+  "deck": "m-paren-node.cir",
+  "mode": "default",
+  "signals": [
+   "v(d(1))"
+  ]
+ },
+ {
+  "id": "comma-nodes",
+  "desc": "r1 a,b 1k : comma separated nodes",
+  "source": "git node-token-normalise 0c8b0a4",
+  "deck": "comma-nodes.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "h-midparen-node",
+  "desc": "H card with mid-paren output node",
+  "source": "git node-token-normalise 0c8b0a4",
+  "deck": "h-midparen-node.cir",
+  "mode": "default",
+  "signals": [
+   "v(net_(analog))"
+  ]
+ },
+ {
+  "id": "acmag-noeq",
+  "desc": "ACMAG without =",
+  "source": "wf-notes:283",
+  "deck": "acmag-noeq.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "opt-scale-rm",
+  "desc": ".options scale on R model with narrow",
+  "source": "wf-notes:283",
+  "deck": "opt-scale-rm.cir",
+  "mode": "default",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "trnoise",
+  "desc": "TRNOISE source (neospice refuses on purpose)",
+  "source": "wf-notes:299",
+  "deck": "trnoise.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "xs-pulse-phase",
+  "desc": "PULSE phase under ngbehavior=xs",
+  "source": "wf-notes:301",
+  "deck": "xs-pulse-phase.cir",
+  "mode": "xs",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "two-tran-breakpoints",
+  "desc": "second .tran misses PULSE corners in 47 (proven defect)",
+  "source": "git 670e04c msg; vsrcset.c:34, vsrcacct.c:99",
+  "deck": "two-tran-breakpoints.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ],
+  "defect47": "vsrcset.c:34 resets VSRCbreak_time only in setup; ISRCbreak_time never; vsrcacct.c:99,176,250,316, isrcacct.c:187"
+ },
+ {
+  "id": "diode-ic",
+  "desc": "diode IC= under .tran uic (47 ignores IC)",
+  "source": "wf-notes:376; dioparam.c:62-64, diogetic.c:28",
+  "deck": "diode-ic.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ],
+  "defect47": "dioparam.c:62-64 never sets DIOinitCondGiven; diogetic.c:28 overwrites IC from node voltages"
+ },
+ {
+  "id": "hfet-ic",
+  "desc": "Z-card HFET1 ic= (47 rejects, accepts icvds/icvgs)",
+  "source": "wf-notes:382",
+  "deck": "hfet-ic.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "e-table-lt",
+  "desc": "LTspice E table=(...) form",
+  "source": "wf-notes:139",
+  "deck": "e-table-lt.cir",
+  "mode": "lt",
+  "signals": [
+   "v(o)"
+  ]
+ },
+ {
+  "id": "e-g-dup-gen",
+  "desc": "E1 and G1 TABLE cards both becoming a_gen_1",
+  "source": "wf-notes:224",
+  "deck": "e-g-dup-gen.cir",
+  "mode": "default",
+  "signals": [
+   "v(o)",
+   "v(p)"
+  ]
+ },
+ {
+  "id": "cap-model-order47",
+  "desc": "C1 a b cm 1n (47 order: model before value)",
+  "source": "wf-notes:193",
+  "deck": "cap-model-order47.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "cap-model-orderneo",
+  "desc": "C1 a b 1n cm (value before model)",
+  "source": "wf-notes:193",
+  "deck": "cap-model-orderneo.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "cap-m-lowered",
+  "desc": "behavioural C {expr} with m=2 (47 %se9 bug: neospice uses m*1e9)",
+  "source": "wf-notes:104; inpcompat.c tprintf",
+  "deck": "cap-m-lowered.cir",
+  "mode": "psa",
+  "signals": [
+   "v(b)"
+  ],
+  "defect47": "inpcompat.c tprintf(\"%se9\", mstr) -> \"2.00000000e+00e9\" reads as 2 (notes: capabilities.md, device-migration-status.md)"
+ },
+ {
+  "id": "l-temper-lowering",
+  "desc": "L with TEMPER expression (47 L lowering)",
+  "source": "wf-notes:112",
+  "deck": "l-temper-lowering.cir",
+  "mode": "psa",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "c-charge-q",
+  "desc": "C q= charge form",
+  "source": "wf-notes:(a)(c) near 112",
+  "deck": "c-charge-q.cir",
+  "mode": "psa",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "c-tc00-psa",
+  "desc": "C TC=0,0 in psa",
+  "source": "wf-notes:108",
+  "deck": "c-tc00-psa.cir",
+  "mode": "psa",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "subckt-temp-r",
+  "desc": "R {rp*(1-artc*(Temp-25))} inside subckt, psa",
+  "source": "wf-notes:(a) near 112",
+  "deck": "subckt-temp-r.cir",
+  "mode": "psa",
+  "signals": [
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "ltra-temper",
+  "desc": "LTRA .model with TEMPER expression",
+  "source": "wf-notes:191",
+  "deck": "ltra-temper.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "pwr-param",
+  "desc": ".param p={pwr(-2,3)} in psa",
+  "source": "wf-notes:(gaps) pwr",
+  "deck": "pwr-param.cir",
+  "mode": "psa",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "func-i-body",
+  "desc": "I() appears only inside a .func body",
+  "source": "wf-notes:100",
+  "deck": "func-i-body.cir",
+  "mode": "default",
+  "signals": [
+   "v(o)"
+  ]
+ },
+ {
+  "id": "b-pulse-newton",
+  "desc": "nonlinear B source behind PULSE: grids after breakpoint",
+  "source": "wf-notes:110",
+  "deck": "b-pulse-newton.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "vswitch-one-von",
+  "desc": "VSWITCH with von but no voff (psa)",
+  "source": "journal cswitch-aswitch (2)",
+  "deck": "vswitch-one-von.cir",
+  "mode": "psa",
+  "signals": [
+   "v(x)"
+  ]
+ },
+ {
+  "id": "iswitch-one-ion",
+  "desc": "ISWITCH with ion only (psa)",
+  "source": "journal cswitch-aswitch (2)",
+  "deck": "iswitch-one-ion.cir",
+  "mode": "psa",
+  "signals": [
+   "v(x)"
+  ]
+ },
+ {
+  "id": "iswitch-band-tran",
+  "desc": "ISWITCH in transition band, transient",
+  "source": "git 91780d0 (fixed?)",
+  "deck": "iswitch-band-tran.cir",
+  "mode": "psa",
+  "signals": [
+   "v(x)"
+  ]
+ },
+ {
+  "id": "vswitch-ac",
+  "desc": "VSWITCH in-band divider, .ac",
+  "source": "journal cswitch-aswitch (1)",
+  "deck": "vswitch-ac.cir",
+  "mode": "psa",
+  "signals": [
+   "v(x)"
+  ],
+  "defect47": "xtradev/pswitch/cfunc.mod MIF_AC sets AC_GAIN(out,out)=-1/r (DC partial +1/r) and omits the 1/(cntl_on-cntl_off) chain factor"
+ },
+ {
+  "id": "vswitch-default-roff",
+  "desc": "VSWITCH model without ron/roff in psa (default Roff)",
+  "source": "wf-notes:703",
+  "deck": "vswitch-default-roff.cir",
+  "mode": "psa",
+  "signals": [
+   "v(x)"
+  ]
+ },
+ {
+  "id": "sw-tran-timestep",
+  "desc": "native SW with SWtrunc: 47 aborts timestep too small",
+  "source": "wf-notes:336",
+  "deck": "sw-tran-timestep.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "res-negative-r",
+  "desc": "R tc1=-1 with temp=28 tnom=27 (47 op fails)",
+  "source": "wf-notes:580",
+  "deck": "res-negative-r.cir",
+  "mode": "default",
+  "signals": [
+   "v(n2)"
+  ]
+ },
+ {
+  "id": "psa-level5-unused",
+  "desc": "psa .model level=5 never used",
+  "source": "wf-notes:710",
+  "deck": "psa-level5-unused.cir",
+  "mode": "psa",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "psa-level-param",
+  "desc": "psa .model level={x}",
+  "source": "wf-notes:710",
+  "deck": "psa-level-param.cir",
+  "mode": "psa",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "hisimhv-v12",
+  "desc": "HiSIM_HV VERSION=1.2 (47 runs HiSIMHV1, neospice refuses)",
+  "source": "wf-notes:571",
+  "deck": "hisimhv-v12.cir",
+  "mode": "default",
+  "signals": [
+   "v(drain)"
+  ]
+ },
+ {
+  "id": "hisim2-ac-m",
+  "desc": "HiSIM2 AC with m=2",
+  "source": "wf-notes:461 / ddd623e",
+  "deck": "hisim2-ac-m.cir",
+  "mode": "default",
+  "signals": [
+   "v(d)"
+  ]
+ },
+ {
+  "id": "hisim2-tran",
+  "desc": "HiSIM2 NMOS switching transient",
+  "source": "wf-notes:406",
+  "deck": "hisim2-tran.cir",
+  "mode": "default",
+  "signals": [
+   "v(d)"
+  ]
+ },
+ {
+  "id": "bsimsoi-tran",
+  "desc": "BSIMSOI NMOS switching transient",
+  "source": "wf-notes:406",
+  "deck": "bsimsoi-tran.cir",
+  "mode": "default",
+  "signals": [
+   "v(d)"
+  ]
+ },
+ {
+  "id": "bsimsoi-shmod",
+  "desc": "BSIMSOI self-heating shmod=1 transient grid",
+  "source": "wf-notes:465",
+  "deck": "bsimsoi-shmod.cir",
+  "mode": "default",
+  "signals": [
+   "v(d)"
+  ]
+ },
+ {
+  "id": "bsimsoi-4node",
+  "desc": "BSIMSOI 4-node card (d g s e)",
+  "source": "wf-notes:708",
+  "deck": "bsimsoi-4node.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "bsimsoi-5node",
+  "desc": "BSIMSOI 5-node card (d g s e p)",
+  "source": "wf-notes:708",
+  "deck": "bsimsoi-5node.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "gshunt-order",
+  "desc": "multi-analysis deck listed out of 47 job order with gshunt",
+  "source": "journal analysis-order / wf-notes:711",
+  "deck": "gshunt-order.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "diode-ic2",
+  "desc": "diode IC=0.2 with .ic v(a)=0.7 under uic",
+  "source": "wf-notes:376",
+  "deck": "diode-ic2.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ],
+  "defect47": "dioparam.c:62-64 never sets DIOinitCondGiven; diogetic.c:28 overwrites IC from node voltages"
+ },
+ {
+  "id": "bsim4-check-prefix",
+  "desc": "BSIM4 model-check skipped for a name that prefixes the last checked one",
+  "source": "git c05f94d msg; b4check.c:50-60",
+  "deck": "bsim4-check-prefix.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ],
+  "defect47": "b4check.c:50-60 compares only the length of the new model name"
+ },
+ {
+  "id": "bsim3v32-version",
+  "desc": "BSIM3v3.2 (version=3.2) DC op",
+  "source": "wf-notes:455 recon-07",
+  "deck": "bsim3v32-version.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "trrandom",
+  "desc": "TRRANDOM source (neospice refuses on purpose)",
+  "source": "wf-notes:299",
+  "deck": "trrandom.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "b-hertz-ac",
+  "desc": "B source using hertz in .ac",
+  "source": "journal diode-ic-hertz 330c3ed",
+  "deck": "b-hertz-ac.cir",
+  "mode": "default",
+  "signals": [
+   "v(o)"
+  ]
+ },
+ {
+  "id": "table-eq-group",
+  "desc": "E table {V(a)}= ( 0,0) (1,2) with leading space group",
+  "source": "wf-notes:224",
+  "deck": "table-eq-group.cir",
+  "mode": "default",
+  "signals": [
+   "v(o)"
+  ]
+ },
+ {
+  "id": "noise-cli",
+  "desc": ".noise on CLI (raw plot absent?)",
+  "source": "journal analysis-order (1)",
+  "deck": "noise-cli.cir",
+  "mode": "default",
+  "signals": [
+   "onoise_spectrum"
+  ]
+ },
+ {
+  "id": "tf-cli",
+  "desc": ".tf on CLI (raw plot absent?)",
+  "source": "journal analysis-order (1)",
+  "deck": "tf-cli.cir",
+  "mode": "default",
+  "signals": [
+   "v(transfer_function)",
+   "v(v1#input_impedance)",
+   "v(output_impedance_at_v(b))"
+  ]
+ },
+ {
+  "id": "hfet-baseline",
+  "desc": "Z-card HFET1 without ic (control)",
+  "source": "wf-notes:382",
+  "deck": "hfet-baseline.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "hfet-icvds",
+  "desc": "Z-card HFET1 icvds/icvgs (47 spelling)",
+  "source": "wf-notes:382",
+  "deck": "hfet-icvds.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ]
+ },
+ {
+  "id": "bsim4-check-prefix2",
+  "desc": "BSIM4 check skip, bad model name is a prefix of the last good one",
+  "source": "b4check.c:50-60",
+  "deck": "bsim4-check-prefix2.cir",
+  "mode": "default",
+  "signals": [
+   "i(vd)"
+  ],
+  "defect47": "b4check.c:50-60 compares only the length of the new model name"
+ },
+ {
+  "id": "pwl-r-inside",
+  "desc": "PWL r= inside parens, even count",
+  "source": "journal source-card-leftovers (1)",
+  "deck": "pwl-r-inside.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "pwl-r-outside",
+  "desc": "PWL r= after parens, even count",
+  "source": "journal source-card-leftovers (1)",
+  "deck": "pwl-r-outside.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "pwl-odd-r-inside",
+  "desc": "PWL r= inside parens, odd value count",
+  "source": "journal source-card-leftovers (1)",
+  "deck": "pwl-odd-r-inside.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "pwl-odd-r-outside",
+  "desc": "PWL r= after parens, odd value count",
+  "source": "journal source-card-leftovers (1)",
+  "deck": "pwl-odd-r-outside.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "pwl-odd-r-outside2",
+  "desc": "PWL r=1m after parens, 7 values (dangling time)",
+  "source": "journal source-card-leftovers (1)",
+  "deck": "pwl-odd-r-outside2.cir",
+  "mode": "default",
+  "signals": [
+   "v(a)"
+  ]
+ },
+ {
+  "id": "pz-cli",
+  "desc": ".pz on CLI (raw plot absent?)",
+  "source": "journal analysis-order (1)",
+  "deck": "pz-cli.cir",
+  "mode": "default",
+  "signals": [
+   "v(pole(1))"
+  ]
+ },
+ {
+  "id": "sens-cli",
+  "desc": ".sens on CLI (raw plot absent?)",
+  "source": "journal analysis-order (1)",
+  "deck": "sens-cli.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ }
+]

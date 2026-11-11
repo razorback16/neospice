@@ -1,0 +1,6 @@
+t
+.param freq=5
+v1 a 0 dc freq
+r1 a 0 1k
+.op
+.end

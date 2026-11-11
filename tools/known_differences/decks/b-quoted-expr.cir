@@ -1,0 +1,7 @@
+t
+v1 a 0 1
+r1 a 0 1k
+b1 o 0 v='2*v(a)'
+r2 o 0 1k
+.op
+.end

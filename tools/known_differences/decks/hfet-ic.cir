@@ -1,0 +1,7 @@
+t
+.model hf nmf level=5
+vd d 0 1
+vg g 0 0
+z1 d g 0 hf ic=0.5
+.op
+.end

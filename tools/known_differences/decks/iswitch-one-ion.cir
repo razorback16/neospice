@@ -1,0 +1,8 @@
+t
+.model wm iswitch(ron=1 roff=1e6 ion=1m)
+v1 vcc 0 5
+vc c 0 0
+rl vcc x 1k
+w1 x 0 vc wm
+.op
+.end

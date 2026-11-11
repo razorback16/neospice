@@ -1,0 +1,8 @@
+t
+v1 a 0 1
+r1 a 0 1k
+.func f(x) {i(v1)*x}
+b1 o 0 v={f(1000)}
+r2 o 0 1k
+.op
+.end

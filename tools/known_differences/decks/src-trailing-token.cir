@@ -1,0 +1,5 @@
+t
+v1 a 0 dc 1 foo
+r1 a 0 1k
+.op
+.end
