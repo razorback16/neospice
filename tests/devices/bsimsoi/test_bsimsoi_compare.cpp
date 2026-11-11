@@ -1,5 +1,5 @@
 // BSIMSOI ngspice comparison suite.
-// Tests: DC operating point, AC small-signal.
+// Tests: DC operating point, AC small-signal, switching transient.
 
 #include <gtest/gtest.h>
 #include "api/neospice.hpp"
@@ -166,6 +166,37 @@ TEST_F(BsimsoiValidation, GateElectrodeResistanceAcMatchesNgspice47) {
 // ============================================================================
 // ngspice 47 b4soi.c / b4soimpar.c / b4soiset.c / b4soisoachk.c parity
 // ============================================================================
+
+// ============================================================================
+// Transient -- resistive-load switching, compared sample-by-sample against
+// ngspice 47 (charge storage, NQS-off default model).
+// ============================================================================
+
+TEST_F(BsimsoiValidation, NmosSwitchingTransientMatchesNgspice47) {
+    std::string cir_path = std::string(TEST_CIRCUITS_DIR) + "/bsimsoi_nmos_tran.cir";
+
+    TransientResult ng_result = ngspice_->run_transient(cir_path);
+    ASSERT_FALSE(ng_result.time.empty()) << ngspice_->diagnostics();
+
+    auto ckt = sim_.load(cir_path);
+    auto cs_result = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(cs_result.analysis));
+
+    for (auto it = ng_result.voltages.begin(); it != ng_result.voltages.end(); ) {
+        if (it->first.find('#') != std::string::npos)
+            it = ng_result.voltages.erase(it);
+        else
+            ++it;
+    }
+    auto& cs_tran = std::get<TransientResult>(cs_result.analysis);
+    ng_result.currents.clear();
+    cs_tran.currents.clear();
+
+    auto cmp = compare_transient(ng_result, cs_tran, {1e-6, 1e-6});
+    EXPECT_TRUE(cmp.passed)
+        << "Transient comparison failed. Worst: " << cmp.worst_signal
+        << " error: " << cmp.worst_error;
+}
 
 namespace {
 

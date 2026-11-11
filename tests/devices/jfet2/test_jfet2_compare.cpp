@@ -99,7 +99,7 @@ TEST_F(JFET2Validation, NjfSwitchingTransient) {
     strip_internal(ng_result.voltages);
     strip_internal(ng_result.currents);
 
-    auto cmp = compare_transient(ng_result, std::get<TransientResult>(cs_result.analysis), {1e-1, 1e-3});
+    auto cmp = compare_transient(ng_result, std::get<TransientResult>(cs_result.analysis), {1e-6, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }

@@ -117,13 +117,9 @@ TEST_F(BSIM3Validation, NMOS_IV_Sweep) {
         double ng_i = ng_ids[i];
         double cs_i = cs_ids[i];
 
-        // Adaptive tolerance: wider near VDS=0 where current is very small
+        // Fixed 1 nA absolute floor.
         double abstol = 1e-9;
-        double reltol = 0.02;  // 2% relative tolerance
-
-        if (std::abs(ng_i) < 1e-6) {
-            abstol = 1e-7;  // wider for very small currents
-        }
+        double reltol = 1e-6;  // measured agreement is exact to <=3.4e-14
 
         double denom = std::max(std::abs(ng_i), abstol);
         double rel_err = std::abs(ng_i - cs_i) / denom;
@@ -138,8 +134,8 @@ TEST_F(BSIM3Validation, NMOS_IV_Sweep) {
         }
     }
 
-    // Allow up to 5% of points to mismatch (near threshold/triode transition)
-    int max_mismatches = static_cast<int>(ng_result.sweep_values.size()) / 20;
+    // No sweep point may mismatch.
+    int max_mismatches = 0;
     EXPECT_LE(mismatches, max_mismatches)
         << mismatches << "/" << ng_result.sweep_values.size()
         << " sweep points exceed tolerance. Worst relative error: "
@@ -306,7 +302,7 @@ TEST_F(BSIM3Validation, CMOS_Inverter_Transient) {
 
     ng_result.currents.clear();
     std::get<TransientResult>(cs_result.analysis).currents.clear();
-    auto cmp = compare_transient(ng_result, std::get<TransientResult>(cs_result.analysis), {2e-1, 5e-2});
+    auto cmp = compare_transient(ng_result, std::get<TransientResult>(cs_result.analysis), {1e-6, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }

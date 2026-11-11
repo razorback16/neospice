@@ -120,15 +120,9 @@ TEST_F(DiodeValidation, DCSweepNgspice) {
         double ng_v = ng_vout[i];
         double cs_v = cs_vout[i];
 
-        // Use adaptive tolerance: wider near zero-crossing (threshold region)
-        // where both values are small, tighter in forward/reverse regions.
+        // Fixed 1 uV absolute floor.
         double abstol = 1e-6;  // 1 uV absolute floor
-        double reltol = 0.02;  // 2% relative tolerance
-
-        // Near the threshold (|vout| < 0.1V), use wider tolerance
-        if (std::abs(ng_v) < 0.1) {
-            abstol = 1e-3;  // 1 mV for small signals near threshold
-        }
+        double reltol = 1e-6;  // measured agreement is exact
 
         double denom = std::max(std::abs(ng_v), abstol);
         double rel_err = std::abs(ng_v - cs_v) / denom;
@@ -143,8 +137,8 @@ TEST_F(DiodeValidation, DCSweepNgspice) {
         }
     }
 
-    // Allow up to 5% of points to mismatch (near threshold transitions)
-    int max_mismatches = static_cast<int>(ng_result.sweep_values.size()) / 20;
+    // No sweep point may mismatch.
+    int max_mismatches = 0;
     EXPECT_LE(mismatches, max_mismatches)
         << mismatches << "/" << ng_result.sweep_values.size()
         << " sweep points exceed tolerance. Worst relative error: "
@@ -274,9 +268,8 @@ TEST_F(DiodeValidation, TransientSwitchingNgspice) {
     // Do not include currents — i(v1) has the same sharp-edge issue.
 
     // Compare at ngspice's time grid with interpolation of neospice.
-    // Tolerance: 10% relative, 50mV absolute — accounts for timestep
-    // control differences near switching edges.
-    auto cmp = compare_transient(ng_filtered, cs_result, {1e-1, 5e-2});
+    // Tolerance: 1e-3 relative, 1 uV absolute (measured error 1.6e-7).
+    auto cmp = compare_transient(ng_filtered, cs_result, {1e-3, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Transient comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;

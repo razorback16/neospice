@@ -196,12 +196,7 @@ TEST_F(MOS1Validation, NmosIvCurveSweep) {
 
         // Use adaptive tolerance
         double abstol = 1e-9;  // 1nA absolute floor
-        double reltol = 0.02;  // 2% relative tolerance
-
-        // Near Vds=0 where current is very small, widen tolerance
-        if (std::abs(ng_i) < 1e-6) {
-            abstol = 1e-7;
-        }
+        double reltol = 1e-6;  // measured agreement is exact to <=3.4e-14
 
         double denom = std::max(std::abs(ng_i), abstol);
         double rel_err = std::abs(ng_i - cs_i) / denom;
@@ -216,8 +211,8 @@ TEST_F(MOS1Validation, NmosIvCurveSweep) {
         }
     }
 
-    // Allow up to 5% of points to mismatch (near transitions)
-    int max_mismatches = static_cast<int>(ng_result.sweep_values.size()) / 20;
+    // No sweep point may mismatch.
+    int max_mismatches = 0;
     EXPECT_LE(mismatches, max_mismatches)
         << mismatches << "/" << ng_result.sweep_values.size()
         << " sweep points exceed tolerance. Worst relative error: "
@@ -285,8 +280,8 @@ TEST_F(MOS1Validation, PmosOperatingPoint) {
     auto ckt = sim_.load(cir_path);
     DCResult cs_result = sim_.run_dc(ckt);
 
-    // Compare DC operating point. Use 1% relative tolerance.
-    auto cmp = compare_dc(ng_result, cs_result, {1e-2, 1e-6});
+    // Compare DC operating point at 1e-6 relative tolerance.
+    auto cmp = compare_dc(ng_result, cs_result, {1e-6, 1e-9});
     EXPECT_TRUE(cmp.passed)
         << "PMOS DC OP comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;
@@ -434,9 +429,8 @@ TEST_F(MOS1Validation, NmosTransientPulse) {
     }
 
     // Compare at ngspice's time grid with interpolation of neospice.
-    // Tolerance: 55% relative, 50mV absolute — MOS1 Meyer capacitance model
-    // is sensitive to timestep control differences near switching edges.
-    auto cmp = compare_transient(ng_filtered, cs_result, {2e-1, 2e-2});
+    // Tolerance: 1e-6 relative, 1 uV absolute (measured agreement is exact).
+    auto cmp = compare_transient(ng_filtered, cs_result, {1e-6, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Transient comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;

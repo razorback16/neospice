@@ -525,6 +525,8 @@ def render(cells, tol):
     for (device, a), v in sorted(WIDE.items()):
         if v > 1e-3:
             L.append(f'| {device} | {a} | **{v:g}** |')
+    if not any(v > 1e-3 for v in WIDE.values()):
+        L.append('| none | none | every backing tolerance is at most 1e-3 |')
     L.append('')
     if UNCOMPARED:
         L.append('### Reference comparisons weaker than the tier conveys')

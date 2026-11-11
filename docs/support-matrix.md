@@ -19,22 +19,22 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | --------------------- | ----- | -------- | --------- | --- | ----- | --- | ---- | --- | ---- |
 | B (ASRC)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| BSIM3                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
+| BSIM3                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIM3v32              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| BSIM4v7               | V*    | V        | V         | V   | -     | -   | -    | -   | -    |
+| BSIM4v7               | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIMSOI               | V     | -        | V         | V   | -     | -   | -    | -   | -    |
-| Diode                 | V     | V        | V*        | V   | V     | -   | -    | -   | -    |
+| Diode                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HFET1                 | V     | -        | -         | V   | -     | -   | -    | -   | -    |
-| HFET2                 | V     | V        | V*        | V   | -     | -   | -    | -   | -    |
+| HFET2                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | HiSIM2                | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | JFET                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| JFET2                 | V     | -        | V*        | V   | -     | -   | -    | -   | -    |
+| JFET2                 | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | MES                   | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| MOS1                  | V*    | V        | V*        | V   | V     | -   | -    | -   | -    |
-| MOS2                  | V*    | V        | -         | V*  | V     | -   | -    | -   | -    |
-| MOS3                  | V*    | V        | V*        | V   | V     | -   | -    | -   | -    |
+| MOS1                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| MOS2                  | V     | V        | -         | V   | V     | -   | -    | -   | -    |
+| MOS3                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -116,17 +116,7 @@ test passes to a comparator.
 
 | Device | Analysis | Widest relative tolerance |
 | --- | --- | --- |
-| BSIM3 | transient | **0.2** |
-| BSIM4v7 | dc_op | **0.005** |
-| Diode | transient | **0.15** |
-| HFET2 | transient | **0.035** |
-| JFET2 | transient | **0.1** |
-| MOS1 | dc_op | **0.01** |
-| MOS1 | transient | **0.2** |
-| MOS2 | ac | **0.05** |
-| MOS2 | dc_op | **0.01** |
-| MOS3 | dc_op | **0.01** |
-| MOS3 | transient | **0.05** |
+| none | none | every backing tolerance is at most 1e-3 |
 
 ### Model-form restrictions not visible as a cell
 
@@ -253,6 +243,7 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `BsimsoiValidation.PmosOperatingPoint` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | dc_op | `V` | `BsimsoiValidation.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | transient | `V` | `BsimsoiValidation.DrainSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| transient | `V` | `BsimsoiValidation.NmosSwitchingTransientMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | transient | `V` | `BsimsoiValidation.ReverseGateSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | ac | `V` | `BsimsoiValidation.GateElectrodeResistanceAcMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | ac | `V` | `BsimsoiValidation.NmosAcResponse` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |

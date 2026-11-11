@@ -180,12 +180,7 @@ TEST_F(HiSIM2Validation, NmosIvCurveSweep) {
 
         // Use adaptive tolerance
         double abstol = 1e-9;  // 1nA absolute floor
-        double reltol = 0.02;  // 2% relative tolerance
-
-        // Near Vds=0 where current is very small, widen tolerance
-        if (std::abs(ng_i) < 1e-6) {
-            abstol = 1e-7;
-        }
+        double reltol = 1e-6;  // measured agreement is exact to <=3.4e-14
 
         double denom = std::max(std::abs(ng_i), abstol);
         double rel_err = std::abs(ng_i - cs_i) / denom;
@@ -200,8 +195,8 @@ TEST_F(HiSIM2Validation, NmosIvCurveSweep) {
         }
     }
 
-    // Allow up to 5% of points to mismatch (near transitions)
-    int max_mismatches = static_cast<int>(ng_result.sweep_values.size()) / 20;
+    // No sweep point may mismatch.
+    int max_mismatches = 0;
     EXPECT_LE(mismatches, max_mismatches)
         << mismatches << "/" << ng_result.sweep_values.size()
         << " sweep points exceed tolerance. Worst relative error: "

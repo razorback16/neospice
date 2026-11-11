@@ -99,7 +99,7 @@ TEST_F(VBICValidation, GummelPlot) {
     // is dominated by gmin and solver tolerance — not a model error.  Use
     // an absolute floor of 1e-9 A (1 nA) so that the comparison focuses on
     // the physically meaningful region (VBE > ~0.5V where Ic >> 1 nA).
-    // Relative tolerance of 1% catches real model discrepancies.
+    // A relative tolerance of 1e-6 catches real model discrepancies (measured <=3.7e-10).
     for (const auto& [name, ng_vec] : ng_result.currents) {
         auto it = std::get<DCSweepResult>(cs_result.analysis).currents.find(name);
         ASSERT_NE(it, std::get<DCSweepResult>(cs_result.analysis).currents.end()) << name;
@@ -112,7 +112,7 @@ TEST_F(VBICValidation, GummelPlot) {
             double err = std::abs(ng_vec[i] - cs_vec[i]) / denom;
             worst_err = std::max(worst_err, err);
         }
-        EXPECT_LT(worst_err, 1e-2)
+        EXPECT_LT(worst_err, 1e-6)
             << "Gummel current '" << name << "' worst relative error: " << worst_err;
     }
 }

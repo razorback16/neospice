@@ -348,7 +348,7 @@ TEST_F(VDMOSValidation, NmosIvCurveSweep) {
         double rel = std::fabs(cs_i - ng_i) / denom;
         worst_rel = std::max(worst_rel, rel);
     }
-    EXPECT_LT(worst_rel, 1e-2)
+    EXPECT_LT(worst_rel, 1e-6)
         << "VDMOS Id-Vds curve deviates from ngspice by " << worst_rel;
 }
 

@@ -224,12 +224,7 @@ TEST_F(MOS3Validation, NmosIvCurveSweep) {
 
         // Use adaptive tolerance
         double abstol = 1e-9;  // 1nA absolute floor
-        double reltol = 0.02;  // 2% relative tolerance
-
-        // Near Vds=0 where current is very small, widen tolerance
-        if (std::abs(ng_i) < 1e-6) {
-            abstol = 1e-7;
-        }
+        double reltol = 1e-6;  // measured agreement is exact to <=3.4e-14
 
         double denom = std::max(std::abs(ng_i), abstol);
         double rel_err = std::abs(ng_i - cs_i) / denom;
@@ -244,8 +239,8 @@ TEST_F(MOS3Validation, NmosIvCurveSweep) {
         }
     }
 
-    // Allow up to 5% of points to mismatch (near transitions)
-    int max_mismatches = static_cast<int>(ng_result.sweep_values.size()) / 20;
+    // No sweep point may mismatch.
+    int max_mismatches = 0;
     EXPECT_LE(mismatches, max_mismatches)
         << mismatches << "/" << ng_result.sweep_values.size()
         << " sweep points exceed tolerance. Worst relative error: "
@@ -295,7 +290,7 @@ TEST_F(MOS3Validation, PmosOperatingPoint) {
     auto ckt = sim_.load(cir_path);
     DCResult cs_result = sim_.run_dc(ckt);
 
-    auto cmp = compare_dc(ng_result, cs_result, {1e-2, 1e-6});
+    auto cmp = compare_dc(ng_result, cs_result, {1e-6, 1e-9});
     EXPECT_TRUE(cmp.passed)
         << "PMOS DC OP comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;
@@ -418,7 +413,7 @@ TEST_F(MOS3Validation, NmosTransientPulse) {
         ng_filtered.voltages["v(drain)"] = ng_result.voltage("drain");
     }
 
-    auto cmp = compare_transient(ng_filtered, cs_result, {5e-2, 5e-3});
+    auto cmp = compare_transient(ng_filtered, cs_result, {1e-6, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Transient comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;

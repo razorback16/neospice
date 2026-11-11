@@ -43,7 +43,7 @@ TEST_F(NgspiceCompareTest, DiodeRectifierTransient) {
     // Use the same netlist options as the ngspice reference.
     auto cs_result = sim_.run(ckt);
     ASSERT_TRUE(std::holds_alternative<TransientResult>(cs_result.analysis));
-    auto cmp = compare_transient(ng_result, std::get<TransientResult>(cs_result.analysis), {1.5e-1, 1e-1});
+    auto cmp = compare_transient(ng_result, std::get<TransientResult>(cs_result.analysis), {1e-3, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }

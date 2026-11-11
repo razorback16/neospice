@@ -130,7 +130,7 @@ TEST_F(HFET2Validation, NhfetIvCurveSweep) {
         double rel = err / denom;
         worst_err = std::max(worst_err, rel);
     }
-    EXPECT_LT(worst_err, 1e-2)
+    EXPECT_LT(worst_err, 1e-6)
         << "Id-Vds sweep worst relative error: " << worst_err;
 }
 
@@ -161,8 +161,8 @@ TEST_F(HFET2Validation, NhfetTransientPulse) {
 
     ASSERT_FALSE(cs_result.time.empty());
 
-    // Compare transient results with 3.5% relative, 5mV absolute tolerance
-    auto cmp = compare_transient(ng_result, cs_result, {3.5e-2, 5e-3});
+    // Compare transient results with 1e-6 relative, 1 uV absolute tolerance
+    auto cmp = compare_transient(ng_result, cs_result, {1e-6, 1e-6});
     EXPECT_TRUE(cmp.passed)
         << "Transient comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;

@@ -152,8 +152,8 @@ TEST_F(NgspiceCompareTest, NMOS_DC_RGATEMOD) {
     }
     // RGATEMOD=1 model matches ngspice to floating-point precision.
     // Gate current i(v2) at noise floor is worst signal.
-    // Measured worst: i(v2) error=0.002 (abstol-limited).
-    auto cmp = compare_dc(ng_result, std::get<DCResult>(cs_result.analysis), {5e-3, 1e-9});
+    // Measured worst: exact agreement.
+    auto cmp = compare_dc(ng_result, std::get<DCResult>(cs_result.analysis), {1e-6, 1e-9});
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }
@@ -184,7 +184,7 @@ TEST_F(NgspiceCompareTest, NMOS_DC_RBODYMOD) {
 // Timing-based comparison: extract 50% crossing time, 10%-90% rise/fall
 // time, settled value, and overshoot from v(out).  This tests physical
 // accuracy rather than sample-grid alignment.
-// Measured agreement: crossing ~0.01%, rise/fall ~0.8%, settled <1uV.
+// Measured agreement: exact (zero error on every metric).
 TEST_F(NgspiceCompareTest, CMOSInverterTransient) {
     std::string path = std::string(TEST_CIRCUITS_DIR) + "/cmos_inverter.cir";
     auto ng_result = ngspice_->run_transient(path);
@@ -201,17 +201,17 @@ TEST_F(NgspiceCompareTest, CMOSInverterTransient) {
     ASSERT_EQ(ng_edges.size(), cs_edges.size());
 
     EdgeTolerance tol{
-        /*crossing_relative=*/1e-3,
-        /*rise_fall_relative=*/2e-2,
-        /*settled_absolute=*/1e-3,
-        /*overshoot_absolute=*/7e-3};
+        /*crossing_relative=*/1e-6,
+        /*rise_fall_relative=*/1e-6,
+        /*settled_absolute=*/1e-6,
+        /*overshoot_absolute=*/1e-6};
     auto cmp = compare_edges(ng_edges, cs_edges, tol);
     EXPECT_TRUE(cmp.passed) << cmp.detail;
 }
 
 // Timing-based comparison for RDSMOD=1, RGATEMOD=1 variant.
 // Gate resistance RC-filters the edge, producing slower rise/fall times.
-// Measured agreement: crossing ~0.01%, rise/fall ~3.0%, settled <1mV.
+// Measured agreement: exact (error 1e-14 or below on every metric).
 TEST_F(NgspiceCompareTest, CMOSInverterTransientWithResistance) {
     std::string path = std::string(TEST_CIRCUITS_DIR) + "/cmos_inverter_resistance.cir";
     auto ng_result = ngspice_->run_transient(path);
@@ -228,10 +228,10 @@ TEST_F(NgspiceCompareTest, CMOSInverterTransientWithResistance) {
     ASSERT_EQ(ng_edges.size(), cs_edges.size());
 
     EdgeTolerance tol{
-        /*crossing_relative=*/1e-3,
-        /*rise_fall_relative=*/5e-2,
-        /*settled_absolute=*/1e-3,
-        /*overshoot_absolute=*/5e-3};
+        /*crossing_relative=*/1e-6,
+        /*rise_fall_relative=*/1e-6,
+        /*settled_absolute=*/1e-6,
+        /*overshoot_absolute=*/1e-6};
     auto cmp = compare_edges(ng_edges, cs_edges, tol);
     EXPECT_TRUE(cmp.passed) << cmp.detail;
 }
@@ -247,13 +247,8 @@ TEST_F(NgspiceCompareTest, CMOSInverterTransientWithResistance) {
 // free-running oscillator: period (from rising-edge zero-crossings about
 // each node's midpoint) and peak-to-peak amplitude.
 //   * vdd correctly classified as DC, matched exactly
-// Tolerances are set to ~10x the observed agreement so the test is
-// robust to minor refactors without masking a real regression:
-//   period_relative    = 0.1%  (observed ~0.007%)
-//   amplitude_relative = 0.1%  (observed ~0.007%)
-//   dc_absolute        = 50 mV
-//   mid_absolute       = 50 mV
-// Measured worst: v(n5) (amplitude) error=7.2e-05
+// Measured agreement is exact; the tolerances are 1e-6 relative
+// (period, amplitude) and 1 uV absolute (dc, mid levels).
 TEST_F(NgspiceCompareTest, RingOscillator5Stage) {
     std::string path = std::string(TEST_CIRCUITS_DIR) + "/ring_osc_5stage.cir";
     auto ng_result = ngspice_->run_transient(path);
@@ -262,10 +257,10 @@ TEST_F(NgspiceCompareTest, RingOscillator5Stage) {
     auto cs_result = sim_.run(ckt);
     ASSERT_TRUE(std::holds_alternative<TransientResult>(cs_result.analysis));
     OscillatorTolerance tol{
-        /*period_relative=*/2e-4,
-        /*amplitude_relative=*/1e-3,
-        /*dc_absolute=*/5e-2,
-        /*mid_absolute=*/5e-2,
+        /*period_relative=*/1e-6,
+        /*amplitude_relative=*/1e-6,
+        /*dc_absolute=*/1e-6,
+        /*mid_absolute=*/1e-6,
         /*min_periods=*/3};
     auto cmp = compare_transient_oscillator(std::get<TransientResult>(cs_result.analysis), ng_result, tol);
     EXPECT_TRUE(cmp.passed)

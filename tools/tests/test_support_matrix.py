@@ -74,9 +74,10 @@ def test_analyses_with_no_reference_path_have_no_verified_cell():
             assert not analyses.get(analysis, {}).get('V'), (device, analysis)
 
 
-def test_wide_tolerance_cells_are_recorded():
-    # BSIM3 transient compares at 2e-1; it must not look like a 1e-3 claim.
-    assert sm.WIDE.get(('BSIM3', 'transient'), 0) > 1e-3
+def test_no_verified_cell_needs_a_tolerance_wider_than_1e_3():
+    # Every comparator tolerance behind a V cell is at most 1e-3 relative.
+    wide = {k: v for k, v in sm.WIDE.items() if v > 1e-3}
+    assert not wide, wide
 
 
 def test_file_helpers_credit_the_tests_that_call_them():

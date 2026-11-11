@@ -1,0 +1,8 @@
+BSIMSOI NMOS resistive-load switching transient
+Vdd vdd 0 1.8
+Vg gate 0 PULSE(0 1.8 1n 0.5n 0.5n 4n 10n)
+Rd vdd drain 1k
+M1 drain gate 0 0 0 0 NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=10
+.tran 0.05n 12n
+.end
