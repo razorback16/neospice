@@ -802,7 +802,7 @@ When both a built-in neospice model and an OSDI model claim the same device type
 | Priority | Source | Example |
 |----------|--------|---------|
 | 100 | OSDI-loaded model | `.osdi bsim4.osdi` providing NMOS level=14 |
-| 0 | Built-in model | neospice's native BSIM4v7 (NMOS level=14) |
+| 0 | Built-in model | neospice's native BSIM4 4.8.3 (NMOS level=14) |
 
 OSDI models win by default. This lets users override built-in models with Verilog-A versions for testing or to get newer model revisions. Users can force built-in models with `.options prefer_builtin=1`.
 

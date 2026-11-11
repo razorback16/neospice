@@ -42,7 +42,8 @@ CI uses the extracted 47 source for migration tests too and rejects skipped
 required tests. Check CI run results for platform verification.
 
 The BSIM4 preprocessing and drain-current goldens are captured from this same
-release, selecting BSIM4 `VERSION=4.7.0` to match the native model implementation.
+release, selecting BSIM4 `VERSION=4.7.0` to exercise the native BSIM4v7 device. A
+default or `VERSION=4.8` card runs the native BSIM4 4.8.3 device.
 The [capture instructions](../tests/goldens/README.md) and checked-in debugger
 script reproduce the values without patching ngspice. Older simulator versions
 appear in negative tests only to check rejection, and in archived evidence.
