@@ -30,10 +30,14 @@ device models, and interactive design tools.
 ## Current support
 
 - **Analyses:** DC operating point and sweeps, transient, AC, noise, transfer
-  function, sensitivity, pole-zero, Fourier/THD, and measurements.
+  function, sensitivity, pole-zero, Fourier/THD, and measurements. Transfer
+  function, sensitivity, pole-zero and Fourier are implemented but not
+  reference-verified per device.
 - **Devices:** passives, sources, switches, transmission lines, diodes, BJTs,
   JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS DC and transient
-  models.
+  models. Only the `V` cells of the generated
+  [support matrix](docs/support-matrix.md) (89 of 198 device/analysis cells) are
+  reference-verified against ngspice 47.
 - **Netlists:** parameters, expressions, functions, subcircuits, model libraries,
   waveforms, `.step`, `.measure`, and SPICE raw output.
 - **Automation:** parallel sweeps, seeded Monte Carlo, DC adjoint gradients,
@@ -71,7 +75,8 @@ for the recorded code, timings, and test conditions.
 
 Our verification harness compares neospice with **ngspice 47** at several levels:
 
-- **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise.
+- **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise, for
+  the cells marked `V` in the [support matrix](docs/support-matrix.md) (89 of 198).
 - **Model libraries:** 34,908 generated KiCad cases, with results and diagnostics for each case. The 2,231 cases that use PSpice digital primitives are declared out of scope and reported separately.
 - **Browser:** Circuit Lab examples at their default settings and current probes.
 - **Performance:** numerical checks for every measured pair.

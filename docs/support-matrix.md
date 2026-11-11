@@ -26,7 +26,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | Diode                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HFET1                 | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | HFET2                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
-| HiSIM2                | V     | V        | V         | V   | -     | -   | -    | -   | -    |
+| HiSIM2                | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | JFET                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | JFET2                 | V     | -        | V         | V   | -     | -   | -    | -   | -    |
@@ -104,7 +104,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **88 reference-verified**, 0 exercised only, 1 explicitly rejected, **109 with no coverage**.
+Of 198 cells: **89 reference-verified**, 0 exercised only, 1 explicitly rejected, **108 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -136,6 +136,7 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `ASRCValidation.CurrentModeVCCS` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.MultiVariable` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.NonlinearSquare` | `tests/devices/asrc/test_asrc_compare.cpp` |
+| dc_op | `V` | `ASRCValidation.PwlExtrapolatesEndSegments` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.TempCoCurrentMode` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.TempCoVoltageMode` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.TrigSin` | `tests/devices/asrc/test_asrc_compare.cpp` |
@@ -239,14 +240,26 @@ device does not appear as one. Known restrictions:
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
 | dc_op | `V` | `BsimsoiValidation.Delvt0InstanceAliasLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.FiveTerminalCardTiesTheBodyToPLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.FiveTerminalCardWithRbodyUsesAnInternalBodyLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.FourTerminalCardFloatsTheBodyLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.FourTerminalSelfHeatingOperatingPointMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.MixedTerminalCountsShareTheModelRbodyLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | dc_op | `V` | `BsimsoiValidation.NmosOperatingPoint` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | dc_op | `V` | `BsimsoiValidation.PmosOperatingPoint` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | dc_op | `V` | `BsimsoiValidation.ReverseSoaLimitsAreModelParametersLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.SeventhTerminalIsTheTemperatureNodeLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.SixTerminalSelfHeatingOperatingPointMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| dc_op | `V` | `BsimsoiValidation.TnodeoutFlagSelectsTheTemperatureTerminalLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | transient | `V` | `BsimsoiValidation.DrainSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | transient | `V` | `BsimsoiValidation.NmosSwitchingTransientMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | transient | `V` | `BsimsoiValidation.ReverseGateSourceSoaLimitIsCheckedLikeNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| transient | `V` | `BsimsoiValidation.SelfHeatingWithRgatemod3TransientMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| transient | `V` | `BsimsoiValidation.SevenTerminalSelfHeatingTransientMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| transient | `V` | `BsimsoiValidation.SixTerminalSelfHeatingTransientMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | ac | `V` | `BsimsoiValidation.GateElectrodeResistanceAcMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 | ac | `V` | `BsimsoiValidation.NmosAcResponse` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
+| ac | `V` | `BsimsoiValidation.TnodeoutSelfHeatingAcMatchesNgspice47` | `tests/devices/bsimsoi/test_bsimsoi_compare.cpp` |
 
 #### Diode
 
@@ -315,8 +328,10 @@ device does not appear as one. Known restrictions:
 | dc_sweep | `V` | `HiSIM2Validation.NmosIvCurveSweep` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | dc_sweep | `V` | `HiSIM2Validation.SubstrateCurrentDcSweepMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | transient | `V` | `HiSIM2Validation.ShortChannelTransientMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| ac | `V` | `HiSIM2Validation.MultiplierAcMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | ac | `V` | `HiSIM2Validation.NmosAcResponse` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 | ac | `V` | `HiSIM2Validation.ShortChannelAcMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
+| noise | `V` | `HiSIM2Validation.MultiplierNoiseMatchesNgspice47` | `tests/devices/hisim2/test_hisim2_compare.cpp` |
 
 #### HiSIM_HV
 

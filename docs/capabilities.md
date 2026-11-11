@@ -16,19 +16,19 @@ The generated [support matrix](support-matrix.md) defines reference coverage:
 
 Coverage applies to tested device/analysis pairs, not every parameter, geometry,
 temperature or topology. Twelve device types have circuit-level tests but no
-per-device row: R, C, L, V, I, E, G, F, H, S, W and lossless T.
+per-device row: R, C, L, V, I, E, G, F, H, S, W and lossless T. Their passive, source, dependent-source, switch and T-line features below are covered by circuit-level tests; there is no per-device matrix cell.
 
-The matrix has no per-device reference cells for `.tf`, `.sens`, `.pz` or `.four`.
+The matrix has no per-device reference cells for `.tf`, `.sens`, `.pz` or `.four`: they are implemented but not reference-verified per device.
 Analytical tests cover those entry points. A separate circuit test compares
 adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 `run_sens()`. The lists below describe implementation, not reference coverage.
 
 ### Analysis entry points
 
-- **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
-- **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration
+- **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. Reference-verified DC sweep cells exist for BJT, BSIM3, BSIM3v32, BSIM4v7, Diode, HFET2, HiSIM2, JFET, MES, MOS1/2/3, VBIC; the matrix has none for B, BSIMSOI, HFET1, HiSIM_HV, JFET2, K, MOS9 and O. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
+- **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration. The matrix has no reference-verified transient cell for HFET1, MOS2 and MOS9
 - **AC Small-Signal** (.ac) — DEC/OCT/LIN frequency sweeps with G/C matrix caching. NQS-compatible via per-frequency device hooks
-- **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines
+- **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines. Reference-verified noise cells exist only for BJT, BSIM3v32, Diode, HiSIM2, HiSIM_HV, JFET, MES, MOS1/2/3/9 and VBIC. The matrix has none for B, BSIM3, BSIM4v7, BSIMSOI, HFET1/2, JFET2, K and O, and marks VDMOS noise `X` (rejected)
 - **Transfer Function** (.tf) — gain + input/output impedance. Solves on the factorization the operating point leaves, with only the diagonal conductance of its last Newton iteration as in tfanal.c (no gmin on node equations)
 - **Sensitivity** (.sens): finite-difference DC derivatives for effective resistor resistance and independent-source DC values. Semiconductor model parameters and AC sensitivity are unsupported. Failed baselines or perturbations stop analysis. With `no_throw`, results contain failure status and completed entries only. Check `status.converged` before using them. Parameters restore after analysis, and the perturbed operating-point cache clears.
 - **Pole-Zero** (.pz) — transfer function poles and zeros
@@ -48,8 +48,8 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS9 (levels 1/2/3/9) |
-| BSIM bulk | BSIM3v32 (levels 8 and 49 with VERSION 3.2*), BSIM3 (VERSION default or 3.3), BSIM4v7 (levels 14 and 54, VERSION 4.7, default or 4.8, AC NQS and correlated gate noise). The VERSION prefix selects the implementation as ngspice 47 `inpdomod.c` does. A card that selects a device neospice lacks (VERSION 3.0 or 3.1, BSIM3v0 and BSIM3v1; VERSION 4.0 to 4.6, BSIM4v5 and BSIM4v6) stops with an `UnsupportedInputError` whose text starts `Unsupported model VERSION`, only when an instance uses the model. Any other VERSION text stops with 47's `Device type BSIM3 version X not available in this binary` (BSIM4 likewise). In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6 or 7 is read as LEVEL=8 VERSION=3.2.4 (BSIM3v32) and LEVEL=8 as LEVEL=14 VERSION=4.5.0, which is BSIM4v5 and refused as above |
-| SOI/HiSIM | BSIMSOI (levels 10/58, four to seven terminals as 47's floating-body, body-tie and temperature-node forms, self-heating with `shmod=1`, the `tnodeout` flag), HiSIM2 2.8.0 (levels 61/68, depletion mode with `CODEP=1`, induced gate noise), HiSIM_HV 2.20 (level 73, five terminals with self-heating). A level-73 card whose `VERSION` starts with 1.1 or 1.2 selects HiSIM_HV 1.x (the ngspice 47 HiSIMHV1 model), which is not implemented: neospice stops with an `UnsupportedInputError` that names the version. Any other VERSION except default, 2.0, 2.1 and 2.2 stops with 47's `Device type HiSIMHV version X not available in this binary`. Both stops happen only when an instance uses the model |
+| BSIM bulk | BSIM3v32 (levels 8 and 49 with VERSION 3.2*), BSIM3 (VERSION default or 3.3), BSIM4v7 (levels 14 and 54, VERSION 4.7, default or 4.8, AC NQS and correlated gate noise; the gate noise has no reference-verified noise cell). The VERSION prefix selects the implementation as ngspice 47 `inpdomod.c` does. A card that selects a device neospice lacks (VERSION 3.0 or 3.1, BSIM3v0 and BSIM3v1; VERSION 4.0 to 4.6, BSIM4v5 and BSIM4v6) stops with an `UnsupportedInputError` whose text starts `Unsupported model VERSION`, only when an instance uses the model. Any other VERSION text stops with 47's `Device type BSIM3 version X not available in this binary` (BSIM4 likewise). In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6 or 7 is read as LEVEL=8 VERSION=3.2.4 (BSIM3v32) and LEVEL=8 as LEVEL=14 VERSION=4.5.0, which is BSIM4v5 and refused as above |
+| SOI/HiSIM | BSIMSOI (levels 10/58, four to seven terminals as 47's floating-body, body-tie and temperature-node forms, self-heating with `shmod=1`, the `tnodeout` flag), HiSIM2 2.8.0 (levels 61/68, depletion mode with `CODEP=1`, induced gate noise; HiSIM2 has a reference-verified noise cell, but the matrix does not isolate the induced gate noise term), HiSIM_HV 2.20 (level 73, five terminals with self-heating). A level-73 card whose `VERSION` starts with 1.1 or 1.2 selects HiSIM_HV 1.x (the ngspice 47 HiSIMHV1 model), which is not implemented: neospice stops with an `UnsupportedInputError` that names the version. Any other VERSION except default, 2.0, 2.1 and 2.2 stops with 47's `Device type HiSIMHV version X not available in this binary`. Both stops happen only when an instance uses the model |
 
 The lossless T line uses delayed-wave port equations with branch currents.
 Without `UIC`, its history starts from the DC operating point. With `UIC`, it
@@ -322,7 +322,7 @@ the other reads.
 - LTRA AC uses complex propagation for LC, RC and RLC lines.
   RG uses frequency-independent distributed equations and honors `gmin`.
   Noise applies frequency-dependent updates to gain and adjoint solves.
-  Tests cover external resistor noise, not intrinsic lossy-line thermal noise.
+  Tests cover external resistor noise, not intrinsic lossy-line thermal noise. The matrix has no reference-verified noise cell for O (LTRA).
 
 - `.model` cards are read with the ngspice 47 `create_model` token walk for
   every UCB device. Instance parameters on the card, such as MOSFET `W`, `L`,
