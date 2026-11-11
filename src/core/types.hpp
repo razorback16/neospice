@@ -40,6 +40,11 @@ struct SimOptions {
     double defw  = 1e-4;
     double defad = 0.0;
     double defas = 0.0;
+    // .options scale=value, the front-end variable ngspice 47 device parameter
+    // and setup code (resparam.c, capparam.c, mos*par.c, diosetup.c, ...) read
+    // with cp_getvar("scale"). Unset reads as 1.
+    bool scale_set = false;
+    double scale = 1.0;
     int max_iter  = 100;
     int itl1      = 100;    // DC iteration limit (alias for max_iter)
     int itl2      = 50;     // DC transfer/gmin continuation iteration limit

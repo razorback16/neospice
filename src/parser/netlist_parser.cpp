@@ -13,6 +13,7 @@
 #include "parser/model_cards.hpp"
 #include "parser/temperature_model_card.hpp"
 #include "devices/device_registry.hpp"
+#include "devices/frontend_scale.hpp"
 #include "devices/resistor.hpp"
 #include "devices/resistor_model.hpp"
 #include "devices/capacitor.hpp"
@@ -1915,6 +1916,154 @@ Circuit NetlistParser::parse_prepared(const PreparedNetlist& prepared) {
                          prepared.title, prepared.dialect);
 }
 
+// ngspice 47 frontend/parser/numparse.c ft_numparse(&s, FALSE, &v) with
+// ft_strictnumparse off: a number with an optional scale factor, then any
+// letters and underscores skipped. Returns -1 when no number is found.
+static bool ft_decimal_number(const char*& p, double& val_out, bool& is_integer) {
+    double sign = 1.0;
+    const char* cur = p;
+    char ch = *cur;
+    if (ch == '+') ch = *++cur;
+    else if (ch == '-') { ch = *++cur; sign = -1.0; }
+    if ((!std::isdigit(static_cast<unsigned char>(ch)) && ch != '.') ||
+        (ch == '.' && !std::isdigit(static_cast<unsigned char>(cur[1]))))
+        return false;
+    double val = 0.0;
+    for (;; ++cur) {
+        const unsigned digit = static_cast<unsigned>(*cur) - static_cast<unsigned>('0');
+        if (digit > 9) break;
+        val = val * 10.0 + static_cast<double>(digit);
+    }
+    is_integer = true;
+    if (*cur == '.') {
+        const char* p0 = ++cur;
+        double numerator = 0.0;
+        is_integer = false;
+        for (;; ++cur) {
+            const unsigned digit = static_cast<unsigned>(*cur) - static_cast<unsigned>('0');
+            if (digit > 9) {
+                val += numerator * std::pow(10.0, static_cast<double>(p0 - cur));
+                break;
+            }
+            numerator = numerator * 10.0 + static_cast<double>(digit);
+        }
+    }
+    val_out = sign * val;
+    p = cur;
+    return true;
+}
+
+static bool ft_numparse(const std::string& text, double& out) {
+    const char* cur = text.c_str();
+    double mant = 0.0, expo = 0.0;
+    bool integer = false;
+    if (!ft_decimal_number(cur, mant, integer)) return false;
+    switch (*cur) {
+    case 'e': case 'E': {
+        ++cur;
+        bool dummy = false;
+        if (!ft_decimal_number(cur, expo, dummy)) { expo = 0.0; --cur; }
+        break;
+    }
+    case 't': case 'T': expo = 12.0; ++cur; break;
+    case 'g': case 'G': expo = 9.0; ++cur; break;
+    case 'k': case 'K': expo = 3.0; ++cur; break;
+    case 'u': case 'U': expo = -6.0; ++cur; break;
+    case 'n': case 'N': expo = -9.0; ++cur; break;
+    case 'p': case 'P': expo = -12.0; ++cur; break;
+    case 'f': case 'F': expo = -15.0; ++cur; break;
+    case 'a': case 'A': expo = -18.0; ++cur; break;
+    case 'm': case 'M': {
+        char c1 = cur[1], c2 = c1 ? cur[2] : '\0';
+        if ((c1 == 'e' || c1 == 'E') && (c2 == 'g' || c2 == 'G')) { expo = 6.0; cur += 3; }
+        else if ((c1 == 'i' || c1 == 'I') && (c2 == 'l' || c2 == 'L')) {
+            expo = -6.0; mant *= 25.4; cur += 3;
+        } else { expo = -3.0; ++cur; }
+        break;
+    }
+    default: expo = 0.0;
+    }
+    out = mant * (expo == 0.0 ? 1.0 : std::pow(10.0, expo));
+    return true;
+}
+
+// The "scale" front-end variable. ngspice 47 inp.c inp_dodeck turns every
+// .options word of the deck into a variable (options.c inp_getopts removes
+// the cards, cp_setparse reads them) before any device is parsed, and the
+// device parameter code reads it with cp_getvar("scale", CP_REAL). Within a
+// card the last word wins (cp_setparse prepends); across cards the first
+// card with a scale word wins (cp_getvar finds the first variable of the
+// name). A word that is not a number (a bare "scale", "scale=abc") finds
+// the variable but not as a real, so scale stays 1.
+// A card with '{' is left in the deck by inp_getopts and read by INPdoOpts,
+// which has no "scale" option: the deck fails.
+static void resolve_scale_option(
+    const std::vector<TokenizedLine>& lines,
+    const std::unordered_map<std::string, SubcircuitDef>& defs, SimOptions& options) {
+    bool decided = false;
+    auto scan = [&](const std::vector<TokenizedLine>& cards) {
+        for (const auto& card : cards) {
+            if (card.tokens.empty()) continue;
+            const std::string head = to_lower(card.tokens[0]);
+            if (head.compare(0, 4, ".opt") != 0) continue;
+            const auto& tk = card.tokens;
+            bool braced = false;
+            for (const auto& t : tk) if (t.find('{') != std::string::npos) braced = true;
+            // cp_setparse over the words after the card name.
+            enum class Kind { Bool, Real, Str };
+            bool have = false;
+            Kind kind = Kind::Bool;
+            double value = 0.0;
+            auto record = [&](const std::string& name, Kind k, double v) {
+                if (to_lower(name) != "scale") return;
+                have = true; kind = k; value = v;
+            };
+            auto record_value = [&](const std::string& name, std::string val) {
+                if (val.size() >= 2 && val.front() == '"' && val.back() == '"')
+                    val = val.substr(1, val.size() - 2);
+                double v = 0.0;
+                if (ft_numparse(val, v)) record(name, Kind::Real, v);
+                else record(name, Kind::Str, 0.0);
+            };
+            std::size_t i = 1;
+            while (i < tk.size()) {
+                std::string name = tk[i++];
+                const bool has_eq = name.find('=') != std::string::npos;
+                if ((i >= tk.size() || tk[i][0] != '=') && !has_eq) {
+                    record(name, Kind::Bool, 0.0);
+                    continue;
+                }
+                std::string val;
+                if (i < tk.size() && tk[i] == "=") {
+                    ++i;
+                    if (i >= tk.size()) break;
+                    val = tk[i++];
+                } else if (i < tk.size() && tk[i][0] == '=') {
+                    val = tk[i++].substr(1);
+                } else {
+                    const auto eq = name.find('=');
+                    val = name.substr(eq + 1);
+                    name = name.substr(0, eq);
+                    if (val.empty()) {
+                        if (i >= tk.size()) break;
+                        val = tk[i++];
+                    }
+                }
+                record_value(name, val);
+            }
+            if (!have) continue;
+            if (braced)
+                throw ParseError("Line " + std::to_string(card.line_number) +
+                                 ": unknown option scale");
+            if (decided) continue;
+            decided = true;
+            if (kind == Kind::Real) { options.scale_set = true; options.scale = value; }
+        }
+    };
+    scan(lines);
+    for (const auto& [name, def] : defs) scan(def.body);
+}
+
 Circuit NetlistParser::build_circuit(
     std::vector<TokenizedLine> lines,
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
@@ -1934,6 +2083,9 @@ Circuit NetlistParser::build_circuit(
     // wins, since the keyword heuristic cannot classify keyword-free vendor libs.
     ckt.options.pspice_compat =
         force_pspice_compat_.value_or(dialect == SpiceDialect::PSPICE);
+
+    resolve_scale_option(state.lines, subcircuit_defs, ckt.options);
+    frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
 
     pass025_resolve_funcs_params(state);
     pass04_collect_globals(state);
@@ -4044,9 +4196,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (tok.starts_with("ac="))
                     r->set_ac_resistance(parse_spice_number(tok.substr(3)));
                 else if (tok.starts_with("w="))
-                    r->set_width(parse_spice_number(tok.substr(2)));
+                    r->set_width(parse_spice_number(tok.substr(2)) * frontend_vars::scale_or_one());
                 else if (tok.starts_with("l="))
-                    r->set_length(parse_spice_number(tok.substr(2)));
+                    r->set_length(parse_spice_number(tok.substr(2)) * frontend_vars::scale_or_one());
                 else if (tok.starts_with("noisy="))
                     // RES_NOISY is IF_INTEGER: INPgetValue rounds floor(0.5 + x).
                     r->set_noisy(static_cast<int>(std::floor(0.5 + parse_spice_number(tok.substr(6)))));
@@ -4139,9 +4291,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (tok.starts_with("ic="))
                     c->set_ic(parse_spice_number(tok.substr(3)));
                 else if (tok.starts_with("w="))
-                    c->set_width(parse_spice_number(tok.substr(2)));
+                    c->set_width(parse_spice_number(tok.substr(2)) * frontend_vars::scale_or_one());
                 else if (tok.starts_with("l="))
-                    c->set_length(parse_spice_number(tok.substr(2)));
+                    c->set_length(parse_spice_number(tok.substr(2)) * frontend_vars::scale_or_one());
             }
             if (!capacitor_card_key.empty())
                 if (const auto* model = temperature_model(
@@ -6808,6 +6960,8 @@ void NetlistParser::expand_subcircuit_into(
     state.models = defs.models;
     state.params = defs.params;
     state.func_defs = defs.func_defs;
+
+    frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
 
     // Run passes to parse elements and resolve deferred devices
     pass1_collect_models_params(state);  // picks up .model from expanded subcircuit body

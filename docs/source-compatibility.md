@@ -404,6 +404,34 @@ and reusing omitted defaults across analyses still need a final scope audit.
 The new reuse test covers explicitly supplied pulse parameters and request-state
 reset. It does not claim that omitted defaults are re-resolved correctly.
 
+## Option scale
+
+`.options scale=value` is a front-end variable that ngspice 47 reads while it
+parses and sets up the devices (inp.c `inp_dodeck`, then `cp_getvar("scale")`
+in the parameter and setup code). neospice reads it from the deck before any
+card is parsed, as 47 does, and multiplies:
+
+- `W` and `L` of a semiconductor resistor (resparam.c) and capacitor
+  (capparam.c); the model `DEFW`/`DEFL` are not scaled;
+- `W`, `L`, `AD`, `AS` by `scale` squared where an area, and `PD`, `PS` of
+  MOS1, MOS2, MOS3, BSIM3, BSIM3v32, BSIM4, BSIM4v7, BSIMSOI, HiSIM2 and
+  HiSIM_HV instances (the `*par.c` of each);
+- the `W`/`L` area and perimeter and the metal and poly area of a level 3
+  diode (diosetup.c).
+
+The VDMOS parameter code reads `scale` but applies it to nothing, and neospice
+does the same. The words are read as `cp_setparse` reads them: within a card
+the last `scale` word wins, across cards the first card with one decides, and
+the number is parsed as `ft_numparse` does (`1u`, `1mil` is 25.4 u, `1_u` is 1,
+trailing letters are skipped). A `scale` that is not a number (a bare `scale`,
+`scale=abc`) leaves the factor at 1. A card with `{` stays in the deck in 47 and
+reaches `INPdoOpts`, which has no `scale` option, so a card that names `scale`
+and contains `{` (or a quoted expression, which is rewritten to one) is a
+`ParseError`, as the 47 run stops. An `.options` card inside a `.subckt`
+counts, whether or not the subcircuit is instantiated. Binned MOS model
+selection by scaled `W`/`L` (inpgmod.c) is not implemented: a card that names a
+binned model is rejected as an unknown model.
+
 ## Operating-point options
 
 `.options` sets the CKTop policy as in ngspice 47 (cktsopt.c, cktop.c):

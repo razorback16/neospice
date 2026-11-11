@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cmath>
+#include "devices/frontend_scale.hpp"
 
 // --- Physical constants ---------------------------------------------------
 
@@ -53,8 +54,13 @@
 
 // --- Frontend stubs -------------------------------------------------------
 
+// ngspice 47 reads front-end variables with cp_getvar. The deck's .options
+// words are such variables (inp.c inp_dodeck fills ft_curckt->ci_vars before
+// the devices are parsed), and "scale" is the one the device parameter and
+// setup code read. Every other variable name reads as unset. The type
+// argument is not evaluated: the only value read is a CP_REAL "scale".
 #ifndef cp_getvar
-#define cp_getvar(name, type, ptr, ...) 0
+#define cp_getvar(name, type, ptr, ...) ::neospice::frontend_vars::cp_getvar_scale((name), (ptr))
 #endif
 #ifndef CP_REAL
 #define CP_REAL 0

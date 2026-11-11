@@ -5,6 +5,7 @@
 #include "core/types.hpp"          // SimOptions defaults
 #include "devices/ucb_device_init.hpp"
 #include "devices/ucb_utils.hpp"
+#include "devices/frontend_scale.hpp"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -118,6 +119,8 @@ void DIODevice::declare_internal_nodes(Circuit& ckt) {
             // compatibility-only diode_rser/diode_cj0 defaults.
             c.CKTnomTemp = ckt.options.tnom;
             c.CKTpspiceCompat = ckt.options.pspice_compat;
+            // diosetup.c reads the "scale" front-end variable.
+            frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
             UCB_SPLICE_INSTANCE(DIO);
             int states = 0;
             int rc = DIOsetup(&m, model_, &c, &states);
