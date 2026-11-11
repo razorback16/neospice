@@ -10,6 +10,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/circuit.hpp"
+#include "core/signal_lookup.hpp"
 #include "core/analysis_cache.hpp"
 #include "core/ckt_mode.hpp"
 #include <cmath>
@@ -240,6 +241,7 @@ int32_t Circuit::node_index(const std::string& name) const {
         return GROUND_INTERNAL;
     }
     auto it = node_map_.find(name);
+    if (it == node_map_.end()) it = node_map_.find(ascii_lower(name));
     if (it == node_map_.end()) {
         throw std::out_of_range("Circuit::node_index: unknown node '" + name + "'");
     }
@@ -548,6 +550,7 @@ std::vector<std::string> Circuit::devices_at_node(const std::string& node) const
         target = GROUND_INTERNAL;
     else {
         auto it = node_map_.find(node);
+        if (it == node_map_.end()) it = node_map_.find(ascii_lower(node));
         if (it == node_map_.end()) return {};
         target = it->second;
     }
@@ -600,6 +603,7 @@ NodeId Circuit::find_node(std::string_view name) const {
     if (sname == "0" || sname == "gnd" || sname == "GND")
         return GND;
     auto it = node_map_.find(sname);
+    if (it == node_map_.end()) it = node_map_.find(ascii_lower(sname));
     if (it == node_map_.end())
         throw std::out_of_range("Node not found: " + sname);
     return NodeId{it->second};

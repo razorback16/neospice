@@ -192,6 +192,101 @@ static void change_quotes(std::vector<std::string>& tokens) {
     tokens = split_tokens(text);
 }
 
+// ngspice 47 inp_read (inpcom.c:1704-1825) lowercases every physical input
+// line as it reads it, so node, instance, model and parameter names are case
+// insensitive: "A" and "a" are one node.  tolower_c is the C-locale tolower,
+// ASCII only.  The prefixes are tested at the first character of the raw line
+// (ciprefix, no white-space skip).  The reference build defines XSPICE and not
+// CIDER, so the Cider branches (inpcom.c:1694-1708, 1790-1797) do not apply,
+// and the .control and command-file exemptions (inpcom.c:1806-1816) concern
+// lines tokenize() drops.
+static char lower_c(char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+static bool line_ciprefix(const char* prefix, const std::string& line, std::size_t at = 0) {
+    for (; *prefix; ++prefix, ++at)
+        if (at >= line.size() || lower_c(line[at]) != *prefix) return false;
+    return true;
+}
+
+static void lower_all(std::string& line) {
+    for (char& c : line) c = lower_c(c);
+}
+
+// keep_case_of_cider_param (inpcom.c:220-252): with exactly one pair of
+// double quotes the quoted text keeps its case, otherwise the whole line is
+// lowercased.
+static void lower_outside_one_quote_pair(std::string& line) {
+    if (std::count(line.begin(), line.end(), '"') != 2) {
+        lower_all(line);
+        return;
+    }
+    bool keep = false;
+    for (char& c : line) {
+        if (c == '"') keep = !keep;
+        if (!keep) c = lower_c(c);
+    }
+}
+
+// is_xspice_model (inpcom.c:415-437): a .model line naming one of these code
+// models on the same line.
+static bool is_xspice_model_line(const std::string& line) {
+    if (!line_ciprefix(".model", line)) return false;
+    std::string lower = line;
+    lower_all(lower);
+    for (const char* kind : {"filesource", "table2d", "table3d", "d_state", "d_source",
+                             "d_process", "d_cosim"})
+        if (lower.find(kind) != std::string::npos) return true;
+    return false;
+}
+
+// The plot / gnuplot / hardcopy branch (inpcom.c:1710-1773): the token after
+// "title", "xlabel" or "ylabel" keeps its case; a quote opening it extends it
+// to the matching quote.  The end of the line stands for 47's '\n'.
+static void lower_plot_line(std::string& line) {
+    const std::size_t n = line.size();
+    auto at = [&](std::size_t i) { return i < n ? line[i] : '\n'; };
+    for (std::size_t s = 0; s < n; ++s) {
+        line[s] = lower_c(line[s]);
+        std::size_t keyword = 0;
+        if (line_ciprefix("title", line, s)) keyword = 5;
+        else if (line_ciprefix("xlabel", line, s) || line_ciprefix("ylabel", line, s)) keyword = 6;
+        if (keyword == 0) continue;
+        for (std::size_t j = 0; j < keyword; ++j) {
+            ++s;
+            if (s < n) line[s] = lower_c(line[s]);
+        }
+        while (at(s) == ' ') ++s;
+        if (at(s) == '\n') break;
+        char t = ' ';
+        if (at(s) == '\'' || at(s) == '"') {
+            t = at(s);
+            ++s;
+        }
+        while (at(s) != '\n' && at(s) != t) ++s;
+        if (s >= n) break;
+    }
+}
+
+static void ngspice_case_fold(std::string& line) {
+    if (line_ciprefix("plot", line) || line_ciprefix("gnuplot", line) ||
+        line_ciprefix("hardcopy", line)) {
+        lower_plot_line(line);
+    } else if (line_ciprefix("print", line) || line_ciprefix("eprint", line) ||
+               line_ciprefix("eprvcd", line) || line_ciprefix("asciiplot", line)) {
+        // Output redirection: the text from the first '>' on keeps its case.
+        for (char& c : line) {
+            if (c == '>') break;
+            c = lower_c(c);
+        }
+    } else if (is_xspice_model_line(line)) {
+        lower_outside_one_quote_pair(line);
+    } else if (!(line_ciprefix(".lib", line) || line_ciprefix(".inc", line))) {
+        lower_all(line);
+    }
+}
+
 // A kLibraryTextBegin or kLibraryTextEnd line (trailing white space and CR
 // already removed).
 static bool is_library_marker(const std::string& line) {
@@ -274,6 +369,8 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
             continue;
         }
         first_line = false;
+
+        ngspice_case_fold(raw_line);
 
         // Trim trailing whitespace and carriage returns
         while (!raw_line.empty() && (raw_line.back() == '\r' || raw_line.back() == ' ' || raw_line.back() == '\t')) {

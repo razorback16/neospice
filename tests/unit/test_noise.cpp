@@ -68,7 +68,7 @@ R2 out 0 1k
         if (auto* nc = std::get_if<NoiseCmd>(&cmd)) {
             found_noise = true;
             EXPECT_EQ(nc->output, "out");
-            EXPECT_EQ(nc->input_src, "V1");
+            EXPECT_EQ(nc->input_src, "v1");
             EXPECT_EQ(nc->mode, ACMode::DEC);
             EXPECT_EQ(nc->npoints, 10);
             EXPECT_DOUBLE_EQ(nc->fstart, 1.0);

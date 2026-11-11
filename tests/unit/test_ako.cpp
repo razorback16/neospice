@@ -60,7 +60,7 @@ protected:
 };
 
 // Helper: does the circuit contain a device whose name matches `want`
-// case-insensitively? (Device names keep their source case, e.g. "D1".)
+// case-insensitively?
 static bool has_device(const Circuit& ckt, const std::string& want) {
     auto lc = [](std::string s) {
         for (auto& c : s) c = char(std::tolower((unsigned char)c));
@@ -72,10 +72,13 @@ static bool has_device(const Circuit& ckt, const std::string& want) {
     return false;
 }
 
-// Helper: fetch a resolved model param value. ModelCard param keys are lowercase.
+// Helper: fetch a resolved model param value. Model names and ModelCard param
+// keys are lowercase, as tokenize() reads the card.
 static double param_of(const DefinitionSet& defs, const std::string& model,
                        const std::string& key) {
-    auto mit = defs.models.find(model);
+    std::string name = model;
+    for (auto& c : name) c = char(std::tolower((unsigned char)c));
+    auto mit = defs.models.find(name);
     EXPECT_NE(mit, defs.models.end()) << "model '" << model << "' not resolved";
     if (mit == defs.models.end()) return std::numeric_limits<double>::quiet_NaN();
     auto pit = mit->second.params.find(key);
@@ -105,7 +108,7 @@ TEST_F(AKOTest, SimpleInheritanceAndOverride) {
     EXPECT_NEAR(param_of(defs, "FASTD", "n"), 1.5, 1e-12);     // inherited
 
     // Type inherited (derived declared D too; equal either way).
-    EXPECT_EQ(defs.models.at("FASTD").type, "d");
+    EXPECT_EQ(defs.models.at("fastd").type, "d");
 }
 
 // ---------------------------------------------------------------------------
@@ -142,7 +145,7 @@ TEST_F(AKOTest, TypeInheritedWhenDerivedOmitsType) {
         ".MODEL ORIGQ NPN(BF=100 IS=1e-16)\n"
         ".MODEL NEWQ AKO: ORIGQ (BF=60)\n");
 
-    EXPECT_EQ(defs.models.at("NEWQ").type, "npn");           // inherited type
+    EXPECT_EQ(defs.models.at("newq").type, "npn");           // inherited type
     EXPECT_NEAR(param_of(defs, "NEWQ", "bf"), 60.0, 1e-9);   // overridden
     EXPECT_NEAR(param_of(defs, "NEWQ", "is"), 1e-16, 1e-28); // inherited
 }
@@ -156,7 +159,7 @@ TEST_F(AKOTest, MissingBaseUsesDerivedWithoutInheritance) {
         "* missing base\n"
         ".MODEL ORPHAN AKO: NOSUCHBASE D(IS=3n RS=2)\n");
 
-    auto mit = defs.models.find("ORPHAN");
+    auto mit = defs.models.find("orphan");
     ASSERT_NE(mit, defs.models.end());
     EXPECT_EQ(mit->second.type, "d");
     EXPECT_TRUE(mit->second.ako_base.empty());            // link dropped
@@ -175,10 +178,10 @@ TEST_F(AKOTest, CircularInheritanceNoHang) {
         ".MODEL B AKO: A D(IS=2n)\n");
 
     // Both still materialize (cycle guard breaks the loop); own params survive.
-    ASSERT_NE(defs.models.find("A"), defs.models.end());
-    ASSERT_NE(defs.models.find("B"), defs.models.end());
-    EXPECT_EQ(defs.models.at("A").type, "d");
-    EXPECT_EQ(defs.models.at("B").type, "d");
+    ASSERT_NE(defs.models.find("a"), defs.models.end());
+    ASSERT_NE(defs.models.find("b"), defs.models.end());
+    EXPECT_EQ(defs.models.at("a").type, "d");
+    EXPECT_EQ(defs.models.at("b").type, "d");
     EXPECT_NEAR(param_of(defs, "A", "is"), 1e-9, 1e-21);
     EXPECT_NEAR(param_of(defs, "B", "is"), 2e-9, 1e-21);
 }

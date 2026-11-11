@@ -52,7 +52,7 @@ TEST_F(IncludeTest, BasicInclude) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R1");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r1");
 }
 
 // ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ TEST_F(IncludeTest, RelativePath) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R2");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r2");
 }
 
 // ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ TEST_F(IncludeTest, AbsolutePath) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R3");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r3");
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +109,7 @@ TEST_F(IncludeTest, QuotedFilenameDoubleQuotes) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R4");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r4");
 }
 
 // ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ TEST_F(IncludeTest, QuotedFilenameSingleQuotes) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R5");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r5");
 }
 
 // ---------------------------------------------------------------------------
@@ -197,9 +197,9 @@ TEST_F(IncludeTest, NestedIncludes) {
     for (const auto& dev : ckt.devices()) {
         names.insert(dev->name());
     }
-    EXPECT_NE(names.find("R_c"), names.end());
-    EXPECT_NE(names.find("R_b"), names.end());
-    EXPECT_NE(names.find("R_a"), names.end());
+    EXPECT_NE(names.find("r_c"), names.end());
+    EXPECT_NE(names.find("r_b"), names.end());
+    EXPECT_NE(names.find("r_a"), names.end());
 }
 
 // ---------------------------------------------------------------------------
@@ -233,7 +233,7 @@ TEST_F(IncludeTest, CaseInsensitiveUppercase) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R6");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r6");
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +252,7 @@ TEST_F(IncludeTest, CaseInsensitiveMixed) {
     auto ckt = parser.parse_file(main_path.string());
 
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R7");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r7");
 }
 
 // ---------------------------------------------------------------------------
@@ -302,8 +302,8 @@ TEST_F(IncludeTest, MultipleIncludes) {
     for (const auto& dev : ckt.devices()) {
         names.insert(dev->name());
     }
-    EXPECT_NE(names.find("R_p1"), names.end());
-    EXPECT_NE(names.find("R_p2"), names.end());
+    EXPECT_NE(names.find("r_p1"), names.end());
+    EXPECT_NE(names.find("r_p2"), names.end());
 }
 
 // ---------------------------------------------------------------------------

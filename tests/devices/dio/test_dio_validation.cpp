@@ -779,8 +779,8 @@ TEST_F(DiodeValidation, SoftReverseRecoveryTransientNgspice47) {
         if (ckt.is_internal_node(i)) internal.push_back(ckt.node_name(i));
     }
     // Only VP != 0 with TT != 0 creates the node (D2 has no VP).
-    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__D1_qp"), 1);
-    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__D2_qp"), 0);
+    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__d1_qp"), 1);
+    EXPECT_EQ(std::count(internal.begin(), internal.end(), "__d2_qp"), 0);
 }
 
 // ============================================================================

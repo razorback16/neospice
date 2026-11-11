@@ -1,5 +1,6 @@
 #pragma once
 #include "core/circuit.hpp"
+#include "core/signal_lookup.hpp"
 #include "core/sim_status.hpp"
 #include <string>
 #include <map>
@@ -66,6 +67,7 @@ struct NoiseResult {
 
     const std::vector<double>& device_noise_density(const std::string& name) const {
         auto it = device_noise.find(name);
+        if (it == device_noise.end()) it = device_noise.find(ascii_lower(name));
         if (it != device_noise.end()) return it->second;
         throw std::out_of_range("Noise device not found: " + name);
     }

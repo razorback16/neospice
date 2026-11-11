@@ -264,7 +264,7 @@ TEST_F(BsimsoiValidation, ReverseSoaLimitsAreModelParametersLikeNgspice47) {
 TEST_F(BsimsoiValidation, ReverseGateSourceSoaLimitIsCheckedLikeNgspice47) {
     const std::string err =
         soi_tran_stderr(*ngspice_, sim_, "bsimsoi_soa_reverse_tran.cir");
-    EXPECT_NE(err.find("SOA violation in M1: Vgs = -0.55 (limit 0.5)"), std::string::npos)
+    EXPECT_NE(err.find("SOA violation in m1: Vgs = -0.55 (limit 0.5)"), std::string::npos)
         << err;
 }
 
@@ -272,7 +272,7 @@ TEST_F(BsimsoiValidation, ReverseGateSourceSoaLimitIsCheckedLikeNgspice47) {
 // against vds_max (47 first reports "Vds=1.02 has exceeded Vds_max=1").
 TEST_F(BsimsoiValidation, DrainSourceSoaLimitIsCheckedLikeNgspice47) {
     const std::string err = soi_tran_stderr(*ngspice_, sim_, "bsimsoi_soa_vds_tran.cir");
-    EXPECT_NE(err.find("SOA violation in M1: Vds = 1.02 (limit 1)"), std::string::npos)
+    EXPECT_NE(err.find("SOA violation in m1: Vds = 1.02 (limit 1)"), std::string::npos)
         << err;
 }
 
@@ -285,7 +285,8 @@ TEST_F(BsimsoiValidation, DrainSourceSoaLimitIsCheckedLikeNgspice47) {
 namespace {
 
 // 47 names device-internal nodes v(<instance>#<node>) in its results.
-// neospice keeps the same nodes as __<instance>_<Node> outside DCResult, so
+// neospice keeps the same nodes as __<instance>_<Node> outside DCResult (the
+// instance name lowercase, as tokenize() reads it), so
 // their operating-point values are read from the stored solution.
 void add_internal_node_voltages(const Circuit& ckt, const DCResult& expected,
                                 DCResult& actual) {
@@ -296,7 +297,6 @@ void add_internal_node_voltages(const Circuit& ckt, const DCResult& expected,
         if (hash == std::string::npos) continue;
         std::string inst = key.substr(2, hash - 2);
         std::string node = key.substr(hash + 1, key.size() - hash - 2);
-        for (auto& c : inst) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         node[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(node[0])));
         const auto id = static_cast<int32_t>(ckt.find_node("__" + inst + "_" + node));
         actual.node_voltages[key] = op->at(static_cast<std::size_t>(id));

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/circuit.hpp"
+#include "core/signal_lookup.hpp"
 #include "core/sim_status.hpp"
 #include <stdexcept>
 #include <string>
@@ -22,6 +23,9 @@ struct SensResult {
     const Entry& find(const std::string& element) const {
         for (const auto& e : entries)
             if (e.element == element) return e;
+        const std::string lower = ascii_lower(element);
+        for (const auto& e : entries)
+            if (e.element == lower) return e;
         throw std::out_of_range("Sensitivity entry not found: " + element);
     }
 

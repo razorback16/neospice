@@ -131,7 +131,7 @@ TEST_F(LibTest, OnlySelectedSectionIncluded) {
         NetlistParser parser;
         auto ckt = parser.parse_file(main_path.string());
         ASSERT_EQ(ckt.devices().size(), 1u);
-        EXPECT_EQ(ckt.devices()[0]->name(), "R_tt");
+        EXPECT_EQ(ckt.devices()[0]->name(), "r_tt");
     }
 
     // Select ff — should only get R_ff
@@ -144,7 +144,7 @@ TEST_F(LibTest, OnlySelectedSectionIncluded) {
         NetlistParser parser;
         auto ckt = parser.parse_file(main_path.string());
         ASSERT_EQ(ckt.devices().size(), 1u);
-        EXPECT_EQ(ckt.devices()[0]->name(), "R_ff");
+        EXPECT_EQ(ckt.devices()[0]->name(), "r_ff");
     }
 }
 
@@ -166,7 +166,7 @@ TEST_F(LibTest, RelativePath) {
     NetlistParser parser;
     auto ckt = parser.parse_file(main_path.string());
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R_rel");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r_rel");
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ TEST_F(LibTest, QuotedFilename) {
     NetlistParser parser;
     auto ckt = parser.parse_file(main_path.string());
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R_q");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r_q");
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +209,7 @@ TEST_F(LibTest, CaseInsensitiveSection) {
     NetlistParser parser;
     auto ckt = parser.parse_file(main_path.string());
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R_case");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r_case");
 }
 
 // ---------------------------------------------------------------------------
@@ -257,7 +257,7 @@ TEST_F(LibTest, NestedIncludeInLibSection) {
     NetlistParser parser;
     auto ckt = parser.parse_file(main_path.string());
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R_extra");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r_extra");
 }
 
 // ---------------------------------------------------------------------------
@@ -281,7 +281,7 @@ TEST_F(LibTest, BareEndl) {
     NetlistParser parser;
     auto ckt = parser.parse_file(main_path.string());
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R_bare");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r_bare");
 }
 
 // ---------------------------------------------------------------------------
@@ -302,7 +302,7 @@ TEST_F(LibTest, CaseInsensitiveDirective) {
     NetlistParser parser;
     auto ckt = parser.parse_file(main_path.string());
     ASSERT_EQ(ckt.devices().size(), 1u);
-    EXPECT_EQ(ckt.devices()[0]->name(), "R_upper");
+    EXPECT_EQ(ckt.devices()[0]->name(), "r_upper");
 }
 
 // ---------------------------------------------------------------------------
@@ -349,6 +349,6 @@ TEST_F(LibTest, MultipleLibCalls) {
     ASSERT_EQ(ckt.devices().size(), 2u);
     std::set<std::string> names;
     for (const auto& dev : ckt.devices()) names.insert(dev->name());
-    EXPECT_NE(names.find("R_lib1"), names.end());
-    EXPECT_NE(names.find("R_lib2"), names.end());
+    EXPECT_NE(names.find("r_lib1"), names.end());
+    EXPECT_NE(names.find("r_lib2"), names.end());
 }

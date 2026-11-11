@@ -228,8 +228,8 @@ K1 L1 L2 0.99
     }
     ASSERT_NE(ki, nullptr);
     EXPECT_DOUBLE_EQ(ki->coupling(), 0.99);
-    EXPECT_EQ(ki->inductor1()->name(), "L1");
-    EXPECT_EQ(ki->inductor2()->name(), "L2");
+    EXPECT_EQ(ki->inductor1()->name(), "l1");
+    EXPECT_EQ(ki->inductor2()->name(), "l2");
 }
 
 TEST(CoupledInductorParser, UnknownInductorThrows) {

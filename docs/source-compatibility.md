@@ -126,6 +126,33 @@ specific inductance) are recomputed with them; 47 computes them once at
 setup. `NativePassive47Test.*` in `tests/unit/test_native_passive47.cpp`
 compares each item with ngspice 47.
 
+## Letter case
+
+ngspice 47 `inp_read` (`inpcom.c:1704-1825`) lowercases every physical input
+line as it reads it, and neospice's tokenizer does the same. So `A` and `a` are
+one node, `V1` and `v1` one instance, and the names in subcircuit bodies, X
+cards, F/H/W controls, K inductor lists, `.ic`, `.nodeset`, `.save`, `.print`
+and `.meas` all compare in lowercase. Every output vector and measurement name
+is lowercase. The exceptions are the ones 47 has (lowercasing uses ASCII only):
+
+- A line that starts with `.lib` or `.inc` keeps its case, so `.include` and
+  `.lib` file names keep theirs. Its `+` continuation lines are lowercased.
+- A `.model` line that names `filesource`, `table2d`, `table3d`, `d_state`,
+  `d_source`, `d_process` or `d_cosim` keeps the case of its quoted text when
+  it holds exactly one pair of double quotes (`keep_case_of_cider_param`).
+- A line that starts with `plot`, `gnuplot` or `hardcopy` keeps the token
+  after `title`, `xlabel` or `ylabel`. A line that starts with `print`,
+  `eprint`, `eprvcd` or `asciiplot` keeps the text after its first `>`.
+
+Any other quoted text is lowercased. The reference build has no CIDER, so the
+CIDER exceptions in `inp_read` do not apply. The `.control` exceptions do not
+apply either, because neospice drops `.control` blocks. A result lookup by name
+(`voltage`, `current`, `find_node`, `node_index` and the Python bindings)
+tries the exact name, then the lowercase name, as 47 `findvec` does
+(`vectors.c:183-201`). A circuit built through the C++ API keeps the case of
+its names.
+`ParserPsaCompare.*CaseInsensitive*` cover these cases against 47.
+
 ## Names and nodes on device cards
 
 Instance names and node names are read as ngspice 47 reads them:

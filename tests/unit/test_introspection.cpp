@@ -88,7 +88,7 @@ TEST_F(IntrospectionTest, DevicesAtGround) {
 TEST_F(IntrospectionTest, FindDevice) {
     auto* dev = ckt.find_device_ptr("R1");
     ASSERT_NE(dev, nullptr);
-    EXPECT_EQ(dev->name(), "R1");
+    EXPECT_EQ(dev->name(), "r1");
 
     EXPECT_EQ(ckt.find_device_ptr("nonexistent"), nullptr);
 }

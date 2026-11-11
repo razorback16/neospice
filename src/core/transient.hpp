@@ -1,5 +1,6 @@
 #pragma once
 #include "core/circuit.hpp"
+#include "core/signal_lookup.hpp"
 #include "core/dc.hpp"
 #include "core/sim_status.hpp"
 #include "core/timestep.hpp"
@@ -21,19 +22,13 @@ struct TransientResult {
     int rejected_steps = 0;  // diagnostic
 
     const std::vector<double>& voltage(const std::string& node) const {
-        std::string key = "v(" + node + ")";
-        auto it = voltages.find(key);
-        if (it != voltages.end()) return it->second;
-        it = voltages.find(node);
+        auto it = find_signal(voltages, "v", node);
         if (it != voltages.end()) return it->second;
         throw std::out_of_range("Transient voltage not found: " + node);
     }
 
     const std::vector<double>& current(const std::string& dev) const {
-        std::string key = "i(" + dev + ")";
-        auto it = currents.find(key);
-        if (it != currents.end()) return it->second;
-        it = currents.find(dev);
+        auto it = find_signal(currents, "i", dev);
         if (it != currents.end()) return it->second;
         throw std::out_of_range("Transient current not found: " + dev);
     }

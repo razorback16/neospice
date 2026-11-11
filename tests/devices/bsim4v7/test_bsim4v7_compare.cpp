@@ -376,7 +376,7 @@ TEST_F(NgspiceCompareTest, ReverseGateSourceSoaLimitIsCheckedLikeNgspice47) {
     auto run = sim_.run(ckt);
     const std::string err = testing::internal::GetCapturedStderr();
     ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
-    EXPECT_NE(err.find("SOA violation in M1: Vgs = -0.55 (limit 0.5)"), std::string::npos)
+    EXPECT_NE(err.find("SOA violation in m1: Vgs = -0.55 (limit 0.5)"), std::string::npos)
         << err;
 }
 

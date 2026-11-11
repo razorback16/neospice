@@ -1,5 +1,6 @@
 #pragma once
 #include "core/circuit.hpp"
+#include "core/signal_lookup.hpp"
 #include "core/sim_status.hpp"
 #include "core/newton.hpp"
 #include "neospice/types.hpp"
@@ -16,19 +17,13 @@ struct DCResult {
     std::map<std::string, double> branch_currents;
 
     double voltage(const std::string& node) const {
-        std::string key = "v(" + node + ")";
-        auto it = node_voltages.find(key);
-        if (it != node_voltages.end()) return it->second;
-        it = node_voltages.find(node);
+        auto it = find_signal(node_voltages, "v", node);
         if (it != node_voltages.end()) return it->second;
         throw std::out_of_range("DC voltage not found: " + node);
     }
 
     double current(const std::string& dev) const {
-        std::string key = "i(" + dev + ")";
-        auto it = branch_currents.find(key);
-        if (it != branch_currents.end()) return it->second;
-        it = branch_currents.find(dev);
+        auto it = find_signal(branch_currents, "i", dev);
         if (it != branch_currents.end()) return it->second;
         throw std::out_of_range("DC current not found: " + dev);
     }
@@ -78,19 +73,13 @@ struct DCSweepResult {
     std::map<std::string, std::vector<double>> currents;
 
     const std::vector<double>& voltage(const std::string& node) const {
-        std::string key = "v(" + node + ")";
-        auto it = voltages.find(key);
-        if (it != voltages.end()) return it->second;
-        it = voltages.find(node);
+        auto it = find_signal(voltages, "v", node);
         if (it != voltages.end()) return it->second;
         throw std::out_of_range("DC sweep voltage not found: " + node);
     }
 
     const std::vector<double>& current(const std::string& dev) const {
-        std::string key = "i(" + dev + ")";
-        auto it = currents.find(key);
-        if (it != currents.end()) return it->second;
-        it = currents.find(dev);
+        auto it = find_signal(currents, "i", dev);
         if (it != currents.end()) return it->second;
         throw std::out_of_range("DC sweep current not found: " + dev);
     }

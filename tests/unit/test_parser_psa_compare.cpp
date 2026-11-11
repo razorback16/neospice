@@ -13,6 +13,8 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <sstream>
 #include <string>
 #include <unistd.h>
 #include <utility>
@@ -3532,5 +3534,150 @@ R3 p15 0 1k
     EXPECT_NEAR(neo.node_voltages.at("v(s1)"), -2.0, 1e-12);
     EXPECT_NEAR(neo.node_voltages.at("v(s15)"), -std::pow(2.0, 1.5), 1e-12);
     EXPECT_NEAR(neo.node_voltages.at("v(p15)"), 0.0, 1e-12);
+    std::filesystem::remove(path);
+}
+
+// ngspice 47 inp_read (inpcom.c:1817-1819) lowercases every input line except
+// .lib/.include lines, so "A" and "a" name one node, "V1" and "v1" one
+// instance, and every output vector name is lowercase.
+TEST(ParserPsaCompare, NodeNamesAreCaseInsensitiveLikeNgspice47) {
+    expect_op_matches_ngspice47("node_case_top", R"(node names fold case
+V1 A 0 1
+R1 a b 1k
+R2 B 0 1k
+.op
+.end
+)");
+}
+
+TEST(ParserPsaCompare, SubcircuitNodeNamesAreCaseInsensitiveLikeNgspice47) {
+    expect_op_matches_ngspice47("node_case_subckt", R"(subcircuit names fold case
+.subckt DIV IN Out
+R1 in MID 1k
+R2 mid OUT 1k
+R3 out 0 2k
+.ends Div
+V1 Top 0 2
+X1 top OUTX div
+Xb TOP outb DIV
+Rl outx 0 1meg
+Rb OUTB 0 2meg
+.op
+.end
+)");
+}
+
+TEST(ParserPsaCompare, ControllingSourceNamesAreCaseInsensitiveLikeNgspice47) {
+    expect_op_matches_ngspice47("node_case_control", R"(controlling names fold case
+Vsense IN 0 1
+R1 in 0 1k
+F1 0 A vSENSE 2
+Ra a 0 1k
+H1 B 0 VSENSE 1k
+Rb b 0 1k
+E1 C 0 A 0 2
+Rc c 0 1k
+G1 0 D a 0 1m
+Rd d 0 1k
+Bc E 0 I=I(vsense)*2
+Re e 0 1k
+.op
+.end
+)");
+}
+
+// The nodeset picks which of the two stable solutions the operating point
+// takes; v(q) is 0 without it.
+TEST(ParserPsaCompare, NodesetNodeNameIsCaseInsensitiveLikeNgspice47) {
+    expect_op_matches_ngspice47("node_case_nodeset", R"(nodeset name folds case
+B1 Q 0 V=tanh(4*v(q))
+R1 q 0 1k
+.nodeset V(Q)=-0.9
+.op
+.end
+)");
+}
+
+TEST(ParserPsaCompare, IcNodeNameIsCaseInsensitiveLikeNgspice47) {
+    expect_tran_matches_ngspice47("node_case_ic", R"(ic name folds case
+V1 in 0 1
+R1 in A 1k
+C1 a 0 1u
+R2 A 0 1k
+.ic V(a)=0.3
+.tran 10u 20u uic
+.end
+)", {1e-6, 1e-12});
+}
+
+TEST(ParserPsaCompare, CoupledInductorNamesAreCaseInsensitiveLikeNgspice47) {
+    expect_tran_matches_ngspice47("node_case_k", R"(K names fold case
+V1 in 0 sin(0 1 1k)
+R1 in A 10
+L1 a 0 1m
+L2 B 0 1m
+R2 b 0 100
+K1 l1 L2 0.9
+.tran 10u 100u
+.end
+)", {1e-6, 1e-12});
+}
+
+// .save keeps exactly the two named vectors under their lowercase names, the
+// .print card names them in another case, and each .meas reads the node whatever case it is written in; the measurement
+// names are lowercase.
+TEST(ParserPsaCompare, SaveAndMeasNamesAreCaseInsensitiveLikeNgspice47) {
+    const std::string text = R"(save and meas names fold case
+V1 IN 0 pulse(0 1 0 1u 1u 10u 20u)
+R1 in OUT 1k
+C1 out 0 1n
+.tran 0.1u 20u
+.meas tran TRISE trig V(Out) val=0.1 rise=1 targ v(OUT) val=0.9 rise=1
+.meas tran Vmax MAX V(out)
+.meas tran Imax MAX I(V1)
+.save V(Out) I(v1)
+.print tran V(OUT) I(V1)
+.end
+)";
+    expect_tran_matches_ngspice47("node_case_save", text, {1e-6, 1e-12});
+
+    // 47 prints each result (measure.c:470-494) and keeps it only as a
+    // numparam parameter; NGSPICE_MEAS_PRECISION sets the printed digits.
+    psa_configuration();
+    const auto path = write_deck("node_case_meas", text);
+    ::setenv("NGSPICE_MEAS_PRECISION", "15", 1);
+    NgspiceRunner ngspice;
+    ASSERT_FALSE(ngspice.run_transient(path).time.empty()) << ngspice.diagnostics();
+    ::unsetenv("NGSPICE_MEAS_PRECISION");
+    std::map<std::string, double> expected;
+    {
+        std::istringstream out(ngspice.diagnostics());
+        std::string line;
+        while (std::getline(out, line)) {
+            std::istringstream fields(line);
+            std::string channel, name, eq;
+            double value = 0;
+            if (fields >> channel >> name >> eq >> value && channel == "stdout" && eq == "=")
+                expected[name] = value;
+        }
+    }
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(run.measures.has_value());
+    const auto& actual = run.measures->values;
+    for (const char* name : {"trise", "vmax", "imax"}) {
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(expected.count(name)) << "ngspice 47 has no vector " << name;
+        ASSERT_TRUE(actual.count(name)) << "neospice has no measurement " << name;
+        EXPECT_NEAR(actual.at(name), expected.at(name),
+                    1e-6 * std::abs(expected.at(name)) + 1e-15);
+    }
+    // Callers may look a vector up in any case, as 47 findvec does.
+    const auto& tran = std::get<TransientResult>(run.analysis);
+    EXPECT_EQ(&tran.voltage("OUT"), &tran.voltage("out"));
+    EXPECT_EQ(&tran.current("V1"), &tran.current("v1"));
+    EXPECT_NO_THROW((void)ckt.find_node("OuT"));
     std::filesystem::remove(path);
 }

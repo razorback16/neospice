@@ -9,7 +9,7 @@ TEST(Tokenizer, SimpleLine) {
     auto lines = tokenize("R1 net1 0 1k\n");
     ASSERT_EQ(lines.size(), 1u);
     EXPECT_EQ(lines[0].tokens.size(), 4u);
-    EXPECT_EQ(lines[0].tokens[0], "R1");
+    EXPECT_EQ(lines[0].tokens[0], "r1");
     EXPECT_EQ(lines[0].tokens[3], "1k");
 }
 
@@ -59,8 +59,8 @@ TEST(Tokenizer, IndentedComment) {
 TEST(Tokenizer, ControlBlockSkipped) {
     auto lines = tokenize("title\nR1 in out 1k\n  .CONTROL\nlet out 0 1\n+ 2\nrun\n.endc\nR2 out 0 1k\n");
     ASSERT_EQ(lines.size(), 2u);
-    EXPECT_EQ(lines[0].tokens[0], "R1");
-    EXPECT_EQ(lines[1].tokens[0], "R2");
+    EXPECT_EQ(lines[0].tokens[0], "r1");
+    EXPECT_EQ(lines[1].tokens[0], "r2");
 }
 
 TEST(Tokenizer, Comments) {
@@ -84,12 +84,12 @@ TEST(Tokenizer, DollarLineStartComment) {
     // it. So the trailing tokens must survive.
     auto c = tokenize("$ this whole line is a comment\nR1 a b 1k\n");
     ASSERT_EQ(c.size(), 1u);
-    EXPECT_EQ(c[0].tokens[0], "R1");
+    EXPECT_EQ(c[0].tokens[0], "r1");
 
     auto node = tokenize("* t\nR1 a $N_0002 1k\n");
     ASSERT_EQ(node.size(), 1u);
     EXPECT_EQ(node[0].tokens.size(), 4u);
-    EXPECT_EQ(node[0].tokens[2], "$N_0002");
+    EXPECT_EQ(node[0].tokens[2], "$n_0002");
 }
 
 TEST(Tokenizer, DotCommand) {
@@ -101,7 +101,7 @@ TEST(Tokenizer, DotCommand) {
 TEST(Tokenizer, TitleLine) {
     auto lines = tokenize("My Circuit\nR1 a b 1k\n.end\n");
     ASSERT_EQ(lines.size(), 1u);
-    EXPECT_EQ(lines[0].tokens[0], "R1");
+    EXPECT_EQ(lines[0].tokens[0], "r1");
 }
 
 TEST(Tokenizer, CaseInsensitive) {

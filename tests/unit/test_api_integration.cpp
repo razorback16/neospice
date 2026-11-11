@@ -365,12 +365,12 @@ C1 out 0 1n
     EXPECT_NE(v1_id, c1_id);
 
     // name(DevId) round-trips
-    EXPECT_EQ(std::string(ckt.name(r1_id)), "R1");
-    EXPECT_EQ(std::string(ckt.name(v1_id)), "V1");
+    EXPECT_EQ(std::string(ckt.name(r1_id)), "r1");
+    EXPECT_EQ(std::string(ckt.name(v1_id)), "v1");
 
     // device_info(DevId)
     DeviceInfo r1_info = ckt.device_info(r1_id);
-    EXPECT_EQ(r1_info.name, "R1");
+    EXPECT_EQ(r1_info.name, "r1");
     EXPECT_EQ(r1_info.type, "R");
     EXPECT_EQ(r1_info.nodes.size(), 2u);
     EXPECT_TRUE(r1_info.value.has_value());

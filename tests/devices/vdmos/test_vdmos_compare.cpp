@@ -146,7 +146,7 @@ TEST_F(VDMOSValidation, GeneratedInternalNodesAreModeledButPrivate) {
     // Only the Rg/Rb device allocates them, and both stay private. The exact
     // names are asserted because docs/kicad-experiment.md quotes them as the
     // neospice counterparts of the two excluded reference observables.
-    const std::vector<std::string> expected{"__M1_body_diode", "__M1_gate"};
+    const std::vector<std::string> expected{"__m1_body_diode", "__m1_gate"};
     ASSERT_EQ(internal, expected) << "internal nodes: " << internal.size();
     for (const auto& name : internal) {
         EXPECT_TRUE(ckt.is_internal_node(ckt.node_index(name)));
