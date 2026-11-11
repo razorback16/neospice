@@ -11,6 +11,7 @@ struct TFResult {
     double transfer_function;  // output/input
     double input_impedance;    // Ohms
     double output_impedance;   // Ohms
+    bool save_given = false;  // the deck has a .save card (see NoiseResult)
     SimStatus status;
 };
 

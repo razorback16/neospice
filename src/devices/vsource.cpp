@@ -16,6 +16,7 @@ void VSource::set_branch_index(int32_t idx) {
 }
 
 void VSource::set_ac(double mag, double phase_deg) {
+    ac_given_     = true;
     ac_mag_       = mag;
     ac_phase_deg_ = phase_deg;
 }

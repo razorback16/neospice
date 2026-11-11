@@ -31,11 +31,41 @@ static std::string to_lower(std::string s) {
     return s;
 }
 
+// ngspice 47 ninteg.c Nintegrate: the integral over one frequency step of the
+// power law through (lastFreq, exp(lnLast)) and (freq, density).
+static double nintegrate(double density, double ln_density, double ln_last_density,
+                         double freq_step, double ln_freq, double ln_last_freq) {
+    constexpr double kThreshold = 1e-10;  // N_INTFTHRESH, N_INTUSELOG
+    auto limexp = [](double x) {
+        return x > 700 ? std::exp(700.0) * (1.0 + x - 700.0) : std::exp(x);
+    };
+    double exponent = (ln_density - ln_last_density) / (ln_freq - ln_last_freq);
+    if (std::fabs(exponent) < kThreshold) return density * freq_step;
+    const double a = limexp(ln_density - exponent * ln_freq);
+    exponent += 1.0;
+    if (std::fabs(exponent) < kThreshold) return a * (ln_freq - ln_last_freq);
+    return a * ((limexp(exponent * ln_freq) - limexp(exponent * ln_last_freq)) / exponent);
+}
+
+// noisean.c AlmostEqualUlps(start, stop, 3).
+static bool almost_equal_ulps(double a, double b) {
+    if (a == b) return true;
+    if (std::signbit(a) != std::signbit(b)) return false;
+    double lo = std::min(a, b);
+    const double hi = std::max(a, b);
+    for (int i = 0; i < 3; ++i) {
+        lo = std::nextafter(lo, hi);
+        if (lo == hi) return true;
+    }
+    return false;
+}
+
 NoiseResult solve_noise(Circuit& ckt,
                         const std::string& output_node,
                         const std::string& input_src,
                         ACMode mode,
-                        int npoints, double fstart, double fstop) {
+                        int npoints, double fstart, double fstop,
+                        int pts_per_summary) {
     require_no_hertz_expressions(ckt, "Noise analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
@@ -169,6 +199,24 @@ NoiseResult solve_noise(Circuit& ckt,
     // ---------------------------------------------------------------
     NoiseResult noise_result;
     noise_result.frequency = freqs;
+    noise_result.input_is_current = input_is != nullptr;
+    noise_result.per_device_summary = pts_per_summary != 0;
+    noise_result.keepopinfo = ckt.options.keepopinfo;
+    noise_result.log_sweep = mode != ACMode::LIN;
+    // noisean.c: a one-step LIN sweep, or equal start and stop, has no
+    // integrated plot.
+    noise_result.integrated_plot =
+        !(mode == ACMode::LIN && npoints == 1) && !almost_equal_ulps(fstart, fstop);
+    // Per-source history of ln(output density) for Nintegrate, and the
+    // previous frequency (data->lstFreq starts at the start frequency).
+    std::vector<std::vector<double>> last_ln(ckt.devices().size());
+    double last_freq = freqs.front();
+    constexpr double kMinLog = 1e-38;  // N_MINLOG
+    for (const auto& dev : ckt.devices()) {
+        // Correlated sources are not integrated generator by generator.
+        if (!dev->correlated_noise_sources(1.0, dc_solution).empty())
+            noise_result.integration_exact = false;
+    }
     noise_result.output_noise_density.resize(freqs.size(), 0.0);
     noise_result.input_noise_density.resize(freqs.size(), 0.0);
 
@@ -242,6 +290,16 @@ NoiseResult solve_noise(Circuit& ckt,
         solver->solve_complex_transposed(rhs_adj);
         // rhs_adj[2i] = Re(adj[i]), rhs_adj[2i+1] = Im(adj[i])
 
+        // Match ngspice noisean.c / noisedef.h: N_MINGAIN bounds squared
+        // transfer gain, including zero gain, before referring noise to input.
+        // It is an analysis convention, independent of comparison tolerances.
+        constexpr double min_gain_squared = 1e-20;
+        const double inverse_gain_squared = 1.0 / std::max(gain_sq, min_gain_squared);
+        const double ln_gain_inverse = std::log(inverse_gain_squared);
+        const double freq_step = freqs[fi] - last_freq;
+        const double ln_freq = std::log(std::max(freqs[fi], kMinLog));
+        const double ln_last_freq = std::log(std::max(last_freq, kMinLog));
+
         // ---- Accumulate noise from all devices ----
         double total_output_noise = 0.0;
 
@@ -251,6 +309,9 @@ NoiseResult solve_noise(Circuit& ckt,
             if (sources.empty()) continue;
 
             double device_contribution = 0.0;
+            auto& history = last_ln[d];
+            history.resize(sources.size(), 0.0);
+            std::size_t source_index = 0;
             for (const auto& ns : sources) {
                 // Adjoint values at the two noise source nodes
                 double adj_i_re = 0.0, adj_i_im = 0.0;
@@ -271,7 +332,21 @@ NoiseResult solve_noise(Circuit& ckt,
                 double transfer_sq = diff_re * diff_re + diff_im * diff_im;
 
                 // Output noise contribution: S * |H|^2
-                device_contribution += ns.spectral_density * transfer_sq;
+                const double density = ns.spectral_density * transfer_sq;
+                device_contribution += density;
+
+                // 47 integrates every generator separately (resnoise.c).
+                const double ln_density = std::log(std::max(density, kMinLog));
+                if (freq_step != 0.0) {
+                    noise_result.integrated_output +=
+                        nintegrate(density, ln_density, history[source_index], freq_step,
+                                   ln_freq, ln_last_freq);
+                    noise_result.integrated_input +=
+                        nintegrate(density * inverse_gain_squared, ln_density + ln_gain_inverse,
+                                   history[source_index] + ln_gain_inverse, freq_step,
+                                   ln_freq, ln_last_freq);
+                }
+                history[source_index++] = ln_density;
             }
 
             total_output_noise += device_contribution;
@@ -328,18 +403,15 @@ NoiseResult solve_noise(Circuit& ckt,
             const double density = ckt.devices()[d]->adjoint_noise_density(
                 freqs[fi], dc_solution, std::span<const double>(rhs_adj));
             if (density == 0.0) continue;
+            // A density formed from the adjoint is not integrated per generator.
+            noise_result.integration_exact = false;
             total_output_noise += density;
             (*device_rows[d])[fi] += density;
         }
 
         noise_result.output_noise_density[fi] = total_output_noise;
-
-        // Match ngspice noisean.c / noisedef.h: N_MINGAIN bounds squared
-        // transfer gain, including zero gain, before referring noise to input.
-        // It is an analysis convention, independent of comparison tolerances.
-        constexpr double min_gain_squared = 1e-20;
-        const double inverse_gain_squared = 1.0 / std::max(gain_sq, min_gain_squared);
         noise_result.input_noise_density[fi] = total_output_noise * inverse_gain_squared;
+        last_freq = freqs[fi];
     }
 
     // NIacIter leaves the real part of the unit-input solution in CKTrhsOld

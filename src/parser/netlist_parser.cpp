@@ -3594,6 +3594,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 ncmd.npoints = parse_spice_int(tokens[4]);
                 ncmd.fstart = parse_spice_number(tokens[5]);
                 ncmd.fstop = parse_spice_number(tokens[6]);
+                // dot_noise: an optional points-per-summary integer.
+                if (tokens.size() > 7) ncmd.pts_per_summary = parse_spice_int(tokens[7]);
                 ckt.analyses.push_back(ncmd);
             } else if (first == ".dc") {
                 // .dc Vsrc1 start1 stop1 step1 [Vsrc2 start2 stop2 step2]
@@ -3651,6 +3653,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         else if (flag == "noopiter") ckt.options.noopiter = true;
                         // cktsopt.c OPT_NOOPAC (IF_FLAG).
                         else if (flag == "noopac") ckt.options.noopac = true;
+                        // cktsopt.c OPT_KEEPOPINFO (IF_FLAG).
+                        else if (flag == "keepopinfo") ckt.options.keepopinfo = true;
                         // cktop.c asks cp_getvar("dyngmin", CP_BOOL).
                         else if (flag == "dyngmin") ckt.options.dyngmin = true;
                         continue;
@@ -3691,13 +3695,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             } else if (key == "gminfactor") {
                                 ckt.options.gminfactor = val;
                             } else if (key == "gminsteps" || key == "srcsteps" ||
-                                       key == "noopiter" || key == "noopac") {
+                                       key == "noopiter" || key == "noopac" ||
+                                       key == "keepopinfo") {
                                 // IF_INTEGER and IF_FLAG options: if_option
                                 // rounds a real with floor(x + 0.5).
                                 const int iv = static_cast<int>(std::floor(val + 0.5));
                                 if (key == "gminsteps") ckt.options.gminsteps = iv;
                                 else if (key == "srcsteps") ckt.options.srcsteps = iv;
                                 else if (key == "noopac") ckt.options.noopac = (iv != 0);
+                                else if (key == "keepopinfo") ckt.options.keepopinfo = (iv != 0);
                                 else ckt.options.noopiter = (iv != 0);
                             } else if (key == "xmu") {
                                 // ngspice 47 cktsopt.c OPT_XMU stores the value

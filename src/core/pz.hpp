@@ -18,6 +18,8 @@ struct PZResult {
     PZTransferType transfer_type;
     std::string input_pos, input_neg;
     std::string output_pos, output_neg;
+    bool save_given = false;  // the deck has a .save card (see NoiseResult)
+    bool keepopinfo = false;  // .options keepopinfo: 47 adds an operating-point plot
     SimStatus status;
 };
 

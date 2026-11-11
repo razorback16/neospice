@@ -61,6 +61,7 @@ add_executable(neospice_tests
     unit/test_nodeset_ic_compare.cpp
     unit/test_cktop_policy_compare.cpp
     unit/test_analysis_order_compare.cpp
+    unit/test_analysis_raw_compare.cpp
     unit/test_noopac_compare.cpp
     unit/test_bsim4v7_ucb_setup.cpp
     unit/test_bsim4v7_shim_load_fields.cpp
@@ -161,6 +162,7 @@ target_include_directories(neospice_tests PRIVATE
 
 target_compile_definitions(neospice_tests PRIVATE
     TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits"
+    NEOSPICE_CLI_PATH="${CMAKE_BINARY_DIR}/neospice"
 )
 
 gtest_discover_tests(neospice_tests)

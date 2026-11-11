@@ -299,19 +299,25 @@ SimulationResult Simulator::run(Circuit& ckt) {
             },
             [&](const NoiseCmd& c) {
                 auto nr = solve_noise(ckt, c.output, c.input_src,
-                                      c.mode, c.npoints, c.fstart, c.fstop);
+                                      c.mode, c.npoints, c.fstart, c.fstop,
+                                      c.pts_per_summary);
+                nr.save_given = !ckt.save_signals.empty();
                 result.analysis = std::move(nr);
             },
             [&](const TFCmd& c) {
-                result.analysis = solve_tf(ckt, c.output, c.input_src);
+                auto tf = solve_tf(ckt, c.output, c.input_src);
+                tf.save_given = !ckt.save_signals.empty();
+                result.analysis = std::move(tf);
             },
             [&](const SensCmd& c) {
                 result.analysis = solve_sens(ckt, c.output);
             },
             [&](const PZCmd& c) {
-                result.analysis = solve_pz(ckt, c.in_pos, c.in_neg,
-                                           c.out_pos, c.out_neg,
-                                           c.transfer, c.type);
+                auto pz = solve_pz(ckt, c.in_pos, c.in_neg,
+                                   c.out_pos, c.out_neg,
+                                   c.transfer, c.type);
+                pz.save_given = !ckt.save_signals.empty();
+                result.analysis = std::move(pz);
             }
         }, cmd);
     }

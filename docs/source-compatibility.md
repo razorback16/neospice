@@ -219,12 +219,57 @@ the list (`cktnewan.c:33-35`). The deck order of the cards has no effect.
 
 The raw file has one plot for each analysis, in the order the analyses ran,
 as 47 writes each plot when its analysis runs. The DC sweep plot is named
-`DC transfer characteristic`, as in 47. neospice writes no raw plot for
-noise, `.tf`, `.sens` or `.pz`, but 47 does. `SimulationResult::analysis`
+`DC transfer characteristic`, as in 47. `SimulationResult::analysis`
 holds the analysis that ran last, and `earlier_analyses` holds the others in
 run order. `.meas` cards use the analysis that ran last, like
 `ci_last_an` (`outitf.c:215`, `runcoms.c:380`). `.print`, `.plot` and `.four`
 use the newest result of their type.
+
+### Raw plots of noise, `.tf` and `.pz`
+
+The CLI and `write_raw` write these plots as 47 does in batch mode
+(`-b -r`), with 47's vector names, types and order:
+
+- **Noise** (`noisean.c`, `cktnoise.c`): `Noise Spectral Density Curves` with
+  `frequency` (`grid=3` for DEC and OCT), `onoise_spectrum` and
+  `inoise_spectrum`, the densities as square roots (`voltage-density`;
+  `inoise_spectrum` is `current-density` for an I input). A sweep from one
+  frequency to another adds `Integrated Noise` with `v(onoise_total)` and
+  `v(inoise_total)` (`i(inoise_total)` for an I input), one point and no scale
+  vector. A one-step LIN sweep or equal start and stop frequencies has only
+  the first plot. 47 integrates every generator of every device separately
+  with `Nintegrate` (`ninteg.c`), using the gain of the current frequency for
+  the input noise, and neospice does the same for each noise source. It
+  refuses the integrated plot when a device forms its density from the adjoint
+  or from correlated sources, which it does not integrate per generator. The
+  VBIC noise sources follow the defect exclusions in
+  [VBIC compatibility](vbic-compatibility.md), so a VBIC noise plot differs
+  from 47's.
+- **`.tf`** (`tfanal.c`): `Transfer Function` with `v(Transfer_function)`,
+  `v(<input source>#Input_impedance)` and, for a voltage output,
+  `v(output_impedance_at_V(<nodes>))` or, for a current output,
+  `v(<output source>#Output_impedance)`; one point, no scale vector.
+- **`.pz`** (`pzan.c`, `cktpzset.c`): `Pole-Zero Analysis`, complex vectors
+  `v(pole(n))` then `v(zero(n))`; a root with an imaginary part is followed
+  by its conjugate. The roots are the finite generalized eigenvalues of
+  `G + sC`: for the poles of a voltage input, bordered by the input nodes (47
+  finds the roots of Vi/Ii); for the poles of a current input, the plain
+  matrix; for the zeros, bordered by the input and output nodes (Vo/Ii).
+  A V source with an AC keyword is open in this matrix and a DC source is a
+  short (`vsrcpzld.c`). Roots are in ascending real part, with a conjugate
+  pair after its first member. 47's Muller search ends with a root that has a
+  small error and sometimes stops (`Warning: Pole-zero iteration limit
+  reached; giving up`) and then writes fewer roots than the circuit has;
+  neospice writes all of them.
+
+neospice refuses with `UnsupportedInputError`, before it creates the file, a
+plot it cannot write as 47 does: `.sens` (47 writes one vector for every
+instance and model parameter of every device, `sgen.c`), `.noise` with a
+points-per-summary value (a vector for every generator of every device) and
+noise or `.pz` under `.options keepopinfo` (an operating-point plot) and with
+a `.save` card (`beginPlot` keeps only the saved vectors). neospice does not
+check that a `.noise` input source has an AC value, which 47 requires
+(`noisean.c`).
 
 The following state carries from one analysis to the next within a run:
 

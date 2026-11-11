@@ -89,8 +89,26 @@ int main(int argc, char* argv[]) {
                     neospice::write_raw(path, sw, ckt.title);
                     std::cout << "DC sweep results written to " << path << "\n";
                 },
-                [](const auto&) {
-                    // NoiseResult, TFResult, SensResult, PZResult — no raw writer
+                [&](const neospice::NoiseResult& noise) {
+                    auto path = std::filesystem::path(output_path)
+                        .replace_extension(".noise.raw").string();
+                    neospice::write_raw(path, noise, ckt.title);
+                    std::cout << "Noise results written to " << path << "\n";
+                },
+                [&](const neospice::TFResult& tf) {
+                    auto path = std::filesystem::path(output_path)
+                        .replace_extension(".tf.raw").string();
+                    neospice::write_raw(path, tf, ckt.title);
+                    std::cout << "Transfer function results written to " << path << "\n";
+                },
+                [&](const neospice::PZResult& pz) {
+                    auto path = std::filesystem::path(output_path)
+                        .replace_extension(".pz.raw").string();
+                    neospice::write_raw(path, pz, ckt.title);
+                    std::cout << "Pole-zero results written to " << path << "\n";
+                },
+                [&](const neospice::SensResult& sens) {
+                    neospice::write_raw(output_path, sens, ckt.title);
                 }
             }, result.analysis);
         } else {

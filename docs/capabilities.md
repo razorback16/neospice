@@ -31,7 +31,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 - **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines. Reference-verified noise cells exist only for BJT, BSIM3v32, BSIM4, Diode, HiSIM2, HiSIM_HV, JFET, MES, MOS1/2/3/9 and VBIC. The matrix has none for B, BSIM3, BSIM4v7, BSIMSOI, HFET1/2, JFET2, K and O, and marks VDMOS noise `X` (rejected)
 - **Transfer Function** (.tf) — gain + input/output impedance. Solves on the factorization the operating point leaves, with only the diagonal conductance of its last Newton iteration as in tfanal.c (no gmin on node equations)
 - **Sensitivity** (.sens): finite-difference DC derivatives for effective resistor resistance and independent-source DC values. Semiconductor model parameters and AC sensitivity are unsupported. Failed baselines or perturbations stop analysis. With `no_throw`, results contain failure status and completed entries only. Check `status.converged` before using them. Parameters restore after analysis, and the perturbed operating-point cache clears.
-- **Pole-Zero** (.pz) — transfer function poles and zeros
+- **Pole-Zero** (.pz) — transfer function poles and zeros, as the finite roots of 47's functions Vi/Ii (poles of a voltage input), the determinant (poles of a current input) and Vo/Ii (zeros), found by generalized eigenvalues. The matrix is the AC stamp with an AC V source open (`vsrcpzld.c`). Not ported: the `*pzld.c` loads that differ from the AC load (ASRC, K)
 - **Fourier** (.four) — harmonic decomposition + THD
 - **Parameter Sweep** (.step) — nested sweeps of any parameter or temperature
 
@@ -243,7 +243,10 @@ type: AC, DC sweep, `.op`, transient, `.pz`, `.tf`, noise, `.sens`, with the
 last card of a type first.
 `result.analysis` is the analysis that ran last, and `result.earlier_analyses`
 holds the others in run order. The raw file has one plot for each AC, DC
-sweep, `.op` and transient analysis, in run order. See
+sweep, `.op`, transient, `.pz`, `.tf` and noise analysis (noise adds an
+integrated plot for a sweep), in run order, with 47's vector names. `.sens`
+and what the raw plots of the other analyses cannot match are refused with
+`UnsupportedInputError`. See
 [source compatibility](source-compatibility.md#analysis-order-and-state-between-analyses).
 
 Results expose named accessors such as `voltage("out")` and `current("v1")`,

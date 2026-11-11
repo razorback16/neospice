@@ -87,6 +87,10 @@ option(NEOSPICE_BUILD_CLI "Build neospice CLI executable" ${_NATIVE_DEFAULT})
 if(NEOSPICE_BUILD_CLI)
     add_executable(neospice cli/main.cpp)
     target_link_libraries(neospice PRIVATE neospice_lib)
+    # test_analysis_raw_compare runs the CLI.
+    if(TARGET neospice_tests)
+        add_dependencies(neospice_tests neospice)
+    endif()
 endif()
 
 # Python bindings (opt-in)

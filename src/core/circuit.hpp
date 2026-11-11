@@ -107,6 +107,7 @@ struct NoiseCmd {
     int npoints = 10;
     double fstart = 1.0;
     double fstop = 1e6;
+    int pts_per_summary = 0;  // noisean.c NStpsSm: nonzero adds per-device vectors
 };
 
 struct TFCmd {

@@ -3,8 +3,10 @@
 #include <cstdio>
 #include <ctime>
 #include <cstring>
+#include <complex>
 #include <vector>
 #include <string>
+#include <cmath>
 
 namespace neospice {
 
@@ -208,6 +210,170 @@ static void write_plot_dc_sweep(FILE* fp, const DCSweepResult& result,
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Plots of the analyses whose results are not time or frequency series with
+// node and branch vectors (.noise, .tf, .pz).  Laid out as ngspice 47 writes
+// them in batch mode (outitf.c fileInit/fileInit_pass2, guess_type).
+// ---------------------------------------------------------------------------
+
+struct RawVar {
+    std::string label;  // the name as written in the rawfile
+    const char* type;
+    bool log_grid = false;
+};
+
+static void write_plot_header(FILE* fp, const std::string& title,
+                              const char* plotname, bool complex_data,
+                              const std::vector<RawVar>& vars, std::size_t npoints) {
+    std::fprintf(fp, "Title: %s\n", title.c_str());
+    std::fprintf(fp, "Date: %s\n", current_date_string().c_str());
+    std::fprintf(fp, "Plotname: %s\n", plotname);
+    std::fprintf(fp, "Flags: %s\n", complex_data ? "complex" : "real");
+    std::fprintf(fp, "No. Variables: %zu\n", vars.size());
+    std::fprintf(fp, "No. Points: %zu\n", npoints);
+    std::fprintf(fp, "Variables:\n");
+    for (std::size_t i = 0; i < vars.size(); ++i) {
+        std::fprintf(fp, "\t%zu\t%s\t%s", i, vars[i].label.c_str(), vars[i].type);
+        if (vars[i].log_grid) std::fprintf(fp, "\tgrid=3");
+        std::fprintf(fp, "\n");
+    }
+    std::fprintf(fp, "Binary:\n");
+}
+
+// noisean.c: "Noise Spectral Density Curves" with the frequency scale and
+// onoise_spectrum, inoise_spectrum (square roots of the densities), then, for
+// a sweep from one frequency to another, "Integrated Noise" with onoise_total
+// and inoise_total and no scale vector. The names v(onoise_total) and
+// i(inoise_total) are guess_type's: the integrated types are SV_VOLTAGE and
+// SV_CURRENT.
+static void check_plots_noise(const NoiseResult& result) {
+    if (result.save_given)
+        throw UnsupportedInputError(
+            "Raw output of .noise with a .save card: ngspice 47 keeps only the saved "
+            "vectors of the plot");
+
+    if (result.per_device_summary)
+        throw UnsupportedInputError(
+            "Raw output of .noise with points per summary: ngspice 47 adds a vector for "
+            "every generator of every device");
+    if (result.keepopinfo)
+        throw UnsupportedInputError(
+            "Raw output of .noise under .options keepopinfo: ngspice 47 adds an "
+            "operating-point plot");
+    if (result.integrated_plot && !result.integration_exact)
+        throw UnsupportedInputError(
+            "Raw output of the integrated noise plot: ngspice 47 integrates each "
+            "generator of every device separately (ninteg.c), and neospice has verified "
+            "that breakdown only for resistors");
+}
+
+static void write_plots_noise(FILE* fp, const NoiseResult& result,
+                              const std::string& title) {
+    const std::size_t npoints = result.frequency.size();
+    std::vector<RawVar> vars{
+        {"frequency", "frequency", result.log_sweep},
+        {"onoise_spectrum", "voltage-density"},
+        {"inoise_spectrum", result.input_is_current ? "current-density" : "voltage-density"}};
+    write_plot_header(fp, title, "Noise Spectral Density Curves", false, vars, npoints);
+    const auto onoise = result.output_noise_sqrt();
+    const auto inoise = result.input_noise_sqrt();
+    for (std::size_t i = 0; i < npoints; ++i) {
+        const double row[3] = {result.frequency[i], onoise[i], inoise[i]};
+        std::fwrite(row, sizeof(double), 3, fp);
+    }
+    if (!result.integrated_plot) return;
+    std::vector<RawVar> totals{
+        {"v(onoise_total)", "voltage"},
+        {result.input_is_current ? "i(inoise_total)" : "v(inoise_total)",
+         result.input_is_current ? "current" : "voltage"}};
+    write_plot_header(fp, title, "Integrated Noise", false, totals, 1);
+    const double row[2] = {std::sqrt(result.integrated_output),
+                           std::sqrt(result.integrated_input)};
+    std::fwrite(row, sizeof(double), 2, fp);
+}
+
+// tfanal.c: "Transfer Function", three real vectors and no scale. The vector
+// names are v(Transfer_function), v(<input source>#Input_impedance) and, for a
+// voltage output, v(output_impedance_at_V(<nodes>)) or, for a current output,
+// v(<output source>#Output_impedance). dot_tf builds the V(...) text with a
+// capital V.
+static void write_plot_tf(FILE* fp, const TFResult& result, const std::string& title) {
+    const std::string& out = result.output_var;
+    const std::string inner = out.substr(2, out.size() - 3);
+    const std::string output_impedance = (out[0] == 'v' || out[0] == 'V')
+        ? "output_impedance_at_V(" + inner + ")"
+        : inner + "#Output_impedance";
+    std::vector<RawVar> vars{
+        {"v(Transfer_function)", "voltage"},
+        {"v(" + result.input_src + "#Input_impedance)", "voltage"},
+        {"v(" + output_impedance + ")", "voltage"}};
+    write_plot_header(fp, title, "Transfer Function", false, vars, 1);
+    const double row[3] = {result.transfer_function, result.input_impedance,
+                           result.output_impedance};
+    std::fwrite(row, sizeof(double), 3, fp);
+}
+
+// pzan.c PZpost: "Pole-Zero Analysis", complex vectors pole(1).. then
+// zero(1).., one point, no scale. A root with a nonzero imaginary part is
+// followed by its conjugate.
+static void check_plot_pz(const PZResult& result) {
+    if (result.save_given)
+        throw UnsupportedInputError(
+            "Raw output of .pz with a .save card: ngspice 47 keeps only the saved "
+            "vectors of the plot");
+
+    if (result.keepopinfo)
+        throw UnsupportedInputError(
+            "Raw output of .pz under .options keepopinfo: ngspice 47 adds an "
+            "operating-point plot");
+}
+
+// Poles then zeros.
+static void write_plot_pz(FILE* fp, const PZResult& result, const std::string& title) {
+    std::vector<std::complex<double>> poles, zeros;
+    auto expand = [](const std::vector<std::complex<double>>& in,
+                     std::vector<std::complex<double>>& out) {
+        for (const auto& root : in) {
+            if (root.imag() < 0.0) continue;
+            out.push_back(root);
+            if (root.imag() > 0.0) out.push_back(std::conj(root));
+        }
+    };
+    expand(result.poles, poles);
+    expand(result.zeros, zeros);
+    std::vector<RawVar> vars;
+    for (std::size_t i = 0; i < poles.size(); ++i)
+        vars.push_back({"v(pole(" + std::to_string(i + 1) + "))", "voltage"});
+    for (std::size_t i = 0; i < zeros.size(); ++i)
+        vars.push_back({"v(zero(" + std::to_string(i + 1) + "))", "voltage"});
+    write_plot_header(fp, title, "Pole-Zero Analysis", true, vars, 1);
+    for (const auto* list : {&poles, &zeros})
+        for (const auto& root : *list) {
+            const double pair[2] = {root.real(), root.imag()};
+            std::fwrite(pair, sizeof(double), 2, fp);
+        }
+}
+
+static void check_plot_tf(const TFResult& result) {
+    if (result.save_given)
+        throw UnsupportedInputError(
+            "Raw output of .tf with a .save card: ngspice 47 keeps only the saved "
+            "vectors of the plot");
+
+    const std::string& out = result.output_var;
+    if (!(out.size() > 3 && out[1] == '(' && out.back() == ')'))
+        throw UnsupportedInputError("Raw output of .tf with output '" + out + "'");
+}
+
+// cktsens.c writes one vector per instance and model parameter of every device
+// (sgen.c). neospice holds one sensitivity per element.
+static void reject_sens_plot() {
+    throw UnsupportedInputError(
+        "Raw output of .sens: ngspice 47 writes one vector for every instance and "
+        "model parameter of every device; neospice computes one sensitivity per element");
+}
+
 // ---------------------------------------------------------------------------
 // Public API: single-analysis overloads (open file, write one plot, close).
 // ---------------------------------------------------------------------------
@@ -250,15 +416,65 @@ void write_raw(const std::string& filepath, const DCSweepResult& result,
     std::fclose(fp);
 }
 
+void write_raw(const std::string& filepath, const NoiseResult& result,
+               const std::string& title) {
+    check_plots_noise(result);
+    FILE* fp = std::fopen(filepath.c_str(), "wb");
+    if (!fp) return;
+    write_plots_noise(fp, result, title.empty() ? "neospice Noise Analysis" : title);
+    std::fclose(fp);
+}
+
+void write_raw(const std::string& filepath, const TFResult& result,
+               const std::string& title) {
+    check_plot_tf(result);
+    FILE* fp = std::fopen(filepath.c_str(), "wb");
+    if (!fp) return;
+    write_plot_tf(fp, result, title.empty() ? "neospice Transfer Function" : title);
+    std::fclose(fp);
+}
+
+void write_raw(const std::string& filepath, const PZResult& result,
+               const std::string& title) {
+    check_plot_pz(result);
+    FILE* fp = std::fopen(filepath.c_str(), "wb");
+    if (!fp) return;
+    write_plot_pz(fp, result, title.empty() ? "neospice Pole-Zero Analysis" : title);
+    std::fclose(fp);
+}
+
+void write_raw(const std::string& filepath, const SensResult&, const std::string&) {
+    (void)filepath;
+    reject_sens_plot();
+}
+
 // ---------------------------------------------------------------------------
 // Multi-plot: writes every analysis of the run to one concatenated raw file,
 // one plot per analysis in the order the analyses ran, as ngspice 47 writes
-// each plot to the rawfile when its analysis runs.  Analyses without a raw
-// plot writer here (noise, .tf, .sens, .pz) are left out.
+// each plot to the rawfile when its analysis runs.  An analysis whose plot
+// neospice cannot write as 47 does throws UnsupportedInputError rather than
+// leaving it out.
 // ---------------------------------------------------------------------------
 
 void write_raw(const std::string& filepath, const SimulationResult& result,
                const std::string& title) {
+    // Refuse before the file is touched.
+    auto check_analysis = [&](const AnalysisResult& analysis) {
+        if (auto* p = std::get_if<NoiseResult>(&analysis)) check_plots_noise(*p);
+        if (auto* p = std::get_if<TFResult>(&analysis)) check_plot_tf(*p);
+        if (auto* p = std::get_if<PZResult>(&analysis)) check_plot_pz(*p);
+        if (std::holds_alternative<SensResult>(analysis)) reject_sens_plot();
+    };
+    auto check_run = [&](const SimulationResult& run) {
+        for (const auto& earlier : run.earlier_analyses) check_analysis(earlier);
+        check_analysis(run.analysis);
+    };
+    if (result.step) {
+        for (const auto& sub : result.step->results) check_run(sub);
+    } else {
+        check_run(result);
+    }
+
     FILE* fp = std::fopen(filepath.c_str(), "wb");
     if (!fp) return;
     char stream_buf[256 * 1024];
@@ -275,6 +491,12 @@ void write_raw(const std::string& filepath, const SimulationResult& result,
             write_plot_dc_sweep(fp, *p, t);
         if (auto* p = std::get_if<DCResult>(&analysis))
             write_plot_dc(fp, *p, t);
+        if (auto* p = std::get_if<NoiseResult>(&analysis))
+            write_plots_noise(fp, *p, t);
+        if (auto* p = std::get_if<TFResult>(&analysis))
+            write_plot_tf(fp, *p, t);
+        if (auto* p = std::get_if<PZResult>(&analysis))
+            write_plot_pz(fp, *p, t);
     };
 
     auto write_run = [&](const SimulationResult& run) {

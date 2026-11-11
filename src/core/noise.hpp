@@ -78,6 +78,28 @@ struct NoiseResult {
         return names;
     }
 
+    // How ngspice 47 writes this analysis to a rawfile (noisean.c).
+    bool input_is_current = false;  // the input source is an I source (inoise in A, not V)
+    bool log_sweep = false;         // DEC or OCT: the frequency vector carries grid=3
+    // 47 appends an "Integrated Noise" plot when the start and stop
+    // frequencies differ and the sweep is not a one-step LIN sweep.
+    bool integrated_plot = false;
+    // Total output and input noise, squared (V^2 or A^2), from 47's Nintegrate
+    // over each noise source (ninteg.c).
+    double integrated_output = 0.0;
+    double integrated_input = 0.0;
+    // False when a device whose noise sources neospice has not verified
+    // against 47's generators contributes; the integrated totals are then
+    // not 47's.
+    bool integration_exact = true;
+    // .noise ... pts_per_summary != 0 (47 adds a vector per generator of every
+    // device) and .options keepopinfo (47 adds an operating-point plot).
+    bool per_device_summary = false;
+    bool keepopinfo = false;
+    // The deck has a .save card: 47's beginPlot then keeps only the saved
+    // vectors of each plot (and fails a plot with none).
+    bool save_given = false;
+
     SimStatus status;
 };
 
@@ -105,6 +127,7 @@ NoiseResult solve_noise(Circuit& ckt,
                         const std::string& output_node,
                         const std::string& input_src,
                         ACMode mode,
-                        int npoints, double fstart, double fstop);
+                        int npoints, double fstart, double fstop,
+                        int pts_per_summary = 0);
 
 } // namespace neospice

@@ -16,9 +16,11 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/convergence.hpp"
 #include "core/neo_solver.hpp"
 #include "core/ckt_mode.hpp"
+#include "devices/vsource.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <stdexcept>
 #include <vector>
 
@@ -121,63 +123,104 @@ PZResult solve_pz(Circuit& ckt,
         Cdense[col * n + row] = C.data()[k];
     }
 
+    // vsrcpzld.c: a V source with an AC keyword has no effective
+    // contribution, its branch equation reading I = 0 (an open circuit); a DC
+    // source shorts its nodes as in AC.
+    for (auto& dev : ckt.devices()) {
+        const auto* vs = dynamic_cast<const VSource*>(dev.get());
+        if (!vs || !vs->ac_given()) continue;
+        const int32_t branch = vs->branch_index();
+        if (branch < 0 || branch >= n) continue;
+        for (int col = 0; col < n; ++col) Gdense[col * n + branch] = 0.0;
+        Gdense[branch * n + branch] = 1.0;
+    }
+
     PZResult result;
     result.type = type;
+    result.keepopinfo = ckt.options.keepopinfo;
     result.transfer_type = transfer;
     result.input_pos = in_pos;
     result.input_neg = in_neg;
     result.output_pos = out_pos;
     result.output_neg = out_neg;
 
-    // 5. Compute poles via generalized eigenvalue: G*x = lambda*C*x => s = -lambda
-    if (type == PZType::POLES || type == PZType::BOTH) {
+    // 5. Roots by generalized eigenvalue: det(G + sC) with an optional
+    //    border, G*x = lambda*C*x => s = -lambda.  cktpzset.c builds the
+    //    function whose roots 47 finds: for the zeros Vo/Ii, with the unit
+    //    current injected between the input nodes and the voltage read between
+    //    the output nodes; for the poles of a voltage-input transfer function
+    //    Vi/Ii (the input nodes held, as if shorted); for a current input the
+    //    plain determinant.  The border [[Y, b], [c^T, 0]] has the same
+    //    determinant as Y * (c^T Y^-1 b), so its finite eigenvalues are the
+    //    roots of that function.
+    auto node_var = [&](const std::string& name) -> int32_t {
+        try {
+            return ckt.node_index(name);
+        } catch (const std::out_of_range&) {
+            throw std::runtime_error("PZ analysis: node '" + name + "' not found");
+        }
+    };
+    const int32_t ip = node_var(in_pos), in = node_var(in_neg);
+    const int32_t op = node_var(out_pos), on = node_var(out_neg);
+
+    auto roots_of = [&](bool bordered, int32_t c_pos, int32_t c_neg) {
+        const int m = bordered ? n + 1 : n;
+        std::vector<double> A(static_cast<std::size_t>(m) * m, 0.0);
+        std::vector<double> B(static_cast<std::size_t>(m) * m, 0.0);
+        for (int col = 0; col < n; ++col)
+            for (int row = 0; row < n; ++row) {
+                A[static_cast<std::size_t>(col) * m + row] = Gdense[col * n + row];
+                B[static_cast<std::size_t>(col) * m + row] = Cdense[col * n + row];
+            }
+        if (bordered) {
+            auto set = [&](int row, int col, double v) {
+                if (row >= 0 && col >= 0) A[static_cast<std::size_t>(col) * m + row] += v;
+            };
+            if (ip >= 0 && ip < n) set(ip, n, 1.0);
+            if (in >= 0 && in < n) set(in, n, -1.0);
+            if (c_pos >= 0 && c_pos < n) set(n, c_pos, 1.0);
+            if (c_neg >= 0 && c_neg < n) set(n, c_neg, -1.0);
+        }
+        double norm_a = 0.0, norm_b = 0.0;
+        for (double v : A) norm_a = std::max(norm_a, std::abs(v));
+        for (double v : B) norm_b = std::max(norm_b, std::abs(v));
+
         char jobvl = 'N', jobvr = 'N';
-        int nn = n;
-        int lda = n, ldb = n;
-        std::vector<double> alphar(n), alphai(n), beta(n);
-        int ldvl = 1, ldvr = 1;
-        double vl_dummy, vr_dummy;
-        double work_opt;
-        int lwork = -1;
-        int info = 0;
-
-        // Make working copies (dggev overwrites inputs)
-        std::vector<double> A = Gdense;
-        std::vector<double> B = Cdense;
-
-        // Workspace query
-        dggev_(&jobvl, &jobvr, &nn, A.data(), &lda, B.data(), &ldb,
+        int mm = m, lda = m, ldb = m, ldvl = 1, ldvr = 1, info = 0, lwork = -1;
+        std::vector<double> alphar(m), alphai(m), beta(m);
+        double vl_dummy, vr_dummy, work_opt;
+        std::vector<double> Aw = A, Bw = B;
+        dggev_(&jobvl, &jobvr, &mm, Aw.data(), &lda, Bw.data(), &ldb,
                alphar.data(), alphai.data(), beta.data(),
-               &vl_dummy, &ldvl, &vr_dummy, &ldvr,
-               &work_opt, &lwork, &info);
-
+               &vl_dummy, &ldvl, &vr_dummy, &ldvr, &work_opt, &lwork, &info);
         lwork = static_cast<int>(work_opt);
         std::vector<double> work(lwork);
-
-        // Restore A and B (workspace query may have modified them)
-        A = Gdense;
-        B = Cdense;
-
-        // Actual computation
-        dggev_(&jobvl, &jobvr, &nn, A.data(), &lda, B.data(), &ldb,
+        Aw = A;
+        Bw = B;
+        dggev_(&jobvl, &jobvr, &mm, Aw.data(), &lda, Bw.data(), &ldb,
                alphar.data(), alphai.data(), beta.data(),
-               &vl_dummy, &ldvl, &vr_dummy, &ldvr,
-               work.data(), &lwork, &info);
+               &vl_dummy, &ldvl, &vr_dummy, &ldvr, work.data(), &lwork, &info);
 
-        if (info == 0) {
-            for (int i = 0; i < nn; ++i) {
-                if (std::abs(beta[i]) > 1e-30) {
-                    // s = -lambda = -(alpha/beta)
-                    double re = -alphar[i] / beta[i];
-                    double im = -alphai[i] / beta[i];
-                    result.poles.emplace_back(re, im);
-                }
-                // beta[i] ~ 0 means infinite eigenvalue => not a physical pole, skip
-            }
-            // Sort by real part (most negative first)
-            std::sort(result.poles.begin(), result.poles.end(),
-                      [](const auto& a, const auto& b) { return a.real() < b.real(); });
+        std::vector<std::complex<double>> roots;
+        if (info != 0) return roots;
+        for (int i = 0; i < mm; ++i) {
+            // beta == 0 (to rounding, scaled by the matrix norms) is an
+            // infinite eigenvalue: not a physical root.
+            const double magnitude = std::hypot(alphar[i], alphai[i]);
+            if (std::abs(beta[i]) * norm_a <= 1e-13 * magnitude * norm_b) continue;
+            roots.emplace_back(-alphar[i] / beta[i], -alphai[i] / beta[i]);
         }
+        std::sort(roots.begin(), roots.end(),
+                  [](const auto& a, const auto& b) { return a.real() < b.real(); });
+        return roots;
+    };
+
+    if (type == PZType::POLES || type == PZType::BOTH) {
+        result.poles = transfer == PZTransferType::VOLTAGE ? roots_of(true, ip, in)
+                                                           : roots_of(false, -1, -1);
+    }
+    if (type == PZType::ZEROS || type == PZType::BOTH) {
+        result.zeros = roots_of(true, op, on);
     }
 
     auto t_end = std::chrono::steady_clock::now();
