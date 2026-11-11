@@ -1,0 +1,9 @@
+BSIMSOI seven-terminal card: external temperature node, switching transient
+Vdd vdd 0 1.8
+Vg gate 0 PULSE(0 1.8 1n 0.5n 0.5n 4n 10n)
+Rd vdd drain 1k
+Rt t 0 100k
+M1 drain gate 0 0 0 0 t NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=10 shmod=1 rth0=0.05 cth0=1e-10 soimod=1
+.tran 0.05n 12n
+.end

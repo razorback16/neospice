@@ -1,0 +1,11 @@
+BSIMSOI 5- and 6-terminal instances sharing one rbody=0 model
+* 47 sets up M2 first, so it keeps the ideal body tie to p before the
+* 6-terminal M1 sets the model rbody to 1.
+.model nm nmos level=10 soimod=0
+Vd d 0 1
+Vg g 0 1.2
+Vp p 0 0.4
+M1 d g 0 0 0 0 nm w=5u l=5u
+M2 d g 0 0 p nm w=5u l=5u
+.op
+.end

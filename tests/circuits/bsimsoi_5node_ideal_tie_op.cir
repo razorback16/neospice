@@ -1,0 +1,9 @@
+BSIMSOI five-terminal card: ideal body tie to a driven p node
+* b4soiset.c:2287-2292: rbody=rbsh=0 ties the body to p (bodyMod 2).
+.model nm nmos level=10 soimod=0
+Vd d 0 1
+Vg g 0 2
+Vp p 0 0.3
+M1 d g 0 0 p nm w=5u l=5u
+.op
+.end

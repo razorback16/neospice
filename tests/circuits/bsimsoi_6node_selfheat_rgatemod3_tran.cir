@@ -1,0 +1,8 @@
+BSIMSOI self heating rgatemod=3 tran
+Vdd vdd 0 1.8
+Vg gate 0 PULSE(0 1.8 1n 0.5n 0.5n 4n 10n)
+Rd vdd drain 1k
+M1 drain gate 0 0 0 0 NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=10 shmod=1 rth0=0.05 cth0=1e-10 soimod=1 rgatemod=3 rshg=10
+.tran 0.05n 12n
+.end

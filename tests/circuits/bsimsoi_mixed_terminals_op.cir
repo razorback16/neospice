@@ -1,0 +1,14 @@
+BSIMSOI 4-, 5- and 6-terminal instances sharing one rbody=0 model
+* 47 sets up the instances last-to-first (M3, M1, M2). The 6-terminal M1 sets
+* the model rbody to 1 (b4soiset.c:2302-2306), so the later 5-terminal M2
+* gets a resistive tie with an internal Body node instead of an ideal tie.
+.model nm nmos level=10 soimod=0 shmod=1 rth0=5
+Vd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 1.5
+Vp p 0 0.4
+M2 d g 0 0 p nm w=5u l=0.5u
+M1 d g 0 0 0 0 nm w=5u l=0.5u
+M3 d g 0 0 nm w=5u l=0.5u
+.op
+.end

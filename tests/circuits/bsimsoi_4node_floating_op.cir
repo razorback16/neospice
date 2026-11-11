@@ -1,0 +1,9 @@
+BSIMSOI four-terminal card: floating body
+* inp2m.c leaves p, b and T at -1; b4soiset.c:2274-2281 creates the internal
+* Body node (B4SOIfloat=1, bodyMod 0).
+.model nm nmos level=10 soimod=0
+Vd d 0 1
+Vg g 0 2
+M1 d g 0 0 nm w=5u l=5u
+.op
+.end

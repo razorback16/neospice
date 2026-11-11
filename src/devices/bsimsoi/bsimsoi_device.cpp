@@ -53,9 +53,11 @@ B4SOIModelCard::~B4SOIModelCard() {
 std::unique_ptr<B4SOIDevice>
 B4SOIDevice::make(std::string name,
         int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_e, int32_t n_p, int32_t n_b,
-        const Geom& geom, B4SOIModelCard& shared_card) {
+        int32_t n_t, const Geom& geom, B4SOIModelCard& shared_card) {
     std::unique_ptr<B4SOIDevice> dev(new B4SOIDevice(std::move(name)));
-    dev->ext_nodes_ = {n_d, n_g, n_s, n_e, n_p, n_b};
+    dev->ext_nodes_ = {n_d, n_g, n_s, n_e};
+    for (int32_t n : {n_p, n_b, n_t})
+        if (n != ABSENT_NODE) dev->ext_nodes_.push_back(n);
     dev->model_ = &shared_card.ucb;
 
     if (!shared_card.ucb.B4SOIversionGiven) {
@@ -72,8 +74,16 @@ B4SOIDevice::make(std::string name,
     inst.B4SOIgNodeExt = neo_to_ucb(n_g);
     inst.B4SOIsNode = neo_to_ucb(n_s);
     inst.B4SOIeNode = neo_to_ucb(n_e);
-    inst.B4SOIpNode = neo_to_ucb(n_p);
-    inst.B4SOIbNode = neo_to_ucb(n_b);
+    // inp2m.c binds the terminals the line gives and leaves the others at -1;
+    // b4soiset.c:2262-2264 copies these into the working p, b and temperature
+    // nodes at every setup.
+    const auto ext = [](int32_t n) { return n == ABSENT_NODE ? -1 : neo_to_ucb(n); };
+    inst.B4SOIpNodeExt = ext(n_p);
+    inst.B4SOIbNodeExt = ext(n_b);
+    inst.B4SOItempNodeExt = ext(n_t);
+    inst.B4SOIpNode = inst.B4SOIpNodeExt;
+    inst.B4SOIbNode = inst.B4SOIbNodeExt;
+    inst.B4SOItempNode = inst.B4SOItempNodeExt;
 
     // Geometry.
     inst.B4SOIw = geom.W;
@@ -109,7 +119,7 @@ B4SOIDevice::make(std::string name,
 
     // Remember the widest real node index for ghost array sizing.
     int32_t widest = -1;
-    for (int32_t n : {n_d, n_g, n_s, n_e, n_p, n_b}) if (n > widest) widest = n;
+    for (int32_t n : dev->ext_nodes_) if (n > widest) widest = n;
     dev->max_neo_node_ = widest;
 
     return dev;

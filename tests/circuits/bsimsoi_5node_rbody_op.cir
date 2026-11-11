@@ -1,0 +1,9 @@
+BSIMSOI five-terminal card: resistive body tie
+* b4soiset.c:2293-2298: rbody>0 creates the internal Body node (bodyMod 1).
+.model nm nmos level=10 soimod=0 rbody=100
+Vd d 0 1
+Vg g 0 1.2
+Vp p 0 0.6
+M1 d g 0 0 p nm w=5u l=5u
+.op
+.end

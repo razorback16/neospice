@@ -1,0 +1,10 @@
+BSIMSOI tnodeout with five terminals: the 5th is the temperature node
+* b4soiset.c:2312-2322 (floating body, tempNode = 5th terminal).
+.model nm nmos level=10 soimod=0 shmod=1 rth0=5
+Vd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 1.5
+Rt t 0 1meg
+M1 d g 0 0 t nm w=5u l=0.5u tnodeout
+.op
+.end

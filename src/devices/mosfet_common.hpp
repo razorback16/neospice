@@ -11,6 +11,9 @@ struct ParsedMosfet : ParsedElement {
     int32_t npnode = GROUND_INTERNAL;
     int32_t nbulk = GROUND_INTERNAL;
     bool nbulk_given = false;
+    /// 7th terminal (BSIMSOI temperature node, ngspice 47 B4SOInames).
+    int32_t ntemp = GROUND_INTERNAL;
+    bool ntemp_given = false;
     BSIM4v7Device::Geom geom;
     bool wGiven = false, lGiven = false;
     // Instance initial conditions from ic=VDS,VGS,VBS

@@ -1,0 +1,11 @@
+BSIMSOI noise, five-terminal resistive body tie (b4soinoi.c RBODY source)
+* b4soiset.c:2293-2298 gives bodyMod 1 with the internal Body node, so the
+* body resistance noise sits between Body and p.
+Vdd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 dc 1.0 ac 1
+Vp p 0 0.1
+M1 d g 0 0 p nm w=5u l=0.5u
+.model nm nmos level=10 soimod=0 rbody=200
+.noise v(d) Vg dec 5 1k 1g
+.end

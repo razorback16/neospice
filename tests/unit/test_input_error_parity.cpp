@@ -1084,3 +1084,46 @@ TEST(InputErrorParity, UnusedUnsupportedVersionIsTolerated) {
                       ".model nm NMOS level=14 version=4.5\n"
                       ".model n3 NMOS level=49 version=3.0\n.op\n.end\n");
 }
+
+// inp2m.c model_numnodes: only the SOI models take seven terminals.
+TEST(InputErrorParity, SevenTerminalMosfetNeedsAnSoiModel) {
+    expect_both_reject("mos7_bsim4", R"(seven terminals on bsim4
+.model nm nmos level=14
+Vd d 0 1
+Vg g 0 1
+M1 d g 0 0 0 0 0 nm w=1u l=1u
+.op
+.end
+)", "too many nodes connected to instance", "too many nodes connected to instance");
+    expect_both_match("mos7_bsimsoi", R"(seven terminals on bsimsoi
+.model nm nmos level=10 soimod=0 shmod=1 rth0=5
+Vd d 0 1
+Vg g 0 1
+Rt t 0 1meg
+M1 d g 0 0 0 0 t nm w=1u l=1u
+.op
+.end
+)");
+}
+
+// tnodeout is an IF_FLAG (b4soi.c): INPgetValue takes no value for it, so
+// INPdevParse reads "1" of tnodeout=1 as the next parameter and rejects it.
+TEST(InputErrorParity, TnodeoutFlagTakesNoValue) {
+    expect_both_reject("tnodeout_value", R"(tnodeout with a value
+.model nm nmos level=10 soimod=0 shmod=1 rth0=5
+Vd d 0 1
+Vg g 0 1
+Rt t 0 1meg
+M1 d g 0 0 t nm w=1u l=1u tnodeout=1
+.op
+.end
+)", "unknown parameter (1)", "unknown parameter (1)");
+    expect_both_reject("tnodeout_bsim4", R"(tnodeout on bsim4
+.model nm nmos level=14
+Vd d 0 1
+Vg g 0 1
+M1 d g 0 0 nm w=1u l=1u tnodeout
+.op
+.end
+)", "unknown parameter (tnodeout)", "unknown parameter (tnodeout)");
+}

@@ -64,6 +64,8 @@ INSTANTIATE_TEST_SUITE_P(
         NoiseDeck{"noise47_bsim4v7_tnoimod2_ctnoi.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsimsoi_tnoimod1.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsimsoi_triode_em.cir", {1e-8, 1e-30}},
+        NoiseDeck{"noise47_bsimsoi_body_tie.cir", {1e-8, 1e-30}},
+        NoiseDeck{"noise47_bsimsoi_selfheat_body_tie.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_hisim2_ign_temp.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_hisimhv_temp_cordrift.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_hisimhv_selfheat.cir", {1e-8, 1e-30}}),

@@ -1,0 +1,12 @@
+BSIMSOI tnodeout with seven terminals: p, b, then the temperature node
+* b4soiset.c:2339-2350 (6 nodes & t-node, resistive body tie).
+.model nm nmos level=10 soimod=0 shmod=1 rth0=5 rbody=50
+Vd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 1.5
+Vp p 0 0.2
+Rt t 0 1meg
+M1 d g 0 0 p b t nm w=5u l=0.5u tnodeout
+Rb b 0 1k
+.op
+.end

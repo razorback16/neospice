@@ -405,6 +405,8 @@ defective text. neospice does not.
 | Brace inside a `.param` formula, e.g. `.param b=2*{a}` | `numparam/xpressn.c` formula: "Syntax error: letter [{]" |
 | Unknown instance keyword on R, C, L, D or J, e.g. `L1 a b 1u Rser=1` | `parser/inpdpar.c` INPdevParse: "unknown parameter (rser)" |
 | Unknown or wrong-level key on an M card, e.g. `M1 ... delvto=0.2` on a level-1 model or `sa=1u` on MOS1 | `parser/inpdpar.c` INPdevParse: "unknown parameter (delvto)"; every key a level's instance table has (`delvto`, `mulu0`, `delvt0`, `icvds`, ...) is applied |
+| M card with seven terminals on a model other than BSIMSOI | `parser/inp2m.c` model_numnodes: "too many nodes connected to instance" |
+| Flag keyword given a value, e.g. `tnodeout=1` on a BSIMSOI M card | `parser/inpgval.c` IF_FLAG takes no value, so INPdevParse reads the value as a keyword: "unknown parameter (1)" |
 | B expression that does not parse or uses an unknown function | `inpptree.c`: "no such function" |
 | B card with a word where an instance parameter value goes, e.g. `m=abc`, or a parameter before `V=`/`I=` | `parser/inpdpar.c` INPdevParse: "unknown parameter (abc)"; `numparam`: "Undefined parameter [v]" |
 | `I()` in a B, E/G `value=` or TABLE expression naming no branch after the `inp_meas_current` rewrite, e.g. `max(0,I(R1))` or a top-level `I(x1.r1)` | `asrcset.c`: "unknown controlling source" |

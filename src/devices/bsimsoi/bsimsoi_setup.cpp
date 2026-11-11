@@ -2260,6 +2260,10 @@ double Vbs0t, Qsi;
                }
             }
 
+            here->B4SOIpNode = here->B4SOIpNodeExt;
+            here->B4SOIbNode = here->B4SOIbNodeExt;
+            here->B4SOItempNode = here->B4SOItempNodeExt;
+
             here->B4SOIfloat = 0;
             if (here->B4SOIsoiMod == 2) /* v3.2 */
             {
@@ -2299,6 +2303,10 @@ double Vbs0t, Qsi;
                        {
                           printf("\n      Warning: model parameter rbody=0!\n");
                           model->B4SOIrbody = 1e0;
+                          /* neospice runs this setup once per instance, which repeats the
+                             model defaults above; marking the value given keeps rbody=1 for
+                             the instances set up later, as 47's single pass does. */
+                          model->B4SOIrbodyGiven = 1;
                           here->B4SOIbodyMod = 1;
                        }
                        else { /* nonideal body tie */
@@ -2338,6 +2346,10 @@ double Vbs0t, Qsi;
                         {
                            printf("\n      Warning: model parameter rbody=0!\n");
                            model->B4SOIrbody = 1e0;
+                           /* neospice runs this setup once per instance, which repeats the
+                              model defaults above; marking the value given keeps rbody=1 for
+                              the instances set up later, as 47's single pass does. */
+                           model->B4SOIrbodyGiven = 1;
                            here->B4SOIbodyMod = 1;
                         }
                         else { /* nonideal body tie */
@@ -2634,7 +2646,6 @@ double Vbs0t, Qsi;
         TSTALLOC(B4SOIDPePtr, B4SOIdNodePrime, B4SOIeNode);
         TSTALLOC(B4SOISPePtr, B4SOIsNodePrime, B4SOIeNode);
 
-        TSTALLOC(B4SOIEbPtr, B4SOIeNode, B4SOIbNode);
         TSTALLOC(B4SOIEePtr, B4SOIeNode, B4SOIeNode);
 
         TSTALLOC(B4SOIGgPtr, B4SOIgNode, B4SOIgNode);

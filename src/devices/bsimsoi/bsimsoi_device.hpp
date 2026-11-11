@@ -51,9 +51,17 @@ public:
         double NF = 1.0;
     };
 
+    /// Terminal value for a p, b or temperature node the instance line does
+    /// not give. ngspice 47 inp2m.c leaves such nodes at -1, and
+    /// b4soiset.c:2262-2362 selects floating body, body tie and the internal
+    /// temperature node from that.
+    static constexpr int32_t ABSENT_NODE = GROUND_INTERNAL - 1;
+
+    /// Nodes after n_e follow the instance line (5th, 6th, 7th terminal);
+    /// pass ABSENT_NODE for each terminal the line does not give.
     static std::unique_ptr<B4SOIDevice> make(
         std::string name, int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_e, int32_t n_p, int32_t n_b,
-        const Geom& geom, B4SOIModelCard& shared_card);
+        int32_t n_t, const Geom& geom, B4SOIModelCard& shared_card);
 
     // Device interface
     void declare_internal_nodes(Circuit& ckt) override;

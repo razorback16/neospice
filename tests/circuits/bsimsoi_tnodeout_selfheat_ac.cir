@@ -1,0 +1,12 @@
+BSIMSOI tnodeout with p and an external temperature node, AC
+* b4soiset.c:2324-2338: the 6th terminal is the temperature node and rbody=0
+* ties the body to p.
+.model nm nmos level=10 soimod=0 shmod=1 rth0=1 cth0=1e-12
+Vd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 dc 1.0 ac 1
+Vp p 0 0.1
+Rt t 0 1meg
+M1 d g 0 0 p t nm w=5u l=0.5u tnodeout
+.ac dec 5 1k 10g
+.end

@@ -1,0 +1,10 @@
+BSIMSOI four-terminal card with self-heating
+* b4soiset.c:2355-2361: shmod=1 and rth0>0 with no temperature terminal
+* creates the internal Temp node.
+.model nm nmos level=10 soimod=1 shmod=1 rth0=5
+Vd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 1.5
+M1 d g 0 0 nm w=5u l=0.5u
+.op
+.end

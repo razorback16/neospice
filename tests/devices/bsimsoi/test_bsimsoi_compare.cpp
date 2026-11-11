@@ -10,6 +10,8 @@
 #include <complex>
 #include <string>
 #include <algorithm>
+#include <cctype>
+#include <set>
 #include <variant>
 
 using namespace neospice;
@@ -272,4 +274,168 @@ TEST_F(BsimsoiValidation, DrainSourceSoaLimitIsCheckedLikeNgspice47) {
     const std::string err = soi_tran_stderr(*ngspice_, sim_, "bsimsoi_soa_vds_tran.cir");
     EXPECT_NE(err.find("SOA violation in M1: Vds = 1.02 (limit 1)"), std::string::npos)
         << err;
+}
+
+// ============================================================================
+// Terminal count -- ngspice 47 inp2m.c binds the terminals an instance line
+// gives and leaves the rest at -1. b4soiset.c:2262-2362 then chooses floating
+// body, body tie, and the internal or external temperature node from them.
+// ============================================================================
+
+namespace {
+
+// 47 names device-internal nodes v(<instance>#<node>) in its results.
+// neospice keeps the same nodes as __<instance>_<Node> outside DCResult, so
+// their operating-point values are read from the stored solution.
+void add_internal_node_voltages(const Circuit& ckt, const DCResult& expected,
+                                DCResult& actual) {
+    const auto* op = ckt.operating_point();
+    ASSERT_NE(op, nullptr);
+    for (const auto& [key, value] : expected.node_voltages) {
+        const auto hash = key.find('#');
+        if (hash == std::string::npos) continue;
+        std::string inst = key.substr(2, hash - 2);
+        std::string node = key.substr(hash + 1, key.size() - hash - 2);
+        for (auto& c : inst) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        node[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(node[0])));
+        const auto id = static_cast<int32_t>(ckt.find_node("__" + inst + "_" + node));
+        actual.node_voltages[key] = op->at(static_cast<std::size_t>(id));
+    }
+}
+
+void expect_soi_terminal_op_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                              const std::string& circuit) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    auto ckt = sim.load(path);
+    auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    add_internal_node_voltages(ckt, expected, actual);
+    const auto cmp = compare_dc(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << circuit << " worst: " << cmp.worst_signal
+                            << " error: " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
+
+// Every accepted time agrees with 47; the grid is the same step sequence.
+void expect_soi_time_grid_matches(const std::vector<double>& expected,
+                                  const std::vector<double>& actual) {
+    ASSERT_EQ(actual.size(), expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i)
+        ASSERT_LE(std::abs(actual[i] - expected[i]), 1e-21)
+            << "point " << i << ": neospice " << actual[i] << ", ngspice 47 " << expected[i];
+}
+
+} // namespace
+
+// Four terminals: floating body (b4soiset.c:2274-2281). 47 gives
+// i(vd) = -3.9806e-5 A; a body tied to ground through 1 ohm gives -3.8723e-5 A.
+TEST_F(BsimsoiValidation, FourTerminalCardFloatsTheBodyLikeNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_4node_floating_op.cir");
+}
+
+// Five terminals, rbody = rbsh = 0: the body is the driven p node
+// (b4soiset.c:2287-2292).
+TEST_F(BsimsoiValidation, FiveTerminalCardTiesTheBodyToPLikeNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_5node_ideal_tie_op.cir");
+}
+
+// Five terminals, rbody > 0: internal Body node behind rbody (b4soiset.c:2293-2298).
+TEST_F(BsimsoiValidation, FiveTerminalCardWithRbodyUsesAnInternalBodyLikeNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_5node_rbody_op.cir");
+}
+
+// shmod=1, rth0>0 with no temperature terminal: internal Temp node
+// (b4soiset.c:2355-2361). 47 gives v(d) = 1.39608 V; without self-heating it
+// would be 1.37248 V.
+TEST_F(BsimsoiValidation, SixTerminalSelfHeatingOperatingPointMatchesNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_6node_selfheat_op.cir");
+}
+
+TEST_F(BsimsoiValidation, FourTerminalSelfHeatingOperatingPointMatchesNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_4node_selfheat_op.cir");
+}
+
+// Seven terminals: the 7th is the temperature node, so v(t) is the device
+// temperature rise.
+TEST_F(BsimsoiValidation, SeventhTerminalIsTheTemperatureNodeLikeNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_7node_tnode_op.cir");
+}
+
+// tnodeout: the last given terminal is the temperature node
+// (b4soiset.c:2312-2350) for five, six and seven terminals.
+TEST_F(BsimsoiValidation, TnodeoutFlagSelectsTheTemperatureTerminalLikeNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_tnodeout_5node_op.cir");
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_tnodeout_6node_op.cir");
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_tnodeout_7node_op.cir");
+}
+
+// The 6-terminal branch sets the shared model's rbody to 1 when rbody and
+// rbsh are 0 (b4soiset.c:2302-2306); instances set up after it see that value.
+TEST_F(BsimsoiValidation, MixedTerminalCountsShareTheModelRbodyLikeNgspice47) {
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_, "bsimsoi_mixed_terminals_op.cir");
+    expect_soi_terminal_op_matches_ngspice47(*ngspice_, sim_,
+                                             "bsimsoi_mixed_terminals_ideal_op.cir");
+}
+
+TEST_F(BsimsoiValidation, TnodeoutSelfHeatingAcMatchesNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/bsimsoi_tnodeout_selfheat_ac.cir";
+    const ACResult expected = ngspice_->run_ac(path);
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path);
+    const auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(run.analysis), {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << "worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+    EXPECT_TRUE(expected.voltages.count("v(t)"));
+}
+
+namespace {
+
+void expect_soi_selfheat_tran_matches_ngspice47(NgspiceRunner& ngspice, Simulator& sim,
+                                                const std::string& circuit,
+                                                const std::set<std::string>& internal) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/" + circuit;
+    TransientResult expected = ngspice.run_transient(path);
+    ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+    // TransientResult carries no device-internal node; the listed 47 vector
+    // is the only one, and the 7-terminal deck exposes the same temperature
+    // node as v(t).
+    std::set<std::string> found;
+    for (const auto& [key, value] : expected.voltages)
+        if (key.find('#') != std::string::npos) found.insert(key);
+    ASSERT_EQ(found, internal);
+    for (const auto& key : internal) expected.voltages.erase(key);
+
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    expect_soi_time_grid_matches(expected.time, actual.time);
+    const auto cmp = compare_transient(expected, actual, {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << circuit << " worst: " << cmp.worst_signal
+                            << " error: " << cmp.worst_error;
+    EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
+}
+
+} // namespace
+
+// 47: 266 accepted points; without self-heating the step sequence drifts by
+// up to 9e-14 s and v(drain) by 1.6e-3 V.
+TEST_F(BsimsoiValidation, SixTerminalSelfHeatingTransientMatchesNgspice47) {
+    expect_soi_selfheat_tran_matches_ngspice47(*ngspice_, sim_, "bsimsoi_6node_selfheat_tran.cir",
+                                               {"v(m1#temp)"});
+}
+
+TEST_F(BsimsoiValidation, SelfHeatingWithRgatemod3TransientMatchesNgspice47) {
+    expect_soi_selfheat_tran_matches_ngspice47(
+        *ngspice_, sim_, "bsimsoi_6node_selfheat_rgatemod3_tran.cir",
+        {"v(m1#gate)", "v(m1#midgate)", "v(m1#temp)"});
+}
+
+TEST_F(BsimsoiValidation, SevenTerminalSelfHeatingTransientMatchesNgspice47) {
+    expect_soi_selfheat_tran_matches_ngspice47(*ngspice_, sim_, "bsimsoi_7node_selfheat_tran.cir",
+                                               {});
 }

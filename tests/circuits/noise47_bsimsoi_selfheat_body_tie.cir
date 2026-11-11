@@ -1,0 +1,11 @@
+BSIMSOI noise, resistive body tie with self-heating
+* shmod=1 with rth0 != 0 adds the internal Temp node (b4soiset.c:2355-2361);
+* the thermal sources carry the self-heating temperature ratio (b4soinoi.c).
+Vdd vdd 0 1.5
+Rl vdd d 2k
+Vg g 0 dc 1.0 ac 1
+Vp p 0 0.1
+M1 d g 0 0 p nm w=5u l=0.5u
+.model nm nmos level=10 soimod=0 rbody=200 shmod=1 rth0=5
+.noise v(d) Vg dec 5 1k 1g
+.end

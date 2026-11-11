@@ -168,6 +168,18 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
                 m->nbulk_given = true;
                 m->model_name = tokens[7];
                 param_start = 8;
+                // 7-terminal form (BSIMSOI d g s e p b t): INP2M reads up to
+                // seven terminals before the model name.
+                const bool tok7_is_model =
+                    find_model(ctx.models, tokens[7]) != ctx.models.end();
+                if (!tok7_is_model && tokens.size() >= 9 &&
+                    tokens[8].find('=') == std::string::npos &&
+                    find_model(ctx.models, tokens[8]) != ctx.models.end()) {
+                    m->ntemp = ctx.node(tokens[7]);
+                    m->ntemp_given = true;
+                    m->model_name = tokens[8];
+                    param_start = 9;
+                }
             } else {
                 // 5-terminal form: tokens[5] is substrate node
                 m->nsub = ctx.node(tokens[5]);
@@ -233,7 +245,15 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
             const std::string flag = to_lower(tokens[i]);
             if (flag == "thermal") m->thermal_flag = true;
             else if (flag == "off") m->instance_options.emplace_back("off", 1.0);
+            // BSIMSOI IF_FLAG (b4soi.c "tnodeout"); other levels reject it.
+            else if (flag == "tnodeout") m->instance_options.emplace_back("tnodeout", 1.0);
             continue;  // bare token, no associated value
+        }
+        if (key == "tnodeout") {
+            // IF_FLAG: INPgetValue consumes no value, so INPdevParse reads
+            // the value as the next parameter name and rejects it.
+            ctx.error("unknown parameter (" + valstr + ")");
+            return nullptr;
         }
         if (key == "ic") {
             // ic=VDS,VGS,VBS  or  ic=VDS,VGS  or  ic=VDS
@@ -416,6 +436,12 @@ void resolve_mosfets(
         } else {
             level = detect_mosfet_level(it->second);
             mosfet_levels[m.model_name] = level;
+        }
+
+        // inp2m.c model_numnodes: only the SOI models take seven terminals.
+        if (m.ntemp_given && level != 10 && level != 58) {
+            throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
+                             m.name + "': too many nodes connected to instance");
         }
 
         if (level == 1) {
@@ -742,16 +768,16 @@ void resolve_mosfets(
             soi_geom.SA  = m.geom.SA;
             soi_geom.SB  = m.geom.SB;
             soi_geom.SD  = m.geom.SD;
-            // BSIMSOI terminal mapping from ParsedMosfet:
-            //   nd=drain, ng=gate, ns=source, nb=e(substrate/backgate),
-            //   nsub=p(body-contact), npnode=b(bulk)
-            // For 4-terminal M-cards (no extra terminals given), the extra
-            // nodes default to GROUND_INTERNAL which maps to ground.
-            int32_t n_e = m.nb;                                       // 4th positional
-            int32_t n_p = m.nsub_given ? m.nsub : GROUND_INTERNAL;    // 5th positional or ground
-            int32_t n_b = m.nbulk_given ? m.npnode : GROUND_INTERNAL; // 6th positional or ground
+            // BSIMSOI terminal mapping from ParsedMosfet (B4SOInames order
+            // d g s e p b t): nb=e, nsub=5th, npnode=6th, ntemp=7th. A
+            // terminal the line does not give stays absent (inp2m.c -1).
+            constexpr int32_t absent = B4SOIDevice::ABSENT_NODE;
+            int32_t n_e = m.nb;
+            int32_t n_p = m.nsub_given ? m.nsub : absent;
+            int32_t n_b = m.nbulk_given ? m.npnode : absent;
+            int32_t n_t = m.ntemp_given ? m.ntemp : absent;
             auto dev = B4SOIDevice::make(m.name, m.nd, m.ng, m.ns,
-                                          n_e, n_p, n_b,
+                                          n_e, n_p, n_b, n_t,
                                           soi_geom, *card_it->second);
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
             if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
