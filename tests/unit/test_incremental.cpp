@@ -128,9 +128,15 @@ TEST(Incremental, NonlinearFailureRepairsSameCircuit) {
     EXPECT_FALSE(sim.re_solve(c).status.converged);
     EXPECT_EQ(c.operating_point(),nullptr);
     c.update_param("v1",1);
+    // The failed solve ended in gillespie_src, which leaves CKTdiagGmin =
+    // CKTgmin (cktop.c:643) for the next operating point, as in ngspice 47.
+    EXPECT_DOUBLE_EQ(c.options.diag_gmin,c.options.gmin);
     auto repaired=sim.re_solve(c);
     EXPECT_TRUE(repaired.status.converged);
-    EXPECT_NEAR(repaired.voltage("out"),0,1e-10);
+    // That 1e-12 S diagonal moves the root by gmin times B1's 1e4 gain:
+    // ngspice 47 prints v(out) = 1.000080e-08 for the same op, alter, op,
+    // alter, op sequence, and option shows diaggmin = 1e-12.
+    EXPECT_NEAR(repaired.voltage("out"),1.00008e-8,1e-10);
     EXPECT_EQ(c.reuse_statistics().dc_symbolic_analyses,2);
 }
 TEST(Incremental, SingularACCacheIsDiscardedAndRecovers) {

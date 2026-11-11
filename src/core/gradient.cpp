@@ -214,7 +214,7 @@ GradientResult solve_gradient(Circuit& ckt, const std::vector<std::string>& outp
         for (int i : ckt.dead_node_indices()) matrix.add(pattern.offset(i,i),1.0);
         NeoSolver solver;
         solver.symbolic(pattern);
-        if (solver.numeric(pattern,matrix,ckt.options.gshunt)) throw std::runtime_error("Singular sensitivity Jacobian");
+        if (solver.numeric(pattern,matrix,ckt.options.diag_gmin)) throw std::runtime_error("Singular sensitivity Jacobian");
         for (const auto& output : outputs) {
             std::vector<double> adjoint(n,0);
             if (output.positive >= 0) adjoint[output.positive] += 1;

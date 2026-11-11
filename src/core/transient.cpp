@@ -92,7 +92,6 @@ static void compute_dc_operating_point(Circuit& ckt, ISolver& solver,
     const auto result = ckt_op(ckt, solver, solution,
                                uic_bit | MODETRANOP_BIT | MODEINITJCT_BIT,
                                uic_bit | MODETRANOP_BIT | MODEINITFLOAT_BIT, op_status);
-    ckt.options.diag_gmin = ckt.options.gshunt;
     if (result.converged) {
         total_newton_iters += result.iterations;
         return;

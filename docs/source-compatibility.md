@@ -233,17 +233,24 @@ reset. It does not claim that omitted defaults are re-resolved correctly.
   selects spice3 source stepping in that many equal steps, and 0 or less
   skips it.
 - `gminfactor` (default 10) is the gmin step factor.
-- `gshunt` is the diagonal that the stepping methods leave behind. Gillespie
-  source stepping starts its zero-source gmin steps from it when it is
-  positive.
-  Known difference for `gshunt` > 0: ngspice 47 keeps CKTdiagGmin at 0 until
-  a stepping stage runs, and leaves it at CKTgmin after Gillespie source
-  stepping succeeds. neospice resets the diagonal to `gshunt` after every
-  operating point of transient, `.tf` and `.pz` (and in the DC cleanup), and
-  `gradient.cpp` uses `gshunt` as the diagonal of the sensitivity matrix. A
-  deck with `gshunt` > 0 and more than one analysis, or a transient after
-  Gillespie, can differ from 47. With the default `gshunt` = 0 nothing
-  differs.
+- `gshunt` sets the diagonal conductance that the stepping methods leave
+  behind (CKTdiagGmin, added to every diagonal at each Newton
+  factorization). The diagonal is 0 when the circuit is created and changes
+  only where a CKTop stage sets it: dynamic gmin and spice3 gmin stepping
+  leave `gshunt` on success or failure, and Gillespie source stepping leaves
+  `gmin` once its zero-source point has converged (and `gshunt` when it has
+  not). A direct Newton operating point, spice3 source stepping and OPtran
+  leave it unchanged, so `gshunt` has no effect on a deck whose operating
+  point converges directly. Nothing resets it between analyses or between
+  runs: a later analysis, including a transient under `uic`, starts from the
+  diagonal the earlier ones left. Gillespie source stepping starts its
+  zero-source gmin steps from `gshunt` when it is positive. True gmin
+  stepping leaves the device `gmin` at `max(gmin, gshunt)` for the rest of
+  the run; each run starts again from the deck value, as CKTdoJob does.
+  Analyses run in deck order, while 47 runs them by type (AC, DC sweep,
+  `.op`, transient, `.pz`, `.tf`, noise, `.sens`), so the diagonal a
+  multi-analysis deck carries from one analysis into the next can differ
+  from 47 when the deck lists them in another order.
 - Integer options round a real value with `floor(x + 0.5)`, as `if_option`
   does.
 

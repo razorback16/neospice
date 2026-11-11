@@ -19,6 +19,17 @@ std::string lower(const std::string& s) {
                    [](unsigned char c) { return std::tolower(c); });
     return r;
 }
+
+// One Simulator run is one ngspice 47 CKTdoJob, which sets CKTgmin from the
+// task's gmin before its first analysis (cktdojob.c:72).  new_gmin leaves
+// CKTgmin = max(gmin, gshunt) for the rest of the job (cktop.c:443), so the
+// deck value is put back when the run ends.  CKTdiagGmin is not reset.
+struct JobGmin {
+    SimOptions& options;
+    double task_gmin;
+    explicit JobGmin(SimOptions& o) : options(o), task_gmin(o.gmin) {}
+    ~JobGmin() { options.gmin = task_gmin; }
+};
 } // anonymous namespace
 
 // ---------------------------------------------------------------------------
@@ -75,6 +86,7 @@ Circuit Simulator::parse(const std::string& netlist_text) {
 
 DCResult Simulator::run_dc(Circuit& ckt) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     auto result = solve_dc(ckt);
     apply_save_filter(result, ckt.save_signals);
     return result;
@@ -96,6 +108,7 @@ ACResult Simulator::re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double f
 DCSweepResult Simulator::run_dc_sweep(Circuit& ckt,
                                       const std::vector<DCSweepParam>& params) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     auto result = solve_dc_sweep(ckt, params);
     apply_save_filter(result, ckt.save_signals);
     return result;
@@ -103,6 +116,7 @@ DCSweepResult Simulator::run_dc_sweep(Circuit& ckt,
 
 TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop);
     apply_save_filter(result, ckt.save_signals);
     return result;
@@ -111,6 +125,7 @@ TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tsto
 ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
                            int npoints, double fstart, double fstop) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop);
     apply_save_filter(result, ckt.save_signals);
     return result;
@@ -119,6 +134,7 @@ ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
 TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop,
                                          const TransientOptions& opts) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop, opts);
     apply_save_filter(result, ckt.save_signals);
     return result;
@@ -128,6 +144,7 @@ ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
                            int npoints, double fstart, double fstop,
                            const ACOptions& opts) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop, opts);
     apply_save_filter(result, ckt.save_signals);
     return result;
@@ -138,17 +155,20 @@ NoiseResult Simulator::run_noise(Circuit& ckt, const std::string& output_node,
                                  ACMode mode,
                                  int npoints, double fstart, double fstop) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     return solve_noise(ckt, output_node, input_src, mode, npoints, fstart, fstop);
 }
 
 TFResult Simulator::run_tf(Circuit& ckt, const std::string& output_var,
                            const std::string& input_src) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     return solve_tf(ckt, output_var, input_src);
 }
 
 SensResult Simulator::run_sens(Circuit& ckt, const std::string& output_var) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     return solve_sens(ckt, output_var);
 }
 
@@ -166,6 +186,7 @@ ACGradientResult Simulator::sensitivity_ac(Circuit& ckt, const std::vector<std::
 
 SimulationResult Simulator::run(Circuit& ckt) {
     ckt.finalize_if_needed();
+    JobGmin job_gmin{ckt.options};
     if (!ckt.step_commands.empty()) {
         return run_step_sweep(ckt);
     }

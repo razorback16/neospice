@@ -359,7 +359,13 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     and the solution against 47. It covers `noopiter`, `dyngmin`,
     `gminfactor`, `gminsteps` 0 and 3, `srcsteps` 0 and 4, `gshunt` below
     `gmin`, the transient operating point, `.tf` and `.pz`, and `optran`
-    deselected.
+    deselected. `CKTdiagGmin` is one persistent circuit value with 47's
+    lifecycle: 0 at creation, `CKTgshunt` after `dynamic_gmin` and
+    `spice3_gmin` (cktop.c:252,324), `CKTgmin` after a `gillespie_src` whose
+    zero-source point converged (cktop.c:643), untouched by a direct Newton
+    and never reset between analyses. The same test file checks a transient
+    with `gshunt=1e-3` after each stage, an `.op` followed by `.tran`, and a
+    `uic` transient with and without an earlier `.op` against 47.
 
     OPtran itself (optran.c) cut a failed step only down to 1e-11 times its
     100 ns step, 1e-18 s, and evaluated sources, B-source `time` and T-line

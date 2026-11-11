@@ -54,7 +54,6 @@ PZResult solve_pz(Circuit& ckt,
     const auto dc_result = ckt_op(ckt, *dc_solver, dc_solution, MODEDCOP_BIT | MODEINITJCT_BIT,
                                   MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
     if (!dc_result.converged) {
-        ckt.options.diag_gmin = ckt.options.gshunt;
         SimStatus fail_status = op_status;
         if (!ckt.options.no_throw) {
             throw SimulationError(
@@ -74,8 +73,6 @@ PZResult solve_pz(Circuit& ckt,
         fail_result.status = fail_status;
         return fail_result;
     }
-    // Persist diag_gmin baseline after DC convergence
-    ckt.options.diag_gmin = ckt.options.gshunt;
 
     // 2. MODEINITSMSIG pass — compute small-signal parameters at DC operating point
     {

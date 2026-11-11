@@ -104,8 +104,6 @@ NoiseResult solve_noise(Circuit& ckt,
             throw std::logic_error("Noise analysis: DC operating point cache missing");
         dc_solution = *operating_point;
     }
-    // Persist diag_gmin baseline after DC convergence
-    ckt.options.diag_gmin = ckt.options.gshunt;
 
     // ---------------------------------------------------------------
     // 4. MODEINITSMSIG pass — compute small-signal parameters

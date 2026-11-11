@@ -328,3 +328,79 @@ R2 b 0 50
     }
     EXPECT_NEAR(expected.voltage("b"), 0.0, 1e-9);
 }
+
+// CKTdiagGmin, the conductance NIiter adds to every diagonal at SMPluFac and
+// SMPreorder (niiter.c:122,156,173), is 0 at circuit creation (cktinit.c:77)
+// and changes only where a CKTop stage sets it: dynamic_gmin and spice3_gmin
+// leave CKTgshunt (cktop.c:252,324), gillespie_src leaves CKTgmin once its
+// zero-source point has converged (cktop.c:643).  Nothing resets it between
+// analyses; CKTdoJob resets CKTgmin only (cktdojob.c:72).  A direct operating
+// point therefore leaves .options gshunt without effect on the transient,
+// and a stage that set it carries it into the analyses that follow.
+namespace {
+
+// R2 sinks 0.1 mS from out; gshunt=1e-3 on the diagonal would add 1 mS.
+const char* kShuntRc = R"(gshunt diagonal
+V1 in 0 pulse(0 1 1u 1u 1u 1 2)
+R1 in out 1k
+C1 out 0 1u
+R2 out 0 10k
+)";
+
+// As kShuntRc, and node f reaches the circuit only through capacitors, so
+// the .op needs a stepping stage that leaves CKTgshunt on the diagonal.
+const char* kShuntRcFloating = R"(gshunt diagonal floating
+V1 in 0 pulse(0 1 1u 1u 1u 1 2)
+R1 in out 1k
+C1 out 0 1u
+R2 out 0 10k
+C2 out f 1n
+C3 f 0 1n
+)";
+
+void expect_tran_matches(const char* body, const std::string& options,
+                         const std::string& analyses, const std::string& stage) {
+    SCOPED_TRACE(".options " + options + " / " + analyses);
+    const auto path = write_deck("gshunt", deck(body, options, analyses));
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_transient(path);
+    const auto ng_diag = ngspice.diagnostics();
+    ASSERT_FALSE(expected.time.empty()) << ng_diag;
+    if (!stage.empty()) EXPECT_EQ(ngspice_stage(ng_diag), stage) << ng_diag;
+
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+    const auto& actual = std::get<TransientResult>(run.analysis);
+    if (!stage.empty()) EXPECT_EQ(neospice_stage(actual.status), stage);
+    EXPECT_EQ(actual.time.size(), expected.time.size());
+    const auto cmp = compare_transient(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+} // namespace
+
+TEST(CktopPolicyCompare, GshuntStaysOffTheDiagonalAfterADirectOperatingPoint) {
+    expect_tran_matches(kShuntRc, "gshunt=1e-3", ".tran 10u 2m", "direct");
+    expect_tran_matches(kShuntRc, "gshunt=1e-3 gminsteps=3", ".tran 10u 2m", "direct");
+}
+
+TEST(CktopPolicyCompare, GshuntFollowsTheStageThatGaveTheOperatingPoint) {
+    expect_tran_matches(kShuntRc, "gshunt=1e-3 noopiter", ".tran 10u 2m", "dynamic gmin");
+    expect_tran_matches(kShuntRc, "gshunt=1e-3 noopiter gminsteps=3", ".tran 10u 2m",
+                        "spice3 gmin");
+    expect_tran_matches(kShuntRc, "gshunt=1e-3 noopiter gminsteps=0", ".tran 10u 2m",
+                        "gillespie source");
+    expect_tran_matches(kShuntRc, "gshunt=1e-3 noopiter gminsteps=0 srcsteps=3",
+                        ".tran 10u 2m", "spice3 source");
+}
+
+// The transient operating point under UIC is one NIiter that only loads
+// (niiter.c:40-46), so it leaves CKTdiagGmin where the earlier analyses left
+// it: 0 alone, CKTgshunt after an .op that needed dynamic gmin stepping.
+TEST(CktopPolicyCompare, GshuntDiagonalPersistsAcrossAnalyses) {
+    expect_tran_matches(kShuntRc, "gshunt=1e-3", ".op\n.tran 10u 2m", "");
+    expect_tran_matches(kShuntRcFloating, "gshunt=1e-3", ".tran 10u 2m uic", "");
+    expect_tran_matches(kShuntRcFloating, "gshunt=1e-3", ".op\n.tran 10u 2m uic", "");
+}

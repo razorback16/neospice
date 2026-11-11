@@ -47,16 +47,6 @@ static SimOptions direct_attempt_options(const SimOptions& opts) {
     return direct_opts;
 }
 
-namespace {
-struct DiagonalGminCleanup {
-    SimOptions& options;
-    // Fallbacks may leave temporary diagonal conductance for a following
-    // continuation attempt. Once the whole analysis exits, it must not leak
-    // into the next solve, including when an exception exits this function.
-    ~DiagonalGminCleanup() { options.diag_gmin = options.gshunt; }
-};
-} // namespace
-
 // ngspice 47 CKTop (cktop.c:25-110).  `result` and `status` take the last
 // attempt; the stage that converged is recorded in `status`.
 NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution,
@@ -118,10 +108,14 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     // dyngmin variable is set, true gmin; a larger count runs spice3 gmin.
     if (o.gminsteps >= 1) {
         if (o.gminsteps == 1) {
-            if (attempt("dynamic gmin stepping", [&] {
-                    return gmin_stepping(ckt, solver, solution, ckt.options,
-                                         firstmode, continuemode);
-                })) {
+            const bool dynamic_ok = attempt("dynamic gmin stepping", [&] {
+                return gmin_stepping(ckt, solver, solution, ckt.options,
+                                     firstmode, continuemode);
+            });
+            // dynamic_gmin leaves CKTdiagGmin = CKTgshunt on every exit
+            // (cktop.c:252), and new_gmin runs with it.
+            ckt.options.diag_gmin = std::max(ckt.options.gshunt, 0.0);
+            if (dynamic_ok) {
                 record(ConvergenceMethod::GMIN_STEPPING, "dynamic gmin stepping used");
                 return result;
             }
@@ -132,12 +126,17 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
                 record(ConvergenceMethod::GMIN_STEPPING, "true gmin stepping used");
                 return result;
             }
-        } else if (attempt("spice3 gmin stepping", [&] {
-                       return spice3_gmin_stepping(ckt, solver, solution, ckt.options,
-                                                   firstmode, continuemode);
-                   })) {
-            record(ConvergenceMethod::GMIN_STEPPING, "spice3 gmin stepping used");
-            return result;
+        } else {
+            const bool spice3_ok = attempt("spice3 gmin stepping", [&] {
+                return spice3_gmin_stepping(ckt, solver, solution, ckt.options,
+                                            firstmode, continuemode);
+            });
+            // spice3_gmin leaves CKTdiagGmin = CKTgshunt (cktop.c:324).
+            ckt.options.diag_gmin = ckt.options.gshunt;
+            if (spice3_ok) {
+                record(ConvergenceMethod::GMIN_STEPPING, "spice3 gmin stepping used");
+                return result;
+            }
         }
     }
 
@@ -374,7 +373,6 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
 
 static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     auto t_start = std::chrono::steady_clock::now();
-    DiagonalGminCleanup diagonal_cleanup{ckt.options};
     ckt.clear_operating_point();
     // Invalid model expressions are input errors, not Newton nonconvergence.
     // Evaluate them outside the numerical fallback exception handlers.
@@ -559,7 +557,6 @@ void validate_sweep_range(const DCSweepParam& p) {
 } // namespace
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params) {
-    DiagonalGminCleanup diagonal_cleanup{ckt.options};
     auto t_start = std::chrono::steady_clock::now();
     if (params.empty() || params.size() > 2) {
         throw std::invalid_argument("DC sweep requires one or two sweep parameters");

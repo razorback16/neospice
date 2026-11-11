@@ -341,7 +341,6 @@ TEST(Sens, FailedPerturbationRestoresParametersInBothErrorModes) {
                 EXPECT_DOUBLE_EQ(v->dc_value(), 1.0);
             }
             EXPECT_EQ(ckt.operating_point(), nullptr);
-            EXPECT_DOUBLE_EQ(ckt.options.diag_gmin, ckt.options.gshunt);
         }
     }
 }

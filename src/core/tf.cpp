@@ -54,7 +54,6 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
     const auto result = ckt_op(ckt, *solver, solution, MODEDCOP_BIT | MODEINITJCT_BIT,
                                MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
     if (!result.converged) {
-        ckt.options.diag_gmin = ckt.options.gshunt;
         SimStatus fail_status = op_status;
         if (!ckt.options.no_throw) {
             throw SimulationError("TF: DC operating point failed to converge",
@@ -72,13 +71,11 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
         fail_result.status = fail_status;
         return fail_result;
     }
-    // Persist diag_gmin baseline after DC convergence
-    ckt.options.diag_gmin = ckt.options.gshunt;
 
     // ---------------------------------------------------------------
     // 3. tfanal.c:140-156 calls SMPsolve on the factorization CKTop left
-    //    behind: the matrix of the last Newton iteration with only
-    //    CKTdiagGmin (gshunt) added.  The solver already holds that
+    //    behind: the matrix of the last Newton iteration with only the
+    //    CKTdiagGmin of that iteration added.  The solver already holds that
     //    factorization, so no Jacobian is rebuilt here.
     // ---------------------------------------------------------------
     // ---------------------------------------------------------------
