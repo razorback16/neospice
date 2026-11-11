@@ -86,6 +86,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_ltra47.cpp': ['O (LTRA)'],
     'tests/unit/test_mos_element_params.cpp': ['MOS1', 'BSIM3', 'BSIM4v7', 'BSIMSOI'],
     'tests/unit/test_analysis_order_compare.cpp': CIRCUIT,
+    'tests/unit/test_options_scale_compare.cpp': CIRCUIT,
     'tests/unit/test_behavioral_passive_compare.cpp': CIRCUIT,
     'tests/unit/test_cktop_policy_compare.cpp': CIRCUIT,
     'tests/unit/test_dctran47_compare.cpp': CIRCUIT,

@@ -69,6 +69,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_noise_flicker.cpp`
 - `tests/unit/test_noise_sources47.cpp`
 - `tests/unit/test_noise_temp.cpp`
+- `tests/unit/test_options_scale_compare.cpp`
 - `tests/unit/test_optran_psa_compare.cpp`
 - `tests/unit/test_paired_measurement.cpp`
 - `tests/unit/test_parallel_sweep.cpp`
