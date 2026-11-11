@@ -260,26 +260,37 @@ is UNSTABLE when a perturbed reference result fails the corpus comparison
 against the unperturbed one in either direction, or when ngspice 47 fails on a
 perturbed deck. The rule ignores the neospice result.
 
-`tools/parity_report.py` combines the run, the stability output and a list of
-proven ngspice 47 defects. It reports `MATCH / (MATCH + MISMATCH)` per variant
-over:
+`tools/parity_report.py` combines the run, the stability output and
+`tools/ngspice47_corpus_defects.json`, the list of proven ngspice 47 defects.
+Each defect has a pattern. A fixture belongs to a defect when a card reachable
+from it matches the pattern, whatever the fixture's outcome. The one listed
+defect is 47's PSpice-mode `pwrs`; `ParserPsaCompare.PwrsNegativeBaseIsPspiceNotNgspice47`
+pins its values.
 
-- all compared fixtures;
-- STABLE fixtures not listed as a 47 defect;
-- UNSTABLE fixtures;
-- each listed defect.
-
-It splits NG_ONLY fixtures by static criteria. Each criterion names an input
+Static criteria explain NG_ONLY fixtures. Each criterion names an input
 construct that neospice rejects with an `UnsupportedInputError`:
 
 - `xspice-code-models-v1`: an A instance with a resolvable model;
 - `unimplemented-device-types-v1`: an N, P, U or Y instance that names a model;
 - `unimplemented-model-selection-v1`: an M instance whose NMOS/PMOS model, after
   the PSpice-mode level remap, selects BSIM3v0/v1, BSIM4v5/v6, HiSIM_HV 1.x or
-  MOS levels 55, 56, 57 or 60.
+  MOS levels 55, 56, 57 or 60;
+- `switch-control-not-v-source-v1`: a W instance controlled by an E, H or B
+  instance;
+- `temperature-expression-model-v1`: a model whose LEVEL or `T_*` selector, or
+  any LTRA parameter, is an expression of TEMPER.
 
-The report lists by name each NG_ONLY fixture that no criterion explains, and
-each compared fixture that a criterion flags.
+A compared fixture is MATCH, MISMATCH, or NG_ONLY with no criterion. An
+unexplained NG_ONLY counts as a failure. The report gives
+`MATCH / compared` per variant over:
+
+- all compared fixtures;
+- STABLE fixtures outside every defect;
+- UNSTABLE fixtures;
+- each defect.
+
+It lists every failure by name, and every compared fixture that a criterion
+flags.
 
 ## Generated internal observables
 

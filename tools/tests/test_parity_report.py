@@ -9,7 +9,7 @@ from parity_report import ModelScanner, model_selection_gap, reachable_rejection
 def scan(tmp_path, deck, lib=None):
     if lib is not None:
         (tmp_path / 'lib.txt').write_text(lib)
-    return reachable_rejections(ModelScanner().parse(deck, tmp_path, 'deck'))
+    return reachable_rejections(ModelScanner().parse(deck, tmp_path, 'deck'))[0]
 
 
 def test_model_selection_follows_psa_level_remap_and_version_prefix():
@@ -54,3 +54,32 @@ Y1 a b ymod
     assert 'xspice-code-models-v1' not in found
     assert found['unimplemented-model-selection-v1'][0]['selects'] == 'BSIM3v1'
     assert found['unimplemented-device-types-v1'][0]['instance'] == 'Y1'
+
+
+def test_switch_control_and_temperature_expression_criteria(tmp_path):
+    deck = """* t
+E1 c 0 a 0 1
+W1 o 0 E1 sw
+.model sw csw it=1m
+R1 a b rm 1k
+.model rm r level={temper > 50 ? 2 : 1}
+C1 a 0 cm 1p
+.model cm c tc1={temper*1e-3}
+.op
+.end
+"""
+    found = scan(tmp_path, deck)
+    assert found['switch-control-not-v-source-v1'][0]['control'] == 'E1'
+    assert [e['instance'] for e in found['temperature-expression-model-v1']] == ['R1']
+
+
+def test_defect_membership_is_static(tmp_path):
+    import re
+    lib = """.subckt tube a k
+E1 g 0 VALUE={PWRS(V(a,k),1.5)}
+.ends
+"""
+    (tmp_path / 'lib.txt').write_text(lib)
+    root = ModelScanner().parse('* t\n.include "lib.txt"\nX1 a 0 tube\n.op\n.end\n', tmp_path, 'deck')
+    _, defects = reachable_rejections(root, defect_patterns={'pwrs': re.compile(r'(?i)\bpwrs\s*\(')})
+    assert defects == {'pwrs'}

@@ -5,15 +5,18 @@ Inputs: a finished corpus run (cases/*/*/comparison.json and fixture.cir), the
 output of tools/reference_stability.py for that run, and an optional list of
 proven ngspice 47 defects. Nothing is simulated here.
 
-Each fixture where both simulators produced an operating point (MATCH or
-MISMATCH) is a compared fixture. The report gives, per variant:
+A compared fixture is one where both simulators produced an operating point
+(MATCH or MISMATCH), or where only ngspice 47 did (NG_ONLY) and no rejection
+criterion below explains it; such an NG_ONLY fixture counts as a failure. The
+report gives MATCH / compared per variant over:
 
-  all       MATCH / compared, over every compared fixture;
-  stable    MATCH / compared, over compared fixtures whose reference result is
-            STABLE under reference_stability.py and that are not listed as a
-            proven 47 defect;
-  unstable  MATCH / compared for fixtures whose reference is UNSTABLE;
-  defects   the compared fixtures listed as proven 47 defects, by defect id.
+  all       every compared fixture;
+  stable    compared fixtures whose reference result is STABLE under
+            reference_stability.py and that belong to no listed defect;
+  unstable  compared fixtures whose reference result is UNSTABLE;
+  defect:X  compared fixtures that belong to listed 47 defect X. Membership is
+            static: a card reachable from the fixture matches the defect's
+            pattern, whatever the fixture's outcome.
 
 Fixtures where only ngspice 47 produced a result (NG_ONLY) are split by the
 static criteria in CRITERIA. Each names an input construct that neospice
@@ -48,12 +51,21 @@ CRITERIA = {
         'device neospice lacks: BSIM3 (LEVEL 8/49) VERSION 3.0/3.1, BSIM4 (LEVEL 14/54) VERSION '
         '4.0-4.6, HiSIM_HV (LEVEL 73) VERSION 1.1/1.2, or LEVEL 6 (outside PSpice mode), 55, 56, '
         '57 or 60.',
+    'switch-control-not-v-source-v1':
+        'A W instance whose controlling name is an E, H or B instance in the same scope. '
+        'neospice supports only a V source as W control.',
+    'temperature-expression-model-v1':
+        'An instance whose model gives LEVEL, T_MEASURED, T_ABS, T_REL_GLOBAL or T_REL_LOCAL as '
+        'an expression of TEMPER, or an O instance whose LTRA model has any TEMPER expression. '
+        'neospice evaluates neither.',
 }
 SCOPE_NOTE = ('Each criterion holds when the expanded subcircuit hierarchy of the fixture (the deck, '
               'the files it includes, and every subcircuit body reachable through X instances) has '
               'such a card. The tests read only the input netlist and library text, with the '
               'PSpice compatibility mode the corpus runs ngspice 47 in (psa).')
 _LEVEL = re.compile(r'(?i)\blevel\s*=?\s*([0-9]+)')
+_TEMPER_SELECTOR = re.compile(r'(?i)\b(level|t_measured|t_abs|t_rel_global|t_rel_local)\s*=\s*\{[^}]*\btemper\b')
+_TEMPER = re.compile(r'(?i)\{[^}]*\btemper\b')
 _VERSION = re.compile(r'(?i)\bversion\s*=?\s*[\'"]?([^\s,)=\'"]+)')
 
 
@@ -117,8 +129,9 @@ def model_selection_gap(kind, text, psa=True):
     return None
 
 
-def reachable_rejections(root, psa=True):
-    """{criterion id: [evidence]} for every criterion with a reachable card."""
+def reachable_rejections(root, psa=True, defect_patterns=None):
+    """{criterion id: [evidence]} for every criterion with a reachable card, and the
+    defect ids (from defect_patterns, {id: compiled regex}) whose pattern a reachable card matches."""
     tops = _top_levels(root)
     global_defs, global_models = {}, {}
     for top in tops:
@@ -136,7 +149,8 @@ def reachable_rejections(root, psa=True):
             node = node.parent
         return fallback.get(name)
 
-    found = {}
+    found, defects = {}, set()
+    patterns = defect_patterns or {}
 
     def hit(criterion, **evidence):
         rows = found.setdefault(criterion, [])
@@ -154,10 +168,28 @@ def reachable_rejections(root, psa=True):
         seen.add(id(scope))
         if scope.name is not None:
             queue.extend(_definition_includes(scope))
+        names = {tokens[0].lower() for _, _, tokens in scope.cards}
         for source, number, tokens in scope.cards:
             letter = tokens[0][0].lower()
+            if patterns:
+                text = ' '.join(tokens)
+                defects.update(d for d, rx in patterns.items() if rx.search(text))
             if letter != 'x' and not is_instance_name(tokens[0]):
                 continue
+            if letter != 'x':
+                for token in tokens[1:]:
+                    model = lookup(scope, token.lower(), 'models', global_models)
+                    if model is None:
+                        continue
+                    if _TEMPER_SELECTOR.search(model[1]) or (
+                            letter == 'o' and model[0] == 'ltra' and _TEMPER.search(model[1])):
+                        hit('temperature-expression-model-v1', source=source, line=number,
+                            instance=tokens[0], model=token)
+                    break
+            if letter == 'w' and len(tokens) >= 4 and tokens[3][0].lower() in 'ehb' \
+                    and tokens[3].lower() in names:
+                hit('switch-control-not-v-source-v1', source=source, line=number,
+                    instance=tokens[0], control=tokens[3])
             if letter == 'x':
                 name = x_subckt_name(tokens)
                 if name is not None:
@@ -184,19 +216,16 @@ def reachable_rejections(root, psa=True):
                         hit('unimplemented-model-selection-v1', source=source, line=number,
                             instance=tokens[0], model=token, selects=gap)
                     break
-    return found
+    return found, defects
 
 
 def load_defects(path):
-    """{(case_id, variant): defect_id} from a JSON list of {defect_id, citation, fixtures: [{case_id, variant}]}."""
+    """Defect list: JSON [{defect_id, citation, pattern}]. A fixture belongs to a defect when a
+    card reachable from it matches the pattern (Python regex), whatever the fixture's outcome."""
     if path is None:
         return {}, []
     entries = json.loads(Path(path).read_text())
-    table = {}
-    for entry in entries:
-        for fx in entry['fixtures']:
-            table[(fx['case_id'], fx['variant'])] = entry['defect_id']
-    return table, entries
+    return {e['defect_id']: re.compile(e['pattern']) for e in entries}, entries
 
 
 def rate(match, total):
@@ -218,7 +247,7 @@ def main():
     for line in (args.refstab / 'fixtures.jsonl').read_text().splitlines():
         row = json.loads(line)
         stability[(row['case_id'], row['variant'])] = row['state']
-    defects, defect_entries = load_defects(args.defects)
+    defect_patterns, defect_entries = load_defects(args.defects)
     scanner = ModelScanner(args.corpus_root, args.assets_root)
 
     def classify(path):
@@ -226,11 +255,13 @@ def main():
         key = (record['case_id'], record['variant'])
         row = dict(case_id=record['case_id'], variant=record['variant'], status=record['status'],
                    identity=record.get('identity'), stability=stability.get(key, 'MISSING'),
-                   defect=defects.get(key))
+                   rejections={}, defect=None)
         deck = path.parent / 'fixture.cir'
         if deck.exists():
-            row['rejections'] = reachable_rejections(
-                scanner.parse(deck.read_text(errors='replace'), deck.parent, 'deck'))
+            row['rejections'], defects = reachable_rejections(
+                scanner.parse(deck.read_text(errors='replace'), deck.parent, 'deck'),
+                defect_patterns=defect_patterns)
+            row['defect'] = ','.join(sorted(defects)) or None
         return row
 
     paths = sorted(args.run.resolve().glob('cases/*/*/comparison.json'))
@@ -244,18 +275,20 @@ def main():
     for variant in sorted({r['variant'] for r in rows}):
         vrows = [r for r in rows if r['variant'] == variant]
         statuses = Counter(r['status'] for r in vrows)
-        compared = [r for r in vrows if r['status'] in ('MATCH', 'MISMATCH')]
+        # A fixture 47 solves and neospice does not, with no rejection criterion, is a failure.
+        compared = [r for r in vrows if r['status'] in ('MATCH', 'MISMATCH') or
+                    (r['status'] == 'NG_ONLY' and not r['rejections'])]
         missing = [r for r in compared if r['stability'] == 'MISSING']
         if missing:
             sys.exit(f'{variant}: {len(missing)} compared fixtures have no reference_stability row')
         buckets = defaultdict(list)
         for r in compared:
-            buckets['defect' if r['defect'] else 'stable' if r['stability'] == 'STABLE'
+            buckets[f"defect:{r['defect']}" if r['defect'] else 'stable' if r['stability'] == 'STABLE'
                     else 'unstable' if r['stability'] == 'UNSTABLE' else r['stability'].lower()].append(r)
         ng_only = [r for r in vrows if r['status'] == 'NG_ONLY']
-        unexplained = [r for r in ng_only if not r.get('rejections')]
+        unexplained = [r for r in ng_only if not r['rejections']]
         by_criterion = Counter(c for r in ng_only for c in r['rejections'])
-        hits = Counter((c, r['status']) for r in vrows for c in r.get('rejections') or {})
+        hits = Counter((c, r['status']) for r in vrows for c in r['rejections'])
         compared_hits = [dict(case_id=r['case_id'], identity=r['identity'], status=r['status'],
                               rejections=r['rejections']) for r in compared if r.get('rejections')]
         nmatch = lambda rs: sum(r['status'] == 'MATCH' for r in rs)
@@ -265,8 +298,9 @@ def main():
             parity_by_bucket={k: rate(nmatch(v), len(v)) for k, v in sorted(buckets.items())},
             criterion_hits_by_status={f'{c} {st}': n for (c, st), n in sorted(hits.items())},
             compared_fixtures_with_criterion_hits=compared_hits,
-            mismatches=[dict(bucket=k, case_id=r['case_id'], identity=r['identity'], defect=r['defect'])
-                        for k, v in sorted(buckets.items()) for r in v if r['status'] == 'MISMATCH'],
+            failures=[dict(bucket=k, status=r['status'], case_id=r['case_id'], identity=r['identity'],
+                           defect=r['defect'])
+                      for k, v in sorted(buckets.items()) for r in v if r['status'] != 'MATCH'],
             ng_only=dict(total=len(ng_only), explained=len(ng_only) - len(unexplained),
                          by_criterion=dict(sorted(by_criterion.items())),
                          unexplained=[dict(case_id=r['case_id'], identity=r['identity']) for r in unexplained]))

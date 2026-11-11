@@ -10,6 +10,7 @@
 #include "framework/ngspice_runner.hpp"
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -3357,5 +3358,43 @@ TEST(ParserPsaCompare, MosLevel8IsRefusedAsBsim4v5) {
             << e.what();
         EXPECT_NE(std::string(e.what()).find("BSIM4v5"), std::string::npos) << e.what();
     }
+    std::filesystem::remove(path);
+}
+
+// Proven ngspice 47 defect, pinned so the corpus defect list stays honest.
+// In PSpice mode 47 defines `.func pwrs(x, a) { sgn(x) * pow(x, a) }`
+// (frontend/inpcompat.c:701), and pow is PTpower (spicelib/parser/ptfuncs.c),
+// which returns pow(x, round(a)) for x < 0 and an integer a, and 0 otherwise.
+// So pwrs(-2, 1) is +2 and pwrs(-2, 1.5) is 0. PSpice defines PWRS(x, y) as
+// -|x|^y for x < 0 (PSpice User's Guide v10.2, Table 3-4); neospice evaluates
+// that definition. pwr follows 47 in PSpice mode (pwr is pow there), so
+// pwr(-2, 1.5) is 0 in both.
+TEST(ParserPsaCompare, PwrsNegativeBaseIsPspiceNotNgspice47) {
+    psa_configuration();
+    const auto path = write_deck("pwrs_negative", R"(pwrs with a negative base
+V1 a 0 -2
+E1 s1 0 VALUE={PWRS(V(a),1)}
+E2 s15 0 VALUE={PWRS(V(a),1.5)}
+E3 p15 0 VALUE={PWR(V(a),1.5)}
+R1 s1 0 1k
+R2 s15 0 1k
+R3 p15 0 1k
+.op
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto ng = ngspice.run_dc(path);
+    ASSERT_TRUE(ng.status.converged) << ngspice.diagnostics();
+    EXPECT_NEAR(ng.node_voltages.at("v(s1)"), 2.0, 1e-12);
+    EXPECT_NEAR(ng.node_voltages.at("v(s15)"), 0.0, 1e-12);
+    EXPECT_NEAR(ng.node_voltages.at("v(p15)"), 0.0, 1e-12);
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto neo = sim.run_dc(ckt);
+    ASSERT_TRUE(neo.status.converged);
+    EXPECT_NEAR(neo.node_voltages.at("v(s1)"), -2.0, 1e-12);
+    EXPECT_NEAR(neo.node_voltages.at("v(s15)"), -std::pow(2.0, 1.5), 1e-12);
+    EXPECT_NEAR(neo.node_voltages.at("v(p15)"), 0.0, 1e-12);
     std::filesystem::remove(path);
 }
