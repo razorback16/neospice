@@ -367,6 +367,14 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     and never reset between analyses. The same test file checks a transient
     with `gshunt=1e-3` after each stage, an `.op` followed by `.tran`, and a
     `uic` transient with and without an earlier `.op` against 47.
+    The analyses of one run follow `CKTdoJob`. They run in `analInfo[]`
+    order, with the last card of a type first. Each operating point starts
+    from the CKTrhsOld that the previous analysis left, and a `uic`
+    transient leaves MODEUIC for the operating points after it.
+    `tests/unit/test_analysis_order_compare.cpp` checks this against 47:
+    bistable B-source decks after a DC sweep, AC, transient and `.pz`,
+    and a `.sens` after a transient; the raw plot sequence; and a JFET2
+    `.tf` after a `uic` transient.
 
     OPtran itself (optran.c) cut a failed step only down to 1e-11 times its
     100 ns step, 1e-18 s, and evaluated sources, B-source `time` and T-line

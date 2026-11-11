@@ -170,6 +170,75 @@ output nodes disagree. An example is `E_(1) q 0 in 0 2`:
 `inp_poly_2g6_compat` adds `poly(1)` after its third white-space token, and the
 fourth `MIFgettok` field is `0`, so 47 does not read it as a POLY card.
 
+## Analysis order and state between analyses
+
+All analysis cards of a deck run as one ngspice 47 job (`CKTdoJob`,
+`cktdojob.c:177-205`), and `Simulator::run` runs them in the same order. The
+order is by analysis type, as `analInfo[]` lists them (`analysis.c:36`): AC,
+DC sweep, `.op`, transient, `.pz`, `.tf`, noise, `.sens`. Within one type the
+last card runs first, because `CKTnewAnal` puts each new job at the head of
+the list (`cktnewan.c:33-35`). The deck order of the cards has no effect.
+
+The raw file has one plot for each analysis, in the order the analyses ran,
+as 47 writes each plot when its analysis runs. The DC sweep plot is named
+`DC transfer characteristic`, as in 47. neospice writes no raw plot for
+noise, `.tf`, `.sens` or `.pz`, but 47 does. `SimulationResult::analysis`
+holds the analysis that ran last, and `earlier_analyses` holds the others in
+run order. `.meas` cards use the analysis that ran last, like
+`ci_last_an` (`outitf.c:215`, `runcoms.c:380`). `.print`, `.plot` and `.four`
+use the newest result of their type.
+
+The following state carries from one analysis to the next within a run:
+
+- **Diagonal gmin.** The diagonal (CKTdiagGmin) carries over, as described
+  under `gshunt`.
+- **Start vector.** Each operating point starts from the solution vector
+  that the previous analysis left (CKTrhsOld). The first analysis of a run
+  starts from zeros. `CKTic` zeros only CKTrhs (`cktic.c:22-24`), and then
+  sets the `.nodeset` and `.ic` values for every analysis type except `.tf`.
+  Each analysis leaves the following vector:
+  - `.op` and `.tf`: the operating point.
+  - DC sweep: its last point.
+  - Transient: its last accepted point.
+  - AC and noise: the real part of the last frequency's solution. For noise
+    this is the unit-input solution, because `NIacIter` swaps the solution
+    into CKTrhsOld (`niaciter.c:108`).
+  - `.pz`: zeros, because `CKTpzSetup` calls `NIreinit` (`cktpzset.c:153`).
+
+  A transient under `uic` starts from zeros plus the `.nodeset` and `.ic`
+  values. Each analysis computes its own operating point; `.ac` after an
+  `.op` does not reuse it (`acan.c:134`). The perturbed solves of `.sens` are
+  a neospice finite-difference method. Each one starts from the same vector
+  as the `.sens` operating point. The start
+  vector matters when a device reads it in the first Newton iteration, such
+  as a B source (`asrcload.c:78`). A bistable circuit then reaches the
+  state that the previous analysis left.
+- **MODEUIC.** A `uic` transient leaves MODEUIC set for the operating points
+  of the analyses after it (`traninit.c:37`, `pzan.c:41`, `tfanal.c:45`,
+  `noisean.c:201`, `cktsens.c:175`). A later transient without `uic`
+  clears it. JFET2 and HFET2 skip their convergence test in MODEINITFIX
+  under MODEUIC (`jfet2load.c:276`, `hfet2load.c:273`).
+
+Each run (each `Simulator::run`, or each `run_*` call) starts again with a
+zero start vector and without MODEUIC.
+
+Deliberate difference from a proven ngspice 47 defect, not copied:
+`VSRCbreak_time` is set to -1 only in `VSRCsetup` (`vsrcset.c:34`), once per
+job. DCtran's restart block (`dctran.c:116-197`) resets CKTtime and the
+breakpoint table, but it does not reset `VSRCbreak_time`. `ISRCbreak_time`
+is never reset. The following functions schedule a corner only once CKTtime
+reaches that stale value:
+- V source PULSE, PWL, TRNOISE and TRRANDOM (`vsrcacct.c:99,176,250,316`);
+- I source PWL (`isrcacct.c:187`).
+
+A second transient in one deck therefore misses the corners before the time
+that the first transient left. For example, a PULSE with corners at 1, 2 and
+3 us, run as `.tran 20u 200u` after a `.tran 1u 100u`, gives 63 points where
+the same card alone gives 73. neospice starts every transient with fresh
+source breakpoints, so each transient gives the result of its card alone.
+`tests/unit/test_analysis_order_compare.cpp` checks this, the run order, the
+plot sequence and the state that carries over, against 47.
+
 ## .nodeset and .ic cards
 
 ngspice 47 reads the `.nodeset` and `.ic` cards in `INPpas3` (`inppas3.c`),
@@ -299,10 +368,9 @@ reset. It does not claim that omitted defaults are re-resolved correctly.
   zero-source gmin steps from `gshunt` when it is positive. True gmin
   stepping leaves the device `gmin` at `max(gmin, gshunt)` for the rest of
   the run; each run starts again from the deck value, as CKTdoJob does.
-  Analyses run in deck order, while 47 runs them by type (AC, DC sweep,
-  `.op`, transient, `.pz`, `.tf`, noise, `.sens`), so the diagonal a
-  multi-analysis deck carries from one analysis into the next can differ
-  from 47 when the deck lists them in another order.
+  The analyses of a deck run in 47's order (see "Analysis order and state
+  between analyses"), so the diagonal each one starts from is the one 47
+  gives it.
 - Integer options round a real value with `floor(x + 0.5)`, as `if_option`
   does.
 

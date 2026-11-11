@@ -342,6 +342,14 @@ NoiseResult solve_noise(Circuit& ckt,
         noise_result.input_noise_density[fi] = total_output_noise * inverse_gain_squared;
     }
 
+    // NIacIter leaves the real part of the unit-input solution in CKTrhsOld
+    // (niaciter.c:108); NInzIter solves the adjoint into CKTrhs.
+    if (!freqs.empty()) {
+        std::vector<double> rhs_old(static_cast<std::size_t>(n));
+        for (int32_t i = 0; i < n; ++i) rhs_old[i] = rhs_gain[2 * i];
+        ckt.set_job_rhs_old(rhs_old);
+    }
+
     auto t_end = std::chrono::steady_clock::now();
     noise_result.status.converged = true;
     noise_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();

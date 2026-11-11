@@ -30,6 +30,15 @@ struct JobGmin {
     explicit JobGmin(SimOptions& o) : options(o), task_gmin(o.gmin) {}
     ~JobGmin() { options.gmin = task_gmin; }
 };
+
+// The newest result of one analysis type among the analyses a run produced.
+template <typename Result>
+const Result* newest_result(const SimulationResult& result) {
+    if (const auto* r = std::get_if<Result>(&result.analysis)) return r;
+    for (auto it = result.earlier_analyses.rbegin(); it != result.earlier_analyses.rend(); ++it)
+        if (const auto* r = std::get_if<Result>(&*it)) return r;
+    return nullptr;
+}
 } // anonymous namespace
 
 // ---------------------------------------------------------------------------
@@ -184,14 +193,55 @@ ACGradientResult Simulator::sensitivity_ac(Circuit& ckt, const std::vector<std::
     return solve_ac_gradient(ckt, outputs, parameters, frequencies);
 }
 
+// ngspice 47 CKTdoJob (cktdojob.c:177-205) runs the jobs of the task by
+// analysis type, in analInfo[] order (analysis.c:36): AC, DC transfer, OP,
+// TRAN, PZ, TF, DISTO, NOISE, SENS.  CKTnewAnal puts each new job at the head
+// of the task's list (cktnewan.c:33-35), so the jobs of one type run from the
+// last card of the deck to the first.
+static int ngspice47_analysis_rank(const AnalysisCommand& cmd) {
+    return std::visit(overloaded{
+        [](const ACCmd&) { return 1; },
+        [](const DCSweepCmd&) { return 2; },
+        [](const OpCmd&) { return 3; },
+        [](const TranCmd&) { return 4; },
+        [](const PZCmd&) { return 5; },
+        [](const TFCmd&) { return 6; },
+        [](const NoiseCmd&) { return 8; },
+        [](const SensCmd&) { return 9; },
+    }, static_cast<const AnalysisCmdVariant&>(cmd));
+}
+
+static std::vector<std::size_t> ngspice47_job_order(const std::vector<AnalysisCommand>& analyses) {
+    std::vector<std::size_t> order(analyses.size());
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        const int ra = ngspice47_analysis_rank(analyses[a]);
+        const int rb = ngspice47_analysis_rank(analyses[b]);
+        return ra != rb ? ra < rb : a > b;
+    });
+    return order;
+}
+
 SimulationResult Simulator::run(Circuit& ckt) {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     if (!ckt.step_commands.empty()) {
         return run_step_sweep(ckt);
     }
+    // One run is one CKTdoJob: each analysis starts from the CKTrhsOld the
+    // one before it left, and every analysis that needs an operating point
+    // computes its own (acan.c:134 calls CKTop even after an .op).
+    struct JobScope {
+        Circuit& c;
+        explicit JobScope(Circuit& circuit) : c(circuit) { c.begin_job(); }
+        ~JobScope() { c.end_job(); }
+    } job_scope{ckt};
     SimulationResult result;
-    for (auto& cmd : ckt.analyses) {
+    for (const std::size_t index : ngspice47_job_order(ckt.analyses)) {
+        const auto& cmd = ckt.analyses[index];
+        ckt.clear_operating_point();
+        if (!std::holds_alternative<std::monostate>(result.analysis))
+            result.earlier_analyses.push_back(std::move(result.analysis));
         std::visit(overloaded{
             [&](const OpCmd&) {
                 auto dc = solve_dc(ckt);
@@ -236,7 +286,8 @@ SimulationResult Simulator::run(Circuit& ckt) {
         }, cmd);
     }
 
-    // Execute .meas commands after all analyses complete
+    // Execute .meas commands after all analyses complete, on the analysis
+    // that ran last (ci_last_an, outitf.c:215, runcoms.c:380).
     if (!ckt.measures.empty()) {
         const auto* tran_ptr = std::get_if<TransientResult>(&result.analysis);
         const auto* ac_ptr = std::get_if<ACResult>(&result.analysis);
@@ -244,13 +295,14 @@ SimulationResult Simulator::run(Circuit& ckt) {
         result.measures = execute_measures(ckt.measures, tran_ptr, ac_ptr, dc_sweep_ptr);
     }
 
-    // Execute .print / .plot commands
+    // Execute .print / .plot commands on the newest plot of each type, as
+    // ft_cktcoms selects it (dotcards.c setcplot).
     if (!ckt.prints.empty()) {
-        const auto* tran_ptr = std::get_if<TransientResult>(&result.analysis);
-        const auto* ac_ptr = std::get_if<ACResult>(&result.analysis);
-        const auto* dc_sweep_ptr = std::get_if<DCSweepResult>(&result.analysis);
-        const auto* noise_ptr = std::get_if<NoiseResult>(&result.analysis);
-        const auto* dc_op_ptr = std::get_if<DCResult>(&result.analysis);
+        const auto* tran_ptr = newest_result<TransientResult>(result);
+        const auto* ac_ptr = newest_result<ACResult>(result);
+        const auto* dc_sweep_ptr = newest_result<DCSweepResult>(result);
+        const auto* noise_ptr = newest_result<NoiseResult>(result);
+        const auto* dc_op_ptr = newest_result<DCResult>(result);
         for (const auto& pcmd : ckt.prints) {
             std::string formatted;
             if (pcmd.is_plot) {
@@ -263,7 +315,7 @@ SimulationResult Simulator::run(Circuit& ckt) {
     }
 
     // Execute .four / .fourier commands after transient completes
-    if (auto* tran_ptr = std::get_if<TransientResult>(&result.analysis);
+    if (const auto* tran_ptr = newest_result<TransientResult>(result);
         !ckt.fourier_commands.empty() && tran_ptr) {
         for (const auto& fcmd : ckt.fourier_commands) {
             auto four_results = compute_fourier(fcmd.fundamental_freq,

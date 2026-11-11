@@ -380,10 +380,11 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     const int32_t n = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
 
-    // 1. Initial guess: the CKTic start vector (zeros, then .nodeset, then
+    // 1. Initial guess: the CKTic start vector (the CKTrhsOld the previous
+    // analysis of the job left, zeros for the first, then .nodeset, then
     // .ic, which wins on a node that has both).  newton_solve enforces the
     // nodesets in MODEINITJCT and MODEINITFIX as CKTload does.
-    std::vector<double> solution(n, 0.0);
+    std::vector<double> solution = ckt.job_start_vector();
     seed_nodeset_ic(ckt, solution);
 
     // 2. Create solver and perform symbolic analysis
@@ -428,9 +429,13 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     // solve converged starts its first NIiter from MODEINITFLOAT.
     const int first_iter_mode =
         (reuse && reuse->dc_ready && ckt.is_linear()) ? (MODEDCOP_BIT | MODEINITFLOAT_BIT) : -1;
-    NewtonResult result = ckt_op(ckt, *solver, solution, MODEDCOP_BIT | MODEINITJCT_BIT,
-                                 MODEDCOP_BIT | MODEINITFLOAT_BIT, sim_status,
+    // dcop.c:77 passes CKTmode's MODEUIC on, which a uic transient earlier
+    // in the job leaves set.
+    const int uic_bit = ckt.job_uic_bit();
+    NewtonResult result = ckt_op(ckt, *solver, solution, uic_bit | MODEDCOP_BIT | MODEINITJCT_BIT,
+                                 uic_bit | MODEDCOP_BIT | MODEINITFLOAT_BIT, sim_status,
                                  reuse ? reuse->dc_workspace.get() : nullptr, first_iter_mode);
+    ckt.set_job_rhs_old(solution);
     if (!result.converged && !ckt.options.no_throw)
         throw SimulationError("DC operating point failed to converge", sim_status);
 
@@ -766,11 +771,12 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     solver->symbolic(ckt.pattern());
     NewtonWorkspace workspace(ckt.pattern());
 
-    // CKTrhsOld at the start: DC sweep has do_ic set, so CKTic seeds the
+    // CKTrhsOld at the start: the vector the previous analysis of the job
+    // left (zeros for the first).  DC sweep has do_ic set, so CKTic seeds the
     // .nodeset and then the .ic values.  newton_solve enforces the nodesets
     // in MODEINITJCT and MODEINITFIX as CKTload does; .ic is enforced only
     // in MODETRANOP, so here it is a start value only.
-    std::vector<double> solution(n, 0.0);
+    std::vector<double> solution = ckt.job_start_vector();
     seed_nodeset_ic(ckt, solution);
 
     // Pre-compute extraction slots once (outside sweep loop)
@@ -949,6 +955,9 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
             set_temperature(ckt.options.temp);
         }
     }
+
+    // DCtrCurv leaves CKTrhsOld at the last point it solved.
+    ckt.set_job_rhs_old(solution);
 
     auto t_end = std::chrono::steady_clock::now();
     sweep_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();

@@ -60,6 +60,7 @@ add_executable(neospice_tests
     unit/test_behavioral_passive_compare.cpp
     unit/test_nodeset_ic_compare.cpp
     unit/test_cktop_policy_compare.cpp
+    unit/test_analysis_order_compare.cpp
     unit/test_noopac_compare.cpp
     unit/test_bsim4v7_ucb_setup.cpp
     unit/test_bsim4v7_shim_load_fields.cpp

@@ -39,8 +39,11 @@ PZResult solve_pz(Circuit& ckt,
     const int32_t n = ckt.num_vars();
 
     // 1. DC operating point (same approach as ac.cpp)
-    std::vector<double> dc_solution(n, 0.0);
-    // PZ has do_ic set: CKTic seeds .nodeset, then .ic (cktic.c).
+    // The start vector is the CKTrhsOld the previous analysis of the job
+    // left (zeros for the first).  PZ has do_ic set: CKTic seeds .nodeset,
+    // then .ic (cktic.c).  CKTpzSetup's NIreinit (cktpzset.c:153) then
+    // allocates zeroed vectors, so PZ leaves CKTrhsOld at zero.
+    std::vector<double> dc_solution = ckt.job_start_vector();
     seed_nodeset_ic(ckt, dc_solution);
 
     auto dc_solver = std::make_unique<NeoSolver>();
@@ -51,8 +54,14 @@ PZResult solve_pz(Circuit& ckt,
     // pzan.c:41: CKTop(ckt, MODEDCOP|MODEINITJCT, MODEDCOP|MODEINITFLOAT,
     // CKTdcMaxIter).
     SimStatus op_status;
-    const auto dc_result = ckt_op(ckt, *dc_solver, dc_solution, MODEDCOP_BIT | MODEINITJCT_BIT,
-                                  MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
+    // pzan.c:41 keeps the MODEUIC bit an earlier uic transient left.
+    const int uic_bit = ckt.job_uic_bit();
+    const auto dc_result = ckt_op(ckt, *dc_solver, dc_solution,
+                                  uic_bit | MODEDCOP_BIT | MODEINITJCT_BIT,
+                                  uic_bit | MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
+    ckt.set_job_rhs_old(dc_result.converged
+                            ? std::vector<double>(static_cast<std::size_t>(n), 0.0)
+                            : dc_solution);
     if (!dc_result.converged) {
         SimStatus fail_status = op_status;
         if (!ckt.options.no_throw) {

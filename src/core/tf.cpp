@@ -45,14 +45,21 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
     ckt.clear_operating_point();
     // Invalid model expressions are input errors, not nonconvergence.
     ckt.prepare_temperature(ckt.options.temp, ckt.options.tnom);
-    std::vector<double> solution(n, 0.0);
+    // Without CKTic the start vector is the CKTrhsOld the previous analysis
+    // of the job left, zeros for the first.
+    std::vector<double> solution = ckt.job_start_vector();
 
     auto solver = std::make_unique<NeoSolver>();
     solver->symbolic(pattern);
 
     SimStatus op_status;
-    const auto result = ckt_op(ckt, *solver, solution, MODEDCOP_BIT | MODEINITJCT_BIT,
-                               MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
+    // tfanal.c:45 keeps the MODEUIC bit an earlier uic transient left.
+    const int uic_bit = ckt.job_uic_bit();
+    const auto result = ckt_op(ckt, *solver, solution, uic_bit | MODEDCOP_BIT | MODEINITJCT_BIT,
+                               uic_bit | MODEDCOP_BIT | MODEINITFLOAT_BIT, op_status);
+    // TFanal solves its two systems into CKTrhs (tfanal.c:87,150), so
+    // CKTrhsOld stays at the operating point.
+    ckt.set_job_rhs_old(solution);
     if (!result.converged) {
         SimStatus fail_status = op_status;
         if (!ckt.options.no_throw) {

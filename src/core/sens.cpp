@@ -112,6 +112,11 @@ SensResult solve_sens(Circuit& ckt, const std::string& output_var) {
         return dc;
     };
 
+    // The baseline is the analysis's operating point: it starts from the
+    // vector the previous analysis of the job left (cktsens.c:174).  Every
+    // perturbed solve starts from that same vector, so the finite
+    // differences do not depend on the solve before them.
+    const std::vector<double> start_vector = ckt.job_start_vector();
     const auto baseline = solve_point("Sensitivity baseline");
     if (!baseline) return result;
     const double out_baseline = extract_output(*baseline, output_var);
@@ -138,6 +143,7 @@ SensResult solve_sens(Circuit& ckt, const std::string& output_var) {
         }
         ParameterRestorer restore{device, setter, original};
         (device.*setter)(changed);
+        ckt.set_job_rhs_old(start_vector);
         const auto dc = solve_point(context);
         if (!dc) return false;
         const double output = extract_output(*dc, output_var);

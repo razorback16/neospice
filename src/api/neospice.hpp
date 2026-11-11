@@ -28,8 +28,12 @@ using AnalysisResult = std::variant<std::monostate,
                                     SensResult, PZResult>;
 
 struct SimulationResult {
-    // Exactly one analysis result per run
+    // The analysis that ran last.  A deck's analyses run in ngspice 47's
+    // CKTdoJob order: by type (AC, DC sweep, .op, transient, .pz, .tf,
+    // .noise, .sens), and within one type from the last card to the first.
     AnalysisResult analysis;
+    // The analyses that ran before `analysis`, in run order.
+    std::vector<AnalysisResult> earlier_analyses;
 
     // Orthogonal to the main analysis:
     std::optional<MeasureResult> measures;

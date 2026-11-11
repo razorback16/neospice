@@ -486,7 +486,13 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // Under UIC, ngspice NIiter performs one initial device load and skips
     // the DC solve. Otherwise establish the transient operating point.
     update_source_time(ckt, 0.0);
-    std::vector<double> solution(n, 0.0);
+    ckt.set_job_uic(uic);
+    // The operating point starts from the CKTrhsOld the previous analysis of
+    // the job left.  Under UIC, NIiter swaps in CKTrhs instead, which CKTic
+    // zeroed before seeding the .nodeset and .ic values (cktic.c:22-24,
+    // niiter.c:40-46), so that start is zero.
+    std::vector<double> solution =
+        uic ? std::vector<double>(static_cast<std::size_t>(n), 0.0) : ckt.job_start_vector();
     SimStatus op_status;
     auto dc_solver = make_solver(ckt.num_vars(), ckt.is_linear());
     dc_solver->symbolic(ckt.pattern());
@@ -686,6 +692,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         failure.elapsed_seconds = std::chrono::duration<double>(
             std::chrono::steady_clock::now() - t_start).count();
         failure.warnings.push_back(warning);
+        ckt.set_job_rhs_old(solution);
         if (!ckt.options.no_throw)
             throw SimulationError(message, failure);
         flush_points();
@@ -887,6 +894,8 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // ---------------------------------------------------------------
     cleanup_transient_devices(ckt);
     flush_points();
+    // DCtran leaves CKTrhsOld at the last accepted point.
+    ckt.set_job_rhs_old(solution);
 
     tran_result.rejected_steps = rejected;
 

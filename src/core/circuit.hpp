@@ -321,6 +321,26 @@ public:
     void set_operating_point_pivots(std::vector<int32_t> rows, std::vector<int32_t> cols);
     const std::pair<std::vector<int32_t>, std::vector<int32_t>>* operating_point_pivots() const;
 
+    /// CKTrhsOld across the analyses of one ngspice 47 CKTdoJob.  NIreinit
+    /// zeros it once per job and CKTic zeros only CKTrhs (cktic.c:22-24), so
+    /// each analysis starts its operating point from the vector the analysis
+    /// before it left.  Outside a job (begin_job .. end_job, one
+    /// Simulator::run) the start vector is zero and nothing is carried.
+    void begin_job();
+    void end_job();
+    /// The start vector of the next analysis: the carried CKTrhsOld inside a
+    /// job, zeros otherwise (num_vars() entries).
+    std::vector<double> job_start_vector() const;
+    /// Record the CKTrhsOld an analysis leaves; ignored outside a job.
+    void set_job_rhs_old(const std::vector<double>& rhs_old);
+    /// TRANinit sets CKTmode to the transient's mode (traninit.c:37) and
+    /// every later analysis keeps its MODEUIC bit, so a uic transient leaves
+    /// MODEUIC in the operating points of the analyses after it in the job
+    /// (pzan.c:41, tfanal.c:45, noisean.c:201, cktsens.c:175).
+    void set_job_uic(bool uic) { job_uic_ = in_job_ && uic; }
+    /// MODEUIC while the last transient of the current job had uic, else 0.
+    int job_uic_bit() const;
+
     std::string node_name(int32_t idx) const;
     int32_t     node_index(const std::string& name) const;
 
@@ -454,6 +474,9 @@ private:
     std::vector<double> state0_, state1_, state2_, state3_;
     std::vector<double> operating_point_;
     std::pair<std::vector<int32_t>, std::vector<int32_t>> operating_point_pivots_;
+    bool in_job_ = false;
+    bool job_uic_ = false;
+    std::vector<double> job_rhs_old_;
     std::unique_ptr<SparsityPattern> pattern_;
     bool finalized_ = false;
     std::string source_text_;

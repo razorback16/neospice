@@ -229,6 +229,15 @@ auto result = sim.run(ckt);            // runs all analyses in the netlist
 // Or individually: run_dc(), run_transient(), run_ac(), run_noise(), etc.
 ```
 
+`run()` runs the analyses of a deck in the same order as one ngspice 47 job,
+and carries the same state from one analysis to the next. The order is by
+type: AC, DC sweep, `.op`, transient, `.pz`, `.tf`, noise, `.sens`, with the
+last card of a type first.
+`result.analysis` is the analysis that ran last, and `result.earlier_analyses`
+holds the others in run order. The raw file has one plot for each AC, DC
+sweep, `.op` and transient analysis, in run order. See
+[source compatibility](source-compatibility.md#analysis-order-and-state-between-analyses).
+
 Results expose named accessors such as `voltage("out")` and `current("v1")`,
 plus typed-handle access. Waveform vectors use dense storage and Python NumPy
 arrays. See [programmatic circuits](programmatic-hierarchy-api.md).

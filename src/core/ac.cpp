@@ -271,6 +271,14 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         }
     }
 
+    // NIacIter swaps the solution into CKTrhsOld (niaciter.c:108), so ACan
+    // leaves the real part of the last frequency's solution there.
+    if (!freqs.empty()) {
+        std::vector<double> rhs_old(static_cast<std::size_t>(n));
+        for (int32_t i = 0; i < n; ++i) rhs_old[i] = rhs_z[2 * i];
+        ckt.set_job_rhs_old(rhs_old);
+    }
+
     auto t_end = std::chrono::steady_clock::now();
     ac_result.status.converged = true;
     ac_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();

@@ -181,7 +181,7 @@ static void write_plot_dc_sweep(FILE* fp, const DCSweepResult& result,
 
     std::fprintf(fp, "Title: %s\n", title.c_str());
     std::fprintf(fp, "Date: %s\n", current_date_string().c_str());
-    std::fprintf(fp, "Plotname: DC Transfer Characteristic\n");
+    std::fprintf(fp, "Plotname: DC transfer characteristic\n");
     std::fprintf(fp, "Flags: real\n");
     std::fprintf(fp, "No. Variables: %zu\n", nvars);
     std::fprintf(fp, "No. Points: %zu\n", npoints);
@@ -251,8 +251,10 @@ void write_raw(const std::string& filepath, const DCSweepResult& result,
 }
 
 // ---------------------------------------------------------------------------
-// Multi-plot: writes all present analyses to a single concatenated raw file.
-// Plot order matches ngspice: AC/Tran/DCSweep first, then Operating Point.
+// Multi-plot: writes every analysis of the run to one concatenated raw file,
+// one plot per analysis in the order the analyses ran, as ngspice 47 writes
+// each plot to the rawfile when its analysis runs.  Analyses without a raw
+// plot writer here (noise, .tf, .sens, .pz) are left out.
 // ---------------------------------------------------------------------------
 
 void write_raw(const std::string& filepath, const SimulationResult& result,
@@ -275,12 +277,16 @@ void write_raw(const std::string& filepath, const SimulationResult& result,
             write_plot_dc(fp, *p, t);
     };
 
+    auto write_run = [&](const SimulationResult& run) {
+        for (const auto& earlier : run.earlier_analyses) write_analysis(earlier);
+        write_analysis(run.analysis);
+    };
     if (result.step) {
         for (const auto& sub : result.step->results) {
-            write_analysis(sub.analysis);
+            write_run(sub);
         }
     } else {
-        write_analysis(result.analysis);
+        write_run(result);
     }
 
     std::fclose(fp);

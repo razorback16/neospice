@@ -11,6 +11,7 @@ See NOTICE and CREDITS.md for full attribution.
 
 #include "core/circuit.hpp"
 #include "core/analysis_cache.hpp"
+#include "core/ckt_mode.hpp"
 #include <cmath>
 #include "core/circuit_defs.hpp"  // DefinitionStore must be complete for defaulted dtor/move
 #include <algorithm>
@@ -406,6 +407,32 @@ void Circuit::reset_state() {
     for (auto& dev : devices_) {
         dev->reset();
     }
+}
+
+void Circuit::begin_job() {
+    in_job_ = true;
+    job_uic_ = false;
+    job_rhs_old_.clear();
+}
+
+void Circuit::end_job() {
+    in_job_ = false;
+    job_uic_ = false;
+    job_rhs_old_.clear();
+}
+
+int Circuit::job_uic_bit() const {
+    return in_job_ && job_uic_ ? MODEUIC_BIT : 0;
+}
+
+std::vector<double> Circuit::job_start_vector() const {
+    const auto n = static_cast<std::size_t>(num_vars());
+    if (in_job_ && job_rhs_old_.size() == n) return job_rhs_old_;
+    return std::vector<double>(n, 0.0);
+}
+
+void Circuit::set_job_rhs_old(const std::vector<double>& rhs_old) {
+    if (in_job_) job_rhs_old_ = rhs_old;
 }
 
 void Circuit::set_operating_point(const std::vector<double>& solution) {
