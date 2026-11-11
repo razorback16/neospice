@@ -3203,3 +3203,90 @@ TEST(ParserPsaCompare, CoolmosMos3LoadOrderMatchesNgspice47) {
     EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
               cmp.signals.size());
 }
+
+// ngspice 47 pspice_compat (inpcompat.c:1281-1285) turns a VSWITCH card with
+// VON/VOFF into a pswitch whose r_off is 1e6 when ROFF is absent (not the
+// 1e12 of ifspec.ifs). The divider node sits at 5 V * (1 ohm / r_off) above
+// the switch that is off.
+TEST(ParserPsaCompare, VswitchVonVoffDefaultsRoffToOneMegaohm) {
+    expect_op_matches_ngspice47("vswitch_von_roff", R"(VSWITCH von/voff without ROFF
+V1 in 0 5
+S1 in x c 0 SWNO
+S2 x 0 c2 0 SWNC
+Vc c 0 0
+Vc2 c2 0 3
+.model SWNO vswitch (von=2.4 voff=0.8)
+.model SWNC vswitch (von=0.8 voff=2.4)
+.op
+.end
+)");
+}
+
+// inpcompat.c:1527-1531: the ISWITCH form has the same r_off default.
+TEST(ParserPsaCompare, IswitchIonIoffDefaultsRoffToOneMegaohm) {
+    expect_op_matches_ngspice47("iswitch_ion_roff", R"(ISWITCH ion/ioff without ROFF
+V1 in 0 5
+W1 in x Vs1 SWN
+R1 x 0 1k
+W2 x y Vs2 SWN
+R2 y 0 1k
+Vs1 c 0 0
+Rc c 0 1
+Vs2 c2 0 0
+Rc2 c2 0 1
+.model SWN iswitch (ion=1m ioff=0.5m)
+.op
+.end
+)");
+}
+
+// inpcompat.c:1223-1240: a VSWITCH card with VT or VH becomes the native SW
+// with ron=1 and roff=1e12 written in, so the off conductance is 1e-12 and
+// not CKTgmin. VON/VOFF on the same card are an unrecognized parameter of SW.
+TEST(ParserPsaCompare, VswitchVtFormWritesRoffAndIgnoresVon) {
+    expect_op_matches_ngspice47("vswitch_vt_roff", R"(VSWITCH vt form
+.options gmin=1e-6
+V1 in 0 5
+S1 in x c 0 SWA
+R1 x 0 1k
+S2 x 0 c 0 SWB
+Vc c 0 0
+.model SWA vswitch (vt=1 vh=0.1)
+.model SWB vswitch (vt=1 von=2 voff=0.5)
+.op
+.end
+)");
+}
+
+// A card spelled SW is read natively: 47 does not translate it, so VON and VOFF
+// are ignored and the off conductance is CKTgmin.
+TEST(ParserPsaCompare, NativeSwIgnoresVonVoff) {
+    expect_op_matches_ngspice47("sw_von_ignored", R"(SW with von/voff
+.options gmin=1e-6
+V1 in 0 5
+S1 in x c 0 SWA
+R1 x 0 1k
+Vc c 0 0
+.model SWA sw (von=2.4 voff=0.8)
+.op
+.end
+)");
+}
+
+// A smooth ISWITCH becomes an aswitch XSPICE device, so cktdojob.c lowers
+// trtol to 1 when the circuit holds it. The switch is held fully on (the
+// control current is above ION), so the step control of the RC pulse response
+// is the only thing that differs.
+TEST(ParserPsaCompare, IswitchPresenceLowersTransientTrtol) {
+    expect_tran_matches_ngspice47("iswitch_tran_trtol", R"(ISWITCH sets trtol 1
+Vp in 0 PULSE(0 5 0.1m 0.2m 0.2m 0.5m 2m)
+W1 in x Vs SWN
+C1 x 0 1u
+R1 x 0 2k
+Vs c 0 0
+Ic 0 c 2m
+.model SWN iswitch (ion=1m ioff=0.2m ron=10 roff=1e5)
+.tran 10u 3m
+.end
+)", {1e-6, 1e-12});
+}

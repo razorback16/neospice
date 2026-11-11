@@ -16,8 +16,9 @@ struct SwitchModel {
     double Vt  = 0.0;    // threshold voltage (SW) / threshold current (CSW)
     double Vh  = 0.0;    // hysteresis voltage (SW) / hysteresis current (CSW)
     double Ron  = 1.0;   // on-state resistance (Ohm)
-    // Off-state resistance. The PSpice pswitch default is 1e12 (ifspec.ifs
-    // r_off). A native SW or CSW without ROFF has the off conductance
+    // Off-state resistance. A VSWITCH or ISWITCH card with VON/VOFF (ION/IOFF)
+    // and no ROFF gets r_off=1e6 from inpcompat.c; one with VT/VH gets
+    // roff=1e12. A native SW or CSW without ROFF has the off conductance
     // CKTgmin instead (swsetup.c, cswsetup.c).
     double Roff = 1e12;
     bool roff_given = false;
@@ -169,6 +170,7 @@ public:
                              : NgspiceDeviceType::csw;
     }
     bool is_nonlinear() const override { return true; }
+    bool is_xspice_a_device() const override { return model_.smooth; }
     /// vsense must remain valid for the lifetime of this CSwitch (owned by Circuit).
     CSwitch(std::string name,
             int32_t node_pos, int32_t node_neg,

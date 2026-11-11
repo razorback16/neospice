@@ -76,8 +76,8 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
     if (card.type == "res") card.type = "r";
     else if (card.type == "cap") card.type = "c";
     else if (card.type == "ind") card.type = "l";
-    else if (card.type == "vswitch") card.type = "sw";
-    else if (card.type == "iswitch") card.type = "csw";
+    else if (card.type == "vswitch") { card.type = "sw"; card.pspice_switch = true; }
+    else if (card.type == "iswitch") { card.type = "csw"; card.pspice_switch = true; }
 
     // Parse parameters across optional parenthesized groups and bare fields.
     if (!params_str.empty()) {
@@ -423,20 +423,25 @@ SwitchModel to_switch_model(const ModelCard& card) {
         }
     }
 
-    // PSpice uses Von/Voff with smooth transition; ngspice uses Vt/Vh with
-    // abrupt 4-state hysteresis.  When Von/Voff are specified, enable smooth
-    // mode and also compute Vt/Vh for backwards compatibility.
-    if (has_von && has_voff) {
+    // inpcompat.c (pspice_compat) translates a card written VSWITCH or ISWITCH
+    // before the model is read. With VT/VH (IT/IH) in the text it becomes the
+    // native SW (CSW) with RON=1 and ROFF=1e12 written in when absent. Else,
+    // with VON/VOFF (ION/IOFF) in the text, it becomes the XSPICE pswitch
+    // (aswitch) whose defaults are r_on=1, r_off=1e6; the log-linear transfer
+    // clamps r_on and r_off (pswitch/cfunc.mod). A card spelled SW or CSW is
+    // read natively and ignores VON/VOFF (unrecognized parameter).
+    if (card.pspice_switch && (has_vt || has_vh)) {
+        if (!model.roff_given) { model.Roff = 1e12; model.roff_given = true; }
+    } else if (card.pspice_switch && has_von && has_voff) {
         model.smooth = true;
         model.Von  = von;
         model.Voff = voff;
         model.control_input_resistance = 1e12;
-        // cm_pswitch clamps these limits before evaluating its log-linear
-        // transfer (xtradev/pswitch/cfunc.mod).
+        if (!model.roff_given) model.Roff = 1e6;
         model.Ron = std::max(model.Ron, 1e-3);
         model.Roff = std::min(model.Roff, 1e12);
-        if (!has_vt) model.Vt = (von + voff) / 2.0;
-        if (!has_vh) model.Vh = (von - voff) / 2.0;
+        if (!has_vt) model.Vt = (model.Von + model.Voff) / 2.0;
+        if (!has_vh) model.Vh = (model.Von - model.Voff) / 2.0;
     }
 
     return model;

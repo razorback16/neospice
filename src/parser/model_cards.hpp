@@ -41,6 +41,9 @@ struct ModelCard {
     [[nodiscard]] int effective_setup_order() const {
         return setup_order >= 0 ? setup_order : source_order;
     }
+    // The card was written VSWITCH or ISWITCH. Only that spelling goes through
+    // the PSpice translation of inpcompat.c.
+    bool pspice_switch = false;
     std::string ako_base; // PSpice AKO: base model name (empty if not AKO)
     // Stored lowercase for case-insensitive lookup.  Values are parsed as
     // doubles; integer/flag BSIM4 parameters cast from double at dispatch.

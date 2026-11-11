@@ -86,8 +86,15 @@ setup and temperature processing use the 47 presence (`Given`) flags:
   multiplies the DC, transient and AC values (isrcload.c, isrcacld.c).
 - S and W: the `ON` and `OFF` flags set the initial state (the last one
   wins). A model without `ROFF` has the off conductance `CKTgmin`, the
-  `.options gmin` value at setup (swsetup.c, cswsetup.c). The PSpice
-  `VON`/`VOFF` form keeps the pswitch default `r_off = 1e12`.
+  `.options gmin` value at setup (swsetup.c, cswsetup.c). A card written
+  `VSWITCH` or `ISWITCH` is translated as in `inpcompat.c`: with `VT`/`VH`
+  (`IT`/`IH`) it is the native SW (CSW) with `RON=1` and `ROFF=1e12` written
+  in when absent, and `VON`/`VOFF` on the same card are ignored; otherwise
+  with both `VON`/`VOFF` (`ION`/`IOFF`) it is the XSPICE pswitch (aswitch)
+  with `r_off = 1e6` when `ROFF` is absent. A card written `SW` or `CSW` is
+  always native and ignores `VON`/`VOFF`. A smooth CSW counts as an XSPICE
+  A device, so `trtol` is lowered to 1. A card with only one of
+  `VON`/`VOFF` is read natively; 47 fails to find the translated model.
 - S and W state machines: `SWload` and `CSWload` are translated separately,
   and the state and control value are kept in the circuit state ring, so
   state1 is the last accepted time point. Zero hysteresis takes the
