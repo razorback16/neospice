@@ -207,6 +207,41 @@ static size_t check_instance_keywords(const TokenizedLine& line, size_t from,
     return line.tokens.size();
 }
 
+// ngspice 47 INP2R (inp2r.c), INP2C (inp2c.c) and INP2L (inp2l.c): the token
+// after the value names a model (on a C or L card only a model named before
+// the value is read; one after it is an unknown instance parameter). When it
+// is a defined model of another type
+// the card fails with "incorrect model type" and no instance is made; its
+// nodes are already entered. inp_dodeck (frontend/inp.c) reports that as a
+// warning when the card text holds ".model", otherwise as a fatal error.
+// Returns true when the card is dropped with a warning.
+template <class Ensure>
+static bool drop_for_wrong_model_type(ParseState& state, const TokenizedLine& line,
+                                      size_t model_index, const char* want_type,
+                                      const char* message, Ensure ensure) {
+    if (model_index >= line.tokens.size()) return false;
+    const std::string& tok = line.tokens[model_index];
+    if (tok.empty() || tok.find('=') != std::string::npos) return false;
+    std::string lc = tok;
+    std::transform(lc.begin(), lc.end(), lc.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    // The device letter is the model token's own default ("r", "c", "l").
+    if (lc == want_type) return false;
+    if (state.model_raw.find(lc) == state.model_raw.end()) return false;
+    const ModelCard* card = ensure(lc);
+    if (card == nullptr || card->type == want_type) return false;
+    std::string text;
+    for (const auto& t : line.tokens) text += (text.empty() ? "" : " ") + t;
+    std::string text_lc = text;
+    std::transform(text_lc.begin(), text_lc.end(), text_lc.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (text_lc.find(".model") == std::string::npos)
+        card_error("Line %d: %s: %s", line.line_number, line.tokens[0].c_str(), message);
+    std::fprintf(stderr, "Warning: Model issue on line %d :\n  %.72s ...\n  %s\n",
+                 line.line_number, text.c_str(), message);
+    return true;
+}
+
 // Give every device from a subcircuit the designator position expansion
 // recorded for its name.  Runs after the last device has been created and
 // before anything asks a device for its type or output name.
@@ -3561,6 +3596,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             double val = 0.0;
             bool val_given = true;
             size_t model_start = 4;
+            bool val_given_in_tok3 = true;
+            bool drop_card = false;
             std::string resistor_model_key = "__default_r__";
             try {
                 if (const std::string* v = assignment_value(tokens[3], {"r", "resistance"}))
@@ -3573,6 +3610,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 //   Rname n+ n- value MODEL   and   Rname n+ n- MODEL value
                 // so when the model name comes first, the resistance is in a
                 // later bare (non key=value) token. Also honor an r=<val> param.
+                val_given_in_tok3 = false;
                 auto mit = res_models.find(to_lower(tokens[3]));
                 if (mit != res_models.end()) {
                     resistor_model_key = to_lower(tokens[3]);
@@ -3590,12 +3628,22 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         catch (const ParseError&) {}
                     }
                 } else {
+                    if (drop_for_wrong_model_type(
+                            state, line, 3, "r", "incorrect model type for resistor",
+                            [&](const std::string& n) { return ensure_model(state, n); }))
+                        drop_card = true;
+                    else
                     card_error("Line %d: Resistor '%s' has unrecognized value/model '%s': %s",
                                line.line_number, name.c_str(), tokens[3].c_str(),
                                value_error.what());
                 }
                 model_start = 4;
             }
+            // INP2R: the token after the value is the model.
+            if (drop_card || drop_for_wrong_model_type(
+                    state, line, val_given_in_tok3 ? 4 : 3, "r", "incorrect model type for resistor",
+                    [&](const std::string& n) { return ensure_model(state, n); }))
+                continue;
             auto r = std::make_unique<Resistor>(name, np, nn, val);
             if (!val_given) r->set_resistance_not_given();
 
@@ -3688,6 +3736,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else
                     val = parse_value(tokens[3]);
             } catch (const ParseError& value_error) {
+                if (!cap_models.count(to_lower(tokens[3])) &&
+                    drop_for_wrong_model_type(
+                        state, line, 3, "c", "incorrect model type",
+                        [&](const std::string& n) { return ensure_model(state, n); }))
+                    continue;
                 if (!cap_models.count(to_lower(tokens[3])))
                     card_error("Line %d: Capacitor '%s' has unrecognized value '%s': %s",
                                line.line_number, name.c_str(), tokens[3].c_str(),
@@ -3781,6 +3834,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     }
                 }
             } else {
+                if (drop_for_wrong_model_type(
+                        state, line, 3, "l", "incorrect model type",
+                        [&](const std::string& n) { return ensure_model(state, n); }))
+                    continue;
                 try {
                     if (const std::string* v = assignment_value(tokens[3], {"l", "inductance"}))
                         val = parse_value(*v);

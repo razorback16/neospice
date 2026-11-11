@@ -384,7 +384,12 @@ defective text. neospice does not.
 
 An unknown keyword on an R, C or L card whose text holds `.model` is the exception: `inp.c` inp_dodeck prints the error as a warning
 ("Model issue on line") and the run goes on. The device is kept with the keywords read before the error,
-as in `Rdgd 4 6 10meg.MODEL DGD D(M=0.54)`, where the resistor is 10meg.
+as in `C1 a 0 1u.MODEL DX D(M=0.5)`.
+
+An R card whose model token names a defined model of another type, or a C or L card that names one before the
+value, fails with "incorrect model type for resistor" or "incorrect model type" (`inp2r.c`, `inp2c.c`, `inp2l.c`).
+With `.model` in the card text that is a warning too: no instance is made and its nodes exist, so
+`Rdgd 4 6 10meg.MODEL DGD D(M=0.54)` leaves the resistor out. Without `.model` the run stops.
 An `AKO:base` model inside a subcircuit takes its base from the same subcircuit first and from the top level only
 when the subcircuit defines no model of that name (`inpcompat.c` `ako_model`/`find_model`).
 

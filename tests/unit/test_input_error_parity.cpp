@@ -867,3 +867,63 @@ R9 n9 0 1k
 .end
 )");
 }
+
+// INP2R (inp2r.c), INP2C (inp2c.c), INP2L (inp2l.c): a model token that names
+// a defined model of another type fails the card with "incorrect model type".
+// With ".model" in the card text inp_dodeck only warns and the instance is
+// not made (its nodes exist); otherwise the run stops.
+TEST(InputErrorParity, WrongModelTypeOnPassiveCard) {
+    // Library text missing a newline: the .MODEL lands on the R2 card.
+    expect_both_match("r_wrong_model_warned", R"(R2 glued to .model
+.model DX D(IS=1e-14)
+V1 n1 0 5
+R1 n1 n2 1k
+R2 n2 0 1k.model DX D(M=0.5)
+R3 n2 n3 1k
+R4 n3 0 2k
+.op
+.end
+)");
+    expect_both_match("c_wrong_model_warned", R"(C glued to .model
+.model DX D(IS=1e-14)
+V1 n1 0 5
+R1 n1 n2 1k
+R2 n2 0 1k
+C1 n2 0 1u.model DX D(M=0.5)
+.op
+.end
+)");
+    expect_both_match("l_wrong_model_warned", R"(L glued to .model
+.model DX D(IS=1e-14)
+V1 n1 0 5
+R1 n1 n2 1k
+R2 n2 0 1k
+L1 n2 0 1u.model DX D(M=0.5)
+.op
+.end
+)");
+    expect_both_reject("r_wrong_model", R"(R names a diode model
+.model DX D(IS=1e-14)
+V1 n1 0 5
+R1 n1 n2 1k
+R2 n2 0 1k DX
+.op
+.end
+)", "incorrect model type for resistor", "incorrect model type for resistor");
+    expect_both_reject("c_wrong_model", R"(C names a diode model
+.model DX D(IS=1e-14)
+V1 n1 0 5
+R1 n1 n2 1k
+C1 n2 0 DX 1u
+.op
+.end
+)", "incorrect model type", "incorrect model type");
+    expect_both_reject("l_wrong_model", R"(L names a diode model
+.model DX D(IS=1e-14)
+V1 n1 0 5
+R1 n1 n2 1k
+L1 n2 0 DX 1u
+.op
+.end
+)", "incorrect model type", "incorrect model type");
+}
