@@ -1580,23 +1580,35 @@ CompiledExpression::eval_node(const ASTNode* node,
         double yv = 0.0;
         double dydx = 0.0;
 
-        if (xv <= pts.front().first) {
-            yv = pts.front().second;
-            dydx = 0.0;
-        } else if (xv >= pts.back().first) {
-            yv = pts.back().second;
-            dydx = 0.0;
+        // ngspice PTpwl / PTpwl_derivative (ptfuncs.c): bisection selects a
+        // segment; arguments outside the table extrapolate along the end
+        // segment, and the derivative is that segment's slope.
+        const int last = static_cast<int>(pts.size()) - 1;
+        if (last == 0) {
+            yv = pts[0].second;
         } else {
-            for (size_t i = 0; i + 1 < pts.size(); ++i) {
-                if (xv >= pts[i].first && xv <= pts[i+1].first) {
-                    double dx = pts[i+1].first - pts[i].first;
-                    double dy = pts[i+1].second - pts[i].second;
-                    double frac = (dx > 0.0) ? (xv - pts[i].first) / dx : 0.0;
-                    yv = pts[i].second + frac * dy;
-                    dydx = (dx > 0.0) ? dy / dx : 0.0;
-                    break;
+            int k0 = 0, k1 = last;
+            if (pts[0].first < pts[1].first) {
+                while (k1 - k0 > 1) {
+                    int k = (k0 + k1) / 2;
+                    if (pts[k].first > xv) k1 = k; else k0 = k;
+                }
+            } else {
+                while (k1 - k0 > 1) {
+                    int k = (k0 + k1) / 2;
+                    if (pts[k].first < xv) k1 = k; else k0 = k;
                 }
             }
+            yv = pts[k0].second + (pts[k1].second - pts[k0].second) *
+                 (xv - pts[k0].first) / (pts[k1].first - pts[k0].first);
+            // PTpwl_derivative always bisects as if abscissae increase.
+            k0 = 0; k1 = last;
+            while (k1 - k0 > 1) {
+                int k = (k0 + k1) / 2;
+                if (pts[k].first > xv) k1 = k; else k0 = k;
+            }
+            dydx = (pts[k1].second - pts[k0].second) /
+                   (pts[k1].first - pts[k0].first);
         }
 
         result.val = yv;

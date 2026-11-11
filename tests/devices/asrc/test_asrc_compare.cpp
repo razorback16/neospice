@@ -302,3 +302,26 @@ TEST_F(ASRCValidation, ACGain) {
             << "AC gain should be 5.0 (the multiplier in the B expression)";
     }
 }
+
+// ============================================================================
+// pwl() outside the table extrapolates along the end segment (ngspice PTpwl),
+// for increasing and decreasing abscissae.
+// ============================================================================
+
+TEST_F(ASRCValidation, PwlExtrapolatesEndSegments) {
+    std::string cir_path = std::string(TEST_CIRCUITS_DIR) + "/asrc_pwl_extrapolate.cir";
+
+    DCResult ng_result;
+    try {
+        ng_result = ngspice_->run_dc(cir_path);
+    } catch (const std::exception& e) {
+        FAIL() << "required ngspice not available or failed: " << e.what();
+    }
+
+    auto ckt = sim_.load(cir_path);
+    auto cs_result = sim_.run_dc(ckt);
+
+    auto cmp = compare_dc(ng_result, cs_result, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed)
+        << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}
