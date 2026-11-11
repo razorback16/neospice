@@ -5,6 +5,6 @@
 
 namespace neospice {
 
-std::unique_ptr<BSIM4v7ModelCard> to_bsim4_card(const ModelCard& card);
+std::unique_ptr<BSIM4v7ModelCard> to_bsim4v7_card(const ModelCard& card);
 
 } // namespace neospice

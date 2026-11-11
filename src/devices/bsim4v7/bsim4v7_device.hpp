@@ -15,8 +15,6 @@ namespace neospice {
 
 struct BSIM4v7ModelCard : ModelCardRuntime {
     bsim4v7::BSIM4v7Model ucb{};   // aggregate UCB model fields
-    // The 47 BSIM4 implementation INPdomodel picks for this card's VERSION.
-    NgspiceDeviceType ngspice_type = NgspiceDeviceType::bsim4;
 
     BSIM4v7ModelCard() = default;
     ~BSIM4v7ModelCard();
@@ -30,7 +28,7 @@ struct BSIM4v7ModelCard : ModelCardRuntime {
 
 class BSIM4v7Device : public Device {
 public:
-    NgspiceDeviceType ngspice_device_type() const override { return ngspice_type_; }
+    NgspiceDeviceType ngspice_device_type() const override { return NgspiceDeviceType::bsim4v7; }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-6;
@@ -94,7 +92,6 @@ private:
 
     mutable bsim4v7::BSIM4v7Instance inst_{};
     bsim4v7::BSIM4v7Model* model_ = nullptr;
-    NgspiceDeviceType ngspice_type_ = NgspiceDeviceType::bsim4;
 
     std::vector<std::pair<int,int>> journal_;
 

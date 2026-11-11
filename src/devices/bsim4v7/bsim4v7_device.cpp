@@ -7,6 +7,7 @@
 #include "devices/ucb_utils.hpp"
 
 #include <algorithm>
+#include <variant>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -52,7 +53,6 @@ BSIM4v7Device::make(std::string name,
     std::unique_ptr<BSIM4v7Device> dev(new BSIM4v7Device(std::move(name)));
     dev->ext_nodes_ = {n_d, n_g, n_s, n_b};
     dev->model_ = &shared_card.ucb;
-    dev->ngspice_type_ = shared_card.ngspice_type;
 
     if (!shared_card.ucb.BSIM4v7versionGiven) {
         shared_card.ucb.BSIM4v7version = "4.7.0";
@@ -117,7 +117,10 @@ BSIM4v7Device::make(std::string name,
 void BSIM4v7Device::declare_internal_nodes(Circuit& ckt) {
     ucb_declare_internal_nodes<Shim::Matrix, Shim::Ckt>(
         ckt, name_,
-        [this](Shim::Matrix& m, Shim::Ckt& c) {
+        [this, &ckt](Shim::Matrix& m, Shim::Ckt& c) {
+            c.CKTnoiseAnalGiven = std::any_of(
+                ckt.analyses.begin(), ckt.analyses.end(),
+                [](const AnalysisCommand& a) { return std::holds_alternative<NoiseCmd>(a); });
             UCB_SPLICE_INSTANCE(BSIM4v7);
             int states = 0;
             int rc = BSIM4v7setup(&m, model_, &c, &states);

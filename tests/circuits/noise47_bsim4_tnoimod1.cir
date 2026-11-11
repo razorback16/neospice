@@ -1,0 +1,9 @@
+BSIM4 4.8 noise, tnoiMod 1 with RDSMOD 0 resistances (b4noi.c)
+VDD vdd 0 DC 1.8
+VG gate 0 DC 0.9 AC 1
+RD vdd drain 1k
+M1 drain gate 0 0 NMOD W=10u L=100n NRD=2 NRS=2 m=2
+.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9 RSH=20
++ TNOIMOD=1 RNOIA=0.7 RNOIB=0.4 FNOIMOD=1
+.noise v(drain) VG dec 3 10 100g
+.end

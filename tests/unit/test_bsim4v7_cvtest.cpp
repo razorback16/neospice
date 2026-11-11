@@ -41,7 +41,7 @@ NMOS DC bias test
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -64,7 +64,7 @@ NMOS IC test
 VDD d 0 1.8
 VGS g 0 0.9
 M1 d g 0 0 NMOD W=1u L=100n ic=0.5,0.9,0.0
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -89,7 +89,7 @@ NMOS IC single
 VDD d 0 1.8
 VGS g 0 0.9
 M1 d g 0 0 NMOD W=1u L=100n ic=0.5
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -106,7 +106,7 @@ NMOS IC double
 VDD d 0 1.8
 VGS g 0 0.9
 M1 d g 0 0 NMOD W=1u L=100n ic=0.5,0.9
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -125,8 +125,8 @@ VIN in 0 0.9
 M1p out in vdd vdd PMOD W=2u L=100n ic=0.9,0.9,0.0
 M1n out in 0 0 NMOD W=1u L=100n ic=0.9,0.9,0.0
 CL out 0 10f
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
-.model PMOD PMOS LEVEL=14 VTH0=-0.4 U0=0.02 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model PMOD PMOS LEVEL=14 VERSION=4.7 VTH0=-0.4 U0=0.02 TOXE=2e-9
 .op
 .end
 )";
@@ -148,7 +148,7 @@ NMOS IC with geometry
 VDD d 0 1.8
 VGS g 0 0.9
 M1 d g 0 0 NMOD W=2u L=200n NF=2 ic=0.5,0.8,-0.1 AD=1p AS=1p
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -174,8 +174,8 @@ VIN in 0 PULSE(0 1.8 0.1n 0.05n 0.05n 1n 2n)
 M1p out in vdd vdd PMOD W=2u L=100n ic=1.8,0.0,0.0
 M1n out in 0 0 NMOD W=1u L=100n ic=1.8,0.0,0.0
 CL out 0 10f
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
-.model PMOD PMOS LEVEL=14 VTH0=-0.4 U0=0.02 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model PMOD PMOS LEVEL=14 VERSION=4.7 VTH0=-0.4 U0=0.02 TOXE=2e-9
 .tran 0.01n 2n
 .end
 )";

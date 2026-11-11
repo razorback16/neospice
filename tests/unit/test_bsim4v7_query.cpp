@@ -57,7 +57,7 @@ NMOS DC bias for query
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -104,7 +104,7 @@ NMOS for nullopt test
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -129,7 +129,7 @@ NMOS geometry query
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=2u L=200n NF=2
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -167,7 +167,7 @@ NMOS case test
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -211,7 +211,7 @@ NMOS cap/charge query
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -262,8 +262,8 @@ VIN in 0 0.9
 M1p out in vdd vdd PMOD W=2u L=100n
 M1n out in 0 0 NMOD W=1u L=100n
 CL out 0 10f
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
-.model PMOD PMOS LEVEL=14 VTH0=-0.4 U0=0.02 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model PMOD PMOS LEVEL=14 VERSION=4.7 VTH0=-0.4 U0=0.02 TOXE=2e-9
 .op
 .end
 )";
@@ -311,7 +311,7 @@ NMOS terminal voltage query
 VDD d 0 1.0
 VGS g 0 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .tran 1n 10n
 .end
 )";

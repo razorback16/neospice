@@ -1,0 +1,10 @@
+BSIM4 4.8 KETAC common-source AC (b4ld.c:1431-1449, Abulk0_Q)
+* ketac sets the body-bias factor of the charge Abulk; 4.7 has no ketac.
+vdd vdd 0 1.2
+vg g 0 0.7 ac 1
+vb b 0 -0.3
+rd vdd d 5k
+m1 d g 0 b nch w=2u l=100n
+.model nch nmos level=14 vth0=0.4 u0=0.04 toxe=2e-9 keta=-0.05 ketac=0.2 capmod=2
+.ac dec 5 1e6 1e11
+.end

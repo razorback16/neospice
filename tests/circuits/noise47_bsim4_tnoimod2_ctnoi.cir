@@ -1,0 +1,11 @@
+BSIM4 4.8 noise, tnoiMod 2 with ctnoi > 1 (b4noi.c)
+* b4noi.c:390-399 (BSIM4.8.1 limits) clamps ctnoi to [0, 1], so the .id part
+* 1 - ctnoi^2 is zero; the BSIM4v7 deck keeps it negative.
+VDD vdd 0 DC 1.8
+VG gate 0 DC 0.9 AC 1
+RD vdd drain 1k
+M1 drain gate 0 0 NMOD W=10u L=1u
+.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
++ TNOIMOD=2 RNOIC=1.5
+.noise v(drain) VG dec 3 1k 100g
+.end

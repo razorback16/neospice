@@ -21,6 +21,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIM3v32              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM4                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM4v7               | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIMSOI               | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | Diode                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -50,6 +51,7 @@ inside multi-device circuit tests, which support no per-device
 claim and so contribute to no cell:
 
 - `tests/framework/ngspice_runner.cpp`
+- `tests/unit/test_analysis_order_compare.cpp`
 - `tests/unit/test_behavioral_passive_compare.cpp`
 - `tests/unit/test_cktop_policy_compare.cpp`
 - `tests/unit/test_dc_sweep.cpp`
@@ -104,7 +106,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 198 cells: **89 reference-verified**, 0 exercised only, 1 explicitly rejected, **108 with no coverage**.
+Of 207 cells: **94 reference-verified**, 0 exercised only, 1 explicitly rejected, **112 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -211,6 +213,20 @@ device does not appear as one. Known restrictions:
 | ac | `V` | `BSIM3v32Validation.Version32SidewallJunctionsAcMatchNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
 | noise | `V` | `BSIM3v32Validation.Version322NoiseMatchesNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
 | noise | `V` | `BSIM3v32Validation.VersionPrefixSelects324LikeNgspice47` | `tests/devices/bsim3v32/test_bsim3v32_compare.cpp` |
+
+#### BSIM4
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim4Compare.MultiplierParametersNoise` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| dc_op | `V` | `Bsim4Compare.RingOscillator5Stage` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| dc_sweep | `V` | `Bsim4Compare.MultiplierParametersNoise` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| dc_sweep | `V` | `Bsim4Compare.RingOscillator5Stage` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| transient | `V` | `Bsim4Compare.MultiplierParametersNoise` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| transient | `V` | `Bsim4Compare.RingOscillator5Stage` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| ac | `V` | `Bsim4Compare.MultiplierParametersNoise` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| ac | `V` | `Bsim4Compare.RingOscillator5Stage` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
+| noise | `V` | `Bsim4Compare.MultiplierParametersNoise` | `tests/devices/bsim4/test_bsim4_compare.cpp` |
 
 #### BSIM4v7
 

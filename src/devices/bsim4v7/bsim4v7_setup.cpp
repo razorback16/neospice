@@ -56,6 +56,11 @@ int error;
 Shim::CKTnode *tmp;
 int    noiseAnalGiven = 0, createNode;  /* Criteria for new node creation */
 double Rtot, DMCGeff, DMCIeff, DMDGeff;
+
+    /* Search for a noise analysis request.
+       neospice: b4v7set.c:67-73 walks the jobs of the current task for
+       "Noise Analysis"; the adapter passes whether the circuit has one. */
+    noiseAnalGiven = ckt->CKTnoiseAnalGiven;
         /*  loop through all the BSIM4v7 device models */
     for( ; model != NULL; model = BSIM4v7nextModel(model))
     {   /* process defaults of model parameters */

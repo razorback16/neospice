@@ -82,6 +82,10 @@ namespace Shim {
 
         neospice::NumericMatrix *mat = nullptr;
 
+        // The circuit has a noise analysis (the setup creates the S/D
+        // prime nodes for tnoiMod 1 then).
+        int CKTnoiseAnalGiven = 0;
+
         int CKTinternalNodeCounter = 1000;
         int CKTcopyNodesets = 0;
 

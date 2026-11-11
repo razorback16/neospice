@@ -41,7 +41,7 @@ BSIM4v7 channel noise — basic check
 VDD d 0 DC 1.0
 VGS g 0 DC 0.8
 M1 d g 0 0 NMOD W=1u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -88,7 +88,7 @@ BSIM4v7 gds noise contribution
 VDD d 0 DC 0.1
 VGS g 0 DC 1.2
 M1 d g 0 0 NMOD W=10u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -152,7 +152,7 @@ BSIM4v7 noise multiplier m=1
 VDD d 0 DC 1.0
 VGS g 0 DC 0.8
 M1 d g 0 0 NMOD W=1u L=100n M=1
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -162,7 +162,7 @@ BSIM4v7 noise multiplier m=2
 VDD d 0 DC 1.0
 VGS g 0 DC 0.8
 M1 d g 0 0 NMOD W=1u L=100n M=2
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .op
 .end
 )";
@@ -211,7 +211,7 @@ BSIM4v7 flicker noise test
 VDD d 0 DC 1.0
 VGS g 0 DC 0.8
 M1 d g 0 0 NMOD W=10u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 + KF=1e-24 AF=1.0 EF=1.0
 .op
 .end
@@ -268,7 +268,7 @@ BSIM4v7 no drain resistance
 VDD d 0 DC 1.0
 VGS g 0 DC 0.8
 M1 d g 0 0 NMOD W=1u L=100n NRD=0 NRS=0
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9 RSH=0
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9 RSH=0
 .op
 .end
 )";
@@ -279,7 +279,7 @@ BSIM4v7 with drain resistance
 VDD d 0 DC 1.0
 VGS g 0 DC 0.8
 M1 d g 0 0 NMOD W=1u L=100n NRD=10 NRS=10
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9 RSH=100
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9 RSH=100
 .op
 .end
 )";
@@ -330,7 +330,7 @@ VDD vdd 0 DC 1.8
 VG gate 0 DC 0.9 AC 1
 RD vdd drain 5k
 M1 drain gate 0 0 NMOD W=10u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
 .noise V(drain) VG dec 1 1000 1000
 .end
 )";
@@ -377,7 +377,7 @@ VDD vdd 0 DC 1.8
 VG gate 0 DC 0.9 AC 1
 RD vdd drain 5k
 M1 drain gate 0 0 NMOD W=10u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9 FNOIMOD=0 KF=0
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9 FNOIMOD=0 KF=0
 .noise V(drain) VG dec 10 10 100k
 .end
 )";

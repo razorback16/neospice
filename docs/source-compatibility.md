@@ -645,10 +645,18 @@ stops with an `UnsupportedInputError` whose text starts `Unsupported model
 VERSION` and names the device. A VERSION that 47 does not map at all stops
 with 47's text, "Device type BSIM3 (BSIM4, HiSIMHV) version X not available in
 this binary". An unused model card is ignored, as in 47. LEVEL=54 is read as
-LEVEL=14. In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6
+LEVEL=14. A LEVEL 14 card with no VERSION, VERSION "default" or a VERSION that
+starts with 4.8 selects BSIM4 (4.8.3), and VERSION 4.7 selects BSIM4v7
+(`inpdomod.c:297-314`). Each device takes its own DEVices position. 47's
+b4set.c:207 matches "4.8" before the exact 4.8.0 to 4.8.2 texts, so every 4.8.x
+VERSION runs as 4.8.3, and neospice does the same. The BSIM4 instance
+parameters `mult_i`, `mult_q` and `mult_fn` do not exist in BSIM4v7, so a 4.7
+card rejects them with 47's "unknown parameter". In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6
 or 7 is rewritten to `level=8 version=3.2.4` and LEVEL=8 to `level=14
 version=4.5.0` (`inpcompat.c:754-810`); text before the level token is dropped,
-as in 47. `InputErrorParity` (VERSION cases) and `ParserPsaCompare.MosLevel*`
+as in 47. `InputErrorParity` (VERSION cases and
+`Bsim4MultiplierParametersFollowTheSelectedVersion`),
+`MosfetParser.Level14NmosCardInstantiatesDevice` and `ParserPsaCompare.MosLevel*`
 cover it.
 
 `tests/unit/test_input_error_parity.cpp` runs a deck for each fatal class

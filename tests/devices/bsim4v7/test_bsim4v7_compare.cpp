@@ -4,13 +4,35 @@
 #include "framework/comparator.hpp"
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <regex>
+#include <unistd.h>
 #include <map>
 #include <string>
 #include <variant>
 #include <vector>
 
 using namespace neospice;
+
+namespace {
+// The deck with VERSION=4.7 added to each LEVEL=14 card, written to a
+// temporary directory: ngspice 47 inpdomod.c:297-314 selects BSIM4v7 only for
+// VERSION 4.7; a card without VERSION selects BSIM4 (tests/devices/bsim4).
+std::string v47_deck(const std::string& name) {
+    std::ifstream in(std::string(TEST_CIRCUITS_DIR) + "/" + name);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::regex level(R"(([Ll][Ee][Vv][Ee][Ll]\s*=\s*14)\b)");
+    text = std::regex_replace(text, level, "$1 VERSION=4.7");
+    const auto dir = std::filesystem::temp_directory_path() /
+                     ("neospice_bsim4v7_" + std::to_string(::getpid()));
+    std::filesystem::create_directories(dir);
+    const auto path = (dir / name).string();
+    std::ofstream(path) << text;
+    return path;
+}
+} // namespace
 
 class NgspiceCompareTest : public ::testing::Test {
 protected:
@@ -31,7 +53,7 @@ protected:
 // ---------------------------------------------------------------------------
 
 TEST_F(NgspiceCompareTest, NMOS_DC_IV) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_iv.cir";
+    std::string path = v47_deck("nmos_iv.cir");
     auto ng_result = ngspice_->run_dc(path);
     auto ckt = sim_.load(path);
     auto cs_result = sim_.run_dc(ckt);
@@ -83,7 +105,7 @@ TEST_F(NgspiceCompareTest, BSIM4v7_DC_Audit_BiasRegions) {
          ".model nch nmos level=14 version=4.7",
          "W=10u L=100n"},
         {"explicit_VTH0_U0_TOXE_W1u",
-         ".model nch nmos level=14 VTH0=0.4 U0=0.04 TOXE=2e-9",
+         ".model nch nmos level=14 version=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9",
          "W=1u L=100n"},
     };
 
@@ -120,7 +142,7 @@ TEST_F(NgspiceCompareTest, BSIM4v7_DC_Audit_BiasRegions) {
 }
 
 TEST_F(NgspiceCompareTest, NMOS_DC_RDSMOD) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_rdsmod.cir";
+    std::string path = v47_deck("nmos_rdsmod.cir");
     auto ng_result = ngspice_->run_dc(path);
     auto ckt = sim_.load(path);
     auto cs_result = sim_.run(ckt);
@@ -135,7 +157,7 @@ TEST_F(NgspiceCompareTest, NMOS_DC_RDSMOD) {
 }
 
 TEST_F(NgspiceCompareTest, NMOS_DC_RGATEMOD) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_rgatemod.cir";
+    std::string path = v47_deck("nmos_rgatemod.cir");
     auto ng_result = ngspice_->run_dc(path);
     auto ckt = sim_.load(path);
     auto cs_result = sim_.run(ckt);
@@ -159,7 +181,7 @@ TEST_F(NgspiceCompareTest, NMOS_DC_RGATEMOD) {
 }
 
 TEST_F(NgspiceCompareTest, NMOS_DC_RBODYMOD) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_rbodymod.cir";
+    std::string path = v47_deck("nmos_rbodymod.cir");
     auto ng_result = ngspice_->run_dc(path);
     auto ckt = sim_.load(path);
     auto cs_result = sim_.run(ckt);
@@ -186,7 +208,7 @@ TEST_F(NgspiceCompareTest, NMOS_DC_RBODYMOD) {
 // accuracy rather than sample-grid alignment.
 // Measured agreement: exact (zero error on every metric).
 TEST_F(NgspiceCompareTest, CMOSInverterTransient) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/cmos_inverter.cir";
+    std::string path = v47_deck("cmos_inverter.cir");
     auto ng_result = ngspice_->run_transient(path);
     auto ckt = sim_.load(path);
     // Use the same netlist options as the ngspice reference.
@@ -213,7 +235,7 @@ TEST_F(NgspiceCompareTest, CMOSInverterTransient) {
 // Gate resistance RC-filters the edge, producing slower rise/fall times.
 // Measured agreement: exact (error 1e-14 or below on every metric).
 TEST_F(NgspiceCompareTest, CMOSInverterTransientWithResistance) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/cmos_inverter_resistance.cir";
+    std::string path = v47_deck("cmos_inverter_resistance.cir");
     auto ng_result = ngspice_->run_transient(path);
     auto ckt = sim_.load(path);
     // Use the same netlist options as the ngspice reference.
@@ -250,7 +272,7 @@ TEST_F(NgspiceCompareTest, CMOSInverterTransientWithResistance) {
 // Measured agreement is exact; the tolerances are 1e-6 relative
 // (period, amplitude) and 1 uV absolute (dc, mid levels).
 TEST_F(NgspiceCompareTest, RingOscillator5Stage) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/ring_osc_5stage.cir";
+    std::string path = v47_deck("ring_osc_5stage.cir");
     auto ng_result = ngspice_->run_transient(path);
     auto ckt = sim_.load(path);
     // Use the same netlist options as the ngspice reference.

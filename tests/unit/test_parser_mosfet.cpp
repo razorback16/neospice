@@ -1,10 +1,11 @@
-// T8 parser smoke tests — exercise M-card → BSIM4v7Device (LEVEL=14) and
+// T8 parser smoke tests — exercise M-card → BSIM4Device / BSIM4v7Device (LEVEL=14) and
 // MOS1Device (LEVEL=1) dispatch in the netlist parser.  These tests do NOT
 // run any analysis; they only validate that the parser produces the expected
 // Device objects and that unsupported LEVEL values are rejected at parse time.
 
 #include <gtest/gtest.h>
 #include "parser/netlist_parser.hpp"
+#include "devices/bsim4/bsim4_device.hpp"
 #include "devices/bsim4v7/bsim4v7_device.hpp"
 #include "devices/mos1/mos1_device.hpp"
 #include "core/dc.hpp"
@@ -12,24 +13,36 @@
 
 using namespace neospice;
 
-TEST(ParserMosfet, Level14NmosCardInstantiatesDevice) {
+namespace {
+// ngspice 47 inpdomod.c:297-314: LEVEL 14 and 54 select BSIM4 (4.8.x) for
+// VERSION "default" (also an absent VERSION) or 4.8, and BSIM4v7 for 4.7.
+template <class Dev>
+int count_devices(const std::string& model_tail) {
     const std::string netlist =
         "* NMOS probe\n"
         "VDD d 0 0.1\n"
         "VGS g 0 0.8\n"
         "VBS b 0 0\n"
         "M1 d g 0 b NMOD W=1u L=100n\n"
-        ".model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9\n"
+        ".model NMOD NMOS " + model_tail + "\n"
         ".op\n.end\n";
-
     NetlistParser p;
     Circuit ckt = p.parse(netlist);
+    int count = 0;
+    for (auto& d : ckt.devices())
+        if (dynamic_cast<Dev*>(d.get())) ++count;
+    return count;
+}
+} // namespace
 
-    int mosfet_count = 0;
-    for (auto& d : ckt.devices()) {
-        if (dynamic_cast<BSIM4v7Device*>(d.get())) ++mosfet_count;
-    }
-    EXPECT_EQ(1, mosfet_count);
+TEST(ParserMosfet, Level14NmosCardInstantiatesDevice) {
+    EXPECT_EQ(1, count_devices<BSIM4Device>("LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9"));
+    EXPECT_EQ(1, count_devices<BSIM4Device>("LEVEL=14 VERSION=default VTH0=0.4"));
+    EXPECT_EQ(1, count_devices<BSIM4Device>("LEVEL=14 VERSION=4.8.0 VTH0=0.4"));
+    EXPECT_EQ(1, count_devices<BSIM4Device>("LEVEL=54 VERSION=4.8 VTH0=0.4"));
+    EXPECT_EQ(1, count_devices<BSIM4v7Device>("LEVEL=14 VERSION=4.7 VTH0=0.4"));
+    EXPECT_EQ(1, count_devices<BSIM4v7Device>("LEVEL=54 VERSION=4.7.0 VTH0=0.4"));
+    EXPECT_EQ(0, count_devices<BSIM4v7Device>("LEVEL=14 VTH0=0.4"));
 }
 
 TEST(ParserMosfet, Level1NmosCardInstantiatesMOS1Device) {

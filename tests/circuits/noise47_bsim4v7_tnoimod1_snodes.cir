@@ -1,0 +1,12 @@
+BSIM4v7 noise, tnoiMod 1 without S/D resistance (b4v7set.c, b4v7temp.c)
+* With a noise analysis in the deck, b4v7set.c:67-73 and 2314/2358 create the
+* S/D prime nodes for tnoiMod 1; b4v7temp.c then resets the zero drain and
+* source conductances to 1e3 mho.
+VDD vdd 0 DC 1.0
+VG gate 0 DC 0.6 AC 1
+RD vdd drain 10k
+M1 drain gate 0 0 NMOD W=1u L=100n
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
++ TNOIMOD=1 FNOIMOD=0 KF=1e-25 AF=1.2
+.noise v(drain) VG dec 3 10 1g
+.end

@@ -167,7 +167,7 @@ R2 out 0 1k
 }
 
 // ---------------------------------------------------------------------------
-// Test 5: BSIM4v7 channel noise scales with temperature
+// Test 5: BSIM4 channel noise scales with temperature
 //
 // At higher temperature, 4kT*(2/3)*gm increases proportionally (assuming gm
 // is roughly the same at both temperatures for a simple gate-voltage sweep).

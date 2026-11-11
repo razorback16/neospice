@@ -1,0 +1,7 @@
+BSIM4 VERSION 4.8.0 mobMod 6 DC sweep (b4set.c:207 maps every 4.8 text to 4.8.3)
+vd d 0 1.0
+vg g 0 0.9
+m1 d g 0 0 nch w=1u l=90n
+.model nch nmos level=14 version=4.8.0 mobmod=6 vth0=0.4 u0=0.04 toxe=2e-9 ud=0.1 eu=1.5
+.dc vg 0 1.2 0.1
+.end

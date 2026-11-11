@@ -1,6 +1,6 @@
 // ngspice 47 comparisons for the device noise routines (DEVnoise, N_DENS):
 // jfet2noi.c, mesnoise.c, dionoise.c, resnoise.c, swnoise.c, cswnoise.c,
-// b3v32noi.c, b4v7noi.c, b4soinoi.c, hsm2noi.c, hsmhv2noi.c, and the
+// b3v32noi.c, b4noi.c, b4v7noi.c, b4soinoi.c, hsm2noi.c, hsmhv2noi.c, and the
 // current-source noise input of noisean.c / isrcacld.c.
 #include <gtest/gtest.h>
 #include "api/neospice.hpp"
@@ -60,8 +60,11 @@ INSTANTIATE_TEST_SUITE_P(
         NoiseDeck{"noise47_switch.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_isource_input.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsim3v32_v324_triode.cir", {1e-8, 1e-30}},
+        NoiseDeck{"noise47_bsim4_tnoimod1.cir", {1e-8, 1e-30}},
+        NoiseDeck{"noise47_bsim4_tnoimod2_ctnoi.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsim4v7_tnoimod1.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsim4v7_tnoimod2_ctnoi.cir", {1e-8, 1e-30}},
+        NoiseDeck{"noise47_bsim4v7_tnoimod1_snodes.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsimsoi_tnoimod1.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsimsoi_triode_em.cir", {1e-8, 1e-30}},
         NoiseDeck{"noise47_bsimsoi_body_tie.cir", {1e-8, 1e-30}},

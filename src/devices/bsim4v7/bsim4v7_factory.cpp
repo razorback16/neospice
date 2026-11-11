@@ -5,16 +5,10 @@
 namespace neospice {
 
 void register_bsim4v7(DeviceRegistry& reg) {
-    // Model card factory — level 14
-    reg.add_model_factory({
-        "mos", 14, 0,
-        [](const ModelCard& card) -> std::unique_ptr<Circuit::ModelCardHolder> {
-            return std::make_unique<Circuit::TypedModelCardHolder<BSIM4v7ModelCard>>(
-                to_bsim4_card(card), card.name, card.type);
-        }
-    });
+    // No model factory — the BSIM4 factory handles LEVEL 14 and 54 with the
+    // VERSION choice of inpdomod.c.
 
-    // Device builder
+    // Device builder — only builds BSIM4v7
     reg.add_device_builder({
         'm', 0,
         [](std::string_view name,

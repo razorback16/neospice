@@ -64,7 +64,7 @@ X1 inp outp rdiv r1=20k r2=10k
 // =========================================================================
 TEST(PDKIntegration, MOSFETWrapper_DC) {
     // A PDK-style MOSFET wrapper with series gate resistance (Rg).
-    // The wrapper encapsulates a BSIM4v7 MOSFET with parasitic gate R.
+    // The wrapper encapsulates a BSIM4 MOSFET with parasitic gate R.
     std::string netlist = wrap(R"(
 .subckt nmos_wrapper d g s b w=1u l=100n
 Rg g gi 50

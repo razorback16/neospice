@@ -5,20 +5,12 @@
 
 namespace neospice {
 
-std::unique_ptr<BSIM4v7ModelCard> to_bsim4_card(const ModelCard& card) {
+// ngspice 47 INPdomodel (inpdomod.c:297-314, cases 14 and 54) selects this
+// device (BSIM4v7) for a VERSION text that starts with 4.7; mosfet_common.cpp
+// bsim4_selects_v7 makes that choice.
+std::unique_ptr<BSIM4v7ModelCard> to_bsim4v7_card(const ModelCard& card) {
     auto out = std::make_unique<BSIM4v7ModelCard>();
     auto& ucb = out->ucb;
-
-    // ngspice 47 INPdomodel (inpdomod.c:297-314, case 14/54): VERSION 4.7
-    // selects BSIM4v7, 4.8 or none BSIM4 (4.8.x). neospice evaluates both with
-    // its BSIM4v7 code, but the setup/load position follows the 47 type.
-    // VERSION 4.0-4.6 and unknown texts are refused before this conversion
-    // (mosfet_common.cpp check_bsim4_version).
-    {
-        const std::string version = ngspice_model_version(card);
-        out->ngspice_type = version.rfind("4.7", 0) == 0 ? NgspiceDeviceType::bsim4v7
-                                                         : NgspiceDeviceType::bsim4;
-    }
 
     constexpr ModelCardTypeEntry types[] = {{"nmos", 1}, {"pmos", -1}};
     ucb.BSIM4v7type = validate_model_type(card, types);

@@ -1,0 +1,9 @@
+BSIM4 4.8 mobMod 4 operating point (b4ld.c:1512-1528)
+* mobMod 4 to 6 are 4.8 mobility models; BSIM4v7 resets mobMod 4 to 0.
+vd d 0 1.0
+vg g 0 0.9
+vb b 0 -0.2
+m1 d g 0 b nch w=1u l=90n
+.model nch nmos level=14 mobmod=4 vth0=0.4 u0=0.04 toxe=2e-9 ud=0.2 ua=1e-9 ub=1e-19 uc=-1e-10
+.op
+.end

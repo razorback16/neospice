@@ -1,0 +1,12 @@
+BSIM4 4.8 noise, mult_i/mult_fn and the IDOVVDSC clamp (b4noi.c, b4ld.c)
+* b4noi.c:158-159 scales the thermal and shot sources by mult_i*m and the
+* flicker source by mult_fn*m; b4ld.c clamps IdovVds below at idovvds. With
+* the noise analysis, b4set.c creates the S/D prime nodes for tnoiMod 1.
+VDD vdd 0 DC 1.0
+VG gate 0 DC 0.3 AC 1
+RD vdd drain 10k
+M1 drain gate 0 0 NMOD W=1u L=100n m=2 mult_i=1.25 mult_fn=3
+.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9 RSH=20
++ TNOIMOD=1 IDOVVDS=1e-3 FNOIMOD=0 KF=1e-25 AF=1.2
+.noise v(drain) VG dec 3 10 1g
+.end

@@ -3,8 +3,30 @@
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <unistd.h>
 
 using namespace neospice;
+
+namespace {
+// The deck with VERSION=4.7 added to each LEVEL=14 card, in a temporary
+// directory: ngspice 47 inpdomod.c:297-314 selects BSIM4v7 only for VERSION
+// 4.7; a card without VERSION selects BSIM4 (tests/devices/bsim4).
+std::string v47_deck(const std::string& name) {
+    std::ifstream in(std::string(TEST_CIRCUITS_DIR) + "/" + name);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::regex level(R"(([Ll][Ee][Vv][Ee][Ll]\s*=\s*14)\b)");
+    text = std::regex_replace(text, level, "$1 VERSION=4.7");
+    const auto dir = std::filesystem::temp_directory_path() /
+                     ("neospice_bsim4v7_ac_" + std::to_string(::getpid()));
+    std::filesystem::create_directories(dir);
+    const auto path = (dir / name).string();
+    std::ofstream(path) << text;
+    return path;
+}
+}  // namespace
 
 class BSIM4v7ACTest : public ::testing::Test {
 protected:
@@ -19,7 +41,7 @@ protected:
 // NMOS common-source amplifier AC sweep — compare against ngspice
 // ---------------------------------------------------------------------------
 TEST_F(BSIM4v7ACTest, NMOS_CS_Amplifier_AC) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_cs_amp_ac.cir";
+    std::string path = v47_deck("nmos_cs_amp_ac.cir");
 
     // Run ngspice AC analysis
     auto ng_result = ngspice_->run_ac(path);
@@ -64,7 +86,7 @@ TEST_F(BSIM4v7ACTest, NMOS_CS_Amplifier_AC) {
 // Basic sanity: NMOS AC produces non-zero output at drain
 // ---------------------------------------------------------------------------
 TEST_F(BSIM4v7ACTest, NMOS_AC_NonZero_Output) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_cs_amp_ac.cir";
+    std::string path = v47_deck("nmos_cs_amp_ac.cir");
 
     auto ckt = sim_.load(path);
     auto result = sim_.run(ckt);
@@ -101,8 +123,8 @@ VDD vdd 0 DC 1.8
 VIN in 0 DC 0.9 AC 1
 M1 out in vdd vdd PMOD W=20u L=100n
 M2 out in 0 0 NMOD W=10u L=100n
-.model NMOD NMOS LEVEL=14 VTH0=0.4 U0=0.04 TOXE=2e-9
-.model PMOD PMOS LEVEL=14 VTH0=-0.4 U0=0.02 TOXE=2e-9
+.model NMOD NMOS LEVEL=14 VERSION=4.7 VTH0=0.4 U0=0.04 TOXE=2e-9
+.model PMOD PMOS LEVEL=14 VERSION=4.7 VTH0=-0.4 U0=0.02 TOXE=2e-9
 .ac dec 10 1k 100g
 .end
 )";
@@ -131,7 +153,7 @@ M2 out in 0 0 NMOD W=10u L=100n
 // NMOS NQS AC (acnqsMod=1) — compare against ngspice
 // ---------------------------------------------------------------------------
 TEST_F(BSIM4v7ACTest, NMOS_NQS_AC) {
-    std::string path = std::string(TEST_CIRCUITS_DIR) + "/nmos_nqs_ac.cir";
+    std::string path = v47_deck("nmos_nqs_ac.cir");
 
     auto ng_result = ngspice_->run_ac(path);
     auto ckt = sim_.load(path);

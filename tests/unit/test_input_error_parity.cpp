@@ -1621,6 +1621,24 @@ TEST(InputErrorParity, Bsim4v5AndV6VersionsAreRefusedAsUnsupported) {
         "b4v6", mos_version_deck(".model nm NMOS level=14 version=4.6.5"), "BSIM4v6");
 }
 
+// inpdomod.c:297-314: VERSION default, an absent VERSION and 4.8.x select
+// BSIM4 (4.8.3), whose instance table (b4.c) has mult_i, mult_q and mult_fn;
+// 4.7 selects BSIM4v7, which has none of them.
+TEST(InputErrorParity, Bsim4MultiplierParametersFollowTheSelectedVersion) {
+    const std::string instance =
+        "mult probe\nVdd d 0 1\nVg g 0 1.2\nR1 d 0 1e6\n"
+        "M1 d g 0 0 nm W=10u L=1u mult_i=1.2 mult_q=0.8 mult_fn=2\n";
+    for (const std::string card : {".model nm NMOS level=14",
+                                   ".model nm NMOS level=14 version=\"default\"",
+                                   ".model nm NMOS level=14 version=4.8.0",
+                                   ".model nm NMOS level=54 version=4.8.3"}) {
+        SCOPED_TRACE(card);
+        expect_both_match("b4_mult", instance + card + "\n.op\n.end\n");
+    }
+    expect_both_reject("b4v7_mult", instance + ".model nm NMOS level=14 version=4.7\n.op\n.end\n",
+                       "unknown parameter (mult_i)", "unknown parameter (mult_i)");
+}
+
 TEST(InputErrorParity, UnusedUnsupportedVersionIsTolerated) {
     expect_both_match("b4v5_unused",
                       "unused b4v5\nV1 a 0 1\nR1 a 0 1k\n"

@@ -173,7 +173,8 @@ are preserved in each source file.
   All rights reserved.
 
   Devices: bjt, dio, jfet, ltra, mes, mos1, mos3, mos9, vbic,
-           bsim3 (v3.3.0), bsim3v32 (v3.2.4), bsim4v7 (v4.7.0), bsimsoi
+           bsim3 (v3.3.0), bsim3v32 (v3.2.4), bsim4v7 (v4.7.0), bsimsoi;
+           bsim4 (v4.8.3) under ECL-2.0, see below
 
   Authors include: Thomas L. Quarles, Min-Chie Jeng, Weidong Liu,
   Xuemei Xi, Mansun Chan, Mohan Dunga, Ali Niknejad, Chenming Hu,
@@ -207,6 +208,30 @@ BSIM4 Terms of Use (UC Berkeley BSIM Research Group):
   4. The users agree to reproduce any copyright notice which appears on
      the software on any copy or modification of such made available
      to others.
+
+BSIM4 4.8.3 (device bsim4, src/devices/bsim4/):
+
+  The bsim4 device is translated from ngspice 47 src/spicelib/devices/bsim4
+  (BSIM4 4.8.3, released 05/19/2025). Its upstream notice, reproduced in
+  each translated file, reads:
+
+    Copyright (c) 2025 University of California
+    Project Directors: Prof. Sayeef Salahuddin and Prof. Chenming Hu
+    Developers list: https://www.bsim.berkeley.edu/models/bsim4/auth_bsim4/
+
+    Licensed under Educational Community License, Version 2.0 (the
+    "License"); you may not use this file except in compliance with the
+    License. You may obtain a copy of the license at
+    http://opensource.org/licenses/ECL-2.0
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+    implied. See the License for the specific language governing
+    permissions and limitations under the License.
+
+    BSIM4 model is supported by the members of Silicon Integration
+    Initiative's Compact Model Coalition. A link to the most recent
+    version of this standard can be found at: http://www.si2.org/cmc
 
 
 4. Sydney University — JFET Modifications

@@ -89,7 +89,7 @@ std::vector<ModelCardToken> model_card_tokens_from_params(const ModelCard& card)
 int model_level_value(double value);
 
 /// Detect the MOSFET level from a parsed .model card.
-/// Returns 1 for MOS1, 14 (default) for BSIM4v7.
+/// Returns 1 for MOS1, 14 (default) for BSIM4.
 /// Only valid for NMOS/PMOS type cards.
 int detect_mosfet_level(const ModelCard& card);
 
@@ -126,7 +126,7 @@ struct DIOModelCard;
 struct VBICModelCard;
 struct HFET2ModelCard;
 
-std::unique_ptr<BSIM4v7ModelCard> to_bsim4_card(const ModelCard& card);
+std::unique_ptr<BSIM4v7ModelCard> to_bsim4v7_card(const ModelCard& card);
 std::unique_ptr<MOS1ModelCard> to_mos1_card(const ModelCard& card);
 std::unique_ptr<MOS2ModelCard> to_mos2_card(const ModelCard& card);
 std::unique_ptr<MOS3ModelCard> to_mos3_card(const ModelCard& card);
