@@ -144,21 +144,30 @@ struct SinParams {
 };
 
 struct PwlParams {
-    std::vector<std::pair<double, double>> points;  // (time, value) pairs
+    /// The coefficient vector as given (VSRCcoeffs/ISRCcoeffs): time and value
+    /// alternate, and an odd count leaves a dangling final time. ngspice 47
+    /// reads the end time, the repeat start and the final value by position in
+    /// this vector, so an odd vector is read the same way.
+    std::vector<double> coeffs;
     /// ngspice 47 `td=` (VSRCrdelay/ISRCrdelay): shifts the whole waveform.
     double rdelay = 0.0;
-    /// ngspice 47 `r=`: repeat from the point at this time to the last point.
+    /// ngspice 47 `r=`: repeat from the coefficient at VSRCrBreakpt to the end time.
     bool r_given = false;
-    size_t r_index = 0;  // VSRCrBreakpt / 2
+    size_t r_breakpt = 0;  // VSRCrBreakpt: an even index into coeffs
+
+    /// vsrcload.c/vsrcacct.c index the vector at i+1 up to i = order - 1, so
+    /// an odd vector is read one past its end (heap memory, a size field that
+    /// reads as a denormal, 0). That read is taken as 0.
+    double at(size_t i) const { return i < coeffs.size() ? coeffs[i] : 0.0; }
 
     /// Map an absolute time onto the waveform, applying the delay and the
     /// repeat interval. Returns false once a non-repeating waveform ends.
     bool local_time(double t, double& time) const {
         time = t - rdelay;
-        const double end_time = points.back().first;
+        const double end_time = at(coeffs.size() - 2);
         if (time > end_time) {
             if (!r_given) return false;
-            const double start = points[std::min(r_index, points.size() - 1)].first;
+            const double start = at(r_breakpt);
             const double period = end_time - start;
             time -= start;
             time -= period * std::floor(time / period);
@@ -169,34 +178,34 @@ struct PwlParams {
 
     /// ngspice 47 vsrcload.c/isrcload.c PWL evaluation.
     double value_at(double t) const {
-        if (t - rdelay <= points.front().first) return points.front().second;
+        const size_t n = coeffs.size();
+        if (t - rdelay <= at(0)) return at(1);
         double time;
-        if (!local_time(t, time)) return points.back().second;
-        for (size_t i = 1; i < points.size(); ++i) {
-            if (points[i].first >= time) {
-                time -= points[i - 1].first;
-                time /= points[i].first - points[i - 1].first;
-                return points[i - 1].second +
-                       time * (points[i].second - points[i - 1].second);
+        if (!local_time(t, time)) return at(n - 1);
+        for (size_t i = 2; i < n; i += 2) {
+            if (at(i) >= time) {
+                time -= at(i - 2);
+                time /= at(i) - at(i - 2);
+                return at(i - 1) + time * (at(i + 1) - at(i - 1));
             }
         }
-        return points.back().second;
+        return 0.0;  // `value` is 0.0 when no segment is reached
     }
 
     /// ngspice 47 VSRCaccept/ISRCaccept PWL corner scheduling. `break_time`
     /// is VSRCbreak_time; `tstop` is CKTfinalTime.
     std::optional<double> next_breakpoint(double t, double min_break,
                                           double& break_time, double tstop) const {
-        if (points.empty() || t < break_time) return std::nullopt;
+        if (coeffs.empty() || t < break_time) return std::nullopt;
         double time;
         if (!local_time(t, time)) {
             break_time = tstop;
             return std::nullopt;
         }
         const double atime = time + min_break;
-        for (const auto& point : points) {
-            if (point.first > atime) {
-                const double next = t + point.first - time;
+        for (size_t i = 0; i < coeffs.size(); i += 2) {
+            if (coeffs[i] > atime) {
+                const double next = t + coeffs[i] - time;
                 break_time = next - min_break;
                 return next;
             }

@@ -1704,3 +1704,55 @@ TEST(InputErrorParity, VoltageSourceRfPortParametersAreRefused) {
     // Z0 and PHASE alone are inert (no port, the waveform stays).
     expect_both_match("rf_z0_phase_inert", card("V1 n1 0 DC 1 Z0 75 PHASE 10"));
 }
+
+// ngspice 47 vsrcpar.c/isrcpar.c keep the PWL vector as given, odd or not,
+// and vsrcload.c/vsrcacct.c (isrc likewise) read the end time (index n-2),
+// the final value (n-1) and the repeat start (VSRCrBreakpt) by position, so
+// the dangling last number of an odd vector is a time at the corner scan and a
+// value at the end. A keyword assignment inside the parentheses ends the
+// number vector like one after the ')'. neospice must give the same
+// waveform, the same timepoints and the same acceptance.
+TEST(InputErrorParity, PwlOddVectorAndKeywordInsideParentheses) {
+    NgspiceRunner ngspice;
+    const std::vector<std::pair<std::string, std::string>> decks = {
+        {"odd_r_outside", "V1 a 0 pwl(0 0 1m 1 2m) r=0\nI1 0 b pwl(0 0 1m 1m 2m) r=0\n"},
+        {"odd_r_inside", "V1 a 0 pwl(0 0 1m 1 2m r=0)\nI1 0 b pwl(0 0 1m 1m 2m r=0)\n"},
+        {"odd_plain", "V1 a 0 pwl(0 0 1m 1 2m)\nI1 0 b pwl(0 0 1m 1m 2m)\n"},
+        {"odd_td", "V1 a 0 pwl(0 0 1m 1 2m) td=0.5m\nI1 0 b pwl(0 0 1m 1m 2m) td=0.5m\n"},
+        {"odd_seven", "V1 a 0 pwl(0 0 1m 1 2m 5 3m) td=0.2m\nI1 0 b pwl(0 0 1m 1m 2m 5m 3m)\n"},
+        {"even_r_inside", "V1 a 0 pwl(0 0 1m 1 2m 0 3m 1 r=0)\nI1 0 b pwl(0 0 1m 1m 2m 0 3m 1m r=0)\n"},
+        {"even_r_td_inside",
+         "V1 a 0 pwl(0 0 1m 1 2m 0 3m 1 r=1m td=0.5m)\nI1 0 b pwl(0 0 1m 1m 2m 0 3m 1m r = 1m)\n"},
+    };
+    for (const auto& [name, sources] : decks) {
+        SCOPED_TRACE(name);
+        const auto path = write_deck("pwl_odd_" + name,
+                                     "pwl odd vector\n" + sources +
+                                         "R1 a 0 1k\nR2 b 0 1k\n.tran 100u 6m\n.end\n");
+        const auto expected = ngspice.run_transient(path);
+        ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+        Simulator sim;
+        auto ckt = sim.load(path);
+        const auto run = sim.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+        const auto& actual = std::get<TransientResult>(run.analysis);
+        ASSERT_EQ(actual.time.size(), expected.time.size());
+        for (size_t k = 0; k < expected.time.size(); ++k)
+            EXPECT_NEAR(actual.time[k], expected.time[k], 1e-12) << "point " << k;
+        const auto cmp = compare_transient(expected, actual, {1e-6, 1e-9});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        EXPECT_FALSE(cmp.signals.empty());
+    }
+}
+
+// With an odd vector the end time is the last value (index n-2), so a repeat
+// start must be below that value, as in vsrcpar.c/isrcpar.c.
+TEST(InputErrorParity, PwlOddVectorRepeatStartChecksLastValue) {
+    expect_both_reject("pwl_odd_r_value", R"(odd vector repeat start
+V1 a 0 pwl(0 0 1m 1 2m 0 3m) r=1m
+R1 a 0 1k
+.op
+.end
+)", "must be smaller than final time point given",
+                       "must be smaller than final time point given");
+}

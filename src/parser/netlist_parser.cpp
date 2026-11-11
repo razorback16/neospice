@@ -779,6 +779,58 @@ static void require_waveform_values(const std::vector<double>& vals, const char*
                          " needs at least two values");
 }
 
+// ngspice 47 reads the parentheses of a waveform call as separators, so a
+// keyword assignment inside them (`pwl(0 0 1m 1 r=0)`) ends the number vector
+// and is an instance parameter like one after the ')'. Emit the group with
+// the values closed by ')' and the keyword part, and what follows the ')',
+// as the tokens after it.
+static void split_inner_keyword(const std::vector<std::string>& group,
+                                std::vector<std::string>& out) {
+    std::string joined;
+    for (const auto& t : group) {
+        if (!joined.empty()) joined += ' ';
+        joined += t;
+    }
+    const size_t open = joined.find('(');
+    const size_t close = joined.find(')');
+    size_t keyword = std::string::npos;
+    if (open != std::string::npos && close != std::string::npos && close > open) {
+        int brace = 0;
+        char quote = 0;
+        for (size_t k = open + 1; k < close && keyword == std::string::npos; ++k) {
+            const char c = joined[k];
+            if (quote) {
+                if (c == quote) quote = 0;
+            } else if (c == '\'') {
+                quote = c;
+            } else if (c == '{') {
+                ++brace;
+            } else if (c == '}' && brace > 0) {
+                --brace;
+            } else if (brace == 0 && (std::isalpha(static_cast<unsigned char>(c)) || c == '_') &&
+                       (k == open + 1 || joined[k - 1] == ' ')) {
+                size_t e = k;
+                while (e < close && (std::isalnum(static_cast<unsigned char>(joined[e])) ||
+                                     joined[e] == '_'))
+                    ++e;
+                while (e < close && joined[e] == ' ') ++e;
+                if (e < close && joined[e] == '=') keyword = k;
+            }
+        }
+    }
+    if (keyword == std::string::npos) {
+        out.insert(out.end(), group.begin(), group.end());
+        return;
+    }
+    std::vector<std::string> head;
+    std::istringstream hs(joined.substr(0, keyword));
+    for (std::string t; hs >> t;) head.push_back(t);
+    head.back() += ')';
+    out.insert(out.end(), head.begin(), head.end());
+    std::istringstream rs(joined.substr(keyword, close - keyword) + ' ' + joined.substr(close + 1));
+    for (std::string t; rs >> t;) out.push_back(t);
+}
+
 // ngspice 47 INPgetTok/INPgetUTok (inpgtok.c) skip '(' ')' ',' before a token
 // and end a token at them, so `DC(0.18)`, `DC (0.18)`, `(0.18)` and `AC(1,90)`
 // read like `DC 0.18`, `0.18` and `AC 1 90`. Split the tokens after the node
@@ -800,14 +852,16 @@ static std::vector<std::string> split_source_tokens(const std::vector<std::strin
                          (i + 1 < raw.size() && raw[i + 1].starts_with("(")))) {
             int depth = 0;
             bool opened = false;
+            std::vector<std::string> group;
             for (; i < raw.size(); ++i) {
-                out.push_back(raw[i]);
+                group.push_back(raw[i]);
                 for (char c : raw[i]) {
                     if (c == '(') { ++depth; opened = true; }
                     else if (c == ')') --depth;
                 }
                 if (opened && depth <= 0) break;
             }
+            split_inner_keyword(group, out);
             continue;
         }
         std::string piece;
@@ -1001,10 +1055,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             auto vals = waveform_values();
             require_waveform_values(vals, "PWL");
             spec.func = SourceFunction::PWL;
-            spec.pwl.points.clear();  // copy_coeffs replaces the vector
-            for (size_t j = 0; j + 1 < vals.size(); j += 2) {
-                spec.pwl.points.emplace_back(vals[j], vals[j + 1]);
-            }
+            spec.pwl.coeffs = vals;  // copy_coeffs: the vector as given, odd or not
         } else if (is_waveform_call(lower, "exp")) {
             auto vals = waveform_values();
             require_waveform_values(vals, "EXP");
@@ -1116,7 +1167,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                         throw ParseError("repeat start time value " + keyed->second +
                                          " for pwl source does not match any time point given");
                     spec.pwl.r_given = true;
-                    spec.pwl.r_index = breakpt / 2;
+                    spec.pwl.r_breakpt = breakpt;
                 }
             }
         } else {

@@ -88,7 +88,7 @@ double VSource::value_at(double t) const {
         return sin_.value_at(t);
 
     case SourceFunction::PWL:
-        if (pwl_.points.empty()) return dc_value_;
+        if (pwl_.coeffs.empty()) return dc_value_;
         return pwl_.value_at(t);
 
     case SourceFunction::EXP:
@@ -179,7 +179,8 @@ std::vector<double> VSource::get_breakpoints(double tstart, double tstop) const 
     std::vector<double> bps;
 
     if (func_ == SourceFunction::PWL) {
-        for (const auto& [tp, vp] : pwl_.points) {
+        for (size_t k = 0; k < pwl_.coeffs.size(); k += 2) {
+            const double tp = pwl_.coeffs[k];
             if (tp > tstart && tp <= tstop) {
                 bps.push_back(tp);
             }

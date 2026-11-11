@@ -495,6 +495,15 @@ V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
   is an error, as in 47 (`vsrcpar.c`, `isrcpar.c`), e.g. `V1 a 0 PWL(0)`. Under
   the strict-if-used rule of "Input errors", `ustep` of `control.lib` is a
   BOTH_FAIL corpus fixture for this reason.
+- A PWL vector is kept as given, odd or even, and the corner scan, the end
+  time (coefficient `n-2`), the final value (`n-1`) and the `r=` start are read
+  by position as in `vsrcload.c`, `vsrcacct.c`, `vsrcpar.c` and the I source
+  equivalents. With an odd count the last number is a time at the corner scan,
+  and the end time is the last value, so `PWL(0 0 1m 1 2m) r=0` never repeats,
+  and the segment that ends at the last time reads the coefficient past the
+  vector as 0 (47 reads a heap size field there, which is a denormal).
+  `r=` and `td=` inside the parentheses (`PWL(0 0 1m 1 r=0)`) end the number
+  vector and are instance parameters, as after the `)`.
 - On V and I cards '(' ')' ',' separate tokens as in 47 (`INPgetTok`,
   `INPgetUTok`, `inpgtok.c`), so `DC(0.18)`, `DC (0.18)`, `(0.18)`, `AC(1)` and
   `AC(1,90)` read as `DC 0.18`, `0.18`, `AC 1` and `AC 1 90`. A waveform call
