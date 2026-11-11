@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include "devices/device.hpp"
 #include <span>
 #include <cmath>
@@ -150,25 +151,6 @@ struct PwlParams {
     bool r_given = false;
     size_t r_index = 0;  // VSRCrBreakpt / 2
 
-    /// ngspice 47 vsrcpar.c/isrcpar.c VSRC_R: r < -0.5 disables repetition;
-    /// otherwise r must equal a given time point before the last one.
-    /// Returns an error message, or an empty string on success.
-    std::string set_repeat(double r) {
-        if (r < -0.5 || points.empty()) {
-            r_given = false;
-            return {};
-        }
-        r_given = true;
-        for (r_index = 0; r_index < points.size(); ++r_index)
-            if (r == points[r_index].first) break;
-        if (r_index == points.size()) r_index = points.size() - 1;
-        if (r >= points.back().first)
-            return "repeat start time value must be smaller than final time point given";
-        if (r != points[r_index].first)
-            return "repeat start time value does not match any time point given";
-        return {};
-    }
-
     /// Map an absolute time onto the waveform, applying the delay and the
     /// repeat interval. Returns false once a non-repeating waveform ends.
     bool local_time(double t, double& time) const {
@@ -176,7 +158,7 @@ struct PwlParams {
         const double end_time = points.back().first;
         if (time > end_time) {
             if (!r_given) return false;
-            const double start = points[r_index].first;
+            const double start = points[std::min(r_index, points.size() - 1)].first;
             const double period = end_time - start;
             time -= start;
             time -= period * std::floor(time / period);

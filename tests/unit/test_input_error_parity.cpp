@@ -910,7 +910,7 @@ V2 n2 0 DC 1 ACMAG 2 ACPHASE 3 R 0 TD 1
 V3 n3 0 PULSE(0 1 0 1n 1n 5n 10n) 5 AC 1
 V4 n4 0 SINE(0 1 1k)
 V5 n5 0 DC 1 DISTOF1 1 DISTOF2 1 0
-V6 n6 0 DC 1 Z0 50 PWR 1 FREQ 1 PHASE 0
+V6 n6 0 DC 1 Z0 50 PHASE 0
 V7 n7 0 PWL(0 0 1 1) R=0 TD=1
 V8 n8 0 DC 1 FILE x
 V9 n9 0 5 DC 2
@@ -932,6 +932,134 @@ R12 n12 0 1k
 .op
 .end
 )");
+}
+
+// VSRC_R / ISRC_R (vsrcpar.c:128-166, isrcpar.c:130-168) check R against the
+// latest waveform vector of any kind (not only PWL): R >= the entry at
+// order-2, or R equal to no even-index entry, fails the card.
+TEST(InputErrorParity, SourceRepeatIsCheckedAgainstAnyWaveformVector) {
+    const auto card = [](const std::string& source) {
+        return "source card\n" + source + "\nR1 7 0 1k\n.op\n.end\n";
+    };
+    const char* rejected[] = {
+        "V1 7 0 SIN(0 1 1k) R=1 TD=2",
+        "V1 7 0 SIN(0 1) R=0",
+        "V1 7 0 SIN(0 1 1k) R=1k",
+        "V1 7 0 SIN(0 1 1k 1m) R=1m",
+        "V1 7 0 PULSE(0 1 0 1n 1n 5n 10n) R=10n",
+        "V1 7 0 PULSE(0 1 0 1n 1n 5n 10n) R=1",
+        "V1 7 0 PWL(0 0 1 1) R=0.5",
+        "V1 7 0 PWL(0 0 1 1) R=1",
+        "V1 7 0 PWL(0 0 1 1) R=1 PWL(0 0 2 2)",
+        "V1 7 0 SIN(0 1 1k 1m) R=0 R=3",
+        "I1 7 0 SIN(0 1 1k) R=1",
+    };
+    int n = 0;
+    for (const char* source : rejected) {
+        const auto path = write_deck("source_repeat_" + std::to_string(n++), card(source));
+        const std::string ng = ngspice47_batch(path);
+        EXPECT_NE(ng.find("repeat start time value"), std::string::npos) << source << "\n" << ng;
+        Simulator sim;
+        try {
+            sim.load(path);
+            ADD_FAILURE() << source << ": neospice accepted a card ngspice 47 rejects";
+        } catch (const ParseError& e) {
+            EXPECT_NE(std::string(e.what()).find("repeat start time value"), std::string::npos)
+                << source << ": " << e.what();
+        }
+    }
+    expect_both_match("source_repeat_ignored", R"(R that 47 does not apply
+V1 n1 0 SIN(0 1 1k) R=0 TD=2
+V2 n2 0 SIN(0 1 1k) R=-1
+V3 n3 0 PULSE(0 1 0 1n 1n 5n 10n) R=0
+V4 n4 0 DC 5 R=1
+V5 n5 0 PWL(0 0 1 1) R=0 SIN(0 1 1k) 
+V6 n6 0 SIN(0 1 1k) R
+V7 n7 0 PWL(0 0 1 1) R=0 R=-1
+I1 0 n8 SIN(0 1 1k) R=0
+R1 n1 0 1k
+R2 n2 0 1k
+R3 n3 0 1k
+R4 n4 0 1k
+R5 n5 0 1k
+R6 n6 0 1k
+R7 n7 0 1k
+R8 n8 0 1k
+.op
+.end
+)");
+}
+
+// INPgetValue (inpgval.c:33-35) ignores the failure of INPevaluate for an
+// IF_REAL parameter: a keyword at the end of the card, or followed by a token
+// that is not a number, gets the value 0 and the token is read as the next
+// parameter.
+TEST(InputErrorParity, SourceRealKeywordWithoutValueIsZero) {
+    expect_both_match("source_keyword_zero_op", R"(keyword without a value
+V2 n2 0 DC 5 DC
+V3 n3 0 DC 5 DC AC 1
+I1 0 n4 DC 5 M
+I2 0 n5 DC 5 C
+I3 0 n6 DC 5 M M 2
+I4 0 n7 DC 5 C 2 C
+R2 n2 0 1k
+R3 n3 0 1k
+R4 n4 0 1k
+R5 n5 0 1k
+R6 n6 0 1k
+R7 n7 0 1k
+.op
+.end
+)");
+    const auto ac_path = write_deck("source_keyword_zero_ac", R"(keyword without a value
+V1 n1 0 DC 1 ACMAG
+V2 n2 0 DC 1 AC 2 ACPHASE
+V3 n3 0 AC 1 ACMAG AC 1
+V4 n4 0 AC 2 3 ACMAG 5 ACPHASE
+I1 0 n5 AC 3 M
+I2 0 n6 AC 3 M 2
+R1 n1 0 1k
+R2 n2 0 1k
+R3 n3 0 1k
+R4 n4 0 1k
+R5 n5 0 1k
+R6 n6 0 1k
+.ac lin 1 1k 1k
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_ac(ac_path);
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(ac_path);
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(run.analysis), {1e-9, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_FALSE(cmp.signals.empty());
+
+    // R and TD read as 0 as well (a later TD replaces an earlier one; the
+    // second PWL replaces the vector and keeps R).
+    const auto tran_path = write_deck("source_keyword_zero_tran", R"(keyword without a value
+V1 n1 0 PWL(0 0 1m 1 2m 0) TD=0.5m TD R=0
+V2 n2 0 PWL(0 0 1m 1) R=0 PWL(0 0 2m 2)
+V3 n3 0 PWL(0 0 1m 1 2m 0) R=1m TD R
+R1 n1 0 1k
+R2 n2 0 1k
+R3 n3 0 1k
+.tran 20u 6m
+.end
+)");
+    const auto texpected = ngspice.run_transient(tran_path);
+    ASSERT_FALSE(texpected.time.empty()) << ngspice.diagnostics();
+    Simulator tsim;
+    auto tckt = tsim.load(tran_path);
+    const auto trun = tsim.run(tckt);
+    ASSERT_TRUE(std::holds_alternative<TransientResult>(trun.analysis));
+    const auto tcmp =
+        compare_transient(texpected, std::get<TransientResult>(trun.analysis), {1e-6, 1e-9});
+    EXPECT_TRUE(tcmp.passed) << tcmp.worst_signal << ": " << tcmp.worst_error;
+    EXPECT_FALSE(tcmp.signals.empty());
 }
 
 // INP2R (inp2r.c), INP2C (inp2c.c), INP2L (inp2l.c): a model token that names
@@ -1541,4 +1669,20 @@ M1 d g 0 0 nm w=1u l=1u tnodeout
 .op
 .end
 )", "unknown parameter (tnodeout)", "unknown parameter (tnodeout)");
+}
+
+// vsrcpar.c:342-373: PORTNUM builds an RF port (vsrcset.c, vsrcload.c: z0
+// resistor and port source, so the operating point changes) and PWR or FREQ
+// replaces the waveform by the port source. neospice implements neither and
+// refuses the card.
+TEST(InputErrorParity, VoltageSourceRfPortParametersAreRefused) {
+    const auto card = [](const std::string& source) {
+        return "rf port\n" + source + "\nR1 n1 0 1k\n.op\n.end\n";
+    };
+    expect_refused_as_unsupported("rf_portnum", card("V1 n1 0 DC 1 PORTNUM 1"), true);
+    expect_refused_as_unsupported("rf_portnum_z0", card("V1 n1 0 DC 1 PORTNUM=1 Z0=75"), true);
+    expect_refused_as_unsupported("rf_pwr", card("V1 n1 0 DC 1 PWR 1m"), true);
+    expect_refused_as_unsupported("rf_freq", card("V1 n1 0 SIN(0 1 1k) FREQ 1k"), true);
+    // Z0 and PHASE alone are inert (no port, the waveform stays).
+    expect_both_match("rf_z0_phase_inert", card("V1 n1 0 DC 1 Z0 75 PHASE 10"));
 }

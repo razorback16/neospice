@@ -277,6 +277,9 @@ construct that neospice rejects with an `UnsupportedInputError`:
   MOS levels 55, 56, 57 or 60;
 - `switch-control-not-v-source-v1`: a W instance controlled by an E, H or B
   instance;
+- `voltage-source-rf-port-v1`: a V instance with a `PORTNUM`, `PWR` or `FREQ`
+  parameter after its nodes (47 builds an RF port or replaces the waveform by the
+  port source);
 - `temperature-expression-model-v1`: a model whose LEVEL or `T_*` selector, or
   any LTRA parameter, is an expression of TEMPER;
 - `device-head-separators-v1`: an E, F, G or H card whose `MIFgettok` and

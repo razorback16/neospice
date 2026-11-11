@@ -340,9 +340,20 @@ V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
   `acmag`, `acphase`, `ac`, `pulse`, `sin`, `sine`, `exp`, `pwl`, `sffm`, `am`,
   `r`, `td`, `distof1`, `distof2`, `file`, and for V `portnum`, `z0`, `pwr`,
   `freq`, `phase`; for I `m` and `c` (a second name for `dc`). A keyword value
-  can follow with or without `=`. Numbers after a waveform call's `)` join its
-  vector (`PULSE(0 1) 5`). `AC` takes at most two numbers. `distof1`/`distof2`
-  and the port parameters are read and not used. The tokenizer keeps `$` mid-line
+  can follow with or without `=`. A real-valued keyword (`dc`, `acmag`,
+  `acphase`, `r`, `td`, `m`, `c`) at the end of the card, or followed by a
+  token that is not a number, takes the value 0 (`INPgetValue`, `inpgval.c`
+  ignores the failed `INPevaluate`) and the token is read as the next
+  parameter: `V1 a 0 DC 5 DC` is a 0 V source and `I1 0 a DC 5 M` has no
+  current. Numbers after a waveform call's `)` join its vector
+  (`PULSE(0 1) 5`). `AC` takes at most two numbers. `distof1`/`distof2`,
+  `z0` and `phase` are read and not used. `r` is checked against the latest
+  waveform vector of any kind, as `VSRC_R`/`ISRC_R` do (`vsrcpar.c`,
+  `isrcpar.c`): a value below -0.5, or a card without a vector of two values,
+  gives no repetition; otherwise the value must be below the entry at
+  position order-2 and equal an entry at an even position, or the card fails
+  (`V1 a 0 SIN(0 1 1k) R=1` fails, `R=0` is accepted and has no effect on a
+  SIN source). The tokenizer keeps `$` mid-line
   as an ordinary character (the `ngbehavior=psa` reading), so `V1 a 0 DC 1 $ c`
   fails on `$` as 47 does in that mode.
 - Source stepping (`CKTsrcFact`): in a DC operating point and a DC sweep a
@@ -358,6 +369,10 @@ Not supported:
   generators (`1-f-code.c`, `randnumb.c`), which neospice does not reproduce.
   neospice refuses the card with an error. Before, it read the waveform's
   numbers as a DC value.
+- RF ports. A V card with `portnum`, `pwr` or `freq` is an RFSPICE port in
+  47 (`vsrcset.c`, `vsrcload.c`, `vsrctemp.c`: a `z0` resistor and the port
+  source; `pwr` and `freq` replace the waveform by the port source). neospice
+  refuses the card with an `UnsupportedInputError`.
 - EXTERNAL. The 47 CLI reads it as an unknown parameter and the shared library
   needs a host callback. neospice refuses it, as the CLI does.
 - `ngbehavior=xs`. In that mode 47 reads the eighth PULSE value as a phase.

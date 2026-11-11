@@ -73,6 +73,20 @@ C1 a 0 cm 1p
     assert [e['instance'] for e in found['temperature-expression-model-v1']] == ['R1']
 
 
+def test_voltage_source_rf_port(tmp_path):
+    deck = """* t
+V1 a 0 DC 1 PORTNUM=1 Z0=50
+V2 b 0 SIN(0 1 1k) FREQ 1k
+V3 c 0 DC 1 Z0 75 PHASE 3
+V4 pwr 0 DC 1
+R1 a 0 1k
+.op
+.end
+"""
+    found = scan(tmp_path, deck)
+    assert [e['instance'] for e in found['voltage-source-rf-port-v1']] == ['V1', 'V2']
+
+
 def test_defect_membership_is_static(tmp_path):
     import re
     lib = """.subckt tube a k

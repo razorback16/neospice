@@ -63,6 +63,10 @@ CRITERIA = {
         'card with one field per head token names (47 then finds the model by white-space '
         'tokens, inp_rem_unused_models). An S or W card with a PSpice VSWITCH or ISWITCH model '
         'that becomes a code model is exempt.',
+    'voltage-source-rf-port-v1':
+        'A V instance with a PORTNUM, PWR or FREQ parameter token after its nodes. ngspice 47 '
+        'builds an RF port (or replaces the waveform by the port source); neospice does not '
+        'implement RF ports.',
     'temperature-expression-model-v1':
         'An instance whose model gives LEVEL, T_MEASURED, T_ABS, T_REL_GLOBAL or T_REL_LOCAL as '
         'an expression of TEMPER, or an O instance whose LTRA model has any TEMPER expression. '
@@ -72,6 +76,7 @@ SCOPE_NOTE = ('Each criterion holds when the expanded subcircuit hierarchy of th
               'the files it includes, and every subcircuit body reachable through X instances) has '
               'such a card. The tests read only the input netlist and library text, with the '
               'PSpice compatibility mode the corpus runs ngspice 47 in (psa).')
+_RF_PORT_PARAM = re.compile(r'(?i)^(portnum|pwr|freq)(=|$)')
 _LEVEL = re.compile(r'(?i)\blevel\s*=?\s*([0-9]+)')
 _TEMPER_SELECTOR = re.compile(r'(?i)\b(level|t_measured|t_abs|t_rel_global|t_rel_local)\s*=\s*\{[^}]*\btemper\b')
 _TEMPER = re.compile(r'(?i)\{[^}]*\btemper\b')
@@ -429,6 +434,8 @@ def reachable_rejections(root, psa=True, defect_patterns=None):
                         hit('temperature-expression-model-v1', source=source, line=number,
                             instance=tokens[0], model=token)
                     break
+            if letter == 'v' and any(_RF_PORT_PARAM.match(t) for t in tokens[3:]):
+                hit('voltage-source-rf-port-v1', source=source, line=number, instance=tokens[0])
             if letter == 'w' and len(tokens) >= 4 and tokens[3][0].lower() in 'ehb' \
                     and tokens[3].lower() in names:
                 hit('switch-control-not-v-source-v1', source=source, line=number,

@@ -732,7 +732,9 @@ static void parse_poly_coeffs(const std::vector<std::string>& tokens, size_t& id
 // 47 reads an IF_REAL parameter with INPevaluate after the keyword
 // (inpdpar.c), and INPgetTok treats '=' as a separator, so `key value` is the
 // same parameter. `value_like` says whether a token reads as a value; a
-// keyword that is not followed by one does not match here.
+// keyword at the end of the card, or followed by a token that is not a value
+// and not '=', takes the value 0: INPgetValue (inpgval.c) ignores the
+// INPevaluate failure, which returns 0 and leaves the token unread.
 static std::optional<std::pair<std::string, std::string>> source_keyed_value(
         const std::vector<std::string>& tokens, size_t& i,
         std::initializer_list<const char*> keys,
@@ -744,9 +746,13 @@ static std::optional<std::pair<std::string, std::string>> source_keyed_value(
         std::string rest = tokens[i].substr(key.size());
         size_t next = i + 1;
         if (rest.empty()) {
-            if (next >= tokens.size()) continue;
+            if (next >= tokens.size() ||
+                (!tokens[next].starts_with("=") && !(value_like && value_like(tokens[next])))) {
+                if (!value_like) continue;
+                i = next;
+                return std::make_pair(key, std::string("0"));
+            }
             if (!tokens[next].starts_with("=")) {
-                if (!value_like || !value_like(tokens[next])) continue;
                 i = next + 1;
                 return std::make_pair(key, tokens[next]);
             }
@@ -877,12 +883,16 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
     };
     // IF_REALVEC (INPgetValue, inpgval.c) reads numbers until one fails, so
     // numbers after the closing ')' of a waveform call join its vector.
+    // The vector of the latest waveform call (VSRCcoeffs/ISRCcoeffs): the R
+    // parameter is checked against it, whatever kind of waveform it is.
+    std::vector<double> coeffs;
     const auto waveform_values = [&]() {
         auto vals = parse_paren_params(tokens, i, params);
         while (i < tokens.size() && value_like(tokens[i])) {
             vals.push_back(source_value(tokens[i]));
             ++i;
         }
+        coeffs = vals;
         return vals;
     };
 
@@ -910,13 +920,6 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                    (lower == "dc" && i + 1 < tokens.size() && tokens[i + 1] == "=")) {
             // source_keyed_value found no value after the '='.
             throw ParseError("source DC assignment has no value");
-        } else if (lower == "dc") {
-            ++i;
-            if (i < tokens.size()) {
-                spec.dc_val = checked_source_value(tokens[i], "DC");
-                spec.dc_given = true;
-                ++i;
-            }
         } else if (const auto keyed = source_keyed_value(tokens, i, {"acmag", "acphase"}, value_like)) {
             // VSRC_AC_MAG / VSRC_AC_PHASE (vsrcpar.c, isrcpar.c): each also
             // sets acGiven, so ACPHASE alone gives magnitude 1.
@@ -997,6 +1000,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             auto vals = waveform_values();
             require_waveform_values(vals, "PWL");
             spec.func = SourceFunction::PWL;
+            spec.pwl.points.clear();  // copy_coeffs replaces the vector
             for (size_t j = 0; j + 1 < vals.size(); j += 2) {
                 spec.pwl.points.emplace_back(vals[j], vals[j + 1]);
             }
@@ -1054,8 +1058,17 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                                                 tokens, i,
                                                 {"portnum", "z0", "pwr", "freq", "phase"},
                                                 value_like)) {
-            // RFSPICE port parameters of vsrc.c; neospice has no S-parameter
-            // analysis, so the value is read and not used.
+            // RFSPICE port parameters of vsrc.c. PORTNUM makes an RF port (a
+            // z0 resistor, the port power source and the S-parameter
+            // stamps; vsrcset.c, vsrcload.c, vsrctemp.c), and PWR or FREQ
+            // replaces the waveform by the port source (vsrcpar.c sets
+            // VSRCfunctionType = PORT). neospice implements neither. Z0 and
+            // PHASE alone change nothing and are read and not used.
+            if (keyed->first == "portnum" || keyed->first == "pwr" || keyed->first == "freq")
+                throw UnsupportedInputError(
+                    "voltage source parameter " + keyed->first +
+                    ": ngspice 47 builds an RF port (vsrc.c RFSPICE parameters portnum, pwr, "
+                    "freq); neospice does not implement RF ports");
             checked_source_value(keyed->second, "port parameter");
         } else if (lower == "distof1" || lower == "distof2" ||
                    lower.starts_with("distof1=") || lower.starts_with("distof2=")) {
@@ -1077,26 +1090,34 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             i += (i + 1 < tokens.size()) ? 2 : 1;
         } else if (const auto keyed = source_keyed_value(tokens, i, {"r", "td"}, value_like)) {
             // ngspice 47 vsrc.c/isrc.c instance parameters `r` and `td`
-            // (PWL repeat and delay). They apply in card order, so `r`
-            // before the PWL values is ignored, as in vsrcpar.c.
-            const double value = source_value(keyed->second);
+            // (PWL repeat and delay). They apply in card order.
+            const double value = checked_source_value(keyed->second, "R/TD");
             if (keyed->first == "td") {
                 spec.pwl.rdelay = value;
-            } else if (spec.func == SourceFunction::PWL) {
-                const auto error = spec.pwl.set_repeat(value);
-                if (!error.empty())
-                    throw ParseError("PWL source: " + error + " (r=" + keyed->second + ")");
+            } else {
+                // VSRC_R / ISRC_R (vsrcpar.c, isrcpar.c) check the value
+                // against the latest waveform vector of any kind: below -0.5
+                // or no vector of two values, no repetition; otherwise it
+                // must be below the time at order-2 and equal a coefficient
+                // at an even index, or the card fails.
+                if (value < -0.5 || coeffs.size() < 2) {
+                    spec.pwl.r_given = false;
+                } else {
+                    size_t breakpt = 0;
+                    for (size_t k = 0; k < coeffs.size(); k += 2) {
+                        breakpt = k;
+                        if (value == coeffs[k]) break;
+                    }
+                    if (value >= coeffs[coeffs.size() - 2])
+                        throw ParseError("repeat start time value " + keyed->second +
+                                         " for pwl source must be smaller than final time point given");
+                    if (value != coeffs[breakpt])
+                        throw ParseError("repeat start time value " + keyed->second +
+                                         " for pwl source does not match any time point given");
+                    spec.pwl.r_given = true;
+                    spec.pwl.r_index = breakpt / 2;
+                }
             }
-        } else if (lower == "r" || lower == "td" || lower == "acmag" || lower == "acphase" ||
-                   (current_source && (lower == "m" || lower == "c")) ||
-                   (!current_source &&
-                    (lower == "portnum" || lower == "z0" || lower == "pwr" ||
-                     lower == "freq" || lower == "phase"))) {
-            // A real-valued keyword that no value follows: INPgetValue
-            // (inpgval.c) ignores the INPevaluate failure and the token after
-            // it is read as the next parameter.
-            if (lower.starts_with("ac")) spec.ac_given = true;
-            ++i;
         } else {
             // A bare number is the leading DC value only as the first token
             // after the nodes (INPdevParse, inpdpar.c). Any other token that
