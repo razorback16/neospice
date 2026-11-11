@@ -2378,7 +2378,8 @@ ModelCard* NetlistParser::ensure_model(ParseState& state, const std::string& nam
     }
     raw.resolving = true;
 
-    ModelCard card = parse_model_card(raw.tokens, state.params, state.ckt.options.pspice_compat);
+    ModelCard card = parse_model_card(raw.tokens, state.params, state.ckt.options.pspice_compat,
+                                     state.ps_mode);
     card.source_order = raw.source_order;
 
     // Resolve AKO inheritance on demand.

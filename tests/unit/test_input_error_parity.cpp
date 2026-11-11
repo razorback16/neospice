@@ -1003,3 +1003,84 @@ R_(analog) net2_(analog) 0 100k
 .end
 )", "net2_(analog");
 }
+
+// ngspice 47 INPdomodel (inpdomod.c) selects the BSIM3, BSIM4 and HiSIM_HV
+// implementation by the prefix of the model's VERSION text.
+namespace {
+std::string mos_version_deck(const std::string& model, const std::string& use_model = "nm") {
+    return "version probe\nVdd d 0 1\nVg g 0 1.2\nR1 d 0 1e6\nM1 d g 0 0 " + use_model +
+           " W=10u L=1u\n" + model + "\n.op\n.end\n";
+}
+
+// 47 simulates the deck (a device neospice lacks), and neospice refuses it as
+// unsupported input naming `device`.
+void expect_47_runs_neospice_unsupported(const std::string& name, const std::string& text,
+                                         const std::string& device) {
+    const auto path = write_deck(name, text);
+    const std::string ng = ngspice47_batch(path);
+    EXPECT_NE(ng.find("Node                                  Voltage"), std::string::npos)
+        << "ngspice 47 output:\n" << ng;
+    Simulator sim;
+    try {
+        sim.load(path);
+        ADD_FAILURE() << name << ": neospice accepted " << device;
+    } catch (const UnsupportedInputError& e) {
+        const std::string what = e.what();
+        EXPECT_NE(what.find("Unsupported model VERSION"), std::string::npos) << what;
+        EXPECT_NE(what.find(device), std::string::npos) << what;
+    } catch (const ParseError& e) {
+        ADD_FAILURE() << name << ": not an UnsupportedInputError: " << e.what();
+    }
+}
+} // namespace
+
+TEST(InputErrorParity, HisimhvUnknownVersionIsFatalWhenUsed) {
+    for (const std::string version : {"3.0", "1", "2.3", "1.0"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        expect_both_reject("hv_version",
+                           mos_version_deck(".model nm NMOS level=73 version=" + version),
+                           "could not find a valid modelname",
+                           "Device type HiSIMHV version " + version + " not available in this binary");
+    }
+}
+
+TEST(InputErrorParity, HisimhvUnknownVersionIgnoredWhenUnused) {
+    expect_both_match("hv_version_unused",
+                      "unused hv\nV1 a 0 1\nR1 a 0 1k\n"
+                      ".model hvm NMOS level=73 version=3.0\n.op\n.end\n");
+}
+
+TEST(InputErrorParity, Bsim3UnknownVersionIsFatalWhenUsed) {
+    expect_both_reject("b3_version", mos_version_deck(".model nm NMOS level=49 version=3.4"),
+                       "could not find a valid modelname",
+                       "Device type BSIM3 version 3.4 not available in this binary");
+    expect_both_reject("b4_version", mos_version_deck(".model nm NMOS level=14 version=4.9"),
+                       "could not find a valid modelname",
+                       "Device type BSIM4 version 4.9 not available in this binary");
+}
+
+TEST(InputErrorParity, Bsim3v0AndV1VersionsAreRefusedAsUnsupported) {
+    expect_47_runs_neospice_unsupported(
+        "b3v0", mos_version_deck(".model nm NMOS level=49 version=3.0"), "BSIM3v0");
+    expect_47_runs_neospice_unsupported(
+        "b3v1", mos_version_deck(".model nm NMOS level=8 version=3.1"), "BSIM3v1");
+}
+
+TEST(InputErrorParity, Bsim4v5AndV6VersionsAreRefusedAsUnsupported) {
+    for (const std::string version : {"4.0", "4.3", "4.5", "4.5.0"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        expect_47_runs_neospice_unsupported(
+            "b4v5", mos_version_deck(".model nm NMOS level=14 version=" + version), "BSIM4v5");
+    }
+    expect_47_runs_neospice_unsupported(
+        "b4v5_l54", mos_version_deck(".model nm NMOS level=54 version=4.5"), "BSIM4v5");
+    expect_47_runs_neospice_unsupported(
+        "b4v6", mos_version_deck(".model nm NMOS level=14 version=4.6.5"), "BSIM4v6");
+}
+
+TEST(InputErrorParity, UnusedUnsupportedVersionIsTolerated) {
+    expect_both_match("b4v5_unused",
+                      "unused b4v5\nV1 a 0 1\nR1 a 0 1k\n"
+                      ".model nm NMOS level=14 version=4.5\n"
+                      ".model n3 NMOS level=49 version=3.0\n.op\n.end\n");
+}

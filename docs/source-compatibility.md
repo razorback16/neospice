@@ -455,6 +455,20 @@ SPICE numbers. The LTRA model reads the LTRAmPTable keywords; `HALFCONTROL`,
 `.options trytocompact` makes LTRA use linear interpolation and compact its
 history, as `ltrasetup.c` and `LTRAaccept` do.
 
+**Model VERSION and LEVEL selection.** `inpdomod.c` picks the BSIM3, BSIM4 and
+HiSIM_HV implementation from the prefix of the model's VERSION text, and only
+when an instance uses the model. VERSION 3.0 and 3.1 (BSIM3v0, BSIM3v1) and
+4.0 to 4.6 (BSIM4v5, BSIM4v6) select devices neospice does not have; the run
+stops with an `UnsupportedInputError` whose text starts `Unsupported model
+VERSION` and names the device. A VERSION that 47 does not map at all stops
+with 47's text, "Device type BSIM3 (BSIM4, HiSIMHV) version X not available in
+this binary". An unused model card is ignored, as in 47. LEVEL=54 is read as
+LEVEL=14. In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6
+or 7 is rewritten to `level=8 version=3.2.4` and LEVEL=8 to `level=14
+version=4.5.0` (`inpcompat.c:754-810`); text before the level token is dropped,
+as in 47. `InputErrorParity` (VERSION cases) and `ParserPsaCompare.MosLevel*`
+cover it.
+
 `tests/unit/test_input_error_parity.cpp` runs a deck for each fatal class
 through the ngspice 47 CLI and through neospice. It asserts that both reject
 the deck, and that a valid companion deck gives the same operating point in

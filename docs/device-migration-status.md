@@ -121,7 +121,7 @@ the DC sweep loop followed `dctrcurv.c` (see the DC sweep finding below).
 | HFET2 | hfet2_load.cpp | hfet2load.c | 9 | 11 | 47 | None. The DC-sweep charge hunks are ported |
 | HiSIM2 | hisim2_setup.cpp, hisim2_temp.cpp, hisim2_eval.cpp, hsm2eval_dep.hpp, hisim2_load.cpp, hisim2_mpar.cpp, hisim2_param.cpp, hisim2_devsup.cpp, hisim2_def.hpp, hsm2evalenv.hpp | hsm2set.c, hsm2temp.c, hsm2eval.c, hsm2eval_dep.h, hsm2ld.c, hsm2mpar.c, hsm2par.c, hsm2.c, hsm2def.h, hsm2evalenv.h | — | — | 47 (re-migrated, HiSIM2 2.8.0) | None. Generated from 47 with the migrator; the def header fields, `Given` bits and IDs are merged by hand into the adapter header. Setup forces `VERSION` 2.80, defaults `CODDLT` to 1 with the 2.80 `DDLTSLP`/`DDLTICT` defaults and the 2.80 range checks, and stores `wgate` and `lg` for the temperature routine. The temperature routine scales `NINVD` by `NINVDL`/`NINVDLP` and computes the depletion-mode constants. The eval applies the `C_m2cm` effective-field correction (hsm2eval.c:4767) and, with `CODEP=1`, runs the depletion-mode model from `hsm2eval_dep.h`. The tables list `codep`, `coddlt`, `ninvdl`, `ninvdlp`, the depletion-mode entries and the `vgsr_max` .. `vbdr_max` model entries. Adapter changes kept: `.hpp` includes, the `thread_local` load statics and the `mat` reference in the load |
 | HiSIM2 | hisim2_device.cpp (SOA, query) | hsm2soachk.c, hsm2ask.c | — | — | not ported | neospice has no HiSIM2 SOA check, so the `vgs_max` .. `vbdr_max` limits are stored but not checked. The instance queries are hand-written in `query_param` |
-| HiSIM_HV | hisimhv_model_card.cpp (version dispatch) | inpdomod.c (case 73), inpfindv.c | — | — | not ported (1.x) | neospice has only the HiSIMHV2 2.20 model. 47 sends a level-73 card whose `VERSION` starts with 1.1 or 1.2 to HiSIMHV1; neospice refuses such a card with a parse error that names the version, and does not simulate it as 2.20. `NgspiceCompareTest.HisimhvVersion1CardIsRefusedNotRunAs220` covers it |
+| HiSIM_HV | hisimhv_model_card.cpp (version dispatch) | inpdomod.c (case 73), inpfindv.c | — | — | not ported (1.x) | neospice has only the HiSIMHV2 2.20 model. 47 sends a level-73 card whose `VERSION` starts with 1.1 or 1.2 to HiSIMHV1; neospice refuses such a card with an `UnsupportedInputError` that names the version. default, 2.0, 2.1 and 2.2 select HiSIMHV2. Any other `VERSION` leaves 47 with "Device type HiSIMHV version X not available in this binary" and the first instance that uses the model fails; neospice stops the same way, and an unused card is ignored in both. `NgspiceCompareTest.HisimhvVersion1CardIsRefusedNotRunAs220` and `InputErrorParity.HisimhvUnknownVersion*` cover it covers it |
 | HiSIM_HV | hisimhv_load.cpp, hisimhv_eval.cpp | hsmhvld.c / hsmhv2ld.c, eval | 299 / 934 | 302 / 937 | 47 (equivalent) | None. Same declaration and comment changes |
 | BSIM3, BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV | `*_convtest.cpp`, `*_device.cpp`, ucb_compat.hpp | `b3cvtest.c`, `b3v32cvtest.c`, `b4v7cvtest.c`, `b4soicvtest.c`, `hsm2cvtest.c`, `hsmhv2cvtest.c`, macros.h | — | — | 47 (translated) | None. `NEWCONV` is defined as in 47, so each load flags `CKTnoncon` only for junction limiting. The DEVconvTest file is translated by the migrator (`convtest` source role). It runs after the load on the same `CKTrhsOld`, state0 and instance values that NIconvTest reads |
 | JFET2 | jfet2_load.cpp | jfet2load.c | 20 | 22 | 47 | None. The DC-sweep charge hunks are ported |
@@ -426,17 +426,19 @@ Other open differences:
 - The HiSIM2 `ac_stamp` carries no `m` factor, as `hsm2acld.c`: the eval and
   `HSM2temp` already scale the currents, charges and resistor conductances by
   `M`. AC, noise and pole-zero results with `m` other than 1 match 47.
-- The VERSION string of a BSIM3, BSIM4v7 or HiSIM_HV 2.x model card is not
-  read: the generic conversion skips string parameters with the warning
-  "string parameter 'version' not supported; using default". The BSIM3 and
-  BSIM3v32 checks print their "Model = (null)" banner to stderr because the
+- The BSIM3 and BSIM3v32 checks print their "Model = (null)" banner to stderr because the
   model name is never set, and the HiSIM_HV setup message prints "(null)" as
   the model name. Results are not affected.
-- A HiSIM_HV level-73 card whose `VERSION` is neither 1.1 or 1.2 (refused),
-  nor default, 2.0, 2.1 or 2.2, is reset to 2.20 with a warning (for example
-  `VERSION=3.0` or `VERSION=1`). ngspice 47 rejects it with "Device type
-  HiSIMHV version X not available in this binary". neospice simulates a
-  circuit that 47 refuses.
+- BSIM3 and BSIM4 model selection follows `inpdomod.c:271-314` by the VERSION
+  prefix. neospice has no BSIM3v0 (VERSION 3.0), BSIM3v1 (3.1), BSIM4v5 (4.0
+  to 4.5) or BSIM4v6 (4.6) device and refuses such a card with an
+  `UnsupportedInputError` (`Unsupported model VERSION: ...`) when an instance
+  uses it. LEVEL=54 selects BSIM4 like LEVEL=14. VERSION default or 4.8
+  selects 47's `bsim4` (4.8.x) directory, which neospice evaluates with its
+  BSIM4v7 code; the setup and load position follows the 47 type. In PSpice
+  mode LEVEL=6 and 7 become BSIM3v32 (VERSION 3.2.4) and LEVEL=8 becomes
+  BSIM4v5 (refused), as `inpcompat.c:754-810`. Level 7 outside PSpice mode is
+  refused as 47's "Device type MOS7 not available in this binary".
 - A Z-card HFET1 or HFET2 instance accepts `ic=vds,vgs`. ngspice 47 rejects
   `ic` with "unknown parameter (ic)" and accepts only `icvds` and `icvgs`.
 - A BSIMSOI instance with self-heating (`shmod=1`) has the same accepted

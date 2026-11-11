@@ -23,10 +23,67 @@
 #include "devices/hisim2/hisim2_model_card.hpp"
 #include "devices/hisimhv/hisimhv_device.hpp"
 #include "devices/hisimhv/hisimhv_model_card.hpp"
+#include "devices/model_card_utils.hpp"
 #include <algorithm>
 #include <cstdio>
 
 namespace neospice {
+
+namespace {
+// An error raised while converting a model card is reported with the line of
+// the instance that uses it. An UnsupportedInputError keeps its type, so a
+// model selection that ngspice 47 accepts and neospice does not implement
+// stays an explicit rejection.
+[[noreturn]] void rethrow_at_line(const ParseError& e, int line) {
+    const std::string text = "Line " + std::to_string(line) + ": " + e.what();
+    if (dynamic_cast<const UnsupportedInputError*>(&e)) throw UnsupportedInputError(text);
+    throw ParseError(text);
+}
+
+// ngspice 47 INPdomodel (inpdomod.c:271-289, cases 8 and 49) picks the BSIM3
+// implementation by the prefix of the VERSION text: 3.0 BSIM3v0, 3.1 BSIM3v1,
+// 3.2 BSIM3v32, "default" or 3.3 BSIM3 (v3.3). Any other text is "Device
+// type BSIM3 version %s not available in this binary". Returns true for
+// BSIM3v32. neospice has no BSIM3v0 or BSIM3v1 device.
+bool bsim3_selects_v32(const ModelCard& card, int line) {
+    const std::string version = ngspice_model_version(card);
+    auto has = [&](const char* p) { return version.rfind(p, 0) == 0; };
+    if (has("3.0") || has("3.1")) {
+        throw UnsupportedInputError(
+            "Line " + std::to_string(line) + ": Unsupported model VERSION: model '" + card.name +
+            "' VERSION=" + version + " selects " + (has("3.0") ? "BSIM3v0" : "BSIM3v1") +
+            " in ngspice 47, which neospice does not implement");
+    }
+    if (has("3.2")) return true;
+    if (version.find("default") != std::string::npos || has("3.3")) return false;
+    throw ParseError("Line " + std::to_string(line) + ": Device type BSIM3 version " + version +
+                     " not available in this binary");
+}
+
+// ngspice 47 INPdomodel (inpdomod.c:297-314, cases 14 and 54): VERSION 4.0 to
+// 4.5 select BSIM4v5, 4.6 BSIM4v6, 4.7 BSIM4v7, "default" or 4.8 BSIM4 (4.8.x).
+// Any other text is "Device type BSIM4 version %s not available in this
+// binary". neospice has no BSIM4v5 or BSIM4v6 device; it evaluates BSIM4v7
+// and BSIM4 (4.8.x) with its BSIM4v7 code.
+void check_bsim4_version(const ModelCard& card, int line) {
+    const std::string version = ngspice_model_version(card);
+    auto has = [&](const char* p) { return version.rfind(p, 0) == 0; };
+    const char* missing = nullptr;
+    if (has("4.0") || has("4.1") || has("4.2") || has("4.3") || has("4.4") || has("4.5"))
+        missing = "BSIM4v5";
+    else if (has("4.6"))
+        missing = "BSIM4v6";
+    if (missing) {
+        throw UnsupportedInputError(
+            "Line " + std::to_string(line) + ": Unsupported model VERSION: model '" + card.name +
+            "' VERSION=" + version + " selects " + missing +
+            " in ngspice 47, which neospice does not implement");
+    }
+    if (has("4.7") || has("4.8") || version.find("default") != std::string::npos) return;
+    throw ParseError("Line " + std::to_string(line) + ": Device type BSIM4 version " + version +
+                     " not available in this binary");
+}
+} // namespace
 
 namespace {
 std::string to_lower(const std::string& s) {
@@ -309,8 +366,7 @@ void resolve_mosfets(
                     card_it = vdmos_cards.emplace(m.model_name,
                                                    to_vdmos_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             // ngspice 47 activates self-heating exactly when the instance
@@ -370,8 +426,7 @@ void resolve_mosfets(
                     card_it = mos1_cards.emplace(m.model_name,
                                                   to_mos1_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             MOS1Device::Geom mos1_geom;
@@ -404,8 +459,7 @@ void resolve_mosfets(
                     card_it = mos2_cards.emplace(m.model_name,
                                                   to_mos2_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             MOS2Device::Geom mos2_geom;
@@ -438,8 +492,7 @@ void resolve_mosfets(
                     card_it = mos3_cards.emplace(m.model_name,
                                                   to_mos3_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             MOS3Device::Geom mos3_geom;
@@ -464,13 +517,11 @@ void resolve_mosfets(
             }
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
-        } else if (level == 7 || level == 8 || level == 49) {
-            // BSIM3 — dispatch to v3.2x or v3.3 based on VERSION param.
-            // VERSION < 3.3 -> BSIM3v32, otherwise -> BSIM3 v3.3.
-            auto ver_it = it->second.params.find("version");
-            bool use_v32 = false;
-            if (ver_it != it->second.params.end() && ver_it->second < 3.3)
-                use_v32 = true;
+        } else if (level == 8 || level == 49) {
+            // BSIM3 — dispatch to v3.2x or v3.3 by the VERSION prefix, as
+            // inpdomod.c does. (In PSpice mode a LEVEL=6 or 7 card is
+            // rewritten to LEVEL=8 VERSION=3.2.4 when the card is read.)
+            const bool use_v32 = bsim3_selects_v32(it->second, m.line_number);
 
             if (use_v32) {
                 auto card_it = bsim3v32_cards.find(m.model_name);
@@ -479,8 +530,7 @@ void resolve_mosfets(
                         card_it = bsim3v32_cards.emplace(m.model_name,
                                                           to_bsim3v32_card(it->second)).first;
                     } catch (const ParseError& e) {
-                        throw ParseError("Line " + std::to_string(m.line_number) +
-                                         ": " + e.what());
+                        rethrow_at_line(e, m.line_number);
                     }
                 }
                 BSIM3v32Device::Geom g32;
@@ -512,8 +562,7 @@ void resolve_mosfets(
                         card_it = bsim3_cards.emplace(m.model_name,
                                                       to_bsim3_card(it->second)).first;
                     } catch (const ParseError& e) {
-                        throw ParseError("Line " + std::to_string(m.line_number) +
-                                         ": " + e.what());
+                        rethrow_at_line(e, m.line_number);
                     }
                 }
                 BSIM3Device::Geom g3;
@@ -547,8 +596,7 @@ void resolve_mosfets(
                     card_it = mos9_cards.emplace(m.model_name,
                                                   to_mos9_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             MOS9Device::Geom mos9_geom;
@@ -573,16 +621,17 @@ void resolve_mosfets(
             }
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
-        } else if (level == 14) {
-            // BSIM4v7 (LEVEL=14 or default)
+        } else if (level == 14 || level == 54) {
+            // BSIM4 (LEVEL=14 or 54). inpdomod.c selects the implementation by
+            // the VERSION prefix.
+            check_bsim4_version(it->second, m.line_number);
             auto card_it = bsim4_cards.find(m.model_name);
             if (card_it == bsim4_cards.end()) {
                 try {
                     card_it = bsim4_cards.emplace(m.model_name,
                                                   to_bsim4_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             auto dev = BSIM4v7Device::make(m.name, m.nd, m.ng, m.ns, m.nb,
@@ -603,8 +652,7 @@ void resolve_mosfets(
                     card_it = hisim2_cards.emplace(m.model_name,
                                                     to_hisim2_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             HSM2Device::Geom hsm2_geom;
@@ -638,8 +686,7 @@ void resolve_mosfets(
                     card_it = hisimhv_cards.emplace(m.model_name,
                                                     to_hisimhv_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             HSMHVDevice::Geom hv_geom;
@@ -676,8 +723,7 @@ void resolve_mosfets(
                     card_it = bsimsoi_cards.emplace(m.model_name,
                                                      to_bsimsoi_card(it->second)).first;
                 } catch (const ParseError& e) {
-                    throw ParseError("Line " + std::to_string(m.line_number) +
-                                     ": " + e.what());
+                    rethrow_at_line(e, m.line_number);
                 }
             }
             B4SOIDevice::Geom soi_geom;
@@ -716,10 +762,16 @@ void resolve_mosfets(
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else {
-            throw ParseError("Line " + std::to_string(m.line_number) +
-                             ": Unsupported MOSFET LEVEL=" +
-                             std::to_string(level) + " for model '" +
-                             m.model_name + "'");
+            const std::string text = "Line " + std::to_string(m.line_number) +
+                                     ": Unsupported MOSFET LEVEL=" + std::to_string(level) +
+                                     " for model '" + m.model_name + "'";
+            if (level == 7)  // inpdomod.c: no MOS7 device in the binary
+                throw ParseError("Line " + std::to_string(m.line_number) +
+                                 ": Device type MOS7 not available in this binary");
+            // Levels ngspice 47 builds (MOS6, B3SOI, SOI3) that neospice lacks.
+            if (level == 6 || level == 55 || level == 56 || level == 57 || level == 60)
+                throw UnsupportedInputError(text);
+            throw ParseError(text);
         }
 
         } catch (const ParseError&) {

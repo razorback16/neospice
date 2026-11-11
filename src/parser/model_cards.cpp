@@ -19,7 +19,8 @@ static std::string to_lower(const std::string& s) {
 
 ModelCard parse_model_card(const std::vector<std::string>& tokens,
                           const std::unordered_map<std::string, double>& params,
-                          bool pspice_temperature_alias) {
+                          bool pspice_temperature_alias,
+                          bool ps_mos_level_remap) {
     // tokens[0] = ".model", tokens[1] = name, tokens[2..] = TYPE(key=val ...)
     if (tokens.size() < 3) {
         throw ParseError(".model: insufficient tokens");
@@ -118,6 +119,31 @@ ModelCard parse_model_card(const std::vector<std::string>& tokens,
         }
         if (braces || quote) throw ParseError("Model '" + card.name + "': unterminated expression");
         flush();
+
+        // PSpice mode (ngspice 47 inpcompat.c:754-810, pspice_compat) rewrites
+        // an NMOS/PMOS card with LEVEL=6 or 7 to
+        //   .model <name> <type> level=8 version=3.2.4 <text after the level token>
+        // and LEVEL=8 to level=14 version=4.5.0. The text before the level
+        // token is dropped, as in 47. LEVEL=5 stops 47 with an error.
+        if (ps_mos_level_remap && (card.type == "nmos" || card.type == "pmos")) {
+            for (size_t i = 0; i + 2 < ptokens.size(); ++i) {
+                if (to_lower(ptokens[i]) != "level" || ptokens[i + 1] != "=") continue;
+                const int ll = std::atoi(ptokens[i + 2].c_str());
+                if (ll == 5) {
+                    throw UnsupportedInputError(
+                        "Model '" + card.name + "': MOS model level 5, EKV 2.6, is not available "
+                        "as an intrinsic model in ngspice 47 and neospice");
+                }
+                if (ll == 6 || ll == 7 || ll == 8) {
+                    std::vector<std::string> rewritten = {
+                        "level", "=", ll == 8 ? "14" : "8",
+                        "version", "=", ll == 8 ? "4.5.0" : "3.2.4"};
+                    rewritten.insert(rewritten.end(), ptokens.begin() + i + 3, ptokens.end());
+                    ptokens = std::move(rewritten);
+                }
+                break;
+            }
+        }
 
         // numparam substitutes expressions before create_model reads the
         // line: a braced or single-quoted expression, or a bare .param name,

@@ -76,7 +76,8 @@ struct ModelCard {
 
 ModelCard parse_model_card(const std::vector<std::string>& tokens,
                           const std::unordered_map<std::string, double>& params = {},
-                          bool pspice_temperature_alias = false);
+                          bool pspice_temperature_alias = false,
+                          bool ps_mos_level_remap = false);
 
 /// The token stream of a card built in code (no source line): each parameter
 /// name in sorted order, followed by its value unless it was given without one.
