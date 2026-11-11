@@ -120,9 +120,11 @@ void resolve_jfets(
         // Check that the model type is NJF or PJF
         std::string model_type = to_lower(it->second.type);
         if (model_type != "njf" && model_type != "pjf") {
-            fprintf(stderr, "Warning: Line %d: J card references non-JFET model '%s' — skipping\n",
-                    j.line_number, j.model_name.c_str());
-            continue;
+            // INPgetMod (inpgmod.c) finds no JFET-typed model of that name and
+            // the card fails ("incorrect model type"); 47 stops the run.
+            throw ParseError("Line " + std::to_string(j.line_number) + ": JFET '" + j.name +
+                "': incorrect model type: model '" + j.model_name + "' is of type '" +
+                it->second.type + "', not NJF or PJF");
         }
 
         // Determine level: default=1 (JFET), 2 = JFET2 (Parker-Skellern)

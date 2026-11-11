@@ -1756,3 +1756,45 @@ R1 a 0 1k
 )", "must be smaller than final time point given",
                        "must be smaller than final time point given");
 }
+
+// The ngspice 47 reference build has no CIDER (config.h has no CIDER, so
+// inpdomod.c has no numd, nbjt or numos branch) and no NDEV: a model of such a
+// type, or of any unknown type, has no device type, and the instance that
+// uses it fails. A D or J card also fails on a model of another real type.
+// An unused model of those types only draws a warning.
+TEST(InputErrorParity, ModelTypeTheBuildCannotInstantiate) {
+    struct Case { const char* type; const char* card; const char* ours; };
+    const Case cases[] = {
+        {"numd level=1", "D1 2 0 dm", "incorrect model type"},
+        {"numd level=2", "D1 2 0 dm", "incorrect model type"},
+        {"nbjt level=1", "Q1 2 1 0 dm", "dm"},
+        {"numos", "M1 2 1 0 0 dm", "dm"},
+        {"ndev", "D1 2 0 dm", "incorrect model type"},
+        {"foo", "D1 2 0 dm", "incorrect model type"},
+        {"foo", "J1 2 1 0 dm", "incorrect model type"},
+        {"nbjt", "D1 2 0 dm", "incorrect model type"},
+        {"numd", "J1 2 1 0 dm", "incorrect model type"},
+        {"pmos", "D1 2 0 dm", "incorrect model type"},
+        {"npn", "D1 2 0 dm", "incorrect model type"},
+        {"d", "J1 2 1 0 dm", "incorrect model type"},
+        {"npn", "J1 2 1 0 dm", "incorrect model type"},
+    };
+    int n = 0;
+    for (const auto& c : cases) {
+        expect_both_reject("cider_type_" + std::to_string(n++),
+            std::string("model type\nV1 1 0 1\nR1 1 2 1\nR2 2 0 1\n") + c.card +
+                "\n.model dm " + c.type + "\n.op\n.end\n",
+            "Simulation interrupted due to error!", c.ours);
+    }
+    const std::string clean = "model type\nV1 n1 0 1\nR1 n1 n2 1\nR2 n2 0 1\nD1 n2 0 dd\n"
+                              ".model dd d\n.op\n.end\n";
+    for (const char* type : {"numd level=1", "nbjt", "numos", "ndev", "foo"}) {
+        expect_unused_defect_tolerated(
+            std::string("unused_") + type[0] + std::to_string(n++),
+            std::string("model type\nV1 n1 0 1\nR1 n1 n2 1\nR2 n2 0 1\nD1 n2 0 dd\n"
+                        ".model dd d\n.model dm ") + type + "\n.op\n.end\n",
+            clean);
+    }
+    expect_both_match("jfet_njf_ok", "jfet\nV1 n1 0 1\nR1 n1 n2 1k\nR2 n2 0 1k\nJ1 n2 n1 0 jm\n"
+                                     ".model jm njf\n.op\n.end\n");
+}

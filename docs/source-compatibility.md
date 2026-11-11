@@ -735,6 +735,7 @@ defective text. neospice does not.
 | V, E, H or V= B source with both terminals on one node | `vsrcset.c`, `vcvsset.c`, `ccvsset.c`, `asrcset.c`: "instance v2 is a shorted VSRC" |
 | E/G `FREQ {expr}` card whose expression starts with `v(` and ends with `)` but holds more than a node, e.g. `{V(a)+V(b)}`, or a table value that is not a number | `inpcom.c` replace_freq reads `a)+v(b` as the input node; `mif_inp2.c`: "Too many connections -- expecting model name but encountered other tokens" |
 | E/G `FREQ {expr} = ( f, a, b, c) ...` card whose first row, braced by `inp_fix_param_values`, has more than three parts | `numparam/xpressn.c` formula: "Syntax error: letter [,]" |
+| D or J card naming a model of another type, or of a type the reference build cannot instantiate (CIDER `numd`, `nbjt`, `numos`, `ndev`, any unknown type name) | `inpgmod.c` INPgetMod: "incorrect model type" or "could not find a valid modelname". `inpdomod.c` has no CIDER branch in this build, so those types have no device type; an unused such model only draws a warning and is ignored |
 | Any other element card that cannot be built (missing fields, wrong model type, K naming a missing inductor) | the corresponding device setup or parser |
 
 An unknown keyword on an R, C or L card whose text holds `.model` is the exception: `inp.c` inp_dodeck prints the error as a warning

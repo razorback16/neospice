@@ -95,6 +95,16 @@ void resolve_diodes(
             throw ParseError("Line " + std::to_string(dd.line_number) +
                 ": Unknown model '" + dd.model_name + "' for diode '" + dd.name + "'");
         }
+        // INPgetMod (inpgmod.c) matches the model's device type against the
+        // element's: only a Diode model ("d", inpdomod.c) serves a D card.
+        // CIDER numd, nbjt and numos and every other type the pinned 47 build
+        // cannot instantiate have no device type there, so the card fails
+        // with "incorrect model type" or "could not find a valid modelname".
+        if (to_lower(it->second.type) != "d") {
+            throw ParseError("Line " + std::to_string(dd.line_number) + ": diode '" + dd.name +
+                "': incorrect model type: model '" + dd.model_name + "' is of type '" +
+                it->second.type + "', not D");
+        }
         auto card_it = dio_cards.find(dd.model_name);
         if (card_it == dio_cards.end()) {
             card_it = dio_cards.emplace(dd.model_name,
