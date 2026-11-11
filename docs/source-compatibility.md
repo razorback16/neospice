@@ -95,6 +95,17 @@ setup and temperature processing use the 47 presence (`Given`) flags:
   always native and ignores `VON`/`VOFF`. A smooth CSW counts as an XSPICE
   A device, so `trtol` is lowered to 1. A card with only one of
   `VON`/`VOFF` is read natively; 47 fails to find the translated model.
+- W with an `ISWITCH` model with `ION`/`IOFF` is the instance
+  `a<W> %vnam(Vsense) %gd(n+ n-)` that `inpcompat.c` writes, evaluated as
+  `cm_aswitch` with `log=TRUE limit=TRUE`: the resistance is
+  `r_on*exp(ln(r_off/r_on)/(ION-IOFF)*(ION-i))`, clamped to
+  `[r_on, r_off]`; `r_on` is raised to 1e-3 and `r_off` is not capped. The
+  partials are analytic and stamped as MIFload does (the control partial on
+  the control source's branch column, and not zeroed where the resistance is
+  clamped). Both ports are analog inputs with the MIFload input limit (25% of
+  the last value, at least 0.1) and the MODEINITJCT/MODEINITTRAN/MODEINITPRED
+  input rules. With `|ION-IOFF| < 1e-12` the switch is open, as in 47.
+  `.ac` departs from 47, see below.
 - S and W state machines: `SWload` and `CSWload` are translated separately,
   and the state and control value are kept in the circuit state ring, so
   state1 is the last accepted time point. Zero hysteresis takes the
@@ -221,6 +232,21 @@ The following state carries from one analysis to the next within a run:
 
 Each run (each `Simulator::run`, or each `run_*` call) starts again with a
 zero start vector and without MODEUIC.
+
+Deliberate difference from a proven ngspice 47 defect, not copied: the
+`.ac` load of an ISWITCH switch (the XSPICE aswitch translation). The MIF_AC
+branch of `cm_aswitch` (`xtradev/aswitch/cfunc.mod`) sets
+`AC_GAIN(out,out) = -1/r` and `AC_GAIN(out,cntl_in) = -pi_pcntl`, while its
+DC branch sets `PARTIAL(out,out) = +1/r`. MIFload (`mifload.c`, the MIF_VCIS
+and MIF_ICIS cases) stamps `ac_gain` and `partial` with the same sign, as
+`cm_gain` expects. 47's `.ac` therefore sees a negative resistor. For a 1k
+divider at 0.7 mA control (r = 2512 ohm) it gives v(x) = -0.705, although its
+own `.op` gives dv(x)/dv(in) = +0.285. neospice stamps the linearization at
+the operating point instead: `+1/r` on the port, and the control gain on the
+control branch inside the band (zero where the resistance is clamped). This
+equals 47's `.ac` for the equivalent B source.
+`ParserPsaCompare.IswitchAcIsTheLinearizationNotNgspice47Negation` checks
+both values.
 
 Deliberate difference from a proven ngspice 47 defect, not copied:
 `VSRCbreak_time` is set to -1 only in `VSRCsetup` (`vsrcset.c:34`), once per

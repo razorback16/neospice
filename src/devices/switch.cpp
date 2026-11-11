@@ -451,6 +451,14 @@ CSwitch::CSwitch(std::string name,
 }
 
 void CSwitch::stamp_pattern(SparsityBuilder& builder) const {
+    const int32_t br = sense_->branch_index();
+    if (model_.smooth && br >= 0) {
+        // MIFsetup allocates the aswitch output port's partials in input
+        // order: the ICIS pair on the %vnam control branch, then the VCIS
+        // block on the %gd port itself.
+        stamp_if_not_ground(builder, np_, br);
+        stamp_if_not_ground(builder, nn_, br);
+    }
     stamp_if_not_ground(builder, np_, np_);
     stamp_if_not_ground(builder, np_, nn_);
     stamp_if_not_ground(builder, nn_, np_);
@@ -462,41 +470,117 @@ void CSwitch::assign_offsets(const SparsityPattern& pattern) {
     off_pn_ = offset_if_not_ground(pattern, np_, nn_);
     off_np_ = offset_if_not_ground(pattern, nn_, np_);
     off_nn_ = offset_if_not_ground(pattern, nn_, nn_);
+    const int32_t br = sense_->branch_index();
+    if (model_.smooth && br >= 0) {
+        off_p_br_ = offset_if_not_ground(pattern, np_, br);
+        off_n_br_ = offset_if_not_ground(pattern, nn_, br);
+    }
 }
 
+namespace {
+
+// aswitch/cfunc.mod cm_aswitch with log=TRUE limit=TRUE, the parameters
+// inpcompat.c writes for an ISWITCH card with ION/IOFF. The resistance is
+// log-linear in the control from r_on at cntl_on to r_off at cntl_off and
+// clamped to [r_on, r_off]; the partials are analytic, and the control
+// partial is not zeroed where the resistance is clamped.
+struct AswitchLoad {
+    bool loaded = false;  // false: |cntl_on - cntl_off| < 1e-12, no output
+    double r = 0.0;
+    double pi_pvout = 0.0;
+    double pi_pcntl = 0.0;
+    bool clamped = false;
+};
+
+AswitchLoad cm_aswitch_log_limit(double cntl_in, double out, double cntl_on,
+                                 double cntl_off, double r_on, double r_off) {
+    AswitchLoad load;
+    if (r_on < 1.0e-3) r_on = 1.0e-3;  /* Set minimum 'ON' resistance */
+    // cm_message_send(cntl_error) and return: MIFload has zeroed the output
+    // and partials.
+    if (std::fabs(cntl_on - cntl_off) < 1.0e-12) return load;
+    const double intermediate = std::log(r_off / r_on) / (cntl_on - cntl_off);
+    double r = r_on * std::exp(intermediate * (cntl_on - cntl_in));
+    if (r < r_on) { r = r_on; load.clamped = true; }   /* minimum limiter */
+    if (r > r_off) { r = r_off; load.clamped = true; } /* maximum limiter */
+    load.loaded = true;
+    load.r = r;
+    load.pi_pvout = 1.0 / r;
+    load.pi_pcntl = intermediate * out / r;
+    return load;
+}
+
+} // namespace
+
 void CSwitch::evaluate(const std::vector<double>& voltages,
-                       NumericMatrix& mat, std::span<double> /*rhs*/) {
+                       NumericMatrix& mat, std::span<double> rhs) {
     // Read sense current
     int32_t bidx = sense_->branch_index();
     double i_ctrl = (bidx >= 0 && bidx < static_cast<int32_t>(voltages.size()))
                     ? voltages[bidx] : 0.0;
 
-    double g;
     if (model_.smooth) {
-        double unused_dg = 0.0;
-        g = smooth_conductance(i_ctrl, model_.Von, model_.Voff,
-                               model_.Ron, model_.Roff, unused_dg);
+        // MIFload for "a<W> %vnam(Vsense) %gd(n+ n-)": both ports are analog
+        // inputs (cntl_in, then the inout out port). Each is read from
+        // rhsOld, limited to 25% of its last value (at least 0.1, amperes
+        // for the control) with CKTnoncon++ when clipped, and saved in
+        // state0 for MODEINITTRAN/MODEINITPRED.
+        const double vp = (np_ >= 0) ? voltages[np_] : 0.0;
+        const double vn = (nn_ >= 0) ? voltages[nn_] : 0.0;
+        std::vector<double> inputs{i_ctrl, vp - vn};
+        const bool bound = state0_ != own_state0_;
+        inputs_limited_ = xspice_limit_analog_inputs(
+            inputs, last_inputs_, bound ? state0_ : nullptr,
+            bound ? state1_ : nullptr);
         state_changed_ = false;
-    } else {
-        // cswload.c CSWload.
-        const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
-        const double old_current_state = state0_[kSwitchState];
-        const double previous_state = state1_[kSwitchState];
-        const double current_state = csw_decide_state(
-            i_ctrl, model_.Vt, model_.Vh, previous_state, mode, initial_on_);
-        // CKTnoncon++ ("ensure one more iteration") in MODEINITFLOAT only.
-        state_changed_ = (mode & MODEINITFLOAT_BIT) &&
-                         !(mode & (MODEINITFIX_BIT | MODEINITJCT_BIT |
-                                   MODEINITSMSIG_BIT)) &&
-                         current_state != old_current_state;
-        state0_[kSwitchState] = current_state;
-        state1_[kSwitchState] = previous_state;
-        // 47 leaves the CSWctrlvalue store commented out ("FIXME: without
-        // this statement truncation is not used, as with SW"), so the
-        // control-value slots stay zero and CSWtrunc never limits the step.
-        g = (current_state == REALLY_ON || current_state == HYST_ON)
-                ? (1.0 / model_.Ron) : off_conductance();
+        const double cntl_in = inputs[0];
+        const double vout = inputs[1];
+        const AswitchLoad load = cm_aswitch_log_limit(
+            cntl_in, vout, model_.Von, model_.Voff, model_.Ron, model_.Roff);
+        last_g_ = load.loaded ? load.pi_pvout : 0.0;
+        last_ac_control_gain_ =
+            (load.loaded && !load.clamped) ? load.pi_pcntl : 0.0;
+        if (!load.loaded) return;
+        // MIFload: the conductance output's current, then the partials in
+        // input order, each with its Newton companion term.
+        const double output = vout / load.r;
+        add_rhs_if_valid(rhs, np_, -output);
+        add_rhs_if_valid(rhs, nn_,  output);
+        // MIF_ICIS: cntl_in (%vnam) to out (%gd).
+        add_if_valid(mat, off_p_br_,  load.pi_pcntl);
+        add_if_valid(mat, off_n_br_, -load.pi_pcntl);
+        const double control_term = load.pi_pcntl * cntl_in;
+        add_rhs_if_valid(rhs, np_,  control_term);
+        add_rhs_if_valid(rhs, nn_, -control_term);
+        // MIF_VCIS: out to out.
+        add_if_valid(mat, off_pp_,  load.pi_pvout);
+        add_if_valid(mat, off_pn_, -load.pi_pvout);
+        add_if_valid(mat, off_np_, -load.pi_pvout);
+        add_if_valid(mat, off_nn_,  load.pi_pvout);
+        const double output_term = load.pi_pvout * vout;
+        add_rhs_if_valid(rhs, np_,  output_term);
+        add_rhs_if_valid(rhs, nn_, -output_term);
+        return;
     }
+
+    // cswload.c CSWload.
+    const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
+    const double old_current_state = state0_[kSwitchState];
+    const double previous_state = state1_[kSwitchState];
+    const double current_state = csw_decide_state(
+        i_ctrl, model_.Vt, model_.Vh, previous_state, mode, initial_on_);
+    // CKTnoncon++ ("ensure one more iteration") in MODEINITFLOAT only.
+    state_changed_ = (mode & MODEINITFLOAT_BIT) &&
+                     !(mode & (MODEINITFIX_BIT | MODEINITJCT_BIT |
+                               MODEINITSMSIG_BIT)) &&
+                     current_state != old_current_state;
+    state0_[kSwitchState] = current_state;
+    state1_[kSwitchState] = previous_state;
+    // 47 leaves the CSWctrlvalue store commented out ("FIXME: without
+    // this statement truncation is not used, as with SW"), so the
+    // control-value slots stay zero and CSWtrunc never limits the step.
+    const double g = (current_state == REALLY_ON || current_state == HYST_ON)
+                         ? (1.0 / model_.Ron) : off_conductance();
     last_g_ = g;
 
     // Stamp conductance
@@ -514,6 +598,16 @@ void CSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
     if (!model_.smooth) {
         const int current_state = static_cast<int>(state0_[kSwitchState]);
         g = current_state ? (1.0 / model_.Ron) : off_conductance();
+    } else {
+        // The aswitch translation is linearized at the inputs of the
+        // MODEINITSMSIG load: +1/r on the port and +d(I)/d(i_ctrl) on the
+        // control branch, zero where the resistance is clamped. 47's
+        // cm_aswitch sets AC_GAIN to the negated partials (-1/r, -pi_pcntl,
+        // cfunc.mod MIF_AC branch), which MIFload stamps with the sign of the
+        // DC partials, so 47's .ac sees a negative resistor; neospice does not
+        // copy that defect.
+        add_if_valid(G, off_p_br_,  last_ac_control_gain_);
+        add_if_valid(G, off_n_br_, -last_ac_control_gain_);
     }
     add_if_valid(G, off_pp_,  g);
     add_if_valid(G, off_pn_, -g);

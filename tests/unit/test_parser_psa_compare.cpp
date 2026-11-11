@@ -3293,6 +3293,142 @@ Ic 0 c 2m
 )", {1e-6, 1e-12});
 }
 
+// inpcompat.c:1520-1568 turns an ISWITCH card with ION/IOFF into
+// "aW1 %vnam(Vs) %gd(in x) aSWN" with an aswitch model, log=TRUE limit=TRUE.
+// cm_aswitch (xtradev/aswitch/cfunc.mod) is log-linear,
+// r = r_on*exp(ln(r_off/r_on)/(cntl_on-cntl_off)*(cntl_on-i)), clamped to
+// [r_on, r_off], not the cubic of pswitch. With the control at 0.7 mA,
+// r = 10*exp(9.2103*0.6) = 2512 ohm and v(x) = 1.4237 V. W2 runs the other
+// way (ion < ioff).
+TEST(ParserPsaCompare, IswitchInBandOperatingPointMatchesNgspice47) {
+    expect_op_matches_ngspice47("iswitch_in_band_op", R"(ISWITCH in band op
+V1 in 0 5
+W1 in x Vs SWN
+R1 x 0 1k
+W2 x 0 Vs SWR
+Vs c 0 0
+Ic 0 c 0.7m
+.model SWN iswitch (ion=1m ioff=0.5m ron=10 roff=1e5)
+.model SWR iswitch (ion=0.4m ioff=0.9m ron=100 roff=1e4)
+.op
+.end
+)");
+}
+
+// cm_aswitch raises r_on to 1e-3 but, unlike pswitch, does not cap r_off at
+// 1e12: the switch that is off is 1e14 ohm, so v(x) = 5 V * 1e12/(1e14+1e12).
+TEST(ParserPsaCompare, IswitchOffResistanceAboveTeraohmIsKept) {
+    expect_op_matches_ngspice47("iswitch_roff_1e14", R"(ISWITCH roff above 1e12
+V1 in 0 5
+W1 in x Vs SWN
+R1 x 0 1e12
+Vs c 0 0
+Ic 0 c 0.1m
+.model SWN iswitch (ion=1m ioff=0.5m ron=10 roff=1e14)
+.op
+.end
+)");
+}
+
+// With |ION-IOFF| < 1e-12 cm_aswitch prints its CONTROL error and returns, so
+// MIFload loads the zeroed output and partials: the switch is open.
+TEST(ParserPsaCompare, IswitchEqualOnOffCurrentsIsAnOpenSwitch) {
+    expect_op_matches_ngspice47("iswitch_degenerate", R"(ISWITCH ion equal ioff
+V1 in 0 5
+W1 in x Vs SWN
+R1 x 0 1k
+R2 in x 1meg
+Vs c 0 0
+Ic 0 c 0.7m
+.model SWN iswitch (ion=1m ioff=1m ron=10 roff=1e5)
+.op
+.end
+)");
+}
+
+// A sweep of the control current from below IOFF to above ION, through both
+// clamps and the log-linear band, for both orientations.
+TEST(ParserPsaCompare, IswitchSweepThroughBandMatchesNgspice47) {
+    expect_dc_sweep_matches_ngspice47("iswitch_band_sweep", R"(ISWITCH sweep through band
+V1 in 0 5
+W1 in x Vs SWN
+R1 x 0 1k
+W2 x 0 Vs SWR
+Vs c 0 0
+Ic 0 c 0
+.model SWN iswitch (ion=1m ioff=0.5m ron=10 roff=1e5)
+.model SWR iswitch (ion=0.4m ioff=0.9m ron=100 roff=1e4)
+.dc Ic 0.2m 1.2m 0.02m
+.end
+)");
+}
+
+// The control current swings 0.55 mA to 0.95 mA, inside the band, while C1
+// integrates the switch current. MIFload limits both analog inputs and starts
+// each time point from their state1 values (MODEINITPRED).
+TEST(ParserPsaCompare, IswitchInBandTransientMatchesNgspice47) {
+    expect_tran_matches_ngspice47("iswitch_in_band_tran", R"(ISWITCH in band tran
+V1 in 0 5
+W1 in x Vs SWN
+R1 x 0 1k
+C1 x 0 1u
+Vs c 0 0
+Ic 0 c SIN(0.75m 0.2m 1k)
+.model SWN iswitch (ion=1m ioff=0.5m ron=10 roff=1e5)
+.tran 10u 3m
+.end
+)", {1e-6, 1e-12});
+}
+
+// ngspice 47 defect: cm_aswitch's MIF_AC branch sets AC_GAIN(out,out) =
+// -1/r and AC_GAIN(out,cntl_in) = -pi_pcntl (aswitch/cfunc.mod), while its DC
+// branch sets PARTIAL(out,out) = +1/r, and MIFload (mifload.c, MIF_VCIS and
+// MIF_ICIS cases) stamps ac_gain and partial with the same sign (cm_gain uses
+// the same sign for both). 47's .ac therefore sees a negative resistor:
+// v(x) = -0.705 for this passive divider, although its own .op gives
+// dv(x)/dv(in) = +0.285. neospice linearizes the switch (+1/r, and the control
+// gain in the band), which is what 47 computes for the equivalent B source.
+TEST(ParserPsaCompare, IswitchAcIsTheLinearizationNotNgspice47Negation) {
+    psa_configuration();
+    const auto original = write_deck("iswitch_ac", R"(ISWITCH in band ac
+V1 in 0 dc 5 ac 1
+W1 in x Vs SWN
+R1 x 0 1k
+Vs c 0 0
+Ic 0 c dc 0.7m ac 1u
+.model SWN iswitch (ion=1m ioff=0.5m ron=10 roff=1e5)
+.ac dec 2 1 1k
+.end
+)");
+    const auto equivalent = write_deck("iswitch_ac_equivalent", R"(ISWITCH as a B source
+V1 in 0 dc 5 ac 1
+B1 in x I = v(in,x) / min(max(10*exp(ln(1e5/10)/(1m-0.5m)*(1m-i(Vs))), 10), 1e5)
+R1 x 0 1k
+Vs c 0 0
+Ic 0 c dc 0.7m ac 1u
+.ac dec 2 1 1k
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto ng_equivalent = ngspice.run_ac(equivalent);
+    ASSERT_TRUE(ng_equivalent.status.converged) << ngspice.diagnostics();
+    NgspiceRunner ngspice_original;
+    const auto ng_original = ngspice_original.run_ac(original);
+    ASSERT_TRUE(ng_original.status.converged) << ngspice_original.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(original);
+    const auto neo = std::get<ACResult>(sim.run(ckt).analysis);
+    const auto cmp = compare_ac(ng_equivalent, neo, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_FALSE(cmp.signals.empty());
+    // 47 still has the defect on the original deck.
+    EXPECT_NEAR(ng_original.voltage("x").front().real(), -0.7049982, 1e-6);
+    EXPECT_NEAR(neo.voltage("x").front().real(), 0.3035056041, 1e-9);
+    std::filesystem::remove(original);
+    std::filesystem::remove(equivalent);
+}
+
 // ako_model() / find_model (inpcompat.c:190-331) take the AKO base from the
 // enclosing subcircuit first and from the top level only when the subcircuit
 // has no such model. The subcircuit's QON must inherit its local QN (BF=300),

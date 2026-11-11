@@ -453,9 +453,10 @@ SwitchModel to_switch_model(const ModelCard& card) {
     // before the model is read. With VT/VH (IT/IH) in the text it becomes the
     // native SW (CSW) with RON=1 and ROFF=1e12 written in when absent. Else,
     // with VON/VOFF (ION/IOFF) in the text, it becomes the XSPICE pswitch
-    // (aswitch) whose defaults are r_on=1, r_off=1e6; the log-linear transfer
-    // clamps r_on and r_off (pswitch/cfunc.mod). A card spelled SW or CSW is
-    // read natively and ignores VON/VOFF (unrecognized parameter).
+    // (aswitch) whose defaults are r_on=1, r_off=1e6. pswitch/cfunc.mod raises
+    // r_on to 1e-3 and caps r_off at 1e12; aswitch/cfunc.mod raises r_on to
+    // 1e-3 and leaves r_off alone. A card spelled SW or CSW is read natively
+    // and ignores VON/VOFF (unrecognized parameter).
     if (card.pspice_switch && (has_vt || has_vh)) {
         if (!model.roff_given) { model.Roff = 1e12; model.roff_given = true; }
     } else if (card.pspice_switch && has_von && has_voff) {
@@ -465,7 +466,7 @@ SwitchModel to_switch_model(const ModelCard& card) {
         model.control_input_resistance = 1e12;
         if (!model.roff_given) model.Roff = 1e6;
         model.Ron = std::max(model.Ron, 1e-3);
-        model.Roff = std::min(model.Roff, 1e12);
+        if (model.is_voltage_controlled) model.Roff = std::min(model.Roff, 1e12);
         if (!has_vt) model.Vt = (model.Von + model.Voff) / 2.0;
         if (!has_vh) model.Vh = (model.Von - model.Voff) / 2.0;
     }

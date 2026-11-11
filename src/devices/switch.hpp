@@ -88,9 +88,9 @@ public:
                   NumericMatrix& mat, std::span<double> rhs) override;
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
-    /// swnoise.c / cswnoise.c: THERMNOISE of the AC conductance at the
-    /// circuit temperature. The pswitch translation (an XSPICE code model)
-    /// has no noise.
+    /// cswnoise.c: THERMNOISE of the AC conductance at the circuit
+    /// temperature. The aswitch translation (an XSPICE code model) has no
+    /// noise.
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
     bool device_converged() const override {
@@ -159,7 +159,9 @@ private:
 // Netlist syntax: W<name> n+ n- Vsense modelname [ON|OFF]
 //
 // Same as VSwitch but the control variable is the branch current of the
-// sense voltage source (same mechanism as CCCS/CCVS).
+// sense voltage source (same mechanism as CCCS/CCVS). A PSpice ISWITCH card
+// with ION/IOFF is the XSPICE aswitch instance "a<W> %vnam(Vsense) %gd(n+ n-)"
+// that inpcompat.c writes, evaluated as cm_aswitch with log=TRUE limit=TRUE.
 // ---------------------------------------------------------------------------
 
 class CSwitch : public Device {
@@ -184,17 +186,21 @@ public:
                   NumericMatrix& mat, std::span<double> rhs) override;
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
-    /// swnoise.c / cswnoise.c: THERMNOISE of the AC conductance at the
-    /// circuit temperature. The pswitch translation (an XSPICE code model)
-    /// has no noise.
+    /// cswnoise.c: THERMNOISE of the AC conductance at the circuit
+    /// temperature. The aswitch translation (an XSPICE code model) has no
+    /// noise.
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
-    bool device_converged() const override { return !state_changed_; }
+    bool device_converged() const override {
+        return model_.smooth ? !inputs_limited_ : !state_changed_;
+    }
     bool matrix_structure_changed() const override { return state_changed_; }
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
-    // CSWswitchstate and CSWctrlvalue (CSWnumStates = 2, cswsetup.c).
-    int32_t state_vars() const override { return model_.smooth ? 0 : 2; }
+    // Native CSW: CSWswitchstate and CSWctrlvalue (CSWnumStates = 2,
+    // cswsetup.c). The aswitch translation uses the two slots for the
+    // old_input of its two analog inputs (MIFsetup), cntl_in then out.
+    int32_t state_vars() const override { return 2; }
     void set_state_ptrs(double* s0, double* s1, double*, double*,
                         int32_t base) override {
         state0_ = s0 + base;
@@ -223,8 +229,8 @@ private:
     double default_off_conductance_ = 1e-12;
     bool initial_on_;
 
-    // SWoffConduct / CSWoffConduct of the native model; the pswitch
-    // translation always has an ROFF.
+    // CSWoffConduct of the native model; the aswitch translation always has
+    // an ROFF.
     double off_conductance() const {
         return (model_.roff_given || model_.smooth) ? 1.0 / model_.Roff
                                                     : default_off_conductance_;
@@ -232,16 +238,23 @@ private:
 
     bool state_changed_ = false;
     double last_g_ = 0.0;   // smooth-model conductance from the last evaluate()
+    // Small-signal control gain d(I)/d(i_ctrl) at the last loaded inputs of
+    // the aswitch translation: zero where the resistance is clamped.
+    double last_ac_control_gain_ = 0.0;
     // Unbound fallback (a device evaluated outside a Circuit).
     double own_state0_[2] = {};
     double own_state1_[2] = {};
     double* state0_ = own_state0_;
     double* state1_ = own_state1_;
+    std::vector<double> last_inputs_;
+    bool inputs_limited_ = false;
 
     MatrixOffset off_pp_ = -1;
     MatrixOffset off_pn_ = -1;
     MatrixOffset off_np_ = -1;
     MatrixOffset off_nn_ = -1;
+    MatrixOffset off_p_br_ = -1;  // (n+, control branch), aswitch only
+    MatrixOffset off_n_br_ = -1;  // (n-, control branch), aswitch only
 };
 
 } // namespace neospice
