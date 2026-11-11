@@ -328,7 +328,10 @@ the other reads.
   every UCB device. Instance parameters on the card, such as MOSFET `W`, `L`,
   `AD` and `NRD`, are defaults that the element line overrides, and integer,
   flag and `LEVEL` values convert as in 47. `.options DEFW`, `DEFL`, `DEFAD`,
-  `DEFAS` and `DEFM` set the MOS1/2/3/9 fallback geometry. See
+  `DEFAS` and `DEFM` set the MOS1/2/3/9 fallback geometry. An absent `W` or `L` on a BSIM3,
+  BSIM3v32, BSIM4v7, BSIMSOI, HiSIM2 or HiSIM_HV instance stays ungiven, so the
+  device setup default applies (5u and 5u; HiSIM_HV `L` 2u and `W` 5u) and
+  `.options DEFW`/`DEFL` are not read, as in 47. See
   [model-card syntax](model-card-compatibility.md).
 
 [Model-card compatibility](model-card-compatibility.md#model-expressions)

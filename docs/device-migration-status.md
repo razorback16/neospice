@@ -423,12 +423,6 @@ Other open differences:
 - With `OFF`, the 47 JFET and MES loads keep `icheck` set in `MODEINITFIX`.
   ngspice 47 then reaches the operating point only through gmin and source
   stepping, then the transient OP. The final operating point matches neospice.
-- A BSIM3, BSIM3v32, BSIM4v7, BSIMSOI or HiSIM instance with no `W` or `L` on
-  the element line, the model card or the options gets `W` = 1u and `L` = 0.1u,
-  marked as given, from the adapter geometry. ngspice 47 setup uses 5u and 5u.
-  The operating point differs: for `M1 d g 0 0 nm` on a BSIM4 model with no
-  `w` or `l`, 47 gives v(d) = 0.8523 V and neospice 0.5785 V. Decks that give
-  `W` and `L` are not affected.
 - The HiSIM2 `ac_stamp` multiplies its stamp by `m` although the eval already
   scales the currents and charges by `M`, and `hsm2acld.c` has no `m` factor.
   AC results of a HiSIM2 instance with `m` other than 1 are wrong. DC and

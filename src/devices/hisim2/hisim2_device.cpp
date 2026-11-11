@@ -58,9 +58,9 @@ HSM2Device::make(std::string name,
 
     // Geometry.
     inst.HSM2_l = geom.L;
-    inst.HSM2_l_Given = 1;
+    inst.HSM2_l_Given = geom.lGiven ? 1 : 0;
     inst.HSM2_w = geom.W;
-    inst.HSM2_w_Given = 1;
+    inst.HSM2_w_Given = geom.wGiven ? 1 : 0;
     inst.HSM2_m = geom.M;
     if (geom.M != 1.0) inst.HSM2_m_Given = 1;
     inst.HSM2_ad = geom.AD;

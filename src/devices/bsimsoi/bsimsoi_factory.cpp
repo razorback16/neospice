@@ -27,8 +27,8 @@ void register_bsimsoi(DeviceRegistry& reg) {
             auto* h = dynamic_cast<Circuit::TypedModelCardHolder<B4SOIModelCard>*>(&holder);
             if (!h) return nullptr;
             B4SOIDevice::Geom geom;
-            if (auto it = params.find("w"); it != params.end()) geom.W = it->second;
-            if (auto it = params.find("l"); it != params.end()) geom.L = it->second;
+            if (auto it = params.find("w"); it != params.end()) { geom.W = it->second; geom.wGiven = true; }
+            if (auto it = params.find("l"); it != params.end()) { geom.L = it->second; geom.lGiven = true; }
             return B4SOIDevice::make(std::string(name), nodes[0], nodes[1], nodes[2],
                                      nodes[3], GROUND_INTERNAL, GROUND_INTERNAL,
                                      geom, *h->card);

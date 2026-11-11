@@ -72,9 +72,9 @@ BSIM3v32Device::make(std::string name,
 
     // Geometry.
     inst.BSIM3v32w = geom.W;
-    inst.BSIM3v32wGiven = 1;
+    inst.BSIM3v32wGiven = geom.wGiven ? 1 : 0;
     inst.BSIM3v32l = geom.L;
-    inst.BSIM3v32lGiven = 1;
+    inst.BSIM3v32lGiven = geom.lGiven ? 1 : 0;
     inst.BSIM3v32drainArea = geom.AD;
     inst.BSIM3v32drainAreaGiven = (geom.AD != 0.0) ? 1 : 0;
     inst.BSIM3v32sourceArea = geom.AS;

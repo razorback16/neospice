@@ -181,6 +181,7 @@ add_subdirectory(devices/vbic)
 add_subdirectory(devices/bsim3v32)
 add_subdirectory(devices/hisim2)
 add_subdirectory(devices/hisimhv)
+add_subdirectory(devices/mos_default_wl)
 add_subdirectory(devices/bsimsoi)
 add_subdirectory(devices/vdmos)
 

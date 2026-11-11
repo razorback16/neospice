@@ -77,9 +77,9 @@ B4SOIDevice::make(std::string name,
 
     // Geometry.
     inst.B4SOIw = geom.W;
-    inst.B4SOIwGiven = 1;
+    inst.B4SOIwGiven = geom.wGiven ? 1 : 0;
     inst.B4SOIl = geom.L;
-    inst.B4SOIlGiven = 1;
+    inst.B4SOIlGiven = geom.lGiven ? 1 : 0;
     inst.B4SOIm = geom.M;
     inst.B4SOImGiven = 1;
     inst.B4SOIdrainArea = geom.AD;

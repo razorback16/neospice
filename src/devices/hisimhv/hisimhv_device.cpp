@@ -66,9 +66,9 @@ HSMHVDevice::make(std::string name,
 
     // Geometry.
     inst.HSMHV_w = geom.W;
-    inst.HSMHV_w_Given = 1;
+    inst.HSMHV_w_Given = geom.wGiven ? 1 : 0;
     inst.HSMHV_l = geom.L;
-    inst.HSMHV_l_Given = 1;
+    inst.HSMHV_l_Given = geom.lGiven ? 1 : 0;
     inst.HSMHV_m = geom.M;
     inst.HSMHV_m_Given = 1;
     inst.HSMHV_ad = geom.AD;

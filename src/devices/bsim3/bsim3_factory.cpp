@@ -28,8 +28,8 @@ void register_bsim3(DeviceRegistry& reg) {
             auto* h = dynamic_cast<Circuit::TypedModelCardHolder<BSIM3ModelCard>*>(&holder);
             if (!h) return nullptr;
             BSIM3Device::Geom geom;
-            if (auto it = params.find("w"); it != params.end()) geom.W = it->second;
-            if (auto it = params.find("l"); it != params.end()) geom.L = it->second;
+            if (auto it = params.find("w"); it != params.end()) { geom.W = it->second; geom.wGiven = true; }
+            if (auto it = params.find("l"); it != params.end()) { geom.L = it->second; geom.lGiven = true; }
             return BSIM3Device::make(std::string(name), nodes[0], nodes[1],
                                      nodes[2], nodes[3], geom, *h->card);
         }

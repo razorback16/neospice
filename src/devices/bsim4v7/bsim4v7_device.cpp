@@ -71,9 +71,9 @@ BSIM4v7Device::make(std::string name,
 
     // Geometry.
     inst.BSIM4v7w = geom.W;
-    inst.BSIM4v7wGiven = 1;
+    inst.BSIM4v7wGiven = geom.wGiven ? 1 : 0;
     inst.BSIM4v7l = geom.L;
-    inst.BSIM4v7lGiven = 1;
+    inst.BSIM4v7lGiven = geom.lGiven ? 1 : 0;
     inst.BSIM4v7nf = geom.NF;
     inst.BSIM4v7nfGiven = 1;
     inst.BSIM4v7drainArea = geom.AD;

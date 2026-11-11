@@ -27,8 +27,8 @@ void register_hisimhv(DeviceRegistry& reg) {
             auto* h = dynamic_cast<Circuit::TypedModelCardHolder<HSMHVModelCard>*>(&holder);
             if (!h) return nullptr;
             HSMHVDevice::Geom geom;
-            if (auto it = params.find("w"); it != params.end()) geom.W = it->second;
-            if (auto it = params.find("l"); it != params.end()) geom.L = it->second;
+            if (auto it = params.find("w"); it != params.end()) { geom.W = it->second; geom.wGiven = true; }
+            if (auto it = params.find("l"); it != params.end()) { geom.L = it->second; geom.lGiven = true; }
             return HSMHVDevice::make(std::string(name), nodes[0], nodes[1],
                                      nodes[2], nodes[3], GROUND_INTERNAL - 1,
                                      geom, *h->card);

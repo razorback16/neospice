@@ -70,6 +70,7 @@ TEST(BSIM4v7UCBLoad, NmosDcOpMatchesNgspice) {
     BSIM4v7Device::Geom g;
     g.W = 1e-6;
     g.L = 1e-7;
+    g.wGiven = g.lGiven = true;
     g.NF = 1.0;
     auto m1 = BSIM4v7Device::make("M1", nd, ng, ns, nb, g, card);
     // Grab the VSource pointer before moving the device (we'll need
@@ -144,6 +145,7 @@ TEST(BSIM4v7UCBLoad, DeclareInternalNodesSucceedsWithRgateMod) {
     BSIM4v7Device::Geom g;
     g.W = 1e-6;
     g.L = 1e-7;
+    g.wGiven = g.lGiven = true;
     g.NF = 1.0;
     auto dev = BSIM4v7Device::make("M1", nd, ng, ns, nb, g, card);
     ckt.add_device(std::move(dev));

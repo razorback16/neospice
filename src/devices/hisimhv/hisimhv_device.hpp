@@ -33,6 +33,8 @@ public:
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-6;
+        bool wGiven = false;   // absent W/L take the *set.c defaults
+        bool lGiven = false;
         double L = 1e-7;
         double M = 1.0;
         double AD = 0.0;

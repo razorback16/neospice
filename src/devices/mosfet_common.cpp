@@ -202,8 +202,8 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
         if (std::find(std::begin(geometry_keys), std::end(geometry_keys), key) !=
             std::end(geometry_keys))
             m->geometry_params.emplace_back(key, val);
-        if      (key == "w")   { m->geom.W = val; m->wGiven = true; }
-        else if (key == "l")   { m->geom.L = val; m->lGiven = true; }
+        if      (key == "w")   { m->geom.W = val; m->wGiven = true; m->geom.wGiven = true; }
+        else if (key == "l")   { m->geom.L = val; m->lGiven = true; m->geom.lGiven = true; }
         else if (key == "nf")  m->geom.NF  = val;
         else if (key == "ad")  m->geom.AD  = val;
         else if (key == "as")  m->geom.AS  = val;
@@ -493,6 +493,8 @@ void resolve_mosfets(
                 g32.NRD = m.geom.NRD;
                 g32.NRS = m.geom.NRS;
                 g32.M   = m.geom.M;
+                g32.wGiven = m.wGiven;
+                g32.lGiven = m.lGiven;
                 auto dev = BSIM3v32Device::make(m.name, m.nd, m.ng, m.ns, m.nb,
                                                  g32, *card_it->second);
                 dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
@@ -524,6 +526,8 @@ void resolve_mosfets(
                 g3.NRD = m.geom.NRD;
                 g3.NRS = m.geom.NRS;
                 g3.M   = m.geom.M;
+                g3.wGiven = m.wGiven;
+                g3.lGiven = m.lGiven;
                 auto dev = BSIM3Device::make(m.name, m.nd, m.ng, m.ns, m.nb,
                                              g3, *card_it->second);
                 dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
@@ -607,6 +611,8 @@ void resolve_mosfets(
             hsm2_geom.W   = m.geom.W;
             hsm2_geom.L   = m.geom.L;
             hsm2_geom.M   = m.geom.M;
+            hsm2_geom.wGiven = m.wGiven;
+            hsm2_geom.lGiven = m.lGiven;
             hsm2_geom.NF  = m.geom.NF;
             hsm2_geom.AD  = m.geom.AD;
             hsm2_geom.AS  = m.geom.AS;
@@ -640,6 +646,8 @@ void resolve_mosfets(
             hv_geom.W   = m.geom.W;
             hv_geom.L   = m.geom.L;
             hv_geom.M   = m.geom.M;
+            hv_geom.wGiven = m.wGiven;
+            hv_geom.lGiven = m.lGiven;
             hv_geom.NF  = m.geom.NF;
             hv_geom.AD  = m.geom.AD;
             hv_geom.AS  = m.geom.AS;
@@ -676,6 +684,8 @@ void resolve_mosfets(
             soi_geom.W   = m.geom.W;
             soi_geom.L   = m.geom.L;
             soi_geom.M   = m.geom.M;
+            soi_geom.wGiven = m.wGiven;
+            soi_geom.lGiven = m.lGiven;
             soi_geom.NF  = m.geom.NF;
             soi_geom.AD  = m.geom.AD;
             soi_geom.AS  = m.geom.AS;
