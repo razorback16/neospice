@@ -381,6 +381,9 @@ defective text. neospice does not.
 An unknown keyword on an R, C or L card whose text holds `.model` is the exception: `inp.c` inp_dodeck prints the error as a warning
 ("Model issue on line") and the run goes on. The device is kept with the keywords read before the error,
 as in `Rdgd 4 6 10meg.MODEL DGD D(M=0.54)`, where the resistor is 10meg.
+An `AKO:base` model inside a subcircuit takes its base from the same subcircuit first and from the top level only
+when the subcircuit defines no model of that name (`inpcompat.c` `ako_model`/`find_model`).
+
 In PSpice mode (`ps`, `psa`), `pspice_compat` rewrites `TC=a,b` on R, L and C cards to `tc1=a tc2=b` and
 cuts the card after the TC values. Outside it, R reads `tc=` as `tc1`, and `tc=a b` as `tc=a tc2=b`
 (`inp2r.c`); C and L have no `tc` keyword and fail with "unknown parameter (tc)".

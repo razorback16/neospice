@@ -3290,3 +3290,26 @@ Ic 0 c 2m
 .end
 )", {1e-6, 1e-12});
 }
+
+// ako_model() / find_model (inpcompat.c:190-331) take the AKO base from the
+// enclosing subcircuit first and from the top level only when the subcircuit
+// has no such model. The subcircuit's QON must inherit its local QN (BF=300),
+// not the top-level QN (BF=20).
+TEST(ParserPsaCompare, AkoBaseResolvesInEnclosingSubcircuitFirst) {
+    expect_op_matches_ngspice47("ako_scope", R"(AKO scope
+.model QN NPN(BF=20 IS=1e-14)
+.model QTOP AKO:QN NPN(RC=1)
+.subckt amp c b e
+.model QN NPN(BF=300 IS=1e-14)
+.model QON AKO:QN NPN(RC=2)
+Q1 c b e QON
+.ends
+X1 c b 0 amp
+Q2 c2 b 0 QTOP
+VC c 0 5
+VC2 c2 0 5
+IB 0 b 10u
+.op
+.end
+)");
+}

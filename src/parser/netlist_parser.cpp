@@ -2282,21 +2282,22 @@ ModelCard* NetlistParser::ensure_model(ParseState& state, const std::string& nam
         std::transform(card.ako_base.begin(), card.ako_base.end(),
                        card.ako_base.begin(), ::tolower);
 
+        // ngspice 47 ako_model()/find_model (inpcompat.c:190-331) searches the
+        // enclosing subckt first and the top level only when the subckt has no
+        // such model. Instance-expanded model keys carry the subckt instance
+        // prefix ("x1.qp"), so try the prefixed base before the plain name.
         std::string base_key = card.ako_base;
-        bool base_exists = state.model_raw.count(base_key) != 0;
-        if (!base_exists) {
-            // Try instance-prefixed variant: if this model is "x1.qp" and
-            // ako_base is "qon", try "x1.qon".
-            auto dot_pos = key.rfind('.');
-            if (dot_pos != std::string::npos) {
-                std::string prefixed = key.substr(0, dot_pos + 1) + card.ako_base;
-                if (state.model_raw.count(prefixed) != 0) {
-                    base_key = prefixed;
-                    card.ako_base = prefixed;
-                    base_exists = true;
-                }
+        bool base_exists = false;
+        auto dot_pos = key.rfind('.');
+        if (dot_pos != std::string::npos) {
+            std::string prefixed = key.substr(0, dot_pos + 1) + card.ako_base;
+            if (state.model_raw.count(prefixed) != 0) {
+                base_key = prefixed;
+                card.ako_base = prefixed;
+                base_exists = true;
             }
         }
+        if (!base_exists) base_exists = state.model_raw.count(base_key) != 0;
 
         if (!base_exists) {
             fprintf(stderr, "Warning: .model %s AKO: base model '%s' not found — skipping inheritance\n",
