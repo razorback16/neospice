@@ -123,11 +123,13 @@ struct NoiseResult {
 /// @param npoints       Number of points per decade/octave, or total for LIN
 /// @param fstart        Start frequency (Hz)
 /// @param fstop         Stop frequency (Hz)
+/// @param output_ref    Reference node of V(output,ref); empty is ground
 NoiseResult solve_noise(Circuit& ckt,
                         const std::string& output_node,
                         const std::string& input_src,
                         ACMode mode,
                         int npoints, double fstart, double fstop,
-                        int pts_per_summary = 0);
+                        int pts_per_summary = 0,
+                        const std::string& output_ref = "");
 
 } // namespace neospice

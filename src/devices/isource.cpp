@@ -11,6 +11,7 @@ ISource::ISource(std::string name, int32_t node_pos, int32_t node_neg, double dc
 {}
 
 void ISource::set_ac(double mag, double phase_deg) {
+    ac_given_     = true;
     ac_mag_       = mag;
     ac_phase_deg_ = phase_deg;
 }

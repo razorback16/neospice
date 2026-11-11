@@ -56,11 +56,12 @@ TEST(Tokenizer, IndentedComment) {
 
 // A .control ... .endc block is an ngspice script, never circuit elements:
 // "let out 0 1" must not become an inductor.
-TEST(Tokenizer, ControlBlockSkipped) {
-    auto lines = tokenize("title\nR1 in out 1k\n  .CONTROL\nlet out 0 1\n+ 2\nrun\n.endc\nR2 out 0 1k\n");
-    ASSERT_EQ(lines.size(), 2u);
-    EXPECT_EQ(lines[0].tokens[0], "r1");
-    EXPECT_EQ(lines[1].tokens[0], "r2");
+// ngspice 47 runs a .control block in batch mode; neospice refuses it.
+TEST(Tokenizer, ControlBlockIsRefused) {
+    EXPECT_THROW(tokenize("title\nR1 in out 1k\n  .CONTROL\nlet out 0 1\n+ 2\nrun\n.endc\nR2 out 0 1k\n"),
+                 UnsupportedInputError);
+    // A card that only starts with the letters (.controlled) is not a block.
+    EXPECT_NO_THROW(tokenize("title\nR1 in out 1k\n.controlled\n"));
 }
 
 TEST(Tokenizer, Comments) {

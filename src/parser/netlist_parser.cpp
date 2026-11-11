@@ -3575,27 +3575,42 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
                 NoiseCmd ncmd;
 
-                std::string out_spec = tokens[1];
-                std::string out_lower = to_lower(out_spec);
+                // inp2dot.c dot_noise: V(OUTPUT[,REF]); the reference node may
+                // follow in the next token ("v(b, c)").
+                std::string out_lower = to_lower(tokens[1]);
+                size_t next = 2;
+                while (out_lower.back() != ')' && next < tokens.size())
+                    out_lower += to_lower(tokens[next++]);
                 if (out_lower.size() > 3 && out_lower.substr(0, 2) == "v(" && out_lower.back() == ')') {
-                    ncmd.output = out_lower.substr(2, out_lower.size() - 3);
+                    std::string inner = out_lower.substr(2, out_lower.size() - 3);
+                    auto comma = inner.find(',');
+                    ncmd.output = inner.substr(0, comma);
+                    if (comma != std::string::npos) ncmd.output_ref = inner.substr(comma + 1);
                 } else {
-                    fprintf(stderr, "Warning: Line %d: .noise output must be V(node) — skipping\n", line.line_number);
-                    continue;
+                    throw ParseError("Line " + std::to_string(line.line_number) +
+                                     ": .noise output must be V(node) or V(node,ref)");
                 }
+                if (tokens.size() < next + 5) {
+                    throw ParseError("Line " + std::to_string(line.line_number) +
+                                     ": .noise requires V(output) input_source mode npoints fstart fstop");
+                }
+                // Field k of the card counts the output specification as one
+                // token (field 1), however many tokens it took.
+                const size_t shift = next - 2;
+                auto tok = [&](size_t k) -> const std::string& { return tokens[k + shift]; };
 
-                ncmd.input_src = tokens[2];
+                ncmd.input_src = tok(2);
 
-                std::string mode = to_lower(tokens[3]);
+                std::string mode = to_lower(tok(3));
                 if (mode == "dec") ncmd.mode = ACMode::DEC;
                 else if (mode == "oct") ncmd.mode = ACMode::OCT;
                 else if (mode == "lin") ncmd.mode = ACMode::LIN;
-                else { fprintf(stderr, "Warning: Line %d: Unknown noise sweep mode '%s' — skipping\n", line.line_number, tokens[3].c_str()); continue; }
-                ncmd.npoints = parse_spice_int(tokens[4]);
-                ncmd.fstart = parse_spice_number(tokens[5]);
-                ncmd.fstop = parse_spice_number(tokens[6]);
+                else { fprintf(stderr, "Warning: Line %d: Unknown noise sweep mode '%s' — skipping\n", line.line_number, tok(3).c_str()); continue; }
+                ncmd.npoints = parse_spice_int(tok(4));
+                ncmd.fstart = parse_spice_number(tok(5));
+                ncmd.fstop = parse_spice_number(tok(6));
                 // dot_noise: an optional points-per-summary integer.
-                if (tokens.size() > 7) ncmd.pts_per_summary = parse_spice_int(tokens[7]);
+                if (tokens.size() > 7 + shift) ncmd.pts_per_summary = parse_spice_int(tok(7));
                 ckt.analyses.push_back(ncmd);
             } else if (first == ".dc") {
                 // .dc Vsrc1 start1 stop1 step1 [Vsrc2 start2 stop2 step2]
@@ -3743,6 +3758,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 for (size_t i = 1; i < tokens.size(); ++i) {
                     std::string sig = to_lower(tokens[i]);
                     if (sig.empty()) continue;
+                    if (sig == "all") { ckt.save_all = true; continue; }
                     // Normalize branch current names to ngspice format:
                     // i(x1.ehf) → i(e.x1.ehf) for hierarchical devices.
                     // Only an expanded device name qualifies: a top-level

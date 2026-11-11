@@ -65,7 +65,8 @@ NoiseResult solve_noise(Circuit& ckt,
                         const std::string& input_src,
                         ACMode mode,
                         int npoints, double fstart, double fstop,
-                        int pts_per_summary) {
+                        int pts_per_summary,
+                        const std::string& output_ref) {
     require_no_hertz_expressions(ckt, "Noise analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
@@ -81,6 +82,16 @@ NoiseResult solve_noise(Circuit& ckt,
     }
     if (out_idx < 0) {
         throw std::runtime_error("Noise analysis: output node cannot be ground");
+    }
+    // noisean.c: the output is v(posOutNode) - v(negOutNode); NInzIter drives
+    // the adjoint with +1 at the output and -1 at the reference node.
+    int32_t ref_idx = -1;
+    if (!output_ref.empty()) {
+        try {
+            ref_idx = ckt.node_index(to_lower(output_ref));
+        } catch (const std::out_of_range&) {
+            throw std::runtime_error("Noise analysis: output reference node '" + output_ref + "' not found");
+        }
     }
 
     // ---------------------------------------------------------------
@@ -104,6 +115,10 @@ NoiseResult solve_noise(Circuit& ckt,
     }
     if (!input_vs && !input_is) {
         throw std::runtime_error("Noise analysis: input source '" + input_src + "' not found");
+    }
+    // noisean.c: E_NOACINPUT when the source card has no AC keyword.
+    if (input_vs ? !input_vs->ac_given() : !input_is->ac_given()) {
+        throw std::runtime_error("Noise analysis: input source '" + input_src + "' has no AC value");
     }
     int32_t input_branch = -1;
     if (input_vs) {
@@ -282,11 +297,16 @@ NoiseResult solve_noise(Circuit& ckt,
         // Gain from input source to output node
         double gain_re = rhs_gain[2 * out_idx];
         double gain_im = rhs_gain[2 * out_idx + 1];
+        if (ref_idx >= 0) {
+            gain_re -= rhs_gain[2 * ref_idx];
+            gain_im -= rhs_gain[2 * ref_idx + 1];
+        }
         double gain_sq = gain_re * gain_re + gain_im * gain_im;
 
         // ---- Solve adjoint: Y^T * adj = e_out ----
         std::fill(rhs_adj.begin(), rhs_adj.end(), 0.0);
         rhs_adj[2 * out_idx] = 1.0;  // unit real excitation at output node
+        if (ref_idx >= 0) rhs_adj[2 * ref_idx] = -1.0;  // NInzIter negDrive
         solver->solve_complex_transposed(rhs_adj);
         // rhs_adj[2i] = Re(adj[i]), rhs_adj[2i+1] = Im(adj[i])
 

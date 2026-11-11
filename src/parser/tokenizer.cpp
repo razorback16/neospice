@@ -333,9 +333,6 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
 
     TokenizedLine current;
     current.line_number = 0;
-    // Lines from .control through .endc are an ngspice control script, not
-    // circuit elements (ngspice inpcom.c removes them before parsing).
-    bool in_control = false;
     auto starts_with_ci = [](const std::string& line, size_t pos, const char* word) {
         for (; *word; ++word, ++pos)
             if (pos >= line.size() ||
@@ -393,14 +390,15 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
 
         if (first_ch == '*') continue;
 
-        if (in_control) {
-            if (starts_with_ci(raw_line, fnw, ".endc")) in_control = false;
-            continue;
-        }
-        if (starts_with_ci(raw_line, fnw, ".control")) {
-            in_control = true;
-            continue;
-        }
+        // ngspice 47 runs the commands of a .control block in batch mode
+        // (they may alter the circuit, run analyses and choose the output).
+        // neospice has no control-script interpreter, so it refuses the deck.
+        if (starts_with_ci(raw_line, fnw, ".control") &&
+            (raw_line.size() == fnw + 8 ||
+             std::isspace(static_cast<unsigned char>(raw_line[fnw + 8]))))
+            throw UnsupportedInputError(
+                "Line " + std::to_string(line_num) +
+                ": .control blocks (ngspice control scripts) are not supported");
 
         // Check for .end directive (case-insensitive) without lowercasing the
         // whole line: only lines starting with '.' can be ".end".

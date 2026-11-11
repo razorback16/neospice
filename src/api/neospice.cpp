@@ -45,6 +45,12 @@ const Result* newest_result(const SimulationResult& result) {
 // .save filtering helpers
 // ---------------------------------------------------------------------------
 
+// The .save list to apply: none (every vector) when a .save card names all.
+static const std::vector<std::string>& saved_signals(const Circuit& ckt) {
+    static const std::vector<std::string> none;
+    return ckt.save_all ? none : ckt.save_signals;
+}
+
 template<typename Result>
 static void apply_save_filter(Result& r, const std::vector<std::string>& sigs) {
     if (sigs.empty()) return;
@@ -127,20 +133,20 @@ DCResult Simulator::run_dc(Circuit& ckt) {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_dc(ckt);
-    apply_save_filter(result, ckt.save_signals);
+    apply_save_filter(result, saved_signals(ckt));
     return result;
 }
 
 DCResult Simulator::re_solve(Circuit& ckt) {
     ckt.finalize_if_needed();
     auto result = neospice::re_solve_dc(ckt);
-    apply_save_filter(result,ckt.save_signals);
+    apply_save_filter(result,saved_signals(ckt));
     return result;
 }
 ACResult Simulator::re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double fstart, double fstop) {
     ckt.finalize_if_needed();
     auto result = neospice::re_solve_ac(ckt,mode,npoints,fstart,fstop);
-    apply_save_filter(result,ckt.save_signals);
+    apply_save_filter(result,saved_signals(ckt));
     return result;
 }
 
@@ -149,7 +155,7 @@ DCSweepResult Simulator::run_dc_sweep(Circuit& ckt,
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_dc_sweep(ckt, params);
-    apply_save_filter(result, ckt.save_signals);
+    apply_save_filter(result, saved_signals(ckt));
     return result;
 }
 
@@ -157,7 +163,7 @@ TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tsto
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop);
-    apply_save_filter(result, ckt.save_signals);
+    apply_save_filter(result, saved_signals(ckt));
     return result;
 }
 
@@ -166,7 +172,7 @@ ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop);
-    apply_save_filter(result, ckt.save_signals);
+    apply_save_filter(result, saved_signals(ckt));
     return result;
 }
 
@@ -175,7 +181,7 @@ TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tsto
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop, opts);
-    apply_save_filter(result, ckt.save_signals);
+    apply_save_filter(result, saved_signals(ckt));
     return result;
 }
 
@@ -185,7 +191,7 @@ ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop, opts);
-    apply_save_filter(result, ckt.save_signals);
+    apply_save_filter(result, saved_signals(ckt));
     return result;
 }
 
@@ -275,7 +281,7 @@ SimulationResult Simulator::run(Circuit& ckt) {
         std::visit(overloaded{
             [&](const OpCmd&) {
                 auto dc = solve_dc(ckt);
-                apply_save_filter(dc, ckt.save_signals);
+                apply_save_filter(dc, saved_signals(ckt));
                 result.analysis = std::move(dc);
             },
             [&](const TranCmd& c) {
@@ -284,29 +290,29 @@ SimulationResult Simulator::run(Circuit& ckt) {
                 topts.tstart = c.tstart;
                 topts.tmax = c.tmax;
                 auto tran = solve_transient(ckt, c.tstep, c.tstop, topts);
-                apply_save_filter(tran, ckt.save_signals);
+                apply_save_filter(tran, saved_signals(ckt));
                 result.analysis = std::move(tran);
             },
             [&](const ACCmd& c) {
                 auto ac = solve_ac(ckt, c.mode, c.npoints, c.fstart, c.fstop);
-                apply_save_filter(ac, ckt.save_signals);
+                apply_save_filter(ac, saved_signals(ckt));
                 result.analysis = std::move(ac);
             },
             [&](const DCSweepCmd& c) {
                 auto sw = solve_dc_sweep(ckt, c.params);
-                apply_save_filter(sw, ckt.save_signals);
+                apply_save_filter(sw, saved_signals(ckt));
                 result.analysis = std::move(sw);
             },
             [&](const NoiseCmd& c) {
                 auto nr = solve_noise(ckt, c.output, c.input_src,
                                       c.mode, c.npoints, c.fstart, c.fstop,
-                                      c.pts_per_summary);
-                nr.save_given = !ckt.save_signals.empty();
+                                      c.pts_per_summary, c.output_ref);
+                nr.save_given = !saved_signals(ckt).empty();
                 result.analysis = std::move(nr);
             },
             [&](const TFCmd& c) {
                 auto tf = solve_tf(ckt, c.output, c.input_src);
-                tf.save_given = !ckt.save_signals.empty();
+                tf.save_given = !saved_signals(ckt).empty();
                 result.analysis = std::move(tf);
             },
             [&](const SensCmd& c) {
@@ -316,7 +322,7 @@ SimulationResult Simulator::run(Circuit& ckt) {
                 auto pz = solve_pz(ckt, c.in_pos, c.in_neg,
                                    c.out_pos, c.out_neg,
                                    c.transfer, c.type);
-                pz.save_given = !ckt.save_signals.empty();
+                pz.save_given = !saved_signals(ckt).empty();
                 result.analysis = std::move(pz);
             }
         }, cmd);

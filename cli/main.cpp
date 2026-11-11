@@ -27,8 +27,17 @@ int main(int argc, char* argv[]) {
         } else if (arg == "-D" && i + 1 < argc) {
             std::string kv = argv[++i];
             auto eq = kv.find('=');
-            if (kv.substr(0, eq) == "ngbehavior")
+            if (kv.substr(0, eq) == "ngbehavior") {
                 ngbehavior = eq == std::string::npos ? "" : kv.substr(eq + 1);
+            } else {
+                // ngspice 47 sets any -D variable; neospice reads only ngbehavior.
+                std::cerr << "Error: -D " << kv.substr(0, eq)
+                          << " is not supported (only -D ngbehavior=<mode>)\n";
+                return 1;
+            }
+        } else {
+            std::cerr << "Error: unknown argument '" << arg << "'\n";
+            return 1;
         }
     }
 

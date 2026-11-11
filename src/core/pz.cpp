@@ -10,6 +10,8 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/pz.hpp"
+#include "devices/ltra.hpp"
+#include "devices/tline.hpp"
 #include "core/circuit.hpp"
 #include "core/dc.hpp"
 #include "core/newton.hpp"
@@ -39,6 +41,30 @@ PZResult solve_pz(Circuit& ckt,
 {
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
+
+    // PZinit (pzan.c:93-127) runs before the operating point.
+    for (const auto& dev : ckt.devices()) {
+        if (dynamic_cast<const TransmissionLine*>(dev.get()) ||
+            dynamic_cast<const LossyTransmissionLine*>(dev.get()))
+            throw std::runtime_error("PZ analysis: transmission lines not supported");
+    }
+    {
+        auto index_of = [&](const std::string& name) -> int32_t {
+            try {
+                return ckt.node_index(name);
+            } catch (const std::out_of_range&) {
+                throw std::runtime_error("PZ analysis: node '" + name + "' not found");
+            }
+        };
+        const int32_t ip = index_of(in_pos), in = index_of(in_neg);
+        const int32_t op = index_of(out_pos), on = index_of(out_neg);
+        if (ip == in) throw std::runtime_error("PZ analysis: input is shorted");
+        if (op == on) throw std::runtime_error("PZ analysis: output is shorted");
+        if (transfer == PZTransferType::VOLTAGE && ip == op && in == on)
+            throw std::runtime_error("PZ analysis: transfer function is unity");
+        if (transfer == PZTransferType::VOLTAGE && ip == on && in == op)
+            throw std::runtime_error("PZ analysis: transfer function is -1");
+    }
 
     // 1. DC operating point (same approach as ac.cpp)
     // The start vector is the CKTrhsOld the previous analysis of the job

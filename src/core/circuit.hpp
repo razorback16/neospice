@@ -102,6 +102,7 @@ struct DCSweepCmd {
 
 struct NoiseCmd {
     std::string output;      // e.g., "out" — the output voltage node
+    std::string output_ref;  // reference node of V(out,ref); empty is ground
     std::string input_src;   // e.g., "vin" — the input voltage source name
     ACMode mode = ACMode::DEC;
     int npoints = 10;
@@ -384,6 +385,9 @@ public:
     std::unordered_map<NodeId, double, NodeIdHash> ic;       // .ic
     std::unordered_map<NodeId, double, NodeIdHash> nodeset;  // .nodeset
     std::vector<std::string>            save_signals;
+    // A .save card names "all": every vector is kept, as 47's beginPlot
+    // saveall (the other names on .save cards add nothing).
+    bool                                save_all = false;
     std::vector<MeasureCommand>         measures;  // .meas / .measure
     std::vector<PrintCommand>           prints;    // .print / .plot
     std::vector<FourierCommand>         fourier_commands;  // .four

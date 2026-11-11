@@ -442,3 +442,110 @@ r2 b 0 1k
     EXPECT_THROW(write_raw(path, run, ckt.title), UnsupportedInputError);
     EXPECT_FALSE(std::filesystem::exists(path));
 }
+
+// dot_noise (inp2dot.c) reads V(OUTPUT,REF): the output is v(out) - v(ref),
+// and NInzIter drives the adjoint system with +1 at out and -1 at ref.
+TEST(AnalysisRawCompare, NoiseDifferentialOutput) {
+    expect_same_rawfile("noise_vab", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+r2 b c 1k
+r3 c 0 1k
+c1 b c 1n
+.noise v(b,c) v1 dec 2 1k 1meg
+.end
+)");
+    expect_same_rawfile("noise_vab_space", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+r2 b c 2k
+r3 c 0 1k
+.noise v(b, c) v1 lin 1 1k 1k
+.end
+)");
+}
+
+// beginPlot (outitf.c) keeps every vector when a .save card names all.
+TEST(AnalysisRawCompare, SaveAllKeepsEveryVector) {
+    expect_same_rawfile("save_all_op", R"(t
+v1 a 0 dc 1
+r1 a b 1k
+r2 b 0 1k
+.save all
+.op
+.end
+)");
+    expect_same_rawfile("save_all_noise", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+r2 b 0 1k
+.save all
+.noise v(b) v1 lin 1 1k 1k
+.end
+)");
+}
+
+// ngspice 47 runs a .control block in batch mode (here it alters r2 and runs
+// its own op); neospice has no control-script interpreter and refuses it.
+TEST(AnalysisRawCompare, ControlBlockIsRefused) {
+    expect_refused("control_alter", R"(t
+v1 a 0 dc 1
+r1 a b 1k
+r2 b 0 1k
+.control
+alter r2 3k
+op
+.endc
+.op
+.end
+)", ".control");
+}
+
+// ngspice 47 sets any -D variable; the neospice CLI reads only ngbehavior.
+TEST(AnalysisRawCompare, CliRefusesOtherDefines) {
+    const auto path = write_deck("define_other", "t\nv1 a 0 1\nr1 a 0 1k\n.op\n.end\n");
+    const auto cli = run_command(std::string(NEOSPICE_CLI_PATH) + " " + path + " -D foo=1 -o " + path + ".raw");
+    EXPECT_NE(cli.status, 0) << cli.output;
+    EXPECT_NE(cli.output.find("-D foo"), std::string::npos) << cli.output;
+}
+
+// PZinit (pzan.c) and NOISEan (noisean.c) checks that 47 makes before the
+// operating point; 47 writes no plot for these decks.
+TEST(AnalysisRawCompare, PoleZeroAndNoiseInputChecks) {
+    expect_refused("pz_unity", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a 0 a 0 vol pz
+.end
+)", "transfer function is unity", false);
+    expect_refused("pz_minus_one", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a b b a vol pz
+.end
+)", "transfer function is -1", false);
+    expect_refused("pz_input_shorted", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+.pz a a b 0 vol pz
+.end
+)", "input is shorted", false);
+    expect_refused("pz_tline", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 50
+t1 b 0 c 0 z0=50 td=1n
+r2 c 0 50
+.pz a 0 c 0 vol pz
+.end
+)", "transmission lines", false);
+    expect_refused("noise_no_ac", R"(t
+v1 a 0 dc 1
+r1 a b 1k
+r2 b 0 1k
+.noise v(b) v1 lin 1 1k 1k
+.end
+)", "has no AC value", false);
+}

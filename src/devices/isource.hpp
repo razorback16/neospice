@@ -21,6 +21,8 @@ public:
     /// AC analysis parameters.
     void set_ac(double mag, double phase_deg = 0.0);
     double ac_mag() const { return ac_mag_; }
+    /// ISRCacGiven: the card has an AC keyword.
+    bool ac_given() const { return ac_given_; }
     double ac_phase_rad() const { return ac_phase_deg_ * (M_PI / 180.0); }
 
     int32_t pos_node() const { return np_; }
@@ -96,6 +98,7 @@ private:
     double  m_ = 1.0;           // ngspice ISRCmValue
 
     // AC
+    bool   ac_given_     = false;
     double ac_mag_       = 0.0;
     double ac_phase_deg_ = 0.0;
 
