@@ -248,6 +248,39 @@ with floor 1e-6 V for voltages and 1e-9 A for currents. This is distinct from
 the C++ reference-normalized waveform comparison documented in validation
 methods.
 
+## Parity accounting after a run
+
+Two tools read a finished run and simulate nothing with neospice.
+
+`tools/reference_stability.py` reruns ngspice 47, with the same binary,
+startup file and options, on two copies of each fixture that has a reference
+operating point. One copy scales every top-level numeric R value by 1+1e-6; the
+other scales every top-level numeric DC V/I value by the same factor. A fixture
+is UNSTABLE when a perturbed reference result fails the corpus comparison
+against the unperturbed one in either direction, or when ngspice 47 fails on a
+perturbed deck. The rule ignores the neospice result.
+
+`tools/parity_report.py` combines the run, the stability output and a list of
+proven ngspice 47 defects. It reports `MATCH / (MATCH + MISMATCH)` per variant
+over:
+
+- all compared fixtures;
+- STABLE fixtures not listed as a 47 defect;
+- UNSTABLE fixtures;
+- each listed defect.
+
+It splits NG_ONLY fixtures by static criteria. Each criterion names an input
+construct that neospice rejects with an `UnsupportedInputError`:
+
+- `xspice-code-models-v1`: an A instance with a resolvable model;
+- `unimplemented-device-types-v1`: an N, P, U or Y instance that names a model;
+- `unimplemented-model-selection-v1`: an M instance whose NMOS/PMOS model, after
+  the PSpice-mode level remap, selects BSIM3v0/v1, BSIM4v5/v6, HiSIM_HV 1.x or
+  MOS levels 55, 56, 57 or 60.
+
+The report lists by name each NG_ONLY fixture that no criterion explains, and
+each compared fixture that a criterion flags.
+
 ## Generated internal observables
 
 `is_internal_var` in `tools/compare_kicad_models.py` decides which reference
