@@ -281,6 +281,18 @@ V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
   `INPgetUTok`, `inpgtok.c`), so `DC(0.18)`, `DC (0.18)`, `(0.18)`, `AC(1)` and
   `AC(1,90)` read as `DC 0.18`, `0.18`, `AC 1` and `AC 1 90`. A waveform call
   keeps its own parenthesized list, and a `{..}` or `'..'` expression is not split.
+- A token on a V or I card that is not a parameter keyword stops the deck with
+  `unknown parameter (<token>)`, as in 47 (`INPdevParse`, `inpdpar.c`). A bare
+  number is the leading DC value only as the first token after the nodes, so
+  `V1 a 0 DC 1 0.5` and `V1 a 0 DC 1 foo` fail. Keywords match exactly: `dc`,
+  `acmag`, `acphase`, `ac`, `pulse`, `sin`, `sine`, `exp`, `pwl`, `sffm`, `am`,
+  `r`, `td`, `distof1`, `distof2`, `file`, and for V `portnum`, `z0`, `pwr`,
+  `freq`, `phase`; for I `m` and `c` (a second name for `dc`). A keyword value
+  can follow with or without `=`. Numbers after a waveform call's `)` join its
+  vector (`PULSE(0 1) 5`). `AC` takes at most two numbers. `distof1`/`distof2`
+  and the port parameters are read and not used. The tokenizer keeps `$` mid-line
+  as an ordinary character (the `ngbehavior=psa` reading), so `V1 a 0 DC 1 $ c`
+  fails on `$` as 47 does in that mode.
 - Source stepping (`CKTsrcFact`): in a DC operating point and a DC sweep a
   source with a DC value loads `DC * srcFact`. A waveform source without a DC
   value loads its time-0 value unscaled. In the transient operating point the

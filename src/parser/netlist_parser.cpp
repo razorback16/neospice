@@ -1,6 +1,7 @@
 #include "parser/netlist_parser.hpp"
 #include <charconv>
 #include <cstdarg>
+#include <functional>
 #include "parser/tokenizer.hpp"
 #include "parser/subcircuit.hpp"
 #include "parser/subcircuit_expand.hpp"
@@ -38,6 +39,7 @@
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
+#include <functional>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -726,9 +728,15 @@ static void parse_poly_coeffs(const std::vector<std::string>& tokens, size_t& id
 // Match `key=value`, `key= value`, `key =value` or `key = value` for one of
 // `keys` at tokens[i]. On a match, advance i past the value and return the
 // lowercase key and the value token.
+//
+// 47 reads an IF_REAL parameter with INPevaluate after the keyword
+// (inpdpar.c), and INPgetTok treats '=' as a separator, so `key value` is the
+// same parameter. `value_like` says whether a token reads as a value; a
+// keyword that is not followed by one does not match here.
 static std::optional<std::pair<std::string, std::string>> source_keyed_value(
         const std::vector<std::string>& tokens, size_t& i,
-        std::initializer_list<const char*> keys) {
+        std::initializer_list<const char*> keys,
+        const std::function<bool(const std::string&)>& value_like = nullptr) {
     const std::string lower = to_lower(tokens[i]);
     for (const char* key_cstr : keys) {
         const std::string key = key_cstr;
@@ -736,7 +744,12 @@ static std::optional<std::pair<std::string, std::string>> source_keyed_value(
         std::string rest = tokens[i].substr(key.size());
         size_t next = i + 1;
         if (rest.empty()) {
-            if (next >= tokens.size() || !tokens[next].starts_with("=")) continue;
+            if (next >= tokens.size()) continue;
+            if (!tokens[next].starts_with("=")) {
+                if (!value_like || !value_like(tokens[next])) continue;
+                i = next + 1;
+                return std::make_pair(key, tokens[next]);
+            }
             rest = tokens[next++];
         }
         if (!rest.starts_with("=")) continue;
@@ -817,6 +830,13 @@ static std::vector<std::string> split_source_tokens(const std::vector<std::strin
     return out;
 }
 
+// A waveform call token is the keyword alone or followed by '(' ("pulse(0"):
+// 47 matches the keyword exactly (find_instance_parameter, inpdpar.c).
+static bool is_waveform_call(const std::string& lower, const char* name) {
+    const size_t open = lower.find('(');
+    return (open == std::string::npos ? lower : lower.substr(0, open)) == name;
+}
+
 ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, size_t start_idx,
                                    const std::unordered_map<std::string, double>* params = nullptr,
                                    bool current_source = false) {
@@ -845,6 +865,27 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
         }
     };
 
+    // Whether a token reads as a number or expression (INPevaluate succeeds).
+    const auto value_like = [&](const std::string& token) {
+        if (is_expression_token(token)) return true;
+        try {
+            parse_spice_number(token);
+            return true;
+        } catch (const ParseError&) {
+            return false;
+        }
+    };
+    // IF_REALVEC (INPgetValue, inpgval.c) reads numbers until one fails, so
+    // numbers after the closing ')' of a waveform call join its vector.
+    const auto waveform_values = [&]() {
+        auto vals = parse_paren_params(tokens, i, params);
+        while (i < tokens.size() && value_like(tokens[i])) {
+            vals.push_back(source_value(tokens[i]));
+            ++i;
+        }
+        return vals;
+    };
+
     // ngspice 47 INPdevParse (inpdpar.c) reads an optional leading number
     // before any keyword, and inp2v.c/inp2i.c set it as "dc" after every
     // keyword has been parsed, so it overrides a later DC assignment.
@@ -853,7 +894,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
     while (i < tokens.size()) {
         std::string lower = to_lower(tokens[i]);
 
-        if (const auto keyed = source_keyed_value(tokens, i, {"dc"})) {
+        if (const auto keyed = source_keyed_value(tokens, i, {"dc"}, value_like)) {
             // DC=value, DC= value, DC =value and DC = value. INPgetTok
             // (inpgtok.c) treats '=' as a separator, so these are the same
             // "dc" instance parameter as "DC value". A value that cannot be
@@ -876,7 +917,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                 spec.dc_given = true;
                 ++i;
             }
-        } else if (const auto keyed = source_keyed_value(tokens, i, {"acmag", "acphase"})) {
+        } else if (const auto keyed = source_keyed_value(tokens, i, {"acmag", "acphase"}, value_like)) {
             // VSRC_AC_MAG / VSRC_AC_PHASE (vsrcpar.c, isrcpar.c): each also
             // sets acGiven, so ACPHASE alone gives magnitude 1.
             spec.ac_given = true;
@@ -925,9 +966,9 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             std::transform(kind.begin(), kind.end(), kind.begin(),
                            [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
             throw ParseError("source waveform " + kind + " is not supported");
-        } else if (lower == "pulse" || lower.substr(0, 5) == "pulse") {
+        } else if (is_waveform_call(lower, "pulse")) {
             // PULSE(...) — could be "PULSE(..." or "PULSE" "(" ...
-            auto vals = parse_paren_params(tokens, i, params);
+            auto vals = waveform_values();
             require_waveform_values(vals, "PULSE");
             spec.func = SourceFunction::PULSE;
             if (vals.size() >= 1) spec.pulse.v1  = vals[0];
@@ -940,8 +981,8 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             if (vals.size() >= 8) spec.pulse.np  = vals[7];
             // ngspice 47 defaults depend on the number of values given.
             spec.pulse.nvals = static_cast<int>(vals.size());
-        } else if (lower == "sin" || lower.substr(0, 3) == "sin") {
-            auto vals = parse_paren_params(tokens, i, params);
+        } else if (is_waveform_call(lower, "sin") || is_waveform_call(lower, "sine")) {
+            auto vals = waveform_values();
             require_waveform_values(vals, "SIN");
             spec.func = SourceFunction::SIN;
             if (vals.size() >= 1) spec.sin.v0    = vals[0];
@@ -952,15 +993,15 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             if (vals.size() >= 6) spec.sin.phase = vals[5];
             // ngspice 47 defaults depend on the number of values given.
             spec.sin.nvals = static_cast<int>(vals.size());
-        } else if (lower == "pwl" || lower.substr(0, 3) == "pwl") {
-            auto vals = parse_paren_params(tokens, i, params);
+        } else if (is_waveform_call(lower, "pwl")) {
+            auto vals = waveform_values();
             require_waveform_values(vals, "PWL");
             spec.func = SourceFunction::PWL;
             for (size_t j = 0; j + 1 < vals.size(); j += 2) {
                 spec.pwl.points.emplace_back(vals[j], vals[j + 1]);
             }
-        } else if (lower == "exp" || lower.substr(0, 3) == "exp") {
-            auto vals = parse_paren_params(tokens, i, params);
+        } else if (is_waveform_call(lower, "exp")) {
+            auto vals = waveform_values();
             require_waveform_values(vals, "EXP");
             spec.func = SourceFunction::EXP;
             if (vals.size() >= 1) spec.exp.v1   = vals[0];
@@ -971,8 +1012,8 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             if (vals.size() >= 6) spec.exp.tau2 = vals[5];
             // ngspice 47 defaults depend on the number of values given.
             spec.exp.nvals = static_cast<int>(vals.size());
-        } else if (lower == "sffm" || lower.substr(0, 4) == "sffm") {
-            auto vals = parse_paren_params(tokens, i, params);
+        } else if (is_waveform_call(lower, "sffm")) {
+            auto vals = waveform_values();
             require_waveform_values(vals, "SFFM");
             spec.func = SourceFunction::SFFM;
             if (vals.size() >= 1) spec.sffm.vo  = vals[0];
@@ -984,8 +1025,8 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             if (vals.size() >= 7) spec.sffm.phasem = vals[6];
             if (vals.size() >= 8) spec.sffm.phasec = vals[7];
             spec.sffm.nvals = static_cast<int>(vals.size());
-        } else if (lower == "am" || lower.substr(0, 2) == "am") {
-            auto vals = parse_paren_params(tokens, i, params);
+        } else if (is_waveform_call(lower, "am")) {
+            auto vals = waveform_values();
             require_waveform_values(vals, "AM");
             spec.func = SourceFunction::AM;
             spec.am.vo = vals[0];
@@ -997,11 +1038,44 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
             if (vals.size() >= 7) spec.am.phasem = vals[6];
             if (vals.size() >= 8) spec.am.phasec = vals[7];
         } else if (const auto keyed = current_source
-                                          ? source_keyed_value(tokens, i, {"m"})
+                                          ? source_keyed_value(tokens, i, {"m"}, value_like)
                                           : std::nullopt) {
             // ISRC_M (isrc.c, isrcpar.c). A voltage source has no M.
             spec.m = checked_source_value(keyed->second, "M");
-        } else if (const auto keyed = source_keyed_value(tokens, i, {"r", "td"})) {
+        } else if (const auto keyed = current_source
+                                          ? source_keyed_value(tokens, i, {"c"}, value_like)
+                                          : std::nullopt) {
+            // ISRC_DC under its second keyword "c" (isrc.c).
+            spec.dc_val = checked_source_value(keyed->second, "C");
+            spec.dc_given = true;
+        } else if (const auto keyed = current_source
+                                          ? std::nullopt
+                                          : source_keyed_value(
+                                                tokens, i,
+                                                {"portnum", "z0", "pwr", "freq", "phase"},
+                                                value_like)) {
+            // RFSPICE port parameters of vsrc.c; neospice has no S-parameter
+            // analysis, so the value is read and not used.
+            checked_source_value(keyed->second, "port parameter");
+        } else if (lower == "distof1" || lower == "distof2" ||
+                   lower.starts_with("distof1=") || lower.starts_with("distof2=")) {
+            // IF_REALVEC distortion inputs (vsrc.c, isrc.c); .disto is not
+            // supported, so the numbers are read and not used.
+            const size_t eq = tokens[i].find('=');
+            ++i;
+            if (eq != std::string::npos && eq + 1 < tokens[i - 1].size()) {
+                checked_source_value(tokens[i - 1].substr(eq + 1), "DISTOF");
+            } else if (i < tokens.size() && tokens[i] == "=") {
+                ++i;
+            }
+            while (i < tokens.size() && value_like(tokens[i])) {
+                checked_source_value(tokens[i], "DISTOF");
+                ++i;
+            }
+        } else if (!current_source && lower == "file") {
+            // VSRC_FILE is an IF_STRING (vsrc.c); its value is the next token.
+            i += (i + 1 < tokens.size()) ? 2 : 1;
+        } else if (const auto keyed = source_keyed_value(tokens, i, {"r", "td"}, value_like)) {
             // ngspice 47 vsrc.c/isrc.c instance parameters `r` and `td`
             // (PWL repeat and delay). They apply in card order, so `r`
             // before the PWL values is ignored, as in vsrcpar.c.
@@ -1013,26 +1087,36 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                 if (!error.empty())
                     throw ParseError("PWL source: " + error + " (r=" + keyed->second + ")");
             }
+        } else if (lower == "r" || lower == "td" || lower == "acmag" || lower == "acphase" ||
+                   (current_source && (lower == "m" || lower == "c")) ||
+                   (!current_source &&
+                    (lower == "portnum" || lower == "z0" || lower == "pwr" ||
+                     lower == "freq" || lower == "phase"))) {
+            // A real-valued keyword that no value follows: INPgetValue
+            // (inpgval.c) ignores the INPevaluate failure and the token after
+            // it is read as the next parameter.
+            if (lower.starts_with("ac")) spec.ac_given = true;
+            ++i;
         } else {
-            // Try to parse as a bare DC value (no "DC" keyword).
-            // ngspice treats a bare leading numeric value as VSRCdcGiven=TRUE.
-            if (is_expression_token(tokens[i])) {
-                const double value = checked_source_value(tokens[i], "value");
-                if (i == start_idx) leading_dc = value;
-                else spec.dc_val = value;
+            // A bare number is the leading DC value only as the first token
+            // after the nodes (INPdevParse, inpdpar.c). Any other token that
+            // is not a parameter keyword stops the deck with "unknown
+            // parameter".
+            if (i == start_idx && is_expression_token(tokens[i])) {
+                leading_dc = checked_source_value(tokens[i], "value");
                 spec.dc_given = true;
                 ++i;
                 continue;
             }
-            try {
-                const double value = source_value(tokens[i]);
-                if (i == start_idx) leading_dc = value;
-                else spec.dc_val = value;
+            if (i == start_idx && value_like(tokens[i])) {
+                leading_dc = source_value(tokens[i]);
                 spec.dc_given = true;
                 ++i;
-            } catch (const ParseError&) {
-                ++i; // skip unknown token
+                continue;
             }
+            if (lower == "$")
+                throw ParseError("unknown parameter ($). Check the compatibility flag!");
+            throw ParseError("unknown parameter (" + lower + ")");
         }
     }
 

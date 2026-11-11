@@ -868,6 +868,72 @@ R9 n9 0 1k
 )");
 }
 
+// INPdevParse (inpdpar.c:125-133): a token on a V or I card that is not a
+// parameter keyword stops the deck with "unknown parameter". A bare number is
+// the leading DC value only as the first token; one after "DC x" is unknown.
+// Numbers after a waveform call join its vector, and every keyword of the
+// device tables is accepted.
+TEST(InputErrorParity, SourceCardUnknownTokenIsRejected) {
+    const auto card = [](const std::string& source) {
+        return "source card\n" + source + "\nR1 7 0 1k\n.op\n.end\n";
+    };
+    const char* rejected[] = {
+        "V1 7 0 DC 0.18 foo",
+        "V1 7 0 DC 0.18 0.5",
+        "V1 7 0 5 foo",
+        "V1 7 0 foo",
+        "V1 7 0 PULSE(0 1 0 1n 1n 5n 10n) foo",
+        "V1 7 0 DC 1 AC 1 2 3",
+        "V1 7 0 DC 1 SINFOO(0 1 1k)",
+        "V1 7 0 DC 1 M 2",
+        "I1 7 0 DC 1 foo",
+        "I1 7 0 1 2 3",
+        "I1 7 0 DC 1 V 2",
+    };
+    int n = 0;
+    for (const char* source : rejected) {
+        const auto path = write_deck("source_unknown_" + std::to_string(n++), card(source));
+        const std::string ng = ngspice47_batch(path);
+        EXPECT_NE(ng.find("Error on line 2"), std::string::npos) << source << "\n" << ng;
+        Simulator sim;
+        try {
+            auto ckt = sim.load(path);
+            ADD_FAILURE() << source << ": neospice accepted a card ngspice 47 rejects";
+        } catch (const ParseError& e) {
+            EXPECT_NE(std::string(e.what()).find("unknown parameter"), std::string::npos)
+                << source << ": " << e.what();
+        }
+    }
+    expect_both_match("source_known_keywords", R"(source keywords
+V1 n1 0 DC 1 AC 1 0
+V2 n2 0 DC 1 ACMAG 2 ACPHASE 3 R 0 TD 1
+V3 n3 0 PULSE(0 1 0 1n 1n 5n 10n) 5 AC 1
+V4 n4 0 SINE(0 1 1k)
+V5 n5 0 DC 1 DISTOF1 1 DISTOF2 1 0
+V6 n6 0 DC 1 Z0 50 PWR 1 FREQ 1 PHASE 0
+V7 n7 0 PWL(0 0 1 1) R=0 TD=1
+V8 n8 0 DC 1 FILE x
+V9 n9 0 5 DC 2
+I1 0 n10 DC 1 M 2 R 1 TD 1
+I2 0 n11 DC 1 C 2
+I3 0 n12 DC 1 DISTOF1 1
+R1 n1 0 1k
+R2 n2 0 1k
+R3 n3 0 1k
+R4 n4 0 1k
+R5 n5 0 1k
+R6 n6 0 1k
+R7 n7 0 1k
+R8 n8 0 1k
+R9 n9 0 1k
+R10 n10 0 1k
+R11 n11 0 1k
+R12 n12 0 1k
+.op
+.end
+)");
+}
+
 // INP2R (inp2r.c), INP2C (inp2c.c), INP2L (inp2l.c): a model token that names
 // a defined model of another type fails the card with "incorrect model type".
 // With ".model" in the card text inp_dodeck only warns and the instance is
