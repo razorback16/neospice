@@ -91,7 +91,10 @@ setup and temperature processing use the 47 presence (`Given`) flags:
   (`IT`/`IH`) it is the native SW (CSW) with `RON=1` and `ROFF=1e12` written
   in when absent, and `VON`/`VOFF` on the same card are ignored; otherwise
   with both `VON`/`VOFF` (`ION`/`IOFF`) it is the XSPICE pswitch (aswitch)
-  with `r_off = 1e6` when `ROFF` is absent. A card written `SW` or `CSW` is
+  with `r_off = 1e6` when `ROFF` is absent. When `|VON-VOFF| < 1e-12`,
+  `cm_pswitch` widens the thresholds to `VON+0.001` and `VOFF-0.001` and uses
+  the same log-cubic transfer; an ISWITCH with `|ION-IOFF| < 1e-12` is an open
+  switch (`cm_aswitch` returns without output). A card written `SW` or `CSW` is
   always native and ignores `VON`/`VOFF`. A smooth CSW counts as an XSPICE
   A device, so `trtol` is lowered to 1. A card with only one of
   `VON`/`VOFF` is read natively; 47 fails to find the translated model.

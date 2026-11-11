@@ -3226,6 +3226,43 @@ Vc2 c2 0 3
 )");
 }
 
+// cm_pswitch INIT (xtradev/pswitch/cfunc.mod) widens equal thresholds to
+// cntl_on+0.001, cntl_off-0.001 and then uses the log-cubic form, so a control
+// at the threshold sits inside the band (here 5 V*(1/r)/... at mid-band).
+TEST(ParserPsaCompare, VswitchEqualVonVoffWidensBandOp) {
+    for (const char* vc : {"0.9", "0.99", "0.9995", "1", "1.0003", "1.0008", "1.01", "1.2"}) {
+        expect_op_matches_ngspice47(std::string("vswitch_equal_op_") + vc,
+            std::string("VSWITCH von equal voff\nV1 in 0 5\nS1 in x c 0 SWE\n"
+                        "R1 x 0 1k\nVc c 0 ") + vc +
+            "\n.model SWE vswitch (von=1 voff=1 ron=10 roff=1e5)\n.op\n.end\n");
+    }
+}
+
+TEST(ParserPsaCompare, VswitchEqualVonVoffDcSweepThroughBand) {
+    expect_dc_sweep_matches_ngspice47("vswitch_equal_sweep", R"(VSWITCH equal sweep
+V1 in 0 5
+S1 in x c 0 SWE
+R1 x 0 1k
+Vc c 0 0
+.model SWE vswitch (von=1 voff=1 ron=10 roff=1e5)
+.dc Vc 0.99 1.01 0.0002
+.end
+)");
+}
+
+TEST(ParserPsaCompare, VswitchEqualVonVoffTransientCrossing) {
+    expect_tran_matches_ngspice47("vswitch_equal_tran", R"(VSWITCH equal tran
+V1 in 0 5
+S1 in x c 0 SWE
+R1 x 0 1k
+C1 x 0 1u
+Vc c 0 PWL(0 0.99 1m 1.01 2m 0.99)
+.model SWE vswitch (von=1 voff=1 ron=10 roff=1e5)
+.tran 10u 2m
+.end
+)", {1e-6, 1e-12});
+}
+
 // inpcompat.c:1527-1531: the ISWITCH form has the same r_off default.
 TEST(ParserPsaCompare, IswitchIonIoffDefaultsRoffToOneMegaohm) {
     expect_op_matches_ngspice47("iswitch_ion_roff", R"(ISWITCH ion/ioff without ROFF

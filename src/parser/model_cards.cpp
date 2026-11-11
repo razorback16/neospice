@@ -469,6 +469,14 @@ SwitchModel to_switch_model(const ModelCard& card) {
         if (model.is_voltage_controlled) model.Roff = std::min(model.Roff, 1e12);
         if (!has_vt) model.Vt = (model.Von + model.Voff) / 2.0;
         if (!has_vh) model.Vh = (model.Von - model.Voff) / 2.0;
+        // cm_pswitch INIT (xtradev/pswitch/cfunc.mod): thresholds closer
+        // than 1e-12 are widened by 0.001 each side, then the usual
+        // log-cubic transfer applies.
+        if (model.is_voltage_controlled &&
+            std::fabs(model.Von - model.Voff) < 1.0e-12) {
+            model.Von += 0.001;
+            model.Voff -= 0.001;
+        }
     }
 
     return model;
