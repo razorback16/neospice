@@ -261,6 +261,23 @@ Each run (each `Simulator::run`, or each `run_*` call) starts again with a
 zero start vector and without MODEUIC.
 
 Deliberate difference from a proven ngspice 47 defect, not copied: the
+`.ac` load of a VSWITCH switch (the XSPICE pswitch translation). The MIF_AC
+branch of `cm_pswitch` (`xtradev/pswitch/cfunc.mod`) sets
+`AC_GAIN(out,out) = -1/r` and `AC_GAIN(out,cntl_in) = -pi_pcntl`, while its
+DC branch loads `cm_analog_auto_partial`, whose `out,out` partial is `+1/r`.
+MIFload stamps `ac_gain` and `partial` with the same sign, so 47's `.ac` sees
+a negative resistor (for a 1k divider with a fully-on 10 ohm switch it gives
+v(x) = 1.0101, not 0.990). Its `pi_pcntl` also omits the chain-rule factor
+`1/(cntl_on-cntl_off)`. neospice stamps the linearization of the DC model at
+the operating point instead: `+1/r` on the port and the control gain
+`out*d(1/r)/d(ctrl)` from the control terminals inside the band (zero where
+the control is outside the band or `r` is clamped at `r_on`). `AC_GAIN` for
+the control port is never set (MIFload zeroes it), so the control port
+carries no load in `.ac`, as in 47. This equals 47's `.ac` for the equivalent
+B source. `ParserPsaCompare.VswitchAc*IsTheLinearizationNotNgspice47Negation`
+check the in-band, fully-on and fully-off cases and pin 47's values.
+
+Deliberate difference from a proven ngspice 47 defect, not copied: the
 `.ac` load of an ISWITCH switch (the XSPICE aswitch translation). The MIF_AC
 branch of `cm_aswitch` (`xtradev/aswitch/cfunc.mod`) sets
 `AC_GAIN(out,out) = -1/r` and `AC_GAIN(out,cntl_in) = -pi_pcntl`, while its

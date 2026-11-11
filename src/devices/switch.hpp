@@ -131,6 +131,7 @@ private:
 
     bool state_changed_ = false;
     double last_g_ = 0.0;   // pswitch conductance from the last evaluate()
+    double last_ac_control_gain_ = 0.0;  // d(I)/d(v_ctrl) of the pswitch, analytic
     // Unbound fallback (a device evaluated outside a Circuit).
     double own_state0_[2] = {};
     double own_state1_[2] = {};

@@ -3431,6 +3431,76 @@ Ic 0 c dc 0.7m ac 1u
     std::filesystem::remove(equivalent);
 }
 
+// ngspice 47 defect: cm_pswitch's MIF_AC branch (xtradev/pswitch/cfunc.mod)
+// sets AC_GAIN(out,out) = -1/r and AC_GAIN(out,cntl_in) = -pi_pcntl, while the
+// DC load takes cm_analog_auto_partial, whose out,out partial is +1/r, and
+// MIFload stamps ac_gain and partial with the same sign. Its pi_pcntl also
+// omits the factor 1/(cntl_on-cntl_off). 47's .ac therefore sees a negative
+// resistor. neospice stamps the true linearization of the DC model (+1/r, the
+// control gain inside the band, zero where r is clamped, no load on the
+// control port), which is what 47 computes for the equivalent B source.
+static void expect_vswitch_ac_is_linearization(const std::string& tag,
+                                               const std::string& ctrl_dc,
+                                               double ng_original_x_real,
+                                               bool pin_original = true) {
+    psa_configuration();
+    const auto original = write_deck("vswitch_ac_" + tag,
+        "VSWITCH ac " + tag + R"(
+V1 in 0 dc 5 ac 1
+S1 in x c 0 SWN
+R1 x 0 1k
+Vc c 0 dc )" + ctrl_dc + R"( ac 1m
+.model SWN vswitch (von=2 voff=1 ron=10 roff=1e4)
+.ac dec 2 1 1k
+.end
+)");
+    // cm_pswitch with log=TRUE: r = exp(logmean + c1*m - c3*m^3), m the
+    // control clamped to [voff, von], scaled to [-0.5, 0.5].
+    const auto equivalent = write_deck("vswitch_ac_equivalent_" + tag,
+        "VSWITCH as a B source " + tag + R"(
+.param lr = {ln(10/1e4)}
+.param lm = {ln(sqrt(10*1e4))}
+V1 in 0 dc 5 ac 1
+B1 in x I = v(in,x) / exp(lm + 1.5*lr*(min(max(v(c),1),2)-1.5) - 2*lr*(min(max(v(c),1),2)-1.5)*(min(max(v(c),1),2)-1.5)*(min(max(v(c),1),2)-1.5))
+R1 x 0 1k
+Vc c 0 dc )" + ctrl_dc + R"( ac 1m
+.ac dec 2 1 1k
+.end
+)");
+    NgspiceRunner ngspice;
+    const auto ng_equivalent = ngspice.run_ac(equivalent);
+    ASSERT_TRUE(ng_equivalent.status.converged) << ngspice.diagnostics();
+    NgspiceRunner ngspice_original;
+    const auto ng_original = ngspice_original.run_ac(original);
+    ASSERT_TRUE(ng_original.status.converged) << ngspice_original.diagnostics();
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(original);
+    const auto neo = std::get<ACResult>(sim.run(ckt).analysis);
+    const auto cmp = compare_ac(ng_equivalent, neo, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_FALSE(cmp.signals.empty());
+    if (pin_original) {
+        // 47 still has the defect on the original deck.
+        EXPECT_NEAR(ng_original.voltage("x").front().real(),
+                    ng_original_x_real, 1e-5);
+    }
+    std::filesystem::remove(original);
+    std::filesystem::remove(equivalent);
+}
+
+TEST(ParserPsaCompare, VswitchAcInBandIsTheLinearizationNotNgspice47Negation) {
+    expect_vswitch_ac_is_linearization("band", "1.5", 1.480679);
+}
+
+TEST(ParserPsaCompare, VswitchAcFullyOnIsTheLinearizationNotNgspice47Negation) {
+    expect_vswitch_ac_is_linearization("on", "3", 1.010101);
+}
+
+TEST(ParserPsaCompare, VswitchAcFullyOffIsTheLinearizationNotNgspice47Negation) {
+    expect_vswitch_ac_is_linearization("off", "0.2", -0.111111);
+}
+
 // ako_model() / find_model (inpcompat.c:190-331) take the AKO base from the
 // enclosing subcircuit first and from the top level only when the subcircuit
 // has no such model. The subcircuit's QON must inherit its local QN (BF=300),

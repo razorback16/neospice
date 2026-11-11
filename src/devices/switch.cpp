@@ -39,6 +39,32 @@ static double smooth_conductance_value(double ctrl, double Von, double Voff,
     return 1.0 / r;
 }
 
+// d(1/r)/d(ctrl) of cm_pswitch's cubic-in-log(r) transfer, the exact
+// linearization of smooth_conductance_value: zero where the control is
+// outside the band or the resistance is clamped at r_on.
+static double smooth_conductance_slope(double ctrl, double Von, double Voff,
+                                       double Ron, double Roff) {
+    if (Von == Voff) return 0.0;
+    if (Von > Voff) {
+        if (ctrl > Von || ctrl < Voff) return 0.0;
+    } else {
+        if (ctrl < Von || ctrl > Voff) return 0.0;
+    }
+    const double cntl_diff = (Von > Voff) ? 1.0 : -1.0;
+    const double inmean = (Von > Voff)
+        ? (ctrl - Voff) / (Von - Voff) - 0.5
+        : (Von - ctrl) / (Von - Voff) - 0.5;
+    const double logmean = std::log(std::sqrt(Ron * Roff));
+    const double logratio = std::log(Ron / Roff);
+    const double c1 = 1.5 * logratio / cntl_diff;
+    const double c3 = 2.0 * logratio / (cntl_diff * cntl_diff * cntl_diff);
+    const double r = std::exp(logmean + c1 * inmean - c3 * inmean * inmean * inmean);
+    if (r < Ron) return 0.0;
+    const double dinmean = (Von > Voff ? 1.0 : -1.0) / (Von - Voff);
+    const double dlnr = (c1 - 3.0 * c3 * inmean * inmean) * dinmean;
+    return -dlnr / r;
+}
+
 static double smooth_conductance(double ctrl, double Von, double Voff,
                                  double Ron, double Roff, double& dg_dctrl) {
     const double g = smooth_conductance_value(ctrl, Von, Voff, Ron, Roff);
@@ -321,6 +347,8 @@ void VSwitch::evaluate(const std::vector<double>& voltages,
         vout = inputs[1];
         g = smooth_conductance(v_ctrl, model_.Von, model_.Voff,
                                model_.Ron, model_.Roff, dg_dctrl);
+        last_ac_control_gain_ = vout * smooth_conductance_slope(
+            v_ctrl, model_.Von, model_.Voff, model_.Ron, model_.Roff);
         state_changed_ = false;
     } else {
         // swload.c SWload.
@@ -398,8 +426,7 @@ void VSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
                        NumericMatrix& G, NumericMatrix& /*C*/) {
     // swacload.c SWacLoad: "just propagate the state" written by the
     // MODEINITSMSIG load, which copies state1. Any nonzero integer state,
-    // HYST_OFF included, takes the on conductance. The pswitch translation
-    // keeps its operating-point conductance.
+    // HYST_OFF included, takes the on conductance.
     double g = last_g_;
     if (!model_.smooth) {
         const int current_state = static_cast<int>(state0_[kSwitchState]);
@@ -409,12 +436,21 @@ void VSwitch::ac_stamp(const std::vector<double>& /*voltages*/,
     add_if_valid(G, off_pn_, -g);
     add_if_valid(G, off_np_, -g);
     add_if_valid(G, off_nn_,  g);
-    if (model_.control_input_resistance > 0.0) {
-        const double gc = 1.0 / model_.control_input_resistance;
-        add_if_valid(G, off_cp_cp_,  gc);
-        add_if_valid(G, off_cp_cn_, -gc);
-        add_if_valid(G, off_cn_cp_, -gc);
-        add_if_valid(G, off_cn_cn_,  gc);
+    if (model_.smooth) {
+        // The pswitch translation is linearized at the limited inputs of the
+        // operating-point load: +1/r on the port and d(I)/d(v_ctrl) on the
+        // control terminals, zero where the resistance is clamped. 47's
+        // cm_pswitch sets AC_GAIN(out,out) = -1/r and AC_GAIN(out,cntl_in) =
+        // -pi_pcntl (cfunc.mod MIF_AC branch), which MIFload stamps with the
+        // sign of the DC partials, and its pi_pcntl omits the chain-rule
+        // factor 1/(cntl_on-cntl_off); neither is copied. AC_GAIN(cntl_in,*)
+        // is never set (MIFload zeroes it), so the control port carries no
+        // load in .ac.
+        const double jctrl = last_ac_control_gain_;
+        add_if_valid(G, off_np_cp_,  jctrl);
+        add_if_valid(G, off_np_cn_, -jctrl);
+        add_if_valid(G, off_nn_cp_, -jctrl);
+        add_if_valid(G, off_nn_cn_,  jctrl);
     }
 }
 
