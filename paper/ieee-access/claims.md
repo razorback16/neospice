@@ -2,7 +2,7 @@
 
 This ledger lists every quantitative or novelty claim the paper makes or is
 expected to make. Each claim maps to an evidence file in this repository.
-Maintainer: agent I3 (2026-11-03). Update this ledger whenever `main.tex` adds
+Maintainer: agent I3 (2026-11-03); section 0 added 2026-11-11. Update this ledger whenever `main.tex` adds
 or changes a number.
 
 ## Status definitions
@@ -36,14 +36,44 @@ Evidence abbreviations:
 
 | Status | Count |
 |---|---:|
-| citable | 33 |
-| development-only | 12 |
-| missing | 3 |
-| superseded (do not cite) | 2 |
+| citable | 46 |
+| citable after an author decision (C8) | 1 |
+| development-only | 13 |
+| missing | 2 |
+| superseded (do not cite) | 4 |
+
+Section 0 holds the final evidence at the tag. Where a section 0 row
+supersedes an older row (K1, K2, G1–G3, I1–I3, R1, N1), cite the section 0
+row; the older row keeps its status for the record.
 
 Several citable rows have a partial status: some of their sub-claims are not
 citable. Those rows are G5 (times), I1 and I2 (ratios < 1.5× or < about 10×),
 and N3 (unvalidated). The Status column gives the exact scope of each row.
+
+## 0. Final evidence at the tag `ieee-access-evidence-2026-11-11` (`cf883ba`)
+
+All rows in this section were measured on 2026-11-11 from the clean tree at
+the tag, on an Apple M3 Ultra (32 cores, macOS). They supersede the rows they
+name. The tag is local and not pushed.
+
+| ID | Claim | Value | Evidence | Conditions | Status |
+|---|---|---|---|---|---|
+| B1 | Paired benchmark, ngspice 47 default Sparse | **2.36×** (2.360008342609204) equal-weight geomean of `total_us` medians, 42 of 42 workloads accepted; neospice lower median on 40 of 42 (losses `tran_diode_rc_grid_8` 0.911, `tran_bsim4_inv_chain_32` 0.997) | `IA/2026-11-11-benchmark/sparse/` | 30 pairs + 3 warmups per workload; the step began at a 1-min load of 3.22 (5-min 8.93) | **citable**. Different host and workload set from P1 (2.03×); do not compare the two directly. |
+| B2 | Paired benchmark, ngspice 47 with `option klu` | **1.71×** (1.709640751526149) over the 38 accepted workloads; 33 of 38 wins. Losses are the diode RC grids: 0.48–0.98 | `IA/2026-11-11-benchmark/klu/` | same | **citable**. State that the population is 38, not 42. Supersedes K1. |
+| B3 | KLU refusals | ngspice 47 with KLU refuses the 3 noise workloads; `op_ac_opa1632` fails output validation under KLU (normalized error 5.68e9) and qualifies under Sparse | same | deterministic | **citable**. Supersedes K2. |
+| C5 | Corpus run at the tag | primary MATCH 20,938 / MISMATCH 3 / NEO_ONLY 3,542 / NEO_TRIVIAL 1,147 / NG_ONLY 60 / BOTH_FAIL 6,987; driven MATCH 23,541 / MISMATCH 17 / NEO_ONLY 1,993 / NG_ONLY 61 / BOTH_FAIL 4,608; 62,897 fixtures in scope, complete | `IA/2026-11-11-corpus/` | ngspice 47 CLI, `ngbehavior=psa`, 120 s timeout, 24 jobs; `.op` only | **citable**. Disclose the C1s scope exclusion. |
+| C6 | Parity, unexcluded | MATCH / compared: primary **20,938 / 20,941** (99.986 %), driven **23,541 / 23,558** (99.928 %). Compared = MATCH + MISMATCH + any NG_ONLY no rejection criterion explains (none here) | `IA/2026-11-11-reference-stability/` (`parity-no-defects.json`) | corpus tolerance (reltol 1e-3, vntol 1e-6, abstol 1e-9) | **citable** |
+| C7 | Reference stability | 236 compared fixtures (96 primary, 140 driven) have an UNSTABLE 47 reference: a 1e-6 scaling of the deck's resistors or sources moves 47's own result past the corpus tolerance. Parity there: primary 96 / 96, driven 126 / 140 | same (`refstab-*`) | 47 only; no option changed | **citable** |
+| C8 | Parity on stable references, outside the proven 47 defect | primary **20,836 / 20,836**, driven **23,409 / 23,409**. The excluded defect is 47's PSpice-mode `pwrs` with a negative base (9 fixtures per variant, 6 match; the 3 that do not are the `tube.lib` 6l6, 6146, 6kg6) | same (`parity-with-defects.json`, `defects.json`) | as C6 | **citable only after the author confirms the `pwrs` exclusion**. Always report it with C6 and C7, never alone. Scope: this corpus, `.op`, the corpus tolerance. |
+| C9 | The 14 unstable driven mismatches | 10 Fairchild thermal models: the exact answer is −5 V by KCL; 47 errs by 1.1e-3 to 1.2e-2, neospice by at most 1.2e-3. `bfp740`: agrees at reltol 1e-9. 3 `irf.lib` IGBTs: each simulator lands on the other's point when seeded with it | `IA/2026-11-11-reference-stability/README.md` | diagnosis at `83c3266`; corpus results identical at the tag | **citable** as an explanation, not as a parity figure |
+| C10 | NG_ONLY is fully explained | 121 fixtures: 120 XSPICE `A` devices (rejected explicitly), 1 BSIM4 `VERSION=4.5.0` (`mch3383`, rejected explicitly; it matched before the rejection on BSIM4 4.8.3) | `IA/2026-11-11-corpus/`, `IA/2026-11-11-reference-stability/` | static criteria | **citable**. Say that `mch3383` left MATCH through the new rejection. |
+| D1 | Known-difference probes | 104 decks: 56 agree, 14 both reject, 21 only 47 rejects, 10 neospice refuses with a named error, 3 differ through a proven 47 defect, **0 differ silently** | `IA/2026-11-11-known-differences/`, `docs/source-compatibility.md` | deterministic | **citable** |
+| N1t | Parse robustness at the tag | **2,362** cases from **16** libraries; **2,343** clean in the isolated deck | `IA/2026-11-11-parse-robustness/` | as C5; trivial, timeout and disagreeing cases excluded | **citable**. Supersedes the N1 count; the N1 spot checks were made on the checkpoint 36 classification. |
+| G1t | Adjoint vs ngspice `.sens` at 201 parameters | `.sens`/adjoint **413×**; including the neospice parse **275×**; ng in-session FD/adjoint **105×**; agreement with `.sens` ≤ 2.3e-10 | `IA/2026-11-11-adjoint-scaling/` | paired, interleaved, 31 reps, 1-min load 1.1–1.3, not core-pinned | **citable**. Supersedes G1–G3. |
+| I2t | Incremental re-solve vs ngspice `alter` + rerun | meshes **21×** (`dc_mesh_32`) and **70×** (`dc_mesh_71`); against a fresh neospice solve 2.6× / 3.3×. Diode ladder 0.79× (a loss) | `IA/2026-11-11-incremental-resolve/` | paired, interleaved, 21 reps | **citable** for the ≥ 10× ratios; the loss must be reported. Supersedes I1/I2. |
+| I3t | Incremental results are exact | linear cases bit-identical to a fresh solve, within 8.7e-13 of ngspice; the op-amp DC and AC cases are within Newton tolerance of the fresh solve (not bit-identical) | same | load-independent | **citable**. Supersedes I3. |
+| R1t | Study reproducibility | 12/12 batches bit-identical at 1–24 workers for 4 netlists; 0/1,000 standalone mismatches (3 netlists) | `IA/2026-11-11-study-reproducibility/` | correctness check | **citable**. Supersedes R1. |
+| T1t | Test suite at the tag source | 1,932 of 1,932 tests pass against ngspice 47 (run on `a0767ba`; the two later commits change only docs and probe decks) | session log only | studio, macOS | development-only (no junit archived) |
 
 ## 1. Performance: release benchmark
 
@@ -104,11 +134,11 @@ and N3 (unvalidated). The Status column gives the exact scope of each row.
 | C2s | Excluded fixtures' former classes (disclosure) | ck36 primary MATCH 104 (103 both-trivial), MISMATCH 407, NEO_ONLY 327, NEO_TRIVIAL 1,292, BOTH_FAIL 101; driven MATCH 107, MISMATCH 491, NEO_ONLY 1,578, BOTH_FAIL 55 | same | checkpoint 36 | – | **citable** as disclosure, never as outcomes |
 | C3 | Corpus at the benchmark revision (in scope) | primary MATCH 20,117 / MISMATCH 864 / NEO_ONLY 3,856 / NEO_TRIVIAL 4,052 / NG_ONLY 30 / BOTH_FAIL 3,758; driven MATCH 22,773 / MISMATCH 779 / NEO_ONLY 5,339 / NG_ONLY 59 / BOTH_FAIL 1,270 | `IA/2026-11-03-corpus-amdlu-regression/summary.json`; `CO/2026-11-04-digital-scope/data/scoped-summary.json` (`run_2026_10_28`) | `b394d70` (scratch run) | loaded machine, 10 s timeout | development-only. The unscoped NG_ONLY rise from 224 to 541 is the digital rejection (triaged in `CO/2026-11-04-ngonly-investigation/`). In scope, NG_ONLY 30/59 equals the set that was already NG_ONLY at ck36. |
 | C4 | AMD-LU changes no corpus result | 58,821 bit-identical; 3 fixtures differ by ≤ 8.2e-16; the 4 status changes are all 10 s ngspice timeouts | `IA/2026-11-03-corpus-amdlu-regression/` | `b394d70` vs about `3fd9ca3` (working tree 21:08, after the commit) | `.op` only, so it cannot gate the tran/AC changes | development-only |
-| C5 | A release-quality corpus run at R2 or HEAD | – | none | – | – | **missing** (the latest complete archived run is checkpoint 36) |
+| C5old | A release-quality corpus run at R2 or HEAD | – | none | – | – | superseded by C5 in section 0 |
 | N1 | Parse robustness: ngspice 47 aborts on the shipped library, neospice simulates, and the isolated device matches ngspice | **1,854** cases from **17** libraries; **1,825** with no neospice skip/default warning in the isolated deck. About 17 distinct root defects, all outside the target declaration. 6 libraries hold 1,617 of the cases | `IA/2026-11-03-parse-robustness/` (`checkpoint36-summary.json`, classification `.json.gz`, script `IA/scripts/classify_parse_robustness.py`) | checkpoint 36 (identical counts in the `b394d70` dev run) | trivial undriven fixtures and reference timeouts excluded; seeded 20-case hand spot check, 20/20 valid | **citable** |
 | N2 | Share of trivial fixtures, and agreement rate where validatable (in scope) | 7,661 in-scope primary neo-ok/ng-fail; 3,809 (50%) trivial; where validatable, 1,854/1,937 (**95.7%**) agree. Unscoped: 9,280; 5,101 (55%); 1,854/1,957 (94.7%) | same; `CO/2026-11-04-digital-scope/data/robustness-scoped.json` | checkpoint 36 | same | **citable** |
 | N3 | Cases ngspice cannot simulate even after isolation (in scope) | 4,508 from 253 libraries (2,311 with no neospice skip/default warning; 104 libraries). Unscoped: 6,040 | same | checkpoint 36 | **no reference value**; 2,197 in-scope cases (3,729 unscoped) involve neospice skipping or defaulting input; one sample at 637 V | **citable only as an unvalidated count**. Do not present it as correct simulation. |
-| N5 | XSPICE digital code models stay in scope | 153 in-scope cases (six `Digital Logic/` libraries) reach an XSPICE digital `A` device, which neospice drops silently | `CO/2026-11-04-digital-scope/README.md`, `scope-digital-v1.json` (`diagnostics`) | manifest `c2c94732…` | static scan | **citable** as an open defect |
+| N5 | XSPICE digital code models stay in scope | 153 in-scope cases (six `Digital Logic/` libraries) reach an XSPICE digital `A` device. At the time of this row neospice dropped it silently; it now rejects it (C10) | `CO/2026-11-04-digital-scope/README.md`, `scope-digital-v1.json` (`diagnostics`) | manifest `c2c94732…` | static scan | superseded by C10 (fixed: explicit rejection) |
 | N4 | "Of 9,059 NEO_ONLY, 51% trivial, about 95% of the validatable rest genuine" | – | `results/compare_full_certified.json` era (June 2026 harness, ngspice-psa build, older revision) | June 2026 | not the ngspice 47 frozen experiment | superseded by N1/N2. Do not cite. |
 | F1 | Fuzzing found defects | 35 crash + 1 OOM inputs reduce to **8 defects**, all fixed in `f33a3e5`. Rounds: 720,452/119,520, 1,022,126/527,972 and 205,109/68,311 runs; 33/2/0 crashes | `docs/fuzzing.md`, `IA/2026-11-03-fuzzing-archive/` (log status lines, 36 input hashes), commit `f33a3e5` | `906930c` → `f33a3e5` | Clang 18 ASan+UBSan, 12 fork workers | **citable**. The "8" is a manual reduction documented in the commit; the inputs are hashed only (vendor-derived). |
 | F2 | HiSIM-HV transient was entirely broken (NQS-state out-of-bounds read) and is now bit-identical to ngspice on a test transient | – | `docs/fuzzing.md`, commit `f33a3e5`, its regression test | `f33a3e5` | – | **citable** |
@@ -139,9 +169,9 @@ and N3 (unvalidated). The Status column gives the exact scope of each row.
 1. **A3, A4**: the per-refactor cost ratio (5.7×) and the mesh reorder share
    (92%). Either drop them from the paper or profile again. The machine is
    loaded, so profile only as qualitative support.
-2. **C5**: no archived corpus run at R2 or HEAD. The paper can cite
-   checkpoint 36 and must state that it predates R2 by about 5 weeks.
-3. **T1**: archive a ctest junit for HEAD (1,342 tests). This needs a full
+2. **C8**: the author must confirm that the `pwrs` negative-base result is
+   treated as a proven ngspice 47 defect before C8 is cited.
+3. **T1t**: archive a ctest junit at the tag (1,932 tests). This needs a full
    test build with the reference library.
 4. A release-protocol benchmark of HEAD (AMD-LU work) does not exist, by the
    author's decision. K3 stays development-only.

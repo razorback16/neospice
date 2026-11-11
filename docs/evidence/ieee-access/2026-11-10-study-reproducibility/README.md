@@ -1,5 +1,7 @@
 # Bit-identical study reproducibility at the evidence tag
 
+> Superseded by [`../2026-11-11-study-reproducibility/`](../2026-11-11-study-reproducibility/README.md), measured at the tag `ieee-access-evidence-2026-11-11`.
+
 Status: **reproduced on 2026-11-10 at `ieee-access-evidence-2026-11-10`
 (`52e7418`).** This check verifies correctness, not timing, so machine load
 does not affect the result. It repeats the check documented in

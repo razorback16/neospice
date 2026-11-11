@@ -1,5 +1,7 @@
 # Adjoint AC gradient cost against ngspice 47 `.sens` and finite differences
 
+> Superseded by [`../2026-11-11-adjoint-scaling/`](../2026-11-11-adjoint-scaling/README.md), measured at the tag `ieee-access-evidence-2026-11-11`.
+
 Status: **measured on 2026-11-10 at `ieee-access-evidence-2026-11-10`
 (`52e7418`).** Both engines ran interleaved in one process. The machine was
 lightly loaded (see `uptime.txt`). `results.json` records no core affinity

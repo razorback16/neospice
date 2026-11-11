@@ -1,5 +1,7 @@
 # Incremental DC/AC re-solve latency after a parameter change
 
+> Superseded by [`../2026-11-11-incremental-resolve/`](../2026-11-11-incremental-resolve/README.md), measured at the tag `ieee-access-evidence-2026-11-11`.
+
 Status: **measured on 2026-11-10 at `ieee-access-evidence-2026-11-10`
 (`52e7418`).** These are same-process, interleaved paired timings. The machine
 was lightly loaded (see `uptime.txt`). `results.json` records no core affinity

@@ -1,0 +1,6 @@
+primary {'BOTH_FAIL': '6970->6987', 'MATCH': '20934->20938', 'MISMATCH': '7->3', 'NEO_ONLY': '3555->3542', 'NEO_TRIVIAL': '1151->1147', 'NG_ONLY': '60->60'}
+isolated_driven {'BOTH_FAIL': '4591->4608', 'MATCH': '23522->23541', 'MISMATCH': '37->17', 'NEO_ONLY': '2010->1993', 'NG_ONLY': '60->61'}
+NEO_ONLY     -> BOTH_FAIL    30
+MISMATCH     -> MATCH        24
+NEO_TRIVIAL  -> BOTH_FAIL    4
+MATCH        -> NG_ONLY      1

@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "source_manifest": {
+    "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/benchmark-sparse/run/manifest.json",
+    "bytes": 1226574,
+    "sha256": "775ebb502488459f02156fec76db8fb2c59b19a798139b21df7680b88d1f2073"
+  },
+  "source_pairs": {
+    "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/benchmark-sparse/run/pairs.jsonl",
+    "bytes": 537267925,
+    "sha256": "30b77e90423dd3798a52981f569ebf87186d6e24983dfb669d4ba085264ea2fa"
+  },
+  "generator": {
+    "path": "/Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-11/tools/report_paired_benchmark.py",
+    "bytes": 13284,
+    "sha256": "b762175183fb66771156609fd3e4572a71dbe5eb382d197e3e694c8c2698add9"
+  },
+  "python": "3.13.18 (main, Oct 25 2026, 18:31:23) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "matplotlib": "3.11.2",
+  "reference_version": 47,
+  "verify_only": false,
+  "population": [
+    "dc_ths4131",
+    "dc_divider",
+    "ac_ths4131_10",
+    "ac_ths4131_1000",
+    "ac_rc",
+    "tran_rc",
+    "tran_rlc",
+    "tran_pulse",
+    "noise_divider",
+    "sweep_divider",
+    "op_ac_ths4131",
+    "op_ac_opa1632",
+    "dc_mesh_10",
+    "dc_mesh_32",
+    "dc_mesh_71",
+    "dc_mesh_141",
+    "dc_diode_ladder_100",
+    "dc_diode_ladder_1000",
+    "dc_diode_ladder_5000",
+    "dc_diode_ladder_20000",
+    "ac_rc_grid_8",
+    "tran_rc_grid_8",
+    "ac_rc_grid_24",
+    "tran_rc_grid_24",
+    "ac_rc_grid_48",
+    "tran_rc_grid_48",
+    "noise_rc_grid_24",
+    "ac_diode_rc_grid_8",
+    "tran_diode_rc_grid_8",
+    "ac_diode_rc_grid_24",
+    "tran_diode_rc_grid_24",
+    "ac_diode_rc_grid_48",
+    "tran_diode_rc_grid_48",
+    "noise_diode_rc_grid_24",
+    "tran_bsim4_inv_chain_8",
+    "tran_bsim4_inv_chain_32",
+    "tran_bsim3_inv_chain_8",
+    "tran_bsim3_inv_chain_32",
+    "op_ac_bsim4_opamp",
+    "tran_bsim4_opamp",
+    "op_ac_bsim3_opamp",
+    "tran_bsim3_opamp"
+  ],
+  "validation_policy": null,
+  "artifacts": {
+    "qualification.csv": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/qualification.csv",
+      "bytes": 3293,
+      "sha256": "00f295b1168ac3a4e0c07cf0398454e1c40eb34d325da53501582a8b5414ee70"
+    },
+    "qualification.pdf": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/qualification.pdf",
+      "bytes": 23709,
+      "sha256": "4688a5212233073bbb3b37a2561a2fff48337495851bada64afe10c3f9313336"
+    },
+    "qualification.svg": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/qualification.svg",
+      "bytes": 54364,
+      "sha256": "dcd755a8bd2083a002bb6a6742b2420f3d73426319328b2501272ce416324211"
+    },
+    "report.md": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/report.md",
+      "bytes": 2510,
+      "sha256": "ad4b5436cf8ab31af321b20bfaede5ab719e0a34b40d5fdf22b6b30e3350ba26"
+    },
+    "timing-total.pdf": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/timing-total.pdf",
+      "bytes": 38071,
+      "sha256": "dea8980b1178b43e6319da941943d2279f7208f221f8cc3e838f9262d07e5e78"
+    },
+    "timing-total.svg": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/timing-total.svg",
+      "bytes": 96657,
+      "sha256": "91c048b332e93049a725a98f2e3a7363c4c55ce6ea67d3841a9480eed719e60e"
+    },
+    "timings.csv": {
+      "path": "/Users/subhagato/Codes/evidence/ieee-access-evidence-2026-11-11/report-sparse/timings.csv",
+      "bytes": 17333,
+      "sha256": "ce267af55eec64bc1a12153373807919dd6938c36508e6722f1c2ddc0658d9e3"
+    }
+  },
+  "limits": [
+    "Pre/post hashes detect persistent changes, not every transient mutation.",
+    "Build/source association requires the recorded build verification; inventory alone does not prove a clean rebuild.",
+    "System observations do not prove absence of competing host jobs.",
+    "Literal include/startup reader supports the declared benchmark inputs, not arbitrary SPICE control scripts."
+  ]
+}

@@ -1,0 +1,366 @@
+{
+  "run": "/Users/subhagato/Codes/corpus/final-ieee-access-evidence-2026-11-11",
+  "refstab": "/Users/subhagato/Codes/corpus/refstab-final-ieee-access-evidence-2026-11-11",
+  "criteria": {
+    "xspice-code-models-v1": "An A instance whose last token names a visible .model card. neospice implements no XSPICE code models and rejects every such card.",
+    "unimplemented-device-types-v1": "An N, P, U or Y instance one of whose tokens names a visible .model card. ngspice 47 builds these device types (inppas2.c); neospice does not implement them.",
+    "unimplemented-model-selection-v1": "An M instance whose model is an NMOS/PMOS card that, after the PSpice-mode level remap of inpcompat.c (LEVEL=6/7 to BSIM3v32, LEVEL=8 to BSIM4v5), selects an ngspice 47 device neospice lacks: BSIM3 (LEVEL 8/49) VERSION 3.0/3.1, BSIM4 (LEVEL 14/54) VERSION 4.0-4.6, HiSIM_HV (LEVEL 73) VERSION 1.1/1.2, or LEVEL 6 (outside PSpice mode), 55, 56, 57 or 60.",
+    "switch-control-not-v-source-v1": "A W instance whose controlling name is an E, H or B instance in the same scope. neospice supports only a V source as W control.",
+    "device-head-separators-v1": "An E, F, G or H card whose POLY reading by MIFgettok (enhtrans.c needs_translating, after the inp_poly_2g6_compat insertion) and fourth white-space field after the name and output nodes disagree; or a top-level R, C, L or model-device card whose name or node fields, read as ngspice 47 INPgetNetTok reads them, put zero or several fields in one white-space token, and whose model no card with one field per head token names (47 then finds the model by white-space tokens, inp_rem_unused_models). An S or W card with a PSpice VSWITCH or ISWITCH model that becomes a code model is exempt.",
+    "voltage-source-rf-port-v1": "A V instance with a PORTNUM, PWR or FREQ parameter token after its nodes. ngspice 47 builds an RF port (or replaces the waveform by the port source); neospice does not implement RF ports.",
+    "temperature-expression-model-v1": "An instance whose model gives LEVEL, T_MEASURED, T_ABS, T_REL_GLOBAL or T_REL_LOCAL as an expression of TEMPER, or an O instance whose LTRA model has any TEMPER expression. neospice evaluates neither."
+  },
+  "scope_note": "Each criterion holds when the expanded subcircuit hierarchy of the fixture (the deck, the files it includes, and every subcircuit body reachable through X instances) has such a card. The tests read only the input netlist and library text, with the PSpice compatibility mode the corpus runs ngspice 47 in (psa).",
+  "sha256": "e21f98448220886ab686bbc0c5c6f22a57619f2f85b26626e090f69da06864a4",
+  "digital_scope_sha256": "b609be271c7fb568d3c38f1509644a8666d614120ba7fb0ff9dd6b937994e656",
+  "defects": [],
+  "variants": {
+    "isolated_driven": {
+      "status_counts": {
+        "BOTH_FAIL": 4608,
+        "MATCH": 23541,
+        "MISMATCH": 17,
+        "NEO_ONLY": 1993,
+        "NG_ONLY": 61
+      },
+      "parity_all": {
+        "match": 23541,
+        "compared": 23558,
+        "parity": 0.9992783767722218
+      },
+      "parity_by_bucket": {
+        "stable": {
+          "match": 23415,
+          "compared": 23418,
+          "parity": 0.9998718934153216
+        },
+        "unstable": {
+          "match": 126,
+          "compared": 140,
+          "parity": 0.9
+        }
+      },
+      "criterion_hits_by_status": {
+        "unimplemented-model-selection-v1 NG_ONLY": 1,
+        "xspice-code-models-v1 BOTH_FAIL": 93,
+        "xspice-code-models-v1 NG_ONLY": 60
+      },
+      "compared_fixtures_with_criterion_hits": [],
+      "failures": [
+        {
+          "bucket": "stable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-1e5d7b90f71665597e8ea4e21150dae733299198fbae6e9f32728f4bbc433d7a",
+          "identity": {
+            "file": "uncategorized/spice_complete/tube.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6146",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "stable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-6f9cd96d10c55a2750afdd5d62b9acce3e5bff5b01c3d8d4bb608a4dc6a72ab6",
+          "identity": {
+            "file": "uncategorized/spice_complete/tube.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6l6",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "stable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-a90f61c4bccc137f9865e035c53402c99ee3a4444edacfcd963e92b298b73fce",
+          "identity": {
+            "file": "uncategorized/spice_complete/tube.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6kg6",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-0b33b94244c07f6503a3281d4da75808752fd98c01ceead1eb00a24be840192e",
+          "identity": {
+            "file": "uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "708thmal",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-0d44e5c5c9744ac48b11ec05db903377cfa6953c59d8b5504589eddee6daa8ff",
+          "identity": {
+            "file": "uncategorized/spice_complete/fairch.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "832pthm_fc",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-24a7d70336ca0d8e247be7be00186bc5875b928d927393d518d9dc3c05031888",
+          "identity": {
+            "file": "uncategorized/spice_complete/irf.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "irg4bc10ud_ir",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-38021723c22bee1299b661bd8d0ae7ba729f721ca5ad3711e0c1e0f259eb3856",
+          "identity": {
+            "file": "uncategorized/spice_complete/fairch.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "7030plthm_fc",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-48a815f4a356daae9e3b66e4e5c971df5a2e1b57d7a8cb519ba96a1f240172c8",
+          "identity": {
+            "file": "uncategorized/spice_complete/fairch.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "7030blthm_fc",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-48a9aa0a3e0543f29bffa4a591f512124fa5a322df499d9d7b57726de198a75b",
+          "identity": {
+            "file": "uncategorized/spice_complete/fairch.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "8304pthm_fc",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-4ea1cb378770d6e42f2bb07b612bd7ce0068daef5d55a6260f1d09512b88cc5e",
+          "identity": {
+            "file": "uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "706thmal",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-5629e7b280efa92c4a51e313a01470b3b922bfd6055653e0782bd8fdb7c7a058",
+          "identity": {
+            "file": "uncategorized/spice_complete/fairch.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6670althm_fc",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-7b6be66cefc4f40e5f83f10ac0e139a260229f711548e26abd7585e03cf209b4",
+          "identity": {
+            "file": "uncategorized/Bordodynovs Electronics Lib/sub/Infineon-RFTransistor-SPICE.lib-SM-v02_10-EN.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "bfp740",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-7e9f30e1b3671b1261168baf18e010a2e424e65eae8647ac74f99031dadd35df",
+          "identity": {
+            "file": "uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "705thmal",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-a31dfa3a3d6d93d051a3968301d57bebc82dead5279f29de3489a902d7b0f4e4",
+          "identity": {
+            "file": "uncategorized/Bordodynovs Electronics Lib/sub/fairchild_NMOS.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "7060lthm",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-a90486ea07441652a8ef2eea85c6872466f0837b40f9b9a555acb64da419d49c",
+          "identity": {
+            "file": "uncategorized/spice_complete/irf.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "irg4rc10ud_ir",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-da9e568963b3366f18549d0a5005d08ff914fa69c92d4ec0cdb7beb43c1960f5",
+          "identity": {
+            "file": "uncategorized/spice_complete/fairch.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "7030lthm_fc",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "unstable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-de94a6a462b38279f5587972e60a299872d3ebcaf664f71ee67123a2f4191433",
+          "identity": {
+            "file": "uncategorized/spice_complete/irf.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "irgbc30ud2_ir",
+            "occurrence": 1
+          },
+          "defect": null
+        }
+      ],
+      "ng_only": {
+        "total": 61,
+        "explained": 61,
+        "by_criterion": {
+          "unimplemented-model-selection-v1": 1,
+          "xspice-code-models-v1": 60
+        },
+        "unexplained": []
+      }
+    },
+    "primary": {
+      "status_counts": {
+        "BOTH_FAIL": 6987,
+        "MATCH": 20938,
+        "MISMATCH": 3,
+        "NEO_ONLY": 3542,
+        "NEO_TRIVIAL": 1147,
+        "NG_ONLY": 60
+      },
+      "parity_all": {
+        "match": 20938,
+        "compared": 20941,
+        "parity": 0.9998567403657896
+      },
+      "parity_by_bucket": {
+        "stable": {
+          "match": 20842,
+          "compared": 20845,
+          "parity": 0.9998560805948669
+        },
+        "unstable": {
+          "match": 96,
+          "compared": 96,
+          "parity": 1.0
+        }
+      },
+      "criterion_hits_by_status": {
+        "device-head-separators-v1 BOTH_FAIL": 30,
+        "unimplemented-model-selection-v1 BOTH_FAIL": 3,
+        "xspice-code-models-v1 BOTH_FAIL": 93,
+        "xspice-code-models-v1 NG_ONLY": 60
+      },
+      "compared_fixtures_with_criterion_hits": [],
+      "failures": [
+        {
+          "bucket": "stable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-1e5d7b90f71665597e8ea4e21150dae733299198fbae6e9f32728f4bbc433d7a",
+          "identity": {
+            "file": "uncategorized/spice_complete/tube.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6146",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "stable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-6f9cd96d10c55a2750afdd5d62b9acce3e5bff5b01c3d8d4bb608a4dc6a72ab6",
+          "identity": {
+            "file": "uncategorized/spice_complete/tube.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6l6",
+            "occurrence": 1
+          },
+          "defect": null
+        },
+        {
+          "bucket": "stable",
+          "status": "MISMATCH",
+          "case_id": "case-v1-a90f61c4bccc137f9865e035c53402c99ee3a4444edacfcd963e92b298b73fce",
+          "identity": {
+            "file": "uncategorized/spice_complete/tube.lib",
+            "kind": "subckt",
+            "scope": [],
+            "name": "6kg6",
+            "occurrence": 1
+          },
+          "defect": null
+        }
+      ],
+      "ng_only": {
+        "total": 60,
+        "explained": 60,
+        "by_criterion": {
+          "xspice-code-models-v1": 60
+        },
+        "unexplained": []
+      }
+    }
+  }
+}

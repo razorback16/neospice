@@ -1,5 +1,7 @@
 # Final KiCad corpus run at the evidence tag
 
+> Superseded by [`../2026-11-11-corpus/`](../2026-11-11-corpus/README.md), measured at the tag `ieee-access-evidence-2026-11-11`.
+
 Status: **measured on 2026-11-10 at `ieee-access-evidence-2026-11-10` (`52e7418`),
 clean tree.** This is the final corpus run. It compares neospice
 with the checksum-pinned ngspice 47 on the frozen KiCad corpus. It checks

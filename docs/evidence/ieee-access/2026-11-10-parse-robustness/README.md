@@ -1,5 +1,7 @@
 # Vendor-library parse robustness: cases neospice simulates and ngspice 47 cannot
 
+> Superseded by [`../2026-11-11-parse-robustness/`](../2026-11-11-parse-robustness/README.md), measured at the tag `ieee-access-evidence-2026-11-11`.
+
 Status: **measured on 2026-11-10 from the final corpus run at
 `ieee-access-evidence-2026-11-10` (`52e7418`).** The input is the run in
 [`../2026-11-10-corpus/`](../2026-11-10-corpus/README.md). The classification

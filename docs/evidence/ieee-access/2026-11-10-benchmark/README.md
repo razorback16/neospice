@@ -1,5 +1,7 @@
 # Final paired benchmark at the evidence tag
 
+> Superseded by [`../2026-11-11-benchmark/`](../2026-11-11-benchmark/README.md), measured at the tag `ieee-access-evidence-2026-11-11`.
+
 Status: **measured on 2026-11-10 at `ieee-access-evidence-2026-11-10`
 (`52e7418`), clean tree, on an Apple M3 Ultra (32 cores) running macOS.** This
 is the final benchmark. The harness is `bench_comprehensive` built

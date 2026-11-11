@@ -1,0 +1,91 @@
+{
+  "run": "/Users/subhagato/Codes/corpus/final-ieee-access-evidence-2026-11-11",
+  "factor": 1.000001,
+  "fixtures": 62897,
+  "counts": [
+    {
+      "variant": "isolated_driven",
+      "state": "NO_REFERENCE",
+      "corpus_status": "BOTH_FAIL",
+      "n": 4608
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "NO_REFERENCE",
+      "corpus_status": "NEO_ONLY",
+      "n": 1993
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "STABLE",
+      "corpus_status": "MATCH",
+      "n": 23415
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "STABLE",
+      "corpus_status": "MISMATCH",
+      "n": 3
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "STABLE",
+      "corpus_status": "NG_ONLY",
+      "n": 61
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "UNSTABLE",
+      "corpus_status": "MATCH",
+      "n": 126
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "UNSTABLE",
+      "corpus_status": "MISMATCH",
+      "n": 14
+    },
+    {
+      "variant": "primary",
+      "state": "NO_REFERENCE",
+      "corpus_status": "BOTH_FAIL",
+      "n": 6987
+    },
+    {
+      "variant": "primary",
+      "state": "NO_REFERENCE",
+      "corpus_status": "NEO_ONLY",
+      "n": 3542
+    },
+    {
+      "variant": "primary",
+      "state": "NO_REFERENCE",
+      "corpus_status": "NEO_TRIVIAL",
+      "n": 1147
+    },
+    {
+      "variant": "primary",
+      "state": "STABLE",
+      "corpus_status": "MATCH",
+      "n": 20842
+    },
+    {
+      "variant": "primary",
+      "state": "STABLE",
+      "corpus_status": "MISMATCH",
+      "n": 3
+    },
+    {
+      "variant": "primary",
+      "state": "STABLE",
+      "corpus_status": "NG_ONLY",
+      "n": 60
+    },
+    {
+      "variant": "primary",
+      "state": "UNSTABLE",
+      "corpus_status": "MATCH",
+      "n": 96
+    }
+  ]
+}

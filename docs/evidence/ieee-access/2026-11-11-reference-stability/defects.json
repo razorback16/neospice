@@ -1,0 +1,7 @@
+[
+  {
+    "defect_id": "ngspice47-pwrs-negative-base",
+    "pattern": "(?i)\\bpwrs\\s*\\(",
+    "citation": "In PSpice mode ngspice 47 defines .func pwrs(x, a) { sgn(x) * pow(x, a) } (frontend/inpcompat.c:701). pow is PTpower (spicelib/parser/ptfuncs.c:69-88): for x < 0 it returns pow(x, round(a)) when a is an integer and 0 otherwise, so pwrs(-x, 1) = +|x| and pwrs(-x, 1.5) = 0. PSpice defines PWRS(x, y) = -|x|^y for x < 0 (PSpice User's Guide v10.2, Table 3-4). neospice evaluates the PSpice definition; with 47's form substituted it reproduces 47 on the tube.lib fixtures. pwr follows 47 in PSpice mode (pwr is pow there). Pinned by ParserPsaCompare.PwrsNegativeBaseIsPspiceNotNgspice47. Membership: any fixture whose reachable cards call pwrs."
+  }
+]
