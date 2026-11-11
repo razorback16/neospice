@@ -1580,10 +1580,14 @@ std::vector<TokenizedLine> expand_instance(
                     new_line.tokens.push_back(subst_node(a));
                 value_start = 1 + consumed;
             } else {
-                // Tokens 1..ncount: node names — substitute
-                for (int i = 1; i <= ncount && static_cast<size_t>(i) < line.tokens.size(); ++i) {
-                    new_line.tokens.push_back(subst_node(line.tokens[i]));
-                }
+                // The ncount node names. ngspice 47 translate() reads them
+                // with gettok_node (frontend/subckt.c, default and e/f/g/h
+                // branches), so '(' ')' ',' separate them: "(a)" is node a.
+                size_t consumed = 0;
+                auto atoms = extract_node_atoms(line.tokens, 1, ncount, consumed);
+                for (const auto& a : atoms)
+                    new_line.tokens.push_back(subst_node(a));
+                value_start = 1 + consumed;
             }
 
             // E/G POLY form: emit "POLY(N)", substitute the 2*N control node

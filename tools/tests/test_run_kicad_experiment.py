@@ -30,6 +30,9 @@ def test_required_observables_from_generated_ports_and_sources():
     assert runner.expected_observables('* deck\n.include "x"\nVCC supply 0 5\nX1 out supply 0 MOD PARAMS: x=1\nR1 out 0 1k\n.op\n.end\n') == ['i(vcc)','v(out)','v(supply)']
     with pytest.raises(ValueError):runner.expected_observables('* empty\n.op\n.end\n')
     with pytest.raises(ValueError):runner.expected_observables('Y1 a b model\n')
+    # Node names as 47 INPgetNetTok reads them (inpgtok.c): '(x)' is x and
+    # 'net_(analog)' is the node net_(analog, saved as v(net_(analog).
+    assert runner.expected_observables('X1 a net_(analog) MOD\nR_(analog) net_(analog) (0) 1k\nR2 a (x) 1k\n') == ['v(a)','v(net_(analog)','v(x)']
 
 
 @pytest.mark.parametrize('version,accepted', [('47', True), ('42', False), ('48', False), ('470', False), ('47-dev', False), ('unknown', False)])

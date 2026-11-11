@@ -206,13 +206,14 @@ struct ParseState {
     // ngspice 47 newcompat.ps for this parse (NetlistParser::ps_mode).
     bool ps_mode = false;
 
-    // node_raw helper
+    // node_raw helper: the circuit node of a node token on a device card,
+    // named as ngspice 47 INPgetNetTok reads it (inp_net_tok_name).
     std::function<int32_t(const std::string&)> node_raw;
 
     explicit ParseState(Circuit& c, const std::unordered_map<std::string, SubcircuitDef>& defs)
         : ckt(c), subcircuit_defs(defs) {
         node_raw = [this](const std::string& s) -> int32_t {
-            return static_cast<int32_t>(ckt.node(s));
+            return static_cast<int32_t>(ckt.node(inp_net_tok_name(s)));
         };
     }
 };

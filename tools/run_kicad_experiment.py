@@ -38,6 +38,17 @@ def file_record(path):
     return dict(path=str(path), sha256=digest(path.read_bytes()), bytes=path.stat().st_size)
 
 
+def net_tok_name(token):
+    """The node name ngspice 47 INPgetNetTok (spicelib/parser/inpgtok.c) reads
+    from one token: leading '=', '(', ')', ',' are skipped and the name ends at
+    '=', ',' or ')', so '(x)' is x and 'net_(analog)' is 'net_(analog'."""
+    name = token.lstrip('=(),')
+    for i, c in enumerate(name):
+        if c in '=,)\r':
+            return name[:i]
+    return name
+
+
 def expected_observables(text):
     """Public nodes/source currents from the limited historical fixture grammar.
 
@@ -60,12 +71,12 @@ def expected_observables(text):
                 body.append(token)
             if len(body) < 2:
                 raise ValueError('malformed generated X instance')
-            nodes.update(body[:-1])
+            nodes.update(net_tok_name(t) for t in body[:-1])
         elif kind in widths:
             # POLY is covered by a separate explicit preflight expectation.
             if len(tokens) <= widths[kind]:
                 raise ValueError('malformed generated element')
-            nodes.update(tokens[1:1 + widths[kind]])
+            nodes.update(net_tok_name(t) for t in tokens[1:1 + widths[kind]])
             if kind == 'v':
                 currents.add('i(' + tokens[0] + ')')
         else:

@@ -927,3 +927,79 @@ L1 n2 0 DX 1u
 .end
 )", "incorrect model type", "incorrect model type");
 }
+
+// The INP2x device parsers read node names with INPgetNetTok (inpgtok.c:
+// 150-232): '(' ')' ',' '=' before a name are skipped and ')' ',' '=' end it,
+// so "(x)" is node x, "(0)" is ground, "y)" is y and "net_(analog)" is the node
+// net_(analog. A subcircuit body reads its nodes with gettok_node (subckt.c
+// translate), so "(a)" there is a; an X actual keeps its text (settrans uses
+// gettok) and the body card that receives it cuts it as INPgetNetTok does.
+// The node names must agree, not only the values: a node that 47 merges with
+// another must not stay a separate node.
+TEST(InputErrorParity, DeviceNodeTokensReadAsInpGetNetTok) {
+    const auto check = [](const std::string& name, const std::string& text,
+                          const std::string& must_have) {
+        const auto path = write_deck(name, text);
+        NgspiceRunner ngspice;
+        const auto expected = ngspice.run_dc(path);
+        ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+        Simulator sim;
+        auto ckt = sim.load(path);
+        const auto actual = sim.run_dc(ckt);
+        ASSERT_TRUE(actual.status.converged);
+        const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+        std::string exp_names, act_names;
+        for (const auto& [n, v] : expected.node_voltages) exp_names += n + " ";
+        for (const auto& [n, v] : actual.node_voltages) act_names += n + " ";
+        EXPECT_EQ(exp_names, act_names);
+        EXPECT_NE(exp_names.find(must_have), std::string::npos) << exp_names;
+    };
+    check("net_tok_top", R"(node tokens on top-level device cards
+V1 in 0 1
+R1 in net_(analog) 1k
+R_(analog) net_(analog) 0 100k
+R2 in (x) 1k
+R3 x 0 1k
+R4 in (y 2k
+R5 y) 0 2k
+C1 (x) 0 1p
+L1 x (z) 1u
+R6 z (0) 3k
+E1 (e1) (0) (x) 0 2
+R7 e1 0 1k
+G1 (0) g1 (x) (0) 1m
+R8 g1 0 1k
+B1 (bo) (0) v=v(x)*2
+RB bo 0 1k
+J1 (in) (x) (0) jm
+.model jm njf
+H1 h1 (0) V1 1
+RH h1 0 1k
+S1 (s1) (0) (in) (0) sm
+.model sm sw vt=0.5
+RS s1 in 1k
+W1 (w1) (0) V1 wm
+.model wm csw it=1m
+RW w1 in 1k
+.op
+.end
+)", "net_(analog");
+    check("net_tok_subckt", R"(node tokens in a subcircuit
+.subckt s1 p q (analog)
+R1 p q 1k
+R3 (a) b 1k
+R4 b 0 1k
+E1 (eo) (0) (p) (q) 2
+RE eo 0 1k
+G1 0 go p (q) 1m
+RG go 0 1k
+.ends
+V1 in 0 1
+R1 in net_(analog) 1k
+X1 net_(analog) 0 net2_(analog) s1
+R_(analog) net2_(analog) 0 100k
+.op
+.end
+)", "net2_(analog");
+}

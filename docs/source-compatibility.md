@@ -115,6 +115,31 @@ specific inductance) are recomputed with them; 47 computes them once at
 setup. `NativePassive47Test.*` in `tests/unit/test_native_passive47.cpp`
 compares each item with ngspice 47.
 
+## Node names on device cards
+
+Node names are read as ngspice 47 reads them:
+
+- The device parsers (`INP2R`, `INP2E`, `INP2V` and the rest of
+  `spicelib/parser/inp2*.c`) read nodes with `INPgetNetTok` (`inpgtok.c`). It
+  skips '(' ')' ',' '=' before a name and ends the name at ')' ',' '='. A '('
+  inside a name is part of the name. So `(x)` and `x)` are node `x`, `(0)` is
+  ground, and `net_(analog)` is the node `net_(analog`, saved as
+  `v(net_(analog)`. This applies to the output nodes of E, G, F and H, the
+  linear E/G control nodes, and the S and W nodes.
+- A POLY card is read with `MIFgettok` (`enhtrans.c`), where '(' also
+  separates names. A linear E or G card is a POLY card when
+  `inp_poly_2g6_compat` adds `poly(1)` to it, e.g. `E2 e2 0 p(q) 0 1` at the
+  top level, which reads its control nodes as `p` and `q`.
+- In a subcircuit body, `translate()` (`subckt.c`) reads the nodes with
+  `gettok_node`, where '(' ')' ',' all separate names, so `(a)` is the local
+  node `a`. An X card keeps each actual node as written (`settrans` uses
+  `gettok`). A body card that receives the actual `net_(analog)` reads it as
+  `net_(analog`, so it joins the top-level node of that name.
+
+Two cases are not read as 47 reads them. Instance names keep their
+parentheses (47 names `V_(a)` `v_(a`), and one white-space token in a node
+position is one node (47 reads `a,b` as two nodes).
+
 ## AC frequency grids
 
 For a DEC AC sweep covering less than one decade, the candidate uses the fixed

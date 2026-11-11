@@ -42,6 +42,25 @@ std::vector<std::string> split_card_tokens(const std::string& text);
 // Parse a SPICE number with optional suffix (k, meg, u, n, p, f, etc.)
 double parse_spice_number(const std::string& str);
 
+// The node name ngspice 47 INPgetNetTok (spicelib/parser/inpgtok.c:150-232)
+// reads from one white-space token. It skips a leading run of '=', '(', ')'
+// and ',' and ends the name at '=', ',', ')' or '\r'; '(' inside the name is
+// kept. So "(x)" is "x", "(0)" is ground "0" and "net_(analog)" is
+// "net_(analog". Every INP2x device parser reads its nodes this way.
+inline std::string inp_net_tok_name(const std::string& tok) {
+    std::size_t b = 0;
+    while (b < tok.size() && (tok[b] == '=' || tok[b] == '(' || tok[b] == ')' ||
+                              tok[b] == ',' || tok[b] == ' ' || tok[b] == '\t'))
+        ++b;
+    std::size_t e = b;
+    while (e < tok.size() && tok[e] != ' ' && tok[e] != '\t' && tok[e] != '\r' &&
+           tok[e] != '=' && tok[e] != ',' && tok[e] != ')')
+        ++e;
+    if (e == b && e < tok.size()) ++e;  // "Weird items, 1 char"
+    if (b == 0 && e == tok.size()) return tok;
+    return tok.substr(b, e - b);
+}
+
 /// parse_spice_number truncated to int, as ngspice does for integer fields.
 /// Throws ParseError when the value is not finite or does not fit in an int.
 int parse_spice_int(const std::string& str);

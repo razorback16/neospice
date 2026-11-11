@@ -360,11 +360,19 @@ static PolyHeader parse_poly_header(const std::vector<std::string>& tokens,
     return h;
 }
 
+// Reads node names across white-space tokens. The default rule is gettok_node
+// and MIFgettok (misc/string.c, xspice/mif/mifutil.c): '(', ')' and ',' all
+// separate names. The NetTok rule is ngspice 47 INPgetNetTok
+// (spicelib/parser/inpgtok.c:150-232), which the INP2x device parsers use:
+// '(' ')' ',' '=' before a name are skipped and ')' ',' '=' end it, but a '('
+// inside a name is part of it ("net_(analog)" reads as "net_(analog").
 class NodeAtomScanner {
 public:
+    enum class Rule { GettokNode, NetTok };
+
     NodeAtomScanner(const std::vector<std::string>& tokens, size_t tok_index,
-                    size_t char_offset = 0)
-        : tokens_(tokens), idx_(tok_index), off_(char_offset) {}
+                    size_t char_offset = 0, Rule rule = Rule::GettokNode)
+        : tokens_(tokens), idx_(tok_index), off_(char_offset), rule_(rule) {}
 
     // Fetch the next node atom. Returns false when the token stream is
     // exhausted with no further atom.
@@ -374,7 +382,11 @@ public:
             const std::string& tok = tokens_[idx_];
             while (off_ < tok.size()) {
                 char c = tok[off_];
-                if (c == '(' || c == ')' || c == ',') {
+                const bool sep = rule_ == Rule::NetTok
+                                     ? (c == ')' || c == ',' || c == '=' ||
+                                        (c == '(' && out.empty()))
+                                     : (c == '(' || c == ')' || c == ',');
+                if (sep) {
                     ++off_;
                     if (!out.empty()) return true;
                     continue;  // skip leading delimiters
@@ -410,6 +422,7 @@ private:
     const std::vector<std::string>& tokens_;
     size_t idx_;
     size_t off_;
+    Rule rule_;
 };
 
 // Parse the PWL point list of an E/G TABLE form. ngspice's gettok_node treats
@@ -2840,7 +2853,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             case 's': case 'w': {
                 // S: 4 node atoms; W: 2 node atoms and the controlling source.
                 const int atoms = instance[leaf] == 's' ? 4 : 3;
-                NodeAtomScanner scanner(line.tokens, 1);
+                NodeAtomScanner scanner(line.tokens, 1, 0, NodeAtomScanner::Rule::NetTok);
                 std::string node;
                 bool complete = true;
                 for (int i = 0; i < atoms; ++i) complete = scanner.next(node) && complete;
@@ -4245,13 +4258,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 deferred_asrcs.push_back(std::move(bd));
 
             } else {
-                // Linear form. Control nodes follow gettok_node semantics, so
-                // all of "nc+ nc-", "(nc+,nc-)" and "(nc+ nc-)" parse alike.
+                // Linear form. INP2E/INP2G read the control nodes with
+                // INPgetNetTok, so "nc+ nc-", "(nc+,nc-)" and "(nc+ nc-)"
+                // parse alike.
                 int32_t ncp, ncn;
                 double gain;
                 size_t gain_idx;
                 {
-                    NodeAtomScanner csc(tokens, 3 - e_tok_offset);
+                    NodeAtomScanner csc(tokens, 3 - e_tok_offset, 0,
+                                        NodeAtomScanner::Rule::NetTok);
                     std::string s_ncp, s_ncn;
                     if (!csc.next(s_ncp) || !csc.next(s_ncn)) {
                         card_error("Line %d: VCVS requires name, np, nn, nc+, nc-, gain", line.line_number);
@@ -4526,13 +4541,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 deferred_asrcs.push_back(std::move(bd));
 
             } else {
-                // Linear form. Control nodes follow gettok_node semantics, so
-                // all of "nc+ nc-", "(nc+,nc-)" and "(nc+ nc-)" parse alike.
+                // Linear form. INP2E/INP2G read the control nodes with
+                // INPgetNetTok, so "nc+ nc-", "(nc+,nc-)" and "(nc+ nc-)"
+                // parse alike.
                 int32_t ncp, ncn;
                 double gm;
                 size_t gm_idx;
                 {
-                    NodeAtomScanner csc(tokens, 3 - g_tok_offset);
+                    NodeAtomScanner csc(tokens, 3 - g_tok_offset, 0,
+                                        NodeAtomScanner::Rule::NetTok);
                     std::string s_ncp, s_ncn;
                     if (!csc.next(s_ncp) || !csc.next(s_ncn)) {
                         card_error("Line %d: VCCS requires name, np, nn, nc+, nc-, gm", line.line_number);
@@ -4574,7 +4591,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             std::vector<std::string> htoks_storage;
             const std::vector<std::string>* htoks = &tokens;
             if (tokens[1].size() > 1 && tokens[1][0] == '(') {
-                NodeAtomScanner hsc(tokens, 1);
+                NodeAtomScanner hsc(tokens, 1, 0, NodeAtomScanner::Rule::NetTok);
                 std::string hnp, hnn;
                 if (hsc.next(hnp) && hsc.next(hnn)) {
                     htoks_storage.push_back(tokens[0]);
@@ -4644,7 +4661,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             std::vector<std::string> ftoks_storage;
             const std::vector<std::string>* ftoks = &tokens;
             if (tokens[1].size() > 1 && tokens[1][0] == '(') {
-                NodeAtomScanner fsc(tokens, 1);
+                NodeAtomScanner fsc(tokens, 1, 0, NodeAtomScanner::Rule::NetTok);
                 std::string fnp, fnn;
                 if (fsc.next(fnp) && fsc.next(fnn)) {
                     ftoks_storage.push_back(tokens[0]);
@@ -4913,7 +4930,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 card_error("Line %d: S element requires name, n+, n-, nc+, nc-, modelname", line.line_number);
                 continue;
             }
-            NodeAtomScanner s_scan(tokens, 1);
+            NodeAtomScanner s_scan(tokens, 1, 0, NodeAtomScanner::Rule::NetTok);
             std::string s_np, s_nn, s_ncp, s_ncn;
             if (!s_scan.next(s_np) || !s_scan.next(s_nn) ||
                 !s_scan.next(s_ncp) || !s_scan.next(s_ncn)) {
@@ -4948,7 +4965,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             // ngspice 47 INP2W reads both nodes and the controlling source
             // with INPgetNetTok, which skips '(', ')' and ',' as separators,
             // so "(n+,n-) (Vsense)" is the same card as "n+ n- Vsense".
-            NodeAtomScanner w_scan(tokens, 1);
+            NodeAtomScanner w_scan(tokens, 1, 0, NodeAtomScanner::Rule::NetTok);
             std::string w_np, w_nn, w_vsense;
             if (!w_scan.next(w_np) || !w_scan.next(w_nn) || !w_scan.next(w_vsense) ||
                 w_scan.resume_token_index() >= tokens.size()) {
