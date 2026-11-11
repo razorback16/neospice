@@ -74,6 +74,30 @@ void Simulator::configure_parser(NetlistParser& parser) const {
     parser.set_force_a_mode(a_mode_override_);
     parser.set_force_lt_mode(lt_mode_override_);
     parser.set_force_hs_mode(hs_mode_override_);
+    parser.set_force_xs_mode(xs_mode_override_);
+}
+
+void Simulator::set_ngbehavior(const std::string& value) {
+    const auto has = [&](const char* f) { return value.find(f) != std::string::npos; };
+    bool hs = has("hs"), ps = has("ps"), xs = has("xs"), lt = has("lt"),
+         ki = has("ki"), a = has("a"), s3 = has("s3"), eg = has("eg"),
+         spe = has("spe"), mc = has("mc");
+    if (spe) ps = lt = ki = eg = false;
+    if (hs && ps) hs = false;  // 47 warns and keeps ps
+    if (mc) eg = hs = spe = ps = xs = lt = ki = a = false;
+    std::string refused;
+    for (auto [flag, name] : {std::pair{hs, "hs"}, {lt, "lt"}, {ki, "ki"},
+                              {s3, "s3"}, {eg, "eg"}, {spe, "spe"}})
+        if (flag) refused += (refused.empty() ? "" : ", ") + std::string(name);
+    if (!refused.empty())
+        throw UnsupportedInputError("ngbehavior=" + value + ": compatibility mode " + refused +
+                                    " is not implemented");
+    pspice_compat_override_ = ps;
+    ps_mode_override_ = ps;
+    a_mode_override_ = a;
+    lt_mode_override_ = false;
+    hs_mode_override_ = false;
+    xs_mode_override_ = xs;
 }
 
 Circuit Simulator::load(const std::string& filepath) {

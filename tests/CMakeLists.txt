@@ -138,6 +138,7 @@ add_executable(neospice_tests
     unit/test_ngspice47_audit.cpp
     unit/test_input_error_parity.cpp
     unit/test_numparam_function_parity.cpp
+    unit/test_ngbehavior_modes.cpp
     unit/test_options_scale_compare.cpp
     unit/test_native_passive47.cpp
     unit/test_tra47.cpp

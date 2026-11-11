@@ -131,6 +131,16 @@ public:
     /// The `a`, `lt` and `hs` parts of `ngbehavior`, which numparam reads for
     /// the PSpice function macros and the `^` operator. std::nullopt (default):
     /// `a` follows set_pspice_compat(), `lt` and `hs` are off.
+    /// Apply an ngspice 47 `ngbehavior` value as set_compat_mode() reads it
+    /// (inpcompat.c: each flag is a substring of the value). Implemented:
+    /// ps, a, ll (no effect), xs (PULSE phase) and mc (clears the others).
+    /// Throws UnsupportedInputError naming the mode for hs, lt, ki, s3, eg
+    /// and spe, whose effects neospice does not reproduce.
+    void set_ngbehavior(const std::string& value);
+
+    /// ngspice 47 newcompat.xs: PULSE reads its eighth value as a phase.
+    void set_xs_mode(std::optional<bool> v) { xs_mode_override_ = v; }
+
     void set_ngbehavior_flags(std::optional<bool> a, std::optional<bool> lt,
                               std::optional<bool> hs) {
         a_mode_override_ = a;
@@ -189,6 +199,7 @@ private:
     std::optional<bool> a_mode_override_;
     std::optional<bool> lt_mode_override_;
     std::optional<bool> hs_mode_override_;
+    std::optional<bool> xs_mode_override_;
     void configure_parser(NetlistParser& parser) const;
 };
 

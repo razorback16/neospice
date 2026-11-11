@@ -550,8 +550,30 @@ Not supported:
   refuses the card with an `UnsupportedInputError`.
 - EXTERNAL. The 47 CLI reads it as an unknown parameter and the shared library
   needs a host callback. neospice refuses it, as the CLI does.
-- `ngbehavior=xs`. In that mode 47 reads the eighth PULSE value as a phase.
-  neospice has no xs mode and always reads it as the number of pulses.
+
+### ngbehavior modes
+
+47 reads `ngbehavior` in `set_compat_mode()` (`inpcompat.c`): each of `hs`,
+`ps`, `xs`, `lt`, `ki`, `a`, `ll`, `s3`, `eg`, `spe` and `mc` is a substring of
+the value, `spe` clears `ps`, `lt`, `ki` and `eg`, `hs` is dropped when `ps` is
+named, and `mc` clears every flag but `s3`. A value with none of them (`ng`,
+`spice3`) is the default mode. `Simulator::set_ngbehavior()`, which the CLI's
+`-D ngbehavior=` calls, applies the same rules.
+
+- Implemented: `ps`, `a` (with `ps`), `ll` (47 never reads it) and `mc`.
+- `xs`: V and I PULSE read the eighth value as a phase in degrees, not a pulse
+  count (`vsrcload.c`, `vsrcacct.c`, `isrcload.c`, `isrcacct.c`). A positive
+  phase delays the train by `PER - fmod(phase/360, 1) * PER` (a multiple of
+  `PER` is no delay), the pulse count limit does not apply, and the I source
+  breakpoint shift is `TD - deltat`. `NgbehaviorModes.Xs*` compare the time
+  points and values with 47.
+- Refused with an `UnsupportedInputError` naming the value: `hs`, `lt`, `ki`,
+  `s3`, `eg` and `spe`. Their effects (HSPICE and LTspice card rewrites, KiCad
+  `/gnd` nodes, the spice3 compatibility skip and noise formula, EAGLE and
+  Spectre handling) are not ported. `NgbehaviorModes.UnimplementedModesAreRefused`
+  checks that 47 accepts each of these.
+- `a` and `all` alone no longer switch on PSpice compatibility: in 47 `a` only
+  matters together with `ps` or `lt`.
 
 `SinExpSource.*`, `SourceStepping.*`,
 `NgspiceCompareTest.NegativeSinFrequencyAndExpDelaysMatchNgspice47`,

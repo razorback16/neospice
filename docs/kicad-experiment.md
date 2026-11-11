@@ -288,6 +288,10 @@ construct that neospice rejects with an `UnsupportedInputError`:
   with one field per such token names (an S or W card with a PSpice switch
   model that becomes a code model is exempt).
 
+The `ngbehavior` refusals (`hs`, `lt`, `ki`, `s3`, `eg`, `spe`) have no static
+criterion: they depend on the run command, and the corpus always runs
+`-D ngbehavior=psa`, so no fixture reaches them.
+
 A compared fixture is MATCH, MISMATCH, or NG_ONLY with no criterion. An
 unexplained NG_ONLY counts as a failure. The report gives
 `MATCH / compared` per variant over:

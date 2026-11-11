@@ -24,6 +24,12 @@ struct PulseParams {
     /// Eighth value. Outside ngbehavior=xs, ngspice 47 reads it as the number
     /// of pulses; zero or less means an unlimited train.
     double np = 0;
+    /// ngspice 47 newcompat.xs (-D ngbehavior=xs): the eighth value is a phase
+    /// in degrees (vsrcload.c, vsrcacct.c, isrcload.c, isrcacct.c) and there
+    /// is no pulse count.
+    bool xs = false;
+    /// Resolved time shift of the xs phase, zero or negative (deltat).
+    double phase_shift = 0;
     /// Resolved end of the pulse train (PHASE * PER), relative to TD.
     double tmax = 1e99;
 
@@ -44,7 +50,15 @@ struct PulseParams {
             r.pw = nvals > 5 && pw >= 0.0 ? pw : tstop;
         r.per = nvals > 6 && per > 0.0 ? per : tstop;
         r.np = nvals > 7 ? np : 0.0;
-        r.tmax = r.np > 0.0 ? r.np * r.per : 1e99;
+        r.tmax = !xs && r.np > 0.0 ? r.np * r.per : 1e99;
+        r.phase_shift = 0.0;
+        if (xs) {
+            // normalize the phase to cycles; a positive phase delays the train
+            double deltat = std::fmod(r.np / 360.0, 1.0) * r.per;
+            while (deltat > 0)
+                deltat -= r.per;
+            r.phase_shift = deltat;
+        }
         return r;
     }
 
@@ -52,6 +66,7 @@ struct PulseParams {
     // endpoint ordering and arithmetic order, including near-zero ramps.
     double value_at(double t) const {
         double local = t - td;
+        if (xs) local += phase_shift;
         if (local > tmax) return v1;
         if (per > 0 && local > per)
             local -= per * std::floor(local / per);
@@ -67,6 +82,7 @@ struct PulseParams {
     // Returns NaN once the pulse train has ended.
     double next_breakpoint(double t, double min_break) const {
         double local = t - td;
+        if (xs) local += phase_shift;
         if (local > tmax) return std::nan("");
         if (per > 0 && local >= per)
             local -= per * std::floor(local / per);
@@ -91,7 +107,11 @@ struct PulseParams {
             return std::fabs(a - b) <= kTimeTol * pw;
         };
         double time = t - td;
-        const double tshift = td;
+        double tshift = td;
+        if (xs) {
+            time += phase_shift;
+            tshift = td - phase_shift;
+        }
         double basetime = 0;
         if (time > tmax) return std::nullopt;
         if (time >= per) {

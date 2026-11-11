@@ -209,6 +209,8 @@ struct ParseState {
     SpiceDialect dialect = SpiceDialect::AUTO;
     // ngspice 47 newcompat.ps for this parse (NetlistParser::ps_mode).
     bool ps_mode = false;
+    // ngspice 47 newcompat.xs for this parse (NetlistParser::xs_mode).
+    bool xs_mode = false;
 
     // node_raw helper: the circuit node of a node token on a device card,
     // named as ngspice 47 INPgetNetTok reads it (inp_net_tok_name).

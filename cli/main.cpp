@@ -16,9 +16,7 @@ int main(int argc, char* argv[]) {
     std::string input_path = argv[1];
     std::string output_path;
     bool split = false;
-    std::optional<bool> pspice_compat;  // -D ngbehavior=... override
-    std::optional<bool> ps_mode;        // newcompat.ps: the mode contains "ps"
-    std::optional<bool> a_mode, lt_mode, hs_mode;  // newcompat.a/.lt/.hs
+    std::optional<std::string> ngbehavior;
 
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
@@ -27,20 +25,10 @@ int main(int argc, char* argv[]) {
         } else if (arg == "--split") {
             split = true;
         } else if (arg == "-D" && i + 1 < argc) {
-            // Mirror ngspice's `-D ngbehavior=<mode>`: ps/lt/psa/a/all engage
-            // PSpice/LTspice compatibility; ng/spice/spice3 disable it.
             std::string kv = argv[++i];
             auto eq = kv.find('=');
-            std::string key = kv.substr(0, eq);
-            std::string val = eq == std::string::npos ? "" : kv.substr(eq + 1);
-            if (key == "ngbehavior") {
-                pspice_compat = (val == "ps" || val == "lt" || val == "psa" ||
-                                 val == "a" || val == "all");
-                ps_mode = val.find("ps") != std::string::npos;
-                a_mode = val.find('a') != std::string::npos;
-                lt_mode = val.find("lt") != std::string::npos;
-                hs_mode = val.find("hs") != std::string::npos;
-            }
+            if (kv.substr(0, eq) == "ngbehavior")
+                ngbehavior = eq == std::string::npos ? "" : kv.substr(eq + 1);
         }
     }
 
@@ -52,9 +40,7 @@ int main(int argc, char* argv[]) {
     try {
         using Clock = std::chrono::high_resolution_clock;
         neospice::Simulator sim;
-        sim.set_pspice_compat(pspice_compat);
-        sim.set_ps_mode(ps_mode);
-        sim.set_ngbehavior_flags(a_mode, lt_mode, hs_mode);
+        if (ngbehavior) sim.set_ngbehavior(*ngbehavior);
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
         auto t_loaded = Clock::now();

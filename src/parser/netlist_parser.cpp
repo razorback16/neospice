@@ -2145,6 +2145,7 @@ Circuit NetlistParser::build_circuit(
     state.lines = std::move(lines);
     state.dialect = dialect;
     state.ps_mode = ps_mode(dialect);
+    state.xs_mode = force_xs_mode_.value_or(false);
     apply_numparam_mode(dialect, state.lines);
     ckt.title = title;
 
@@ -4488,7 +4489,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             vs->set_dc_given(spec.dc_given);
             if (spec.ac_given)
                 vs->set_ac(spec.ac_mag_given ? spec.ac_mag : 1.0, spec.ac_phase);
-            if (spec.func == SourceFunction::PULSE) vs->set_pulse(spec.pulse);
+            if (spec.func == SourceFunction::PULSE) {
+                spec.pulse.xs = state.xs_mode;
+                vs->set_pulse(spec.pulse);
+            }
             else if (spec.func == SourceFunction::SIN) vs->set_sin(spec.sin);
             else if (spec.func == SourceFunction::PWL) vs->set_pwl(spec.pwl);
             else if (spec.func == SourceFunction::EXP) vs->set_exp(spec.exp);
@@ -4511,7 +4515,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             is->set_multiplier(spec.m);
             if (spec.ac_given)
                 is->set_ac(spec.ac_mag_given ? spec.ac_mag : 1.0, spec.ac_phase);
-            if (spec.func == SourceFunction::PULSE) is->set_pulse(spec.pulse);
+            if (spec.func == SourceFunction::PULSE) {
+                spec.pulse.xs = state.xs_mode;
+                is->set_pulse(spec.pulse);
+            }
             else if (spec.func == SourceFunction::SIN) is->set_sin(spec.sin);
             else if (spec.func == SourceFunction::PWL) is->set_pwl(spec.pwl);
             else if (spec.func == SourceFunction::EXP) is->set_exp(spec.exp);
@@ -6974,6 +6981,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     state.lines = std::move(lines);
     state.dialect = d;
     state.ps_mode = ps_mode(d);
+    state.xs_mode = force_xs_mode_.value_or(false);
     apply_numparam_mode(d, state.lines);
 
     // Run only the definition-extraction passes
@@ -7029,6 +7037,7 @@ void NetlistParser::expand_subcircuit_into(
     state.lines = std::move(expanded_lines);
     state.dialect = dialect_;
     state.ps_mode = ps_mode(dialect_);
+    state.xs_mode = force_xs_mode_.value_or(false);
     apply_numparam_mode(dialect_, state.lines);
 
     // Pre-populate from defs

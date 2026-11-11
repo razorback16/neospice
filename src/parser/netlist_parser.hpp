@@ -55,6 +55,8 @@ public:
     void set_force_a_mode(std::optional<bool> v) { force_a_mode_ = v; }
     void set_force_lt_mode(std::optional<bool> v) { force_lt_mode_ = v; }
     void set_force_hs_mode(std::optional<bool> v) { force_hs_mode_ = v; }
+    /// ngspice 47 newcompat.xs: PULSE reads its eighth value as a phase.
+    void set_force_xs_mode(std::optional<bool> v) { force_xs_mode_ = v; }
 
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs() const {
         return subcircuit_defs_;
@@ -91,6 +93,7 @@ private:
     std::optional<bool> force_a_mode_;
     std::optional<bool> force_lt_mode_;
     std::optional<bool> force_hs_mode_;
+    std::optional<bool> force_xs_mode_;
     /// Set the per-thread numparam mode for the lines about to be parsed.
     void apply_numparam_mode(SpiceDialect dialect,
                              const std::vector<TokenizedLine>& lines) const;
