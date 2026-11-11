@@ -824,10 +824,10 @@ TEST_F(NgspiceCompareTest, UicDeviceInitialConditionsFromNodeValues) {
 
 // ngspice 47 dioparam.c:62-64 stores the diode IC= without setting
 // DIOinitCondGiven, and nothing else sets it, so DIOgetic (diogetic.c:28)
-// always replaces it with the node voltages: IC= has no effect in 47. neospice
-// keeps the documented instance IC. Equal 47 output on the deck with and
-// without IC= shows the defect is still there; this test flags an upstream fix.
-TEST_F(NgspiceCompareTest, UicDiodeInstanceIcIsIgnoredByNgspice47) {
+// always replaces it with the node voltages: IC= has no effect under UIC.
+// neospice ignores it the same way: the deck with IC= matches 47, and equals
+// the deck without IC=.
+TEST_F(NgspiceCompareTest, UicDiodeInstanceIcIsIgnoredLike47) {
     const std::string with_ic =
         std::string(TEST_CIRCUITS_DIR) + "/uic_getic_dio_instance_ic.cir";
     const std::string without_ic =
@@ -839,13 +839,12 @@ TEST_F(NgspiceCompareTest, UicDiodeInstanceIcIsIgnoredByNgspice47) {
     const auto same = compare_transient(ng_without, ng_with, {1e-12, 1e-15});
     EXPECT_TRUE(same.passed) << same.worst_signal << " " << same.worst_error;
 
-    // neospice starts each diode from its instance IC, not the node voltage.
     Simulator sim;
     auto ckt = sim.load(with_ic);
     const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
     ASSERT_TRUE(actual.status.converged);
-    EXPECT_GT(actual.voltage("b").front(), 0.25);
-    EXPECT_LT(actual.voltage("c").front(), 0.25);
+    const auto cmp = compare_transient(ng_with, actual);
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
 
 TEST_F(NgspiceCompareTest, UicCurrentIntegratorSkipsDcOperatingPoint) {
@@ -1108,6 +1107,25 @@ TEST_F(NgspiceCompareTest, AsrcPwl) {
 // ---------------------------------------------------------------------------
 // ASRC HERTZ variable test
 // ---------------------------------------------------------------------------
+
+// ngspice 47 re-solves the operating point at every frequency when a B source
+// names hertz (acan.c:251-300, noisean.c:371-429). neospice does not, so it
+// refuses AC and noise analyses on such circuits instead of returning
+// frequency-blind results.
+TEST_F(NgspiceCompareTest, AcWithHertzBSourceIsRefused) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/ac_hertz_bsource.cir";
+    const auto expected = ngspice_->run_ac(path);
+    EXPECT_TRUE(expected.status.converged);
+    auto ckt = sim_.load(path);
+    EXPECT_THROW(sim_.run_ac(ckt, ACMode::DEC, 2, 1e3, 1e7), UnsupportedInputError);
+}
+
+TEST_F(NgspiceCompareTest, NoiseWithHertzBSourceIsRefused) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/noise_hertz_bsource.cir";
+    auto ckt = sim_.load(path);
+    EXPECT_THROW(sim_.run_noise(ckt, "out", "v1", ACMode::DEC, 2, 1e3, 1e7),
+                 UnsupportedInputError);
+}
 
 TEST_F(NgspiceCompareTest, AsrcHertz) {
     std::string path = std::string(TEST_CIRCUITS_DIR) + "/asrc_hertz.cir";

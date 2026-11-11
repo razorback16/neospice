@@ -10,6 +10,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/noise.hpp"
+#include "core/ac.hpp"
 #include "core/freq_utils.hpp"
 #include "core/dc.hpp"
 #include "core/neo_solver.hpp"
@@ -35,6 +36,7 @@ NoiseResult solve_noise(Circuit& ckt,
                         const std::string& input_src,
                         ACMode mode,
                         int npoints, double fstart, double fstop) {
+    require_no_hertz_expressions(ckt, "Noise analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
 

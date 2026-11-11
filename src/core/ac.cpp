@@ -18,6 +18,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/neo_solver.hpp"
 #include "core/ckt_mode.hpp"
 #include "devices/ltra.hpp"
+#include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
@@ -47,8 +48,20 @@ static void adopt_operating_point_pivots(const Circuit& ckt, ISolver& solver) {
         neo->adopt_pivot_order(pivots->first, pivots->second);
 }
 
+void require_no_hertz_expressions(const Circuit& ckt, const char* analysis) {
+    for (const auto& dev : ckt.devices()) {
+        const auto* b = dynamic_cast<const ASRCDevice*>(dev.get());
+        if (b && b->uses_hertz())
+            throw UnsupportedInputError(
+                std::string(analysis) + ": '" + dev->name() +
+                "' uses hertz in its expression; re-solving the operating point "
+                "at each frequency (ngspice 47 CKTvarHertz) is not supported");
+    }
+}
+
 static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
                   int npoints, double fstart, double fstop, AnalysisCache* reuse) {
+    require_no_hertz_expressions(ckt, "AC analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();

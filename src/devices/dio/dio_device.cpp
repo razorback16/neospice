@@ -511,8 +511,9 @@ std::vector<Device::NoiseSource> DIODevice::noise_sources(
 // ---------------------------------------------------------------------------
 void DIODevice::set_ic(double vd, bool vd_given) {
     if (vd_given) {
+        // dioparam.c:62-64 stores IC= without setting DIOinitCondGiven, so
+        // DIOgetic (diogetic.c:28) replaces it under UIC.
         inst_.DIOinitCond = vd;
-        inst_.DIOinitCondGiven = 1;
     }
 }
 

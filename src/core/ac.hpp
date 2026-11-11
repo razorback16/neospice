@@ -178,6 +178,11 @@ struct ACOptions {
     const DCResult* op_from = nullptr;
 };
 
+/// ngspice 47 re-solves the operating point at every frequency when a B source
+/// names `hertz` (acan.c:251-300, noisean.c:371-429); neospice does not, so an
+/// AC or noise analysis on such a circuit is refused.
+void require_no_hertz_expressions(const Circuit& ckt, const char* analysis);
+
 ACResult solve_ac(Circuit& ckt, ACMode mode,
                   int npoints, double fstart, double fstop);
 ACResult solve_ac(Circuit& ckt, ACMode mode,

@@ -87,7 +87,7 @@ instance `TEMP`/`DTEMP`/`OFF`, VDMOS temperature update and `PCHAN`, and diode
   DC sweep loop now follows `dctrcurv.c` (2026-11-04). The
   [migration audit](device-migration-status.md) records the source,
   resistor, BSIM4v7 `dtemp`, Z-card and integration-option fixes
-  (2026-11-04). Still open: B-source `hertz` in AC and noise (no
+  (2026-11-04). B-source `hertz` in AC and noise is refused (no
   per-frequency operating-point re-solve).
 - **Corpus mismatches:** the [triage](corpus-mismatch-triage.md) groups the
   recorded failures by cause. Re-evaluate them against the final candidate.

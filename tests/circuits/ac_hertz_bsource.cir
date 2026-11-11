@@ -1,0 +1,6 @@
+B-source with hertz in AC
+V1 in 0 DC 1 AC 1
+B1 out 0 V={V(in)*(1+hertz/1meg)}
+R1 out 0 1k
+.ac dec 2 1k 10meg
+.end

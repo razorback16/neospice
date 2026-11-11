@@ -188,7 +188,7 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 | dctran.c | transient.cpp, timestep.cpp | 809 | 793 | 47 (re-translated) | None for the XSPICE configuration of both reference builds; the event-driven XSPICE, sensitivity and pause paths are not ported. The loop is the 47 accepted-point block (nextTime/resume) and the `for(;;)` retry loop, which never limits delta again. Breakpoints use the CKTsetBreak/CKTclrBreak table with the AlmostEqualUlps tests and no 2*delmin floor. A step is accepted only when `newdelta > .9*delta`, the order-2 CKTtrunc runs at every accepted order-1 point, Newton and truncation failures share the delmin/olddelta rule, a retried step starts Newton from the last iterate of the failed or rejected attempt (CKTrhsOld is not restored), and the run ends within 100 ULPs of the final time with no attempt limit. `CKTag[]` is cleared before the OP, at the end and on "Timestep too small"; `.options maxord=1` keeps backward Euler; `.options minbreak` sets CKTminBreak, with 10*delmin only when it is zero |
 | traninit.c | transient.cpp (`transient_max_step`) | — | — | 47 | None. CKTmaxStep is TMAX when given, else TSTEP or (TSTOP-TSTART)/50 as `.options nostepsizelimit` selects; CKTdelmin = 1e-11*CKTmaxStep |
 | acan.c | freq_utils.hpp | 281 | 264 | 47 | — |
-| noisean.c | noise.cpp | 287 | 305 | pre-47 | The input source may be a V or an I source, as in 47. Missing: re-solving the operating point at each frequency when a source uses `hertz` (47:371-429). AC lacks the same step (acan.c:251-300), which already existed in 42. neospice evaluates a B-source's AC derivatives once, so any `hertz`-dependent B-source is wrong in AC and noise: for `V = V(a)*(1+hertz/1meg)`, `v(b)` at 10 MHz is 10 V off |
+| noisean.c | noise.cpp | 287 | 305 | pre-47 | The input source may be a V or an I source, as in 47. Missing: re-solving the operating point at each frequency when a source uses `hertz` (47:371-429; AC has the same step, acan.c:251-300). neospice refuses an AC or noise analysis on a circuit with a B source naming `hertz` (`UnsupportedInputError`) |
 | nevalsrc.c | noise.cpp | 178 | 177 | n/a | S-parameter branch only |
 | pzan.c, nipzmeth.c | pz.cpp | 132, 276 | 133, 276 | differs from both | neospice is not a port of the Muller method |
 
@@ -252,8 +252,8 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
    `.options newtrunc` is ignored as in the reference build. The `.tran`
    TMAX and TSTART, `.options minbreak` and `.options nostepsizelimit` now
    reach the step controller as traninit.c and dctran.c use them.
-6. **`hertz` in AC and noise (open).** See the `noisean.c` row in the analysis
-   table.
+6. **`hertz` in AC and noise (refused).** See the `noisean.c` row in the
+   analysis table.
 7. **Parse fix.** The token after a source function's closing parenthesis
    was lost, so `PULSE(...) AC 1` had no AC magnitude.
 8. **VBIC (fixed).** The breakdown term, the `Irci` gmin current, the 0.1 Ω
@@ -418,10 +418,10 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
 
 Other open differences:
 
-- ngspice 47 `dioparam.c` stores the diode `IC=` without setting
-  `DIOinitCondGiven`, and nothing else sets it, so `DIOgetic` always replaces
-  it with the node voltages and `IC=` has no effect. neospice keeps the
-  instance IC. `UicDiodeInstanceIcIsIgnoredByNgspice47` flags an upstream fix.
+- Diode instance `IC=` is stored without `DIOinitCondGiven`, as in 47's
+  `dioparam.c`, so `DIOgetic` always replaces it with the node voltages and
+  `IC=` has no effect under UIC. `UicDiodeInstanceIcIsIgnoredLike47` compares
+  against 47.
 - BSIMSOI and HFET2 UIC decks with `.ic` fail to converge at t = 0 and
   HiSIM_HV level 73 fails `HSMHVtemp`, with or without the getic pass. These
   are not in the UIC comparison. The HiSIM2 UIC drift from 47 came from the

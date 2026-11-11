@@ -37,6 +37,8 @@ public:
     }
     bool is_nonlinear() const override { return true; }
     enum class Mode { VOLTAGE, CURRENT };
+    /// True when the expression names the HERTZ variable.
+    bool uses_hertz() const { return hertz_var_idx_ >= 0; }
 
     /// Construct from parsed data.
     ///   name:        instance name (e.g. "B1")

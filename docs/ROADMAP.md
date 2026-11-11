@@ -42,8 +42,9 @@ in the design proposals below.
   noise and models, BJT and VBIC from the pinned ngspice 47 source; ported the
   `dctrcurv.c` DC sweep loop; brought PULSE, SFFM, PWL, resistor, Z-card and
   integration-option handling to 47. Five proven ngspice 47 defects (three
-  diode, two VBIC noise) are not copied. Next: B-source `hertz` in AC and
-  noise, which needs a per-frequency operating-point re-solve.
+  diode, two VBIC noise) are not copied. B-source `hertz` in AC and
+  noise is refused (`UnsupportedInputError`) until a per-frequency
+  operating-point re-solve exists.
 - Done November 4, 2026: declared PSpice digital primitives out of scope for
   the corpus experiment (2,231 of 34,908 cases, selected from the netlist
   alone) and explained the NG_ONLY rise (no timeouts or regressions).
