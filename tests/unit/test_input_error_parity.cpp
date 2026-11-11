@@ -840,3 +840,30 @@ Xswitch n22 0 tsw t1=1m t2=2m on=0
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     EXPECT_EQ(expected.voltages.size() + expected.currents.size(), cmp.signals.size());
 }
+
+// INPgetTok/INPgetUTok (inpgtok.c) treat '(' ')' ',' as separators, so
+// DC(0.18), DC (0.18), (0.18) and AC(1,90) read as DC 0.18, 0.18 and AC 1 90.
+TEST(InputErrorParity, SourceCardParenthesesAreSeparators) {
+    expect_both_match("source_paren_values", R"(parenthesized source values
+V1 n1 0 DC(0.18)
+V2 n2 0 (0.25)
+V3 n3 0 DC (0.5)
+V4 n4 0 dc(1) AC(1,90)
+V5 n5 0 DC(2) AC (1 45)
+I1 0 n6 DC(1m)
+I2 0 n7 (2m)
+I3 0 n8 DC (3m) AC(1)
+V6 n9 0 DC 1 PULSE(0 1 0 1n 1n 5n 10n)
+R1 n1 0 1k
+R2 n2 0 1k
+R3 n3 0 1k
+R4 n4 0 1k
+R5 n5 0 1k
+R6 n6 0 1k
+R7 n7 0 1k
+R8 n8 0 1k
+R9 n9 0 1k
+.op
+.end
+)");
+}

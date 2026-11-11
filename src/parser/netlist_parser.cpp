@@ -711,10 +711,69 @@ static void require_waveform_values(const std::vector<double>& vals, const char*
                          " needs at least two values");
 }
 
-ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_t start_idx,
+// ngspice 47 INPgetTok/INPgetUTok (inpgtok.c) skip '(' ')' ',' before a token
+// and end a token at them, so `DC(0.18)`, `DC (0.18)`, `(0.18)` and `AC(1,90)`
+// read like `DC 0.18`, `0.18` and `AC 1 90`. Split the tokens after the node
+// fields the same way. A waveform call (PULSE, SIN, PWL, EXP, SFFM, AM,
+// TRNOISE, TRRANDOM, EXTERNAL) keeps its own parenthesized list for the
+// waveform parser, and a {..} or '..' expression is never split.
+static std::vector<std::string> split_source_tokens(const std::vector<std::string>& raw,
+                                                    size_t start_idx) {
+    static constexpr const char* kWaveforms[] = {"pulse", "sin", "pwl", "exp", "sffm",
+                                                 "am", "trnoise", "trrandom", "external"};
+    std::vector<std::string> out(raw.begin(), raw.begin() + std::min(start_idx, raw.size()));
+    for (size_t i = start_idx; i < raw.size(); ++i) {
+        const std::string& tok = raw[i];
+        const std::string lower = to_lower(tok);
+        bool waveform = false;
+        for (const char* w : kWaveforms)
+            if (lower.starts_with(w)) waveform = true;
+        if (waveform && (tok.find('(') != std::string::npos ||
+                         (i + 1 < raw.size() && raw[i + 1].starts_with("(")))) {
+            int depth = 0;
+            bool opened = false;
+            for (; i < raw.size(); ++i) {
+                out.push_back(raw[i]);
+                for (char c : raw[i]) {
+                    if (c == '(') { ++depth; opened = true; }
+                    else if (c == ')') --depth;
+                }
+                if (opened && depth <= 0) break;
+            }
+            continue;
+        }
+        std::string piece;
+        char quote = 0;
+        int brace = 0;
+        const auto flush = [&]() {
+            if (!piece.empty()) out.push_back(piece);
+            piece.clear();
+        };
+        for (char c : tok) {
+            if (quote) {
+                if (c == quote) quote = 0;
+            } else if (c == '\'' && brace == 0) {
+                quote = c;
+            } else if (c == '{') {
+                ++brace;
+            } else if (c == '}' && brace > 0) {
+                --brace;
+            } else if (brace == 0 && (c == '(' || c == ')' || c == ',')) {
+                flush();
+                continue;
+            }
+            piece += c;
+        }
+        flush();
+    }
+    return out;
+}
+
+ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, size_t start_idx,
                                    const std::unordered_map<std::string, double>* params = nullptr,
                                    bool current_source = false) {
     ParsedSourceSpec spec;
+    const std::vector<std::string> tokens = split_source_tokens(raw_tokens, start_idx);
     size_t i = start_idx;
     const auto source_value = [&](const std::string& token) {
         if (params && (token.starts_with("{") || token.starts_with("'") ||
@@ -792,7 +851,6 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& tokens, size_
                     ++i;
                     return true;
                 }
-                if (tokens[i].find('(') != std::string::npos) return false;
                 try {
                     out = parse_spice_number(tokens[i]);
                     ++i;

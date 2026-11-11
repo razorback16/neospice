@@ -245,6 +245,10 @@ V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
   is an error, as in 47 (`vsrcpar.c`, `isrcpar.c`), e.g. `V1 a 0 PWL(0)`. Under
   the strict-if-used rule of "Input errors", `ustep` of `control.lib` is a
   BOTH_FAIL corpus fixture for this reason.
+- On V and I cards '(' ')' ',' separate tokens as in 47 (`INPgetTok`,
+  `INPgetUTok`, `inpgtok.c`), so `DC(0.18)`, `DC (0.18)`, `(0.18)`, `AC(1)` and
+  `AC(1,90)` read as `DC 0.18`, `0.18`, `AC 1` and `AC 1 90`. A waveform call
+  keeps its own parenthesized list, and a `{..}` or `'..'` expression is not split.
 - Source stepping (`CKTsrcFact`): in a DC operating point and a DC sweep a
   source with a DC value loads `DC * srcFact`. A waveform source without a DC
   value loads its time-0 value unscaled. In the transient operating point the
