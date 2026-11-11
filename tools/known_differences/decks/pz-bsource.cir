@@ -1,0 +1,9 @@
+t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+c1 b 0 1n
+b1 c 0 v=2*v(b)
+r2 c d 1k
+c2 d 0 2n
+.pz a 0 d 0 vol pz
+.end

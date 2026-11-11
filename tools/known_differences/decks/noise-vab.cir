@@ -1,0 +1,7 @@
+t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+r2 b c 1k
+r3 c 0 1k
+.noise v(b,c) v1 lin 1 1k 1k
+.end

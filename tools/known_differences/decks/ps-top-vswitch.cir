@@ -1,0 +1,8 @@
+t
+v1 c 0 dc 2
+v2 a 0 dc 1
+s1 a b c 0 sw
+r1 b 0 1k
+.model sw vswitch(von=1 voff=0 ron=1 roff=1e6)
+.op
+.end

@@ -843,7 +843,8 @@
   "deck": "noise-cli.cir",
   "mode": "default",
   "signals": [
-   "onoise_spectrum"
+   "onoise_spectrum",
+   "inoise_spectrum"
   ]
  },
  {
@@ -957,6 +958,100 @@
   "mode": "default",
   "signals": [
    "v(b)"
+  ]
+ },
+ {
+  "id": "ps-top-vswitch",
+  "desc": "VSWITCH model in the top-level deck under ps (47 translates included files only)",
+  "source": "queue-4 not_fixed notes",
+  "deck": "ps-top-vswitch.cir",
+  "mode": "ps",
+  "signals": [
+   "i(v2)"
+  ]
+ },
+ {
+  "id": "pz-bsource",
+  "desc": ".pz with a B source in the path",
+  "source": "queue-4 not_fixed notes",
+  "deck": "pz-bsource.cir",
+  "mode": "default",
+  "signals": [
+   "v(pole(1))",
+   "v(pole(2))"
+  ]
+ },
+ {
+  "id": "pz-mutual",
+  "desc": ".pz with coupled inductors (K)",
+  "source": "queue-4 not_fixed notes",
+  "deck": "pz-mutual.cir",
+  "mode": "default",
+  "signals": [
+   "v(pole(1))",
+   "v(pole(2))"
+  ]
+ },
+ {
+  "id": "pz-shorted-in",
+  "desc": ".pz with input and output the same node pair",
+  "source": "queue-4 not_fixed notes",
+  "deck": "pz-shorted-in.cir",
+  "mode": "default",
+  "signals": [
+   "v(pole(1))"
+  ]
+ },
+ {
+  "id": "noise-no-ac",
+  "desc": ".noise whose input source has no AC value",
+  "source": "queue-4 not_fixed notes",
+  "deck": "noise-no-ac.cir",
+  "mode": "default",
+  "signals": [
+   "onoise_spectrum"
+  ]
+ },
+ {
+  "id": "save-all",
+  "desc": ".save all",
+  "source": "queue-4 not_fixed notes",
+  "deck": "save-all.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)",
+   "i(v1)"
+  ]
+ },
+ {
+  "id": "opt-braced-unknown",
+  "desc": ".options with an unknown braced option",
+  "source": "queue-4 not_fixed notes",
+  "deck": "opt-braced-unknown.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "control-alter",
+  "desc": ".control block that alters a value and runs op",
+  "source": "queue-4 not_fixed notes",
+  "deck": "control-alter.cir",
+  "mode": "default",
+  "signals": [
+   "v(b)"
+  ]
+ },
+ {
+  "id": "noise-vab",
+  "desc": ".noise output v(b,c)",
+  "source": "queue-4 not_fixed notes",
+  "deck": "noise-vab.cir",
+  "mode": "default",
+  "signals": [
+   "onoise_spectrum",
+   "inoise_spectrum"
   ]
  }
 ]

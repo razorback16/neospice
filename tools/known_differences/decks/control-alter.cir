@@ -1,0 +1,10 @@
+t
+v1 a 0 dc 1
+r1 a b 1k
+r2 b 0 1k
+.control
+alter r2 3k
+op
+.endc
+.op
+.end

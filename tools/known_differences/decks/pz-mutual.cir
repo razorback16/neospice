@@ -1,0 +1,10 @@
+t
+v1 a 0 dc 0 ac 1
+r1 a b 50
+l1 b 0 1u
+l2 c 0 1u
+k1 l1 l2 0.5
+r2 c 0 50
+c2 c 0 1n
+.pz a 0 c 0 vol pz
+.end

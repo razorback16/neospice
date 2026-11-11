@@ -8,7 +8,7 @@ inputs. They do not define a second compatibility mode.
 
 ## Known differences from ngspice 47
 
-This list covers the 95 probe decks in
+This list covers the 104 probe decks in
 [`tools/known_differences`](../tools/known_differences/README.md). Each probe
 runs on the pinned 47 binary and on neospice. No probe that both simulators
 run gives a different result, except the proven 47 defects below. The KiCad
@@ -18,9 +18,10 @@ that each entry names.
 
 ### Results differ: proven ngspice 47 defects, not copied
 
-neospice gives the physically correct result. Each defect is proven with
-the 47 binary alone (an equivalent deck without the defective path gives
-neospice's result).
+neospice keeps the documented definition or the consistent result. The
+section that each entry names gives the proof: an equivalent 47 deck without
+the defective path, the 47 source line, or, for `pwrs`, the PSpice
+definition of the function.
 
 - `pwrs(x, a)` with `x < 0` in PSpice mode: 47 defines it as
   `sgn(x) * pow(x, a)` (see "numparam functions and the power operator" and
@@ -32,6 +33,11 @@ neospice's result).
 - A behavioral capacitor `{expr}` with `m=` in PSpice mode: 47 prints the
   G gain as `"%se9"` and reads `m` instead of `m*1e9`
   ([device migration status](device-migration-status.md), RES, CAP row).
+- The BSIM4 model check: 47 keeps the last checked model name in a static
+  and compares only the length of the new name (`b4check.c:50-60`), so it
+  skips a model whose name is a prefix of the last one. neospice checks every
+  model once ([device migration status](device-migration-status.md), BSIM4
+  row).
 - Three diode paths (RSW sidewall charge, sidewall tF1, level-3 double M):
   see [the diode investigation](diode-coolmos-investigation.md).
 - Two VBIC noise sources: see [VBIC compatibility](vbic-compatibility.md).
@@ -54,6 +60,9 @@ aborts.
 - A PSpice VSWITCH or ISWITCH with only one of `von`/`voff` or
   `ion`/`ioff` (47 aborts with SIGABRT).
 - An unused `.model` of level 5 in PSpice mode.
+- A `.options` card with an unknown braced option (`.options foo={1}`).
+- A PSpice VSWITCH model in the top-level deck under `-D ngbehavior=ps`
+  (without `a`): 47 translates PSpice cards only in included files there.
 
 ### Input that 47 accepts and neospice refuses
 
@@ -72,7 +81,20 @@ with a different meaning.
 - The ngbehavior modes `hs`, `lt`, `ki`, `s3`, `eg` and `spe` (see
   "ngbehavior modes").
 - `.sens` output in the raw file.
+- `.control` blocks: 47 runs the control script in batch mode, and
+  neospice has no control-script interpreter.
+- `-D` variables other than `ngbehavior` on the command line.
 - XSPICE code models and digital primitives.
+
+### Results that are not comparable
+
+- Random functions (`gauss`, `agauss`, `unif`, `aunif`, the random sign of
+  default-mode `limit`): neospice draws from its own generator. In PSpice
+  mode 47 expands the `limit` macro as text, so a random argument is drawn
+  once per use there and once in neospice.
+- `.pz` root sets where 47's Muller search gives up ("Pole-zero iteration
+  limit reached"): 47 writes fewer roots; neospice writes every root of the
+  generalized eigenproblem.
 
 ## AM voltage and current sources
 
@@ -217,7 +239,7 @@ is lowercase. The exceptions are the ones 47 has (lowercasing uses ASCII only):
 
 Any other quoted text is lowercased. The reference build has no CIDER, so the
 CIDER exceptions in `inp_read` do not apply. The `.control` exceptions do not
-apply either, because neospice drops `.control` blocks. A result lookup by name
+apply either, because neospice refuses `.control` blocks. A result lookup by name
 (`voltage`, `current`, `find_node`, `node_index` and the Python bindings)
 tries the exact name, then the lowercase name, as 47 `findvec` does
 (`vectors.c:183-201`). A circuit built through the C++ API keeps the case of
@@ -338,9 +360,14 @@ plot it cannot write as 47 does: `.sens` (47 writes one vector for every
 instance and model parameter of every device, `sgen.c`), `.noise` with a
 points-per-summary value (a vector for every generator of every device) and
 noise or `.pz` under `.options keepopinfo` (an operating-point plot) and with
-a `.save` card (`beginPlot` keeps only the saved vectors). neospice does not
-check that a `.noise` input source has an AC value, which 47 requires
-(`noisean.c`).
+a `.save` card that does not name `all` (`beginPlot` keeps only the saved
+vectors; `.save all` keeps every vector). As 47 does before the operating
+point, neospice refuses a `.noise` input source without an AC value
+(`noisean.c`), and a `.pz` card with a shorted input or output, a transfer
+function of 1 or -1, or a transmission line in the circuit (`PZinit`). The
+`.noise` output is `V(out)` or `V(out,ref)`, as `dot_noise` reads it; with a
+reference node the gain is `v(out) - v(ref)` and the adjoint system is driven
+with +1 at `out` and -1 at `ref`, as `NInzIter` does.
 
 The following state carries from one analysis to the next within a run:
 
@@ -590,7 +617,7 @@ binned model is rejected as an unknown model.
 
 OPtran runs by default with a 100 ns step to 10 us, as after 47's
 `optran 1 1 1 100n 10u 0`. The `optran` command lives in `.control`, which
-neospice does not run, so the API sets its state through `SimOptions`
+neospice refuses, so the API sets its state through `SimOptions`
 (`optran`, `optran_step`, `optran_final`). The ramp time is not supported.
 As in 47, a failed OPtran step is divided by 8 down to CKTdelmin, which is
 0 except in the transient operating point (1e-11 times the `.tran`
