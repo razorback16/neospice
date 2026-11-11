@@ -164,7 +164,8 @@ def test_bsim4v7_full_fields():
     assert desc.name_field == "BSIM4v7name"
     # skip files
     assert "b4v7acld.c" in desc.skip_files
-    assert len(desc.skip_files) == 11
+    assert "b4v7cvtest.c" not in desc.skip_files
+    assert len(desc.skip_files) == 10
     # b4v7getic.c is translated (DEVsetic), not skipped
     assert desc.source_files["getic"] == "b4v7getic.c"
     # defines
