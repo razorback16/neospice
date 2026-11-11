@@ -12,6 +12,7 @@
 #include "parser/netlist_parser.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 #include <variant>
@@ -81,6 +82,57 @@ INSTANTIATE_TEST_SUITE_P(
                       "dctran47_diode_pwl_corners_gear.cir",
                       "dctran47_minbreak_close_corners.cir",
                       "dctran47_long_run.cir"),
+    [](const ::testing::TestParamInfo<const char*>& info) {
+        std::string name = info.param;
+        name = name.substr(9, name.size() - 13);  // drop "dctran47_" and ".cir"
+        std::erase(name, '_');
+        return name;
+    });
+
+// A rejected or failed step leaves CKTrhsOld as NIiter left it: dctran.c
+// (668-912) restores neither CKTrhsOld nor CKTrhs, so the retry's first load
+// reads the last iterate of the rejected attempt. A B source reads its
+// controlling voltages from CKTrhsOld (asrcload.c), so its first retry
+// iteration, and from there the answer and the time grid, depend on that
+// iterate. Each deck matches 47 bit for bit; the bounds only absorb the last
+// bit.
+// - asrc_retry_self, asrc_retry_source: LTE rejects at the pulse corner.
+// - asrc_retry_newton_fail: Newton failures at the B threshold.
+// - asrc_retry_first_step: Newton failures on the first step, which 47
+//   retries in MODEINITTRAN from the failed iterate.
+class Dctran47RetryCompare : public Dctran47Compare {};
+
+TEST_P(Dctran47RetryCompare, RetryStartsFromTheRejectedAttemptsLastIterate) {
+    const auto path = circuit(GetParam());
+    const auto reference = ngspice_->run_transient(path);
+    ASSERT_FALSE(reference.time.empty()) << ngspice_->diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
+    ASSERT_TRUE(actual.status.converged);
+    EXPECT_GT(actual.rejected_steps, 0);
+    ASSERT_EQ(actual.time.size(), reference.time.size());
+    for (std::size_t i = 1; i < reference.time.size(); ++i) {
+        const double step = reference.time[i] - reference.time[i - 1];
+        const double ulps = 8 * std::numeric_limits<double>::epsilon() * reference.time[i];
+        ASSERT_LE(std::abs(actual.time[i] - reference.time[i]), std::max(1e-12 * step, ulps))
+            << "point " << i << ": neospice " << actual.time[i] << ", ngspice 47 "
+            << reference.time[i];
+    }
+    const auto cmp = compare_transient(reference, actual, Tolerance{1e-12, 1e-15});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+    const auto vb = std::find_if(cmp.signals.begin(), cmp.signals.end(),
+                                 [](const SignalComparison& s) { return s.name == "v(b)"; });
+    ASSERT_NE(vb, cmp.signals.end());
+    EXPECT_LE(vb->max_normalized_error, 1e-12);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Decks, Dctran47RetryCompare,
+    ::testing::Values("dctran47_asrc_retry_self.cir",
+                      "dctran47_asrc_retry_source.cir",
+                      "dctran47_asrc_retry_newton_fail.cir",
+                      "dctran47_asrc_retry_first_step.cir"),
     [](const ::testing::TestParamInfo<const char*>& info) {
         std::string name = info.param;
         name = name.substr(9, name.size() - 13);  // drop "dctran47_" and ".cir"

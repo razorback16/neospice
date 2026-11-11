@@ -1,0 +1,10 @@
+current B source reading the pulse node
+* The retry after the LTE reject at the pulse corner starts from the
+* rejected attempt's last iterate (dctran.c keeps CKTrhsOld), so the B
+* source's first load sees v(a) of that attempt.
+V1 a 0 PULSE(0 1 1u 10n 10n 1u 3u)
+R1 a b 1k
+C1 b 0 1n
+B1 b 0 i=1m*v(a)*v(a)
+.tran 10n 10u
+.end

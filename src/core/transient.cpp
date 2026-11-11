@@ -788,7 +788,6 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                 ++rejected;
                 delta = delta / 8;
                 order = 1;
-                solution = sol_prev;
             } else {
                 total_newton_iters += nr.iterations;
                 // No truncation check on the first time point.
@@ -818,8 +817,13 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                 time = time - delta;
                 ++rejected;
                 delta = newdelta;
-                solution = sol_prev;
             }
+
+            // Neither failure restores the solution: dctran.c leaves
+            // CKTrhsOld as NIiter left it, so the retry's first load reads
+            // the last iterate of the failed or rejected attempt, not the
+            // last accepted point. newton_solve leaves that iterate in
+            // `solution` on every return.
 
             // Newton and truncation failures alike: the first delta at or
             // below delmin is raised to delmin; a second one ends the run.

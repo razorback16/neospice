@@ -1,0 +1,12 @@
+B source with a current step at a threshold on the first time step
+* The first step from the .ic operating point fails Newton three times.
+* dctran.c re-enters MODEINITTRAN and retries from CKTrhsOld as NIiter left
+* it, so the capacitor's MODEINITTRAN load (capload.c) seeds its charge
+* history from the failed attempt's last iterate.
+V1 a 0 1
+R1 a b 100
+C1 b 0 1n
+B1 b 0 i=v(b)>0.5 ? 4m+1m*v(b)*v(b) : 0
+.ic v(b)=0.49
+.tran 10u 100u
+.end

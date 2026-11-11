@@ -1,0 +1,10 @@
+B source with a current step at a threshold
+* Newton fails on steps that cross the threshold. dctran.c cuts delta by 8
+* and retries from CKTrhsOld as NIiter left it, the failed attempt's last
+* iterate, which the smooth v(b)^2 term of the B source reads.
+V1 a 0 PULSE(0 1 1u 10n 10n 1u 3u)
+R1 a b 100
+C1 b 0 1n
+B1 b 0 i=v(b)>0.5 ? 4m+1m*v(b)*v(b) : 0
+.tran 10n 6u
+.end

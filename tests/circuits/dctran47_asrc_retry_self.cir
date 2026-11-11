@@ -1,0 +1,10 @@
+current B source on its own node behind a pulse edge
+* An LTE-rejected step after the pulse corner is retried. dctran.c keeps
+* CKTrhsOld, so the retry's first load reads the rejected attempt's last
+* iterate, not the last accepted point.
+V1 a 0 PULSE(0 1 1u 10n 10n 1u 3u)
+R1 a b 1k
+C1 b 0 1n
+B1 b 0 i=1m*v(b)*v(b)
+.tran 10n 10u
+.end
