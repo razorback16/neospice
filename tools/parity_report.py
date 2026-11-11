@@ -54,6 +54,15 @@ CRITERIA = {
     'switch-control-not-v-source-v1':
         'A W instance whose controlling name is an E, H or B instance in the same scope. '
         'neospice supports only a V source as W control.',
+    'device-head-separators-v1':
+        'An E, F, G or H card whose POLY reading by MIFgettok (enhtrans.c needs_translating, '
+        'after the inp_poly_2g6_compat insertion) and fourth white-space field after the name '
+        'and output nodes disagree; or a top-level R, '
+        'C, L or model-device card whose name or node fields, read as ngspice 47 INPgetNetTok '
+        'reads them, put zero or several fields in one white-space token, and whose model no '
+        'card with one field per head token names (47 then finds the model by white-space '
+        'tokens, inp_rem_unused_models). An S or W card with a PSpice VSWITCH or ISWITCH model '
+        'that becomes a code model is exempt.',
     'temperature-expression-model-v1':
         'An instance whose model gives LEVEL, T_MEASURED, T_ABS, T_REL_GLOBAL or T_REL_LOCAL as '
         'an expression of TEMPER, or an O instance whose LTRA model has any TEMPER expression. '
@@ -102,6 +111,203 @@ class ModelScanner(Scanner):
             elif not head.startswith('.'):
                 current.cards.append((source, number, tokens))
         return root
+
+
+# INPgetNetTok head fields per device letter (inp2*.c); the bool is True for a card
+# that names a model. src/parser/netlist_parser.cpp read_device_card_heads.
+_HEAD_FIELDS = {**{c: (3, False) for c in 'rclvibegfhk'}, 't': (5, False),
+                'd': (4, True), 'q': (6, True), 'j': (4, True), 'z': (4, True), 'u': (4, True),
+                'w': (4, True), 's': (5, True), 'o': (5, True), 'y': (5, True), 'm': (8, True)}
+_MIF_SPECIAL = '<>[]~%'
+
+
+def _head_field(t, p, mif=False):
+    """One field of token t from p on, read by INPgetNetTok (inpgtok.c:150-232) or by
+    MIFgettok (mifutil.c:62-135), and the position past what the reader gobbles."""
+    while p < len(t) and t[p] in '=(),':
+        p += 1
+    if p >= len(t):
+        return '', p
+    b = e = p
+    if not mif:
+        while e < len(t) and t[e] not in '=,)\r':
+            e += 1
+        e = max(e, b + 1)
+        p = e
+        while p < len(t) and t[p] in ',=':
+            p += 1
+    else:
+        if t[e] in _MIF_SPECIAL:
+            e += 1
+        else:
+            while e < len(t) and t[e] not in '=(),' and t[e] not in _MIF_SPECIAL:
+                e += 1
+        p = e
+        while p < len(t) and t[p] in '=(),':
+            p += 1
+    return t[b:e], p
+
+
+def net_tok_head(tokens, fields, mif=False, names_model=None):
+    """(head tokens, split) as read_net_tok_head reads the first `fields` fields."""
+    out, got, i, stopped, split = [], 0, 0, False, False
+    while i < len(tokens) and got < fields and not stopped:
+        t = tokens[i]
+        i += 1
+        if names_model and got > 0 and ('=' in t or t.startswith('{')):
+            i -= 1
+            break
+        if t.startswith('{'):
+            out.append(t)
+            got += 1
+            continue
+        p = here = 0
+        while got < fields:
+            before = p
+            field, p = _head_field(t, p, mif)
+            if not field:
+                break
+            if names_model and got > 0 and names_model(field):
+                p, stopped = before, True
+                break
+            out.append(field)
+            got += 1
+            here += 1
+        if stopped and here == 0:
+            i -= 1
+            break
+        rest = t[p:]
+        if stopped:
+            rest = rest.lstrip('=(),')
+        if rest.strip(')') == '':
+            rest = ''
+        if rest:
+            out.append(rest)
+        if here != 1 or rest:
+            split = True
+    return out + tokens[i:], split
+
+
+def _nexttok(s, p, noparens=False):
+    """string.c nexttok / nexttok_noparens: the position after one token, or None."""
+    if p is None:
+        return None
+    while p < len(s) and s[p].isspace():
+        p += 1
+    if p >= len(s):
+        return None
+    paren = 0
+    while p < len(s) and not s[p].isspace():
+        if noparens and s[p] in '(),':
+            break
+        if s[p] == '(':
+            paren += 1
+        elif s[p] == ')':
+            paren -= 1
+        elif s[p] == ',' and paren < 1:
+            break
+        p += 1
+    while p < len(s) and (s[p].isspace() or s[p] in (',()' if noparens else ',')):
+        p += 1
+    return p
+
+
+def poly_2g6(tokens):
+    """tokens with "poly(1)" inserted where inp_poly_2g6_compat (inpcom.c:9793) inserts
+    it (src/parser/netlist_parser.cpp poly_2g6). A FREQ card is not handled here."""
+    letter = tokens[0][0].lower()
+    joined = ' '.join(tokens)
+    braced, quote = [], False
+    for c in joined:
+        if c == "'":
+            braced.append('}' if quote else '{')
+            quote = not quote
+        else:
+            braced.append(c)
+    s = re.sub(r'\s*=\s*', '=', re.sub(r'\s+', ' ', ''.join(braced)))
+    p = _nexttok(s, _nexttok(s, _nexttok(s, 0, True), True), True)
+    if p is None or any(s[p:].lower().startswith(k) for k in (
+            'poly', 'value', 'vol', 'table', 'laplace', 'cur', 'vccs', 'vcvs', 'ccvs', 'cccs')):
+        return tokens
+    if letter in 'eg':
+        p = _nexttok(s, _nexttok(s, p, True), True)
+        if p is None or s[p:].lower().startswith('table'):
+            return tokens
+    else:
+        p = _nexttok(s, p)
+    if p is None:
+        return tokens
+    if s[p:p + 1] == '{':
+        depth = 0
+        while p < len(s):
+            depth += {'{': 1, '}': -1}.get(s[p], 0)
+            if depth == 0:
+                break
+            p += 1
+        p = len(s) if p >= len(s) else p + 1
+        while p < len(s) and s[p].isspace():
+            p += 1
+    else:
+        p = _nexttok(s, p)
+    if p is None or p >= len(s) or s[p:].lower().startswith(('ic=', 'm=')):
+        return tokens
+    q = _nexttok(joined, _nexttok(joined, _nexttok(joined, 0)))
+    q = len(joined) if q is None else q
+    out, start = [], 0
+    inserted = False
+    for t in tokens:
+        end = start + len(t)
+        if not inserted and q <= start:
+            out.append('poly(1)')
+            inserted = True
+        if not inserted and q < end:
+            out += [t[:q - start], t[q - start:], 'poly(1)']
+            out[-2], out[-1] = out[-1], out[-2]
+            inserted = True
+        else:
+            out.append(t)
+        start = end + 1
+    if not inserted:
+        out.append('poly(1)')
+    return out
+
+
+_FREQ = re.compile(r'(?i)\bfreq\b')
+
+
+def mif_poly_card(tokens, body=False):
+    """True when the fourth MIFgettok field is a prefix of "poly" and the card has more than
+    6 (E, G) or 5 (F, H) MIFgettok fields (enhtrans.c:164-226). In a body the field is read
+    after expansion, where a node has the instance prefix, so only "poly" itself counts."""
+    n, has_poly = 0, False
+    for t in tokens:
+        p = 0
+        while True:
+            field, p = _head_field(t, p, mif=True)
+            if not field:
+                break
+            if n == 3:
+                f = field.lower()
+                has_poly = f == 'poly' if body else 'poly'.startswith(f)
+            n += 1
+    return has_poly and n > (6 if tokens[0][0].lower() in 'eg' else 5)
+
+
+def pspice_code_model_switch(model, letter):
+    """pspice_compat (inpcompat.c:1176-1420) turns this S or W card into an A card."""
+    kind, text = model
+    text = re.sub(r'\s+', '', text.lower())
+    if letter == 's':
+        return kind.startswith('vswitch') and 'vt=' not in text and 'vh=' not in text and (
+            'von=' in text or 'voff=' in text)
+    return kind.startswith('iswitch') and 'it=' not in text and 'ih=' not in text and (
+        'ion=' in text or 'ioff=' in text)
+
+
+def net_tok_name(tok):
+    """The name INPgetNetTok reads from one token (src/parser/tokenizer.hpp inp_net_tok_name)."""
+    field, _ = _head_field(tok, 0)
+    return field or tok
 
 
 def model_selection_gap(kind, text, psa=True):
@@ -157,6 +363,41 @@ def reachable_rejections(root, psa=True, defect_patterns=None):
         if len(rows) < 5:
             rows.append(evidence)
 
+    def resolve(scope, token):
+        return lookup(scope, net_tok_name(token).lower(), 'models', global_models)
+
+    named, split_cards = set(), []
+
+    def device_head(scope, source, number, tokens, letter):
+        fields, model_card = _HEAD_FIELDS.get(letter, (1, True))
+        if letter in 'efgh':
+            if not (letter in 'eg' and _FREQ.search(' '.join(tokens))):
+                tokens = poly_2g6(tokens)
+            poly = mif_poly_card(tokens, body=scope.name is not None)
+            head, split = net_tok_head(tokens, 3, mif=poly)
+            fourth = head[3].lower().lstrip('=(),') if len(head) > 3 else ''
+            if poly != fourth.startswith('poly'):
+                hit('device-head-separators-v1', source=source, line=number,
+                    instance=tokens[0], reason='POLY' if poly else 'not POLY')
+                return
+            if not poly and letter in 'fh':
+                head, split = net_tok_head(tokens, 4)
+            model_card = False
+        else:
+            head, split = net_tok_head(tokens, fields, names_model=(
+                (lambda f: resolve(scope, f) is not None) if model_card else None))
+        # A subcircuit body card reaches INP2x after translate() has rewritten
+        # its fields with gettok_node, one field per token.
+        if scope.name is not None:
+            split = False
+        if not split:
+            named.update(id(m) for m in (resolve(scope, t) for t in tokens[1:]) if m is not None)
+        elif model_card or letter in 'rcl':
+            model_token = next((t for t in head[1:] if resolve(scope, t) is not None), None)
+            if model_token is not None:
+                split_cards.append((source, number, tokens[0], letter, model_token,
+                                    resolve(scope, model_token)))
+
     queue = list(tops)
     for top in tops:
         queue.extend(_definition_includes(top))
@@ -174,6 +415,8 @@ def reachable_rejections(root, psa=True, defect_patterns=None):
             if patterns:
                 text = ' '.join(tokens)
                 defects.update(d for d, rx in patterns.items() if rx.search(text))
+            if letter.isalpha() and letter not in 'ax':
+                device_head(scope, source, number, tokens, letter)
             if letter != 'x' and not is_instance_name(tokens[0]):
                 continue
             if letter != 'x':
@@ -216,6 +459,13 @@ def reachable_rejections(root, psa=True, defect_patterns=None):
                         hit('unimplemented-model-selection-v1', source=source, line=number,
                             instance=tokens[0], model=token, selects=gap)
                     break
+    for source, number, instance, letter, token, model in split_cards:
+        if id(model) in named:
+            continue
+        if letter in 'sw' and psa and pspice_code_model_switch(model, letter):
+            continue
+        hit('device-head-separators-v1', source=source, line=number, instance=instance,
+            model=token, reason='model named by white-space tokens only')
     return found, defects
 
 

@@ -278,7 +278,12 @@ construct that neospice rejects with an `UnsupportedInputError`:
 - `switch-control-not-v-source-v1`: a W instance controlled by an E, H or B
   instance;
 - `temperature-expression-model-v1`: a model whose LEVEL or `T_*` selector, or
-  any LTRA parameter, is an expression of TEMPER.
+  any LTRA parameter, is an expression of TEMPER;
+- `device-head-separators-v1`: an E, F, G or H card whose `MIFgettok` and
+  white-space readings disagree on POLY, or a top-level card whose name or node
+  tokens hold zero or several `INPgetNetTok` fields and whose model no card
+  with one field per such token names (an S or W card with a PSpice switch
+  model that becomes a code model is exempt).
 
 A compared fixture is MATCH, MISMATCH, or NG_ONLY with no criterion. An
 unexplained NG_ONLY counts as a failure. The report gives

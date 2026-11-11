@@ -83,3 +83,42 @@ E1 g 0 VALUE={PWRS(V(a,k),1.5)}
     root = ModelScanner().parse('* t\n.include "lib.txt"\nX1 a 0 tube\n.op\n.end\n', tmp_path, 'deck')
     _, defects = reachable_rejections(root, defect_patterns={'pwrs': re.compile(r'(?i)\bpwrs\s*\(')})
     assert defects == {'pwrs'}
+
+
+def test_device_head_separators(tmp_path):
+    deck = """* t
+V1 in 0 2
+D1 c,0 dshared
+D2 c 0 dshared
+.model dshared d
+Q1 e,f,0 qalone
+.model qalone npn bf=100
+M1 k,l,0,0 malone w=1u l=1u
+.model malone nmos level=1
+Rp a p 1k
+Wp (p,0) (V1) sw
+Wt c 0 V1 sw
+.model sw csw it=1m
+S1 (x,0) (in,0) vsw
+.model vsw vswitch von=1 voff=0
+E_(1) q 0 in 0 2
+E2 r 0 POLY(1) in 0 0 2
+h1 2 0 V1 -.8 93.3
+E3 out 0 p 0 2
+.op
+.end
+"""
+    rows = scan(tmp_path, deck)['device-head-separators-v1']
+    assert [(r['instance'], r.get('model')) for r in rows] == [
+        ('E_(1)', None), ('Q1', 'qalone'), ('M1', 'malone')]
+
+
+def test_device_head_separators_ignore_body_cards(tmp_path):
+    lib = """.subckt sub a b
+D1 a,b dbody
+.model dbody d
+E1 b 0 p a 1e5 0
+.ends
+"""
+    found = scan(tmp_path, '* t\n.include "lib.txt"\nX1 in out sub\n.op\n.end\n', lib)
+    assert 'device-head-separators-v1' not in found

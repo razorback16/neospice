@@ -55,4 +55,16 @@ void pspice_tc_compat(std::vector<TokenizedLine>& lines);
 /// Apply the ngspice 47 inp_compat R and C rewrites to the deck lines.
 void behavioral_passive_compat(std::vector<TokenizedLine>& lines);
 
+/// ngspice 47 inpcom.c inp_remove_ws on the text of one card: the white
+/// space before and after '=' is dropped, and inside {...} also the white
+/// space around an arithmetic character or ','.
+std::string inp_remove_ws(const std::string& text);
+
+/// ngspice 47 inpcom.c inp_fix_param_values on the text of a .ic or .nodeset
+/// card: the value of each assignment that does not read as a number, a
+/// brace expression, a string or a boolean is braced up to the next white
+/// space outside parentheses, for numparam to evaluate. "v(a)=vinit" becomes
+/// "v(a)={vinit}" and "v(a)=v(b)=1" becomes "v(a)={v(b)=1}".
+std::string inp_fix_param_values_text(const std::string& text);
+
 } // namespace neospice

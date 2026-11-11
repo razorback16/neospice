@@ -286,7 +286,9 @@ first load. Without UIC, the transient operating point holds each node `.ic`
 value as an equation, as ngspice 47 `CKTload` does, so the other nodes and
 the reactive-device history start from a consistent point. `.nodeset` values
 are enforced during junction initialization of every operating point and DC
-sweep point, and `.ic` wins on a node that has both. See
+sweep point, and `.ic` wins on a node that has both. The cards are read as
+ngspice 47 `INPpas3` reads them, after every device card, including those of
+subcircuit bodies ([source compatibility](source-compatibility.md#nodeset-and-ic-cards)). See
 [the migration finding](device-migration-status.md). Output interpolation changes sampling,
 not the integration trajectory. A timestep that cannot advance reports failure.
 

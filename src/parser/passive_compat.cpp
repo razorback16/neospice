@@ -248,6 +248,47 @@ std::optional<std::string> tc_value(const std::string& s, std::size_t& p) {
 
 } // namespace
 
+std::string inp_remove_ws(const std::string& text) { return remove_ws(text); }
+
+std::string inp_fix_param_values_text(const std::string& text) {
+    const auto digit = [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; };
+    const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+    // find_assignment (inpcom.c:874): an '=' not part of '==' '!=' '<=' '>='.
+    const auto assignment = [](const std::string& t, std::size_t from) {
+        for (std::size_t p = t.find('=', from); p != std::string::npos; p = t.find('=', p + 1)) {
+            if (p + 1 < t.size() && t[p + 1] == '=') { ++p; continue; }
+            if (p > 0 && (t[p - 1] == '!' || t[p - 1] == '<' || t[p - 1] == '>')) continue;
+            return p;
+        }
+        return std::string::npos;
+    };
+    std::string t = text;
+    for (std::size_t from = 0;;) {
+        const std::size_t eq = assignment(t, from);
+        if (eq == std::string::npos) break;
+        from = eq + 1;
+        std::size_t b = eq + 1;
+        while (b < t.size() && space(t[b])) ++b;
+        const char c0 = b < t.size() ? t[b] : '\0';
+        const char c1 = b + 1 < t.size() ? t[b + 1] : '\0';
+        const char c2 = b + 2 < t.size() ? t[b + 2] : '\0';
+        std::string word = t.substr(b, 5);
+        for (char& c : word) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (digit(c0) || c0 == '{' || c0 == '.' || c0 == '"' || c0 == '[' || c0 == '<' ||
+            ((c0 == '-' || c0 == '+') && digit(c1)) ||
+            ((c0 == '-' || c0 == '+') && c1 == '.' && digit(c2)) ||
+            word.rfind("true", 0) == 0 || word.rfind("false", 0) == 0)
+            continue;
+        std::size_t e = b;
+        for (int parens = 0; e < t.size() && (!space(t[e]) || parens > 0); ++e) {
+            if (t[e] == '(') ++parens;
+            if (t[e] == ')') --parens;
+        }
+        t = t.substr(0, eq + 1) + "{" + t.substr(b, e - b) + "}" + t.substr(e);
+    }
+    return t;
+}
+
 // inpcompat.c pspice_compat, "in R instance, replace TC = xx1, xx2 by
 // TC1=xx1 TC2=xx2" (inpcompat.c:910-980).
 void pspice_tc_compat(std::vector<TokenizedLine>& lines) {

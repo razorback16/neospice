@@ -119,9 +119,8 @@ ROUT1 411 412 1.0
 VSENS 412 420 DC 0
 ROUT2 420 300 1.0E9
 *
-* !!! required for correct initial solution due to 
-* !!! negative resistance characteristic of output
-.NODESET V(412)=1.2
+* The library's ".NODESET V(412)=1.2" is left out: 47 applies it as
+* v(x1.412) (frontend/subckt.c:1231-1246) and then every stage fails.
 *
 * sourcing characteristic
 FBGR1 300 421 VSENS 10
@@ -193,8 +192,8 @@ TEST(OptranPsaCompare, OperatingPointOptranHasNoMinimumStep) {
 // device states but not the matrix: with CKTdelmin = 0 it had factored the
 // circuit at every delta down to a denormal one with ag[0] = inf, and that
 // pivot order and fill-in changed every aid after it. On the LTC1541 deck
-// the aids then all failed; from the state before OPtran the OPtran retry
-// converges.
+// (without its .NODESET card) the aids then all failed; from the state
+// before OPtran the OPtran retry converges.
 TEST(OptranPsaCompare, AidsAfterAFailedOptranStartFromTheStateBeforeIt) {
     const auto path = write_deck("ltc1541", kLtc1541);
     Simulator sim;

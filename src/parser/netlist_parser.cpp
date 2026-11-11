@@ -2569,10 +2569,271 @@ void NetlistParser::materialize_all_models(ParseState& state) {
     for (const auto& k : keys) ensure_model(state, k);
 }
 
+// The instance name and the node fields of a device card as the ngspice 47
+// INP2x parsers read them: INPgetNetTok (spicelib/parser/inpgtok.c:150-232)
+// runs over the card text, not over white-space tokens. It skips '=' '(' ')'
+// ',' before a name and ends the name at '=' ',' ')' (a '(' inside the name
+// stays in it), then gobbles ',' and '='. So one white-space token can hold
+// several fields ("a,b" is the nodes a and b), or none (","), and the fields
+// after it move. read_net_tok_head returns `fields` such names as separate
+// tokens, followed by the rest of the card; the text a token holds after its
+// last name is a token of its own, unless it is only ')' characters, which
+// every reader of the next field skips (INPgetTok, INPgetUTok, INPgetNetTok).
+// A {...} token is one field. `split` is set when a head token held zero or
+// several fields or more text than its field.
+namespace {
+struct NetTokHead {
+    std::vector<std::string> tokens;
+    bool split = false;
+};
+
+enum class HeadRule { NetTok, MifGetTok };
+
+// One field of a white-space token from `p` on, by INPgetNetTok or by
+// MIFgettok (xspice/mif/mifutil.c:62-135, which also ends a name at '(' and
+// reads '%' '[' ']' '<' '>' '~' as fields of their own). Empty when the
+// token has no further field. `p` ends past what the reader gobbles.
+std::string head_field(const std::string& t, std::size_t& p, HeadRule rule) {
+    const auto lead = [](char c) { return c == '=' || c == '(' || c == ')' || c == ','; };
+    while (p < t.size() && lead(t[p])) ++p;
+    if (p >= t.size()) return {};
+    const std::size_t b = p;
+    std::size_t e = b;
+    if (rule == HeadRule::NetTok) {
+        while (e < t.size() && t[e] != '=' && t[e] != ',' && t[e] != ')' && t[e] != '\r') ++e;
+        if (e == b) ++e;  // "Weird items, 1 char"
+        p = e;
+        while (p < t.size() && (t[p] == ',' || t[p] == '=')) ++p;
+    } else {
+        const auto special = [](char c) { return std::strchr("<>[]~%", c) != nullptr; };
+        if (special(t[e])) {
+            ++e;
+        } else {
+            while (e < t.size() && !lead(t[e]) && !special(t[e])) ++e;
+        }
+        p = e;
+        while (p < t.size() && lead(t[p])) ++p;
+    }
+    return t.substr(b, e - b);
+}
+} // namespace
+
+// With `model_card`, the head ends before a white-space token that holds
+// '=' or starts with '{' (an instance parameter or value) and before a field
+// that names a .model card (`names_model`).
+static NetTokHead read_net_tok_head(
+    const std::vector<std::string>& tokens, int fields, HeadRule rule = HeadRule::NetTok,
+    const std::function<bool(const std::string&)>& names_model = nullptr) {
+    NetTokHead out;
+    int got = 0;
+    std::size_t i = 0;
+    bool stopped = false;
+    for (; i < tokens.size() && got < fields && !stopped; ++i) {
+        const std::string& t = tokens[i];
+        if (names_model && got > 0 &&
+            (t.find('=') != std::string::npos || (!t.empty() && t[0] == '{')))
+            break;
+        if (!t.empty() && t[0] == '{') {
+            out.tokens.push_back(t);
+            ++got;
+            continue;
+        }
+        std::size_t p = 0;
+        int here = 0;
+        while (got < fields) {
+            const std::size_t before = p;
+            std::string field = head_field(t, p, rule);
+            if (field.empty()) break;
+            if (names_model && got > 0 && names_model(field)) {
+                p = before;
+                stopped = true;
+                break;
+            }
+            out.tokens.push_back(std::move(field));
+            ++got;
+            ++here;
+        }
+        if (stopped && here == 0) break;  // the model token itself is not head
+        std::string rest = t.substr(std::min(p, t.size()));
+        if (stopped) rest.erase(0, std::min(rest.find_first_not_of("=(),"), rest.size()));
+        if (rest.find_first_not_of(')') == std::string::npos) rest.clear();
+        if (!rest.empty()) out.tokens.push_back(rest);
+        if (here != 1 || !rest.empty()) out.split = true;
+    }
+    out.tokens.insert(out.tokens.end(), tokens.begin() + static_cast<std::ptrdiff_t>(i),
+                      tokens.end());
+    return out;
+}
+
+// XSPICE enhtrans.c needs_translating and count_tokens (xspice/enh/
+// enhtrans.c:164-226): an E, F, G or H card is a POLY card, translated by
+// MIFgettok, when its fourth MIFgettok field is a prefix of "poly" (any case)
+// and the card has more than 6 (E, G) or 5 (F, H) MIFgettok fields. So
+// "E1 out 0 p 0 2" (6 fields) is a linear card although "p" is such a prefix.
+static bool mif_poly_card(const std::vector<std::string>& tokens, char type) {
+    int n = 0;
+    bool has_poly = false;
+    for (const auto& t : tokens) {
+        std::size_t p = 0;
+        for (;;) {
+            const std::string field = head_field(t, p, HeadRule::MifGetTok);
+            if (field.empty()) break;
+            if (n++ == 3) {
+                const std::string lower = to_lower(field);
+                has_poly = std::string("poly").compare(0, lower.size(), lower) == 0 &&
+                           lower.size() <= 4;
+            }
+        }
+    }
+    return has_poly && n > (type == 'e' || type == 'g' ? 6 : 5);
+}
+
+// Reads the head of every device card (instance name and nodes, and for
+// F, H, K and W the controlling names) as the INP2x parser of its type does:
+// with INPgetNetTok, see read_net_tok_head. The name is the first such field
+// of the card, so "V_(a)" names the source v_(a, and an F, H or W control
+// "V_(a)" names it too (INPgetValue IF_INSTANCE, inpgval.c:91, uses
+// INPgetNetTok). The INP2x readers of the fields are:
+//   R C L V I B F H E G: name and 2 nodes (inp2r/c/l/v/i/b/f/h/e/g.c); a
+//     linear F or H also its control (INPgetValue), K its 2 inductors
+//     (inp2k.c), T its 4 nodes (inp2t.c). E and G read the linear control
+//     nodes with INPgetNetTok too (NodeAtomScanner::Rule::NetTok below).
+//     An E, F, G or H POLY card is read by MIFgettok (mif_poly_card).
+//   D Q J Z M S W O U Y and the other model cards: name, nodes and model.
+// The 47 front end finds the model of a card by white-space tokens before
+// INP2x runs: inp_rem_unused_models (frontend/inpcom.c:9552) takes the token
+// after get_number_terminals white-space fields (get_model_name, inpcom.c:
+// 2973) and comments out every .model no card names that way. When a head
+// token holds zero or several fields, the two readings of that card
+// disagree, and 47 finds the model only if some other card names it ("D1
+// c,d dmod" fails with "could not find a valid modelname" unless another card
+// names dmod). neospice reads such a card when another card whose head holds
+// one field per token names the same model, and refuses it otherwise. An S
+// or W card with a PSpice VSWITCH or ISWITCH model that pspice_compat turns
+// into a code model (inpcompat.c:1176-1420) is rewritten with gettok_node
+// first, which reads these fields alike. An A card (MIFgettok) and an X card
+// (subckt.c settrans, gettok) are read by their own rules.
+static void read_device_card_heads(ParseState& state) {
+    struct Head {
+        NetTokHead read;
+        bool device = false;
+        bool model_card = false;
+        char type = '\0';
+    };
+    std::vector<Head> heads(state.lines.size());
+    const auto names_model = [&](const std::string& tok) {
+        return state.model_raw.count(to_lower(inp_net_tok_name(tok))) != 0;
+    };
+    // pspice_compat rewrites the S or W card of a VSWITCH (ISWITCH) model
+    // with VON/VOFF (ION/IOFF) and no VT/VH (IT/IH) into an A card.
+    const auto pspice_code_model_switch = [&](const std::string& model, char type) {
+        if (!state.ps_mode) return false;
+        const auto it = state.model_raw.find(to_lower(model));
+        if (it == state.model_raw.end() || it->second.tokens.size() < 3) return false;
+        std::string text;
+        for (const auto& t : it->second.tokens) text += (text.empty() ? "" : " ") + t;
+        text = to_lower(inp_remove_ws(text));
+        const std::string kind = to_lower(it->second.tokens[2]);
+        if (type == 's')
+            return kind.rfind("vswitch", 0) == 0 && text.find("vt=") == std::string::npos &&
+                   text.find("vh=") == std::string::npos &&
+                   (text.find("von=") != std::string::npos ||
+                    text.find("voff=") != std::string::npos);
+        return kind.rfind("iswitch", 0) == 0 && text.find("it=") == std::string::npos &&
+               text.find("ih=") == std::string::npos &&
+               (text.find("ion=") != std::string::npos || text.find("ioff=") != std::string::npos);
+    };
+
+    for (std::size_t n = 0; n < state.lines.size(); ++n) {
+        const auto& line = state.lines[n];
+        const auto& tokens = line.tokens;
+        if (tokens.empty() || tokens[0].empty() || tokens[0][0] == '.') continue;
+        const std::size_t at = std::min(line.designator_pos, tokens[0].size() - 1);
+        const char type = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[0][at])));
+        if (type == 'a' || type == 'x' || type == '*') continue;
+        Head& h = heads[n];
+        h.device = true;
+        h.type = type;
+
+        int fields = 0;
+        switch (type) {
+        case 'r': case 'c': case 'l': case 'v': case 'i': case 'b':
+        case 'e': case 'g': case 'f': case 'h': case 'k':
+            fields = 3; break;
+        case 't': fields = 5; break;
+        case 'd': fields = 4; h.model_card = true; break;
+        case 'q': fields = 6; h.model_card = true; break;
+        case 'j': case 'z': case 'u': fields = 4; h.model_card = true; break;
+        case 'w': fields = 4; h.model_card = true; break;
+        case 's': case 'o': case 'y': fields = 5; h.model_card = true; break;
+        case 'm': fields = 8; h.model_card = true; break;
+        default: fields = 1; h.model_card = true; break;
+        }
+
+        if (type == 'e' || type == 'g' || type == 'f' || type == 'h') {
+            const bool poly = mif_poly_card(tokens, type);
+            h.read = read_net_tok_head(tokens, 3, poly ? HeadRule::MifGetTok : HeadRule::NetTok);
+            std::string fourth = h.read.tokens.size() > 3 ? to_lower(h.read.tokens[3]) : "";
+            fourth.erase(0, std::min(fourth.find_first_not_of("=(),"), fourth.size()));
+            if (poly != (fourth.rfind("poly", 0) == 0)) {
+                std::string card;
+                for (const auto& t : tokens) card += (card.empty() ? "" : " ") + t;
+                throw UnsupportedInputError(
+                    "Line " + std::to_string(line.line_number) + ": '" + card + "': ngspice 47 "
+                    "reads this card as " + std::string(poly ? "" : "not ") +
+                    "a POLY card (the fourth MIFgettok field, enhtrans.c count_tokens), but "
+                    "its fourth white-space field after the name and the output nodes says "
+                    "otherwise; neospice does not read such a card");
+            }
+            if (!poly && (type == 'f' || type == 'h')) h.read = read_net_tok_head(tokens, 4);
+            continue;
+        }
+        h.read = h.model_card
+                     ? read_net_tok_head(tokens, fields, HeadRule::NetTok, names_model)
+                     : read_net_tok_head(tokens, fields);
+    }
+
+    // The models that cards with one field per head token name.
+    std::unordered_set<std::string> named;
+    for (std::size_t n = 0; n < state.lines.size(); ++n) {
+        if (!heads[n].device || heads[n].read.split) continue;
+        const auto& tokens = state.lines[n].tokens;
+        for (std::size_t i = 1; i < tokens.size(); ++i)
+            if (names_model(tokens[i])) named.insert(to_lower(inp_net_tok_name(tokens[i])));
+    }
+
+    for (std::size_t n = 0; n < state.lines.size(); ++n) {
+        Head& h = heads[n];
+        if (!h.device) continue;
+        auto& line = state.lines[n];
+        if (h.read.split && (h.model_card || h.type == 'r' || h.type == 'c' || h.type == 'l')) {
+            std::string model;
+            for (std::size_t i = 1; i < h.read.tokens.size() && model.empty(); ++i)
+                if (names_model(h.read.tokens[i]))
+                    model = to_lower(inp_net_tok_name(h.read.tokens[i]));
+            const bool code_model_switch =
+                (h.type == 's' || h.type == 'w') && pspice_code_model_switch(model, h.type);
+            if (!model.empty() && !named.count(model) && !code_model_switch) {
+                std::string card;
+                for (const auto& t : line.tokens) card += (card.empty() ? "" : " ") + t;
+                throw UnsupportedInputError(
+                    "Line " + std::to_string(line.line_number) + ": '" + card +
+                    "': a name or node field holds no or several names as ngspice 47 "
+                    "INPgetNetTok reads it, and no other card names the model '" + model +
+                    "'; 47 then finds the model by white-space tokens "
+                    "(inp_rem_unused_models), which neospice does not port");
+            }
+        }
+        line.tokens = std::move(h.read.tokens);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Pass 2: Parse element lines and dot commands
 // ---------------------------------------------------------------------------
 void NetlistParser::pass2_parse_elements(ParseState& state) {
+    read_device_card_heads(state);
+
     // inp.c cktislinear: one card whose first letter is not r, l, c, i, v, e,
     // g, f, h, k, '*' or '.' makes the deck nonlinear. A subcircuit body is
     // checked as expanded.
@@ -3222,41 +3483,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         ckt.options.temp = parse_spice_number(tokens[1]) + 273.15;
                     } catch (...) {}
                 }
-            } else if (first == ".ic") {
-                // .ic V(node)=value ...
-                for (size_t i = 1; i < tokens.size(); ++i) {
-                    std::string tok = tokens[i];
-                    auto eq_pos = tok.find('=');
-                    if (eq_pos == std::string::npos) continue;
-                    std::string lhs = tok.substr(0, eq_pos);
-                    double val;
-                    try {
-                        val = parse_spice_number(tok.substr(eq_pos + 1));
-                    } catch (...) { continue; }
-                    std::string llhs = to_lower(lhs);
-                    if (llhs.size() > 3 && llhs.substr(0, 2) == "v(" && llhs.back() == ')') {
-                        std::string node_name = lhs.substr(2, lhs.size() - 3);
-                        NodeId idx = ckt.node(node_name);
-                        ckt.ic[idx] = val;
-                    }
-                }
-            } else if (first == ".nodeset") {
-                for (size_t i = 1; i < tokens.size(); ++i) {
-                    std::string tok = tokens[i];
-                    auto eq_pos = tok.find('=');
-                    if (eq_pos == std::string::npos) continue;
-                    std::string lhs = tok.substr(0, eq_pos);
-                    double val;
-                    try {
-                        val = parse_spice_number(tok.substr(eq_pos + 1));
-                    } catch (...) { continue; }
-                    std::string llhs = to_lower(lhs);
-                    if (llhs.size() > 3 && llhs.substr(0, 2) == "v(" && llhs.back() == ')') {
-                        std::string node_name = lhs.substr(2, lhs.size() - 3);
-                        NodeId idx = ckt.node(node_name);
-                        ckt.nodeset[idx] = val;
-                    }
-                }
+            } else if (first == ".ic" || first == ".nodeset") {
+                // Read after every device card (apply_node_parm_cards).
+                state.node_parm_cards.push_back(line);
             } else if (first == ".save") {
                 // .save V(out) I(V1) ...
                 for (size_t i = 1; i < tokens.size(); ++i) {
@@ -5374,6 +5603,178 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     }
 }
 
+// The token readers of ngspice 47 spicelib/parser/inpgtok.c over card text,
+// for INPpas3. `p` moves past the token and, as gobble does, past the white
+// space (and with `gobble` the '=' and ',') after it.
+namespace inp_tok {
+
+bool sep_skip(char c) {
+    return c == ' ' || c == '\t' || c == '=' || c == '(' || c == ')' || c == ',';
+}
+
+// INPgetTok (inpgtok.c:27-133) and INPgetUTok (inpgtok.c:241-345) share
+// the number-aware body; INPgetTok also stops at '\r'. (INPgetUTok reads a
+// quoted token; the quotes of a card are braces by now, inp_change_quotes.)
+std::string number_aware(const std::string& s, std::size_t& p, bool gobble, bool utok) {
+    while (p < s.size() && (sep_skip(s[p]) || (!utok && s[p] == '\r'))) ++p;
+    const std::size_t b = p;
+    int signstate = 0;
+    std::size_t e = b;
+    for (; e < s.size(); ++e) {
+        const char c = s[e];
+        if (c == ' ' || c == '\t' || c == '=' || c == '(' || c == ')' || c == ',') break;
+        if (!utok && c == '\r') break;
+        if (c == '+' || c == '-') {
+            if (signstate == 1 || signstate == 3) break;
+            ++signstate;
+            continue;
+        }
+        if (c == '*' || c == '/' || c == '^') break;
+        if (std::isdigit(static_cast<unsigned char>(c)) || c == '.')
+            signstate = signstate > 1 ? 3 : 1;
+        else if (std::tolower(static_cast<unsigned char>(c)) == 'e' && signstate == 1)
+            signstate = 2;
+        else
+            signstate = 3;
+    }
+    if (e == b && b < s.size()) ++e;  // "Weird items, 1 char"
+    std::string token = s.substr(b, e - b);
+    p = e;
+    while (p < s.size() && (s[p] == ' ' || s[p] == '\t' || (!utok && s[p] == '\r') ||
+                            (gobble && (s[p] == '=' || s[p] == ','))))
+        ++p;
+    return token;
+}
+
+std::string get_tok(const std::string& s, std::size_t& p, bool gobble) {
+    return number_aware(s, p, gobble, false);
+}
+
+// INPgetNetTok (inpgtok.c:150-232).
+std::string get_net_tok(const std::string& s, std::size_t& p, bool gobble) {
+    while (p < s.size() && sep_skip(s[p])) ++p;
+    const std::size_t b = p;
+    std::size_t e = b;
+    while (e < s.size() && s[e] != ' ' && s[e] != '\t' && s[e] != '\r' && s[e] != '=' &&
+           s[e] != ',' && s[e] != ')')
+        ++e;
+    if (e == b && e < s.size()) ++e;
+    std::string token = s.substr(b, e - b);
+    p = e;
+    while (p < s.size() && (s[p] == ' ' || s[p] == '\t' || s[p] == '\r' ||
+                            (gobble && (s[p] == '=' || s[p] == ','))))
+        ++p;
+    return token;
+}
+
+// misc/string.c nexttok: the start of the next white-space token, where a
+// ',' outside parentheses also ends a token; npos past the end.
+std::size_t next_tok(const std::string& s, std::size_t p) {
+    while (p < s.size() && std::isspace(static_cast<unsigned char>(s[p]))) ++p;
+    if (p >= s.size()) return std::string::npos;
+    int paren = 0;
+    for (; p < s.size() && !std::isspace(static_cast<unsigned char>(s[p])); ++p) {
+        if (s[p] == '(') ++paren;
+        else if (s[p] == ')') --paren;
+        else if (s[p] == ',' && paren < 1) break;
+    }
+    while (p < s.size() && (std::isspace(static_cast<unsigned char>(s[p])) || s[p] == ','))
+        ++p;
+    return p;
+}
+
+} // namespace inp_tok
+
+// INPevaluate(&line, &error, 1) (spicelib/parser/inpeval.c): the number of
+// the next INPgetUTok token. numparam has replaced a {...} value by its
+// number before INPpas3 runs, so a {...} value is evaluated here. 47 does not
+// check the error of the call: a value that is not a number is 0, and the
+// item after it starts at that token (".ic v(a)=foo" is then a syntax error).
+static double evaluate_node_parm_value(const std::string& text,
+                                       std::size_t& p,
+                                       const std::unordered_map<std::string, double>& params) {
+    std::size_t q = p;
+    while (q < text.size() && inp_tok::sep_skip(text[q])) ++q;
+    if (q < text.size() && text[q] == '{') {
+        std::size_t e = q;
+        for (int depth = 0; e < text.size(); ++e) {
+            if (text[e] == '{') ++depth;
+            else if (text[e] == '}' && --depth == 0) break;
+        }
+        const std::string group = text.substr(q, std::min(e + 1, text.size()) - q);
+        p = std::min(e + 1, text.size());
+        while (p < text.size() && (text[p] == ' ' || text[p] == '\t')) ++p;
+        return eval_expression(group, params);
+    }
+    // INPevaluate (inpeval.c) gives 0 for a token that is not a number and
+    // backs out the read, so the next item starts at that token.
+    const std::size_t start = p;
+    const std::string token = inp_tok::number_aware(text, p, false, true);
+    try {
+        return parse_spice_number(token);
+    } catch (const ParseError&) {
+        p = start;
+        return 0.0;
+    }
+}
+
+// ngspice 47 INPpas3 (spicelib/parser/inppas3.c:47-165) reads the .nodeset
+// and .ic cards after every device card. Each item is INPgetTok "v" (or, for
+// .nodeset, "all"), the node by INPgetNetTok and the value by INPevaluate, so
+// "v(a)=1", "v( a ) = 1" and "v(a) 1" are alike and "v(net_(x))" is the
+// node net_(x. INPtermSearch only looks the node up: a node no card named
+// gets a warning and the rest of its white-space token is skipped; no node
+// is created. ".nodeset all=val" sets every voltage node named so far and
+// ends the card. Any other item is a syntax error, which stops the run.
+static void apply_node_parm_cards(ParseState& state) {
+    auto& ckt = state.ckt;
+    for (const auto& line : state.node_parm_cards) {
+        const bool nodeset = to_lower(line.tokens[0]) == ".nodeset";
+        std::string text;
+        for (const auto& t : line.tokens) text += (text.empty() ? "" : " ") + t;
+        text = inp_fix_param_values_text(inp_remove_ws(text));
+        std::size_t p = 0;
+        inp_tok::get_tok(text, p, true);  // .ic / .nodeset
+        auto& target = nodeset ? ckt.nodeset : ckt.ic;
+        for (;;) {
+            const std::string name = inp_tok::get_tok(text, p, true);
+            if (name.empty()) break;
+            if (nodeset && to_lower(name) == "all") {
+                const double value = evaluate_node_parm_value(text, p, state.params);
+                for (int32_t i = 0; i < ckt.num_nodes(); ++i)
+                    if (ckt.is_voltage_variable(i)) target[NodeId{i}] = value;
+                break;
+            }
+            if (name == "v" || name == "V") {
+                const std::string node = inp_tok::get_net_tok(text, p, true);
+                const bool ground = node == "0" || node == "gnd" || node == "GND";
+                int32_t idx = -1;
+                if (!ground) {
+                    try {
+                        idx = ckt.node_index(node);
+                    } catch (const std::out_of_range&) {
+                    }
+                }
+                if (!ground && idx < 0) {
+                    std::fprintf(stderr,
+                                 "Warning : %s on non-existent node - %s, ignored\n"
+                                 "   Please check line %s\n\n",
+                                 nodeset ? "Nodeset" : "IC", node.c_str(), text.c_str());
+                    p = inp_tok::next_tok(text, p);
+                    if (p == std::string::npos) break;
+                    continue;
+                }
+                const double value = evaluate_node_parm_value(text, p, state.params);
+                if (idx >= 0) target[NodeId{idx}] = value;
+                continue;
+            }
+            throw ParseError("Line " + std::to_string(line.line_number) + ": '" + text +
+                             "': Error: " + (nodeset ? ".nodeset" : ".ic") +
+                             " syntax error");
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Pass 3: Resolve deferred elements
 // ---------------------------------------------------------------------------
@@ -5876,6 +6277,8 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         else if (auto* hp = dynamic_cast<NonlinearCCVS*>(pc.dev))
             hp->bind_controls(std::move(controls));
     }
+
+    apply_node_parm_cards(state);
 }
 
 // Helper: case-insensitive prefix test starting at offset `off` in `s`.

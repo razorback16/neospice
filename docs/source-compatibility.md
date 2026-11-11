@@ -115,30 +115,82 @@ specific inductance) are recomputed with them; 47 computes them once at
 setup. `NativePassive47Test.*` in `tests/unit/test_native_passive47.cpp`
 compares each item with ngspice 47.
 
-## Node names on device cards
+## Names and nodes on device cards
 
-Node names are read as ngspice 47 reads them:
+Instance names and node names are read as ngspice 47 reads them:
 
 - The device parsers (`INP2R`, `INP2E`, `INP2V` and the rest of
-  `spicelib/parser/inp2*.c`) read nodes with `INPgetNetTok` (`inpgtok.c`). It
-  skips '(' ')' ',' '=' before a name and ends the name at ')' ',' '='. A '('
-  inside a name is part of the name. So `(x)` and `x)` are node `x`, `(0)` is
-  ground, and `net_(analog)` is the node `net_(analog`, saved as
-  `v(net_(analog)`. This applies to the output nodes of E, G, F and H, the
-  linear E/G control nodes, and the S and W nodes.
-- A POLY card is read with `MIFgettok` (`enhtrans.c`), where '(' also
-  separates names. A linear E or G card is a POLY card when
-  `inp_poly_2g6_compat` adds `poly(1)` to it, e.g. `E2 e2 0 p(q) 0 1` at the
-  top level, which reads its control nodes as `p` and `q`.
+  `spicelib/parser/inp2*.c`) read the instance name and the nodes with
+  `INPgetNetTok` (`inpgtok.c`) over the card text, not over white-space tokens.
+  It skips '=' '(' ')' ',' before a name, ends the name at '=' ',' ')' and
+  gobbles a following ',' or '='. A '(' inside a name is part of the name. So
+  `(x)` and `x)` are node `x`, `(0)` is ground, and `net_(analog)` is the node
+  `net_(analog`, saved as `v(net_(analog)`. One white-space token can hold
+  several fields and a token of separators only holds none, so the fields after
+  it move: `V1 a,b 1` is a source from `a` to `b`, `V1 in 0,2` is a 2 V source,
+  `R1,x in 1k` is `R1` from `x` to `in`, and `R3 b ,,, c 3k` is `R3` from `b` to
+  `c`.
+- The instance name is the first such field: `V_(a)` names the source `v_(a`,
+  saved as `i(v_(a)`. The control of a linear F or H card, the control of a W
+  card and the two inductors of a K card are read the same way (`INPgetValue`
+  for an instance, `inpgval.c`), so `F1 c 0 V_(a) 2` is controlled by `v_(a`.
+- The linear E and G control nodes and the S and W nodes are read by
+  `INPgetNetTok` too.
+- An E, F, G or H card is a POLY card when its fourth `MIFgettok` field
+  (`enhtrans.c` `count_tokens`) is a prefix of `poly` and the card has more
+  than 6 (E, G) or 5 (F, H) `MIFgettok` fields, so `E1 out 0 p 0 2` is linear. A POLY card is read with
+  `MIFgettok`, where '(' also separates names. A linear card is a POLY card when
+  `inp_poly_2g6_compat` adds `poly(1)` to it, e.g. `E2 e2 0 p(q) 0 1` at the top
+  level, which reads its control nodes as `p` and `q`.
 - In a subcircuit body, `translate()` (`subckt.c`) reads the nodes with
   `gettok_node`, where '(' ')' ',' all separate names, so `(a)` is the local
-  node `a`. An X card keeps each actual node as written (`settrans` uses
-  `gettok`). A body card that receives the actual `net_(analog)` reads it as
-  `net_(analog`, so it joins the top-level node of that name.
+  node `a`. It reads the name of an ordinary card with `gettok_node` too, so
+  `V_(p) q 1` in a body is the source `v_` from `p` to `q`; the name of an E, F,
+  G or H card is one white-space token. An X card keeps each actual node as
+  written (`settrans` uses `gettok`). A body card that receives the actual
+  `net_(analog)` reads it as `net_(analog`, so it joins the top-level node of
+  that name.
 
-Two cases are not read as 47 reads them. Instance names keep their
-parentheses (47 names `V_(a)` `v_(a`), and one white-space token in a node
-position is one node (47 reads `a,b` as two nodes).
+Before the device parsers run, the 47 front end finds the model of each card by
+white-space tokens (`inp_rem_unused_models` and `get_model_name`, `inpcom.c`)
+and comments out every `.model` no card names that way. When a name or node
+token of a card that takes a model (D, Q, J, Z, M, S, W, O, U, Y and the other
+model devices, and an R, C or L card that names a model) holds no or several
+`INPgetNetTok` fields, the two readings disagree: `D1 c,0 dmod` runs in 47 when
+another card names `dmod` and fails ("could not find a valid modelname") when
+none does. neospice reads such a card when a card whose name and node tokens
+hold one field each names the same model, and refuses it with
+`UnsupportedInputError` otherwise. An S or W card whose PSpice VSWITCH or
+ISWITCH model `pspice_compat` turns into a code model (`inpcompat.c`) is read
+in both cases, because 47 rewrites it with `gettok_node` first.
+
+neospice refuses an E, F, G or H card with `UnsupportedInputError` when 47's
+POLY decision (above) and its fourth white-space field after the name and the
+output nodes disagree. An example is `E_(1) q 0 in 0 2`:
+`inp_poly_2g6_compat` adds `poly(1)` after its third white-space token, and the
+fourth `MIFgettok` field is `0`, so 47 does not read it as a POLY card.
+
+## .nodeset and .ic cards
+
+ngspice 47 reads the `.nodeset` and `.ic` cards in `INPpas3` (`inppas3.c`),
+after every device card, and neospice does the same. Each item is `v` read by
+`INPgetTok`, the node read by `INPgetNetTok` and the value read by
+`INPevaluate`, so `v(a)=1`, `v( a ) = 1` and `v(a) 1` are the same item and
+`v(net_(x))` is the node `net_(x`. A node that no card names gets the warning
+"Nodeset on non-existent node" (or "IC on non-existent node") and the rest of
+its white-space token is skipped; no node is made. `.nodeset all=val` sets every
+voltage node named so far and ends the card. Any other item is a syntax error
+that stops the run. As on other cards, `inp_fix_param_values` (`inpcom.c`)
+braces a value after '=' that is not a number, and numparam evaluates it: so
+`v(a)=vinit` takes the parameter `vinit`, and `v(a)=v(b)=1` stops the run
+("Undefined parameter").
+
+In a subcircuit body, `translate()` (`subckt.c`) keeps a `.ic` or `.nodeset`
+card and translates the text between each '(' and the next ')' as a node: a
+formal node becomes its actual node, a global node stays, and any other node
+takes the instance prefix (`.ic v(q)=0.5` in `X1` sets `x1.q`). A '(' with no
+')' after it stops the run. A braced value is evaluated with the parameters of
+the instance, so `.ic v(tj)=tambient` takes the `tambient` of that subcircuit.
 
 ## AC frequency grids
 

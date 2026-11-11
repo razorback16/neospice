@@ -198,6 +198,10 @@ struct ParseState {
     std::vector<DeferredLTRA> deferred_ltras;
     std::vector<DeferredASRC> deferred_asrcs;
 
+    // The .nodeset and .ic cards, in card order. ngspice 47 reads them in
+    // INPpas3 (spicelib/parser/inppas3.c), after every device card.
+    std::vector<TokenizedLine> node_parm_cards;
+
     // DeviceRegistry parsed elements
     std::unordered_map<char, std::vector<std::unique_ptr<ParsedElement>>> parsed_elements;
 

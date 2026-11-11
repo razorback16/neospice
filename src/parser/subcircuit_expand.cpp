@@ -2,10 +2,12 @@
 #include "parser/conditionals.hpp"
 #include "parser/expression.hpp"
 #include "parser/freq_card.hpp"
+#include "parser/passive_compat.hpp"
 #include "core/types.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <optional>
 #include <unordered_set>
@@ -1087,6 +1089,23 @@ std::vector<TokenizedLine> expand_instance(
     // element (e.g. "E4 97 22 (POLY(1) (99,98) ..." in some ADI macromodels).
     // Strip it once here so both the internal-node collection pass and the
     // emit pass below see a clean "POLY(1)" token and take the POLY path.
+    // ngspice 47 translate() reads the instance name of an ordinary body card
+    // with gettok_node (frontend/subckt.c:1445, default branch), where '('
+    // ')' ',' separate names: "V_(a) p q 1" is the source v_ with the nodes
+    // a and p. The E, F, G and H branch reads the name with gettok
+    // (subckt.c:1302), and the A and X cards have their own readers.
+    for (auto& bl : body_lines) {
+        if (bl.tokens.empty() || bl.tokens[0].empty()) continue;
+        const char et = std::tolower(static_cast<unsigned char>(bl.tokens[0][0]));
+        if (std::strchr(".*$aefghx", et) != nullptr) continue;
+        if (bl.tokens[0].find_first_of("(),") == std::string::npos) continue;
+        size_t consumed = 0;
+        auto atoms = extract_node_atoms({bl.tokens[0]}, 0, 1 << 20, consumed);
+        if (atoms.empty()) continue;
+        bl.tokens.erase(bl.tokens.begin());
+        bl.tokens.insert(bl.tokens.begin(), atoms.begin(), atoms.end());
+    }
+
     for (auto& bl : body_lines) {
         if (bl.tokens.size() <= 3 || bl.tokens[0].empty()) continue;
         char et = std::tolower(static_cast<unsigned char>(bl.tokens[0][0]));
@@ -1307,6 +1326,37 @@ std::vector<TokenizedLine> expand_instance(
             continue;
         case DotIfKind::None:
             break;
+        }
+
+        // ngspice 47 translate() (frontend/subckt.c:1231-1246) keeps a .ic or
+        // .nodeset card of the body and translates the text between each '('
+        // and the next ')' as a node name (translate_node_name): a formal
+        // node becomes its actual, a global node stays, and any other text
+        // gets the instance prefix. A '(' with no ')' after it stops the run.
+        // Before that, inp_fix_param_values (inpcom.c:4922) has braced each
+        // value that is not a number and numparam has evaluated it with this
+        // instance's parameters (".ic v(tj)=tambient").
+        if (first == ".ic" || first == ".nodeset") {
+            std::string text;
+            for (const auto& t : line.tokens) text += (text.empty() ? "" : " ") + t;
+            text = subst_brace_params(inp_fix_param_values_text(inp_remove_ws(text)), params);
+            std::string out;
+            size_t s = 0;
+            for (size_t open; (open = text.find('(', s)) != std::string::npos;) {
+                const size_t close = text.find(')', open + 1);
+                if (close == std::string::npos)
+                    throw ParseError("Line " + std::to_string(line.line_number) +
+                                     ": Error: missing closing ')' for .ic|.nodeset "
+                                     "statement " + text);
+                out += text.substr(s, open + 1 - s);
+                out += subst_node(text.substr(open + 1, close - open - 1));
+                s = close;
+            }
+            out += text.substr(s);
+            TokenizedLine ic_line = line;
+            ic_line.tokens = split_card_tokens(out);
+            result.push_back(std::move(ic_line));
+            continue;
         }
 
         // Skip other dot commands that aren't element lines
@@ -1785,9 +1835,13 @@ std::vector<TokenizedLine> expand_instance(
                     new_line.tokens.push_back(key + "=" + eval_val);
                 } else {
                     // A model of this body or an enclosing one — use its
-                    // instance-prefixed name.
+                    // instance-prefixed name. A V or I card names no model
+                    // (translate() copies its value text), so "IBA 7 10 DC
+                    // 50UA" keeps its DC keyword beside a ".MODEL DC D".
                     std::string tok_lower = to_lower(tok);
-                    if (const std::string* model = resolve_model(tok_lower)) {
+                    const std::string* model =
+                        elem_type == 'v' || elem_type == 'i' ? nullptr : resolve_model(tok_lower);
+                    if (model) {
                         new_line.tokens.push_back(*model);
                     } else {
                         // Could be a value or a model name — try param evaluation

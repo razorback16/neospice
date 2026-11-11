@@ -1070,6 +1070,355 @@ R_(analog) net2_(analog) 0 100k
 )", "net2_(analog");
 }
 
+namespace {
+// Both simulators solve the deck to the same operating point with the same
+// node and branch names.
+void expect_same_names_and_op(const std::string& name, const std::string& text) {
+    SCOPED_TRACE(name);
+    const auto path = write_deck(name, text);
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    std::string exp_names, act_names;
+    for (const auto& [n, v] : expected.node_voltages) exp_names += n + " ";
+    for (const auto& [n, v] : expected.branch_currents) exp_names += n + " ";
+    for (const auto& [n, v] : actual.node_voltages) act_names += n + " ";
+    for (const auto& [n, v] : actual.branch_currents) act_names += n + " ";
+    EXPECT_EQ(exp_names, act_names);
+}
+
+// ngspice 47 runs the deck or not (`runs`), and neospice refuses it as
+// unsupported input.
+void expect_refused_as_unsupported(const std::string& name, const std::string& text,
+                                   bool runs) {
+    SCOPED_TRACE(name);
+    const auto path = write_deck(name, text);
+    const std::string ng = ngspice47_batch(path);
+    EXPECT_EQ(ng.find("Node                                  Voltage") != std::string::npos, runs)
+        << "ngspice 47 output:\n" << ng;
+    Simulator sim;
+    try {
+        sim.load(path);
+        ADD_FAILURE() << name << ": neospice accepted the deck";
+    } catch (const UnsupportedInputError& e) {
+        EXPECT_NE(std::string(e.what()).find("ngspice 47"), std::string::npos) << e.what();
+    } catch (const ParseError& e) {
+        ADD_FAILURE() << name << ": not an UnsupportedInputError: " << e.what();
+    }
+}
+} // namespace
+
+// The INP2x parsers read the instance name and the nodes with INPgetNetTok
+// over the card text (inpgtok.c:150-232), not over white-space tokens: "a,b"
+// is the nodes a and b, a token of separators only is skipped, and the
+// fields after it move ("R1,a in 2k" is R1 from a to in; "V1 in 0,2" is a 2 V
+// source). A linear F/H control and the K inductors are read the same way
+// (INPgetValue IF_INSTANCE, inpgval.c:91); a POLY card by MIFgettok
+// (enhtrans.c two2three_translate), which also splits "a,0".
+TEST(InputErrorParity, TopLevelCardFieldsReadAsInpGetNetTok) {
+    expect_same_names_and_op("head_fields", R"(separators in top-level card fields
+V1 a,b 1
+R1 a 0 1k
+R2 b,0 2k
+R3 b c,,, 3k
+R4 c 0 4k
+Rn,d c 2k
+Rd d ,,, 0 1k
+V2 in 0,2
+V3 in2,0,dc,3
+R5 in in2 1k
+I1 0,e 1m
+R6 e 0 1k
+C1 e,0 1p
+L1 e,f 1u
+R7 f 0 2k
+E1 g,0 in,0 2
+R8 g 0 1k
+G1 h,0,in,0 1m
+R9 h 0 1k
+F1 k,0 V2 2
+R10 k 0 1k
+H1 m,0,V2,3
+R11 m 0 1k
+B1 n,0 v=2*v(in)
+R12 n 0 1k
+F2 o,0 poly(1) V2 0 2
+R13 o 0 1k
+L2 p,0 1u
+R14 in p 1k
+L3 q 0 1u
+R15 q 0 1k
+K1 L2,L3 0.5
+.op
+.end
+)");
+}
+
+// The front end of 47 finds the model of a card by white-space fields
+// (inp_rem_unused_models, inpcom.c:9552; get_model_name, inpcom.c:2973) and
+// comments out a .model no card names that way. When a name or node token of
+// a model card holds several INPgetNetTok fields, whether 47 still finds the
+// model depends on the other cards: "D1 c,0 dmod" runs when D2 also names
+// dmod, and "M1 k,l,0,0 mmod" fails ("could not find a valid modelname") when
+// no other card does. neospice reads such a card when another card names the
+// model and refuses it otherwise. A POLY keyword that 47 does not see
+// (enhtrans.c count_tokens reads "E_(1)" as two fields) is refused too.
+TEST(InputErrorParity, ModelCardFieldsWithSeparators) {
+    expect_same_names_and_op("d_shared", R"(diode with separators, model shared
+V1 in 0 1
+R1 in c 1k
+D1 c,0 dmod
+D2 c 0 dmod
+.model dmod d is=1e-14
+.op
+.end
+)");
+    expect_same_names_and_op("m_shared", R"(mosfet with separators, model shared
+V1 in 0 2
+R10 in k 1k
+R11 in l 1k
+M1 k,l,0,0 mmod w=1u l=1u
+M2 k l 0 0 mmod w=2u l=1u
+.model mmod nmos level=1 vto=0.5 kp=1e-4
+.op
+.end
+)");
+    expect_same_names_and_op("w_shared", R"(switch with paren groups, model shared
+.model sw CSW(Ron=1 Roff=1meg It=1m Ih=0.2m)
+V1 a 0 5
+R1 a c 1k
+Wt c 0 Vt sw
+Rp a p 1k
+Wp (p,0) (Vt) sw
+Vt a t 0
+Rt t 0 1k
+.op
+.end
+)");
+    expect_refused_as_unsupported("q_alone", R"(bjt with separators
+V1 in 0 2
+R6 in e 1k
+R7 in f 100k
+Q1 e,f,0 qmod
+.model qmod npn bf=100
+.op
+.end
+)", true);
+    expect_refused_as_unsupported("m_alone", R"(mosfet with separators
+V1 in 0 2
+R10 in k 1k
+R11 in l 1k
+M1 k,l,0,0 mmod w=1u l=1u
+.model mmod nmos level=1 vto=0.5 kp=1e-4
+.op
+.end
+)", false);
+    // "p" is a prefix of "poly", but a card of 6 MIFgettok fields is not
+    // translated (enhtrans.c needs_translating), so this is a linear VCVS.
+    expect_same_names_and_op("e_control_p", R"(control node named p
+V1 p 0 1
+E1 out 0 p 0 2
+R1 out 0 1k
+.op
+.end
+)");
+    expect_refused_as_unsupported("e_name_poly", R"(poly keyword 47 does not see
+V1 in 0 1
+E_(1) q 0 in 0 2
+R1 q 0 1k
+.op
+.end
+)", false);
+}
+
+// The instance name is the first INPgetNetTok field: "V_(a)" is the source
+// v_(a (vector i(v_(a)), and an F, H or W control "Vs(x)" names vs(x. In a
+// subcircuit body translate() reads the name of an ordinary card with
+// gettok_node (subckt.c:1445), so "V_(p) q 1" there is the source v_ from p
+// to q, and "V_(a) p q 1" leaves "q" as an unknown parameter.
+TEST(InputErrorParity, InstanceNamesReadAsNgspice47Does) {
+    expect_same_names_and_op("paren_names", R"(instance names with parentheses
+V_(a) a 0 1
+R1 a b 1k
+Vs(x) b 0 0
+F1 c 0 Vs(x) 2
+R2 c 0 1k
+H1 d 0 vs(x 3
+R3 d 0 1k
+Rq(z) d e 1k
+Re e 0 1k
+W1 w 0 V_(a) wmod
+Rw a w 1k
+.model wmod csw it=-1m ron=1 roff=1meg
+L(1) a f 1u
+Rf f 0 1k
+L2 g 0 1u
+Rg g 0 1k
+K1 L(1) L2 0.5
+.op
+.end
+)");
+    expect_same_names_and_op("body_name", R"(body instance name read by gettok_node
+.subckt sb p q
+V_(p) q 1
+R1 p 0 1k
+.ends
+X1 n1 0 sb
+R9 n1 0 1k
+.op
+.end
+)");
+    expect_both_reject("body_name_shift", R"(body instance name shifts the fields
+.subckt sb p q
+V_(a) p q 1
+.ends
+X1 n1 0 sb
+R9 n1 0 1k
+.op
+.end
+)", "unknown parameter (q)", "unknown parameter (q)");
+}
+
+// INPpas3 (inppas3.c:47-165) reads .nodeset and .ic after every device card:
+// INPgetTok "v", the node by INPgetNetTok and the value by INPevaluate, so
+// "v( q )" and "v(q) 0.2" are read, and "v(net_(x))" is the node net_(x. A
+// node no card names gets a warning and no node is made. A value that is not
+// a number is braced and evaluated by numparam. Another item is a syntax
+// error that stops the run.
+TEST(InputErrorParity, NodesetAndIcReadAsInpPas3) {
+    const char* latch = R"(V1 vdd 0 5
+B1 q 0 V=2.5*(1-tanh(20*(v(qb)-2.5)))
+B2 qb 0 V=2.5*(1-tanh(20*(v(q)-2.5)))
+R1 q 0 1k
+R2 qb 0 1k
+)";
+    expect_same_names_and_op("nodeset_spaces", std::string("latch nodeset\n") + latch +
+                                                   ".nodeset v(q)= 4.5 v(zz)=1 v( qb ) 0.2\n"
+                                                   ".op\n.end\n");
+    expect_same_names_and_op("nodeset_two_cards", std::string("latch nodeset\n") + latch +
+                                                      ".nodeset v(q)=0.4\n"
+                                                      ".nodeset v(qb)=4.5\n.op\n.end\n");
+    expect_same_names_and_op("nodeset_names", R"(nodeset names no node
+V1 in 0 1
+R1 in a 1k
+R2 a 0 1k
+Rp net_(x) 0 1k
+Rq net_(x) a 1k
+.nodeset v(a)=0.3 V(net_(x))=0.1 v(zz)=1
+.ic v(yy)=0.2
+.op
+.end
+)");
+    expect_both_reject("ic_syntax", R"(ic syntax error
+V1 in 0 1
+R1 in a 1k
+C1 a 0 1u
+.ic a=0.2
+.op
+.end
+)", ".ic syntax error", ".ic syntax error");
+    // inp_fix_param_values (inpcom.c:4922) braces a value that is not a
+    // number, so "v(a)=v(b)=0.7" is "v(a)={v(b)=0.7}", which numparam
+    // cannot evaluate.
+    expect_both_reject("ic_value_braced", R"(ic value braced by inp_fix_param_values
+V1 in 0 1
+R1 in a 1k
+C1 a 0 1u
+R2 in b 1k
+C2 b 0 1u
+.ic v(a)=v(b)=0.7
+.op
+.end
+)", "Undefined parameter", "Undefined parameter");
+
+    // .ic without UIC holds the node at its value in the initial operating
+    // point; in a subcircuit body translate() (subckt.c:1231-1246) gives the
+    // node in v(...) the instance prefix or the actual node.
+    const auto tran = [](const std::string& name, const std::string& text) {
+        SCOPED_TRACE(name);
+        const auto path = write_deck(name, text);
+        NgspiceRunner ngspice;
+        const auto expected = ngspice.run_transient(path);
+        ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
+        Simulator sim;
+        auto ckt = sim.load(path);
+        const auto run = sim.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<TransientResult>(run.analysis));
+        const auto& actual = std::get<TransientResult>(run.analysis);
+        const auto cmp = compare_transient(expected, actual, {1e-6, 1e-12});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    };
+    tran("ic_top", R"(ic read as inppas3
+V1 in 0 1
+R1 in a 1k
+C1 a 0 1u
+R2 in b 1k
+C2 b 0 1u
+.ic v( a ) = 0.3 v(zz)=1 v(b) 0.7
+.tran 0.1m 2m
+.end
+)");
+    tran("ic_param", R"(ic value is a parameter
+.param vinit=0.3
+V1 in 0 1
+R1 in a 1k
+C1 a 0 1u
+R2 in b 1k
+C2 b 0 1u
+.ic v(a) = vinit v(b)={vinit*2}
+.tran 0.1m 2m
+.end
+)");
+    tran("ic_body_param", R"(ic value is a subcircuit parameter
+.subckt rcp p q params: v0=0.4
+R1 p q 1k
+C1 q 0 1u
+.ic v(q)=v0
+.ends
+V1 in 0 1
+R0 in m 1k
+X1 m n rcp v0=0.15
+.tran 0.1m 2m
+.end
+)");
+    tran("ic_body", R"(ic in a subcircuit body
+.subckt rc p q
+R1 p q 1k
+C1 q 0 1u
+.ic v(q)=0.5 v(p)=0.9
+.ends
+V1 in 0 1
+R0 in m 1k
+X1 m n rc
+.tran 0.1m 2m
+.end
+)");
+}
+
+// translate() (subckt.c) copies the value text of a V or I card in a body,
+// so "IB 7 10 DC 50UA" keeps its DC keyword when the body has ".MODEL DC D".
+TEST(InputErrorParity, BodySourceKeywordNamesNoModel) {
+    expect_same_names_and_op("dc_keyword_model", R"(dc keyword beside a model named dc
+.subckt clamp a b
+IB a b DC 50UA
+R1 a b 10k
+D1 b a DC
+.MODEL DC D
+.ends
+V1 in 0 1
+R0 in m 1k
+X1 m 0 clamp
+.op
+.end
+)");
+}
+
 // ngspice 47 INPdomodel (inpdomod.c) selects the BSIM3, BSIM4 and HiSIM_HV
 // implementation by the prefix of the model's VERSION text.
 namespace {
