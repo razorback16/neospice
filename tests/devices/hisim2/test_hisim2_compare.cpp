@@ -419,3 +419,29 @@ TEST_F(HiSIM2Validation, ShortChannelAcMatchesNgspice47) {
     const auto cmp = compare_ac(expected, std::get<ACResult>(run.analysis), {1e-9, 1e-12});
     EXPECT_TRUE(cmp.passed) << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
 }
+
+// hsm2acld.c carries no M factor (HSM2eval/HSM2temp scale by M already), so
+// M=2 AC and noise must not double-count the multiplier.
+TEST_F(HiSIM2Validation, MultiplierAcMatchesNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/hisim2_m2_ac.cir";
+    auto expected = ngspice_->run_ac(path);
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice_->diagnostics();
+    erase_internal_signals(expected.voltages);
+    erase_internal_signals(expected.currents);
+    auto ckt = sim_.load(path);
+    auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto cmp = compare_ac(expected, std::get<ACResult>(run.analysis), {1e-9, 1e-12});
+    EXPECT_TRUE(cmp.passed) << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}
+
+TEST_F(HiSIM2Validation, MultiplierNoiseMatchesNgspice47) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/hisim2_m2_noise.cir";
+    auto expected = ngspice_->run_noise(path);
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice_->diagnostics();
+    auto ckt = sim_.load(path);
+    auto run = sim_.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-6, 1e-15});
+    EXPECT_TRUE(cmp.passed) << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}

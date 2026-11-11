@@ -1,0 +1,8 @@
+HiSIM2 multiplier M=2 common-source noise
+Vdd vdd 0 1.8
+Vin gate 0 DC 0.9 AC 1
+Rd vdd drain 1k
+M1 drain gate 0 0 NMOD W=5u L=1u m=2
+.model NMOD NMOS LEVEL=68 TOX=3.0e-9 NSUBC=5.0e17 VFBC=-1.0 RD=5 RS=5 RG=10
+.noise v(drain) Vin dec 3 1meg 100g
+.end

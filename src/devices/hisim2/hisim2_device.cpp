@@ -353,7 +353,8 @@ void HSM2Device::ac_stamp(const std::vector<double>& /*voltages*/,
     auto& here = inst_;
     auto* model = model_;
 
-    const double m = here.HSM2_m;
+    // hsm2acld.c carries no M factor: HSM2eval/HSM2temp already scaled the
+    // conductances, charges and resistor conductances by M.
 
     const double gdpr = here.HSM2drainConductance;
     const double gspr = here.HSM2sourceConductance;
@@ -728,107 +729,107 @@ void HSM2Device::ac_stamp(const std::vector<double>& /*voltages*/,
     // ---- Stamp G matrix (conductance) ----
     // Intrinsic y-parameter G terms: gm, gds, gmbs
     // DP row
-    G.add(here.HSM2DPdpPtr, m * (gdpr + gds + RevSum + pyddb_g));
-    G.add(here.HSM2DPdPtr,  m * (-gdpr));
-    G.add(here.HSM2DPgpPtr, m * (gm + pydgb_g));
-    G.add(here.HSM2DPspPtr, m * (-(gds + FwdSum) + pydsb_g));
-    G.add(here.HSM2DPbpPtr, m * (gmbs + pydbb_g));
+    G.add(here.HSM2DPdpPtr, (gdpr + gds + RevSum + pyddb_g));
+    G.add(here.HSM2DPdPtr,  (-gdpr));
+    G.add(here.HSM2DPgpPtr, (gm + pydgb_g));
+    G.add(here.HSM2DPspPtr, (-(gds + FwdSum) + pydsb_g));
+    G.add(here.HSM2DPbpPtr, (gmbs + pydbb_g));
 
     // D row
-    G.add(here.HSM2DdpPtr, m * (-gdpr));
-    G.add(here.HSM2DdPtr,  m * gdpr);
+    G.add(here.HSM2DdpPtr, (-gdpr));
+    G.add(here.HSM2DdPtr,  gdpr);
 
     // SP row
-    G.add(here.HSM2SPdpPtr, m * (-(gds + RevSum) + pysdb_g));
-    G.add(here.HSM2SPgpPtr, m * (-gm + pysgb_g));
-    G.add(here.HSM2SPspPtr, m * (gspr + gds + FwdSum + pyssb_g));
-    G.add(here.HSM2SPsPtr,  m * (-gspr));
-    G.add(here.HSM2SPbpPtr, m * (-gmbs + pysbb_g));
+    G.add(here.HSM2SPdpPtr, (-(gds + RevSum) + pysdb_g));
+    G.add(here.HSM2SPgpPtr, (-gm + pysgb_g));
+    G.add(here.HSM2SPspPtr, (gspr + gds + FwdSum + pyssb_g));
+    G.add(here.HSM2SPsPtr,  (-gspr));
+    G.add(here.HSM2SPbpPtr, (-gmbs + pysbb_g));
 
     // S row
-    G.add(here.HSM2SspPtr, m * (-gspr));
-    G.add(here.HSM2SsPtr,  m * gspr);
+    G.add(here.HSM2SspPtr, (-gspr));
+    G.add(here.HSM2SsPtr,  gspr);
 
     // GP row
-    G.add(here.HSM2GPgpPtr, m * pyggb_g);
-    G.add(here.HSM2GPdpPtr, m * pygdb_g);
-    G.add(here.HSM2GPspPtr, m * pygsb_g);
-    G.add(here.HSM2GPbpPtr, m * pygbb_g);
+    G.add(here.HSM2GPgpPtr, pyggb_g);
+    G.add(here.HSM2GPdpPtr, pygdb_g);
+    G.add(here.HSM2GPspPtr, pygsb_g);
+    G.add(here.HSM2GPbpPtr, pygbb_g);
 
     // BP row
-    G.add(here.HSM2BPgpPtr, m * pybgb_g);
-    G.add(here.HSM2BPdpPtr, m * pybdb_g);
-    G.add(here.HSM2BPspPtr, m * pybsb_g);
-    G.add(here.HSM2BPbpPtr, m * pybbb_g);
+    G.add(here.HSM2BPgpPtr, pybgb_g);
+    G.add(here.HSM2BPdpPtr, pybdb_g);
+    G.add(here.HSM2BPspPtr, pybsb_g);
+    G.add(here.HSM2BPbpPtr, pybbb_g);
 
     // Gate resistance (G node to GP node)
     if (here.HSM2_corg == 1) {
-        G.add(here.HSM2GgPtr,  m * grg);
-        G.add(here.HSM2GPgPtr, m * (-grg));
-        G.add(here.HSM2GgpPtr, m * (-grg));
+        G.add(here.HSM2GgPtr,  grg);
+        G.add(here.HSM2GPgPtr, (-grg));
+        G.add(here.HSM2GgpPtr, (-grg));
     }
 
     // ---- Stamp C matrix (capacitance) ----
     // Intrinsic caps (real part of NQS or QS caps)
     // GP row
-    C.add(here.HSM2GPgpPtr, m * (cggb_real + pyggb_r));
-    C.add(here.HSM2GPdpPtr, m * (cgdb_real + pygdb_r));
-    C.add(here.HSM2GPspPtr, m * (cgsb_real + pygsb_r));
-    C.add(here.HSM2GPbpPtr, m * (-(cggb_real + cgdb_real + cgsb_real) + pygbb_r));
+    C.add(here.HSM2GPgpPtr, (cggb_real + pyggb_r));
+    C.add(here.HSM2GPdpPtr, (cgdb_real + pygdb_r));
+    C.add(here.HSM2GPspPtr, (cgsb_real + pygsb_r));
+    C.add(here.HSM2GPbpPtr, (-(cggb_real + cgdb_real + cgsb_real) + pygbb_r));
 
     // DP row
-    C.add(here.HSM2DPgpPtr, m * (cdgb_real + pydgb_r));
-    C.add(here.HSM2DPdpPtr, m * (cddb_real + pyddb_r + pyddb_c));
-    C.add(here.HSM2DPspPtr, m * (cdsb_real + pydsb_r));
-    C.add(here.HSM2DPbpPtr, m * (-(cdgb_real + cddb_real + cdsb_real) + pydbb_r + pydbb_c));
+    C.add(here.HSM2DPgpPtr, (cdgb_real + pydgb_r));
+    C.add(here.HSM2DPdpPtr, (cddb_real + pyddb_r + pyddb_c));
+    C.add(here.HSM2DPspPtr, (cdsb_real + pydsb_r));
+    C.add(here.HSM2DPbpPtr, (-(cdgb_real + cddb_real + cdsb_real) + pydbb_r + pydbb_c));
 
     // SP row
-    C.add(here.HSM2SPgpPtr, m * (csgb_real + pysgb_r));
-    C.add(here.HSM2SPdpPtr, m * (csdb_real + pysdb_r));
-    C.add(here.HSM2SPspPtr, m * (cssb_real + pyssb_r + pyssb_c));
-    C.add(here.HSM2SPbpPtr, m * (-(csgb_real + csdb_real + cssb_real) + pysbb_r + pysbb_c));
+    C.add(here.HSM2SPgpPtr, (csgb_real + pysgb_r));
+    C.add(here.HSM2SPdpPtr, (csdb_real + pysdb_r));
+    C.add(here.HSM2SPspPtr, (cssb_real + pyssb_r + pyssb_c));
+    C.add(here.HSM2SPbpPtr, (-(csgb_real + csdb_real + cssb_real) + pysbb_r + pysbb_c));
 
     // BP row
-    C.add(here.HSM2BPgpPtr, m * (cbgb_real + pybgb_r));
-    C.add(here.HSM2BPdpPtr, m * (cbdb_real + pybdb_r + pybdb_c));
-    C.add(here.HSM2BPspPtr, m * (cbsb_real + pybsb_r + pybsb_c));
-    C.add(here.HSM2BPbpPtr, m * (-(cbgb_real + cbdb_real + cbsb_real) + pybbb_r + pybbb_c));
+    C.add(here.HSM2BPgpPtr, (cbgb_real + pybgb_r));
+    C.add(here.HSM2BPdpPtr, (cbdb_real + pybdb_r + pybdb_c));
+    C.add(here.HSM2BPspPtr, (cbsb_real + pybsb_r + pybsb_c));
+    C.add(here.HSM2BPbpPtr, (-(cbgb_real + cbdb_real + cbsb_real) + pybbb_r + pybbb_c));
 
     // Body network stamps
     if (here.HSM2_corbnet == 1) {
         // DP-DB, SP-SB junction cap stamps
-        C.add(here.HSM2DPdbPtr, m * (-capbd));
-        C.add(here.HSM2SPsbPtr, m * (-capbs));
+        C.add(here.HSM2DPdbPtr, (-capbd));
+        C.add(here.HSM2SPsbPtr, (-capbs));
 
-        C.add(here.HSM2DBdpPtr, m * (-capbd));
-        C.add(here.HSM2DBdbPtr, m * capbd);
+        C.add(here.HSM2DBdpPtr, (-capbd));
+        C.add(here.HSM2DBdbPtr, capbd);
 
-        C.add(here.HSM2SBspPtr, m * (-capbs));
-        C.add(here.HSM2SBsbPtr, m * capbs);
+        C.add(here.HSM2SBspPtr, (-capbs));
+        C.add(here.HSM2SBsbPtr, capbs);
 
         // Body resistance network (G matrix)
-        G.add(here.HSM2DPdbPtr, m * (-gbd));
-        G.add(here.HSM2SPsbPtr, m * (-gbs));
+        G.add(here.HSM2DPdbPtr, (-gbd));
+        G.add(here.HSM2SPsbPtr, (-gbs));
 
-        G.add(here.HSM2DBdpPtr, m * (-gbd));
-        G.add(here.HSM2DBdbPtr, m * (gbd + here.HSM2_grbpd + here.HSM2_grbdb));
-        G.add(here.HSM2DBbpPtr, m * (-here.HSM2_grbpd));
-        G.add(here.HSM2DBbPtr,  m * (-here.HSM2_grbdb));
+        G.add(here.HSM2DBdpPtr, (-gbd));
+        G.add(here.HSM2DBdbPtr, (gbd + here.HSM2_grbpd + here.HSM2_grbdb));
+        G.add(here.HSM2DBbpPtr, (-here.HSM2_grbpd));
+        G.add(here.HSM2DBbPtr,  (-here.HSM2_grbdb));
 
-        G.add(here.HSM2BPdbPtr, m * (-here.HSM2_grbpd));
-        G.add(here.HSM2BPbPtr,  m * (-here.HSM2_grbpb));
-        G.add(here.HSM2BPsbPtr, m * (-here.HSM2_grbps));
-        G.add(here.HSM2BPbpPtr, m * (here.HSM2_grbpd + here.HSM2_grbps + here.HSM2_grbpb));
+        G.add(here.HSM2BPdbPtr, (-here.HSM2_grbpd));
+        G.add(here.HSM2BPbPtr,  (-here.HSM2_grbpb));
+        G.add(here.HSM2BPsbPtr, (-here.HSM2_grbps));
+        G.add(here.HSM2BPbpPtr, (here.HSM2_grbpd + here.HSM2_grbps + here.HSM2_grbpb));
 
-        G.add(here.HSM2SBspPtr, m * (-gbs));
-        G.add(here.HSM2SBbpPtr, m * (-here.HSM2_grbps));
-        G.add(here.HSM2SBbPtr,  m * (-here.HSM2_grbsb));
-        G.add(here.HSM2SBsbPtr, m * (gbs + here.HSM2_grbps + here.HSM2_grbsb));
+        G.add(here.HSM2SBspPtr, (-gbs));
+        G.add(here.HSM2SBbpPtr, (-here.HSM2_grbps));
+        G.add(here.HSM2SBbPtr,  (-here.HSM2_grbsb));
+        G.add(here.HSM2SBsbPtr, (gbs + here.HSM2_grbps + here.HSM2_grbsb));
 
-        G.add(here.HSM2BdbPtr, m * (-here.HSM2_grbdb));
-        G.add(here.HSM2BbpPtr, m * (-here.HSM2_grbpb));
-        G.add(here.HSM2BsbPtr, m * (-here.HSM2_grbsb));
-        G.add(here.HSM2BbPtr,  m * (here.HSM2_grbsb + here.HSM2_grbdb + here.HSM2_grbpb));
+        G.add(here.HSM2BdbPtr, (-here.HSM2_grbdb));
+        G.add(here.HSM2BbpPtr, (-here.HSM2_grbpb));
+        G.add(here.HSM2BsbPtr, (-here.HSM2_grbsb));
+        G.add(here.HSM2BbPtr,  (here.HSM2_grbsb + here.HSM2_grbdb + here.HSM2_grbpb));
     }
 }
 

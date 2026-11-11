@@ -423,10 +423,9 @@ Other open differences:
 - With `OFF`, the 47 JFET and MES loads keep `icheck` set in `MODEINITFIX`.
   ngspice 47 then reaches the operating point only through gmin and source
   stepping, then the transient OP. The final operating point matches neospice.
-- The HiSIM2 `ac_stamp` multiplies its stamp by `m` although the eval already
-  scales the currents and charges by `M`, and `hsm2acld.c` has no `m` factor.
-  AC results of a HiSIM2 instance with `m` other than 1 are wrong. DC and
-  transient results are not affected.
+- The HiSIM2 `ac_stamp` carries no `m` factor, as `hsm2acld.c`: the eval and
+  `HSM2temp` already scale the currents, charges and resistor conductances by
+  `M`. AC, noise and pole-zero results with `m` other than 1 match 47.
 - The VERSION string of a BSIM3, BSIM4v7 or HiSIM_HV 2.x model card is not
   read: the generic conversion skips string parameters with the warning
   "string parameter 'version' not supported; using default". The BSIM3 and
