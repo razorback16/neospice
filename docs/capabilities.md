@@ -146,8 +146,10 @@ on a min/max tie, as 47's parse-tree differentiation does. `pow()` follows
 `pow(a, round(b))` for an integer exponent and 0 otherwise, and `pow(0, b)` is
 0. Their derivatives follow the `PT_POWER` and `PTF_POW` branches of
 `inpptree.c`. In `ps` mode `pwr(x, a)` is the 47 macro `pow(x, a)`; outside it
-`pwr` is the signed `PTpwr`. `.param` `pwr` and `^` keep numparam's
-`pow(fabs(x), y)`. `ParserPsaCompare.Limit*`, `*Power*` and
+`pwr` is the signed `PTpwr`. `.param` and `{...}` values use numparam's own
+function table (see [source compatibility](source-compatibility.md#numparam-functions-and-the-power-operator)):
+there `pwr` is `pow(fabs(x), y)` outside `ps`, the macro `pow(x, a)` in `psa`,
+and `^` is `pow(fabs(x), y)` outside the `lt` and `hs` modes. `ParserPsaCompare.Limit*`, `*Power*` and
 `VaristorLimitBoundGradientMatchesNgspice47` cover these cases.
 
 `exp()` in B sources and E/G `value=` expressions follows 47's `PTexp`: an

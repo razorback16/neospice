@@ -844,6 +844,51 @@ fails with "Syntax error: letter [,]". neospice evaluates `{...}` groups,
 which 47 reads with the B-source grammar, have no such group.
 `ParserPsaCompare.NumparamCommaGroupMatchesNgspice47` checks both.
 
+### numparam functions and the power operator
+
+A `.param` or `{...}` value is evaluated with numparam's function table
+(`xpressn.c` `mathfunction()`): `sqr sqrt sin cos exp ln arctan abs pow pwr max
+min int log log10 sinh cosh tanh ternary_fcn agauss sgn gauss unif aunif limit
+ceil floor asin acos atan asinh acosh atanh tan nint`. `ln` and `log` are both
+the natural logarithm, `int` truncates and `nint` rounds half to even. Any other
+name (`pwrs`, `stp`, `if`, `atan2`, `table`, `u`) is "Undefined parameter
+[name]". `formula()` reads the arguments of every function as `(v, w, u)`: `u`
+is the last, `v` the first when there are two or three (1 otherwise) and `w`
+the second of three (0 otherwise), and `mathfunction(f, v, u)` ignores `w`.
+`pwr(3)` is `pow(1, 3)`, `sqrt(7, 16)` is 4, `max(3)` is 3, `min(3)` is 1 and
+`pwr(2, 3, 4)` is `pow(fabs(2), 4)`; a fourth argument is "Syntax error: letter
+[,]" and an empty argument list is an error. `pwr(x, a)` is `pow(fabs(x), a)`;
+`ternary_fcn(c, a, b)` takes `a` when `c` is not zero; outside the macros below
+`limit(nominal, variation)` is `nominal +- variation` with the sign of a random
+draw.
+
+`pspice_compat()` (`inpcompat.c`) adds `.func limit`, `pwr`, `pwrs`, `stp`, `if`
+and `int` macros that `inp_expand_macros_in_deck` expands in `.param` values.
+They exist with `ps` and `a` (`-D ngbehavior=psa`), and with `ps` alone only
+when a file is read through `.include` or `.lib`. A macro called with another
+argument count is fatal ("parameter mismatch for function call"). In them
+`pwr(x, a)` is `pow(x, a)` (`pwr(-2, 3)` is -8, `pwr(-2, 1.5)` is NaN),
+`if(a, b, c)` is `ternary_fcn(a, b, c)`, `limit` clamps with either bound
+order, `int(x)` is `sgn(x)*floor(abs(x))`, and `stp(x)` is `u(x)`, which no
+numparam function provides ("Undefined parameter [u]"). 47's `pwrs` macro is
+`sgn(x) * pow(x, a)`, a proven defect
+(`tools/ngspice47_corpus_defects.json`); neospice keeps the PSpice
+`sgn(x) * |x|^a` for it, as for the behavioral-source `pwrs`
+(`NumparamFunctionParity.PsaPwrsIsPspiceNotNgspice47`).
+
+`^` and `**` are `pow(fabs(x), y)`. With `hs` (and no `ps`) a negative base gives
+`pow(x, round(y))`, a zero base gives 0 and a positive base `pow(x, y)`. With
+`lt` a base of at least 0 gives `pow(x, y)`, and a negative base gives
+`pow(x, round(y))` when `y` is within 10 ULPs of an integer and 0 otherwise.
+
+A value that is NaN or infinite (`sqrt(-4)`, `log(0)`, `1/0`, `pow(-2, 1.5)`,
+`exp(1000)`) is an error where numparam writes it into a card: "unknown
+parameter (-nan)". A parameter that holds one and is not used in a card, or is
+only used in further parameters, an `.if` condition or an X-card value, is no
+error. `NumparamFunctionParity.*` compares every function with negative and
+fractional arguments, the macros, the include rule and the power operator with
+ngspice 47 in each mode.
+
 On an E/G `FREQ` card, 47 removes the blanks around `=` (`inp_remove_ws`) and
 then braces the value after `=` up to the next blank outside parentheses
 (`inp_fix_param_values`) before `replace_freq` runs. A table written as

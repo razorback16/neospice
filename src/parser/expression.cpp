@@ -1,6 +1,7 @@
 #include "parser/expression.hpp"
 #include "parser/tokenizer.hpp"
 #include "core/types.hpp"
+#include "core/timestep.hpp"
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -18,6 +19,8 @@ namespace {
 thread_local std::mt19937 tls_rng{std::random_device{}()};
 thread_local std::normal_distribution<double> tls_normal{0.0, 1.0};
 thread_local std::uniform_real_distribution<double> tls_uniform{-1.0, 1.0};
+
+thread_local NumparamMode tls_numparam_mode{};
 
 double gauss0() { return tls_normal(tls_rng); }
 double uniform_minus1_plus1() { return tls_uniform(tls_rng); }
@@ -84,11 +87,17 @@ bool number_token_starts(const std::string& text, size_t pos) {
 
 class ExprParser {
 public:
+    // numparam_comma_groups: a parenthesised comma group is numparam's.
+    // numparam_functions: function calls and '^' follow numparam
+    // (xpressn.c) instead of the behavioral-source parser.
     ExprParser(const std::string& expr,
                const std::unordered_map<std::string, double>& params,
-               bool numparam_comma_groups = true)
+               bool numparam_comma_groups = true,
+               bool numparam_functions = true)
         : expr_(expr), params_(params), pos_(0),
-          numparam_comma_groups_(numparam_comma_groups) {}
+          numparam_comma_groups_(numparam_comma_groups),
+          numparam_functions_(numparam_functions),
+          mode_(tls_numparam_mode) {}
 
     double parse() {
         skip_ws();
@@ -113,6 +122,8 @@ private:
     const std::unordered_map<std::string, double>& params_;
     size_t pos_;
     bool numparam_comma_groups_;
+    bool numparam_functions_;
+    NumparamMode mode_;
 
     void skip_ws() {
         while (pos_ < expr_.size() && std::isspace(static_cast<unsigned char>(expr_[pos_])))
@@ -255,7 +266,24 @@ private:
 
     // '^' and '**' are one left-associative operator: a^b^c == (a^b)^c.
     // operate() (xpressn.c) evaluates it as pow(fabs(x), y) outside the
-    // HSPICE and LTspice compatibility modes, which neospice does not have.
+    // HSPICE and LTspice compatibility modes.
+    double power_operator(double x, double y) const {
+        if (numparam_functions_ && mode_.hspice) {
+            if (x < 0) return std::pow(x, std::round(y));
+            if (x == 0) return 0.0;
+            return std::pow(x, y);
+        }
+        if (numparam_functions_ && mode_.ltspice) {
+            if (x >= 0) return std::pow(x, y);
+            // An exponent within 10 ULPs of an integer is rounded so that pow
+            // does not fail; any other exponent of a negative base is 0.
+            if (almost_equal_ulps(std::nearbyint(y), y, 10))
+                return std::pow(x, std::round(y));
+            return 0.0;
+        }
+        return std::pow(std::fabs(x), y);
+    }
+
     double parse_power() {
         double base = parse_unary();
         while (true) {
@@ -268,7 +296,7 @@ private:
             } else {
                 break;
             }
-            base = std::pow(std::fabs(base), parse_unary());
+            base = power_operator(base, parse_unary());
         }
         return base;
     }
@@ -308,7 +336,116 @@ private:
         return args;
     }
 
+    // A call under numparam's function table. formula() (xpressn.c) reads the
+    // comma-separated arguments into v (first), w (second of three) and u
+    // (last): v starts at 1 and w at 0, so f(u) is f(1, 0, u) and f(v, u) is
+    // f(v, 0, u); mathfunction(f, v, u) then ignores w. A fourth argument is a
+    // syntax error.
+    double call_numparam_function(const std::string& name,
+                                  const std::vector<double>& args) {
+        std::string lname = name;
+        std::transform(lname.begin(), lname.end(), lname.begin(), ::tolower);
+        if (args.empty())
+            throw ParseError("Expression err: function " + name + " has no argument");
+        if (args.size() > 3) throw ParseError("Syntax error: letter [,]");
+
+        // ngspice 47 pspice_compat() (inpcompat.c) adds .func macros for these
+        // names; inp_expand_macros_in_deck expands them in .param lines, and a
+        // call with another argument count is fatal ("parameter mismatch for
+        // function call"). Without the macros they are no numparam function:
+        // fetchnumentry reports the name as an undefined parameter.
+        const auto macro = [&](size_t arity) {
+            if (args.size() != arity)
+                throw ParseError("parameter mismatch for function call: " + name);
+        };
+        if (mode_.pspice_macros) {
+            if (lname == "limit") {
+                macro(3);
+                // .func limit(x, a, b) { ternary_fcn(a > b, max(min(x, a), b),
+                //                                    max(min(x, b), a)) }
+                const double x = args[0], a = args[1], b = args[2];
+                return a > b ? std::max(std::min(x, a), b)
+                             : std::max(std::min(x, b), a);
+            }
+            if (lname == "pwr") {  // .func pwr(x, a) { pow(x, a) }
+                macro(2);
+                return std::pow(args[0], args[1]);
+            }
+            if (lname == "pwrs") {
+                // 47 defines .func pwrs(x, a) { sgn(x) * pow(x, a) }, a proven
+                // defect (tools/ngspice47_corpus_defects.json); the PSpice
+                // definition is kept, as for the behavioral-source pwrs.
+                macro(2);
+                return std::copysign(std::pow(std::abs(args[0]), args[1]), args[0]);
+            }
+            if (lname == "stp") {  // .func stp(x) { u(x) }, and no u() exists
+                macro(1);
+                throw ParseError("Undefined parameter [u]");
+            }
+            if (lname == "if") {  // .func if(a, b, c) { ternary_fcn(a, b, c) }
+                macro(3);
+                return args[0] != 0.0 ? args[1] : args[2];
+            }
+            if (lname == "int") {  // .func int(x) { sgn(x)*floor(abs(x)) }
+                macro(1);
+                return std::trunc(args[0]);
+            }
+        }
+
+        const double u = args.back();
+        const double v = args.size() >= 2 ? args[0] : 1.0;
+        const double w = args.size() == 3 ? args[1] : 0.0;
+        if (lname == "sqr") return u * u;
+        if (lname == "sqrt") return std::sqrt(u);
+        if (lname == "sin") return std::sin(u);
+        if (lname == "cos") return std::cos(u);
+        if (lname == "exp") return std::exp(u);
+        if (lname == "ln" || lname == "log") return std::log(u);
+        if (lname == "arctan" || lname == "atan") return std::atan(u);
+        if (lname == "abs") return std::fabs(u);
+        if (lname == "pow") return std::pow(v, u);
+        if (lname == "pwr") return std::pow(std::fabs(v), u);
+        if (lname == "max") return u > v ? u : v;
+        if (lname == "min") return u < v ? u : v;
+        if (lname == "int") return std::trunc(u);
+        if (lname == "nint") return std::nearbyint(u);
+        if (lname == "log10") return std::log10(u);
+        if (lname == "sinh") return std::sinh(u);
+        if (lname == "cosh") return std::cosh(u);
+        if (lname == "tanh") return std::tanh(u);
+        if (lname == "sgn") return u > 0 ? 1.0 : (u == 0 ? 0.0 : -1.0);
+        if (lname == "ceil") return std::ceil(u);
+        if (lname == "floor") return std::floor(u);
+        if (lname == "asin") return std::asin(u);
+        if (lname == "acos") return std::acos(u);
+        if (lname == "asinh") return std::asinh(u);
+        if (lname == "acosh") return std::acosh(u);
+        if (lname == "atanh") return std::atanh(u);
+        if (lname == "tan") return std::tan(u);
+        if (lname == "ternary_fcn") return v != 0.0 ? w : u;
+        if (lname == "limit") {
+            // limit(nominal, abs_variation) = nominal +- abs_variation, the
+            // sign taken from drand().
+            return v + (uniform_minus1_plus1() > 0 ? u : -u);
+        }
+        if (lname == "gauss" || lname == "agauss") {
+            // Its gauss()/agauss() return the nominal value when the
+            // variation or sigma is not positive, so GAUSS(0.01) is exactly 1.
+            const double nominal = v, variation = w, sigma = u;
+            if (variation <= 0.0 || sigma <= 0.0) return nominal;
+            double stdvar = lname == "gauss" ? nominal * variation / sigma
+                                             : variation / sigma;
+            return nominal + stdvar * gauss0();
+        }
+        if (lname == "unif") return v * (1.0 + u * uniform_minus1_plus1());
+        if (lname == "aunif") return v + u * uniform_minus1_plus1();
+        // pwrs, stp, if, atan2, table and every other name is no numparam
+        // function.
+        throw ParseError("Undefined parameter [" + lname + "]");
+    }
+
     double call_function(const std::string& name, const std::vector<double>& args) {
+        if (numparam_functions_) return call_numparam_function(name, args);
         auto require = [&](size_t n) {
             if (args.size() != n)
                 throw ParseError("Function " + name + " requires " +
@@ -505,7 +642,9 @@ const std::unordered_set<std::string> kBuiltinFunctions = {
     "gauss", "agauss", "unif", "aunif",
     "limit", "stp", "pwr", "pwrs", "sgn", "atan2",
     "tan", "asin", "acos", "atan",
-    "sinh", "cosh", "tanh", "table"
+    "sinh", "cosh", "tanh", "table",
+    "sqr", "ln", "arctan", "int", "nint", "ceil", "floor", "asinh", "acosh",
+    "atanh", "ternary_fcn"
 };
 
 // ---------------------------------------------------------------------------
@@ -809,12 +948,37 @@ std::string expand_funcs(const std::string& expr,
     return result;
 }
 
-double eval_expression(const std::string& expr,
-                       const std::unordered_map<std::string, double>& params) {
+double eval_expression_unchecked(const std::string& expr,
+                                 const std::unordered_map<std::string, double>& params) {
     std::string e = strip_braces(expr);
     ExprParser parser(e, params);
     return parser.parse();
 }
+
+namespace {
+[[noreturn]] void throw_nonfinite_value(double value) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%g", value);
+    throw ParseError(std::string("unknown parameter (") + buf + ")");
+}
+}  // namespace
+
+double eval_expression(const std::string& expr,
+                       const std::unordered_map<std::string, double>& params) {
+    const double value = eval_expression_unchecked(expr, params);
+    if (!std::isfinite(value)) throw_nonfinite_value(value);
+    return value;
+}
+
+double eval_measure_expression(const std::string& expr,
+                               const std::unordered_map<std::string, double>& params) {
+    std::string e = strip_braces(expr);
+    ExprParser parser(e, params, true, false);
+    return parser.parse();
+}
+
+void set_numparam_mode(const NumparamMode& mode) { tls_numparam_mode = mode; }
+NumparamMode numparam_mode() { return tls_numparam_mode; }
 
 double eval_temperature_expression(const std::string& expr,
                                    const std::unordered_map<std::string, double>& params) {
@@ -833,7 +997,7 @@ double eval_temperature_expression(const std::string& expr,
         if (close == last) body = body.substr(first + 1, last - first - 1);
     }
     std::string e = strip_braces(body);
-    ExprParser parser(e, params, false);
+    ExprParser parser(e, params, false, false);
     return parser.parse_prefix();
 }
 
@@ -1044,6 +1208,7 @@ double parse_numparam_number(const std::string& text) {
 }
 
 std::string format_numparam_value(double value) {
+    if (!std::isfinite(value)) throw_nonfinite_value(value);
     char buf[64];
     std::snprintf(buf, sizeof(buf), "%.15e", value);
     return buf;

@@ -48,6 +48,14 @@ public:
     /// share. std::nullopt = follow the compatibility mode above.
     void set_force_ps_mode(std::optional<bool> v) { force_ps_mode_ = v; }
 
+    /// The `a`, `lt` and `hs` parts of `ngbehavior` that numparam reads
+    /// (newcompat.a, .lt, .hs). std::nullopt: `a` follows the forced
+    /// compatibility mode (set_force_pspice_compat(true) is `psa`), `lt` and
+    /// `hs` are off.
+    void set_force_a_mode(std::optional<bool> v) { force_a_mode_ = v; }
+    void set_force_lt_mode(std::optional<bool> v) { force_lt_mode_ = v; }
+    void set_force_hs_mode(std::optional<bool> v) { force_hs_mode_ = v; }
+
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs() const {
         return subcircuit_defs_;
     }
@@ -80,6 +88,12 @@ private:
     SpiceDialect dialect_ = SpiceDialect::AUTO;
     std::optional<bool> force_pspice_compat_;  // nullopt = derive from dialect_
     std::optional<bool> force_ps_mode_;        // nullopt = follow force_pspice_compat_
+    std::optional<bool> force_a_mode_;
+    std::optional<bool> force_lt_mode_;
+    std::optional<bool> force_hs_mode_;
+    /// Set the per-thread numparam mode for the lines about to be parsed.
+    void apply_numparam_mode(SpiceDialect dialect,
+                             const std::vector<TokenizedLine>& lines) const;
     bool ps_mode(SpiceDialect dialect) const {
         return force_ps_mode_.value_or(force_pspice_compat_.value_or(dialect == SpiceDialect::PSPICE));
     }

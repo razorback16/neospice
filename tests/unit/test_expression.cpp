@@ -199,23 +199,43 @@ TEST(Expression, FuncPow) {
 // ============================================================
 // Conditional: if()
 // ============================================================
+// if() is the pspice_compat() macro ternary_fcn(a, b, c) of ngspice 47: the
+// first branch whenever the condition is not zero. Without the PSpice macros
+// it is no numparam function (compared with 47 in test_numparam_function_parity).
+namespace {
+struct ScopedMode {
+    NumparamMode saved = numparam_mode();
+    explicit ScopedMode(NumparamMode mode) { set_numparam_mode(mode); }
+    ~ScopedMode() { set_numparam_mode(saved); }
+};
+struct PspiceMacros : ScopedMode {
+    PspiceMacros() : ScopedMode({true, false, false}) {}
+};
+}  // namespace
+
 TEST(Expression, IfTrue) {
-    // cond > 0 => true branch
+    PspiceMacros macros;
     EXPECT_DOUBLE_EQ(eval("if(1, 10, 20)"), 10.0);
     EXPECT_DOUBLE_EQ(eval("if(0.5, 10, 20)"), 10.0);
+    EXPECT_DOUBLE_EQ(eval("if(-1, 10, 20)"), 10.0);
 }
 
 TEST(Expression, IfFalse) {
+    PspiceMacros macros;
     EXPECT_DOUBLE_EQ(eval("if(0, 10, 20)"), 20.0);
-    EXPECT_DOUBLE_EQ(eval("if(-1, 10, 20)"), 20.0);
 }
 
 TEST(Expression, IfWithExpression) {
-    // if(x > 0, ...) — expressed as if(x, ...) where x is evaluated
+    PspiceMacros macros;
     std::unordered_map<std::string, double> p = {{"x", 5.0}};
     EXPECT_DOUBLE_EQ(eval("if(x, 1, -1)", p), 1.0);
     p["x"] = 0.0;
     EXPECT_DOUBLE_EQ(eval("if(x, 1, -1)", p), -1.0);
+}
+
+TEST(Expression, IfIsUndefinedWithoutPspiceMacros) {
+    ScopedMode plain({false, false, false});
+    EXPECT_THROW(eval("if(1, 10, 20)"), ParseError);
 }
 
 // ============================================================
@@ -472,9 +492,17 @@ TEST(Expression, UnknownFunction) {
     EXPECT_THROW(eval("foo(1)"), ParseError);
 }
 
+// numparam reads any function's arguments as (v, w, u) = (first, second of
+// three, last), v = 1 and w = 0 when absent: sqrt(1, 2) is sqrt(2) and min(1)
+// is min(1, 1). An empty list, a fourth argument and a macro with the wrong
+// argument count are errors.
 TEST(Expression, WrongArgCount) {
-    EXPECT_THROW(eval("sqrt(1, 2)"), ParseError);
-    EXPECT_THROW(eval("min(1)"), ParseError);
+    ScopedMode plain({false, false, false});
+    EXPECT_DOUBLE_EQ(eval("sqrt(1, 4)"), 2.0);
+    EXPECT_DOUBLE_EQ(eval("min(3)"), 1.0);
+    EXPECT_THROW(eval("sqrt()"), ParseError);
+    EXPECT_THROW(eval("pwr(1, 2, 3, 4)"), ParseError);
+    PspiceMacros macros;
     EXPECT_THROW(eval("if(1, 2)"), ParseError);
 }
 

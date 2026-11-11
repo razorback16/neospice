@@ -34,8 +34,37 @@ std::string expand_funcs(const std::string& expr,
 /// An identifier that is neither a parameter in `params` nor a predefined
 /// constant (pi, e) throws ParseError("Undefined parameter [name]"), as
 /// ngspice 47 numparam does; no value is ever substituted for it.
+///
+/// A value that is NaN or infinite is an error here, as when ngspice 47
+/// numparam writes it into a card ("unknown parameter (-nan)"): sqrt(-4),
+/// log(0), 1/0 and pow(-2, 1.5) fail where the value is used.
 double eval_expression(const std::string& expr,
                        const std::unordered_map<std::string, double>& params);
+
+/// eval_expression for a value that numparam keeps as a number without
+/// writing it into a card (an X-card parameter, an .if condition), where a
+/// non-finite value is no error until it is used.
+double eval_expression_unchecked(const std::string& expr,
+                                 const std::unordered_map<std::string, double>& params);
+
+/// Evaluate a `.meas ... param=` expression with the previous measures as the
+/// parameters. It keeps the behavioral-source function table (pwrs, stp, if,
+/// atan2 and table exist), not numparam's.
+double eval_measure_expression(const std::string& expr,
+                               const std::unordered_map<std::string, double>& params);
+
+/// The `ngbehavior` modes that change numparam. `pspice_macros`: the
+/// pspice_compat() .func macros (limit, pwr, pwrs, stp, if, int) are in the
+/// deck, which holds for `ps` with `a` and for `ps` with any file read through
+/// .include or .lib. `ltspice` and `hspice` select the `^` rules of
+/// xpressn.c operate(). The mode is per thread and set by each parse.
+struct NumparamMode {
+    bool pspice_macros = false;
+    bool ltspice = false;
+    bool hspice = false;
+};
+void set_numparam_mode(const NumparamMode& mode);
+NumparamMode numparam_mode();
 
 /// Evaluate a deferred model-card TEMPER expression as ngspice 47 does.
 /// inp_parse_temper (inp.c) hands the text inside the value's braces to the

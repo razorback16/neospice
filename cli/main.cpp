@@ -18,6 +18,7 @@ int main(int argc, char* argv[]) {
     bool split = false;
     std::optional<bool> pspice_compat;  // -D ngbehavior=... override
     std::optional<bool> ps_mode;        // newcompat.ps: the mode contains "ps"
+    std::optional<bool> a_mode, lt_mode, hs_mode;  // newcompat.a/.lt/.hs
 
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
@@ -36,6 +37,9 @@ int main(int argc, char* argv[]) {
                 pspice_compat = (val == "ps" || val == "lt" || val == "psa" ||
                                  val == "a" || val == "all");
                 ps_mode = val.find("ps") != std::string::npos;
+                a_mode = val.find('a') != std::string::npos;
+                lt_mode = val.find("lt") != std::string::npos;
+                hs_mode = val.find("hs") != std::string::npos;
             }
         }
     }
@@ -50,6 +54,7 @@ int main(int argc, char* argv[]) {
         neospice::Simulator sim;
         sim.set_pspice_compat(pspice_compat);
         sim.set_ps_mode(ps_mode);
+        sim.set_ngbehavior_flags(a_mode, lt_mode, hs_mode);
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
         auto t_loaded = Clock::now();

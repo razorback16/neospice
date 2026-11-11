@@ -79,7 +79,7 @@ double instance_param_value(const std::string& text,
                             const std::unordered_map<std::string, double>& scope,
                             int line_number) {
     try {
-        return eval_expression(text, scope);
+        return eval_expression_unchecked(text, scope);
     } catch (const ParseError& eval_error) {
         try {
             return parse_numparam_number(text);

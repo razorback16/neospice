@@ -1853,6 +1853,25 @@ static void split_multi_inductor_k(std::vector<TokenizedLine>& lines) {
     lines = std::move(out);
 }
 
+// ngspice 47 newcompat as numparam reads it. pspice_compat() (inpcompat.c)
+// adds its .func macros to the whole deck with `a` (pspice_compat_a) and to
+// each file read through .include or .lib otherwise; the macros are global.
+// hs and ps exclude each other (set_compat_mode keeps ps).
+void NetlistParser::apply_numparam_mode(SpiceDialect dialect,
+                                        const std::vector<TokenizedLine>& lines) const {
+    const bool ps = ps_mode(dialect);
+    const bool a = force_a_mode_.value_or(force_pspice_compat_.value_or(false));
+    bool library = false;
+    for (const auto& line : lines) {
+        if (line.library_text) { library = true; break; }
+    }
+    NumparamMode mode;
+    mode.pspice_macros = ps && (a || library);
+    mode.ltspice = force_lt_mode_.value_or(false);
+    mode.hspice = force_hs_mode_.value_or(false) && !ps;
+    set_numparam_mode(mode);
+}
+
 Circuit NetlistParser::parse(const std::string& netlist) {
     auto prepared = prepare(netlist);
     // Keep the extracted definitions inspectable through subcircuit_defs().
@@ -1897,6 +1916,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     }
 
     prepared.lines = tokenize(trimmed);
+    apply_numparam_mode(dialect_, prepared.lines);
     fix_gnd_names(prepared.lines, ps_mode(dialect_));
     split_brace_led_parameter_names(prepared.lines);
     brace_assignment_values(prepared.lines);
@@ -2074,6 +2094,7 @@ Circuit NetlistParser::build_circuit(
     state.lines = std::move(lines);
     state.dialect = dialect;
     state.ps_mode = ps_mode(dialect);
+    apply_numparam_mode(dialect, state.lines);
     ckt.title = title;
 
     // Surface PSpice/LTspice compatibility mode to the device layer. ngspice
@@ -6883,6 +6904,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
 
     // Tokenize
     auto lines = tokenize(expanded);
+    apply_numparam_mode(d, lines);
     fix_gnd_names(lines, ps_mode(d));
     split_brace_led_parameter_names(lines);
     brace_assignment_values(lines);
@@ -6901,6 +6923,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     state.lines = std::move(lines);
     state.dialect = d;
     state.ps_mode = ps_mode(d);
+    apply_numparam_mode(d, state.lines);
 
     // Run only the definition-extraction passes
     pass0_extract_subcircuits(state.lines, tmp_subdefs, false);  // extracts .subckt/.ends
@@ -6955,6 +6978,7 @@ void NetlistParser::expand_subcircuit_into(
     state.lines = std::move(expanded_lines);
     state.dialect = dialect_;
     state.ps_mode = ps_mode(dialect_);
+    apply_numparam_mode(dialect_, state.lines);
 
     // Pre-populate from defs
     state.models = defs.models;

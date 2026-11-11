@@ -206,7 +206,7 @@ double execute_one_measure(const MeasureCommand& cmd,
 
     // PARAM: evaluate expression using previously computed measures
     if (cmd.measure_type == "param") {
-        return eval_expression(cmd.param_expr, prev_results);
+        return eval_measure_expression(cmd.param_expr, prev_results);
     }
 
     // Determine the x-axis vector and signal accessor based on analysis type

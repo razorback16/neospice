@@ -68,7 +68,7 @@ TokenizedLine substitute_dot_if(const TokenizedLine& line,
     const std::string condition = dot_if_condition(line);
     double value;
     try {
-        value = eval_expression(condition, params);
+        value = eval_expression_unchecked(condition, params);
     } catch (const ParseError& e) {
         throw ParseError("Line " + std::to_string(line.line_number) +
                          ": cannot evaluate condition '" + condition + "': " + e.what());
@@ -107,7 +107,7 @@ std::vector<TokenizedLine> apply_dot_if(std::vector<TokenizedLine> lines,
     auto truth = [&](size_t index) {
         const std::string condition = dot_if_condition(lines[index]);
         try {
-            return condition_true(eval_expression(condition, params));
+            return condition_true(eval_expression_unchecked(condition, params));
         } catch (const ParseError& e) {
             throw ParseError("Line " + std::to_string(lines[index].line_number) +
                              ": cannot evaluate condition '" + condition + "': " + e.what());

@@ -20,6 +20,8 @@
 
 namespace neospice {
 
+class NetlistParser;
+
 struct StepResult;  // forward declaration
 
 using AnalysisResult = std::variant<std::monostate,
@@ -126,6 +128,16 @@ public:
     /// std::nullopt (default) = follow set_pspice_compat().
     void set_ps_mode(std::optional<bool> v) { ps_mode_override_ = v; }
 
+    /// The `a`, `lt` and `hs` parts of `ngbehavior`, which numparam reads for
+    /// the PSpice function macros and the `^` operator. std::nullopt (default):
+    /// `a` follows set_pspice_compat(), `lt` and `hs` are off.
+    void set_ngbehavior_flags(std::optional<bool> a, std::optional<bool> lt,
+                              std::optional<bool> hs) {
+        a_mode_override_ = a;
+        lt_mode_override_ = lt;
+        hs_mode_override_ = hs;
+    }
+
     DCResult run_dc(Circuit& ckt);
     DCResult re_solve(Circuit& ckt);
     ACResult re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double fstart, double fstop);
@@ -174,6 +186,10 @@ private:
     std::vector<RegistryEntry> registry_;
     std::optional<bool> pspice_compat_override_;
     std::optional<bool> ps_mode_override_;
+    std::optional<bool> a_mode_override_;
+    std::optional<bool> lt_mode_override_;
+    std::optional<bool> hs_mode_override_;
+    void configure_parser(NetlistParser& parser) const;
 };
 
 } // namespace neospice

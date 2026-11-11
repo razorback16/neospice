@@ -1131,7 +1131,9 @@ Rsource source 0 1k
 .op
 )");
 
+    // if() is a PSpice macro of ngspice 47: `-D ngbehavior=psa`.
     NetlistParser parser;
+    parser.set_force_pspice_compat(true);
     auto ckt = parser.parse(netlist);
 
     std::unordered_map<std::string, double> inductances;
