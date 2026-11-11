@@ -7,6 +7,9 @@ namespace neospice {
 
 class Resistor : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::res;
+    }
     Resistor(std::string name, int32_t node_pos, int32_t node_neg, double resistance);
     bool has_trunc() const override { return false; }
 

@@ -1,0 +1,40 @@
+.MODEL DBODY  D(IS=1p  N=1  RS=7u  EG=1.12  TT=2u)
+.MODEL     Dbt    D(BV=800   M=0.55  CJO=4.48n  VJ=0.5V)
+.MODEL     DGD    D(M=1.2   CJO=5.37n   VJ=0.5)
+.MODEL DMOS NMOS ( KP= 18.507  VTO=3.6  THETA=0  VMAX=1.5e5  ETA=0  LEVEL=3)
+.MODEL MVDR NMOS (KP=51.54 VTO=-1   LAMBDA=0.1)
+.MODEL   sw    NMOS(VTO=0  KP=10   LEVEL=1)
+.SUBCKT SPI11N60CFD_L0  drain  gate  source
+
+Lg     gate  g1    7n
+Ld     drain d1    3n
+Ls     source s1   7n
+Rs      s1    s2   1m
+
+Rg     g1    g2     860m
+M1      d2    g2    s2    s2    DMOS    L=1u   W=1u
+.MODEL DMOS NMOS ( KP= 7.518  VTO=4.95  THETA=0  VMAX=1.5e5  ETA=0  LEVEL=3)
+Rd     d2    d1a    0.358 TC=10m
+.MODEL MVDR NMOS (KP=35.56 VTO=-1   LAMBDA=0.1)
+Mr d1 d2a d1a d1a MVDR W=1u L=1u
+Rx d2a d1a 1m
+Cds1 s2 d2 33.5p
+Dbd     s2    d2    Dbt
+.MODEL     Dbt    D(BV=600   M=0.38  CJO=0.34n  VJ=0.5V)
+Dbody   s2   21    DBODY
+.MODEL DBODY  D(IS=1544320p  N=2.1  RS=13u  EG=1.12  TT=130n)
+Rdiode  d1  21    9.84m TC=4m
+
+.MODEL   sw    NMOS(VTO=0  KP=10   LEVEL=1)
+Maux      g2   c    a    a   sw
+Maux2     b    d    g2    g2   sw
+Eaux      c    a    d2    g2   1
+Eaux2     d    g2   d2    g2   -1
+Cox       b    d2   2.64n
+.MODEL     DGD    D(M=1.2   CJO=2.64n   VJ=0.5)
+Rpar      b    d2   1Meg
+Dgd       a    d2   DGD
+Rpar2     d2   a    10Meg
+Cgs     g2    s2    1.32n
+
+.ENDS  SPI11N60CFD_L0

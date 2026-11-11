@@ -29,6 +29,9 @@ struct B4SOIModelCard : ModelCardRuntime {
 
 class B4SOIDevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::b4soi;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-6;

@@ -33,6 +33,7 @@ add_executable(neospice_tests
     unit/test_timestep.cpp
     unit/test_diode.cpp
     unit/test_circuit.cpp
+    unit/test_device_load_order.cpp
     unit/test_convergence.cpp
     unit/test_node_classify.cpp
     unit/test_gain_homotopy.cpp

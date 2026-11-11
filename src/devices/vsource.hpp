@@ -306,6 +306,9 @@ struct AmParams {
 
 class VSource : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::vsrc;
+    }
     VSource(std::string name, int32_t node_pos, int32_t node_neg, double dc_value);
     bool has_trunc() const override { return false; }
 

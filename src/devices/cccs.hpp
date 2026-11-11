@@ -28,6 +28,9 @@ namespace neospice {
 
 class CCCS : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::cccs;
+    }
     /// vsense must remain valid for the lifetime of this CCCS (owned by Circuit).
     CCCS(std::string name,
          int32_t node_pos, int32_t node_neg,

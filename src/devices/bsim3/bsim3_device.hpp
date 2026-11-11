@@ -29,6 +29,9 @@ struct BSIM3ModelCard : ModelCardRuntime {
 
 class BSIM3Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::bsim3;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-6;

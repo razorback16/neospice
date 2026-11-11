@@ -43,6 +43,9 @@ struct TablePoint {
 // ---------------------------------------------------------------------------
 class XspicePwl : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::xspice_pwl;
+    }
     XspicePwl(std::string name,
               int32_t in_pos, int32_t in_neg,
               int32_t out_pos, int32_t out_neg,
@@ -51,10 +54,6 @@ public:
 
     bool is_nonlinear() const override { return true; }
     std::string device_type() const override { return "A"; }
-    // ngspice 47 loads spice2poly.cm first and analog.cm next; pwl is the
-    // twelfth analog.cm model, so its DEVices slot follows spice2poly (118)
-    // by twelve.
-    int ngspice_load_rank_override() const override { return 130; }
     bool is_xspice_a_device() const override { return true; }
 
     int32_t extra_vars() const override { return 1; }

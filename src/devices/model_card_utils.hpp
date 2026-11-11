@@ -20,6 +20,41 @@
 
 namespace neospice {
 
+// The VERSION text that ngspice 47 INPfindVer (inpfindv.c) reads from a
+// .model line: the token after the "version" keyword, or "default" when the
+// keyword is absent or has no value. One pair of quotes is removed.
+// INPdomodel (inpdomod.c) selects the BSIM3, BSIM4 and HiSIM_HV
+// implementation by the prefix of this text.
+inline std::string ngspice_model_version(const ModelCard& card) {
+    for (size_t i = 0; i < card.tokens.size(); ++i) {
+        if (card.tokens[i].text != "version") continue;
+        if (i + 1 >= card.tokens.size()) return "default";
+        const ModelCardToken& value = card.tokens[i + 1];
+        if (!value.text.empty()) {
+            std::string text = value.text;
+            if (text.size() >= 2 && (text.front() == '"' || text.front() == '\'') &&
+                text.back() == text.front())
+                text = text.substr(1, text.size() - 2);
+            return text;
+        }
+        if (value.number) {
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "%g", *value.number);
+            return buf;
+        }
+        return "default";
+    }
+    if (card.tokens.empty()) {
+        // A card built in code has no source tokens, only numeric params.
+        if (auto it = card.params.find("version"); it != card.params.end()) {
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "%g", it->second);
+            return buf;
+        }
+    }
+    return "default";
+}
+
 // ---------------------------------------------------------------------------
 // UCB IF_* data-type bit masks (identical across all device Shim namespaces).
 // ---------------------------------------------------------------------------

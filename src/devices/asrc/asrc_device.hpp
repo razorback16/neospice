@@ -32,6 +32,9 @@ class VSource;  // forward decl
 
 class ASRCDevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::asrc;
+    }
     bool is_nonlinear() const override { return true; }
     enum class Mode { VOLTAGE, CURRENT };
 

@@ -13,11 +13,17 @@ recorded family evaluation. `spna2n80c2_l0` failed in the reference and cannot
 count as an accuracy match. Use the [corpus triage](corpus-mismatch-triage.md)
 and [frozen experiment](kicad-experiment.md) for the evaluation population.
 
-In `SPA11N60CFD_L0`, source stepping diverges near source fraction 0.741497,
-after 41 matching nonzero trial decisions. Failed-source iterates differ before
-transient operating-point fallback. Diagnose the state transfer and resulting
-stationary solution. A successful fallback alone does not prove a valid DC
-solution or an independently checked KCL residual.
+The driven `SPA11N60CFD_L0`, `SPA20N60CFD_L0`, `SPI11N60CFD_L0`,
+`SPI20N60CFD_L0`, `SPP11N60CFD_L0`, `SPP20N60CFD_L0`, `SPW20N60CFD_L0` and
+`SPW35N60CFD_L0` fixtures reach their operating point through a
+near-singular solve, where the Markowitz pivot tie-breaks pick the answer.
+The tie-breaks follow the device setup order, because Sparse 1.3 numbers the
+internal rows and columns in the first-touch order of the stamps. ngspice 47
+sets up the LEVEL=3 power MOSFET as Mos3 at `DEVices` index 39, after the
+LEVEL=1 auxiliary MOSFETs (Mos1, 37). With that order neospice repeats the 47
+Sparse iterates exactly, and all eight fixtures match.
+`ParserPsaCompare.CoolmosMos3LoadOrderMatchesNgspice47` checks a reduced
+`SPI11N60CFD_L0` deck (`tests/circuits/coolmos_spi11n60cfd_mos3_order.cir`).
 
 ## Parameter coverage
 

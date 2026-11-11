@@ -25,6 +25,9 @@ namespace neospice {
 /// AC: the delayed terms are multiplied by exp(-j*w*TD).
 class TransmissionLine : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::tra;
+    }
     TransmissionLine(std::string name,
                      int32_t p1_pos, int32_t p1_neg,
                      int32_t p2_pos, int32_t p2_neg,

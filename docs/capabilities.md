@@ -292,7 +292,8 @@ not the integration trajectory. A timestep that cannot advance reports failure.
 
 [Validation methods](validation-methods.md) defines adaptive-grid comparison.
 TLV3201 retains a [strict pointwise discrepancy](tlv3201-validation.md).
-CoolMOS source-step and transient-OP behavior still require diagnosis.
+The driven CoolMOS operating points depend on the 47 device setup order
+([diode and CoolMOS findings](diode-coolmos-investigation.md)).
 A nonlinear B source driven by a PULSE source differed from 47 at the first
 step after a breakpoint (1e-4 to 1e-2 relative, up to about 6 uV) before the
 transient loop was re-translated from `dctran.c`. A minimal deck is

@@ -52,6 +52,7 @@ BSIM4v7Device::make(std::string name,
     std::unique_ptr<BSIM4v7Device> dev(new BSIM4v7Device(std::move(name)));
     dev->ext_nodes_ = {n_d, n_g, n_s, n_b};
     dev->model_ = &shared_card.ucb;
+    dev->ngspice_type_ = shared_card.ngspice_type;
 
     if (!shared_card.ucb.BSIM4v7versionGiven) {
         shared_card.ucb.BSIM4v7version = "4.7.0";

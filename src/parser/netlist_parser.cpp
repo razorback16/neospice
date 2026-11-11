@@ -92,6 +92,17 @@ struct CardCheckpoint {
 };
 } // namespace
 
+// ngspice 47 creates a device type's model when the first instance names
+// it (INPgetMod; the type's default model is created the same way) and
+// links each new model and each new instance at its list head. `key` names
+// the model within the device type. Circuit::rebuild_device_load_order()
+// turns the two counters into 47's setup/load order.
+static void set_model_setup_order(ParseState& state, Device& dev, const std::string& key) {
+    auto [it, inserted] = state.setup_model_order.emplace(key, state.next_setup_model_order);
+    if (inserted) ++state.next_setup_model_order;
+    dev.set_ngspice_setup_order(it->second, state.next_setup_instance_order++);
+}
+
 static CardCheckpoint card_checkpoint(const ParseState& state) {
     CardCheckpoint cp;
     cp.nodes = state.ckt.num_nodes();
@@ -3593,12 +3604,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (const auto* model = temperature_model(
                         state, "r", ensure_model(state, resistor_card_key), &to_resistor_model))
                     r->set_temperature_model(model);
-            auto [setup_it, inserted] = state.setup_model_order.emplace(
-                "r:" + resistor_model_key, state.next_setup_model_order);
-            if (inserted)
-                ++state.next_setup_model_order;
-            r->set_ngspice_setup_order(setup_it->second,
-                                      state.next_setup_instance_order++);
+            set_model_setup_order(state, *r, "r:" + resistor_model_key);
             ckt.add_device(std::move(r));
 
         } else if (elem_type == 'c') {
@@ -3681,6 +3687,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (const auto* model = temperature_model(
                         state, "c", ensure_model(state, capacitor_card_key), &to_capacitor_model))
                     c->set_temperature_model(model);
+            set_model_setup_order(state, *c, "c:" + capacitor_card_key);
             ckt.add_device(std::move(c));
 
         } else if (elem_type == 'l') {
@@ -3775,6 +3782,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (const auto* model = temperature_model(
                         state, "l", ensure_model(state, inductor_card_key), &to_inductor_model))
                     l->set_temperature_model(model);
+            set_model_setup_order(state, *l, "l:" + inductor_card_key);
             ckt.add_device(std::move(l));
 
         } else if (elem_type == 'v') {
@@ -3932,8 +3940,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // Remaining tokens are polynomial coefficients
                 std::vector<double> coeffs;
                 parse_poly_coeffs(tokens, idx, coeffs);
-                ckt.add_device(std::make_unique<NonlinearVCVS>(
-                    name, np, nn, std::move(ctrl_pairs), std::move(coeffs)));
+                {
+                    auto poly = std::make_unique<NonlinearVCVS>(
+                        name, np, nn, std::move(ctrl_pairs), std::move(coeffs));
+                    // 47 gives each lowered POLY instance a model of its own,
+                    // created at the card (see DeviceLoadOrder tests).
+                    poly->set_ngspice_setup_order(state.next_setup_model_order++, 0);
+                    ckt.add_device(std::move(poly));
+                }
 
             } else if (tok3 == "table" || tok3.substr(0, 6) == "table{" ||
                        tok3.substr(0, 6) == "table=") {
@@ -4226,8 +4240,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (!poly_ok) continue;
                 std::vector<double> coeffs;
                 parse_poly_coeffs(tokens, idx, coeffs);
-                ckt.add_device(std::make_unique<NonlinearVCCS>(
-                    name, np, nn, std::move(ctrl_pairs), std::move(coeffs)));
+                {
+                    auto poly = std::make_unique<NonlinearVCCS>(
+                        name, np, nn, std::move(ctrl_pairs), std::move(coeffs));
+                    // 47 gives each lowered POLY instance a model of its own,
+                    // created at the card (see DeviceLoadOrder tests).
+                    poly->set_ngspice_setup_order(state.next_setup_model_order++, 0);
+                    ckt.add_device(std::move(poly));
+                }
 
             } else if (tok3g == "table" || tok3g.substr(0, 6) == "table{" ||
                        tok3g.substr(0, 6) == "table=") {
@@ -4478,6 +4498,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 hpd.vsense_names = std::move(vsense_names);
                 hpd.coeffs = std::move(coeffs);
                 hpd.line_number = line.line_number;
+                hpd.setup_order = state.next_setup_model_order++;
                 deferred_poly_ccvs.push_back(std::move(hpd));
             } else {
                 // Linear form: H name np nn Vsense transresistance
@@ -4547,6 +4568,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 fpd.vsense_names = std::move(vsense_names);
                 fpd.coeffs = std::move(coeffs);
                 fpd.line_number = line.line_number;
+                fpd.setup_order = state.next_setup_model_order++;
                 deferred_poly_cccs.push_back(std::move(fpd));
             } else {
                 // Linear form: F name np nn Vsense gain
@@ -5182,6 +5204,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         auto poly = std::make_unique<NonlinearCCVS>(
             hpd.name, hpd.np, hpd.nn,
             std::vector<const Device*>(hpd.vsense_names.size(), nullptr), hpd.coeffs);
+        poly->set_ngspice_setup_order(hpd.setup_order, 0);
         pending_fh_controls.push_back({poly.get(), hpd.vsense_names, hpd.name, hpd.line_number});
         ckt.add_device(std::move(poly));
     }
@@ -5190,6 +5213,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         auto poly = std::make_unique<NonlinearCCCS>(
             fpd.name, fpd.np, fpd.nn,
             std::vector<const Device*>(fpd.vsense_names.size(), nullptr), fpd.coeffs);
+        poly->set_ngspice_setup_order(fpd.setup_order, 0);
         pending_fh_controls.push_back({poly.get(), fpd.vsense_names, fpd.name, fpd.line_number});
         ckt.add_device(std::move(poly));
     }
@@ -5271,6 +5295,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         vswitch->set_default_off_conductance(ckt.options.gmin);
         vswitch->set_temperature_model(
             temperature_model(state, "sw", &it->second, &to_switch_model));
+        set_model_setup_order(state, *vswitch, "s:" + to_lower(it->second.name));
         ckt.add_device(std::move(vswitch));
     } catch (const ParseError& e) {
         tolerate(sd.library_text, e);
@@ -5335,6 +5360,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         cswitch->set_default_off_conductance(ckt.options.gmin);
         cswitch->set_temperature_model(
             temperature_model(state, "csw", &it->second, &to_switch_model));
+        set_model_setup_order(state, *cswitch, "w:" + to_lower(it->second.name));
         ckt.add_device(std::move(cswitch));
     } catch (const ParseError& e) {
         tolerate(wd.library_text, e);
@@ -5415,6 +5441,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
         if (ol.ic_i1_given) ltra_dev->set_ic_i1(ol.ic_i1);
         if (ol.ic_v2_given) ltra_dev->set_ic_v2(ol.ic_v2);
         if (ol.ic_i2_given) ltra_dev->set_ic_i2(ol.ic_i2);
+        set_model_setup_order(state, *ltra_dev, "o:" + to_lower(ol.model_name));
 
         ckt.add_device(std::move(ltra_dev));
     } catch (const ParseError& e) {

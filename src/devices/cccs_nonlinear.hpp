@@ -27,6 +27,9 @@ namespace neospice {
 
 class NonlinearCCCS : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::xspice_spice2poly;
+    }
     bool is_nonlinear() const override { return true; }
     NonlinearCCCS(std::string name,
                   int32_t node_pos, int32_t node_neg,
@@ -38,7 +41,6 @@ public:
     void bind_controls(std::vector<const Device*> vsenses);
 
     std::string device_type() const override { return "F"; }
-    int ngspice_load_rank_override() const override { return 118; }
     bool is_xspice_a_device() const override { return true; }
     int32_t extra_vars() const override { return 0; }
     int32_t state_vars() const override {

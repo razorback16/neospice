@@ -27,6 +27,9 @@ struct MESModelCard : ModelCardRuntime {
 
 class MESDevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::mes;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double area = 1.0;

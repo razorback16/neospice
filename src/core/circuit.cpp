@@ -33,32 +33,67 @@ Circuit::~Circuit() = default;
 Circuit::Circuit(Circuit&&) noexcept = default;
 Circuit& Circuit::operator=(Circuit&&) noexcept = default;
 
-static int ngspice_load_rank(const Device& dev) {
-    // Mirrors ngspice src/spicelib/devices/dev.c static_devices[] order for
-    // the device families implemented in neospice. Device ownership remains
-    // in netlist order; this order is used only for load/stamp traversal.
-    const int rank_override = dev.ngspice_load_rank_override();
-    if (rank_override >= 0) return rank_override;
-    const std::string type = dev.device_type();
-    if (type == "B") return 1;   // ASRC
-    if (type == "Q") return 2;   // BJT-style devices
-    if (type == "M") return 3;   // MOS/BSIM/HISIM families
-    if (type == "C") return 17;
-    if (type == "F") return 18;  // CCCS
-    if (type == "H") return 19;  // CCVS
-    if (type == "W") return 21;  // current-controlled switch
-    if (type == "D") return 22;
-    if (type == "L") return 29;
-    if (type == "K") return 30;  // mutual inductor
-    if (type == "I") return 31;
-    if (type == "J") return 32;
-    if (type == "O") return 34;  // LTRA/CPL-style devices
-    if (type == "R") return 42;
-    if (type == "S") return 43;  // voltage-controlled switch
-    if (type == "T") return 44;
-    if (type == "G") return 48;  // VCCS
-    if (type == "E") return 49;  // VCVS
-    if (type == "V") return 50;
+// Position of a device type in the ngspice 47 DEVices[] array, which
+// CKTsetup (cktsetup.c) and CKTload (cktload.c) walk in index order. The
+// native types take their static_devices[] index in
+// src/spicelib/devices/dev.c; the reference build defines neither CIDER nor
+// NDEV, whose entries follow vdmos at the end of the array. XSPICE code
+// models are appended after the 52 native entries in the order spinit's
+// `codemodel` commands load them: spice2poly.cm, analog.cm, digital.cm,
+// xtradev.cm, xtraevt.cm, table.cm, tlines.cm (add_device in dev.c). The
+// code-model indices below are the ones an instrumented 47 CKTsetup printed
+// with the stock spinit. Sparse 1.3 numbers the internal rows and columns
+// in first-touch order of the stamps, so this order decides pivot
+// tie-breaks as well as summation order.
+static int ngspice_devices_index(NgspiceDeviceType type) {
+    using T = NgspiceDeviceType;
+    switch (type) {
+    case T::asrc:      return 1;
+    case T::bjt:       return 2;
+    case T::bsim3:     return 5;
+    case T::bsim3v0:   return 6;
+    case T::bsim3v1:   return 7;
+    case T::bsim3v32:  return 8;
+    case T::b4soi:     return 9;
+    case T::bsim4:     return 10;
+    case T::bsim4v5:   return 11;
+    case T::bsim4v6:   return 12;
+    case T::bsim4v7:   return 13;
+    case T::cap:       return 17;
+    case T::cccs:      return 18;
+    case T::ccvs:      return 19;
+    case T::csw:       return 21;
+    case T::dio:       return 22;
+    case T::hfeta:     return 23;
+    case T::hfet2:     return 24;
+    case T::hsm2:      return 26;
+    case T::hsmhv2:    return 28;
+    case T::ind:       return 29;
+    case T::mut:       return 30;
+    case T::isrc:      return 31;
+    case T::jfet:      return 32;
+    case T::jfet2:     return 33;
+    case T::ltra:      return 34;
+    case T::mes:       return 35;
+    case T::mos1:      return 37;
+    case T::mos2:      return 38;
+    case T::mos3:      return 39;
+    case T::mos9:      return 41;
+    case T::res:       return 42;
+    case T::sw:        return 44;
+    case T::tra:       return 45;
+    case T::vbic:      return 47;
+    case T::vccs:      return 48;
+    case T::vcvs:      return 49;
+    case T::vsrc:      return 50;
+    case T::vdmos:     return 51;
+    case T::xspice_spice2poly: return 52;   // spice2poly.cm
+    case T::xspice_pwl:        return 64;   // analog.cm
+    case T::xspice_xfer:       return 69;   // analog.cm
+    case T::xspice_aswitch:    return 109;  // xtradev.cm
+    case T::xspice_pswitch:    return 120;  // xtradev.cm
+    case T::unknown:   break;
+    }
     return 1000;
 }
 
@@ -75,7 +110,7 @@ void Circuit::rebuild_device_load_order() {
     ordered.reserve(devices_.size());
     for (std::size_t i = 0; i < devices_.size(); ++i) {
         Device* dev = devices_[i].get();
-        ordered.push_back({dev, i, ngspice_load_rank(*dev),
+        ordered.push_back({dev, i, ngspice_devices_index(dev->ngspice_device_type()),
                            dev->ngspice_model_order(),
                            dev->ngspice_instance_order()});
     }

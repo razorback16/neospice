@@ -23,6 +23,25 @@ extern thread_local OneBasedEvalArrays* tls_one_based_eval_arrays;
 
 class Circuit;  // forward decl for declare_internal_nodes
 
+/// The ngspice 47 device type (DEVices[] entry) whose setup and load code a
+/// neospice device instance reproduces. Circuit::rebuild_device_load_order()
+/// maps it to the DEVices[] index (see ngspice_devices_index in
+/// circuit.cpp). A family that 47 selects by model level or VERSION (the M
+/// card, Q levels) is resolved per model card as 47 INPdomodel does.
+enum class NgspiceDeviceType {
+    unknown,
+    asrc, bjt, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
+    bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hsm2,
+    hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mos1, mos2, mos3, mos9,
+    res, sw, tra, vbic, vccs, vcvs, vsrc, vdmos,
+    // XSPICE code models the front end lowers cards to.
+    xspice_spice2poly,  // POLY E/F/G/H
+    xspice_pwl,         // E/G TABLE
+    xspice_xfer,        // E/G FREQ
+    xspice_aswitch,     // PSpice-mode ISWITCH
+    xspice_pswitch,     // PSpice-mode VSWITCH
+};
+
 constexpr int32_t GROUND_INTERNAL = static_cast<int32_t>(GND);  // internal index for ground node
 
 class Device {
@@ -93,14 +112,17 @@ public:
     int ngspice_model_order() const { return ngspice_model_order_; }
     int ngspice_instance_order() const { return ngspice_instance_order_; }
 
-    /// Exact static_devices[] slot when a SPICE designator maps to multiple
-    /// ngspice implementations (for example M level 1 versus BSIM4, or a
-    /// PSpice VSWITCH lowered to an XSPICE A device).
-    virtual int ngspice_load_rank_override() const { return -1; }
+    /// The ngspice 47 device type this instance belongs to; it decides the
+    /// position of the instance in the setup/load traversal. Every concrete
+    /// device reports it. `unknown` keeps netlist order after every known
+    /// type.
+    virtual NgspiceDeviceType ngspice_device_type() const {
+        return NgspiceDeviceType::unknown;
+    }
 
     /// True for devices ngspice realizes as XSPICE A instances (PSpice POLY
     /// controlled sources, smooth VSWITCH models).  Kept separate from the
-    /// load rank above: cktdojob.c's trtol=1 rule keys off the device being
+    /// device type above: cktdojob.c's trtol=1 rule keys off the device being
     /// an A instance, not off its static_devices[] slot, so retuning the slot
     /// for load-ordering reasons must not silently change the trtol rule.
     virtual bool is_xspice_a_device() const { return false; }

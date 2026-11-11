@@ -28,6 +28,9 @@ struct JFET2ModelCard : ModelCardRuntime {
 
 class JFET2Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::jfet2;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double area = 1.0;

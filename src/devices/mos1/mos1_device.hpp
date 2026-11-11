@@ -27,8 +27,10 @@ struct MOS1ModelCard : ModelCardRuntime {
 
 class MOS1Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::mos1;
+    }
     bool is_nonlinear() const override { return true; }
-    int ngspice_load_rank_override() const override { return 37; }
     struct Geom {
         double W = 1e-4;
         double L = 1e-4;

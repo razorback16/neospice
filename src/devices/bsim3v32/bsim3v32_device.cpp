@@ -53,6 +53,7 @@ BSIM3v32Device::make(std::string name,
     std::unique_ptr<BSIM3v32Device> dev(new BSIM3v32Device(std::move(name)));
     dev->ext_nodes_ = {n_d, n_g, n_s, n_b};
     dev->model_ = &shared_card.ucb;
+    dev->ngspice_type_ = shared_card.ngspice_type;
 
     if (!shared_card.ucb.BSIM3v32versionGiven) {
         shared_card.ucb.BSIM3v32version = "3.24";

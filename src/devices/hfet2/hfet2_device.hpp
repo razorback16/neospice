@@ -27,6 +27,9 @@ struct HFET2ModelCard : ModelCardRuntime {
 
 class HFET2Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::hfet2;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double L = 1e-6;

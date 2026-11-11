@@ -36,6 +36,9 @@ struct CtrlPair {
 
 class NonlinearVCVS : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::xspice_spice2poly;
+    }
     bool is_nonlinear() const override { return true; }
     NonlinearVCVS(std::string name,
                   int32_t node_pos, int32_t node_neg,
@@ -43,9 +46,6 @@ public:
                   std::vector<double> coefficients);
 
     std::string device_type() const override { return "E"; }
-    // ngspice's front end lowers POLY controlled sources to its XSPICE
-    // spice2poly code model, which is set up and loaded after native sources.
-    int ngspice_load_rank_override() const override { return 118; }
     bool is_xspice_a_device() const override { return true; }
 
     void set_branch_index(int32_t idx);

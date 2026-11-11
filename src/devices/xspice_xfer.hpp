@@ -35,6 +35,9 @@ namespace neospice {
 // ---------------------------------------------------------------------------
 class XspiceXfer : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::xspice_xfer;
+    }
     // `table` holds the model's `table` parameter (frequency, a, b per row);
     // ri, db and rad are the r_i, db and rad parameters.
     XspiceXfer(std::string name,
@@ -44,8 +47,6 @@ public:
 
     bool is_nonlinear() const override { return true; }
     std::string device_type() const override { return "A"; }
-    // xfer is the seventeenth analog.cm model; spice2poly takes slot 118.
-    int ngspice_load_rank_override() const override { return 135; }
     bool is_xspice_a_device() const override { return true; }
 
     int32_t extra_vars() const override { return voltage_output_ ? 1 : 0; }

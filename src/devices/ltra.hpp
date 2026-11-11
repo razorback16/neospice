@@ -144,6 +144,9 @@ struct LTRAModel {
 /// A single lossy transmission line instance.
 class LossyTransmissionLine : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::ltra;
+    }
     LossyTransmissionLine(std::string name,
                           int32_t p1_pos, int32_t p1_neg,
                           int32_t p2_pos, int32_t p2_neg,

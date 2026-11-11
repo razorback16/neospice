@@ -329,13 +329,16 @@ NewtonResult gmin_continuation(Circuit& ckt, ISolver& solver,
 
     // ngspice always resets the swept knob and runs one final solve,
     // regardless of how the continuation loop terminated.  It is
-    // NIiter(ckt, iterlim) with CKTop's CKTdcMaxIter, floored at 100.
+    // NIiter(ckt, iterlim) with CKTop's CKTdcMaxIter, floored at 100. NIiter
+    // returns on convergence before swapping its vectors, and DCop then
+    // dumps CKTrhsOld (dcop.c CKTdump), the iterate the last solve converged
+    // against, as after every other NIiter.
     SimOptions final_opts = opts;
     final_opts.max_iter = std::max(opts.itl1, 100);
     setup_final(final_opts);
     NewtonResult final_result;
     try {
-        final_result = newton_solve(ckt, solver, solution, final_opts, false);
+        final_result = newton_solve(ckt, solver, solution, final_opts);
     } catch (const std::runtime_error&) {
         final_result.converged = false;
     }
@@ -419,7 +422,8 @@ NewtonResult spice3_gmin_stepping(Circuit& ckt, ISolver& solver,
     final_opts.max_iter = std::max(opts.itl1, 100);
     NewtonResult result;
     try {
-        result = newton_solve(ckt, solver, solution, final_opts, false);
+        // The final NIiter leaves CKTrhsOld as the result (see above).
+        result = newton_solve(ckt, solver, solution, final_opts);
     } catch (const std::runtime_error&) {
         result.converged = false;
     }

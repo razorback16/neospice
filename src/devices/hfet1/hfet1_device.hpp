@@ -28,6 +28,9 @@ struct HFETAModelCard : ModelCardRuntime {
 
 class HFETADevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::hfeta;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double length = 1e-6;

@@ -32,6 +32,9 @@ struct VBICModelCard : ModelCardRuntime {
 
 class VBICDevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::vbic;
+    }
     bool is_nonlinear() const override { return true; }
 
     /// Build a VBIC instance. @p n_temp is the optional fifth (thermal)

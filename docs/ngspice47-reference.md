@@ -56,6 +56,20 @@ appear in negative tests only to check rejection, and in archived evidence.
 - Diode grading coefficients retain values above 0.9. Instance `TEMP`/`DTEMP`
   and series-resistance noise follow 47.
 - True-gmin slow-step reduction retains 47's factor floor 3. Dynamic gmin uses 1.00005.
+  After the final gmin-stepping solve, the operating point is the iterate
+  that solve converged against (`CKTrhsOld`, which `dcop.c` dumps), as after
+  every other Newton solve.
+- Devices are set up and loaded in 47's `DEVices[]` order: the
+  `static_devices[]` index in `dev.c` for native devices (CKTsetup and
+  CKTload walk the array in index order), then the XSPICE code models in the
+  order spinit loads them. The type is resolved per model card by level and
+  `VERSION`, as `INPdomodel` does (for example, `LEVEL=14` without `VERSION`
+  is BSIM4 at index 10, and `VERSION=4.7` is BSIM4v7 at index 13). Within a
+  type, the model first referenced last comes first, and within a model the
+  newest instance comes first, because 47 links both at the list head. The
+  Sparse 1.3 row and column numbering follows the first-touch order of the
+  stamps, so this order decides pivot tie-breaks. `DeviceLoadOrder` tests
+  check it against an instrumented 47 CKTsetup.
 - BJT/VBIC `OFF` reaches junction initialization without disabling the final
   biased operating point. See the [initialization contract](capabilities.md#bjt-and-vbic-initialization).
 - Ordinary VBIC initialization reverse-biases the intrinsic base–collector

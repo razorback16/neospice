@@ -27,6 +27,9 @@ struct HSM2ModelCard : ModelCardRuntime {
 
 class HSM2Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::hsm2;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-6;

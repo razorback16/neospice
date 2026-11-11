@@ -60,8 +60,10 @@ inline bool switch_is_on(SwitchState s) {
 class VSwitch : public Device {
 public:
     bool is_nonlinear() const override { return true; }
-    int ngspice_load_rank_override() const override {
-        return model_.smooth ? 118 : -1;
+    // A PSpice VSWITCH card becomes the XSPICE pswitch code model in 47.
+    NgspiceDeviceType ngspice_device_type() const override {
+        return model_.smooth ? NgspiceDeviceType::xspice_pswitch
+                             : NgspiceDeviceType::sw;
     }
     bool is_xspice_a_device() const override { return model_.smooth; }
     // Native SW: SWswitchstate and SWctrlvalue (SWnumStates = 2, swsetup.c).
@@ -161,6 +163,11 @@ private:
 
 class CSwitch : public Device {
 public:
+    // A PSpice ISWITCH card becomes the XSPICE aswitch code model in 47.
+    NgspiceDeviceType ngspice_device_type() const override {
+        return model_.smooth ? NgspiceDeviceType::xspice_aswitch
+                             : NgspiceDeviceType::csw;
+    }
     bool is_nonlinear() const override { return true; }
     /// vsense must remain valid for the lifetime of this CSwitch (owned by Circuit).
     CSwitch(std::string name,

@@ -19,6 +19,9 @@ namespace neospice {
 ///   AC (mutacld.c): -j * omega * M at the same positions.
 class CoupledInductor : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::mut;
+    }
     CoupledInductor(std::string name, Inductor* l1, Inductor* l2, double coupling);
 
     void stamp_pattern(SparsityBuilder& builder) const override;

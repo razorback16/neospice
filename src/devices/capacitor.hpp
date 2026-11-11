@@ -9,6 +9,9 @@ namespace neospice {
 
 class Capacitor : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::cap;
+    }
     Capacitor(std::string name, int32_t node_pos, int32_t node_neg, double capacitance);
 
     void stamp_pattern(SparsityBuilder& builder) const override;

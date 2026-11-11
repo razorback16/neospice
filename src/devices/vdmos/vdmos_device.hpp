@@ -28,6 +28,9 @@ struct VDMOSModelCard : ModelCardRuntime {
 
 class VDMOSDevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::vdmos;
+    }
     struct Geom {
         double M = 1.0;
     };

@@ -17,6 +17,8 @@ namespace neospice {
 
 struct BSIM3v32ModelCard : ModelCardRuntime {
     bsim3v32::BSIM3v32Model ucb{};   // aggregate UCB model fields
+    // The 47 BSIM3 implementation INPdomodel picks for this card's VERSION.
+    NgspiceDeviceType ngspice_type = NgspiceDeviceType::bsim3v32;
     // Text of the string model parameters (version); ucb points into it, as
     // the INPgetStr copy is owned by the 47 model.
     std::deque<std::string> string_params;
@@ -33,6 +35,7 @@ struct BSIM3v32ModelCard : ModelCardRuntime {
 
 class BSIM3v32Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override { return ngspice_type_; }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-6;
@@ -86,6 +89,7 @@ private:
 
     mutable bsim3v32::BSIM3v32Instance inst_{};
     bsim3v32::BSIM3v32Model* model_ = nullptr;
+    NgspiceDeviceType ngspice_type_ = NgspiceDeviceType::bsim3v32;
 
     std::vector<std::pair<int,int>> journal_;
 

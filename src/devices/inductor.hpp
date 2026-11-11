@@ -10,6 +10,9 @@ namespace neospice {
 
 class Inductor : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::ind;
+    }
     Inductor(std::string name, int32_t node_pos, int32_t node_neg, double inductance);
 
     void set_branch_index(int32_t idx);

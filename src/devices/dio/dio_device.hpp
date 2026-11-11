@@ -32,6 +32,9 @@ struct DIOModelCard : ModelCardRuntime {
 
 class DIODevice : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::dio;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         // ngspice 47 diosetup.c distinguishes given from default values: an

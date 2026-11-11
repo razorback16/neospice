@@ -24,6 +24,9 @@ namespace neospice {
 
 class VCCS : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::vccs;
+    }
     VCCS(std::string name,
          int32_t node_pos, int32_t node_neg,
          int32_t node_ctrl_pos, int32_t node_ctrl_neg,

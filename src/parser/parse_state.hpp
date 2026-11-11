@@ -112,6 +112,7 @@ struct ParseState {
         std::vector<std::string> vsense_names;
         std::vector<double> coeffs;
         int line_number;
+        int setup_order;  // ParseState::next_setup_model_order at the card
     };
 
     struct DeferredPolyCCCS {
@@ -120,6 +121,7 @@ struct ParseState {
         std::vector<std::string> vsense_names;
         std::vector<double> coeffs;
         int line_number;
+        int setup_order;  // ParseState::next_setup_model_order at the card
     };
 
     struct DeferredCoupledInductor {

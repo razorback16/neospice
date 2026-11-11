@@ -27,6 +27,9 @@ struct MOS3ModelCard : ModelCardRuntime {
 
 class MOS3Device : public Device {
 public:
+    NgspiceDeviceType ngspice_device_type() const override {
+        return NgspiceDeviceType::mos3;
+    }
     bool is_nonlinear() const override { return true; }
     struct Geom {
         double W = 1e-4;

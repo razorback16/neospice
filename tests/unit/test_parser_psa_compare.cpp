@@ -3174,3 +3174,32 @@ Rp p 0 1
 .end
 )");
 }
+
+// A reduced Infineon CoolMOS subcircuit (SPI11N60CFD_L0): a LEVEL=3 power
+// MOSFET with LEVEL=1 auxiliary MOSFETs, diodes, inductors and an E-source
+// gate-drain network. The operating point is reached by dynamic gmin
+// stepping on a near-singular matrix, where the Markowitz pivot tie-breaks
+// decide the answer. ngspice 47 sets up and loads Mos3 at DEVices index 39
+// (dev.c static_devices[]), after Mos1 (37). Loading Mos3 before Mos1
+// changes the pivot order and gives v(net_source) = 0.15625 instead of
+// 47's 0.1544332 (Sparse and KLU in 47 agree). The operating point comes
+// from dynamic gmin stepping, and 47 reports the iterate its final solve
+// converged against (CKTrhsOld).
+TEST(ParserPsaCompare, CoolmosMos3LoadOrderMatchesNgspice47) {
+    psa_configuration();
+    const std::string path =
+        std::string(TEST_CIRCUITS_DIR) + "/coolmos_spi11n60cfd_mos3_order.cir";
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_dc(path);
+    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+    EXPECT_NEAR(expected.voltage("net_source"), 0.1544332, 1e-7);
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    const auto cmp = compare_dc(expected, actual, {1e-6, 1e-12});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    EXPECT_EQ(expected.node_voltages.size() + expected.branch_currents.size(),
+              cmp.signals.size());
+}
