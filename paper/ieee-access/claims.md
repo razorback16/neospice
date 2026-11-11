@@ -36,8 +36,8 @@ Evidence abbreviations:
 
 | Status | Count |
 |---|---:|
-| citable | 46 |
-| citable after an author decision (C8) | 1 |
+| citable | 45 |
+| citable after an author decision (C8, D1) | 2 |
 | development-only | 13 |
 | missing | 2 |
 | superseded (do not cite) | 4 |
@@ -54,24 +54,26 @@ and N3 (unvalidated). The Status column gives the exact scope of each row.
 
 All rows in this section were measured on 2026-11-11 from the clean tree at
 the tag, on an Apple M3 Ultra (32 cores, macOS). They supersede the rows they
-name. The tag is local and not pushed.
+name. The tag is local and not pushed. **The IEEE Access paper cites only this
+section**: all its evidence comes from one tag. Rows in sections 1–5 (for
+example P1 and C2) stay in the ledger for the record and for the JOSS paper.
 
 | ID | Claim | Value | Evidence | Conditions | Status |
 |---|---|---|---|---|---|
-| B1 | Paired benchmark, ngspice 47 default Sparse | **2.36×** (2.360008342609204) equal-weight geomean of `total_us` medians, 42 of 42 workloads accepted; neospice lower median on 40 of 42 (losses `tran_diode_rc_grid_8` 0.911, `tran_bsim4_inv_chain_32` 0.997) | `IA/2026-11-11-benchmark/sparse/` | 30 pairs + 3 warmups per workload; the step began at a 1-min load of 3.22 (5-min 8.93) | **citable**. Different host and workload set from P1 (2.03×); do not compare the two directly. |
+| B1 | Paired benchmark, ngspice 47 default Sparse | **2.36×** (2.360008342609204) equal-weight geomean of `total_us` medians, 42 of 42 workloads accepted; neospice lower median on 40 of 42 (losses `tran_diode_rc_grid_8` 0.911, `tran_bsim4_inv_chain_32` 0.997) | `IA/2026-11-11-benchmark/sparse/` | 30 pairs + 3 warmups per workload; the step began at a 1-min load of 3.22 (5-min 8.93) | **citable**. Different host and workload set from P1 (2.03×); do not compare the two directly. The previous tag measured 2.45×; the drop is a neospice slowdown (its medians rose 4.4 % geomean, 47's 0.4 %), cause not identified. |
 | B2 | Paired benchmark, ngspice 47 with `option klu` | **1.71×** (1.709640751526149) over the 38 accepted workloads; 33 of 38 wins. Losses are the diode RC grids: 0.48–0.98 | `IA/2026-11-11-benchmark/klu/` | same | **citable**. State that the population is 38, not 42. Supersedes K1. |
 | B3 | KLU refusals | ngspice 47 with KLU refuses the 3 noise workloads; `op_ac_opa1632` fails output validation under KLU (normalized error 5.68e9) and qualifies under Sparse | same | deterministic | **citable**. Supersedes K2. |
-| C5 | Corpus run at the tag | primary MATCH 20,938 / MISMATCH 3 / NEO_ONLY 3,542 / NEO_TRIVIAL 1,147 / NG_ONLY 60 / BOTH_FAIL 6,987; driven MATCH 23,541 / MISMATCH 17 / NEO_ONLY 1,993 / NG_ONLY 61 / BOTH_FAIL 4,608; 62,897 fixtures in scope, complete | `IA/2026-11-11-corpus/` | ngspice 47 CLI, `ngbehavior=psa`, 120 s timeout, 24 jobs; `.op` only | **citable**. Disclose the C1s scope exclusion. |
+| C5 | Corpus run at the tag | primary MATCH 20,938 / MISMATCH 3 / NEO_ONLY 3,542 / NEO_TRIVIAL 1,147 / NG_ONLY 60 / BOTH_FAIL 6,987; driven MATCH 23,541 / MISMATCH 17 / NEO_ONLY 1,993 / NG_ONLY 61 / BOTH_FAIL 4,608; 62,897 fixtures in scope, complete | `IA/2026-11-11-corpus/` | ngspice 47 CLI, `ngbehavior=psa`, 120 s timeout, 12 jobs; `.op` only | **citable**. Disclose the C1s scope exclusion. |
 | C6 | Parity, unexcluded | MATCH / compared: primary **20,938 / 20,941** (99.986 %), driven **23,541 / 23,558** (99.928 %). Compared = MATCH + MISMATCH + any NG_ONLY no rejection criterion explains (none here) | `IA/2026-11-11-reference-stability/` (`parity-no-defects.json`) | corpus tolerance (reltol 1e-3, vntol 1e-6, abstol 1e-9) | **citable** |
 | C7 | Reference stability | 236 compared fixtures (96 primary, 140 driven) have an UNSTABLE 47 reference: a 1e-6 scaling of the deck's resistors or sources moves 47's own result past the corpus tolerance. Parity there: primary 96 / 96, driven 126 / 140 | same (`refstab-*`) | 47 only; no option changed | **citable** |
 | C8 | Parity on stable references, outside the proven 47 defect | primary **20,836 / 20,836**, driven **23,409 / 23,409**. The excluded defect is 47's PSpice-mode `pwrs` with a negative base (9 fixtures per variant, 6 match; the 3 that do not are the `tube.lib` 6l6, 6146, 6kg6) | same (`parity-with-defects.json`, `defects.json`) | as C6 | **citable only after the author confirms the `pwrs` exclusion**. Always report it with C6 and C7, never alone. Scope: this corpus, `.op`, the corpus tolerance. |
-| C9 | The 14 unstable driven mismatches | 10 Fairchild thermal models: the exact answer is −5 V by KCL; 47 errs by 1.1e-3 to 1.2e-2, neospice by at most 1.2e-3. `bfp740`: agrees at reltol 1e-9. 3 `irf.lib` IGBTs: each simulator lands on the other's point when seeded with it | `IA/2026-11-11-reference-stability/README.md` | diagnosis at `83c3266`; corpus results identical at the tag | **citable** as an explanation, not as a parity figure |
+| C9 | The 14 unstable driven mismatches | 10 Fairchild thermal models (loop gain about 1e13): in 8 the values do not move with reltol 1e-6 or 1e-9 in either simulator; in 2 both reach the same value at tightened reltol. `bfp740`: near-zero node voltages; bit-identical in both at reltol 1e-9. 3 `irf.lib` IGBTs: each simulator lands on the other's point when seeded with it | `IA/2026-11-11-reference-stability/README.md` | tolerance runs at `83c3266`, cross-seed at `638a336`; corpus results identical at the tag | **citable** as an explanation, not as a parity figure (data in the directory) |
 | C10 | NG_ONLY is fully explained | 121 fixtures: 120 XSPICE `A` devices (rejected explicitly), 1 BSIM4 `VERSION=4.5.0` (`mch3383`, rejected explicitly; it matched before the rejection on BSIM4 4.8.3) | `IA/2026-11-11-corpus/`, `IA/2026-11-11-reference-stability/` | static criteria | **citable**. Say that `mch3383` left MATCH through the new rejection. |
-| D1 | Known-difference probes | 104 decks: 56 agree, 14 both reject, 21 only 47 rejects, 10 neospice refuses with a named error, 3 differ through a proven 47 defect, **0 differ silently** | `IA/2026-11-11-known-differences/`, `docs/source-compatibility.md` | deterministic | **citable** |
+| D1 | Known-difference probes | 104 decks: 56 agree, 14 both reject, 21 only 47 rejects, 10 neospice refuses with a named error, 3 differ through a proven 47 defect, **0 differ silently** | `IA/2026-11-11-known-differences/`, `docs/source-compatibility.md` | deterministic | **citable only after the author confirms the three defect classifications** (`vswitch-ac`, `two-tran-breakpoints`, `cap-m-lowered`); until then say 3 differ and name them. |
 | N1t | Parse robustness at the tag | **2,362** cases from **16** libraries; **2,343** clean in the isolated deck | `IA/2026-11-11-parse-robustness/` | as C5; trivial, timeout and disagreeing cases excluded | **citable**. Supersedes the N1 count; the N1 spot checks were made on the checkpoint 36 classification. |
 | G1t | Adjoint vs ngspice `.sens` at 201 parameters | `.sens`/adjoint **413×**; including the neospice parse **275×**; ng in-session FD/adjoint **105×**; agreement with `.sens` ≤ 2.3e-10 | `IA/2026-11-11-adjoint-scaling/` | paired, interleaved, 31 reps, 1-min load 1.1–1.3, not core-pinned | **citable**. Supersedes G1–G3. |
 | I2t | Incremental re-solve vs ngspice `alter` + rerun | meshes **21×** (`dc_mesh_32`) and **70×** (`dc_mesh_71`); against a fresh neospice solve 2.6× / 3.3×. Diode ladder 0.79× (a loss) | `IA/2026-11-11-incremental-resolve/` | paired, interleaved, 21 reps | **citable** for the ≥ 10× ratios; the loss must be reported. Supersedes I1/I2. |
-| I3t | Incremental results are exact | linear cases bit-identical to a fresh solve, within 8.7e-13 of ngspice; the op-amp DC and AC cases are within Newton tolerance of the fresh solve (not bit-identical) | same | load-independent | **citable**. Supersedes I3. |
+| I3t | Incremental results are exact | linear cases bit-identical to a fresh solve, within 7.7e-13 of ngspice; the op-amp DC and AC cases are within Newton tolerance of the fresh solve (not bit-identical) | same | load-independent | **citable**. Supersedes I3. |
 | R1t | Study reproducibility | 12/12 batches bit-identical at 1–24 workers for 4 netlists; 0/1,000 standalone mismatches (3 netlists) | `IA/2026-11-11-study-reproducibility/` | correctness check | **citable**. Supersedes R1. |
 | T1t | Test suite at the tag source | 1,932 of 1,932 tests pass against ngspice 47 (run on `a0767ba`; the two later commits change only docs and probe decks) | session log only | studio, macOS | development-only (no junit archived) |
 
@@ -169,8 +171,9 @@ name. The tag is local and not pushed.
 1. **A3, A4**: the per-refactor cost ratio (5.7×) and the mesh reorder share
    (92%). Either drop them from the paper or profile again. The machine is
    loaded, so profile only as qualitative support.
-2. **C8**: the author must confirm that the `pwrs` negative-base result is
-   treated as a proven ngspice 47 defect before C8 is cited.
+2. **C8, D1**: the author must confirm that the `pwrs` negative-base result
+   and the three probe defects are treated as proven ngspice 47 defects
+   before C8 and the "0 silent" part of D1 are cited.
 3. **T1t**: archive a ctest junit at the tag (1,932 tests). This needs a full
    test build with the reference library.
 4. A release-protocol benchmark of HEAD (AMD-LU work) does not exist, by the

@@ -31,7 +31,10 @@ classifies the outcome.
   defect.
 - The three 47 defects: `.ac` of a VSWITCH in-band divider (`vswitch-ac`),
   the PULSE corners a second `.tran` misses (`two-tran-breakpoints`), and a
-  behavioural capacitor `{expr}` with `m=` (`cap-m-lowered`).
+  behavioural capacitor `{expr}` with `m=` (`cap-m-lowered`). Each cites the 47
+  source lines. Whether neospice keeps its own result for these three is an
+  author decision that is still open; until it is made, these are three
+  differences, and "0 silent" depends on that classification.
 - The ten refusals: `.control` blocks, TRNOISE and TRRANDOM sources, the
   LTspice `E ... table=(...)` form, L and LTRA with a TEMPER expression,
   HiSIM_HV `VERSION=1.2`, a B source using `hertz` in `.ac`, `.sens`, and

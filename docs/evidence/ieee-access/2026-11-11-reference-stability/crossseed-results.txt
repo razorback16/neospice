@@ -1,0 +1,14 @@
+irg4bc10ud_ir    seed=neoOP: same=True  | seed=47OP: same=True 
+7030blthm_fc     seed=neoOP: same=False [('v(net_100)', -5.021220535039902, -4.98422)] | seed=47OP: same=True 
+832pthm_fc       seed=neoOP: same=True  | seed=47OP: same=True 
+8304pthm_fc      seed=neoOP: same=True  | seed=47OP: same=True 
+706thmal         seed=neoOP: same=True  | seed=47OP: same=True 
+irg4rc10ud_ir    seed=neoOP: same=True  | seed=47OP: same=True 
+bfp740           seed=neoOP: same=True  | seed=47OP: same=True 
+705thmal         seed=neoOP: same=True  | seed=47OP: same=True 
+7060lthm         seed=neoOP: same=True  | seed=47OP: same=True 
+7030plthm_fc     seed=neoOP: same=False [('v(net_100)', -5.021220535039902, -4.98422)] | seed=47OP: same=True 
+6670althm_fc     seed=neoOP: same=False [('v(net_100)', -5.021220535039902, -4.98422)] | seed=47OP: same=True 
+irgbc30ud2_ir    seed=neoOP: same=True  | seed=47OP: same=True 
+7030lthm_fc      seed=neoOP: same=False [('v(net_100)', -5.021220535039902, -4.98422)] | seed=47OP: same=True 
+708thmal         seed=neoOP: same=True  | seed=47OP: same=True 

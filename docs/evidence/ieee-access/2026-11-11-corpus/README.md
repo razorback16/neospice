@@ -41,7 +41,8 @@ driven by a stimulus):
 
 The 2026-11-10 run is the corpus run at the previous tag
 ([`../2026-11-10-corpus/`](../2026-11-10-corpus/README.md)), with the same
-manifest, host, `--jobs` and `--timeout`. The transitions of both variants
+manifest, host and `--timeout`; that run used `--jobs 24` and this one
+`--jobs 12`. The transitions of both variants
 together:
 
 | Transition | Fixtures |
@@ -70,7 +71,7 @@ one MATCH to NG_ONLY below.
   static criterion `unimplemented-model-selection-v1` of
   `tools/parity_report.py` explains this NG_ONLY fixture.
 - **NEO_ONLY or NEO_TRIVIAL to BOTH_FAIL (34).** ngspice 47 fails every one of
-  these fixtures. The neospice error groups:
+  these fixtures. The neospice error groups (from `error-groups-vs-2026-11-10.txt`):
 
   | neospice error | Fixtures |
   |---|---:|
@@ -87,7 +88,12 @@ one MATCH to NG_ONLY below.
   `LTC_ampliop.lib`, `Ltc_Old_Big.lib`, `LinearTech.lib`) were neospice-only
   rescues by the post-47 convergence aids at the previous tag. At this tag the
   aids no longer find an operating point. ngspice 47 fails all five, so no
-  compared fixture changes.
+  compared fixture changes. The library's `LTC1541_REF/LT` subcircuit carries
+  `.NODESET V(412)=1.2`. Without that line the same deck converges through the
+  aids (`OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`
+  uses that form). `6705330`, which reads `.nodeset` items as ngspice 47
+  does, is in the commit range where the rescue stopped. The cause is not
+  confirmed further.
 - **NG_ONLY (60 primary, 61 driven).** 120 are XSPICE digital A devices.
   neospice rejects them explicitly because it has no XSPICE code models (author
   decision, see [`docs/capabilities.md`](../../../capabilities.md)). The 121st
@@ -112,7 +118,7 @@ one MATCH to NG_ONLY below.
 
 - Runner: `tools/run_kicad_experiment.py` over the frozen corpus manifest
   (SHA-256 `19c52c747a7aab5d22604dc545881e0bbca62786a794c10aa6e1c1001e7e320f`, 99,127,060 bytes),
-  `--jobs 24 --timeout 120`.
+  `--jobs 12 --timeout 120`.
 - Reference: ngspice 47 CLI. The reference tarball SHA-256 is
   `894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f`.
 - neospice: commit `cf883ba` (`ieee-access-evidence-2026-11-11`), clean
@@ -128,7 +134,7 @@ one MATCH to NG_ONLY below.
   `net_(analog)`. The `anlg_dev.lib` op196g, op296g and op496g transitions to
   MATCH depend on this change and on the matching neospice parser change in
   the same commit.
-- Host: Apple M3 Ultra, macOS, with 24 concurrent jobs. The timing in
+- Host: Apple M3 Ultra, macOS, with 12 concurrent jobs. The timing in
   `run.json` is subprocess wall time from a concurrent throughput run. It is
   not performance evidence.
 
@@ -152,3 +158,5 @@ one MATCH to NG_ONLY below.
   transition).
 - `transitions-vs-2026-11-10.tsv`: every fixture whose status changed.
 - `remaining-mismatch-ng-only.tsv`: every MISMATCH and NG_ONLY fixture.
+- `error-groups-vs-2026-11-10.txt`: the neospice error groups of the fixtures
+  that moved to NG_ONLY or BOTH_FAIL.

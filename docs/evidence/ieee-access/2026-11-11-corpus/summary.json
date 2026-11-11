@@ -6,7 +6,7 @@
  "reference_tarball_sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
  "input_manifest_sha256": "19c52c747a7aab5d22604dc545881e0bbca62786a794c10aa6e1c1001e7e320f",
  "input_manifest_bytes": 99127060,
- "jobs": 24,
+ "jobs": 12,
  "timeout_seconds": 120.0,
  "comparison": {
   "reltol": 0.001,
@@ -27,7 +27,7 @@
   }
  },
  "complete": true,
- "neospice_tree_clean": null,
+ "neospice_tree_clean": true,
  "source_revisions": {
   "neospice": {
    "path": "/Users/subhagato/Codes/neospice-corpus",
@@ -91,5 +91,6 @@
   "MATCH->NG_ONLY": 1
  },
  "run_json_sha256": "af831c16c3ac02eb4053bfe99aaf631f4d3d0fb9d124515837e4b83c83b105bc",
- "run_json_bytes": 18861002
+ "run_json_bytes": 18861002,
+ "previous_tag_jobs": 24
 }

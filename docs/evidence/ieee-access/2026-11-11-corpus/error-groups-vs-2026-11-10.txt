@@ -1,0 +1,18 @@
+NEO_ONLY->BOTH_FAIL 30
+    10 Parse error: unknown parameter (tbl)   e.g. case-v1-37d7430a3e32
+     5   method: direct   e.g. case-v1-39ab4f5fbc28
+     4 Parse error: unknown parameter (load)   e.g. case-v1-2862b890d1d2
+     2 Parse error: unknown parameter (rser=5.000000000000000e+01)   e.g. case-v1-5a5017029f30
+     2 Parse error: unknown parameter (rser=1.000000000000000e-01)   e.g. case-v1-10f9d274ce99
+     2 Parse error: unknown parameter (i={if(v(a) >vthresh | v(b)>vthresh,vdd,vss)})   e.g. case-v1-5ce2ea1af940
+     1 Parse error: Line 5: Unsupported model VERSION: model 'n1' VERSION=4.5.0 selects BSIM4v5 in ngspice 47, which    e.g. case-v1-f4bb3ae47839
+     1 Parse error: Line 46: .control blocks (ngspice control scripts) are not supported   e.g. case-v1-df0e627c3ce8
+     1 Parse error: Line 14: .control blocks (ngspice control scripts) are not supported   e.g. case-v1-92156a2489a2
+     1 Parse error: Line 48: .control blocks (ngspice control scripts) are not supported   e.g. case-v1-589456e42da9
+     1 Parse error: unknown parameter (rser=0)   e.g. case-v1-ebddfe0f43d8
+NEO_TRIVIAL->BOTH_FAIL 4
+     2 Parse error: unknown parameter (rser=1.000000000000000e-01)   e.g. case-v1-10f9d274ce99
+     1 Parse error: Line 15647: Unsupported model VERSION: model 'x1.mch3383_' VERSION=4.5.0 selects BSIM4v5 in ngspi   e.g. case-v1-e5764f44698b
+     1 Parse error: unknown parameter (rser=0)   e.g. case-v1-ebddfe0f43d8
+MATCH->NG_ONLY 1
+     1 Parse error: Line 5: Unsupported model VERSION: model 'x1.mch3383_' VERSION=4.5.0 selects BSIM4v5 in ngspice 4   e.g. case-v1-e5764f44698b

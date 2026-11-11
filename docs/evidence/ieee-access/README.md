@@ -28,7 +28,8 @@ the raw results, and the environment and `uptime` records.
   20,836 of 20,836 (primary) and 23,409 of 23,409 (driven). Over all compared
   fixtures it matches 20,938 of 20,941 and 23,541 of 23,558.
 - [`2026-11-11-known-differences/`](2026-11-11-known-differences/README.md):
-  104 probe decks for inputs the corpus does not reach. None differs silently.
+  104 probe decks for inputs the corpus does not reach. None differs silently;
+  3 differ through cited 47 defects (classification pending the author).
 - [`2026-11-11-parse-robustness/`](2026-11-11-parse-robustness/README.md):
   vendor-library cases that neospice simulates and ngspice 47 cannot (2,362
   cases from 16 library files).

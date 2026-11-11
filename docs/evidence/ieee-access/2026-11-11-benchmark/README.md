@@ -30,7 +30,14 @@ numerical checks:
 - `noise_diode_rc_grid_24`: ngspice 47 with KLU stops with "Noise simulation is not (yet) supported with 'option KLU'".
 
 The 2026-11-10 run at the previous tag (`52e7418`) measured 2.45× and 1.79×; see
-[`../2026-11-10-benchmark/`](../2026-11-10-benchmark/).
+[`../2026-11-10-benchmark/`](../2026-11-10-benchmark/). The drop comes from
+neospice. Over the 42 Sparse workloads the geometric mean of the per-workload
+ratio of this run's median `total_us` to the previous run's is 1.044 for
+neospice and 1.004 for ngspice 47; for the 38 KLU workloads it is 1.030 and
+0.985. The largest neospice increases are the noise grids
+(`noise_rc_grid_24` 1.20, `noise_diode_rc_grid_24` 1.17) and the diode
+ladders (1.10 to 1.13). The commits between the two tags that cause it are not
+identified.
 
 Each column's geometric mean uses only its accepted workloads, so the two
 columns cover different populations (42 and 38). The per-workload ratios:

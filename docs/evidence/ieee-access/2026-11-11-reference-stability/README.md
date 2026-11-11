@@ -61,36 +61,42 @@ As fractions: all compared 99.986 % (primary) and 99.928 % (driven); STABLE
 
 ## The 14 UNSTABLE driven mismatches
 
-This section is a diagnosis. It uses option changes only to diagnose and does
-not change the corpus result.
+This section is a diagnosis. It changes options only to diagnose (`tighttol.py`,
+which adds `.options reltol=1e-6`, or `reltol=1e-9 vntol=1e-12 abstol=1e-18`,
+to the corpus deck for both simulators). It does not change the corpus result.
+The values are in `tighttol-results.txt`.
 
 - **Ten Fairchild thermal MOSFET models.** `fairch.lib` 7030blthm, 7030plthm,
   7030lthm, 6670althm, 832pthm and 8304pthm; `fairchild_NMOS.lib` 705thmal,
   706thmal, 7060lthm and 708thmal. The thermal network has `E_W ... 1meg` and
-  `E_Pave {V(40,70)/(TIME+1n)}`. At the operating point the loop gain is about
-  1e13, and the result is LU round-off amplified by about 1e15. The fixture
-  drives pin 50 with 5 V through 1 kΩ and loads pins 40 and 100 with equal
-  100 kΩ resistors, so KCL gives exactly v(net_100) = −v(net_40) = −5 V
-  (v(net_40) = 5.000000000 V in both simulators).
+  `E_Pave {V(40,70)/(TIME+1n)}`. At the operating point its loop gain is about
+  1e13. The compared signal is v(net_100); v(net_40) is 5.000000000 V in both
+  simulators.
 
-  | Devices | ngspice 47 v(net_100) (relative error) | neospice v(net_100) (relative error) |
-  |---|---:|---:|
-  | 7030blthm, 7030plthm, 7030lthm, 6670althm | −4.98422 (3.2e-3) | −5.00379 (7.6e-4) |
-  | 705thmal, 706thmal, 7060lthm, 708thmal | −4.99445 (1.1e-3) | −5.00601 (1.2e-3) |
-  | 832pthm, 8304pthm | −4.93759 (1.2e-2) | −5.0000000 (2e-9) |
+  | Devices | Setting | ngspice 47 v(net_100) | neospice v(net_100) |
+  |---|---|---:|---:|
+  | 7030blthm, 7030plthm, 7030lthm, 6670althm | default, reltol 1e-6, reltol 1e-9 | −4.98422 | −5.00379 |
+  | 705thmal, 706thmal, 7060lthm, 708thmal | default, reltol 1e-6, reltol 1e-9 | −4.99445 | −5.00601 |
+  | 832pthm, 8304pthm | default | −4.937594 | −5.000000 |
+  | 832pthm, 8304pthm | reltol 1e-6 and 1e-9 | −4.9375943 | −4.9375942 |
 
-  With reltol 1e-6 or 1e-9 on both simulators, the values of the first two
-  groups do not change on either side. For 832pthm and 8304pthm neospice moves
-  to 47's value. Neither simulator's result is reproducible to the corpus
-  tolerance on these decks.
-- **`bfp740`** (Infineon RF transistor library). The compared current is near
-  zero (1.48e-10 A against −1.05e-10 A). With reltol 1e-9 on both, both give
-  −1.000455e-11 A.
+  In the first two groups neither simulator's value moves with the tolerance,
+  so the difference is not a Newton-tolerance effect. It is consistent with
+  round-off amplified by the loop gain, which differs between the two LU
+  implementations. In the third group both simulators reach the same value
+  once the tolerance is tightened.
+- **`bfp740`** (Infineon RF transistor library). The failing signals are the
+  node voltages v(net_2), v(net_3) and v(net_4), which are near zero: for
+  v(net_2), 47 gives −7.98e-6 V and neospice 4.74e-6 V against a tolerance of
+  1.0e-6 V. With reltol 1e-9 both simulators give bit-identical values for all
+  four compared signals (v(net_2) = 1.455e-6 V).
 - **Three `irf.lib` IGBTs** (irg4bc10ud, irg4rc10ud, irgbc30ud2). Seeding
   either simulator with the other's operating point through `.nodeset` makes it
-  land on that point: both points are solutions of the deck.
+  land on that point (`crossseed.py`, `crossseed-results.txt`): both points
+  are solutions of the deck.
 
-The diagnosis was made on the run at `83c3266`. The corpus results of these 14
+The tolerance runs used the corpus decks of the run at `83c3266`, and the
+cross-seed ran on the run at `638a336`. The corpus results of these 14
 fixtures are the same at this tag.
 
 ## What is claimed
@@ -132,3 +138,6 @@ python3 tools/parity_report.py RUN_DIR --refstab REFSTAB_DIR \
 - `parity-no-defects.json`, `parity-with-defects.json`: parity reports without
   and with the defect list (`.log`: printed lines).
 - `defects.json`: the defect list used.
+- `tighttol.py`, `tighttol-results.txt`: the tolerance diagnosis of the
+  unstable mismatches (every signal, both simulators, three settings).
+- `crossseed.py`, `crossseed-results.txt`: the cross-seed diagnosis.
