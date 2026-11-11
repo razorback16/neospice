@@ -215,10 +215,10 @@ are rejected. `NgspiceCompareTest.CurrentProbe*` and
 `InputErrorParity.MissingIncludeInSubcircuitWithCurrentProbe` cover these
 cases.
 
-neospice does not execute ngspice `.control` … `.endc` scripts. It ignores
-these blocks, as ngspice does when it builds the circuit, so script lines never
-become circuit elements. An analysis that appears only inside a control block
-is not run. Put it on a dot line, such as `.tran`, instead.
+neospice does not execute ngspice `.control` … `.endc` scripts. ngspice 47
+runs such a script in batch mode, and the script can change the circuit and
+the output, so neospice refuses a deck that contains one
+(`UnsupportedInputError`). Put the analyses on dot lines, such as `.tran`.
 
 ### Implementation features
 
