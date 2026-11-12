@@ -137,7 +137,9 @@ history and identify any newly designed, previously untested validation inputs.
 
 ## Declared scope: PSpice digital primitives
 
-neospice has no digital simulation engine, and none is planned. On
+neospice has no digital simulation engine yet (mixed-signal simulation is
+designed but not implemented, see
+[mixed-signal architecture](mixed-signal-architecture.md)). On
 2026-11-04 the author decided to take the fixtures that use PSpice digital
 primitives out of the corpus tests. **2,231 of the 34,908 cases use PSpice
 digital primitives. They are out of scope and excluded: 2,231 primary and

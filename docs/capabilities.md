@@ -268,8 +268,9 @@ ngspice 47. neospice rejects that combination. Isothermal five-terminal forms
 remain available. See [VDMOS scope](vdmos-compatibility.md).
 
 The parser rejects documented PSpice digital primitives by their keyword.
-neospice has no digital engine, and none is planned. Digital simulation is
-outside the declared scope. In the KiCad corpus, 2,231 cases that use PSpice
+neospice has no digital engine yet. Digital simulation is outside the
+declared scope; mixed-signal simulation is designed but not implemented
+([mixed-signal architecture](mixed-signal-architecture.md)). In the KiCad corpus, 2,231 cases that use PSpice
 digital primitives (`U` primitives or `DGTLNET` interface devices anywhere in
 their expanded hierarchy) are out of scope and excluded. The criterion is
 static (`tools/digital_scope.py`). Excluded cases are reported as a separate

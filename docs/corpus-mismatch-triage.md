@@ -14,7 +14,9 @@ matrix](support-matrix.md) is involved.
 
 **Declared scope.** 2,231 of the 34,908 cases use PSpice digital primitives.
 They are out of scope and excluded: 2,231 primary and 2,231 driven fixtures.
-neospice has no digital engine, and none is planned. The criterion is static
+neospice has no digital engine yet; mixed-signal simulation is designed but
+not implemented ([mixed-signal architecture](mixed-signal-architecture.md)).
+The criterion is static
 (`tools/digital_scope.py`, `pspice-digital-primitives-v1`). It reads the
 fixture netlist and library text and uses no simulator outcome. Excluded
 fixtures appear as one "out of scope: digital primitives" count, never as
