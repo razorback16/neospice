@@ -36,7 +36,7 @@ Evidence abbreviations:
 
 | Status | Count |
 |---|---:|
-| citable | 45 |
+| citable | 49 |
 | citable after an author decision (C8, D1) | 2 |
 | development-only | 13 |
 | missing | 2 |
@@ -76,6 +76,10 @@ example P1 and C2) stay in the ledger for the record and for the JOSS paper.
 | I3t | Incremental results are exact | linear cases bit-identical to a fresh solve, within 7.7e-13 of ngspice; the op-amp DC and AC cases are within Newton tolerance of the fresh solve (not bit-identical) | same | load-independent | **citable**. Supersedes I3. |
 | R1t | Study reproducibility | 12/12 batches bit-identical at 1–24 workers for 4 netlists; 0/1,000 standalone mismatches (3 netlists) | `IA/2026-11-11-study-reproducibility/` | correctness check | **citable**. Supersedes R1. |
 | T1t | Test suite at the tag source | 1,932 of 1,932 tests pass against ngspice 47 (run on `a0767ba`; the two later commits change only docs and probe decks) | session log only | studio, macOS | development-only (no junit archived) |
+| C11 | Fixtures that neither engine runs, by cause | primary 6,987: other-dialect syntax 3,126, library structure 1,705, missing definitions 1,483, binary bytes in `transil_ST.lib` 493, operating point fails 98, timeout 31, XSPICE refused 18, other 33. Driven 4,608: 3,094 / 258 / 1,082 / 0 / 104 / 21 / 18 / 31 | `IA/2026-11-11-both-fail/` (`summary.json`, scripts, `bothfail-families.jsonl.gz`) | derived 2026-11-12 from the tag run's per-fixture directories; family = first neospice error line | **citable** as a coarse grouping, not as per-fixture root causes |
+| M1t | Support matrix at the tag | 23 device rows × 9 analyses = 207 cells: 94 `V`, 1 `X` (VDMOS noise), 112 `-`, no `V*` or `~`. All 94 `V` are in `dc_op`/`dc_sweep`/`transient`/`ac`/`noise` (115 cells); `tf`/`sens`/`pz`/`four` have none | `docs/support-matrix.md` at `cf883ba`; counted in `IA/2026-11-11-provenance/README.md` | static | **citable**. Supersedes the 80/198 design figure and the 3fd9ca3 count in the old draft. |
+| P1t | Translator share at the tag | on the 19 devices `ngspice_migrate` migrates, **157,071 of 172,012** committed lines (**91.3 %**) are unchanged tool output from the 47 source; per device 79.5 % (`mos1`) to 96.9 % (`bsimsoi`); `asrc` and `ltra` hand-migrated | `IA/2026-11-11-provenance/` (`migrator-vs-committed.json`; script `IA/2026-11-09-47-provenance-audit/scripts/migrator_diff.py`) | static, run on the `cf883ba` tree on 2026-11-12; whitespace-collapsed, non-blank lines | **citable**. Supersedes the 11-09 figure (90.0 % of 145,216 on 18 devices). Do not cite the v42 column. |
+| L1t | Source size at the tag | non-blank lines of `*.cpp *.hpp *.h *.c`: 223,020 in `src/` + `include/`; 194,892 in `src/devices/`; 28,128 elsewhere. P1t's unchanged output is about 70 % of the 223,020 | `IA/2026-11-11-provenance/line-counts.json` | static, same basis as P1t | **citable** |
 
 ## 1. Performance: release benchmark
 

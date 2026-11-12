@@ -1,0 +1,7 @@
+{
+ "revision": "cf883ba",
+ "basis": "non-blank lines of *.cpp *.hpp *.h *.c",
+ "src_and_include": 223020,
+ "src_devices": 194892,
+ "outside_src_devices": 28128
+}

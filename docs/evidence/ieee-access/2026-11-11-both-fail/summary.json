@@ -1,0 +1,132 @@
+{
+ "primary": {
+  "total": 6987,
+  "families": {
+   "dialect_syntax": {
+    "fixtures": 3126,
+    "libraries": 125,
+    "example": {
+     "file": "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+     "name": "750313734_b"
+    }
+   },
+   "library_structure": {
+    "fixtures": 1705,
+    "libraries": 41,
+    "example": {
+     "file": "uncategorized/spice_complete/trans.lib",
+     "name": "rg188au"
+    }
+   },
+   "missing_definition": {
+    "fixtures": 1483,
+    "libraries": 107,
+    "example": {
+     "file": "uncategorized/Bordodynovs Electronics Lib/sub/CD4000_v.lib",
+     "name": "cd40_in_s_1"
+    }
+   },
+   "binary_library_text": {
+    "fixtures": 493,
+    "libraries": 1,
+    "example": {
+     "file": "uncategorized/spice_complete/transil_ST.lib",
+     "name": "bzw06-299b"
+    }
+   },
+   "operating_point": {
+    "fixtures": 98,
+    "libraries": 34,
+    "example": {
+     "file": "uncategorized/spice_complete/lin_tech.lib",
+     "name": "lt1671_md/lt"
+    }
+   },
+   "other": {
+    "fixtures": 33,
+    "libraries": 26,
+    "example": {
+     "file": "uncategorized/bsim3test1.cir",
+     "name": "n1"
+    }
+   },
+   "timeout": {
+    "fixtures": 31,
+    "libraries": 11,
+    "example": {
+     "file": "uncategorized/spice_complete/m_ic.lib",
+     "name": "fflop_mc"
+    }
+   },
+   "xspice_refused": {
+    "fixtures": 18,
+    "libraries": 6,
+    "example": {
+     "file": "Digital Logic/74fxx.lib",
+     "name": "mc74f74"
+    }
+   }
+  }
+ },
+ "isolated_driven": {
+  "total": 4608,
+  "families": {
+   "dialect_syntax": {
+    "fixtures": 3094,
+    "libraries": 125,
+    "example": {
+     "file": "uncategorized/Bordodynovs Electronics Lib/sub/Wurth_Electronics_Midcom_Basic_Transformer_Library_V4-0.lib",
+     "name": "750313734_b"
+    }
+   },
+   "missing_definition": {
+    "fixtures": 1082,
+    "libraries": 103,
+    "example": {
+     "file": "uncategorized/Bordodynovs Electronics Lib/sub/CD4000_v.lib",
+     "name": "cd40_in_s_1"
+    }
+   },
+   "library_structure": {
+    "fixtures": 258,
+    "libraries": 40,
+    "example": {
+     "file": "uncategorized/spice_complete/trans.lib",
+     "name": "rg188au"
+    }
+   },
+   "operating_point": {
+    "fixtures": 104,
+    "libraries": 33,
+    "example": {
+     "file": "uncategorized/spice_complete/lin_tech.lib",
+     "name": "lt1671_md/lt"
+    }
+   },
+   "other": {
+    "fixtures": 31,
+    "libraries": 25,
+    "example": {
+     "file": "uncategorized/Bordodynovs Electronics Lib/sub/LTspiceControlLibrary/Math.lib",
+     "name": "idt2"
+    }
+   },
+   "timeout": {
+    "fixtures": 21,
+    "libraries": 12,
+    "example": {
+     "file": "uncategorized/spice_complete/lin_tech.lib",
+     "name": "lt1256/lt"
+    }
+   },
+   "xspice_refused": {
+    "fixtures": 18,
+    "libraries": 6,
+    "example": {
+     "file": "Digital Logic/74fxx.lib",
+     "name": "mc74f74"
+    }
+   }
+  }
+ }
+}
