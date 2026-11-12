@@ -2911,6 +2911,26 @@ static NetTokHead read_net_tok_head(
     return out;
 }
 
+// True when read_net_tok_head(tokens, fields, HeadRule::NetTok, ...) returns
+// `tokens` unchanged with `split` false. That is so when each head token it
+// reads is one whole field: a non-empty token with no '=' '(' ')' ',' '\r', or
+// a token that starts with '{'. A model card's head also ends at a token that
+// holds '=' or starts with '{'. The result then does not depend on
+// names_model: where it ends the head, the tokens are appended as they are.
+// Most cards are plain, so read_device_card_heads skips the copy for them.
+static bool head_is_plain(const std::vector<std::string>& tokens, int fields, bool model_card) {
+    int got = 0;
+    for (std::size_t i = 0; i < tokens.size() && got < fields; ++i) {
+        const std::string& t = tokens[i];
+        if (t.empty()) return false;
+        if (model_card && got > 0 && (t.find('=') != std::string::npos || t[0] == '{'))
+            return true;
+        if (t[0] != '{' && t.find_first_of("=(),\r") != std::string::npos) return false;
+        ++got;
+    }
+    return true;
+}
+
 // XSPICE enhtrans.c needs_translating and count_tokens (xspice/enh/
 // enhtrans.c:164-226): an E, F, G or H card is a POLY card, translated by
 // MIFgettok, when its fourth MIFgettok field is a prefix of "poly" (any case)
@@ -2962,6 +2982,7 @@ static bool mif_poly_card(const std::vector<std::string>& tokens, char type) {
 static void read_device_card_heads(ParseState& state) {
     struct Head {
         NetTokHead read;
+        bool plain = false;  // head_is_plain: the card's tokens stay as they are
         bool device = false;
         bool model_card = false;
         char type = '\0';
@@ -3034,14 +3055,25 @@ static void read_device_card_heads(ParseState& state) {
             if (!poly && (type == 'f' || type == 'h')) h.read = read_net_tok_head(tokens, 4);
             continue;
         }
+        if (head_is_plain(tokens, fields, h.model_card)) {
+            h.plain = true;
+            continue;
+        }
         h.read = h.model_card
                      ? read_net_tok_head(tokens, fields, HeadRule::NetTok, names_model)
                      : read_net_tok_head(tokens, fields);
     }
 
+    // Only a split R, C, L or model card reads `named` below.
+    const auto checked = [](const Head& h) {
+        return h.device && h.read.split &&
+               (h.model_card || h.type == 'r' || h.type == 'c' || h.type == 'l');
+    };
+    const bool any_checked = std::any_of(heads.begin(), heads.end(), checked);
+
     // The models that cards with one field per head token name.
     std::unordered_set<std::string> named;
-    for (std::size_t n = 0; n < state.lines.size(); ++n) {
+    for (std::size_t n = 0; any_checked && n < state.lines.size(); ++n) {
         if (!heads[n].device || heads[n].read.split) continue;
         const auto& tokens = state.lines[n].tokens;
         for (std::size_t i = 1; i < tokens.size(); ++i)
@@ -3050,9 +3082,9 @@ static void read_device_card_heads(ParseState& state) {
 
     for (std::size_t n = 0; n < state.lines.size(); ++n) {
         Head& h = heads[n];
-        if (!h.device) continue;
+        if (!h.device || h.plain) continue;
         auto& line = state.lines[n];
-        if (h.read.split && (h.model_card || h.type == 'r' || h.type == 'c' || h.type == 'l')) {
+        if (checked(h)) {
             std::string model;
             for (std::size_t i = 1; i < h.read.tokens.size() && model.empty(); ++i)
                 if (names_model(h.read.tokens[i]))
