@@ -1,0 +1,9 @@
+# Transient workloads on the two tag builds (studio)
+== /Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-10/build-52e7418
+tran_rc_grid_24          neo load    1865.1 anal   32857.8 total   34751.9 | ref total  280775.7 n=15
+tran_rc_grid_48          neo load    7850.8 anal  173141.8 total  181261.5 | ref total 4104873.8 n=15
+tran_diode_rc_grid_24    neo load    2670.0 anal  152228.2 total  154959.6 | ref total  377223.6 n=15
+== /Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-11/build-cf883ba
+tran_rc_grid_24          neo load    2188.1 anal   32769.9 total   34974.2 | ref total  281928.3 n=15
+tran_rc_grid_48          neo load    9030.8 anal  172640.8 total  181590.7 | ref total 4107095.5 n=15
+tran_diode_rc_grid_24    neo load    3148.8 anal  153162.2 total  156375.3 | ref total  385878.3 n=15

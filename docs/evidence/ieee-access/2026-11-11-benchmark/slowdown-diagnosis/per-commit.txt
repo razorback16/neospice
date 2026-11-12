@@ -1,0 +1,76 @@
+# Per-commit neospice phase medians (studio, M3 Ultra; bench_comprehensive --samples 15 --warmup 3)
+# 52e7418 and 638a336:
+== 52e7418 Note which corpus decks the post-47 aids rescue from the resto  (build 8s)
+dc_diode_ladder_5000     neo load   11126.9 anal    7053.5 total   18414.5 | ref total   35464.8 n=15
+noise_rc_grid_24         neo load    1806.1 anal   10534.5 total   12375.5 | ref total   26669.7 n=15
+== 638a336 Count unexplained NG_ONLY as failures; static defect membershi  (build 9s)
+dc_diode_ladder_5000     neo load   11212.2 anal    7038.2 total   18488.7 | ref total   35321.6 n=15
+noise_rc_grid_24         neo load    1829.9 anal   10606.2 total   12476.6 | ref total   26717.0 n=15
+
+# 638a336..cf883ba, oldest first:
+== 6705330 Read card names, nodes and .ic/.nodeset items as ngspice 47 do  (build 7s)
+dc_diode_ladder_5000     neo load   13219.1 anal    7023.8 total   20490.5 | ref total   35383.2 n=15
+noise_rc_grid_24         neo load    2069.6 anal   10511.8 total   12635.5 | ref total   26766.2 n=15
+== 12a3deb Match 47 on the R check, valueless real keywords and RF port p  (build 8s)
+dc_diode_ladder_5000     neo load   13081.1 anal    7008.8 total   20348.9 | ref total   35179.8 n=15
+noise_rc_grid_24         neo load    2068.9 anal   10527.2 total   12633.4 | ref total   26602.8 n=15
+== 670e04c Run a deck's analyses in ngspice 47's job order with its carri  (build 9s)
+dc_diode_ladder_5000     neo load   13102.0 anal    7086.3 total   20405.5 | ref total   35163.0 n=15
+noise_rc_grid_24         neo load    2062.1 anal   10725.4 total   12807.3 | ref total   26679.4 n=15
+== 91780d0 Evaluate PSpice ISWITCH as ngspice 47's XSPICE aswitch  (build 8s)
+dc_diode_ladder_5000     neo load   13220.5 anal    7075.0 total   20448.5 | ref total   34849.9 n=15
+noise_rc_grid_24         neo load    2079.7 anal   10531.2 total   12649.0 | ref total   26644.6 n=15
+== c05f94d Run a default or 4.8 BSIM4 card on ngspice 47's BSIM4 4.8.3 de  (build 8s)
+dc_diode_ladder_5000     neo load   13163.3 anal    6987.0 total   20358.2 | ref total   35075.6 n=15
+noise_rc_grid_24         neo load    2065.5 anal   10494.8 total   12587.5 | ref total   26765.9 n=15
+== f6e8743 Lowercase netlist lines as ngspice 47 inp_read does  (build 2s)
+dc_diode_ladder_5000     neo load   13322.2 anal    7038.0 total   20607.7 | ref total   35371.7 n=15
+noise_rc_grid_24         neo load    2078.5 anal   10593.2 total   12726.7 | ref total   26635.0 n=15
+== 38c6b2d Stamp the true linearization for PSpice VSWITCH in .ac  (build 8s)
+dc_diode_ladder_5000     neo load   13199.8 anal    7014.1 total   20401.0 | ref total   35412.9 n=15
+noise_rc_grid_24         neo load    2074.9 anal   10558.7 total   12663.8 | ref total   26779.0 n=15
+== 27105c5 Apply .options scale to the devices that read it, as ngspice 4  (build 11s)
+dc_diode_ladder_5000     neo load   13379.8 anal    7059.2 total   20666.3 | ref total   35040.1 n=15
+noise_rc_grid_24         neo load    2088.6 anal   10536.3 total   12660.3 | ref total   26779.9 n=15
+== 1f4e489 Evaluate .param functions and ^ with ngspice 47 numparam's tab  (build 8s)
+dc_diode_ladder_5000     neo load   13252.6 anal    7133.8 total   20616.1 | ref total   34749.8 n=15
+noise_rc_grid_24         neo load    2102.1 anal   10667.0 total   12790.9 | ref total   26651.9 n=15
+== f4d1e60 Read an odd PWL coefficient vector by position and accept r=/t  (build 9s)
+dc_diode_ladder_5000     neo load   13289.0 anal    7143.1 total   20663.5 | ref total   35135.1 n=15
+noise_rc_grid_24         neo load    2091.0 anal   10568.0 total   12688.7 | ref total   26702.4 n=15
+== 1fa8a83 Implement ngbehavior as set_compat_mode does: xs PULSE phase,   (build 8s)
+dc_diode_ladder_5000     neo load   13361.7 anal    7113.5 total   20713.5 | ref total   35572.9 n=15
+noise_rc_grid_24         neo load    2112.1 anal   10670.8 total   12843.4 | ref total   26720.1 n=15
+== 316eb90 Write noise, .tf and .pz plots to the raw file as ngspice 47 d  (build 10s)
+dc_diode_ladder_5000     neo load   13248.4 anal    7088.9 total   20639.9 | ref total   34702.9 n=15
+noise_rc_grid_24         neo load    2111.5 anal   12859.8 total   14989.1 | ref total   26732.5 n=15
+== 24dc815 Reject D and J cards whose model type is not the element's, as  (build 1s)
+dc_diode_ladder_5000     neo load   13430.0 anal    7089.5 total   20735.2 | ref total   35498.1 n=15
+noise_rc_grid_24         neo load    2110.0 anal   12678.9 total   14840.8 | ref total   26748.6 n=15
+== 83c3266 Widen equal VSWITCH thresholds as cm_pswitch does  (build 2s)
+dc_diode_ladder_5000     neo load   13264.9 anal    7075.7 total   20535.2 | ref total   35338.2 n=15
+noise_rc_grid_24         neo load    2089.7 anal   12685.2 total   14847.7 | ref total   26680.6 n=15
+== 49ac0a1 Ship the ECL-2.0 text for BSIM4 4.8.3; correct level-14 and mo  (build 1s)
+dc_diode_ladder_5000     neo load   13315.1 anal    7057.3 total   20610.6 | ref total   35429.8 n=15
+noise_rc_grid_24         neo load    2099.1 anal   12732.4 total   14860.8 | ref total   26597.0 n=15
+== b7e1725 Add the known-difference probes and list every difference from  (build 1s)
+dc_diode_ladder_5000     neo load   13313.1 anal    7177.8 total   20720.7 | ref total   35175.0 n=15
+noise_rc_grid_24         neo load    2097.0 anal   12689.2 total   14836.4 | ref total   26748.7 n=15
+== b4c479c Classify the scale option test in the support matrix  (build 0s)
+dc_diode_ladder_5000     neo load   13315.3 anal    7174.6 total   20684.9 | ref total   35214.5 n=15
+noise_rc_grid_24         neo load    2090.6 anal   12660.5 total   14804.2 | ref total   26785.3 n=15
+== 9d2ad23 Scope the known-differences list to the probe decks  (build 0s)
+dc_diode_ladder_5000     neo load   13252.2 anal    7132.3 total   20629.2 | ref total   35201.4 n=15
+noise_rc_grid_24         neo load    2096.2 anal   12766.3 total   14892.2 | ref total   26697.5 n=15
+== c5066a5 Count b4v7cvtest.c as migrated, not skipped, in the descriptor  (build 1s)
+dc_diode_ladder_5000     neo load   13304.2 anal    7123.0 total   20689.7 | ref total   35656.8 n=15
+noise_rc_grid_24         neo load    2088.3 anal   12651.0 total   14764.3 | ref total   26680.8 n=15
+== a0767ba Refuse .control blocks and other -D keys; read .save all and V  (build 9s)
+dc_diode_ladder_5000     neo load   13372.1 anal    7121.1 total   20663.0 | ref total   35171.9 n=15
+noise_rc_grid_24         neo load    2098.6 anal   12600.0 total   14722.2 | ref total   26650.8 n=15
+== e66bef3 List the remaining differences from ngspice 47 found by 9 more  (build 1s)
+dc_diode_ladder_5000     neo load   13367.5 anal    7194.9 total   20793.1 | ref total   35590.3 n=15
+noise_rc_grid_24         neo load    2088.4 anal   12603.9 total   14755.7 | ref total   26771.4 n=15
+== cf883ba State that .control blocks are refused  (build 1s)
+dc_diode_ladder_5000     neo load   13391.0 anal    7186.4 total   20789.6 | ref total   35310.9 n=15
+noise_rc_grid_24         neo load    2096.2 anal   12591.4 total   14714.4 | ref total   26817.9 n=15

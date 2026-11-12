@@ -36,8 +36,24 @@ ratio of this run's median `total_us` to the previous run's is 1.044 for
 neospice and 1.004 for ngspice 47; for the 38 KLU workloads it is 1.030 and
 0.985. The largest neospice increases are the noise grids
 (`noise_rc_grid_24` 1.20, `noise_diode_rc_grid_24` 1.17) and the diode
-ladders (1.10 to 1.13). The commits between the two tags that cause it are not
-identified.
+ladders (1.10 to 1.13). Two commits cause it
+([`slowdown-diagnosis/`](slowdown-diagnosis/README.md)):
+
+- **Load time, `6705330`** (reads card names and nodes as 47's INPgetNetTok
+  does). It copied every device card's tokens and looked up every token in
+  the model table. neospice load rose 15 to 19 % on every workload. `3783d5b`,
+  after the tag, skips that work for cards whose tokens are one field each,
+  with the same parse result.
+- **Noise analysis time, `316eb90`** (writes the integrated-noise plot).
+  neospice now integrates every noise generator at every frequency with 47's
+  `Nintegrate`, as 47 does on every noise analysis (`resnoise.c`). The
+  previous tag did not do this work, so its noise ratios compared neospice
+  without the integration against 47 with it. This cost stays.
+
+With the previous run's neospice load times and noise-analysis times
+substituted, the geometric mean of the neospice ratio is 1.002 (Sparse) and
+0.995 (KLU), so the two account for the whole change. The numbers above are
+the measurement at the tag and do not include `3783d5b`.
 
 Each column's geometric mean uses only its accepted workloads, so the two
 columns cover different populations (42 and 38). The per-workload ratios:

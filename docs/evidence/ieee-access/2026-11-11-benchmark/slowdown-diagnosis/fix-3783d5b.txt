@@ -1,0 +1,17 @@
+# 52e7418 / cf883ba / cf883ba + 3783d5b on studio, 21 samples, same session
+== /Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-10/build-52e7418
+dc_diode_ladder_5000     neo load   11972.6 anal    7591.9 total   19763.9 | ref total   37762.2 n=21
+dc_diode_ladder_20000    neo load   52641.3 anal   33870.4 total   88060.1 | ref total  166039.2 n=21
+dc_mesh_10               neo load     207.3 anal     107.4 total     319.2 | ref total     655.0 n=21
+noise_rc_grid_24         neo load    1929.4 anal   11310.9 total   13292.5 | ref total   27152.9 n=21
+== /Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-11/build-cf883ba
+dc_diode_ladder_5000     neo load   14337.6 anal    7593.5 total   22144.4 | ref total   37951.4 n=21
+dc_diode_ladder_20000    neo load   62122.0 anal   34430.0 total   97880.8 | ref total  165130.5 n=21
+dc_mesh_10               neo load     242.5 anal     109.2 total     354.9 | ref total     654.5 n=21
+noise_rc_grid_24         neo load    2246.3 anal   13639.2 total   15898.1 | ref total   27015.5 n=21
+== /Users/subhagato/Codes/neospice-bisect/build
+dc_diode_ladder_5000     neo load   12299.9 anal    7628.6 total   20165.8 | ref total   37531.0 n=21
+dc_diode_ladder_20000    neo load   54151.1 anal   33725.8 total   89282.1 | ref total  165046.7 n=21
+dc_mesh_10               neo load     215.2 anal     106.0 total     325.5 | ref total     652.0 n=21
+noise_rc_grid_24         neo load    2005.4 anal   13545.9 total   15576.0 | ref total   27007.9 n=21
+
