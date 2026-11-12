@@ -1,0 +1,21 @@
+# 52e7418 / cf883ba / cf883ba + 3783d5b on studio, 21 samples, one session
+19:32  up 19 days, 20:49, 4 users, load averages: 1.83 5.55 5.41
+== /Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-10/build-52e7418
+op_ac_opa1632            neo load     997.2 anal    4537.4 total    5547.2 | ref total    7273.7 n=21
+dc_ths4131               neo load     264.0 anal      75.0 total     341.0 | ref total     511.1 n=21
+ac_ths4131_10            neo load     271.8 anal     306.4 total     580.4 | ref total     800.3 n=21
+op_ac_bsim4_opamp        neo load      75.3 anal      64.9 total     142.8 | ref total     398.2 n=21
+tran_bsim3_opamp         neo load     117.5 anal    4663.5 total    4786.5 | ref total    5846.8 n=21
+== /Users/subhagato/Codes/neospice-tag-ieee-access-evidence-2026-11-11/build-cf883ba
+op_ac_opa1632            neo load    1144.2 anal    4548.0 total    5713.5 | ref total    7188.9 n=21
+dc_ths4131               neo load     286.6 anal      73.8 total     362.0 | ref total     511.8 n=21
+ac_ths4131_10            neo load     293.8 anal     305.9 total     603.9 | ref total     793.8 n=21
+op_ac_bsim4_opamp        neo load      88.4 anal      66.6 total     156.2 | ref total     401.0 n=21
+tran_bsim3_opamp         neo load     132.1 anal    4638.3 total    4772.5 | ref total    5863.3 n=21
+== /Users/subhagato/Codes/neospice-bisect/build
+op_ac_opa1632            neo load    1068.5 anal    4537.4 total    5616.4 | ref total    7151.5 n=21
+dc_ths4131               neo load     272.7 anal      75.4 total     350.8 | ref total     504.0 n=21
+ac_ths4131_10            neo load     277.2 anal     309.0 total     588.9 | ref total     790.1 n=21
+op_ac_bsim4_opamp        neo load      83.2 anal      65.7 total     149.9 | ref total     399.5 n=21
+tran_bsim3_opamp         neo load     121.3 anal    4635.7 total    4756.4 | ref total    5825.8 n=21
+19:32  up 19 days, 20:49, 4 users, load averages: 1.83 5.55 5.41

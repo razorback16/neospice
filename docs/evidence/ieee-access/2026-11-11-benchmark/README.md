@@ -41,9 +41,11 @@ ladders (1.10 to 1.13). Two commits cause it
 
 - **Load time, `6705330`** (reads card names and nodes as 47's INPgetNetTok
   does). It copied every device card's tokens and looked up every token in
-  the model table. neospice load rose 15 to 19 % on every workload. `3783d5b`,
-  after the tag, skips that work for cards whose tokens are one field each,
-  with the same parse result.
+  the model table. neospice load rose 1 to 4 % on the seven smallest decks,
+  7 to 10 % on nine ths4131 and BSIM decks, and 14 to 23 % on the other 26. `3783d5b`, after
+  the tag, skips that work for cards whose tokens are one field each, with the
+  same parse result. It removes most of the rise on the flat R/D decks and
+  about half on the op-amp macromodels, whose E/F/G/H cards keep the old path.
 - **Noise analysis time, `316eb90`** (writes the integrated-noise plot).
   neospice now integrates every noise generator at every frequency with 47's
   `Nintegrate`, as 47 does on every noise analysis (`resnoise.c`). The
@@ -52,8 +54,10 @@ ladders (1.10 to 1.13). Two commits cause it
 
 With the previous run's neospice load times and noise-analysis times
 substituted, the geometric mean of the neospice ratio is 1.002 (Sparse) and
-0.995 (KLU), so the two account for the whole change. The numbers above are
-the measurement at the tag and do not include `3783d5b`.
+0.995 (KLU): load time and noise-analysis time account for the change.
+`6705330` is about 85 % of the load rise on the diode ladder; the rest is
+spread over other commits of the range. The numbers above are the
+measurement at the tag and do not include `3783d5b`.
 
 Each column's geometric mean uses only its accepted workloads, so the two
 columns cover different populations (42 and 38). The per-workload ratios:
