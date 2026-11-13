@@ -4,8 +4,9 @@
 draft and not ready for submission**. Author facts and author decisions are
 marked with orange `[PENDING: ...]` text; nothing behind a marker has been
 assumed. Every number has a `% EVIDENCE:` comment that names its row in
-`claims.md`. The paper cites only section 0 of the ledger, which holds the
-evidence measured at the tag `ieee-access-evidence-2026-11-11` (`cf883ba`).
+`claims.md`. Every measurement comes from section 0 of the ledger, which holds
+the evidence measured at the tag `ieee-access-evidence-2026-11-11` (`cf883ba`);
+the paper also cites the static rows C1, C1s, Y1–Y3, W1 and W2.
 
 The structure, message and writing rules come from the rewrite design
 (`docs/superpowers/specs/2026-11-07-paper-rewrite-design.md`, kept outside git):
@@ -119,8 +120,8 @@ them; `make_all.sh` still regenerates them for the record.
 
 `claims.md` is the evidence table: each row gives the value, the evidence path,
 the conditions and whether the number is citable. The rows the draft uses are
-B1–B3, C1, C1s, C5–C11, CC1, D1, N1t, G1t, I2t, I3t, R1t, M1t, P1t, L1t, Y1–Y3,
-W1 and W2.
+B1–B3, C1, C1s, C5–C11, CC1, D1, N1t, G1t, I2t, I3t, R1t, M1t, P1t, L1t, X1,
+Y1–Y3, W1 and W2.
 
 ## Open items
 
@@ -134,7 +135,7 @@ W1 and W2.
   photograph, a pushed tag with an archived DOI, and the JOSS disclosure wording.
 - Table I states strengths and limits of other simulators from their own
   documentation (ledger row Y3). The author should confirm each row before
-  submission. Gnucap is only named.
+  submission.
 - Build: a check build on 2026-11-13 used a stand-in class (the IEEE Access class
   files were not installed). The stand-in prints the title, abstract and index
   terms across both columns, as the journal does, in Computer Modern. It had no

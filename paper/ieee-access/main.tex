@@ -69,8 +69,8 @@ assumed.}}
 {Dutta: neospice, an Open-Source SPICE Simulator Built as a Library}
 \corresp{Corresponding author: Subhagato Dutta \pending{e-mail}.}
 
-% No numbers in the abstract (author rule). The sentences on vendor libraries
-% and speed rest on claims.md N1t, B1 and B2.
+% No numbers in the abstract (author rule). The last sentence rests on claims.md
+% B1, B2, G1t and I2t; the reader sentence on N1t.
 \begin{abstract}
 Manufacturers publish their device models in SPICE form, and open-source design
 flows depend on open simulators to run them. Those simulators were designed as
@@ -79,18 +79,19 @@ automated design needs a simulator that is a library: many circuits in one
 process, cheap repeated solves, and gradients. We present neospice, an
 open-source analog circuit simulator built for that use. Each circuit owns its
 state behind a staged lifecycle, so one engine serves C++, Python, the command
-line and the browser. It runs parallel studies whose results are bit-identical
-at any worker count, reuses its symbolic factorization when component values
-change, and returns adjoint gradients whose cost does not grow with the number
-of parameters. Its linear solver combines a fill-reducing ordering with a rule
-that keeps a nonlinear operating point on the solution that the established
-pivoting order selects. Its reader stops only on defects in the circuit being
-simulated, so it runs manufacturer libraries that ngspice rejects. The device
-models are the Berkeley models, translated from the ngspice source by a
-deterministic tool whose bounded gaps are filled by AI coding agents. An
-automated loop that compares every result with ngspice drove the development
-and verified it on a frozen corpus of manufacturer models. neospice is faster
-than ngspice on most of our benchmark circuits, and we report where it is not.
+line and the browser. It runs parallel studies whose results do not depend on
+the number of workers, reuses its symbolic factorization when component values
+change, and returns adjoint gradients that need no additional linear solve per
+parameter. A solver selection rule applies a fill-reducing ordering to the
+systems in which the operating point of the circuit is already decided. The
+reader stops only on defects in the circuit being simulated, so one defective
+line does not disable a manufacturer library. The device models are the Berkeley
+models, translated from the ngspice source by a deterministic tool whose bounded
+gaps are filled by AI coding agents, and the development was verified by an
+automated loop that compares results with ngspice on reference tests and on a
+frozen corpus of manufacturer models. On our benchmarks neospice is faster than
+ngspice on most circuits, and its gradients and incremental solves are faster by
+larger factors on the circuits we measured; we report where it is slower.
 \end{abstract}
 
 \begin{keywords}
@@ -135,22 +136,22 @@ article makes four contributions:
 (Section~\ref{sec:design}): circuits that own their state, a staged lifecycle
 that fixes the topology and allows checked value updates, and one engine behind
 C++, Python, command-line and browser front ends.
-\item \textbf{Numerical methods built on that architecture}
-(Section~\ref{sec:design}): a solver selection rule that gains the speed of a
-fill-reducing ordering without changing which operating point a circuit reaches,
-incremental re-solves that reuse the symbolic factorization, adjoint DC and AC
-gradients, parallel studies with bit-identical results, and a library reader
-that is strict only inside the simulated circuit.
+\item \textbf{Numerical features built on that architecture}
+(Section~\ref{sec:design}): a solver selection rule that applies a
+fill-reducing ordering only where the operating point is already decided,
+incremental re-solves that reuse the symbolic analysis, adjoint DC and AC
+gradients, parallel studies whose results do not depend on scheduling, and a
+library reader that is strict only inside the simulated circuit. The underlying
+methods are established; the contribution is their integration in one engine
+that reads manufacturer libraries.
 \item \textbf{A development method} (Section~\ref{sec:method}): device models
-translated from the reference source by a deterministic tool with AI coding
-agents filling its bounded gaps, and a verification loop in which a reference
-simulator judges every result, including a check that tells an unstable
-reference result from a wrong one.
+translated from existing source by a deterministic tool with AI coding agents
+filling its bounded gaps, and verification against a reference simulator on a
+corpus built from manufacturer libraries.
 \item \textbf{An evaluation} (Sections~\ref{sec:better} and
-\ref{sec:verification}) of what \neo{} improves over the reference simulator
-and of how far its results have been verified, on a corpus of
-manufacturer models and a benchmark of 42 workloads, with the losses and the
-unsupported features stated.
+\ref{sec:verification}) on that corpus and on a benchmark of 42 workloads: what
+the engine provides beyond the reference simulator, and how far its results are
+verified, with the losses and the unsupported features stated.
 \end{itemize}
 
 All measurements come from one tagged revision of the
@@ -170,15 +171,14 @@ integration with truncation-error control~\cite{brayton1972bdf} and sparse LU
 factorization~\cite{kundert1986sparse}. They differ in the models they carry,
 the input they accept and the form in which a program can use them.
 Table~\ref{tab:simulators} summarizes the simulators closest to this work.
-Gnucap~\cite{davis2003gnucap} is a further open simulator, and Grabinski
-\textit{et al.} survey open simulators for compact-model
-work~\cite{grabinski2014opensource}. We made no measurement against any
-simulator other than ngspice.
+Grabinski \textit{et al.} and B\H{u}rmen \textit{et al.} survey open simulators
+for compact-model work~\cite{grabinski2014opensource,burmen2024veriloga}.
 
 \begin{table*}[!t]
 \caption{Circuit simulators related to this work. Each strength and limit is taken
-from the cited documentation; a limit is stated only with respect to automated,
-library-style use with manufacturer SPICE models.}
+from the cited documentation or survey; a limit is stated only with respect to
+automated, library-style use with manufacturer SPICE models. None of these
+simulators except ngspice was measured.}
 \label{tab:simulators}
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -195,43 +195,56 @@ in each~\cite{ngspiceparallel}; KLU does not support noise analysis; the cost
 of \code{.sens} grows with the number of parameters
 (Section~\ref{sec:res-gradients}) \\
 Xyce~\cite{thornquist2010xyce,keiter2025xyceguide} & Open source (GPL~v3), C++,
-written from scratch & Message-passing parallelism for large circuits; a
-differential-algebraic formulation; most SPICE3 models and Verilog-A models
+written from scratch~\cite{xyceabout} & Message-passing parallelism for large
+circuits; a differential-algebraic formulation; direct and adjoint
+sensitivities~\cite{keiter2023xyceref}; most SPICE3 models, and Verilog-A models
 through a model compiler; C and Python
-interfaces~\cite{sholander2020xyceinterface} & Not a SPICE derivative: SPICE
-compatibility is a goal of the project, not inherited
-code~\cite{xyceabout} \\
-Qucs-S~\cite{qucss,brinson2009qucs} & Open source, graphical front end & One
-user interface over ngspice, Xyce and other engines & Not a simulation engine
-itself \\
+interfaces~\cite{sholander2020xyceinterface} & Its input differs from PSpice in
+documented ways; for example, its \code{.LIB} follows HSPICE, not
+PSpice~\cite{keiter2023xyceref} \\
+Gnucap~\cite{davis2003gnucap} & Open source & Its own model generator; partial
+matrix solves when only part of the matrix
+changes~\cite{burmen2024veriloga} & Operating-point, DC, AC and transient
+analyses only~\cite{burmen2024veriloga} \\
+VACASK~\cite{burmen2024veriloga} & Open source, new engine & Most of its device
+library is compiled from Verilog-A & Reported in
+2024 as at an early stage of development \\
 SpiceSharp~\cite{spicesharp} & Open source (MIT), C\# library & A library
-by design, based on Berkeley SPICE & For the .NET platform; its documentation
-notes that managed code can be slower than native code \\
+by design, based on Berkeley SPICE; a companion parser reads SPICE, PSpice and
+LTspice netlists and libraries~\cite{spicesharpparser} & For the .NET
+platform \\
+Qucs-S~\cite{qucss,brinson2009qucs} & Open source, graphical front end & One
+user interface over ngspice, Xyce and other engines & A front end: its
+capabilities are those of the engine underneath \\
 PySpice~\cite{pyspice} & Open source, Python package & Python circuit
-construction and NumPy results over ngspice and Xyce & An interface layer; the
-engine underneath is unchanged \\
+construction and NumPy results over ngspice and Xyce & An interface layer: its
+capabilities are those of the engine underneath \\
 circulax~\cite{circulax} & Open source, Python on JAX & Differentiable through
 the solver; runs on CPU or GPU & Circuits are described in Python, and models
 are Python functions or compiled Verilog-A \\
-Commercial simulators such as HSPICE~\cite{hspice} & Closed source, licensed &
-The reference tools of the industry, for which manufacturers write their models &
-Cannot be modified, embedded in an open tool, or redistributed with it \\
+Commercial simulators such as PSpice, LTspice, HSPICE~\cite{hspice} and
+Spectre & Closed source & The tools for which manufacturers write their models &
+The source cannot be inspected or modified, and use and redistribution are
+governed by a license \\
 \bottomrule
 \end{tabular}
 % EVIDENCE: ngspice 47 manual sections 11.1.1, 11.3.5, 11.3.7 (checked 2026-11-03);
-% ngspice shared.html and parallel.html, xyce.sandia.gov/about-xyce, the
-% SpiceSharp README, the Qucs-S home page and the circulax README (fetched
-% 2026-11-13); docs/industry-comparison.md; claims.md Y2.
+% ngspice shared.html and parallel.html, xyce.sandia.gov/about-xyce, the Xyce
+% Reference Guide 7.7 (sections 2.1.16, 2.1.25.16 and 6.1), the SpiceSharp and
+% SpiceSharpParser READMEs, the Qucs-S home page, the circulax README and
+% Burmen et al. 2024 (all read 2026-11-13); docs/industry-comparison.md;
+% claims.md Y2, Y3.
 \end{table*}
 
 Two observations follow from the table. First, the capabilities that automated
-design needs exist in open simulators in part. ngspice can be embedded, Xyce
-runs in parallel and has language interfaces, and circulax provides gradients.
-We do not claim any of these capabilities as new. Second, no entry combines them
-with the manufacturer libraries: the engines that read those libraries are
-built around a single circuit and a command interpreter, and the engines built
-as libraries or for gradients do not carry the SPICE3 model set and its PSpice
-dialect. \neo{} is aimed at this combination.
+design needs exist in open simulators. ngspice can be embedded, Xyce runs in
+parallel, has language interfaces and computes adjoint sensitivities, SpiceSharp
+is a library, and circulax differentiates through its solver. We claim none of
+these capabilities as new. Second, they are spread over engines with different
+model sets and input dialects. \neo{} aims at their combination for one case:
+the SPICE3 model set and the PSpice dialect of manufacturer libraries, in a
+native library with parallel studies, value reuse and gradients. We compare it
+only with ngspice, from which its device models come.
 
 \subsection{Device Models and Their Translation}
 The compact models that manufacturer libraries use (diodes, Gummel--Poon and
@@ -334,8 +347,8 @@ LU~\cite{gilbert1988sparse}, produces much sparser factors on large regular
 circuits; this is the approach of KLU~\cite{davis2010klu}.
 
 The difficulty is that the order also influences the answer. Different pivot
-orders round differently. For a circuit with one operating point this changes the
-last digits. A circuit with several DC solutions is different: there, the rounding
+orders round differently. For a well-conditioned circuit with one operating
+point, this changes only the last digits. A circuit with several DC solutions is different: there, the rounding
 of the first Newton iterations can move the iteration into another basin, and the
 simulator returns a different operating point that is equally valid numerically.
 A user who changes the solver to gain speed can therefore silently change the
@@ -351,10 +364,17 @@ established order decides it.
 \item \emph{Transient steps} after the operating point, \emph{AC} and
 \emph{noise} use the ordered solver when the circuit has at least 256 unknowns.
 A transient step starts from the previous accepted solution, and AC and noise
-are linear around a fixed operating point, so no basin is left to choose.
+are linear around a fixed operating point, so the choice of solution has
+already been made.
 \item \emph{Linear} operating points and DC sweeps also use the ordered solver
-above the same size, because a linear system has one solution.
+above the same size, because a nonsingular linear system has one solution.
 \end{itemize}
+The rule is a policy, not a proof: an implicit time step of a nonlinear circuit
+can in principle have more than one solution too. Its effect is tested instead.
+Every benchmark workload that uses the ordered solver, in transient, AC and
+noise analysis, agrees with the reference on every timed run
+(Section~\ref{sec:speed}).
+
 The ordered solver uses a port of SuiteSparse AMD that returns the same
 permutation as the original. It runs one code path for real and complex values,
 and has a plain-transpose solve for the adjoint systems of
@@ -368,13 +388,15 @@ when the matrix values are bit-identical to those last factored.
 
 \subsection{Incremental Re-Solve}
 \label{sec:incremental}
-An optimizer or a sweep changes component values and keeps the topology. With
-the lifecycle of Section~\ref{sec:lifecycle}, the work divides into a part that
-depends only on the topology (the pattern, the ordering and the structure of the
-factors) and a part that depends on the values. \neo{} keeps the first part with
-the circuit. After \code{update_param}, a call to \code{re_solve} or
-\code{re_solve_ac} stamps the matrix again and performs only the numeric
-factorization and the solves. A linear DC circuit also reuses its pivot sequence.
+With the lifecycle of Section~\ref{sec:lifecycle}, the work of a solve divides
+into a part that depends only on the topology (the pattern, the ordering and the
+solver workspaces) and a part that depends on the values. \neo{} keeps the first
+part with the circuit. After \code{update_param}, which changes the primary value of a
+supported primitive element such as a resistance, a capacitance or an
+inductance, a call to \code{re_solve}
+or \code{re_solve_ac} stamps the matrix again and performs the numeric
+factorization and the solves. A linear DC circuit also reuses its pivot
+sequence, and a pivot that fails leads to a full numeric factorization.
 A nonlinear circuit keeps the normal Newton start and its convergence fallbacks,
 so that an incremental solve selects the operating point in the same way as a
 fresh one. A failed solve discards the cached factors, and a result is always
@@ -406,14 +428,25 @@ gives every derivative as an inner product:
 \end{equation}
 The transpose in \eqref{eq:adjoint} is the plain transpose, without conjugation,
 so \eqref{eq:grad} is the ordinary complex derivative of $y$. The matrix
-$\partial Y/\partial p_k$ is the stamp of one element and has a few entries. For a
-resistor $R$ between nodes $a$ and $b$, \eqref{eq:grad} reduces to
-$(\lambda_a-\lambda_b)(x_a-x_b)/R^2$, and for a capacitor $C$ to
-$-j\omega(\lambda_a-\lambda_b)(x_a-x_b)$. The factors of $Y$ from \eqref{eq:ac}
-serve \eqref{eq:adjoint}, so a gradient with respect to all parameters costs one
-factorization and two solves per frequency and output. The DC gradient has the
-same form, with the Jacobian of the converged Newton iteration in place of $Y$;
-it therefore applies to nonlinear circuits at their operating point.
+$\partial Y/\partial p_k$ is the stamp of one element and has a few entries. For an
+ideal resistor $R$ between nodes $a$ and $b$, \eqref{eq:grad} reduces to
+$(\lambda_a-\lambda_b)(x_a-x_b)/R^2$, and for an ideal capacitor $C$ to
+$-j\omega(\lambda_a-\lambda_b)(x_a-x_b)$; the implemented stamps also carry the
+temperature, scale and multiplier factors of the element. The factors of $Y$ from \eqref{eq:ac}
+serve \eqref{eq:adjoint}. For $K$ outputs and $P$ parameters, a frequency
+therefore costs one factorization, $1+K$ solves and $KP$ short inner products.
+The number of solves does not depend on $P$.
+
+For DC, the circuit equations are $\mathbf{F}(\mathbf{x},\mathbf{p})=\mathbf{0}$,
+with Jacobian $J=\partial\mathbf{F}/\partial\mathbf{x}$ at the converged
+operating point. With $J\T\boldsymbol{\lambda}=\mathbf{c}$,
+\begin{equation}
+\frac{dy}{dp_k} = -\boldsymbol{\lambda}\T\frac{\partial \mathbf{F}}{\partial p_k},
+\label{eq:dcgrad}
+\end{equation}
+which holds for nonlinear circuits where the operating point is a differentiable
+function of the parameter. $J$ is the matrix that the last Newton iteration
+already factored.
 
 The derivative stamps are analytical, and no parameter is perturbed. DC
 gradients cover resistances and source values in circuits with nonlinear
@@ -424,16 +457,19 @@ and transient gradients are not supported.
 
 \subsection{Parallel Studies with Reproducible Results}
 \label{sec:parallel}
-A sweep or a Monte Carlo study is a batch of independent jobs. The batch reads
+A study batch reads
 the netlist, resolves its includes and extracts the subcircuit definitions once,
 because none of this depends on the sample. Each job then applies its values,
 expands the circuit and owns it, with its models, state and results, in a bounded
 worker pool. Two rules make the outcome independent of scheduling: results are
 stored in input order, and the random generators of job $i$, both for sampled
 parameters and for random functions in netlist expressions, are seeded from the
-study seed and $i$ alone. A study therefore returns the same bits with one worker
-or with many, and a single sample can be re-simulated alone for debugging.
-% EVIDENCE: docs/parallel-studies.md (Randomness and statistics).
+study seed and $i$ alone. On one build and platform, a study therefore returns
+the same bits with one worker or with many, and a sample with sampled parameters
+can be simulated again alone. What the jobs still share does not enter the
+results: the device registry, which must not be changed during a study, and the
+log file of the BSIM4 model check, which concurrent jobs can overwrite.
+% EVIDENCE: docs/parallel-studies.md (Randomness and statistics; Concurrency scope).
 
 \subsection{Reading Manufacturer Libraries}
 \label{sec:reader}
@@ -471,11 +507,10 @@ and noise analysis, and raw files.
 \label{sec:method}
 % =============================================================================
 \neo{} was developed with AI coding agents, which wrote essentially all of its
-code under the author's direction. Agents produce code far faster than one
-person can review it. The method therefore does not rest on review. It rests on
-two mechanisms that make the result checkable: a translation that keeps the
-device code traceable to its source, and a verification loop in which a
-reference simulator, not a person, decides whether a result is right.
+code under the author's direction. The author did not review every line, so the
+method does not rest on review. It rests on two mechanisms that make the result
+checkable: a translation that keeps the device code traceable to its source, and
+a verification loop that tests results against a reference simulator.
 
 \subsection{Device Models by Hybrid Translation}
 \label{sec:translation}
@@ -488,9 +523,9 @@ every device family, which is very hard. This one need not be exact, because its
 gaps are bounded and known: macros it does not expand, AC and noise scaffolds to
 complete, initial conditions and registration. Agents fill these gaps under a
 written procedure that records which parts are generated and which are written
-by hand. The three parts cover one another. The translator keeps the equations
-auditable line by line against the original. The agents remove the need for a
-perfect translator. The verification loop removes the need to trust either.
+by hand. The translator keeps the equations auditable line by line against the
+original, the agents remove the need for a perfect translator, and the
+verification loop tests the result of both.
 
 On the 19 devices that the translator migrates, 91.3\% of the committed lines
 are unchanged translator output from the \ngref{} source, from 79.5\% for MOS
@@ -538,7 +573,8 @@ difference, so phase errors count. The tests use a reference-normalized error
 e = \frac{|y_{\mathrm{ref}} - y|}{\max\left(|y_{\mathrm{ref}}|,\ a\right)} \le r
 \label{eq:test}
 \end{equation}
-with $r \le 10^{-3}$, and the corpus uses a symmetric rule
+where each test sets the tolerance $r \le 10^{-3}$ and the floor $a$ of the
+denominator, and the corpus uses a symmetric rule
 \begin{equation}
 |y_{\mathrm{neo}} - y_{\mathrm{ng}}| \le 10^{-3}\max\left(|y_{\mathrm{neo}}|,|y_{\mathrm{ng}}|\right) + \epsilon,
 \label{eq:corpus}
@@ -573,35 +609,35 @@ what manufacturers actually publish, we built a corpus from the KiCad Spice
 Library~\cite{kicadspicelib}, a public collection of manufacturer and
 community model files, at a pinned commit.
 
-\textit{What it contains.} The collection has 2{,}073 files. An extraction step
-finds the declarations that can be simulated on their own: \code{.subckt}
-definitions with at least two ports and \code{.model} cards of diodes and
-transistors. It finds 34{,}908 of them in 782 files. Subcircuits dominate, with
+\textit{How a declaration becomes a circuit.} The collection has 2{,}073 files.
+An extraction step finds the declarations that can be simulated on their own:
+\code{.subckt} definitions with at least two ports, and \code{.model} cards of
+diodes and transistors. Each declaration gets a small test circuit and an
+operating-point analysis. A model card is placed in a fixed bias circuit for its
+device type; a diode, for example, is forward biased from a voltage source, and
+a bipolar transistor has collector and base resistors to two supplies. A
+subcircuit is instantiated by port name: ports whose names denote supplies,
+inputs, outputs or ground are connected accordingly, and every other port is tied
+to ground through a resistor. This \emph{primary} fixture includes the library
+file as it is shipped, so it tests the reader on the whole file as well as the
+device. Where the subcircuit can be isolated, a second, \emph{driven} fixture
+extracts it with the definitions it depends on into a clean file and, when the
+primary fixture has no stimulus, drives one port from a 5~V source through
+1~k$\Omega$. The driven fixture tests the device without the rest of its
+library. Primary and driven outcomes are never pooled.
+% EVIDENCE: tools/test_kicad_models.py (make_model_test, make_subcircuit_test);
+% tools/compare_kicad_models.py (make_isolated_driven_netlist); claims.md C1.
+
+\textit{What it contains.} The extraction yields 34{,}908 declarations in 782
+files, and 32{,}451 of them have a driven fixture. Subcircuits dominate, with
 32{,}457 cases; these are the manufacturers' macromodels, with 2 to 25 ports.
-The other
-2{,}451 cases are model cards: 1{,}157 diodes, 1{,}034 bipolar transistors, 140
-JFETs and 120 MOSFETs. The corpus is concentrated, with 21{,}017 cases in the 50
-largest files. The same name can be declared more than once, and such cases are
-kept, so the count is of declarations, not of distinct parts.
+The other 2{,}451 cases are model cards: 1{,}157 diodes, 1{,}034 bipolar
+transistors, 140 JFETs and 120 MOSFETs. The corpus is concentrated, with 21{,}017
+cases in the 50 largest files. The same name can be declared more than once, and
+such cases are kept, so the count is of declarations, not of distinct parts.
 % EVIDENCE: claims.md CC1; IA/2026-11-11-corpus-composition/ (summary.json computed
 % from the freeze manifest of the tag run, sha256 19c52c74...; all 34,908 cases,
 % including the 2,231 that the digital scope excludes).
-
-\textit{How a declaration becomes a circuit.} Each declaration gets a small test
-circuit and an operating-point analysis. A model card is placed in a fixed bias
-circuit for its device type; a diode, for example, is forward biased from a
-voltage source, and a bipolar transistor has collector and base resistors to
-two supplies. A subcircuit is instantiated by port name: ports whose names
-denote supplies, inputs, outputs or ground are connected accordingly, and every
-other port is tied to ground through a resistor. This \emph{primary} fixture includes the library file as it is
-shipped, so it tests the reader on the whole file as well as the device. Where
-the subcircuit can be isolated, a second, \emph{driven} fixture extracts it with
-the definitions it depends on into a clean file and, when the primary fixture
-has no stimulus, drives one port from a 5~V source through 1~k$\Omega$. The
-driven fixture tests the device without the rest of its library; 32{,}451 cases
-have one. Primary and driven outcomes are never pooled.
-% EVIDENCE: tools/test_kicad_models.py (make_model_test, make_subcircuit_test);
-% tools/compare_kicad_models.py (make_isolated_driven_netlist); claims.md C1.
 
 \textit{Freezing.} A freeze step, which runs neither simulator, writes every
 fixture and a manifest of hashes of the sources, the generator and the fixtures.
@@ -616,11 +652,13 @@ compatibility mode with a time limit of 120~s.
 programs differ, not which one is wrong, and on an ill-conditioned circuit the
 reference's own answer can be arbitrary. A reference-stability check separates
 these cases without using \neo{}. It reruns only ngspice on two copies of each
-deck, one with every top-level resistor and one with every top-level independent
-source scaled by $1+10^{-6}$. A well-conditioned operating point moves by about
+deck: in one, every top-level resistor with a plain numeric value is scaled by
+$1+10^{-6}$, and in the other, every top-level independent source with a plain
+numeric DC value. A well-conditioned operating point moves by about
 $10^{-6}$, far inside the tolerance of \eqref{eq:corpus}. Where ngspice's own
 result moves past the tolerance, or ngspice fails, the reference is
-\emph{unstable} for that fixture, whatever \neo{} returned. Agreement is then
+\emph{unstable} for that fixture, whatever \neo{} returned. The check probes two
+perturbations and is a screen, not a condition number. Agreement is then
 reported separately for stable and unstable references.
 % EVIDENCE: IA/2026-11-11-reference-stability/README.md (method).
 
@@ -635,18 +673,20 @@ names repeat.
 % =============================================================================
 This section reports where \neo{} does more than the reference simulator: it
 reads libraries the reference rejects, it is faster on most workloads, and it
-adds gradients, incremental solves and reproducible parallel studies. Every
-result here is checked against \ngref{} in the same run, and the losses are
-reported with the gains. All measurements were taken at one tagged revision.
-Timings ran on one host, an Apple M3 Ultra with 32 cores under macOS.
+adds gradients, incremental solves and reproducible parallel studies. The
+speed, gradient and incremental results are checked against \ngref{} in the same
+run, and the losses are reported with the gains. Timings ran on one host, an
+Apple M3 Ultra with 32 cores under macOS.
 
 \subsection{Manufacturer Libraries the Reference Cannot Read}
 \label{sec:res-reader}
 In 2{,}362 corpus cases from 16 library files, ngspice aborts on the library as
 shipped, \neo{} returns a nontrivial operating point, and the same device, in its
-driven fixture, agrees with ngspice under \eqref{eq:corpus}. The device is
-therefore valid and simulated correctly; what stops the reference is a defect
-elsewhere in the file. In 2{,}343 of these cases the driven deck carries no
+driven fixture, agrees with ngspice under \eqref{eq:corpus}. The extracted
+device thus gives the reference's result, which indicates that what stops the
+reference lies elsewhere in the file. This validates the device through its
+driven fixture; it does not validate the values of the primary fixture, and the
+extraction is heuristic. In 2{,}343 of these cases the driven deck carries no
 \neo{} warning. In the shipped deck, 1{,}526 of the 2{,}362 carry the warning of
 Section~\ref{sec:reader} for skipped top-level text. The gain is concentrated:
 six files hold 1{,}984 of the cases.
@@ -725,16 +765,18 @@ on the Markowitz order.
 \label{sec:res-gradients}
 We measured the AC gradient of Section~\ref{sec:adjoint} on Butterworth LC ladders
 of order 1 to 201 at 21 frequencies, with both engines in one process and ngspice
-through its shared library (Fig.~\ref{fig:adjoint}). The cost of the adjoint stays
-nearly flat as the number of parameters grows, as \eqref{eq:grad} predicts. At 201
-parameters, ngspice's \code{.sens} takes 413\x{} longer than the adjoint, and
+through its shared library (Fig.~\ref{fig:adjoint}). From order 1 to order 201,
+the adjoint takes 0.015 to 0.70~ms and ngspice's \code{.sens} 1.3 to 289~ms. The
+circuit grows with the number of parameters in this experiment, so it does not
+isolate the dependence on the parameter count. At 201 parameters, ngspice's \code{.sens} takes 413\x{} longer than the adjoint, and
 275\x{} longer when \neo{}'s netlist parse is included. Part of that ratio is not
 algorithmic, because \code{.sens} computes every instance and model parameter.
 The same-work comparison is ngspice's in-session finite differences, which compute
 only the element derivatives; they take 105\x{} longer. The adjoint agrees with
-\code{.sens} to within $2.3\times10^{-10}$ for every element.
-% EVIDENCE: claims.md G1t; IA/2026-11-11-adjoint-scaling/README.md (413x, 275x,
-% 105x, 2.3e-10; 31 reps; not core-pinned); docs/adjoint-gradients.md (scope).
+\code{.sens} to within $2.3\times10^{-10}$ for every element, relative to the
+largest magnitude of that element's derivative over frequency.
+% EVIDENCE: claims.md G1t; IA/2026-11-11-adjoint-scaling/README.md (0.015 and
+% 0.701 ms, 1.303 and 289 ms, 413x, 275x, 105x, 2.3e-10; 31 reps; not core-pinned); docs/adjoint-gradients.md (scope).
 
 \begin{figure}[!t]
 \centering
@@ -757,7 +799,7 @@ that ratio is ordering together with reuse: \code{alter} saves ngspice itself
 little on these meshes. On a 1{,}000-stage diode ladder, ngspice's
 \code{alter} path is faster (0.79\x{}), because Newton iterations dominate and each
 call stamps the full matrix again. Linear incremental results are bit-identical to
-a fresh solve and within $7.7\times10^{-13}$ of ngspice; on a nonlinear amplifier
+a fresh solve and within a relative error of $7.7\times10^{-13}$ of ngspice; on a nonlinear amplifier
 circuit, incremental and fresh results differ only within Newton tolerance.
 % EVIDENCE: claims.md I2t, I3t; IA/2026-11-11-incremental-resolve/README.md.
 
@@ -767,24 +809,20 @@ To test the claim of Section~\ref{sec:parallel}, a check hashes the full result 
 every sample, runs each 1{,}000-sample study twice at 1, 2, 4, 8, 16 and 24
 workers, and compares every batch bit for bit. For an operating point on a
 manufacturer library, an amplifier AC sweep and two RC transients, all 12 batches
-of each study were identical, and the 3{,}000 samples that were re-simulated alone
-on one thread matched their batch results. This covers one build, platform and
-standard library.
+of each study were identical. For the three studies with sampled parameters, all
+3{,}000 samples were also simulated alone on one thread and matched their batch
+results; the fourth study draws its values inside netlist expressions and has no
+such check. This covers one build, platform and standard library.
 % EVIDENCE: claims.md R1t; IA/2026-11-11-study-reproducibility/README.md.
 
 \subsection{Correct Results Where the Reference Is Wrong}
 \label{sec:defects}
-Translating the models against their source, and tracing every disagreement to
-it, also exposed places where the reference source itself is wrong. \neo{} does
-not copy these. Five defects in the diode and VBIC models are recorded as proven,
-each with the source lines that cause it. They are of two kinds. Three break the
-junction model of the diode: the sidewall junction stores its capacitance where
-its charge belongs, so the current no longer equals $C\,dV/dt$; the sidewall
-forward charge uses the coefficient of the bottom junction and jumps at the
-depletion limit; and one model level applies the multiplicity factor to the
-geometry twice. Two concern VBIC noise: one thermal source is placed across the
-wrong resistance, and two sources are left out of the output density while the
-integrated noise includes them.
+Tracing every disagreement to the reference source also exposed places where
+that source is wrong, and \neo{} does not copy them. Five defects in the diode
+and VBIC models are recorded as proven, each with the source lines that cause
+it. Three are in the junction charge and geometry of the diode; in one of them,
+for example, the current of the sidewall junction no longer equals $C\,dV/dt$.
+Two are in the placement and the accounting of VBIC noise sources.
 
 A proven defect cannot be tested by comparing with the reference directly. The
 test instead compares \neo{} on the original input with ngspice on an
@@ -809,9 +847,8 @@ cited.}
 \section{Results: How Far the Engine Is Verified}
 \label{sec:verification}
 % =============================================================================
-The verification loop of Section~\ref{sec:loop} ended when its judges were rerun
-on one tagged revision. This section reports what they show, including what
-\neo{} does not run.
+This section reports what the judges of Section~\ref{sec:judges} show at the
+measured revision, including what \neo{} does not run.
 
 \subsection{Device Models and Analyses}
 \label{sec:map}
@@ -891,15 +928,17 @@ is checked against the reference.
 
 \textit{Fixtures only ngspice runs.} All 121 are refusals by name: 120 use XSPICE
 code-model devices, which \neo{} does not implement, and one selects a BSIM4
-version for which \neo{} has no device.
+version for which \neo{} has no device. Before \neo{} refused that version by
+name, it ran the card on its BSIM4 4.8.3 device, and the fixture agreed.
 % EVIDENCE: claims.md C10.
 
 \textit{Fixtures neither runs.} Table~\ref{tab:bothfail} groups these by the
 construct \neo{} names when it stops. Nine in ten primary fixtures stop on input:
 the syntax of another SPICE dialect, a broken library structure, or a missing
 definition. In the driven variant, which extracts the device without the rest of
-its library, the structural group shrinks from 1{,}705 to 258, so most structural
-defects lie elsewhere in the library file. One file, whose top level contains
+its library, the structural group shrinks from 1{,}705 to 258, which is consistent
+with most structural defects lying elsewhere in the library file. The grouping
+is by the first error that \neo{} reports and is coarse. One file, whose top level contains
 binary bytes, accounts for 493 primary fixtures: ngspice rejects it, while \neo{}
 reads some binary lines as cards and its operating point then fails. The largest
 group holds constructs of other dialects, such as LTspice element parameters and
@@ -969,8 +1008,6 @@ ngspice compatibility modes other than PSpice and \code{xs} (\code{lt}, \code{hs
 \code{.sens} raw output; TEMPER expressions on inductors and LTRA models;
 \code{hertz} in \code{.ac} behavioural sources; VDMOS self-heating and noise & Probes;
 one support-matrix cell & \pending{author} \\
-Corpus analyses other than the operating point & Transient, AC and noise rest on
-reference tests and the benchmark & \pending{author} \\
 \bottomrule
 \end{tabular}
 % EVIDENCE: docs/capabilities.md (Declared scope, Sources, BSIM bulk);
@@ -987,7 +1024,7 @@ the defect has not been found, \neo{} reproduces it.
 
 \textit{Shared origin of tests and code.} Agents wrote both the code and most of
 its tests, and the author did not review every line. Code and tests can share
-blind spots. The reference removes this risk only where a test compares with it,
+blind spots. The reference reduces this risk only where a test compares with it,
 which is why the verification claim is limited to the verified cells of the
 support matrix and the compared corpus fixtures.
 
@@ -1022,22 +1059,22 @@ transient and AC fixtures in the corpus.
 \neo{} is an open-source analog simulator that reads the manufacturer libraries
 of the SPICE world and is built to be called by programs. Circuits that own their
 state and a staged lifecycle give it parallel studies with reproducible results,
-incremental re-solves and adjoint gradients, and a solver rule gives it the
-speed of a fill-reducing ordering without changing which operating point a
-circuit reaches. It runs manufacturer libraries that the reference simulator
-rejects and is faster on most of the circuits we measured. Its device models are
-translated from the reference source so that they stay auditable, and a
-verification loop against the reference made a code base written by AI agents
-checkable, with the checked part reported and the unsupported part named.
+incremental re-solves and adjoint gradients, and a solver rule applies a
+fill-reducing ordering where the operating point is already decided. It runs
+manufacturer libraries that the reference simulator rejects and is faster on
+most of the circuits we measured. Its device models are translated from the
+ngspice source so that they stay auditable, and its results are tested against
+that simulator, with the verified part reported and the unsupported part named.
 
 % =============================================================================
 \section*{Data and Code Availability}
 % =============================================================================
 The source code, tests, benchmark harness, corpus tooling and every evidence file
 cited in this article are in the neospice repository~\cite{neospicerepo} under the
-MIT License. Every measurement was taken at the tag
-\code{ieee-access-evidence-2026-11-11}; analyses derived from those measurements
-were committed after it. The ledger \code{paper/ieee-access/claims.md} maps each
+MIT License. The measurements were taken at the tag
+\code{ieee-access-evidence-2026-11-11}, except the diagnostic runs on the 14
+unstable fixtures of Section~\ref{sec:res-corpus}; analyses derived from the
+measurements were committed after the tag. The ledger \code{paper/ieee-access/claims.md} maps each
 number to its file. The manufacturer model corpus is not redistributed; the freeze
 manifest records the pinned upstream commit and every source hash, so the inputs
 can be regenerated from the public library.
@@ -1054,8 +1091,9 @@ BSIM communities and of the original authors of the compact device models.
 essentially all of the software described in this article, including the
 translator, the engine core, the hand-written parts of each device and most
 tests. The author set the goal, chose the reference, made the architecture
-decisions, and spot-checked designs, key parts and results; automatic comparison
-with \ngref{} validated the rest (Section~\ref{sec:method}). All sections of this
+decisions, and spot-checked designs, key parts and results; the rest was tested
+by automatic comparison with \ngref{}, to the extent that
+Section~\ref{sec:verification} reports. All sections of this
 manuscript were drafted with Claude Code agents from the repository's
 documentation and archived evidence.
 \pending{Author to state the models and versions used, including those of the
