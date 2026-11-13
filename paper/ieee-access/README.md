@@ -9,9 +9,19 @@ evidence measured at the tag `ieee-access-evidence-2026-11-11` (`cf883ba`).
 
 The structure, message and writing rules come from the rewrite design
 (`docs/superpowers/specs/2026-11-07-paper-rewrite-design.md`, kept outside git):
-no numbers in the abstract or conclusion, one home for each claim, and the role
-of AI stated once in Section IV and in the AI statement. The companion JOSS
-paper (`../paper.md`) is a short software paper.
+
+- The message is the simulator: an open-source SPICE engine built as a library
+  for industrial, automated use. Comparison with ngspice 47 is the
+  verification method of the development. It is never the subject of the
+  paper, its title or its abstract.
+- The lead results section is what neospice improves (Section V). The
+  verification outcome follows it (Section VI).
+- No numbers in the abstract or conclusion, and one home for each claim.
+- AI-assisted development is described once, in Section IV. The disclosure is
+  in the Acknowledgment, where IEEE requires it (the system, the sections and
+  the level of use).
+
+The companion JOSS paper (`../paper.md`) is a short software paper.
 
 ## Files
 
@@ -109,22 +119,24 @@ them; `make_all.sh` still regenerates them for the record.
 
 `claims.md` is the evidence table: each row gives the value, the evidence path,
 the conditions and whether the number is citable. The rows the draft uses are
-B1–B3, C1, C1s, C5–C11, D1, N1t, G1t, I2t, I3t, R1t, M1t, P1t, L1t, Y1, W1 and
-W2.
+B1–B3, C1, C1s, C5–C11, CC1, D1, N1t, G1t, I2t, I3t, R1t, M1t, P1t, L1t, Y1–Y3,
+W1 and W2.
 
 ## Open items
 
-- `[PENDING]` author decisions: whether the `pwrs` negative-base result and the
-  four other differences in the lower half of Table III (switch `.ac` sign,
-  second-`.tran` breakpoints, capacitor `m=` lowering, BSIM4 model check) are
-  proven ngspice 47 defects. C8 and the "no probe differs without an
-  explanation" sentence depend on it. The plan column of Table V.
-- `[PENDING]` author facts: the author's design decisions in their own words, the
-  tools and models used, IEEE membership, co-authors, department and e-mail,
+- `[PENDING]` author decisions: the title (a proposal); whether the `pwrs`
+  negative-base result and the four other differences of Section V-F (switch
+  `.ac` sign, second-`.tran` breakpoints, capacitor `m=` lowering, BSIM4 model
+  check) are proven ngspice 47 defects, on which C8 depends; and the plan
+  column of Table V.
+- `[PENDING]` author facts: the tools and models used, IEEE membership, co-authors, department and e-mail,
   funding and conflicts, the AI statement in IEEE's form, biography and
   photograph, a pushed tag with an archived DOI, and the JOSS disclosure wording.
-- The related-work claim that no other simulator aims at answer compatibility
-  with ngspice has to be checked against each simulator's documentation.
-- Build: a check build on 2026-11-12 used a stand-in class (the IEEE Access class
-  files were not installed). It had no undefined citations or references and no
-  overfull boxes; it has not been built with the official class.
+- Table I states strengths and limits of other simulators from their own
+  documentation (ledger row Y3). The author should confirm each row before
+  submission. Gnucap is only named.
+- Build: a check build on 2026-11-13 used a stand-in class (the IEEE Access class
+  files were not installed). The stand-in prints the title, abstract and index
+  terms across both columns, as the journal does, in Computer Modern. It had no
+  undefined citations or references and no overfull boxes; the draft has not
+  been built with the official class.

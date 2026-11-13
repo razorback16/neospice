@@ -1,0 +1,55 @@
+{
+  "manifest_sha256": "19c52c747a7aab5d22604dc545881e0bbca62786a794c10aa6e1c1001e7e320f",
+  "manifest_bytes": 99127060,
+  "corpus_revision": "a8688952bcaab19f567bc4db237b60bde03ef310",
+  "source_files_in_inventory": 2073,
+  "source_files_with_cases": 782,
+  "cases": 34908,
+  "fixtures_by_variant": {
+    "isolated_driven": 32451,
+    "primary": 34908
+  },
+  "cases_by_kind": {
+    "model": 2451,
+    "subckt": 32457
+  },
+  "model_cases_by_type": {
+    "D": 1157,
+    "NJF": 119,
+    "NMOS": 81,
+    "NPN": 613,
+    "PJF": 21,
+    "PMOS": 39,
+    "PNP": 421
+  },
+  "subckt_cases_by_port_count": {
+    "2": 11520,
+    "3": 9133,
+    "4": 1709,
+    "5-8": 7847,
+    "9+": 2248,
+    "other": 0,
+    "max": 25
+  },
+  "cases_by_top_folder": {
+    "Digital Logic": 153,
+    "Diode": 1212,
+    "Manufacturer": 1833,
+    "Operational Amplifier": 4,
+    "Optocoupler": 1,
+    "Transistor": 400,
+    "uncategorized": 31305
+  },
+  "files_with_cases_by_top_folder": {
+    "Digital Logic": 6,
+    "Diode": 4,
+    "Manufacturer": 110,
+    "Operational Amplifier": 4,
+    "Optocoupler": 1,
+    "Transistor": 7,
+    "uncategorized": 650
+  },
+  "cases_in_largest_10_files": 7664,
+  "cases_in_largest_50_files": 21017,
+  "declarations_without_fixtures": 61286
+}
