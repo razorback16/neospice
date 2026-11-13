@@ -36,7 +36,7 @@ Evidence abbreviations:
 
 | Status | Count |
 |---|---:|
-| citable | 51 |
+| citable | 52 |
 | citable after an author decision (C8, D1) | 2 |
 | development-only | 13 |
 | missing | 2 |

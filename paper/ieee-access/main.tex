@@ -73,9 +73,9 @@ assumed.}}
 % B1, B2, G1t and I2t; the reader sentence on N1t.
 \begin{abstract}
 Manufacturers publish their device models in SPICE form, and open-source design
-flows depend on open simulators to run them. Those simulators were designed as
-interactive programs, with process-wide state and a text interface, while
-automated design needs a simulator that is a library: many circuits in one
+flows run them with ngspice, the open descendant of Berkeley SPICE. ngspice is
+at heart an interactive program, a command interpreter over one current circuit,
+while automated design needs a simulator that is a library: many circuits in one
 process, cheap repeated solves, and gradients. We present neospice, an
 open-source analog circuit simulator built for that use. Each circuit owns its
 state behind a staged lifecycle, so one engine serves C++, Python, the command
@@ -90,8 +90,8 @@ models, translated from the ngspice source by a deterministic tool whose bounded
 gaps are filled by AI coding agents, and the development was verified by an
 automated loop that compares results with ngspice on reference tests and on a
 frozen corpus of manufacturer models. On our benchmarks neospice is faster than
-ngspice on most circuits, and its gradients and incremental solves are faster by
-larger factors on the circuits we measured; we report where it is slower.
+ngspice on most circuits, by the largest factors for gradients and for
+incremental solves of large linear circuits, and we report where it is slower.
 \end{abstract}
 
 \begin{keywords}
@@ -120,9 +120,13 @@ simulator thousands of times from a host program. This use needs properties that
 a batch program does not: several circuits alive in one process, results that do
 not depend on how the work is scheduled, repeated solves that reuse what did not
 change, derivatives of the outputs, and failures that a program can tell from
-results. The open simulators that read manufacturer models were designed around
-one circuit, a command interpreter and process-wide state, and they provide these
-properties partly or through workarounds (Section~\ref{sec:background}).
+results. ngspice was designed around a command interpreter and one current
+circuit that the whole process shares. It can be loaded as a library, and
+parallel simulation then loads several instances of that library. Other open
+simulators provide some of these properties, with other model sets or input
+dialects (Section~\ref{sec:background}).
+% EVIDENCE: ngspice 47 source, src/frontend (the global ft_curckt, the current
+% circuit); ngspice shared.html and parallel.html.
 
 This article presents \neo{}, an open-source analog circuit simulator designed
 as a library for industrial, automated use. It reads the SPICE and PSpice
@@ -191,9 +195,9 @@ The Berkeley device models; PSpice and LTspice compatibility modes; a
 shared-library interface with callbacks~\cite{ngspiceshared}; optional KLU
 solver~\cite{lannutti2012klu}; compiled Verilog-A models~\cite{ngspiceosdi} &
 Parallel simulation loads several instances of the library, with one thread
-in each~\cite{ngspiceparallel}; KLU does not support noise analysis; the cost
-of \code{.sens} grows with the number of parameters
-(Section~\ref{sec:res-gradients}) \\
+in each~\cite{ngspiceparallel}; KLU does not support noise analysis;
+\code{.sens} computes the sensitivity to every instance and model parameter
+(timed in Section~\ref{sec:res-gradients}) \\
 Xyce~\cite{thornquist2010xyce,keiter2025xyceguide} & Open source (GPL~v3), C++,
 written from scratch~\cite{xyceabout} & Message-passing parallelism for large
 circuits; a differential-algebraic formulation; direct and adjoint
@@ -296,9 +300,10 @@ makes possible.
 \toprule
 Choice & What it makes possible & Described or shown in \\
 \midrule
-Each circuit owns its models, state and results; no process-wide simulation state &
-Many circuits simulate at once in one process, with bit-identical results at any
-worker count & Sections~\ref{sec:parallel}, \ref{sec:res-studies} \\
+Each circuit owns its models, state and results; circuits share no simulation
+state &
+Many circuits simulate at once in one process, with results that do not depend on
+the worker count & Sections~\ref{sec:parallel}, \ref{sec:res-studies} \\
 Staged lifecycle: parse, finalize, then fixed topology with checked value updates &
 The symbolic structure is computed once and reused, for incremental re-solves and
 adjoint gradients & Sections~\ref{sec:incremental}, \ref{sec:adjoint} \\
@@ -753,9 +758,9 @@ under KLU. On three, ngspice refuses noise analysis with KLU. On the fourth, a
 manufacturer amplifier macromodel with 257 unknowns, ngspice with KLU returns a
 different solution from ngspice with its default solver: the option changed the
 answer along with the speed. \neo{} returns the default solver's solution on this
-circuit and still uses its ordered solver for the AC analysis that follows,
-because the rule of Section~\ref{sec:solver} keeps the nonlinear operating point
-on the Markowitz order.
+circuit. The rule of Section~\ref{sec:solver} selects the Markowitz solver for
+its nonlinear operating point and the ordered solver for the AC analysis that
+follows.
 % EVIDENCE: claims.md B2, B3; IA/2026-11-11-benchmark/README.md (KLU losses
 % 0.480-0.978; dc_mesh_141 1.256, tran_rc_grid_48 3.256; rejections: three noise
 % workloads, op_ac_opa1632 normalized error 5.68e9);
