@@ -125,8 +125,9 @@ circuit that the whole process shares. It can be loaded as a library, and
 parallel simulation then loads several instances of that library. Other open
 simulators provide some of these properties, with other model sets or input
 dialects (Section~\ref{sec:background}).
-% EVIDENCE: ngspice 47 source, src/frontend (the global ft_curckt, the current
-% circuit); ngspice shared.html and parallel.html.
+% EVIDENCE: ngspice 47 source, src/frontend/circuits.c:16 (struct circ
+% *ft_curckt, "the default active circuit", a global); ngspice shared.html and
+% parallel.html.
 
 This article presents \neo{}, an open-source analog circuit simulator designed
 as a library for industrial, automated use. It reads the SPICE and PSpice
