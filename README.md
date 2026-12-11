@@ -11,9 +11,9 @@ neospice is an open-source C++20 circuit simulator based on Berkeley SPICE3 and
 ngspice. Build circuits through simple APIs, run parallel studies, and use the
 results in your design tools.
 
-It runs **about 2× faster than ngspice 47** on our 34-workload paired benchmark
-(2.03× geometric mean; faster on all 34 in the release run), with every timed result
-checked against ngspice's output. [Benchmark details](docs/performance-analysis.md).
+It runs **about 2× faster than ngspice 47** on our 42-workload paired benchmark
+(2.36× geometric mean, and 1.71× against ngspice's optional KLU solver), with every
+timed result checked against ngspice's output. [Benchmark details](#performance).
 
 [Try Circuit Lab](https://razorback16.github.io/neospice/) to draw and simulate
 circuits locally in your browser without installation.
@@ -36,7 +36,7 @@ device models, and interactive design tools.
 - **Devices:** passives, sources, switches, transmission lines, diodes, BJTs,
   JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS DC and transient
   models. Only the `V` cells of the generated
-  [support matrix](docs/support-matrix.md) (89 of 198 device/analysis cells) are
+  [support matrix](docs/support-matrix.md) (94 of 207 device/analysis cells) are
   reference-verified against ngspice 47.
 - **Netlists:** parameters, expressions, functions, subcircuits, model libraries,
   waveforms, `.step`, `.measure`, and SPICE raw output.
@@ -57,26 +57,29 @@ neospice combines typed APIs, parallel studies, and browser simulation in one pr
 | Parallel studies | Built-in sweeps and seeded Monte Carlo through one API | [Multiple library instances](https://ngspice.sourceforge.io/parallel.html) managed by a host application |
 | Interactive design | Circuit Lab runs locally in your browser | [CLI and control scripts](https://ngspice.sourceforge.io/ngspice-control-language-tutorial.html), plus external GUIs such as KiCad |
 | Device extensions | Modular C++20 device interface | [Compiled Verilog-A models through OSDI](https://ngspice.sourceforge.io/osdi.html) |
-| [Recorded benchmark](docs/performance-analysis.md) | **About 2× faster** (2.03× geometric mean across 34 workloads) | ngspice 47 reference timing |
+| [Recorded benchmark](#performance) | **About 2× faster** (2.36× geometric mean across 42 workloads) | ngspice 47 reference timing |
 
 ## Performance
 
-neospice is **about 2× faster than ngspice 47**. The October 15, 2026 release
-benchmark (30 paired samples per workload) measured a **2.03× geometric-mean
-speedup** across 34 workloads, and neospice had the lower median time in **all
-34 cases**. Every timed run must match ngspice's output within the documented
-error thresholds. Speedups range from 1.01× on a mid-size AC grid to 13.9× on
-the largest DC mesh.
+The [November 11, 2026 benchmark](docs/evidence/ieee-access/2026-11-11-benchmark/README.md)
+ran 30 paired samples per workload at commit `cf883ba` on an Apple M3 Ultra.
+Every timed run must match ngspice's output within the documented error thresholds.
 
-See [benchmark results and methods](docs/performance-analysis.md)
-for the recorded code, timings, and test conditions.
+| ngspice 47 solver | Workloads accepted | Geometric-mean speedup | neospice faster |
+|---|---:|---:|---:|
+| Sparse (default) | 42 of 42 | **2.36×** | 40 |
+| KLU (optional) | 38 of 42 | **1.71×** | 33 |
+
+neospice is slower on some circuits: against KLU, on diode-RC grids by up to
+about a factor of two. See [performance analysis](docs/performance-analysis.md)
+for the methods and for the earlier 34-workload release benchmark.
 
 ## Verification
 
 Our verification harness compares neospice with **ngspice 47** at several levels:
 
 - **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise, for
-  the cells marked `V` in the [support matrix](docs/support-matrix.md) (89 of 198).
+  the cells marked `V` in the [support matrix](docs/support-matrix.md) (94 of 207).
 - **Model libraries:** 34,908 generated KiCad cases, with results and diagnostics for each case. The 2,231 cases that use PSpice digital primitives are declared out of scope and reported separately.
 - **Browser:** Circuit Lab examples at their default settings and current probes.
 - **Performance:** numerical checks for every measured pair.

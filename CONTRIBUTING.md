@@ -88,6 +88,18 @@ Bug reports should include a minimal netlist, neospice version, analysis options
 platform, reproduction command, and expected/actual behavior. Attach the
 ngspice 47 result when reporting a compatibility discrepancy.
 
+## Getting support
+
+Ask questions and request features in
+[GitHub issues](https://github.com/razorback16/neospice/issues). Check the
+[capabilities guide](docs/capabilities.md) and the
+[support matrix](docs/support-matrix.md) first: they list what is implemented
+and what is verified.
+
+neospice has one maintainer, who reviews issues and pull requests as time
+allows and decides what is merged. Versions before 1.0 can change the API;
+the [changelog](CHANGELOG.md) records such changes.
+
 ## License and attribution
 
 Original contributions use the [MIT license](LICENSE). Derived contributions
