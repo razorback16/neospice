@@ -1692,20 +1692,27 @@ TEST_F(NgspiceCompareTest, FInSubcircuitWithTopLevelControlIsRejectedLikeNgspice
                  ".subckt s p\nF1 0 p E1 3\nRp p 0 1k\n.ends\nX1 d s\n.op\n.end\n");
 }
 
-// The corpus fixture: with F1 and F2 now bound to E1 and E2, the deck is
-// still rejected by both simulators for its LTspice A-device cards (47:
+// The construct of the corpus fixture UCC38084: F1 and F2 bind to E1 and E2,
+// but both simulators still reject the deck for its LTspice A-device card (47:
 // "MIF-ERROR - unable to find definition of model"), a separate cause.
-TEST_F(NgspiceCompareTest, Ucc38084FixtureIsStillRejectedLikeNgspice47) {
-    const std::string lib = std::string(TEST_CIRCUITS_DIR) +
-        "/../../third_party/KiCad-Spice-Library/Models/uncategorized/"
-        "Bordodynovs Electronics Lib/sub/UCC38084.lib";
-    ASSERT_TRUE(std::filesystem::exists(lib)) << lib;
-    expect_fh_rejected_like_ngspice47("ucc38084", "* Test subcircuit UCC38084\n"
-        ".include \"" + lib + "\"\n"
-        "VCC vcc_net 0 5\n"
-        "X1 net_vfb net_iset net_ifb net_rt net_com out_net out_net vcc_net UCC38084\n"
-        "RLOAD out_net 0 10k\nR_vfb net_vfb 0 100k\nR_iset net_iset 0 100k\n"
-        "R_ifb net_ifb 0 100k\nR_rt net_rt 0 100k\nR_com net_com 0 100k\n.op\n.end\n");
+TEST_F(NgspiceCompareTest, LtspiceADeviceIsRejectedLikeNgspice47) {
+    expect_fh_rejected_like_ngspice47("ltspice_a", R"(F controlled by E next to an LTspice A device
+.subckt ctrl in out vdd
+F1 vdd 1 E1 -1
+C1 1 0 28.7p
+A1 1 0 0 0 0 0 2 0 SCHMITT Vt=.85 Vh=.65 trise=10n td=10n tripdt=1n
+G1 1 0 2 0 340u
+F2 vdd in E2 -5
+E1 out 0 vdd 0 1.5
+E2 in 0 1 0 1
+.ends
+VCC vcc 0 5
+X1 a b vcc ctrl
+Ra a 0 100k
+Rb b 0 10k
+.op
+.end
+)");
 }
 
 // ---------------------------------------------------------------------------

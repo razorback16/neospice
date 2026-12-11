@@ -47,6 +47,7 @@ def test_generated_compute_trunc_uses_override():
 # The ngspice 47 *trunc.c routine is the state list of compute_trunc
 # ---------------------------------------------------------------------------
 
+import os
 from pathlib import Path
 
 import pytest
@@ -59,14 +60,21 @@ from ngspice_migrate.gen_adapter import (
 )
 
 _ROOT = Path(__file__).resolve().parents[2]
-_DEVICES = _ROOT / "third_party/ngspice47-reference/source/src/spicelib/devices"
+_SOURCE = Path(os.environ.get("NGSPICE_DIR") or _ROOT / "third_party/ngspice47-reference/source")
+_DEVICES = _SOURCE / "src/spicelib/devices"
 _DESCRIPTORS = _ROOT / "tools/descriptors"
+_OPT_OUT = "NEOSPICE_ALLOW_MISSING_NGSPICE_SOURCE"
 
 
 def _read_47(rel: str) -> str:
     path = _DEVICES / rel
     if not path.exists():
-        pytest.skip(f"ngspice 47 source not available: {path}")
+        message = (f"ngspice 47 source not found at {path}. Build it with "
+                   "scripts/build-ngspice47-reference.sh and set NGSPICE_DIR, or set "
+                   f"{_OPT_OUT}=1 to record a deliberate opt-out (see docs/building.md).")
+        if os.environ.get(_OPT_OUT) == "1":
+            pytest.skip(message)
+        pytest.fail(message)
     return path.read_text(encoding="utf-8", errors="replace")
 
 

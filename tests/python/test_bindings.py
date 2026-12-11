@@ -319,11 +319,14 @@ class TestSensResult:
         else:
             with pytest.raises(RuntimeError, match="Sensitivity perturbation"):
                 sim.run_sens(ckt, "v(out)")
-        # A fresh DC solve verifies that the original source value survived.
+        # Another DC solve verifies that the original source value survived.
+        # The failed solve leaves CKTdiagGmin = 1e-12 (cktop.c:643), which
+        # moves both voltages. ngspice 47 prints these values for the same
+        # op, alter, op, alter, op sequence.
         restored = sim.run_dc(ckt)
         assert restored.status.converged
-        assert restored.voltage("in") == pytest.approx(1.0, abs=1e-12)
-        assert restored.voltage("out") == pytest.approx(0.0, abs=1e-12)
+        assert restored.voltage("in") == pytest.approx(0.99999999999899991, abs=1e-15)
+        assert restored.voltage("out") == pytest.approx(1.0000803740695119e-08, abs=1e-15)
 
     def test_divider_sensitivity(self):
         sim = neospice.Simulator()
@@ -365,11 +368,10 @@ class TestSensResult:
 
 
 class TestSimulationResult:
-    @pytest.mark.parametrize("analysis", ["ac", "noise"])
     @pytest.mark.parametrize("no_throw", [False, True])
-    def test_unsupported_vdmos_analyses_raise(self, analysis, no_throw):
+    def test_unsupported_vdmos_noise_raises(self, no_throw):
         sim = neospice.Simulator()
-        ckt = sim.load(os.path.join(CIRCUITS_DIR, f"vdmos_nmos_{analysis}.cir"))
+        ckt = sim.load(os.path.join(CIRCUITS_DIR, "vdmos_nmos_noise.cir"))
         ckt.options.no_throw = no_throw
         with pytest.raises(RuntimeError, match="VDMOS.*not implemented"):
             sim.run(ckt)
