@@ -1,0 +1,5 @@
+* The subcircuit below is never instantiated.
+.subckt unused a b
+R1 a b 1k
+Q1 a b c missing_bjt_model
+.ends

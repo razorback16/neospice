@@ -36,7 +36,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
@@ -162,15 +162,29 @@ def isolated_case_keys(baseline_rows):
 def _parse_raw_plot(header_text, binary):
     """Parse a single plot's header + binary payload.
 
-    Returns (plotname, flags, values_dict) for the FIRST data point of the
-    plot, or None if it can't be parsed. `binary` must start at the byte
-    immediately following this plot's "Binary:\n" marker.
+    `binary` must start at the byte immediately following this plot's
+    "Binary:\n" marker. Returns a dict, or None if the header is unusable:
+
+      plotname, flags, num_vars, num_points
+      variables  names (lowercase) in file order, duplicates kept
+      columns    ordered list of dicts (index, name, occurrence, key, type,
+                 value), one per variable, for the FIRST data point
+      complete   the payload holds every announced point
+      finite     every first-point value is finite
+
+    ngspice 47 truncates XSPICE branch vectors at "#branch" when it writes a
+    raw file (frontend/outitf.c:1022-1041), so two auto-bridged DACs appear as
+    two columns both named "i(auto_dac3)". Columns are never merged: the
+    ordinal identity of a repeated name is its `occurrence` index, and its
+    `key` is `name#<occurrence>` (names that occur once keep `key == name`).
+    A zero-column plot (pure digital .op) is valid.
     """
     plotname = ''
     flags = ''
-    num_vars = 0
+    num_vars = None
     num_points = 0
     variables = []
+    types = []
     in_vars = False
     for line in header_text.splitlines():
         if line.startswith('Plotname:'):
@@ -193,33 +207,145 @@ def _parse_raw_plot(header_text, binary):
             parts = line.strip().split('\t')
             if len(parts) >= 3:
                 variables.append(parts[1].strip().lower())
+                types.append(parts[2].strip().lower())
             if num_vars and len(variables) >= num_vars:
                 break
 
-    if (num_vars <= 0 or num_points <= 0 or len(variables) != num_vars or
-            len(set(variables)) != num_vars):
+    if num_vars is None or num_vars < 0 or num_points <= 0 or len(variables) != num_vars:
         return None
 
     # Real plots store 8 bytes/value; complex store 16 bytes (re, im).
     complex_plot = 'complex' in flags
     stride = 16 if complex_plot else 8
-    if len(binary) < num_vars * num_points * stride:
-        return None
-    values = {}
+    complete = len(binary) >= num_vars * num_points * stride
+    seen = Counter(variables)
+    occurrence = Counter()
+    columns = []
+    finite = True
     for i, name in enumerate(variables):
+        n = occurrence[name]
+        occurrence[name] += 1
+        value = None
         offset = i * stride
-        if offset + 8 > len(binary):
-            break
-        # For complex data take the real part (first double) — the op-point
-        # path never relies on complex plots, this is only a fallback.
-        val = struct.unpack('d', binary[offset:offset + 8])[0]
-        if not math.isfinite(val):
-            return None
-        if complex_plot and not math.isfinite(struct.unpack('d', binary[offset + 8:offset + 16])[0]):
-            return None
-        values[name] = val
+        if offset + 8 <= len(binary):
+            # For complex data take the real part (first double) - the op-point
+            # path never relies on complex plots, this is only a fallback.
+            value = struct.unpack('d', binary[offset:offset + 8])[0]
+            if not math.isfinite(value):
+                finite = False
+            if complex_plot and offset + 16 <= len(binary) and \
+                    not math.isfinite(struct.unpack('d', binary[offset + 8:offset + 16])[0]):
+                finite = False
+        columns.append(dict(index=i, name=name, occurrence=n,
+                            key=name if seen[name] == 1 else f'{name}#{n}',
+                            type=types[i], value=value))
+    return dict(plotname=plotname, flags=flags, num_vars=num_vars, num_points=num_points,
+                variables=variables, columns=columns, complete=complete, finite=finite)
 
-    return plotname, flags, values
+
+def _split_raw_plots(data):
+    """Return every parseable plot in a raw file, in file order."""
+    marker = b'Binary:\n'
+    plot_starts = [m.start() for m in re.finditer(re.escape(b'Plotname:'), data)]
+    plots = []
+    if plot_starts:
+        for pi, start in enumerate(plot_starts):
+            end = plot_starts[pi + 1] if pi + 1 < len(plot_starts) else len(data)
+            block = data[start:end]
+            bidx = block.find(marker)
+            if bidx < 0:
+                continue
+            plot = _parse_raw_plot(block[:bidx].decode('utf-8', errors='replace'),
+                                   block[bidx + len(marker):])
+            if plot is not None:
+                plots.append(plot)
+    else:
+        # No Plotname line at all - parse the whole file as one plot.
+        idx = data.find(marker)
+        if idx < 0:
+            return plots
+        plot = _parse_raw_plot(data[:idx].decode('utf-8', errors='replace'),
+                               data[idx + len(marker):])
+        if plot is not None:
+            plots.append(plot)
+    return plots
+
+
+def _is_operating_point(plot):
+    return plot['plotname'].lower().startswith('operating point') and 'complex' not in plot['flags']
+
+
+def _plot_values(plot):
+    """Values dict of a plot keyed by column `key`; None if unusable."""
+    if not plot['complete'] or not plot['finite']:
+        return None
+    return {c['key']: c['value'] for c in plot['columns']}
+
+
+def normalize_vector_name(name):
+    """Raw-file display name of a shared-library vector name (lowercase).
+
+    Mirrors the XSPICE branch truncation of outitf.c: "auto_dac3#branch_1_0"
+    is written as "i(auto_dac3)"; "v1#branch" as "i(v1)"; other names are
+    node voltages "v(name)", except the scale vectors, which stay bare.
+    """
+    n = name.lower()
+    if '#branch' in n:
+        return 'i(' + n.split('#branch', 1)[0] + ')'
+    if n in ('time', 'frequency', 'v-sweep', 'i-sweep', 'temp-sweep', 'res-sweep'):
+        return n
+    if re.fullmatch(r'[vi]\(.*\)', n):
+        return n
+    return 'v(' + n + ')'
+
+
+def assign_internal_names(columns, internal_vectors):
+    """Map raw-file columns to full internal names by ordinal.
+
+    `internal_vectors` is the plot's vector list from the shared library
+    (ngSpice_AllVecs), in the order the library returns it. That list is the
+    reverse of the raw-file column order (the library lists newest first, the
+    raw writer oldest first; on the two-DAC deck the library gives
+    auto_dac3#branch_1_1 then auto_dac3#branch_1_0, the file gives the _1_0
+    column first). So the k-th column whose display name is N receives the
+    k-th vector, counted from the END of the library list, whose normalized
+    name is N. Entries are None when the library lists fewer vectors of that
+    name than the file has columns. Returns a list parallel to `columns`.
+    """
+    by_display = {}
+    for vec in reversed(list(internal_vectors)):
+        by_display.setdefault(normalize_vector_name(vec), []).append(vec)
+    result = []
+    for c in columns:
+        names = by_display.get(c['name'], [])
+        result.append(names[c['occurrence']] if c['occurrence'] < len(names) else None)
+    return result
+
+
+def parse_raw_plots(path):
+    """Parse every plot of a raw file for recording.
+
+    Returns None if the file is unreadable, else a dict:
+      operating_point  the first real "Operating Point" plot (or None)
+      extra_analyses   every other plot as a summary (plotname, flags,
+                       num_vars, num_points, complete); these never mix into
+                       the operating-point columns
+      plot_complete    the operating point plot is present and complete
+    Operating-point `columns` keep file order and duplicates (see
+    `_parse_raw_plot`).
+    """
+    try:
+        with open(path, 'rb') as f:
+            data = f.read()
+    except Exception:
+        return None
+    plots = _split_raw_plots(data)
+    op = next((p for p in plots if _is_operating_point(p)), None)
+    extras = [dict(plotname=p['plotname'], flags=p['flags'], num_vars=p['num_vars'],
+                   num_points=p['num_points'], complete=p['complete'])
+              for p in plots if p is not op]
+    return dict(operating_point=op, extra_analyses=extras,
+                plot_complete=bool(op and op['complete'] and op['finite']))
 
 
 def parse_raw_file(path, require_operating_point=False):
@@ -240,60 +366,36 @@ def parse_raw_file(path, require_operating_point=False):
     qualifies: transient/AC first points must not substitute for a missing OP.
 
     Returns dict mapping variable name (lowercase) to the first data point's
-    value, or None if the file can't be parsed.
+    value, or None if the file can't be parsed. A name that occurs more than
+    once is keyed `name#<occurrence>` for every occurrence (see
+    `_parse_raw_plot`); the Operating Point plot may have no columns, which
+    gives {}. Zero-column plots are never chosen by the fallbacks 2 and 3.
     """
     try:
         with open(path, 'rb') as f:
             data = f.read()
     except Exception:
         return None
-
-    marker = b'Binary:\n'
-    plotname_marker = b'Plotname:'
-
-    # Locate every plot block: each starts at a "Plotname:" line and its
-    # binary payload starts at the next "Binary:\n".
-    plot_starts = [m.start() for m in re.finditer(re.escape(plotname_marker), data)]
-
-    parsed = []  # list of (plotname, flags, values)
-    if plot_starts:
-        for pi, start in enumerate(plot_starts):
-            end = plot_starts[pi + 1] if pi + 1 < len(plot_starts) else len(data)
-            block = data[start:end]
-            bidx = block.find(marker)
-            if bidx < 0:
-                continue
-            header_text = block[:bidx].decode('utf-8', errors='replace')
-            binary = block[bidx + len(marker):]
-            res = _parse_raw_plot(header_text, binary)
-            if res is not None:
-                parsed.append(res)
-    else:
-        # No Plotname line at all — parse the whole file as one plot.
-        idx = data.find(marker)
-        if idx < 0:
-            return None
-        header_text = data[:idx].decode('utf-8', errors='replace')
-        binary = data[idx + len(marker):]
-        res = _parse_raw_plot(header_text, binary)
-        if res is not None:
-            parsed.append(res)
-
-    if not parsed:
+    plots = _split_raw_plots(data)
+    # An unusable plot (truncated or non-finite first point) is skipped.
+    usable = [(p, _plot_values(p)) for p in plots]
+    usable = [(p, v) for p, v in usable if v is not None]
+    if not usable:
         return None
 
     # 1. prefer an Operating Point plot
-    for plotname, flags, values in parsed:
-        if plotname.lower().startswith('operating point') and 'complex' not in flags:
+    for plot, values in usable:
+        if _is_operating_point(plot):
             return values
     if require_operating_point:
         return None
-    # 2. else first real (non-complex) plot
-    for plotname, flags, values in parsed:
-        if 'complex' not in flags:
+    # 2. else first real (non-complex) plot with columns
+    with_columns = [(p, v) for p, v in usable if p['num_vars'] > 0]
+    for plot, values in with_columns:
+        if 'complex' not in plot['flags']:
             return values
-    # 3. else first plot
-    return parsed[0][2]
+    # 3. else first plot with columns
+    return with_columns[0][1] if with_columns else None
 
 
 def source_revision(source, inferred=False):

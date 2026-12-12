@@ -250,6 +250,46 @@ with floor 1e-6 V for voltages and 1e-9 A for currents. This is distinct from
 the C++ reference-normalized waveform comparison documented in validation
 methods.
 
+### Run record fields
+
+Each simulator record keeps separate facts, none derived from another:
+
+| Field | Meaning |
+| --- | --- |
+| `diagnostics` | Message lines of stdout and stderr in order (`lines` with `stream`, `count`, `truncated`; at most 50 lines) |
+| `last_stage` | `launch`, `read`, `translate`, `expand`, `bind`, `op` or `unknown`, inferred from message text only; `op` for a complete plot |
+| `exit_status` | `returncode`, `timed_out`, `launch_error` |
+| `plot_complete` | A real Operating Point plot is present, every announced point is in the file and every value is finite |
+| `op_columns` | Ordered columns of the Operating Point plot (`index`, `name`, `occurrence`, `key`, `type`, `value`); `null` without a plot |
+| `extra_analyses` | Every other plot in the file (`plotname`, `flags`, `num_vars`, `num_points`, `complete`), for example the transient of an analysis card inside an included library |
+| `suppressed_failure_class` | A message class that did not reject the run (below), else `null` |
+
+ngspice 47 cuts XSPICE branch vectors at `#branch` when it writes a raw file
+(`frontend/outitf.c:1022-1041`), so two auto-bridged DACs give two columns named
+`i(auto_dac3)`. Columns are never merged. The `occurrence` of a repeated name is its
+ordinal in file order. `values` keys a repeated name as `name#<occurrence>` for every
+occurrence; a name that occurs once keeps its plain key. The raw file does not carry the
+internal name. `assign_internal_names` in `tools/compare_kicad_models.py` maps each column
+to the full vector name (`auto_dac3#branch_1_0`) from the shared library's vector list.
+That list is the reverse of the file order, so the k-th column of a name takes the k-th
+vector of that name counted from the end of the library list. The C++ runner
+(`NgspiceRunner::run_op_columns`) keeps full name, display name and raw-file ordinal for
+each column, and `read_dc()` additionally keeps them in `last_dc_columns()`.
+
+A plot with zero columns (a pure digital `.op`) is valid and gives `values == {}`. The
+Operating Point plot is chosen by plot name. No other plot substitutes for it.
+
+With `--tolerate-definition-messages`, message-only failure classes (`input_file_error`,
+`parse_error`, `reported_error`) do not reject a run that exits 0 with a complete Operating
+Point plot: the run did not depend on the definition the message names. The message stays
+in `diagnostics`, and the class is recorded in `suppressed_failure_class`. The option is
+off by default because the analog gate classifies such runs as failures. On a deterministic
+2,514-case in-scope sample (every 13th case ID, 4,837 fixtures) it changes eight fixtures:
+seven where neospice exits 0 with a complete plot and warnings that contain the word
+"unknown", one where ngspice 47 prints `Error: Bad switch model` and completes. Analysis,
+runtime-environment and process failures, timeouts and runs without a complete plot are
+rejected either way.
+
 ## Parity accounting after a run
 
 Two tools read a finished run and simulate nothing with neospice.

@@ -284,3 +284,78 @@ def test_run_json_records_timeout_and_source_revisions(tmp_path, monkeypatch):
     assert plan['source_revisions']['neospice']['clean'] is True
     assert plan['source_revisions']['reference'] is None
     assert plan['source_revisions_unchanged'] is True
+
+
+def raw_plot(plotname, variables, values, flags='real'):
+    header = f'Plotname: {plotname}\nFlags: {flags}\nNo. Variables: {len(variables)}\nNo. Points: 1\nVariables:\n'
+    header += ''.join(f'\t{i}\t{name}\tvoltage\n' for i, name in enumerate(variables))
+    return header.encode() + b'Binary:\n' + struct.pack('d' * len(values), *values)
+
+
+def run_fake(tmp_path, data, stdout='', stderr='', code=0, tolerate=False):
+    body = ("import sys,pathlib\np=pathlib.Path(sys.argv[sys.argv.index('-o')+1]);p.write_bytes(" + repr(data) + ")\n"
+            f"print({stdout!r})\nprint({stderr!r},file=sys.stderr)\nsys.exit({code})\n")
+    binary = fake_runtime(tmp_path, body)
+    directory = tmp_path / 'run'; directory.mkdir()
+    deck = directory / 'fixture.cir'; deck.write_text('* test\n')
+    return runner.run_simulator(binary, False, deck, directory, os.environ, 5, tolerate)
+
+
+def test_two_dac_columns_are_recorded_in_order_with_ordinals(tmp_path):
+    data = raw_plot('Operating Point', ['v(a)', 'i(auto_dac3)', 'i(auto_dac3)'], [5.0, -3.3e-3, -1.65e-3])
+    result = run_fake(tmp_path, data)
+    assert result['ok'] and result['failure_class'] is None
+    assert [(c['name'], c['occurrence'], c['key']) for c in result['op_columns']] == [
+        ('v(a)', 0, 'v(a)'), ('i(auto_dac3)', 0, 'i(auto_dac3)#0'), ('i(auto_dac3)', 1, 'i(auto_dac3)#1')]
+    assert result['values'] == {'v(a)': 5.0, 'i(auto_dac3)#0': -3.3e-3, 'i(auto_dac3)#1': -1.65e-3}
+    assert result['plot_complete'] and result['last_stage'] == 'op'
+
+
+def test_zero_column_digital_operating_point_is_a_completed_run(tmp_path):
+    result = run_fake(tmp_path, raw_plot('Operating Point', [], []))
+    assert result['ok'] and result['values'] == {} and result['observed_signals'] == []
+    assert result['op_columns'] == [] and result['plot_complete']
+    assert result['extra_analyses'] == []
+
+
+def test_message_about_an_unused_definition_does_not_reject_a_completed_run(tmp_path):
+    data = raw_plot('Operating Point', ['v(a)'], [1.0])
+    # Default: the analog gate keeps rejecting, but the facts are recorded.
+    (tmp_path / 'default').mkdir()
+    result = run_fake(tmp_path / 'default', data, stderr='Error on line 12 : unknown model unused_part')
+    assert not result['ok'] and result['failure_class'] == 'parse_error'
+    assert result['suppressed_failure_class'] is None and result['plot_complete']
+    result = run_fake(tmp_path, data, stderr='Error on line 12 : unknown model unused_part', tolerate=True)
+    assert result['ok'] and result['failure_class'] is None
+    assert result['suppressed_failure_class'] == 'parse_error'
+    assert result['plot_complete'] and result['exit_status']['returncode'] == 0
+    assert any('unknown model' in d['line'] for d in result['diagnostics']['lines'])
+    # What the message names is still known: the stage is that of the completed plot,
+    # and the same message without a plot, or with a failing exit, still rejects.
+    assert result['last_stage'] == 'op'
+    (tmp_path / 'b').mkdir()
+    result = run_fake(tmp_path / 'b', b'', stderr='Error on line 12 : unknown model used_part', tolerate=True)
+    assert not result['ok'] and result['failure_class'] == 'parse_error'
+    assert result['last_stage'] == 'bind' and not result['plot_complete']
+
+
+def test_exit_status_and_plot_completion_are_separate_fields(tmp_path):
+    data = raw_plot('Operating Point', ['v(a)'], [1.0])
+    result = run_fake(tmp_path, data, stderr='Simulation error: nonconverged', code=1)
+    assert not result['ok'] and result['failure_class'] == 'analysis_error'
+    assert result['exit_status'] == dict(returncode=1, timed_out=False, launch_error=False)
+    assert result['plot_complete'] and result['suppressed_failure_class'] is None
+    assert result['last_stage'] == 'op'
+
+
+def test_included_transient_is_an_extra_analysis_not_a_failure(tmp_path):
+    data = raw_plot('Transient Analysis', ['time', 'v(a)'], [0.0, 9.0]) + raw_plot('Operating Point', ['v(a)'], [1.0])
+    result = run_fake(tmp_path, data)
+    assert result['ok'] and result['values'] == {'v(a)': 1.0}
+    assert [(e['plotname'], e['num_vars']) for e in result['extra_analyses']] == [('Transient Analysis', 2)]
+
+
+def test_truncated_plot_is_not_complete(tmp_path):
+    result = run_fake(tmp_path, raw_plot('Operating Point', ['v(a)', 'v(b)'], [1.0, 2.0])[:-4])
+    assert not result['ok'] and result['failure_class'] == 'invalid_or_missing_operating_point'
+    assert not result['plot_complete'] and result['op_columns'] is not None

@@ -19,6 +19,33 @@
 // libngspice is process-global: these wrappers do not own independent circuits.
 // Use synchronous operations in one thread; parallel tests use separate processes.
 class NgspiceLib {
+public:
+    // How an "Error ..." message is handled when it is not terminal: it does
+    // not say that the circuit was not parsed, the simulation was interrupted
+    // or aborted, or the library cannot recover. The library cannot tell
+    // which definition such a message is about, so a message of this kind is
+    // called a definition error. Reject keeps the original
+    // behavior for analog tests. RecordOnly records it in the diagnostics and in
+    // the operation record and leaves the verdict to the caller, who decides
+    // from the plot: a run that completed its plot did not depend on a
+    // definition it never used.
+    enum class DefinitionErrors { Reject, RecordOnly };
+
+    // Separate facts about the most recent operation. They are not collapsed
+    // into one pass/fail value.
+    struct OperationRecord {
+        std::string operation;          // command text, "load circuit lines" or "initialization"
+        std::string stage;              // "init", "read" (source/Circ), "analysis" (anything else)
+        int status = 0;                 // return value of the API call
+        bool exited = false;            // the library asked to be detached
+        bool analysis_failed = false;   // doAnalyses / aborted / no such command / no such file
+        bool frontend_error = false;    // "stderr Error"/"stderr Fatal" line, any kind
+        bool definition_error = false;  // frontend_error lines that are definition problems only
+        bool rejected = false;          // the operation threw
+        std::string diagnostics;        // every message of the operation, in order
+    };
+
+private:
     struct State {
         std::once_flag initialized;
         mutable std::mutex diagnostics_mutex_;
@@ -26,6 +53,11 @@ class NgspiceLib {
         bool operation_failed_ = false;
         bool exited_ = false;
         bool has_circuit_ = false;
+        bool analysis_failed_ = false;
+        bool frontend_error_ = false;
+        bool definition_error_ = false;
+        DefinitionErrors definition_policy_ = DefinitionErrors::Reject;
+        OperationRecord record_;
     };
     static State& state() {
         // Callback storage outlives individual wrappers. Reinitializing ngspice
@@ -36,6 +68,7 @@ class NgspiceLib {
 public:
     NgspiceLib() {
         std::call_once(state().initialized, [this] {
+            begin_operation("initialization", "init");
             const int status = ngSpice_Init(cb_sendchar, cb_sendstat, cb_exit,
                                            nullptr, nullptr, nullptr, &state());
             check_status("initialization", status);
@@ -50,7 +83,7 @@ public:
     NgspiceLib& operator=(const NgspiceLib&) = delete;
 
     void command(const std::string& cmd) {
-        begin_operation();
+        begin_operation(cmd, cmd.starts_with("source ") ? "read" : "analysis");
         const int status = ngSpice_Command(const_cast<char*>(cmd.c_str()));
         check_status(cmd, status);
     }
@@ -61,9 +94,11 @@ public:
         // already been discarded, so a later run cannot reuse stale results.
         std::ifstream input(filepath);
         if (!input.good()) {
-            begin_operation();
+            begin_operation("source " + filepath, "read");
             std::lock_guard lock(state().diagnostics_mutex_);
             state().diagnostics_ = "cannot read source file: " + filepath;
+            state().record_.diagnostics = state().diagnostics_;
+            state().record_.rejected = true;
             throw std::runtime_error(state().diagnostics_);
         }
         state().has_circuit_ = true; // cleanup also required if parsing fails
@@ -79,7 +114,7 @@ public:
         for (auto& l : lines)
             ptrs.push_back(const_cast<char*>(l.c_str()));
         ptrs.push_back(nullptr);
-        begin_operation();
+        begin_operation("load circuit lines", "read");
         state().has_circuit_ = true;
         const int status = ngSpice_Circ(ptrs.data());
         check_status("load circuit lines", status);
@@ -126,21 +161,47 @@ public:
         return state().diagnostics_;
     }
 
+    // Record of the most recent operation (see OperationRecord).
+    OperationRecord last_operation() const {
+        std::lock_guard lock(state().diagnostics_mutex_);
+        OperationRecord record = state().record_;
+        record.diagnostics = state().diagnostics_;
+        return record;
+    }
+
+    void set_definition_errors(DefinitionErrors policy) {
+        std::lock_guard lock(state().diagnostics_mutex_);
+        state().definition_policy_ = policy;
+    }
+
 private:
-    void begin_operation() {
+    void begin_operation(const std::string& operation, const char* stage) {
         auto& self = state();
         std::lock_guard lock(self.diagnostics_mutex_);
         if (self.exited_) throw std::runtime_error("ngspice requested library detachment");
         self.diagnostics_.clear();
         self.operation_failed_ = false;
+        self.analysis_failed_ = false;
+        self.frontend_error_ = false;
+        self.definition_error_ = false;
+        self.record_ = OperationRecord{};
+        self.record_.operation = operation;
+        self.record_.stage = stage;
     }
 
     void check_status(const std::string& operation, int status) const {
         auto& self = state();
         std::lock_guard lock(self.diagnostics_mutex_);
-        if (status != 0 || self.operation_failed_ || self.exited_)
+        self.record_.status = status;
+        self.record_.exited = self.exited_;
+        self.record_.analysis_failed = self.analysis_failed_;
+        self.record_.frontend_error = self.frontend_error_;
+        self.record_.definition_error = self.definition_error_;
+        if (status != 0 || self.operation_failed_ || self.exited_) {
+            self.record_.rejected = true;
             throw std::runtime_error("ngspice " + operation + " failed (status " +
                                      std::to_string(status) + "): " + self.diagnostics_);
+        }
     }
 
     static int cb_sendchar(char* message, int, void* user) {
@@ -160,12 +221,28 @@ private:
         // still fails; retain this exact notice in diagnostics.
         const bool ltra_default_c = lower.find(
             "lossy line parallel capacitance not given, assumed zero") != std::string::npos;
-        self.operation_failed_ |= lower.starts_with("stderr error") ||
-            (lower.starts_with("stderr fatal") && !ltra_default_c) ||
+        const bool analysis_failure =
             lower.find("doanalyses:") != std::string::npos ||
             lower.find("simulation(s) aborted") != std::string::npos ||
             lower.find("no such command") != std::string::npos ||
             lower.find("no such file or directory") != std::string::npos;
+        const bool frontend_error = lower.starts_with("stderr error") ||
+            (lower.starts_with("stderr fatal") && !ltra_default_c);
+        // A message is a definition problem only if it does not also say the
+        // circuit or its analysis could not proceed.
+        const bool terminal =
+            lower.find("circuit not parsed") != std::string::npos ||
+            lower.find("simulation interrupted") != std::string::npos ||
+            lower.find("incomplete or empty netlist") != std::string::npos ||
+            lower.find("fatal error in ngspice") != std::string::npos ||
+            lower.find("simulation error") != std::string::npos;
+        const bool definition_only = frontend_error && !analysis_failure && !terminal;
+        self.analysis_failed_ |= analysis_failure;
+        self.frontend_error_ |= frontend_error;
+        self.definition_error_ |= definition_only;
+        const bool record_only =
+            self.definition_policy_ == DefinitionErrors::RecordOnly && definition_only;
+        self.operation_failed_ |= (frontend_error && !record_only) || analysis_failure;
         return 0;
     }
     static int cb_sendstat(char*, int, void*) { return 0; }

@@ -22,7 +22,7 @@ from kicad_experiment import (
 )
 import digital_scope
 from compare_kicad_models import (
-    parse_raw_file, compare_values, is_internal_var, is_trivial_solution,
+    parse_raw_file, parse_raw_plots, compare_values, is_internal_var, is_trivial_solution,
     run_source_revisions, RELTOL, VNTOL, ABSTOL, DEFAULT_TIMEOUT_SECONDS,
 )
 
@@ -172,8 +172,73 @@ def classify_failure(returncode, stdout, stderr, raw_values):
     return None
 
 
-def run_simulator(binary, reference, deck, directory, env, timeout):
-    """Keep command, stdout, stderr, raw bytes and finite parsed OP values."""
+# Failure classes that are only message text. They name a definition problem
+# somewhere in the deck, and the run may never have used that definition.
+# A run that exits 0 and wrote a complete operating-point plot did not depend
+# on it, so with `tolerate_definition_messages` the message stays in
+# `diagnostics` and does not reject the run. Analysis, runtime-environment and
+# process failures always reject.
+DEFINITION_MESSAGE_CLASSES = ('input_file_error', 'parse_error', 'reported_error')
+DIAGNOSTIC_PATTERN = re.compile(
+    r"error|warning|fatal|unknown|doanalyses|aborted|can't find|cannot|could not|too (?:few|many)|"
+    r"timestep too small|failed to converge", re.IGNORECASE)
+MAX_DIAGNOSTIC_LINES = 50
+
+
+def collect_diagnostics(stdout, stderr):
+    """Message lines of both streams, in order, with the stream that carried them."""
+    records = []
+    for stream, text in (('stdout', stdout), ('stderr', stderr)):
+        for line in text.splitlines():
+            if DIAGNOSTIC_PATTERN.search(line):
+                records.append(dict(stream=stream, line=line.strip()[:300]))
+    return dict(lines=records[:MAX_DIAGNOSTIC_LINES], count=len(records),
+                truncated=len(records) > MAX_DIAGNOSTIC_LINES)
+
+
+def infer_last_stage(launch_error, timed_out, plot_complete, text):
+    """Last stage reached, inferred from the message text only.
+
+    launch, read (deck or include file not read), translate (card or parameter
+    rejected), expand (subcircuit instantiation), bind (model or code-model
+    binding), op (analysis reached; `plot_complete` says whether it finished).
+    The simulators print no stage markers, so an absent or unrecognised message
+    gives the latest stage that has evidence: 'op' for a complete plot, 'unknown'
+    otherwise.
+    """
+    lower = text.lower()
+    if launch_error:
+        return 'launch'
+    if plot_complete:
+        return 'op'
+    if timed_out:
+        return 'unknown'
+    if any(s in lower for s in ('doanalyses:', 'simulation(s) aborted', 'timestep too small',
+                                'failed to converge', 'simulation error:')):
+        return 'op'
+    if any(s in lower for s in ('unknown model', 'could not find a valid modelname',
+                                'could not load codemodel', 'unable to find definition of model')):
+        return 'bind'
+    if any(s in lower for s in ('unknown subckt', 'too few parameters for subcircuit',
+                                'too many parameters for subcircuit', 'subcircuit')):
+        return 'expand'
+    if any(s in lower for s in ('parse error:', 'error on line')):
+        return 'translate'
+    if any(s in lower for s in ('cannot open file', 'could not find include file',
+                                'no such file or directory')):
+        return 'read'
+    return 'unknown'
+
+
+def run_simulator(binary, reference, deck, directory, env, timeout, tolerate_definition_messages=False):
+    """Keep command, stdout, stderr, raw bytes and finite parsed OP values.
+
+    With `tolerate_definition_messages`, a message-only failure class
+    (DEFINITION_MESSAGE_CLASSES) does not reject a run that exits 0 and wrote a
+    complete Operating Point plot; the class is kept in `suppressed_failure_class`.
+    It is off by default: the analog KiCad gate classifies such runs as failures
+    (on the 2,514-case sample, eight fixtures change status when it is on).
+    """
     name = 'reference' if reference else 'neospice'
     raw = directory / (name + '.raw')
     command = ([str(binary), '-n', '-D', 'ngbehavior=psa', '-b', str(deck), '-r', str(raw)]
@@ -193,14 +258,36 @@ def run_simulator(binary, reference, deck, directory, env, timeout):
     (directory / (name + '.stdout')).write_bytes(stdout)
     (directory / (name + '.stderr')).write_bytes(stderr)
     values = parse_raw_file(raw, require_operating_point=True) if raw.exists() else None
+    plots = parse_raw_plots(raw) if raw.exists() else None
+    op_plot = plots['operating_point'] if plots else None
+    plot_complete = bool(plots and plots['plot_complete'])
+    stdout_text, stderr_text = stdout.decode(errors='replace'), stderr.decode(errors='replace')
     failure = ('launch_error' if launch_error else 'timeout' if timed_out else classify_failure(
-        code, stdout.decode(errors='replace'), stderr.decode(errors='replace'), values))
+        code, stdout_text, stderr_text, values))
+    # A completed run is not rejected for definition messages (see above).
+    suppressed = None
+    if (tolerate_definition_messages and failure in DEFINITION_MESSAGE_CLASSES and code == 0
+            and plot_complete and values is not None):
+        suppressed, failure = failure, None
     result = dict(ok=failure is None, failure_class=failure, returncode=code,
                   command=command, cwd=str(directory), elapsed_seconds=elapsed,
                   values=values, observed_signals=sorted(values or {}),
                   stdout=file_record(directory / (name + '.stdout')),
                   stderr=file_record(directory / (name + '.stderr')),
-                  raw=file_record(raw) if raw.exists() else None)
+                  raw=file_record(raw) if raw.exists() else None,
+                  # Separate facts: what was printed, how far the run got,
+                  # how the process ended and whether the plot is complete.
+                  diagnostics=collect_diagnostics(stdout_text, stderr_text),
+                  last_stage=infer_last_stage(launch_error, timed_out, plot_complete,
+                                              stdout_text + '\n' + stderr_text),
+                  exit_status=dict(returncode=code, timed_out=timed_out, launch_error=launch_error),
+                  plot_complete=plot_complete,
+                  suppressed_failure_class=suppressed,
+                  # Ordered columns keep repeated names (two "i(auto_dac3)").
+                  op_columns=[dict(index=c['index'], name=c['name'], occurrence=c['occurrence'],
+                                   key=c['key'], type=c['type'], value=c['value'])
+                              for c in op_plot['columns']] if op_plot else None,
+                  extra_analyses=plots['extra_analyses'] if plots else [])
     write_json(directory / (name + '.json'), result)
     return result
 
@@ -259,15 +346,16 @@ def preflight(output, neo, reference, spinit, env, timeout):
     return record
 
 
-def run_fixture(row, item, inputs, corpus, output, neo, reference, env, timeout):
+def run_fixture(row, item, inputs, corpus, output, neo, reference, env, timeout, tolerate=False):
     directory = output / 'cases' / row['case_id'] / item['variant']
     directory.mkdir(parents=True)
     template = (inputs / item['assets']['netlist']['path']).read_text()
     text = template.replace(CORPUS_TOKEN, str(corpus)).replace(ASSET_TOKEN, str(inputs / 'assets'))
     required = expected_observables(text)
     deck = directory / 'fixture.cir'; deck.write_text(text)
-    neo_result = run_simulator(neo, False, deck, directory, env, timeout)
-    ref_result = run_simulator(reference, True, deck, directory, env, timeout)
+    options = dict(tolerate_definition_messages=True) if tolerate else {}
+    neo_result = run_simulator(neo, False, deck, directory, env, timeout, **options)
+    ref_result = run_simulator(reference, True, deck, directory, env, timeout, **options)
     result = dict(case_id=row['case_id'], identity=row['identity'], variant=item['variant'],
                   fixture_id=item['fixture_id'], materialized_fixture=file_record(deck),
                   required_signals=required, neospice=neo_result, reference=ref_result,
@@ -321,7 +409,7 @@ def plan_scope(corpus, inputs, selected, scope_path=None):
 
 def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=None, jobs=1,
                    timeout=DEFAULT_TIMEOUT_SECONDS, neospice_source=None, reference_source=None,
-                   scope=None):
+                   scope=None, tolerate_definition_messages=False):
     inputs, corpus, output = [Path(p).resolve() for p in (inputs, corpus, output)]
     neo, reference = [Path(p).resolve() for p in (neo, reference)]
     if output.exists():
@@ -355,6 +443,7 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
                 scope=scope_record, out_of_scope_fixtures=out_of_scope,
                 out_of_scope_by_variant=out_counts,
                 jobs=jobs, timeout_seconds=timeout,
+                tolerate_definition_messages=tolerate_definition_messages,
                 # A binary does not name its source. Recorded before execution
                 # and rechecked at completion; the binary hash is in preflight.
                 source_revisions=run_source_revisions(neo, neospice_source, reference_source),
@@ -371,7 +460,8 @@ def run_experiment(inputs, corpus, output, neo, reference, spinit, *, case_ids=N
     write_json(output / 'progress.json', dict(phase='running', completed_fixtures=0, total_fixtures=len(work)))
     def execute(args):
         row, item = args
-        return run_fixture(row, item, inputs, corpus, output, neo, reference, env, timeout)
+        return run_fixture(row, item, inputs, corpus, output, neo, reference, env, timeout,
+                           tolerate_definition_messages)
     counts, completed = {}, 0
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for result in bounded_results(pool, execute, work, jobs):
@@ -417,11 +507,13 @@ def main():
     parser.add_argument('--scope', type=Path,
                         help='Scope overlay from kicad_experiment.py scope; its exclusions must reproduce. '
                              'Without it the same static criterion is still applied and recorded.')
+    parser.add_argument('--tolerate-definition-messages', action='store_true',
+                        help='Do not reject a run that exits 0 with a complete Operating Point plot for message-only failure classes (off by default; the analog gate keeps them as failures)')
     args=parser.parse_args()
     plan=run_experiment(args.inputs,args.corpus,args.output,args.neospice,args.ngspice,args.spinit,
                         case_ids=args.case_id,jobs=args.jobs,timeout=args.timeout,
                         neospice_source=args.neospice_source,reference_source=args.ngspice_source,
-                        scope=args.scope)
+                        scope=args.scope,tolerate_definition_messages=args.tolerate_definition_messages)
     print(json.dumps({k:plan[k] for k in ('complete','completed_fixtures','counts_by_variant','out_of_scope_by_variant')},indent=2))
 
 

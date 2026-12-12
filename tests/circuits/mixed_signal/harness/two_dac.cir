@@ -1,0 +1,12 @@
+Two auto-bridged DAC labels: both branch vectors are cut at #branch
+.subckt gate a b y
+U1 NAND(3) DPWR DGND A B $D_HI Y d0_gate io_std
+.ends
+x1 a b y gate
+va a 0 5
+vb b 0 5
+ry y 0 1k
+x2 a a z gate
+rz z 0 2k
+.op
+.end

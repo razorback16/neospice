@@ -1,5 +1,6 @@
 #include "framework/ngspice_runner.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -82,6 +83,99 @@ std::string NgspiceRunner::normalize_name(const std::string& name) {
     return n;
 }
 
+namespace {
+// True for the plot type names ngspice gives an operating point: "op1", "op2".
+bool is_op_plot_name(const std::string& name, int* number) {
+    std::string lower = name;
+    std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+    if (lower.size() < 2 || lower.compare(0, 2, "op") != 0) return false;
+    int n = 0;
+    for (size_t i = 2; i < lower.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(lower[i]))) return false;
+        n = n * 10 + (lower[i] - '0');
+    }
+    *number = n;
+    return true;
+}
+} // namespace
+
+OpPlotResult NgspiceRunner::run_op_columns(const std::string& cir_path) {
+    ng_.reset();
+    ng_.set_definition_errors(NgspiceLib::DefinitionErrors::RecordOnly);
+    OpPlotResult result;
+    try {
+        ng_.load_circuit(cir_path);
+        result.load = ng_.last_operation();
+        ng_.command("run");
+        result.run = ng_.last_operation();
+    } catch (...) {
+        ng_.set_definition_errors(NgspiceLib::DefinitionErrors::Reject);
+        throw;
+    }
+    ng_.set_definition_errors(NgspiceLib::DefinitionErrors::Reject);
+    OpPlotResult plot = read_op_columns();
+    plot.load = std::move(result.load);
+    plot.run = std::move(result.run);
+    return plot;
+}
+
+OpPlotResult NgspiceRunner::read_op_columns() {
+    OpPlotResult result;
+    char** plots = ng_.all_plots();
+    if (!plots) throw std::runtime_error("ngSpice_AllPlots returned null");
+
+    // Select the operating point by plot name, the newest if several.
+    int best = -1;
+    for (int i = 0; plots[i]; ++i) {
+        int number = 0;
+        if (is_op_plot_name(plots[i], &number) && number > best) {
+            best = number;
+            result.plot = plots[i];
+        }
+    }
+    for (int i = 0; plots[i]; ++i) {
+        const std::string name = plots[i];
+        if (name == result.plot) continue;
+        std::string lower = name;
+        std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+        if (lower == "const") continue; // the constants plot is not an analysis
+        ExtraAnalysis extra;
+        extra.plot = name;
+        for (const auto& vec : vec_names(name)) {
+            pvector_info vi = ng_.get_vec_info(name + "." + vec);
+            ++extra.vectors;
+            if (vi) extra.points = std::max(extra.points, static_cast<int>(vi->v_length));
+        }
+        result.extra_analyses.push_back(std::move(extra));
+    }
+    if (result.plot.empty()) return result;
+    result.plot_found = true;
+    result.plot_complete = true;
+
+    for (const auto& raw_name : vec_names(result.plot)) {
+        pvector_info vi = ng_.get_vec_info(result.plot + "." + raw_name);
+        if (!vi || vi->v_length == 0) {
+            result.plot_complete = false;
+            continue;
+        }
+        OpColumn column;
+        column.full_name = raw_name;
+        std::transform(column.full_name.begin(), column.full_name.end(),
+                       column.full_name.begin(), ::tolower);
+        column.display_name = normalize_name(raw_name);
+        const int last = vi->v_length - 1;
+        column.value = vi->v_compdata ? vi->v_compdata[last].cx_real : vi->v_realdata[last];
+        result.columns.push_back(std::move(column));
+    }
+    // The library lists a plot's vectors newest first; the raw file lists them
+    // oldest first. `occurrence` is the raw-file ordinal of a repeated display
+    // name, so it counts from the end of the library's list.
+    std::map<std::string, int> seen;
+    for (auto it = result.columns.rbegin(); it != result.columns.rend(); ++it)
+        it->occurrence = seen[it->display_name]++;
+    return result;
+}
+
 DCResult NgspiceRunner::run_dc(const std::string& cir_path) {
     ng_.reset();
     ng_.load_circuit(cir_path);
@@ -95,6 +189,7 @@ DCResult NgspiceRunner::read_dc() {
     auto names = vec_names(plot);
 
     DCResult result;
+    last_dc_columns_.clear();
     for (const auto& raw_name : names) {
         std::string qname = plot + "." + raw_name;
         pvector_info vi = ng_.get_vec_info(qname);
@@ -106,6 +201,16 @@ DCResult NgspiceRunner::read_dc() {
             ? vi->v_compdata[last].cx_real
             : vi->v_realdata[last];
 
+        // The maps below key by display name, so a repeated name overwrites.
+        // The ordered vector keeps every column.
+        OpColumn column;
+        column.full_name = raw_name;
+        std::transform(column.full_name.begin(), column.full_name.end(),
+                       column.full_name.begin(), ::tolower);
+        column.display_name = name;
+        column.value = value;
+        last_dc_columns_.push_back(std::move(column));
+
         if (name.find("v(") == 0 || name == "v-sweep") {
             result.node_voltages[name] = value;
         } else if (name.find("i(") == 0 || name.find("#branch") != std::string::npos) {
@@ -114,6 +219,9 @@ DCResult NgspiceRunner::read_dc() {
             result.node_voltages[name] = value;
         }
     }
+    std::map<std::string, int> seen;  // raw-file ordinal, as in read_op_columns()
+    for (auto it = last_dc_columns_.rbegin(); it != last_dc_columns_.rend(); ++it)
+        it->occurrence = seen[it->display_name]++;
     return result;
 }
 

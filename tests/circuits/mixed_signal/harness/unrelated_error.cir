@@ -1,0 +1,7 @@
+Library with a definition the circuit does not use
+.include unrelated_error.lib
+V1 in 0 2
+R1 in out 1k
+R2 out 0 1k
+.op
+.end

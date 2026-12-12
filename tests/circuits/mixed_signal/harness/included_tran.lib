@@ -1,0 +1,3 @@
+* A library that carries a file-scope analysis card, as dig167.lib does.
+.model dlib D(IS=1e-14)
+.tran 1u 20u

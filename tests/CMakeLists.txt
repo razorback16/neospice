@@ -211,6 +211,17 @@ target_compile_definitions(test_parser_psa_compare PRIVATE
     TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits")
 gtest_discover_tests(test_parser_psa_compare)
 
+# Operating-point harness: ordered columns, zero-column plots, plot selection
+# by name, and the separate operation record (process-global ngspice state).
+add_executable(test_ngspice_harness unit/test_ngspice_harness.cpp
+    framework/ngspice_runner.cpp)
+target_link_directories(test_ngspice_harness PRIVATE ${NGSPICE_LIBRARY_DIRS})
+target_link_libraries(test_ngspice_harness PRIVATE neospice_lib GTest::gtest_main ${NGSPICE_LIBRARIES})
+target_include_directories(test_ngspice_harness PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NGSPICE_INCLUDE_DIRS})
+target_compile_definitions(test_ngspice_harness PRIVATE
+    TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits")
+gtest_discover_tests(test_ngspice_harness)
+
 # OPtran comparisons in PSpice compatibility mode (process-global).
 add_executable(test_optran_psa_compare unit/test_optran_psa_compare.cpp
     framework/ngspice_runner.cpp framework/comparator.cpp)

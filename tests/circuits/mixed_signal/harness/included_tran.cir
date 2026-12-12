@@ -1,0 +1,8 @@
+Operating point with a transient requested inside an included library
+.include included_tran.lib
+V1 in 0 2
+R1 in out 1k
+R2 out 0 1k
+D1 out 0 dlib
+.op
+.end

@@ -1,0 +1,7 @@
+Pure digital operating point: no analog node, no analog column
+a1 d1 pull
+.model pull d_pullup
+a2 d1 d2 inv
+.model inv d_inverter
+.op
+.end
