@@ -1,0 +1,28 @@
+{
+ "cases": 4768,
+ "distinct_blobs": 5199,
+ "harness_vs_golden_stage": {
+  "bind|bind": 12,
+  "expand|expand": 1870,
+  "expand|read": 12,
+  "op|op": 2874
+ },
+ "invocation": {
+  "args": [
+   "-p",
+   "-D",
+   "ngbehavior=psa"
+  ],
+  "spiceinit": "set ngbehavior=psa\nset ps_ports_and_pins=2\nset auto_bridge=3\n",
+  "stdin": "source in.cir\nlisting expand\nrun op.raw\nquit\n"
+ },
+ "op_matches_reference": {
+  "true": 4768
+ },
+ "port_count_matches_reference": {
+  "true": 4768
+ },
+ "with_autobridge": 2874,
+ "with_expand": 2886,
+ "with_trans_out": 4382
+}

@@ -230,7 +230,8 @@ def infer_last_stage(launch_error, timed_out, plot_complete, text):
     return 'unknown'
 
 
-def run_simulator(binary, reference, deck, directory, env, timeout, tolerate_definition_messages=False):
+def run_simulator(binary, reference, deck, directory, env, timeout, tolerate_definition_messages=False,
+                  raw_name=None):
     """Keep command, stdout, stderr, raw bytes and finite parsed OP values.
 
     With `tolerate_definition_messages`, a message-only failure class
@@ -240,8 +241,11 @@ def run_simulator(binary, reference, deck, directory, env, timeout, tolerate_def
     (on the 2,514-case sample, eight fixtures change status when it is on).
     """
     name = 'reference' if reference else 'neospice'
-    raw = directory / (name + '.raw')
-    command = ([str(binary), '-n', '-D', 'ngbehavior=psa', '-b', str(deck), '-r', str(raw)]
+    # `raw_name` puts the raw file at a fixed relative name (the command then
+    # names it relatively, as the reference-set invocation does).
+    raw = directory / (raw_name or name + '.raw')
+    command = ([str(binary), '-n', '-D', 'ngbehavior=psa', '-b', str(deck),
+                '-r', raw_name or str(raw)]
                if reference else [str(binary), str(deck), '-D', 'ngbehavior=psa', '-o', str(raw)])
     started = time.perf_counter()
     try:

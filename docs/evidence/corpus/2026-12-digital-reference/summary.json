@@ -1,0 +1,112 @@
+{
+ "a_cases": 153,
+ "cases": 4768,
+ "cli": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin/ngspice",
+ "corpus_revision": "a8688952bcaab19f567bc4db237b60bde03ef310",
+ "counts": {
+  "A/isolated_driven": {
+   "cases": 153,
+   "completed_duplicate_labels": 17,
+   "completed_op": 77,
+   "other_failure": 1,
+   "too_few": 75
+  },
+  "A/primary": {
+   "cases": 153,
+   "completed_duplicate_labels": 17,
+   "completed_op": 77,
+   "other_failure": 1,
+   "too_few": 75
+  },
+  "N/O/isolated_driven": {
+   "cases": 89,
+   "other_failure": 89
+  },
+  "N/O/primary": {
+   "cases": 89,
+   "other_failure": 89
+  },
+  "U+N/O/isolated_driven": {
+   "cases": 2231,
+   "completed_duplicate_labels": 742,
+   "completed_op": 1340,
+   "other_failure": 119,
+   "too_few": 545,
+   "too_many": 227
+  },
+  "U+N/O/primary": {
+   "cases": 2231,
+   "completed_duplicate_labels": 742,
+   "completed_op": 1340,
+   "other_failure": 122,
+   "too_few": 542,
+   "too_many": 227
+  },
+  "U/isolated_driven": {
+   "cases": 2142,
+   "completed_duplicate_labels": 742,
+   "completed_op": 1340,
+   "other_failure": 30,
+   "too_few": 545,
+   "too_many": 227
+  },
+  "U/primary": {
+   "cases": 2142,
+   "completed_duplicate_labels": 742,
+   "completed_op": 1340,
+   "other_failure": 33,
+   "too_few": 542,
+   "too_many": 227
+  },
+  "all/isolated_driven": {
+   "cases": 2384,
+   "completed_duplicate_labels": 759,
+   "completed_op": 1417,
+   "other_failure": 120,
+   "too_few": 620,
+   "too_many": 227
+  },
+  "all/primary": {
+   "cases": 2384,
+   "completed_duplicate_labels": 759,
+   "completed_op": 1417,
+   "other_failure": 123,
+   "too_few": 617,
+   "too_many": 227
+  }
+ },
+ "current_generator_sha256": {
+  "compare_kicad_models.py": "6dd8e8945f650783c32c4c407043dfc3bbbca20a09dbf2d41d205b903084311e",
+  "kicad_experiment.py": "ca877ea10c5db7f731c3a7cead1597c63188a3f08ce3c657f725c8beac4950d2",
+  "test_kicad_models.py": "167db92c3ab3989eb5125dc0f95c340da386ec563cf8c4a739d41cc99a55d654"
+ },
+ "excluded_cases": 2231,
+ "exit_returncodes": {
+  "-11": 1694,
+  "0": 2834,
+  "1": 240
+ },
+ "generator_matches_manifest": true,
+ "invocation": [
+  "-n",
+  "-D",
+  "ngbehavior=psa",
+  "-b",
+  "in.cir",
+  "-r",
+  "op.raw"
+ ],
+ "last_stage": {
+  "bind": 12,
+  "expand": 1882,
+  "op": 2874
+ },
+ "manifest_generator_sha256": {
+  "compare_kicad_models.py": "6dd8e8945f650783c32c4c407043dfc3bbbca20a09dbf2d41d205b903084311e",
+  "kicad_experiment.py": "ca877ea10c5db7f731c3a7cead1597c63188a3f08ce3c657f725c8beac4950d2",
+  "test_kicad_models.py": "167db92c3ab3989eb5125dc0f95c340da386ec563cf8c4a739d41cc99a55d654"
+ },
+ "manifest_sha256": "7c205dd817fabb654d8f57203abb6d93d5e3ab4f6315bd300471e795c046e1cf",
+ "scope_manifest_sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542",
+ "scope_sha256": "ff8e9637c22163365d62c07525ec1219baf91f96d4aeee2e640285686dcf75f8"
+}
