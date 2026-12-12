@@ -415,11 +415,18 @@ does. Two `vbicnoise.c` defects are deliberately not copied; see
     and fill-ins) and the integrator coefficients it saved before OPtran.
     Without that, the matrix OPtran factored at every delta down to a
     denormal one with an infinite `ag[0]` (CKTdelmin = 0) changed every aid
-    after it; `OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`
-    (LTC1541 of `lin_tech.lib`, which 47 fails) checks the restored path.
+    after it. `OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`
+    checks the restored path on a deck where every 47 stage fails for a
+    structural reason (a Newton cycle, a source-stepping fold, no capacitor
+    at the cubic node): the aids give bit-identical results with OPtran run
+    and with OPtran deselected. The LTC1541 macromodel of `lin_tech.lib`
+    does not give a fixed outcome. Over 40 orders of the lines of its
+    driven deck (without `.NODESET`), 47's OPtran converged in 21, failed in
+    16 and did not return within 30 s in 3, and the converged points spread
+    over 3.9 mV. The deck carries about 3.9e7 A around a loop through a node
+    held by 100 kΩ, so 1 mV there is one rounding step of that current.
     Which decks the aids rescue depends on this starting state and on the
-    deck. The test deck has no `.NODESET` in the subcircuit. The library's
-    `LTC1541_REF/LT` carries `.NODESET V(412)=1.2`, and with it the aids
+    deck. The library's `LTC1541_REF/LT` carries `.NODESET V(412)=1.2`, and with it the aids
     rescue none of the five driven LTC1541 `_ref` fixtures of the KiCad
     corpus. They do not rescue the driven AD605 fixture of `analog.lib`
     either. 47 fails all six. A
