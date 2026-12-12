@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Freeze and check the analog baseline that the mixed-signal work must not change.
+
+Population: every tracked, runnable .cir/.sp deck under tests/circuits and
+tests/regression (not tests/circuits/mixed_signal, which is tracked apart), plus every in-scope frozen KiCad fixture (both variants)
+from tools/kicad_experiment.py inputs. Each deck is run with the neospice CLI
+exactly as the existing gates run it (`neospice DECK -o RAW`; KiCad fixtures
+add `-D ngbehavior=psa`, as in tools/run_kicad_experiment.py).
+
+Per deck the baseline records: exit status, SHA-256 of the normalized raw
+file (tools/deterministic_output.py), a hash of the normalized stdout and
+stderr (timing lines dropped, run-specific paths replaced by tokens), a hash
+of the signal names of every plot, and a hash of the reference column
+(time/frequency/sweep grid) of every plot.
+
+  freeze  runs every deck twice. A deck whose two records differ is listed
+          under "nondeterministic" with the differing fields and is not hashed.
+  check   runs every deck once and reports every difference from the baseline.
+          A baseline success must be byte-identical. A baseline failure that
+          now succeeds is reported as failure->success and must be listed in
+          the failure-to-success file; any other change is a difference.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deterministic_output as do
+
+SCHEMA = 'neospice-analog-baseline-v1'
+REPO = Path(__file__).resolve().parents[1]
+CORPUS_TOKEN = '__KICAD_MODELS_ROOT__'
+ASSET_TOKEN = '__FROZEN_ASSETS_ROOT__'
+DECK_ROOTS = ('tests/circuits', 'tests/regression')
+DECK_SUFFIXES = ('.cir', '.sp')
+# The slowest decks need minutes on a loaded machine (the slowest KiCad fixture
+# took 167 s alone); the limit only stops a hung process.
+TIMEOUT_SECONDS = 600
+DEFAULT_BASELINE = REPO / 'docs/evidence/mixed-signal/analog-baseline.json'
+DEFAULT_FAILURE_TO_SUCCESS = REPO / 'docs/evidence/mixed-signal/failure-to-success.md'
+FIELDS = ('exit', 'raw', 'io', 'signals', 'grid')
+
+
+def sha(data, size=64):
+    return hashlib.sha256(data).hexdigest()[:size]
+
+
+def parse_plots(data):
+    """[(plotname, flags, [variable names], npoints, reference column bytes)].
+
+    Reads binary raw files (the only format neospice and the gates write).
+    Reference column bytes are the first value of every point.
+    """
+    plots, pos = [], 0
+    while pos < len(data):
+        header = {}
+        variables = []
+        while pos < len(data):
+            end = data.find(b'\n', pos)
+            if end < 0:
+                raise ValueError('unterminated raw header')
+            line = data[pos:end].decode('latin-1')
+            pos = end + 1
+            if line == 'Variables:':
+                nvars = int(header['No. Variables'])
+                for _ in range(nvars):
+                    end = data.find(b'\n', pos)
+                    fields = data[pos:end].decode('latin-1').split('\t')
+                    variables.append(fields[2])
+                    pos = end + 1
+                continue
+            if line == 'Binary:':
+                break
+            if line == 'Values:':
+                raise ValueError('ascii raw files are not supported')
+            key, _, value = line.partition(':')
+            header[key] = value.strip()
+        else:
+            raise ValueError('raw file ends inside a header')
+        nvars, npoints = int(header['No. Variables']), int(header['No. Points'])
+        width = 16 if 'complex' in header.get('Flags', '') else 8
+        size = nvars * npoints * width
+        if pos + size > len(data):
+            raise ValueError('truncated raw payload')
+        payload = data[pos:pos + size]
+        pos += size
+        row = nvars * width
+        grid = b''.join(payload[i:i + width] for i in range(0, size, row))
+        plots.append((header.get('Plotname', ''), header.get('Flags', ''), variables, npoints, grid))
+    return plots
+
+
+def record_fields(exit_status, raw_bytes, stdout, stderr, tokens):
+    """The comparable record of one run."""
+    text = ''.join(do.normalize_log(part.decode('utf-8', 'replace'), 'neospice')
+                   for part in (stdout, b'\x00', stderr))
+    for token, value in tokens:
+        text = text.replace(value, token)
+    record = dict(exit=exit_status, io=sha(text.encode(), 16))
+    if raw_bytes is None:
+        record.update(raw=None, signals=None, grid=None)
+        return record
+    record['raw'] = sha(raw_bytes)
+    try:
+        plots = parse_plots(raw_bytes)
+        record['signals'] = sha(json.dumps([[p[0], p[1], p[2]] for p in plots]).encode(), 16)
+        record['grid'] = sha(b''.join(p[4] + p[3].to_bytes(8, 'little') for p in plots), 16)
+    except (ValueError, KeyError, IndexError):
+        record.update(signals='unparsed', grid='unparsed')
+    return record
+
+
+def normalized_raw(path):
+    """Hash input: the normalized raw bytes, or None when no raw file exists."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    try:
+        return do.normalize_neospice_raw(path)
+    except ValueError:
+        return b'unnormalizable:' + path.read_bytes()
+
+
+def run_deck(neospice, deck, cwd, extra_args, tokens, timeout=None):
+    """Run one deck and return its record. The raw file is never kept."""
+    timeout = TIMEOUT_SECONDS if timeout is None else timeout
+    with tempfile.TemporaryDirectory(prefix='analog-baseline-') as work:
+        raw = Path(work) / 'out.raw'
+        command = [str(neospice), str(deck), *extra_args, '-o', str(raw)]
+        try:
+            process = subprocess.run(command, cwd=cwd, capture_output=True, timeout=timeout)
+            status, stdout, stderr = process.returncode, process.stdout, process.stderr
+        except subprocess.TimeoutExpired as error:
+            status, stdout, stderr = 'timeout', error.stdout or b'', error.stderr or b''
+        except OSError as error:
+            status, stdout, stderr = 'launch_error', b'', str(error).encode()
+        return record_fields(status, normalized_raw(raw), stdout, stderr,
+                             [('<RAW>', str(raw)), ('<WORK>', work), *tokens])
+
+
+# Decks with event instances are tracked apart from the analog invariant.
+EXCLUDED_DIRS = ('tests/circuits/mixed_signal/',)
+
+
+def repo_decks():
+    """Tracked .cir/.sp decks under DECK_ROOTS, in path order."""
+    listing = subprocess.run(['git', '-C', str(REPO), 'ls-files', '-z', '--', *DECK_ROOTS],
+                             capture_output=True, check=True).stdout.decode()
+    names = sorted(n for n in listing.split('\0')
+                   if n and n.lower().endswith(DECK_SUFFIXES) and not n.startswith(EXCLUDED_DIRS))
+    return [REPO / n for n in names if (REPO / n).is_file()]
+
+
+def build_jobs(args):
+    """{key: callable(neospice) -> record} for the whole population."""
+    jobs = {}
+    tokens = [('<REPO>', str(REPO))]
+    for deck in repo_decks():
+        key = str(deck.relative_to(REPO))
+        jobs[key] = (lambda n, d=deck: run_deck(n, d, d.parent, [], tokens))
+    if args.kicad_inputs:
+        inputs, corpus = Path(args.kicad_inputs).resolve(), Path(args.kicad_corpus).resolve()
+        manifest = json.loads((inputs / 'manifest.json').read_text())
+        excluded = set()
+        if args.kicad_scope:
+            scope = json.loads(Path(args.kicad_scope).read_text())
+            manifest_sha = hashlib.sha256((inputs / 'manifest.json').read_bytes()).hexdigest()
+            excluded = {c for e in scope['exclusions'] for c in e['case_ids']}
+            base = scope['base_manifest']
+            if base['sha256'] != manifest_sha:
+                # The manifest embeds the SHA-256 of the generator sources, so it
+                # differs whenever tools/compare_kicad_models.py or its siblings
+                # changed. Case IDs do not depend on them: accept the scope when
+                # the case and fixture counts agree and every excluded ID exists.
+                ids = {c['case_id'] for c in manifest['cases']}
+                fixtures = sum(len(c['fixtures']) for c in manifest['cases'])
+                if (base['cases'], base['fixtures']) != (len(ids), fixtures) or not excluded <= ids:
+                    raise SystemExit('scope names a different input manifest')
+        ktokens = [('<CORPUS>', str(corpus)), ('<ASSETS>', str(inputs / 'assets'))]
+        for case in manifest['cases']:
+            if case['case_id'] in excluded:
+                continue
+            for item in case['fixtures']:
+                key = f"kicad/{case['case_id']}/{item['variant']}"
+                template = inputs / item['assets']['netlist']['path']
+                jobs[key] = (lambda n, t=template: run_kicad(n, t, corpus, inputs, ktokens))
+    return jobs
+
+
+def run_kicad(neospice, template, corpus, inputs, tokens):
+    text = template.read_text().replace(CORPUS_TOKEN, str(corpus)).replace(ASSET_TOKEN, str(inputs / 'assets'))
+    with tempfile.TemporaryDirectory(prefix='analog-baseline-deck-') as work:
+        deck = Path(work) / 'fixture.cir'
+        deck.write_text(text)
+        return run_deck(neospice, deck, work, ['-D', 'ngbehavior=psa'], tokens + [('<DECKDIR>', work)])
+
+
+def run_all(jobs, neospice, workers, repeat):
+    """{key: [record, ...]} with `repeat` runs per deck."""
+    done = [0]
+
+    def work(item):
+        key, job = item
+        result = key, [job(neospice) for _ in range(repeat)]
+        done[0] += 1
+        if done[0] % 5000 == 0:
+            print(f'{done[0]}/{len(jobs)} decks run', file=sys.stderr, flush=True)
+        return result
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return dict(pool.map(work, jobs.items()))
+
+
+def source_state():
+    def git(*a):
+        return subprocess.run(['git', '-C', str(REPO), *a], capture_output=True, text=True).stdout.strip()
+    return dict(commit=git('rev-parse', 'HEAD'), branch=git('rev-parse', '--abbrev-ref', 'HEAD'))
+
+
+def file_sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def freeze(args):
+    neospice = Path(args.neospice).resolve()
+    jobs = build_jobs(args)
+    runs = run_all(jobs, neospice, args.jobs, 2)
+    decks, nondeterministic = {}, {}
+    for key in sorted(runs):
+        first, second = runs[key]
+        if 'timeout' in (first['exit'], second['exit']):
+            nondeterministic[key] = dict(
+                differing=['exit'] if first['exit'] != second['exit'] else [],
+                reason=f'exceeded the {TIMEOUT_SECONDS} s wall-clock limit; completion depends on machine load')
+        elif first == second:
+            decks[key] = [first[f] for f in FIELDS]
+        else:
+            nondeterministic[key] = dict(
+                differing=[f for f in FIELDS if first[f] != second[f]],
+                reason='two runs of the same binary on the same deck differ')
+    counts = {}
+    for key, value in list(decks.items()) + [(k, None) for k in nondeterministic]:
+        source = 'kicad' if key.startswith('kicad/') else 'repo'
+        c = counts.setdefault(source, dict(total=0, success=0, failure=0, nondeterministic=0))
+        c['total'] += 1
+        if value is None:
+            c['nondeterministic'] += 1
+        elif value[0] == 0 and value[1] is not None:
+            c['success'] += 1
+        else:
+            c['failure'] += 1
+    baseline = dict(
+        schema=SCHEMA, **source_state(),
+        neospice_sha256=file_sha(neospice),
+        command='neospice DECK [-D ngbehavior=psa for kicad/ keys] -o RAW',
+        timeout_seconds=TIMEOUT_SECONDS,
+        kicad=dict(manifest_sha256=file_sha(Path(args.kicad_inputs) / 'manifest.json'),
+                   scope_sha256=file_sha(args.kicad_scope) if args.kicad_scope else None)
+        if args.kicad_inputs else None,
+        fields=list(FIELDS), counts=counts,
+        nondeterministic=nondeterministic, decks=decks)
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open('w') as fh:
+        fh.write('{\n')
+        for name in ('schema', 'commit', 'branch', 'neospice_sha256', 'command', 'timeout_seconds',
+                     'kicad', 'fields', 'counts', 'nondeterministic'):
+            fh.write(f'{json.dumps(name)}: {json.dumps(baseline[name], sort_keys=True)},\n')
+        fh.write('"decks": {\n')
+        fh.write(',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}'
+                            for k, v in sorted(decks.items())))
+        fh.write('\n}\n}\n')
+    print(json.dumps(counts, indent=2))
+    print(f'nondeterministic: {len(nondeterministic)}')
+    return 0
+
+
+def is_success(record):
+    return record['exit'] == 0 and record['raw'] is not None
+
+
+def compare(baseline, current, listed):
+    """Differences between the frozen baseline and a fresh run.
+
+    `current` is {key: record}. Returns a list of (kind, key, detail).
+    """
+    problems = []
+    frozen = baseline['decks']
+    for key in sorted(frozen):
+        if key not in current:
+            problems.append(('missing', key, 'deck not run'))
+            continue
+        old = dict(zip(FIELDS, frozen[key]))
+        new = current[key]
+        if all(old[f] == new[f] for f in FIELDS):
+            continue
+        if is_success(old):
+            problems.append(('changed-success', key,
+                             [f for f in FIELDS if old[f] != new[f]]))
+        elif is_success(new):
+            problems.append(('failure->success' if key in listed else 'failure->success-unlisted',
+                             key, 'listed' if key in listed else 'not in failure-to-success file'))
+        else:
+            problems.append(('changed-failure', key, [f for f in FIELDS if old[f] != new[f]]))
+    for key in sorted(set(current) - set(frozen) - set(baseline['nondeterministic'])):
+        problems.append(('new-deck', key, 'not in baseline'))
+    return problems
+
+
+def check(args):
+    baseline = json.loads(Path(args.baseline).read_text())
+    if baseline.get('schema') != SCHEMA:
+        raise SystemExit('unsupported baseline schema')
+    neospice = Path(args.neospice).resolve()
+    jobs = build_jobs(args)
+    skip = set(baseline['nondeterministic'])
+    runs = run_all({k: v for k, v in jobs.items() if k not in skip}, neospice, args.jobs, 1)
+    current = {k: v[0] for k, v in runs.items()}
+    listed_path = Path(args.failure_to_success)
+    text = listed_path.read_text() if listed_path.exists() else ''
+    words = set(re.findall(r'[^\s`|,:;()\[\]"\'*]+', text))
+    listed = {key for key in baseline['decks'] if key in words}
+    problems = compare(baseline, current, listed)
+    for kind, key, detail in problems:
+        print(f'{kind}\t{key}\t{detail}')
+    unlisted = [p for p in problems if p[0] != 'failure->success']
+    print(f'decks checked: {len(current)}; nondeterministic skipped: {len(skip)}; '
+          f'differences: {len(problems)}; failure->success listed: {len(problems) - len(unlisted)}')
+    print('no change' if not problems else 'DIFFERENCES FOUND')
+    return 1 if unlisted else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('action', choices=('freeze', 'check'))
+    parser.add_argument('--neospice', type=Path, default=REPO / 'build/neospice')
+    parser.add_argument('--kicad-inputs', type=Path, help='frozen inputs from kicad_experiment.py freeze')
+    parser.add_argument('--kicad-corpus', type=Path, help='KiCad Models directory of the pinned revision')
+    parser.add_argument('--kicad-scope', type=Path, help='scope overlay; its excluded cases are not run')
+    parser.add_argument('--output', type=Path, default=DEFAULT_BASELINE, help='freeze: baseline file')
+    parser.add_argument('--baseline', type=Path, default=DEFAULT_BASELINE, help='check: baseline file')
+    parser.add_argument('--failure-to-success', type=Path, default=DEFAULT_FAILURE_TO_SUCCESS)
+    parser.add_argument('--jobs', type=int, default=8)
+    args = parser.parse_args(argv)
+    if bool(args.kicad_inputs) != bool(args.kicad_corpus):
+        parser.error('--kicad-inputs and --kicad-corpus go together')
+    if not 1 <= args.jobs <= 16:
+        parser.error('--jobs must be 1..16')
+    return freeze(args) if args.action == 'freeze' else check(args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
