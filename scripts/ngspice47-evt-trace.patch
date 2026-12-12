@@ -1,0 +1,1563 @@
+diff -ruN a/src/include/ngspice/evttrace.h b/src/include/ngspice/evttrace.h
+--- a/src/include/ngspice/evttrace.h
++++ b/src/include/ngspice/evttrace.h
+@@ -0,0 +1,76 @@
++#ifndef ngspice_EVTTRACE_H
++#define ngspice_EVTTRACE_H
++
++/*
++ * Event-trace instrumentation for the neospice reference build.
++ *
++ * When the environment variable NGSPICE_EVT_TRACE names a file, the
++ * functions below write one JSON object per line to that file.  Doubles
++ * are written as C99 "%a" hex-float strings.  When the variable is unset
++ * nothing is written and each hook costs one test of evt_trace_state.
++ *
++ * The hooks only read simulator state.  They never write simulator data,
++ * never call into models or UDN functions, never allocate from the heap
++ * and never print to stdout or stderr.
++ */
++
++#include "ngspice/cktdefs.h"
++#include "ngspice/mif.h"
++#include "ngspice/evt.h"
++#include "ngspice/mifdefs.h"
++#include "ngspice/mifcmdat.h"
++
++extern int evt_trace_state;     /* 0 unknown, 1 tracing, -1 off */
++int evt_trace_init(void);
++
++#define EVT_TRACE_ON \
++    (evt_trace_state > 0 || (evt_trace_state == 0 && evt_trace_init()))
++#define EVT_TRACE(call) do { if (EVT_TRACE_ON) { call; } } while (0)
++
++void evt_trace_analysis(CKTcircuit *ckt, const char *name);
++void evt_trace_history(CKTcircuit *ckt, const char *name, int rc);
++void evt_trace_marker(CKTcircuit *ckt, const char *what, int rc);
++
++void evt_trace_op_begin(CKTcircuit *ckt, long firstmode, long continuemode,
++                        int first_call);
++void evt_trace_op_solve(CKTcircuit *ckt, const char *kind, int rc);
++void evt_trace_op_alter(CKTcircuit *ckt, const char *exit_reason, int rc);
++
++void evt_trace_iter_begin(CKTcircuit *ckt);
++void evt_trace_iter_pass(CKTcircuit *ckt, int pass);
++void evt_trace_iter_end(CKTcircuit *ckt, int passes, int rc);
++void evt_trace_node_eval(CKTcircuit *ckt, int node_index, int equal);
++
++void evt_trace_inst_call(CKTcircuit *ckt, MIFinstance *inst,
++                         Mif_Call_Type_t type, Mif_Private_t *cm_data);
++void evt_trace_dc_output(CKTcircuit *ckt, int output_index, int equal);
++
++void evt_trace_set_delay(double delay, const char *source);
++void evt_trace_post_output(CKTcircuit *ckt, int output_index,
++                           Evt_Output_Event_t *event, double posted_time,
++                           double event_time, int splice);
++void evt_trace_post_inst(CKTcircuit *ckt, int inst_index, double posted_time,
++                         double event_time, const char *status);
++
++void evt_trace_dequeue(CKTcircuit *ckt, double time);
++void evt_trace_deq_output(CKTcircuit *ckt, int output_index, void *value,
++                          int equal);
++void evt_trace_deq_inst(CKTcircuit *ckt, int inst_index);
++
++void evt_trace_backup(CKTcircuit *ckt, double new_time);
++void evt_trace_accept(CKTcircuit *ckt, double time);
++void evt_trace_hybrids(CKTcircuit *ckt, int called, int num_hybrids,
++                       MIFinstance *rejecter);
++
++void evt_trace_analog_call(CKTcircuit *ckt, MIFinstance *inst,
++                           Mif_Private_t *cm_data, int pert);
++
++void evt_trace_step_plan(CKTcircuit *ckt, const char *kind, double time,
++                         double brk0, double brk1);
++void evt_trace_step_event(CKTcircuit *ckt, const char *kind, double time);
++void evt_trace_step_attempt(const char *kind, double time, double delta,
++                            long mode);
++void evt_trace_step_outcome(CKTcircuit *ckt, const char *kind,
++                            const char *outcome, int conv, double time);
++
++#endif
+diff -ruN a/src/spicelib/analysis/dcop.c b/src/spicelib/analysis/dcop.c
+--- a/src/spicelib/analysis/dcop.c
++++ b/src/spicelib/analysis/dcop.c
+@@ -15,6 +15,7 @@
+ #include "ngspice/evt.h"
+ #include "ngspice/evtproto.h"
+ #include "ngspice/ipctiein.h"
++#include "ngspice/evttrace.h"
+ /* gtri - end - wbk */
+ #endif
+ 
+@@ -60,6 +61,7 @@
+ #ifdef XSPICE
+ /* gtri - begin - wbk - 6/10/91 - Call EVTop if event-driven instances exist */
+     if(ckt->evt->counts.num_insts != 0) {
++        EVT_TRACE(evt_trace_analysis(ckt, "dcop"));
+         /* use new DCOP algorithm */
+         converged = EVTop(ckt,
+                     (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITJCT,
+@@ -69,6 +71,7 @@
+         EVTdump(ckt, IPC_ANAL_DCOP, 0.0);
+ 	
+         EVTop_save(ckt, MIF_TRUE, 0.0);
++        EVT_TRACE(evt_trace_history(ckt, "dcop", converged));
+ 	/* gtri - end - wbk - 6/10/91 - Call EVTop if event-driven instances exist */
+ 	} else
+         /* If no event-driven instances, do what SPICE normally does */
+diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
+--- a/src/spicelib/analysis/dctran.c
++++ b/src/spicelib/analysis/dctran.c
+@@ -33,6 +33,8 @@
+ #include "ngspice/mif.h"
+ #include "ngspice/evtproto.h"
+ #include "ngspice/ipctiein.h"
++#include "ngspice/evttrace.h"
++#define TRAN_TRACE(call) do { if (ckt->evt->counts.num_insts > 0) EVT_TRACE(call); } while (0)
+ #endif
+ 
+ #ifdef SHARED_MODULE
+@@ -222,6 +224,7 @@
+ 
+         /* Call EVTop if event-driven instances exist */
+         if(ckt->evt->counts.num_insts != 0) {
++            EVT_TRACE(evt_trace_analysis(ckt, "tran"));
+             /* use new DCOP algorithm */
+             converged = EVTop(ckt,
+                         (ckt->CKTmode & MODEUIC) | MODETRANOP | MODEINITJCT,
+@@ -265,6 +268,7 @@
+         /* return upon failure to converge during op */
+         if (converged != 0) {
+             SPfrontEnd->OUTendPlot(job->TRANplot);
++            TRAN_TRACE(evt_trace_history(ckt, "tran", converged));
+             return(converged);
+         }
+ #ifdef XSPICE
+@@ -450,6 +454,7 @@
+ 
+         /* Final return from tran upon success */
+         ckt->CKTag[0] = ckt->CKTag[1] = 0.;
++        TRAN_TRACE(evt_trace_history(ckt, "tran", OK));
+         return(OK);
+     }
+     if(SPfrontEnd->IFpauseTest()) {
+@@ -603,6 +608,9 @@
+         ckt->CKTdelmin, 0, &ckt->CKTstat->STATrejected, 0);
+ #endif
+ 
++    TRAN_TRACE(evt_trace_step_plan(ckt, "tran", ckt->CKTtime,
++                                   ckt->CKTbreaks[0], ckt->CKTbreaks[1]));
++
+     /* Do event solution */
+     if(ckt->evt->counts.num_insts > 0) {
+ 
+@@ -639,6 +647,7 @@
+                     g_mif_info.breakpoint.last = ckt->CKTtime + ckt->CKTdelta;
+                 }
+             }
++            EVT_TRACE(evt_trace_step_event(ckt, "tran", ckt->CKTtime));
+ 
+         } /* end while next event time <= next analog time */
+     } /* end if there are event instances */
+@@ -703,6 +712,8 @@
+         /* Set evt_step */
+         if(ckt->evt->counts.num_insts > 0) {
+             g_mif_info.circuit.evt_step = ckt->CKTtime;
++            EVT_TRACE(evt_trace_step_attempt("tran", ckt->CKTtime,
++                                             ckt->CKTdelta, ckt->CKTmode));
+         }
+ #endif
+         /* Central solver step */
+@@ -739,6 +750,8 @@
+                 ckt->CKTmode = (ckt->CKTmode&MODEUIC) | MODETRAN | MODEINITTRAN;
+             }
+             ckt->CKTorder = 1;
++            TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "nonconv",
++                                              converged, ckt->CKTtime));
+ 
+ #ifdef XSPICE
+         /* Add Breakpoint stuff */
+@@ -759,6 +772,8 @@
+                 ckt->CKTmode = (ckt->CKTmode&MODEUIC)|MODETRAN | MODEINITTRAN;
+             }
+             ckt->CKTorder = 1;
++            TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "past_breakpoint",
++                                              converged, ckt->CKTtime));
+ #endif
+ 
+         } else {
+@@ -783,6 +798,8 @@
+ #endif
+                 firsttime = 0;
+ #if !defined SHARED_MODULE
++                TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "first",
++                                                  converged, ckt->CKTtime));
+                 /* no check on first time point */
+                 goto nextTime; /* line 373 */
+ #else
+@@ -870,6 +887,8 @@
+ #endif
+ 
+ #if !defined SHARED_MODULE
++                TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "accept",
++                                                  converged, ckt->CKTtime));
+                 /* trapezoidal */
+                 goto nextTime;  /* line 373 */
+ #else
+@@ -891,6 +910,8 @@
+                 (void)printf(
+                     "delta set to truncation error result: point rejected\n");
+ #endif
++                TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "trunc_reject",
++                                                  converged, ckt->CKTtime));
+             }
+         }
+         /* Set the new delta to delmin (minimum delta allowed). However:
+@@ -902,13 +923,18 @@
+ #ifdef STEPDEBUG
+                 (void)printf("delta at delmin\n");
+ #endif
++                TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "delmin",
++                                                  converged, ckt->CKTtime));
+             } else {
++                TRAN_TRACE(evt_trace_step_outcome(ckt, "tran", "too_small",
++                                                  converged, ckt->CKTtime));
+                 UPDATE_STATS(DOING_TRAN);
+                 errMsg = CKTtrouble(ckt, "Timestep too small");
+                 SPfrontEnd->OUTendPlot(job->TRANplot);
+                 job->TRANplot = NULL;
+                 UPDATE_STATS(0);
+                 ckt->CKTag[0] = ckt->CKTag[1] = 0.;
++                TRAN_TRACE(evt_trace_history(ckt, "tran", E_TIMESTEP));
+                 /* return upon convergence failure */
+                 return(E_TIMESTEP);
+             }
+diff -ruN a/src/spicelib/analysis/optran.c b/src/spicelib/analysis/optran.c
+--- a/src/spicelib/analysis/optran.c
++++ b/src/spicelib/analysis/optran.c
+@@ -31,6 +31,8 @@
+ #include "ngspice/mif.h"
+ #include "ngspice/evtproto.h"
+ #include "ngspice/ipctiein.h"
++#include "ngspice/evttrace.h"
++#define OPTRAN_TRACE(call) do { if (ckt->evt->counts.num_insts > 0) EVT_TRACE(call); } while (0)
+ /* gtri - end - wbk - Add headers */
+ #endif
+ 
+@@ -319,6 +321,8 @@
+        we don't use optran */
+     if (nooptran)
+         return oldconverged;
++
++    OPTRAN_TRACE(evt_trace_marker(ckt, "optran_begin", oldconverged));
+ /*
+     ACAN *acjob = (ACAN *) ckt->CKTcurJob;
+     TRANan *trjob = (TRANan *) ckt->CKTcurJob;
+@@ -485,6 +489,7 @@
+         ckt->CKTmaxStep = prevmaxstepsize;
+         ckt->CKTstep = prevstepsize;
+         ckt->CKTag[0] = ckt->CKTag[1] = 0.;
++        OPTRAN_TRACE(evt_trace_marker(ckt, "optran_end", OK));
+         return(OK);
+     }
+ 
+@@ -594,6 +599,9 @@
+         ckt->CKTdelmin, 0, &ckt->CKTstat->STATrejected, 0);
+ #endif
+ 
++    OPTRAN_TRACE(evt_trace_step_plan(ckt, "optran", optime,
++                                     opbreaks[0], opbreaks[1]));
++
+ /* gtri - begin - wbk - Do event solution */
+ 
+     if(ckt->evt->counts.num_insts > 0) {
+@@ -631,6 +639,7 @@
+                     g_mif_info.breakpoint.last = optime + ckt->CKTdelta;
+                 }
+             }
++            EVT_TRACE(evt_trace_step_event(ckt, "optran", optime));
+ 
+         } /* end while next event time <= next analog time */
+     } /* end if there are event instances */
+@@ -697,6 +706,8 @@
+ 
+         if(ckt->evt->counts.num_insts > 0) {
+             g_mif_info.circuit.evt_step = optime;
++            EVT_TRACE(evt_trace_step_attempt("optran", optime, ckt->CKTdelta,
++                                             ckt->CKTmode));
+         }
+ /* gtri - end - wbk - Set evt_step */
+ #endif
+@@ -738,6 +749,8 @@
+                 ckt->CKTmode = (ckt->CKTmode&MODEUIC) | MODETRAN | MODEINITTRAN;
+             }
+             ckt->CKTorder = 1;
++            OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "nonconv",
++                                                converged, optime));
+ 
+ #ifdef XSPICE
+ /* gtri - begin - wbk - Add Breakpoint stuff */
+@@ -753,6 +766,8 @@
+                 ckt->CKTmode = (ckt->CKTmode&MODEUIC)|MODETRAN | MODEINITTRAN;
+             }
+             ckt->CKTorder = 1;
++            OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "past_breakpoint",
++                                                converged, optime));
+ 
+ /* gtri - end - wbk - Add Breakpoint stuff */
+ #endif
+@@ -761,6 +776,8 @@
+             if (firsttime) {
+                 firsttime = 0;
+ #if !defined SHARED_MODULE
++                OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "first",
++                                                    converged, optime));
+                 goto nextTime;  /* no check on
+                                  * first time point
+                                  */
+@@ -792,6 +809,8 @@
+                 ckt->CKTdelta = newdelta;
+ 
+ #if !defined SHARED_MODULE
++                OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "accept",
++                                                    converged, optime));
+                 /* go to 650 - trapezoidal */
+                 goto nextTime;
+ #else
+@@ -808,15 +827,22 @@
+ #endif
+ 
+                 ckt->CKTdelta = newdelta;
++                OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "trunc_reject",
++                                                    converged, optime));
+             }
+         }
+ 
+         if (ckt->CKTdelta <= ckt->CKTdelmin) {
+             if (olddelta > ckt->CKTdelmin) {
+                 ckt->CKTdelta = ckt->CKTdelmin;
++                OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "delmin",
++                                                    converged, optime));
+             } else {
++                OPTRAN_TRACE(evt_trace_step_outcome(ckt, "optran", "too_small",
++                                                    converged, optime));
+                 errMsg = CKTtrouble(ckt, "Timestep too small");
+                 tfree(opbreaks);
++                OPTRAN_TRACE(evt_trace_marker(ckt, "optran_end", E_TIMESTEP));
+                 return(E_TIMESTEP);
+             }
+         }
+diff -ruN a/src/xspice/cm/cmevt.c b/src/xspice/cm/cmevt.c
+--- a/src/xspice/cm/cmevt.c
++++ b/src/xspice/cm/cmevt.c
+@@ -46,6 +46,7 @@
+ #include "ngspice/evt.h"
+ 
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ /*
+@@ -247,6 +248,9 @@
+          g_mif_info.circuit.call_type == MIF_EVENT_DRIVEN)) {
+         g_mif_info.errmsg =
+           "ERROR - cm_event_queue() - Event time cannot be <= current time\n";
++        EVT_TRACE(evt_trace_post_inst(ckt, here->inst_index,
++                                      g_mif_info.circuit.evt_step, time,
++                                      "rejected"));
+         return(MIF_ERROR);
+     }
+ 
+diff -ruN a/src/xspice/evt/evtaccept.c b/src/xspice/evt/evtaccept.c
+--- a/src/xspice/evt/evtaccept.c
++++ b/src/xspice/evt/evtaccept.c
+@@ -47,6 +47,7 @@
+ #include "ngspice/evt.h"
+ #include "ngspice/evtudn.h"
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ 
+@@ -81,6 +82,8 @@
+     if(ckt->evt->counts.num_insts == 0)
+         return;
+ 
++    EVT_TRACE(evt_trace_accept(ckt, time));
++
+     /* Get often used pointers */
+     inst_queue = &(ckt->evt->queue.inst);
+     output_queue = &(ckt->evt->queue.output);
+diff -ruN a/src/xspice/evt/evtbackup.c b/src/xspice/evt/evtbackup.c
+--- a/src/xspice/evt/evtbackup.c
++++ b/src/xspice/evt/evtbackup.c
+@@ -48,6 +48,7 @@
+ #include "ngspice/evt.h"
+ 
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ 
+@@ -94,6 +95,7 @@
+     double      new_time)   /* the time to backup to */
+ {
+ 
++    EVT_TRACE(evt_trace_backup(ckt, new_time));
+ 
+     /* Backup the node data */
+     EVTbackup_node_data(ckt, new_time);
+diff -ruN a/src/xspice/evt/evtcall_hybrids.c b/src/xspice/evt/evtcall_hybrids.c
+--- a/src/xspice/evt/evtcall_hybrids.c
++++ b/src/xspice/evt/evtcall_hybrids.c
+@@ -49,6 +49,7 @@
+ #include "ngspice/evt.h"
+ 
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ /*
+@@ -83,4 +84,8 @@
+             break;
+         }
+     }
++
++    EVT_TRACE(evt_trace_hybrids(ckt, (i < num_hybrids) ? i + 1 : num_hybrids,
++                                num_hybrids,
++                                (i < num_hybrids) ? hybrids[i] : NULL));
+ }
+diff -ruN a/src/xspice/evt/evtdeque.c b/src/xspice/evt/evtdeque.c
+--- a/src/xspice/evt/evtdeque.c
++++ b/src/xspice/evt/evtdeque.c
+@@ -47,6 +47,7 @@
+ #include "ngspice/evtudn.h"
+ 
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ static void EVTdequeue_output(CKTcircuit *ckt, double time);
+@@ -73,6 +74,8 @@
+     double      time)      /* The event time of the events to dequeue */
+ {
+ 
++    EVT_TRACE(evt_trace_dequeue(ckt, time));
++
+     /* Take all items on output queue with matching time */
+     /* and set changed flags in output queue */
+     EVTdequeue_output(ckt, time);
+@@ -242,6 +245,7 @@
+             inst_queue->to_call_index[(inst_queue->num_to_call)++] =
+                     index;
+         }
++        EVT_TRACE(evt_trace_deq_inst(ckt, index));
+ 
+         /* Move current to point to next item in list */
+         inst_queue->current[index] = &(inst->next);
+@@ -360,4 +364,6 @@
+                     output_index;
+         }
+     }
++
++    EVT_TRACE(evt_trace_deq_output(ckt, output_index, value, equal));
+ }
+diff -ruN a/src/xspice/evt/evtdump.c b/src/xspice/evt/evtdump.c
+--- a/src/xspice/evt/evtdump.c
++++ b/src/xspice/evt/evtdump.c
+@@ -360,3 +360,6 @@
+ 
+ 
+ #endif
++
++/* neospice event trace writer */
++#include "evttrace.c"
+diff -ruN a/src/xspice/evt/evtiter.c b/src/xspice/evt/evtiter.c
+--- a/src/xspice/evt/evtiter.c
++++ b/src/xspice/evt/evtiter.c
+@@ -49,6 +49,7 @@
+ #include "ngspice/evtudn.h"
+ 
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ /*
+@@ -141,10 +142,13 @@
+     rhs = node_data->rhs;
+     rhsold = node_data->rhsold;
+ 
++    EVT_TRACE(evt_trace_iter_begin(ckt));
+ 
+     /* Loop until no more output change, or too many passes through loop */
+     for(passes = 0; passes < evt->limits.max_event_passes; passes++) {
+ 
++        EVT_TRACE(evt_trace_iter_pass(ckt, passes));
++
+ 
+         /* Create list of nodes to evaluate from list of changed outputs */
+         num_changed = output_queue->num_changed;
+@@ -226,6 +230,8 @@
+                 } /* end while instances with inputs on node */
+             } /* end if not equal */
+ 
++            EVT_TRACE(evt_trace_node_eval(ckt, node_index, equal));
++
+             /* If transient analysis mode */
+             /* Save the node data onto the node results list and mark */
+             /* that it has been modified, even if the */
+@@ -267,8 +273,10 @@
+ 
+ 
+         /* If no outputs changed, iteration is over, so return with success! */
+-        if(output_queue->num_changed == 0)
++        if(output_queue->num_changed == 0) {
++            EVT_TRACE(evt_trace_iter_end(ckt, passes + 1, 0));
+             return(0);
++        }
+ 
+     } /* end for */
+ 
+@@ -291,6 +299,7 @@
+ 
+     SPfrontEnd->IFerrorf (ERR_WARNING,
+         "Too many iteration passes in event-driven circuits");
++    EVT_TRACE(evt_trace_iter_end(ckt, passes, E_ITERLIM));
+     return(E_ITERLIM);
+ 
+ }
+diff -ruN a/src/xspice/evt/evtload.c b/src/xspice/evt/evtload.c
+--- a/src/xspice/evt/evtload.c
++++ b/src/xspice/evt/evtload.c
+@@ -50,6 +50,7 @@
+ 
+ #include "ngspice/mifproto.h"
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ #include "ngspice/cmproto.h"
+ 
+ 
+@@ -246,6 +247,8 @@
+     /* Call the code model */
+     /* ******************* */
+ 
++    EVT_TRACE(evt_trace_inst_call(ckt, inst, type, &cm_data));
++
+     mod_type = MIFmodPtr(inst)->MIFmodType;
+     DEVices[mod_type]->DEVpublic.cm_func (&cm_data);
+ 
+@@ -528,6 +531,7 @@
+ 
+     if (port->invert)
+         g_evt_udn_info[udn_index]->invert(output_event->value);
++    EVT_TRACE(evt_trace_set_delay(delay, "schedule"));
+     EVTqueue_output(g_mif_info.ckt, port->evt_data.output_index,
+                     udn_index, output_event,
+                     g_mif_info.circuit.evt_step,
+@@ -599,6 +603,7 @@
+             g_evt_udn_info[udn_index]->invert
+                 (output_event->value);
+         /* Add it to the queue */
++        EVT_TRACE(evt_trace_set_delay(delay, "output"));
+         EVTqueue_output(ckt, output_index, udn_index, output_event,
+                         g_mif_info.circuit.evt_step,
+                         g_mif_info.circuit.evt_step + delay);
+@@ -652,6 +657,7 @@
+             }
+         }
+ 
++        EVT_TRACE(evt_trace_dc_output(ckt, output_index, equal));
+         return;
+ 
+     } /* end else process immediately */
+diff -ruN a/src/xspice/evt/evtop.c b/src/xspice/evt/evtop.c
+--- a/src/xspice/evt/evtop.c
++++ b/src/xspice/evt/evtop.c
+@@ -48,6 +48,7 @@
+ #include "ngspice/evt.h"
+ #include "ngspice/enh.h"
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ #include "ngspice/evtudn.h"
+ 
+ 
+@@ -112,6 +113,8 @@
+         inst_queue->num_to_call = num_insts;
+     }
+ 
++    EVT_TRACE(evt_trace_op_begin(ckt, firstmode, continuemode, first_call));
++
+ 
+     /* Alternate between event-driven and analog solutions until */
+     /* there are no changed event-driven outputs */
+@@ -124,8 +127,10 @@
+ 
+         ckt->CKTmode = firstmode;
+         converged = EVTiter(ckt);
+-        if(converged != 0)
++        if(converged != 0) {
++            EVT_TRACE(evt_trace_op_alter(ckt, "evtiter_fail", converged));
+             return(converged);
++        }
+ 
+         /* Now do analog solution for current state of hybrid outputs */
+ 
+@@ -136,20 +141,27 @@
+                               firstmode,
+                               continuemode,
+                               max_iter);
+-            if(converged != 0)
++            EVT_TRACE(evt_trace_op_solve(ckt, "CKTop", converged));
++            if(converged != 0) {
++                EVT_TRACE(evt_trace_op_alter(ckt, "solve_fail", converged));
+                 return(converged);
++            }
+         }
+         /* Otherwise attempt to converge with mode = continuemode */
+         else {
+             ckt->CKTmode = continuemode;
+             converged = NIiter(ckt,max_iter);
++            EVT_TRACE(evt_trace_op_solve(ckt, "NIiter", converged));
+             if(converged != 0) {
+                 converged = CKTop(ckt,
+                               firstmode,
+                               continuemode,
+                               max_iter);
+-                if(converged != 0)
++                EVT_TRACE(evt_trace_op_solve(ckt, "CKTop_fallback", converged));
++                if(converged != 0) {
++                    EVT_TRACE(evt_trace_op_alter(ckt, "solve_fail", converged));
+                     return(converged);
++                }
+             }
+         }
+ 
+@@ -161,13 +173,17 @@
+ 
+         /* If .option card specified not to alternate solutions, exit */
+         /* immediately with this first pass solution */
+-        if(! ckt->evt->options.op_alternate)
++        if(! ckt->evt->options.op_alternate) {
++            EVT_TRACE(evt_trace_op_alter(ckt, "noopalter", 0));
+             return(0);
++        }
+ 
+         /* If no hybrid instances produced different event outputs, */
+         /* alternation is completed, so exit */
+-        if(ckt->evt->queue.output.num_changed == 0)
++        if(ckt->evt->queue.output.num_changed == 0) {
++            EVT_TRACE(evt_trace_op_alter(ckt, "nochange", 0));
+             return(0);
++        }
+ 
+         /* If too many alternations, exit with error */
+         if(ckt->evt->data.statistics->op_alternations >=
+@@ -194,9 +210,12 @@
+             }
+             FREE(err_msg);
+ 
++            EVT_TRACE(evt_trace_op_alter(ckt, "maxopalter", E_ITERLIM));
+             return(E_ITERLIM);
+         }
+ 
++        EVT_TRACE(evt_trace_op_alter(ckt, "continue", 0));
++
+     } /* end forever */
+ }
+ 
+diff -ruN a/src/xspice/evt/evtqueue.c b/src/xspice/evt/evtqueue.c
+--- a/src/xspice/evt/evtqueue.c
++++ b/src/xspice/evt/evtqueue.c
+@@ -58,6 +58,7 @@
+ #include "ngspice/evtudn.h"
+ 
+ #include "ngspice/evtproto.h"
++#include "ngspice/evttrace.h"
+ 
+ 
+ 
+@@ -154,6 +155,9 @@
+         output_queue->pending_index[(output_queue->num_pending)++] =
+                 output_index;
+     }
++
++    EVT_TRACE(evt_trace_post_output(ckt, output_index, new_event,
++                                    posted_time, event_time, splice));
+ }
+ 
+ 
+@@ -202,6 +206,8 @@
+     while(*here) {
+         /* If there's an event with the same time, don't duplicate it */
+         if(event_time == (*here)->event_time) {
++            EVT_TRACE(evt_trace_post_inst(ckt, inst_index, posted_time,
++                                          event_time, "duplicate"));
+             return;
+         }    
+         else if(event_time < (*here)->event_time) {
+@@ -248,4 +254,7 @@
+         inst_queue->pending_index[(inst_queue->num_pending)++] =
+                 inst_index;
+     }
++
++    EVT_TRACE(evt_trace_post_inst(ckt, inst_index, posted_time, event_time,
++                                  "queued"));
+ }
+diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
+--- a/src/xspice/evt/evttrace.c
++++ b/src/xspice/evt/evttrace.c
+@@ -0,0 +1,806 @@
++/*
++ * Event-trace writer for the neospice reference build (see
++ * ngspice/evttrace.h).  This file is compiled as part of evtdump.c
++ * (#include at the end of that file), so the build files are unchanged.
++ *
++ * Output: one JSON object per line.  Key "r" names the record type and key
++ * "n" is a running sequence number.  Doubles are strings holding the C99
++ * "%a" hex-float form.  Digital values are two-character strings: state
++ * 0/1/U followed by strength s/r/z/u.  Real values are hex-float strings,
++ * int values are JSON integers.
++ *
++ * The writer uses a static buffer and write(2), so it never touches the
++ * heap and never interleaves with the simulator's own stdio streams.
++ */
++
++#include <fcntl.h>
++#include <unistd.h>
++#include <stdlib.h>
++#include <string.h>
++#include <stdio.h>
++
++#include "ngspice/evttrace.h"
++#include "ngspice/evtudn.h"
++#include "ngspice/cmtypes.h"
++
++int evt_trace_state = 0;
++
++static int            tr_fd = -1;
++static char           tr_buf[1 << 16];
++static size_t         tr_len = 0;
++static unsigned long  tr_seq = 0;
++
++/* Delay operand for the next post_output record. */
++static int            tr_delay_set = 0;
++static double         tr_delay = 0.0;
++static const char    *tr_delay_src = NULL;
++
++/* Step attempt for the next step outcome record. */
++static int            tr_att_set = 0;
++static const char    *tr_att_kind = "";
++static double         tr_att_time = 0.0;
++static double         tr_att_delta = 0.0;
++static long           tr_att_mode = 0;
++
++
++static void tr_flush(void)
++{
++    size_t off = 0;
++    while (off < tr_len) {
++        ssize_t n = write(tr_fd, tr_buf + off, tr_len - off);
++        if (n <= 0)
++            break;
++        off += (size_t) n;
++    }
++    tr_len = 0;
++}
++
++static void tr_atexit(void)
++{
++    if (tr_fd >= 0) {
++        tr_flush();
++        close(tr_fd);
++        tr_fd = -1;
++    }
++    evt_trace_state = -1;
++}
++
++int evt_trace_init(void)
++{
++    const char *path = getenv("NGSPICE_EVT_TRACE");
++    if (!path || !*path) {
++        evt_trace_state = -1;
++        return 0;
++    }
++    tr_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++    if (tr_fd < 0) {
++        evt_trace_state = -1;
++        return 0;
++    }
++    evt_trace_state = 1;
++    atexit(tr_atexit);
++    return 1;
++}
++
++static void tr_put(const char *s, size_t n)
++{
++    if (tr_len + n > sizeof(tr_buf))
++        tr_flush();
++    if (n > sizeof(tr_buf)) {
++        size_t off = 0;
++        while (off < n) {
++            ssize_t w = write(tr_fd, s + off, n - off);
++            if (w <= 0)
++                break;
++            off += (size_t) w;
++        }
++        return;
++    }
++    memcpy(tr_buf + tr_len, s, n);
++    tr_len += n;
++}
++
++static void tr_puts(const char *s)
++{
++    tr_put(s, strlen(s));
++}
++
++static void tr_str_raw(const char *s)
++{
++    char esc[8];
++    tr_put("\"", 1);
++    if (s) {
++        for (; *s; s++) {
++            unsigned char c = (unsigned char) *s;
++            if (c == '"' || c == '\\') {
++                esc[0] = '\\';
++                esc[1] = (char) c;
++                tr_put(esc, 2);
++            } else if (c < 0x20) {
++                snprintf(esc, sizeof(esc), "\\u%04x", c);
++                tr_put(esc, 6);
++            } else {
++                tr_put(s, 1);
++            }
++        }
++    }
++    tr_put("\"", 1);
++}
++
++static void tr_dbl_raw(double v)
++{
++    char tmp[64];
++    int n = snprintf(tmp, sizeof(tmp), "\"%a\"", v);
++    tr_put(tmp, (size_t) n);
++}
++
++static void tr_long_raw(long v)
++{
++    char tmp[32];
++    int n = snprintf(tmp, sizeof(tmp), "%ld", v);
++    tr_put(tmp, (size_t) n);
++}
++
++static void tr_key(const char *k)
++{
++    tr_put(",\"", 2);
++    tr_puts(k);
++    tr_put("\":", 2);
++}
++
++static void tr_begin(const char *type)
++{
++    tr_puts("{\"r\":\"");
++    tr_puts(type);
++    tr_puts("\",\"n\":");
++    tr_long_raw((long) tr_seq++);
++}
++
++static void tr_end(void)
++{
++    tr_put("}\n", 2);
++}
++
++static void tr_dbl(const char *k, double v) { tr_key(k); tr_dbl_raw(v); }
++static void tr_long(const char *k, long v) { tr_key(k); tr_long_raw(v); }
++static void tr_str(const char *k, const char *s)
++{
++    tr_key(k);
++    if (s)
++        tr_str_raw(s);
++    else
++        tr_puts("null");
++}
++static void tr_bool(const char *k, int v)
++{
++    tr_key(k);
++    tr_puts(v ? "true" : "false");
++}
++
++static const char *tr_anal_name(int anal_type)
++{
++    switch (anal_type) {
++    case MIF_DC:   return "DC";
++    case MIF_AC:   return "AC";
++    case MIF_TRAN: return "TRAN";
++    case MIF_NOI:  return "NOI";
++    default:       return "?";
++    }
++}
++
++static const char *tr_call_name(int call_type)
++{
++    switch (call_type) {
++    case MIF_ANALOG:       return "ANALOG";
++    case MIF_EVENT_DRIVEN: return "EVENT";
++    case MIF_STEP_PENDING: return "STEP_PENDING";
++    default:               return "?";
++    }
++}
++
++/* Typed value of a UDN structure, for the node type of node_index. */
++static void tr_value_raw(CKTcircuit *ckt, int node_index, void *value)
++{
++    static const char states[] = "01U";
++    static const char strengths[] = "srzu";
++    Evt_Node_Info_t *info;
++    const char *type;
++    char tmp[4];
++
++    if (!value || node_index < 0 || node_index >= ckt->evt->counts.num_nodes) {
++        tr_puts("null");
++        return;
++    }
++    info = ckt->evt->info.node_table[node_index];
++    type = g_evt_udn_info[info->udn_index]->name;
++    if (strcmp(type, "d") == 0) {
++        Digital_t *d = (Digital_t *) value;
++        tmp[0] = ((unsigned) d->state < 3) ? states[d->state] : '?';
++        tmp[1] = ((unsigned) d->strength < 4) ? strengths[d->strength] : '?';
++        tmp[2] = '\0';
++        tr_str_raw(tmp);
++    } else if (strcmp(type, "real") == 0) {
++        tr_dbl_raw(*(double *) value);
++    } else if (strcmp(type, "int") == 0) {
++        tr_long_raw((long) *(int *) value);
++    } else {
++        tr_puts("{\"udn\":");
++        tr_str_raw(type);
++        tr_puts("}");
++    }
++}
++
++static void tr_value(CKTcircuit *ckt, const char *k, int node_index,
++                     void *value)
++{
++    tr_key(k);
++    tr_value_raw(ckt, node_index, value);
++}
++
++
++/* ------------------------------------------------------------------ */
++/* Analysis boundaries                                                */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_analysis(CKTcircuit *ckt, const char *name)
++{
++    Evt_Ckt_Data_t *evt = ckt->evt;
++    int i, k;
++
++    tr_begin("analysis");
++    tr_str("name", name);
++    tr_long("num_insts", evt->counts.num_insts);
++    tr_long("num_hybrids", evt->counts.num_hybrids);
++    tr_long("num_nodes", evt->counts.num_nodes);
++    tr_long("num_outputs", evt->counts.num_outputs);
++    tr_long("num_ports", evt->counts.num_ports);
++    tr_long("max_event_passes", evt->limits.max_event_passes);
++    tr_long("max_op_alternations", evt->limits.max_op_alternations);
++    tr_bool("op_alternate", evt->options.op_alternate);
++    tr_end();
++
++    for (i = 0; i < evt->counts.num_nodes; i++) {
++        Evt_Node_Info_t *ni = evt->info.node_table[i];
++        tr_begin("node");
++        tr_long("node", i);
++        tr_str("name", ni->name);
++        tr_str("type", g_evt_udn_info[ni->udn_index]->name);
++        tr_long("num_outputs", ni->num_outputs);
++        tr_long("num_insts", ni->num_insts);
++        tr_bool("invert", ni->invert);
++        tr_bool("save", ni->save);
++        tr_end();
++    }
++    for (i = 0; i < evt->counts.num_insts; i++) {
++        MIFinstance *inst = evt->info.inst_table[i]->inst_ptr;
++        int hybrid = 0;
++        for (k = 0; k < evt->counts.num_hybrids; k++)
++            if (evt->info.hybrids[k] == inst)
++                hybrid = 1;
++        tr_begin("inst");
++        tr_long("inst", i);
++        tr_str("name", inst->MIFname);
++        tr_bool("analog", inst->analog);
++        tr_bool("hybrid", hybrid);
++        tr_end();
++    }
++    for (i = 0; i < evt->counts.num_outputs; i++) {
++        Evt_Output_Info_t *oi = evt->info.output_table[i];
++        Evt_Port_Info_t *pi = evt->info.port_table[oi->port_index];
++        tr_begin("output");
++        tr_long("out", i);
++        tr_long("node", oi->node_index);
++        tr_long("subindex", oi->output_subindex);
++        tr_long("inst", oi->inst_index);
++        tr_str("inst_name", pi->inst_name);
++        tr_str("conn", pi->conn_name);
++        tr_long("port", pi->port_num);
++        tr_end();
++    }
++}
++
++void evt_trace_history(CKTcircuit *ckt, const char *name, int rc)
++{
++    Evt_Ckt_Data_t *evt = ckt->evt;
++    int i, k;
++
++    tr_begin("history");
++    tr_str("analysis", name);
++    tr_long("rc", rc);
++    tr_key("nodes");
++    tr_put("[", 1);
++    for (i = 0; i < evt->counts.num_nodes; i++) {
++        Evt_Node_Info_t *ni = evt->info.node_table[i];
++        Evt_Node_t *e;
++        if (i > 0)
++            tr_put(",", 1);
++        tr_puts("{\"node\":");
++        tr_long_raw(i);
++        tr_puts(",\"name\":");
++        tr_str_raw(ni->name);
++        tr_puts(",\"type\":");
++        tr_str_raw(g_evt_udn_info[ni->udn_index]->name);
++        tr_puts(",\"entries\":[");
++        for (e = evt->data.node->head[i]; e; e = e->next) {
++            if (e != evt->data.node->head[i])
++                tr_put(",", 1);
++            tr_puts("{\"step\":");
++            tr_dbl_raw(e->step);
++            tr_puts(",\"op\":");
++            tr_puts(e->op ? "true" : "false");
++            tr_puts(",\"val\":");
++            tr_value_raw(ckt, i, e->node_value);
++            if (ni->num_outputs > 1 && e->output_value) {
++                tr_puts(",\"drv\":[");
++                for (k = 0; k < ni->num_outputs; k++) {
++                    if (k > 0)
++                        tr_put(",", 1);
++                    tr_value_raw(ckt, i, e->output_value[k]);
++                }
++                tr_put("]", 1);
++            }
++            tr_put("}", 1);
++        }
++        tr_puts("]}");
++    }
++    tr_put("]", 1);
++    tr_end();
++    tr_flush();
++}
++
++void evt_trace_marker(CKTcircuit *ckt, const char *what, int rc)
++{
++    NG_IGNORE(ckt);
++    tr_begin("marker");
++    tr_str("what", what);
++    tr_long("rc", rc);
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* EVTop                                                              */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_op_begin(CKTcircuit *ckt, long firstmode, long continuemode,
++                        int first_call)
++{
++    tr_begin("op_begin");
++    tr_long("firstmode", firstmode);
++    tr_long("continuemode", continuemode);
++    tr_bool("first_call", first_call);
++    tr_long("alternations", ckt->evt->data.statistics->op_alternations);
++    tr_long("num_to_call", ckt->evt->queue.inst.num_to_call);
++    tr_end();
++}
++
++void evt_trace_op_solve(CKTcircuit *ckt, const char *kind, int rc)
++{
++    tr_begin("op_solve");
++    tr_str("kind", kind);
++    tr_long("rc", rc);
++    tr_long("mode", ckt->CKTmode);
++    tr_end();
++}
++
++void evt_trace_op_alter(CKTcircuit *ckt, const char *exit_reason, int rc)
++{
++    tr_begin("op_alter");
++    tr_long("alternations", ckt->evt->data.statistics->op_alternations);
++    tr_long("num_changed", ckt->evt->queue.output.num_changed);
++    tr_str("exit", exit_reason);
++    tr_long("rc", rc);
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* EVTiter                                                            */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_iter_begin(CKTcircuit *ckt)
++{
++    tr_begin("iter_begin");
++    tr_str("anal", tr_anal_name(g_mif_info.circuit.anal_type));
++    tr_dbl("evt_step", g_mif_info.circuit.evt_step);
++    tr_long("mode", ckt->CKTmode);
++    tr_long("num_changed", ckt->evt->queue.output.num_changed);
++    tr_long("num_to_call", ckt->evt->queue.inst.num_to_call);
++    tr_end();
++}
++
++void evt_trace_iter_pass(CKTcircuit *ckt, int pass)
++{
++    NG_IGNORE(ckt);
++    tr_begin("iter_pass");
++    tr_long("pass", pass);
++    tr_end();
++}
++
++void evt_trace_iter_end(CKTcircuit *ckt, int passes, int rc)
++{
++    NG_IGNORE(ckt);
++    tr_begin("iter_end");
++    tr_long("passes", passes);
++    tr_long("rc", rc);
++    tr_end();
++}
++
++void evt_trace_node_eval(CKTcircuit *ckt, int node_index, int equal)
++{
++    Evt_Node_Info_t *ni = ckt->evt->info.node_table[node_index];
++    Evt_Node_t *rhs = &(ckt->evt->data.node->rhs[node_index]);
++    Evt_Node_t *rhsold = &(ckt->evt->data.node->rhsold[node_index]);
++    int k;
++
++    tr_begin("node_eval");
++    tr_long("node", node_index);
++    tr_str("name", ni->name);
++    tr_value(ckt, "val", node_index, rhsold->node_value);
++    tr_bool("changed", !equal);
++    if (ni->num_outputs > 1) {
++        tr_key("drv");
++        tr_put("[", 1);
++        for (k = 0; k < ni->num_outputs; k++) {
++            if (k > 0)
++                tr_put(",", 1);
++            tr_value_raw(ckt, node_index, rhs->output_value[k]);
++        }
++        tr_put("]", 1);
++    }
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* EVTload                                                            */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_inst_call(CKTcircuit *ckt, MIFinstance *inst,
++                         Mif_Call_Type_t type, Mif_Private_t *cm_data)
++{
++    tr_begin("inst_call");
++    tr_long("inst", inst->inst_index);
++    tr_str("name", inst->MIFname);
++    tr_str("call", tr_call_name(cm_data->circuit.call_type));
++    tr_bool("init", cm_data->circuit.init);
++    tr_bool("step_pending", type == MIF_STEP_PENDING);
++    tr_str("anal", tr_anal_name(cm_data->circuit.anal_type));
++    tr_long("mode", ckt->CKTmode);
++    tr_dbl("time", cm_data->circuit.time);
++    tr_dbl("t0", cm_data->circuit.t[0]);
++    tr_dbl("t1", cm_data->circuit.t[1]);
++    tr_end();
++}
++
++void evt_trace_dc_output(CKTcircuit *ckt, int output_index, int equal)
++{
++    Evt_Output_Info_t *oi = ckt->evt->info.output_table[output_index];
++    int node_index = oi->node_index;
++    Evt_Node_Info_t *ni = ckt->evt->info.node_table[node_index];
++    Evt_Node_t *rhs = &(ckt->evt->data.node->rhs[node_index]);
++    void *value = (ni->num_outputs > 1)
++        ? rhs->output_value[oi->output_subindex] : rhs->node_value;
++
++    tr_begin("dc_output");
++    tr_long("out", output_index);
++    tr_long("node", node_index);
++    tr_value(ckt, "val", node_index, value);
++    tr_bool("changed", !equal);
++    tr_str("inst", g_mif_info.instance ? g_mif_info.instance->MIFname : NULL);
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* Queues                                                             */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_set_delay(double delay, const char *source)
++{
++    tr_delay_set = 1;
++    tr_delay = delay;
++    tr_delay_src = source;
++}
++
++void evt_trace_post_output(CKTcircuit *ckt, int output_index,
++                           Evt_Output_Event_t *event, double posted_time,
++                           double event_time, int splice)
++{
++    Evt_Output_Info_t *oi = ckt->evt->info.output_table[output_index];
++
++    tr_begin("post_output");
++    tr_long("out", output_index);
++    tr_long("node", oi->node_index);
++    tr_dbl("posted", posted_time);
++    tr_dbl("time", event_time);
++    if (tr_delay_set) {
++        tr_dbl("delay", tr_delay);
++        tr_str("src", tr_delay_src);
++    }
++    tr_value(ckt, "val", oi->node_index, event->value);
++    tr_bool("splice", splice);
++    tr_str("inst", g_mif_info.instance ? g_mif_info.instance->MIFname : NULL);
++    tr_end();
++    tr_delay_set = 0;
++}
++
++void evt_trace_post_inst(CKTcircuit *ckt, int inst_index, double posted_time,
++                         double event_time, const char *status)
++{
++    MIFinstance *inst =
++        (inst_index >= 0 && inst_index < ckt->evt->counts.num_insts)
++        ? ckt->evt->info.inst_table[inst_index]->inst_ptr : NULL;
++
++    tr_begin("post_inst");
++    tr_long("inst", inst_index);
++    tr_str("name", inst ? inst->MIFname : NULL);
++    tr_dbl("posted", posted_time);
++    tr_dbl("time", event_time);
++    tr_str("status", status);
++    tr_str("call", tr_call_name(g_mif_info.circuit.call_type));
++    tr_end();
++}
++
++void evt_trace_dequeue(CKTcircuit *ckt, double time)
++{
++    tr_begin("dequeue");
++    tr_dbl("time", time);
++    tr_dbl("out_next", ckt->evt->queue.output.next_time);
++    tr_long("out_pending", ckt->evt->queue.output.num_pending);
++    tr_dbl("inst_next", ckt->evt->queue.inst.next_time);
++    tr_long("inst_pending", ckt->evt->queue.inst.num_pending);
++    tr_end();
++}
++
++void evt_trace_deq_output(CKTcircuit *ckt, int output_index, void *value,
++                          int equal)
++{
++    Evt_Output_Info_t *oi = ckt->evt->info.output_table[output_index];
++
++    tr_begin("deq_output");
++    tr_long("out", output_index);
++    tr_long("node", oi->node_index);
++    tr_value(ckt, "val", oi->node_index, value);
++    tr_bool("changed", !equal);
++    tr_end();
++}
++
++void evt_trace_deq_inst(CKTcircuit *ckt, int inst_index)
++{
++    MIFinstance *inst = ckt->evt->info.inst_table[inst_index]->inst_ptr;
++
++    tr_begin("deq_inst");
++    tr_long("inst", inst_index);
++    tr_str("name", inst->MIFname);
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* Backup, accept, hybrids                                            */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_backup(CKTcircuit *ckt, double new_time)
++{
++    tr_begin("backup");
++    tr_dbl("time", new_time);
++    tr_dbl("ckt_time", ckt->CKTtime);
++    tr_dbl("delta", ckt->CKTdelta);
++    tr_end();
++}
++
++void evt_trace_accept(CKTcircuit *ckt, double time)
++{
++    NG_IGNORE(ckt);
++    tr_begin("accept");
++    tr_dbl("time", time);
++    tr_end();
++}
++
++void evt_trace_hybrids(CKTcircuit *ckt, int called, int num_hybrids,
++                       MIFinstance *rejecter)
++{
++    tr_begin("hybrids");
++    tr_dbl("time", ckt->CKTtime);
++    tr_dbl("evt_step", g_mif_info.circuit.evt_step);
++    tr_long("num_hybrids", num_hybrids);
++    tr_long("called", called);
++    tr_str("reject", rejecter ? rejecter->MIFname : NULL);
++    tr_dbl("bp_current", g_mif_info.breakpoint.current);
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* MIFload                                                            */
++/* ------------------------------------------------------------------ */
++
++static int tr_is_event_port(Mif_Port_Data_t *p)
++{
++    return p->type == MIF_DIGITAL || p->type == MIF_USER_DEFINED;
++}
++
++void evt_trace_analog_call(CKTcircuit *ckt, MIFinstance *inst,
++                           Mif_Private_t *cm_data, int pert)
++{
++    int i, j, k, l, first;
++    int num_conn = inst->num_conn;
++
++    tr_begin("analog_call");
++    tr_str("name", inst->MIFname);
++    tr_long("inst", inst->inst_index);
++    tr_long("mode", ckt->CKTmode);
++    tr_str("anal", tr_anal_name(cm_data->circuit.anal_type));
++    tr_bool("init", cm_data->circuit.init);
++    tr_bool("anal_init", cm_data->circuit.anal_init);
++    tr_dbl("time", cm_data->circuit.time);
++    tr_long("pert", pert);
++    tr_long("noncon", ckt->CKTnoncon);
++
++    /* analog inputs, connection/port order */
++    tr_key("in");
++    tr_put("[", 1);
++    first = 1;
++    for (i = 0; i < num_conn; i++) {
++        Mif_Conn_Data_t *c = inst->conn[i];
++        if (c->is_null || !c->is_input)
++            continue;
++        for (j = 0; j < c->size; j++) {
++            Mif_Port_Data_t *p = c->port[j];
++            if (p->is_null || tr_is_event_port(p))
++                continue;
++            if (!first)
++                tr_put(",", 1);
++            first = 0;
++            tr_dbl_raw(p->input.rvalue);
++        }
++    }
++    tr_put("]", 1);
++
++    /* event inputs, connection/port order */
++    tr_key("ev_in");
++    tr_put("[", 1);
++    first = 1;
++    for (i = 0; i < num_conn; i++) {
++        Mif_Conn_Data_t *c = inst->conn[i];
++        if (c->is_null || !c->is_input)
++            continue;
++        for (j = 0; j < c->size; j++) {
++            Mif_Port_Data_t *p = c->port[j];
++            if (p->is_null || !tr_is_event_port(p))
++                continue;
++            if (!first)
++                tr_put(",", 1);
++            first = 0;
++            tr_value_raw(ckt, p->evt_data.node_index, p->input.pvalue);
++        }
++    }
++    tr_put("]", 1);
++
++    /* analog outputs */
++    tr_key("out");
++    tr_put("[", 1);
++    first = 1;
++    for (i = 0; i < num_conn; i++) {
++        Mif_Conn_Data_t *c = inst->conn[i];
++        if (c->is_null || !c->is_output)
++            continue;
++        for (j = 0; j < c->size; j++) {
++            Mif_Port_Data_t *p = c->port[j];
++            if (p->is_null || tr_is_event_port(p))
++                continue;
++            if (!first)
++                tr_put(",", 1);
++            first = 0;
++            tr_dbl_raw(p->output.rvalue);
++        }
++    }
++    tr_put("]", 1);
++
++    /* partials: per analog output, per analog input */
++    if (cm_data->circuit.anal_type != MIF_AC) {
++        tr_key("partial");
++        tr_put("[", 1);
++        first = 1;
++        for (i = 0; i < num_conn; i++) {
++            Mif_Conn_Data_t *c = inst->conn[i];
++            if (c->is_null || !c->is_output)
++                continue;
++            for (j = 0; j < c->size; j++) {
++                Mif_Port_Data_t *p = c->port[j];
++                int first_in = 1;
++                if (p->is_null || tr_is_event_port(p))
++                    continue;
++                if (!first)
++                    tr_put(",", 1);
++                first = 0;
++                tr_put("[", 1);
++                for (k = 0; k < num_conn; k++) {
++                    Mif_Conn_Data_t *ck = inst->conn[k];
++                    if (ck->is_null || !ck->is_input)
++                        continue;
++                    for (l = 0; l < ck->size; l++) {
++                        Mif_Port_Data_t *q = ck->port[l];
++                        if (q->is_null || tr_is_event_port(q))
++                            continue;
++                        if (!first_in)
++                            tr_put(",", 1);
++                        first_in = 0;
++                        tr_dbl_raw(p->partial[k].port[l]);
++                    }
++                }
++                tr_put("]", 1);
++            }
++        }
++        tr_put("]", 1);
++    }
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* Time steps (DCtran, OPtran)                                        */
++/* ------------------------------------------------------------------ */
++
++void evt_trace_step_plan(CKTcircuit *ckt, const char *kind, double time,
++                         double brk0, double brk1)
++{
++    char type[32];
++    snprintf(type, sizeof(type), "%s_plan", kind);
++    tr_begin(type);
++    tr_dbl("time", time);
++    tr_dbl("delta", ckt->CKTdelta);
++    tr_long("order", ckt->CKTorder);
++    tr_dbl("brk0", brk0);
++    tr_dbl("brk1", brk1);
++    tr_dbl("bp_current", g_mif_info.breakpoint.current);
++    tr_dbl("bp_last", g_mif_info.breakpoint.last);
++    tr_dbl("save_delta", ckt->CKTsaveDelta);
++    tr_long("break", ckt->CKTbreak);
++    tr_end();
++}
++
++void evt_trace_step_event(CKTcircuit *ckt, const char *kind, double time)
++{
++    char type[32];
++    snprintf(type, sizeof(type), "%s_event", kind);
++    tr_begin(type);
++    tr_dbl("time", time);
++    tr_dbl("evt_step", g_mif_info.circuit.evt_step);
++    tr_dbl("delta", ckt->CKTdelta);
++    tr_dbl("bp_current", g_mif_info.breakpoint.current);
++    tr_dbl("bp_last", g_mif_info.breakpoint.last);
++    tr_end();
++}
++
++void evt_trace_step_attempt(const char *kind, double time, double delta,
++                            long mode)
++{
++    tr_att_set = 1;
++    tr_att_kind = kind;
++    tr_att_time = time;
++    tr_att_delta = delta;
++    tr_att_mode = mode;
++}
++
++void evt_trace_step_outcome(CKTcircuit *ckt, const char *kind,
++                            const char *outcome, int conv, double time)
++{
++    char type[32];
++    snprintf(type, sizeof(type), "%s_step", kind);
++    tr_begin(type);
++    if (tr_att_set && strcmp(tr_att_kind, kind) == 0) {
++        tr_dbl("time", tr_att_time);
++        tr_dbl("delta", tr_att_delta);
++        tr_long("mode", tr_att_mode);
++    }
++    tr_long("conv", conv);
++    tr_str("outcome", outcome);
++    tr_dbl("new_time", time);
++    tr_dbl("new_delta", ckt->CKTdelta);
++    tr_long("order", ckt->CKTorder);
++    tr_dbl("bp_current", g_mif_info.breakpoint.current);
++    tr_dbl("bp_last", g_mif_info.breakpoint.last);
++    tr_end();
++}
+diff -ruN a/src/xspice/mif/mifload.c b/src/xspice/mif/mifload.c
+--- a/src/xspice/mif/mifload.c
++++ b/src/xspice/mif/mifload.c
+@@ -61,6 +61,7 @@
+ 
+ #include "ngspice/enh.h"
+ #include "ngspice/cm.h"
++#include "ngspice/evttrace.h"
+ 
+ /*  #include "suffix.h"  */
+ 
+@@ -454,6 +455,8 @@
+             /* ******************* */
+             DEVices[mod_type]->DEVpublic.cm_func (&cm_data);
+ 
++            EVT_TRACE(evt_trace_analog_call(ckt, here, &cm_data, -1));
++
+             /* Automatically compute partials if requested by .options auto_partial */
+             /* or by model through call to cm_analog_auto_partial() in DC or TRAN analysis */
+             if((anal_type != MIF_AC) &&
+@@ -729,6 +732,8 @@
+     double      epsilon;
+     double      nominal_input;
+ 
++    int         trace_pert = 0;
++
+ 
+     /* Reset init and anal_init flags before making additional calls */
+     /* to the model */
+@@ -848,6 +853,10 @@
+             /* call model to compute new outputs */
+             cm_func (cm_data);
+ 
++            EVT_TRACE(evt_trace_analog_call(g_mif_info.ckt, here, cm_data,
++                                            trace_pert));
++            trace_pert++;
++
+ 
+             /* ******************************************************* */
+             /* Compute the partials of each output with respect to the */
+@@ -907,6 +916,7 @@
+ 
+     cm_func (cm_data);
+ 
++    EVT_TRACE(evt_trace_analog_call(g_mif_info.ckt, here, cm_data, -2));
+ }
+ 
+ 

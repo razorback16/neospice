@@ -1,0 +1,16 @@
+PSpice U NAND(2) driven by voltage sources, operating point (ngbehavior=psa)
+* The U device is translated to XSPICE d_nand with auto-bridges.
+.subckt nand2 a b y
+U1 NAND(2) DPWR DGND a b y d0_gate io_std
+.ends
+x1 a b y nand2
+x2 a c z nand2
+va a 0 5
+vb b 0 5
+vc c 0 0
+ry y 0 1k
+rz z 0 2k
+.model d0_gate ugate (tplhty=6n tphlty=7n)
+.model io_std uio (drvh=96.4 drvl=104)
+.op
+.end

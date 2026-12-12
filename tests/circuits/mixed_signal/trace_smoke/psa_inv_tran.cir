@@ -1,0 +1,12 @@
+PSpice U INV chain driven by a PULSE source, transient (ngbehavior=psa)
+.subckt inv2 a y
+U1 INV DPWR DGND a m d0_gate io_std
+U2 INV DPWR DGND m y d0_gate io_std
+.ends
+x1 in out inv2
+vin in 0 pulse(0 5 10n 2n 2n 30n 80n)
+rl out 0 10k
+.model d0_gate ugate (tplhty=6n tphlty=7n)
+.model io_std uio (drvh=96.4 drvl=104)
+.tran 0.5n 200n
+.end

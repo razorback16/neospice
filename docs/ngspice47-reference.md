@@ -48,6 +48,55 @@ The [capture instructions](../tests/goldens/README.md) and checked-in debugger
 script reproduce the values without patching ngspice. Older simulator versions
 appear in negative tests only to check rejection, and in archived evidence.
 
+## Event-trace build
+
+The mixed-signal work uses a second, instrumented ngspice 47 CLI as its event
+oracle. [`scripts/ngspice47-evt-trace.patch`](../scripts/ngspice47-evt-trace.patch)
+adds read-only hooks to the XSPICE event code (`src/xspice/evt/*.c`,
+`mif/mifload.c`, `cm/cmevt.c`) and to `dcop.c`, `dctran.c` and `optran.c`.
+The writer is `src/xspice/evt/evttrace.c`, compiled by an `#include` at the end
+of `evtdump.c`, so no build file changes and no autoreconf runs. When the
+environment variable `NGSPICE_EVT_TRACE` names a file, the CLI writes one JSON
+object per line to it. When the variable is unset, nothing is written. The
+hooks never write simulator data, never change the order of floating-point
+operations, never allocate from the heap and never print.
+
+Each record has `r` (type) and `n` (sequence number). Doubles are C99 `%a`
+hex-float strings. A digital value is state `0`/`1`/`U` followed by strength
+`s`/`r`/`z`/`u` (`"0u"`); `real` values are hex floats and `int` values are
+integers. The record types are:
+
+- `analysis` with `node`, `inst` and `output` table records (start of `.op`
+  and `.tran` with event instances), and `history` (the retained entries of
+  every event node, at the end of that analysis);
+- `op_begin`, `op_solve`, `op_alter` (EVTop alternation and exit reason);
+- `iter_begin`, `iter_pass`, `node_eval`, `iter_end` (EVTiter, nodes in
+  evaluation order);
+- `inst_call` (EVTload: instance, call type, INIT, STEP_PENDING, `TIME`,
+  `T(0)`, `T(1)`), `dc_output`, `post_output`, `post_inst` (queued,
+  duplicate or rejected wake-up), `dequeue`, `deq_output`, `deq_inst`,
+  `backup`, `accept`, `hybrids` (with the rejecting instance);
+- `analog_call` (MIFload: mode bits, analysis type, inputs, perturbation
+  index, outputs, partials);
+- `tran_plan`, `tran_event`, `tran_step` and the `optran_*` equivalents
+  (step plan with breakpoints, event-phase cuts, attempted time and delta with
+  outcome).
+
+Build it from the pinned archive with
+`NGSPICE47_ROOT=... bash scripts/build-ngspice47-trace.sh`. The script checks
+the archive checksum, extracts it fresh, applies the patch and builds the CLI
+with the reference configure flags and CFLAGS into
+`third_party/ngspice47-trace/cli`.
+
+`tools/check_trace_build.py` is its identity gate. For each deck it runs the
+unpatched CLI twice and requires identical output, then runs the trace CLI
+with tracing on and requires the same output as the unpatched run: raw
+payloads in column order, variable names, exit status, and stdout and stderr
+without resource statistics, timing and date lines
+(`tools/deterministic_output.py`). It stores each trace and its `history`
+records gzip-compressed. The trace goldens are checked in; CI reads them and
+never builds the trace CLI.
+
 ## Current verified behavior
 
 - AM-source parameter order, defaults and phases follow 47.
