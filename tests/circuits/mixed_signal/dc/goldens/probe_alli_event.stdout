@@ -1,0 +1,7 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: .probe alli with an event node (fatal error)
+

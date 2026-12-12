@@ -1,0 +1,17 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+WARNING unable to find tmodel d0_ff for d_au1_dff d_dff
+
+Circuit: timing model outside the subcircuit: no model of that name anywhere
+
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+
+
+
+

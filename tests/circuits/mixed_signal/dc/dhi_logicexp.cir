@@ -1,0 +1,14 @@
+dhi LOGICEXP with $D_HI
+* Tests: LOGICEXP whose input is $D_HI; the translator rejects an input that
+*   starts with $ (expected translation rejection).
+* ngspice 47 source: frontend/logicexp.c:325-331,1308-1313.
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt test a b y
+U1 LOGICEXP(2,1) DPWR DGND A $D_HI Y d0_gate io_std logic: Y = { A & $D_HI }
+.ends
+x1 a b y test
+va a 0 5
+vb b 0 5
+ry y 0 1k
+.op
+.end

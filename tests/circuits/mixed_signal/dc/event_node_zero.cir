@@ -1,0 +1,17 @@
+Event node named 0: A-card output on node 0, auto-bridged to ground
+* Tests: a d_buffer output placed on node 0.  The node is an event node, so
+*   auto-bridging adds a DAC whose analog
+*   side is ground; the helper ("hilo") decks of the translator use the same
+*   node for $d_hi/$d_lo constants.  The input comes from an explicit ADC.
+* ngspice 47 source: frontend/subckt.c:149-151 (global 0 and null handling),
+*   xspice/evt/evtcheck_nodes.c:390-444,494-524 (auto-bridge generation),
+*   frontend/udevices.c:812-906 (hilo helpers driving from node 0).
+* Invocation: default (-n -D ngbehavior=psa).
+vh hi 0 5
+a1 [hi] [h] adc1
+a2 h 0 buf1
+r1 hi 0 1k
+.model adc1 adc_bridge (in_low=1.5 in_high=2.5)
+.model buf1 d_buffer (rise_delay=1n fall_delay=1n)
+.op
+.end

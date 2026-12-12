@@ -1,0 +1,19 @@
+Continuation line beginning with + $D_HI inside a U card
+* Tests: plain NAND(3) whose third input starts a continuation line.  The $D_HI
+*   token must survive line joining: ngspice 47's translated card is
+*   "a.x1.au1 [ a b x1.$d_hi ] y ...", the same as the one-line form
+*   (dhi_plain_nand3.cir), so Y = 3.3 V as there.  A tokenizer that drops a
+*   continuation token starting with $ gives a two-input NAND and Y = 0 V.
+* ngspice 47 source: frontend/inpcom.c (continuation joining), frontend/
+*   udevices.c:2562-2567, 3982-3998 (plain gates copy $d_hi literally).
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt test a b y
+U1 NAND(3) DPWR DGND A B
++ $D_HI Y d0_gate io_std
+.ends
+x1 a b y test
+va a 0 5
+vb b 0 5
+ry y 0 1k
+.op
+.end

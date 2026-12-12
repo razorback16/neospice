@@ -1,0 +1,15 @@
+ERROR expect_token failed tok 257 expected_tok 256 loc 10
+ERROR in .subckt test a b y
+warning, can't find model 'a' from line
+    u1 logicexp(2,1) dpwr dgnd a $d_hi y d0_gate io_std logic: y={ a&&$d_hi }
+Error in netlist line no. 23, new internal line no. 7:
+
+Undefined parameter [a]
+Error in netlist line no. 23, new internal line no. 7:
+
+ Expression err:  a&&$d_hi }
+Error in netlist line no. 23, new internal line no. 7:
+
+Cannot compute substitute
+
+ERROR: fatal error in ngspice, exit(1)

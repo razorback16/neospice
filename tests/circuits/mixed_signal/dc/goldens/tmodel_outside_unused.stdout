@@ -1,0 +1,20 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+WARNING unable to find tmodel d0_ff for d_au1_dff d_dff
+
+Circuit: timing model outside the subcircuit: subcircuit never used
+
+binary raw file "op.raw"
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 4  
+
+No. of Data Rows : 1
+
+
+
+
+

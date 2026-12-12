@@ -1,0 +1,17 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+WARNING unable to find tmodel d0_ff for d_au1_dff d_dff
+
+Circuit: numeric ps_* setting through -d (ignored)
+
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+
+
+
+

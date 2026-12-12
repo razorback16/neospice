@@ -1,0 +1,18 @@
+X-only subcircuit with optional: and params:
+* Tests: a subcircuit containing only an X card (and no U card) in a psa deck,
+*   used in an analog-only circuit.  The header carries optional: dpwr=vp params: m=1, which the PSpice rewrite strips.
+* ngspice 47 source: frontend/inpcompat.c:456-632 (translation trigger: every
+*   card a U or X card, at least one of them; optional: removal at :535-545),
+*   frontend/udevices.c:484-500.
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt div x y
+r1 x y 1k
+.ends
+.subckt wrap a b optional: dpwr=vp params: m=1
+x0 a b div
+.ends
+va a 0 1
+x1 a b wrap
+rb b 0 1k
+.op
+.end

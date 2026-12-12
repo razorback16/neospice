@@ -1,0 +1,20 @@
+Two auto-bridged DACs: duplicate i(auto_dacN) labels in the raw file
+* Tests: two NAND outputs (y1, y2) in one translated subcircuit instance each
+*   get their own generated "auto_dac" card; the raw file then carries two
+*   branch currents whose names both print as i(auto_dac3); ngspice 47 keeps
+*   both columns.
+* ngspice 47 source: xspice/evt/evtcheck_nodes.c:198-243,554-677 (generated
+*   cards), xspice/mif/mifsetup.c:325-336 (branch-current vector names).
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt nand2 a b y
+U1 NAND(2) DPWR DGND a b y d0_gate io_std
+.ends
+x1 a b y1 nand2
+x2 a c y2 nand2
+va a 0 5
+vb b 0 5
+vc c 0 0
+r1 y1 0 1k
+r2 y2 0 2k
+.op
+.end

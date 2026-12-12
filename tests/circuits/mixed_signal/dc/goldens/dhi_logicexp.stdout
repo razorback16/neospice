@@ -1,0 +1,7 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: dhi logicexp with $d_hi
+

@@ -1,0 +1,16 @@
+.probe alli with an event node (fatal error)
+* Tests: any circuit with an event node plus .probe alli.  Auto-bridging finds the
+*   event nodes and then refuses the deck: "Dot command '.probe alli' and
+*   digital nodes are not compatible", then a fatal error exit.
+* ngspice 47 source: xspice/evt/evtcheck_nodes.c:699-706.
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt nand2 a b y
+U1 NAND(2) DPWR DGND a b y d0_gate io_std
+.ends
+x1 a b y nand2
+va a 0 5
+vb b 0 5
+ry y 0 1k
+.probe alli
+.op
+.end

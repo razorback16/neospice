@@ -1,0 +1,19 @@
+Numeric ps_* setting through .spiceinit (effective)
+* Tests: the same deck as ps_numeric_dash_D.cir with "set ps_global_tmodels=1" in
+*   .spiceinit.  A set variable is typed (number), so cp_getvar(CP_NUM) accepts
+*   it: the global-model search is on, the outside timing model d0_ff is found
+*   and the run succeeds.
+* ngspice 47 source: frontend/variable.c:720-768, frontend/udevices.c:941-1017,
+*   1829-1862 (gen_timing_model: global lookup), frontend/inpcompat.c:466-480.
+* Invocation: -D ngbehavior=psa -b in.cir -r op.raw (startup files read), with
+*   .spiceinit = "set ps_global_tmodels=1".
+.subckt test clk q qb
+U1 DFF(1) DPWR DGND $D_HI $D_HI CLK $D_HI Q QB d0_ff io_std
+.ends
+x1 clk q qb test
+vclk clk 0 5
+rq q 0 1k
+rqb qb 0 1k
+.model d0_ff ueff (tpclkqlhty=5n tpclkqhlty=6n)
+.op
+.end

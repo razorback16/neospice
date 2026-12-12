@@ -1,0 +1,18 @@
+Timing model outside the subcircuit: same-named model reachable elsewhere
+* Tests: as tmodel_outside_missing, but a top-level model d_au1_dff (the name the translator generates for instance U1 as au1) exists, so the generated instance binds and the run succeeds.
+* ngspice 47 source: frontend/udevices.c:1829-1862 (gen_timing_model looks up the
+*   timing model among the models of the translated subcircuit and, with
+*   ps_global_tmodels, the global ones), 1968-1970 (WARNING unable to find
+*   tmodel), frontend/inpcompat.c:456-632 (translation trigger).
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt test clk q qb
+U1 DFF(1) DPWR DGND $D_HI $D_HI CLK $D_HI Q QB d0_ff io_std
+.ends
+x1 clk q qb test
+vclk clk 0 5
+rq q 0 1k
+rqb qb 0 1k
+.model d0_ff ueff (tpclkqlhty=5n tpclkqhlty=6n)
+.model d_au1_dff d_dff (clk_delay=5n)
+.op
+.end

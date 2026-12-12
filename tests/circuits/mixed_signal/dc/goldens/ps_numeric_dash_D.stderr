@@ -1,0 +1,10 @@
+warning, can't find model 'd_au1_dff' from line
+    au1_0 hilo_drive___1 clk NULL NULL q qb d_au1_dff
+Error on line 11 or its substitute:
+  a.x1.au1_0 x1.hilo_drive___1 clk null null q qb d_au1_dff
+MIF-ERROR - unable to find definition of model d_au1_dff
+    Simulation interrupted due to error!
+
+Error: circuit not parsed.
+Note: no resource usage information for 'time',
+	or no active circuit available

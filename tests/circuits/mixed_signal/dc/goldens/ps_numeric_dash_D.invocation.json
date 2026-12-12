@@ -1,0 +1,16 @@
+{
+ "args": [
+  "-n",
+  "-D",
+  "ngbehavior=psa",
+  "-D",
+  "ps_global_tmodels=1",
+  "-b",
+  "in.cir",
+  "-r",
+  "op.raw"
+ ],
+ "exit_status": 1,
+ "spiceinit": null,
+ "deck_sha256": "1b447f97e518dc794c7b16a277295a69393b98846a06d0cee370bd6026e4d00d"
+}

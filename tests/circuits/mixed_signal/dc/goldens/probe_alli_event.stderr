@@ -1,0 +1,6 @@
+
+Error: Dot command '.probe alli' and digital nodes are not compatible.
+    Simulation will fail!
+
+
+ERROR: fatal error in ngspice, exit(1)

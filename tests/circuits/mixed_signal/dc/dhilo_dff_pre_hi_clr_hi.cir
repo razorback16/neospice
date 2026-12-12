@@ -1,0 +1,16 @@
+dhilo DFF: D=$D_HI, PRE=$D_HI, CLR=$D_HI
+* Tests: DFF(1) with $D_HI on the data pin and on both active-low controls (preset and clear inactive).  Clock held at 5 V.
+* ngspice 47 source: frontend/udevices.c:3524 (active-low control may become NULL),
+*   3500-3530 (DFF pin parsing, data pins go through get_name_hilo),
+*   2389-2440 / 812-906 (hilo helpers), xspice/evt/evtop.c:78-197.
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt test clk q qb
+U1 DFF(1) DPWR DGND $D_HI $D_HI CLK $D_HI Q QB d0_ff io_std
+.model d0_ff ueff (tpclkqlhty=5n tpclkqhlty=6n)
+.ends
+x1 clk q qb test
+vclk clk 0 5
+rq q 0 1k
+rqb qb 0 1k
+.op
+.end

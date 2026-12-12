@@ -1,0 +1,16 @@
+dhi plain NAND(3): third input $D_HI
+* Tests: plain NAND(3) with A = B = 5 V and the third input $D_HI.  Evidence deck 1 for docs/evidence/mixed-signal/d_hi-defect.md.
+* ngspice 47 source: frontend/udevices.c:2562-2567, 3982-3998, 4072-4085 (plain
+*   gates and gate arrays copy $d_hi/$d_lo literally), 2389-2440 (compound
+*   gates treat $d_hi as 1 and $d_lo as 0), xspice/idn/idndig.c:69-76 (an
+*   undriven event node reads 0u).
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt test a b y
+U1 NAND(3) DPWR DGND A B $D_HI Y d0_gate io_std
+.ends
+x1 a b y test
+va a 0 5
+vb b 0 5
+ry y 0 1k
+.op
+.end

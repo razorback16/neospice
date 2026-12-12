@@ -1,0 +1,19 @@
+maxopalter not reached: hybrid feedback that settles
+* Tests: the same loop with a non-inverting d_buffer and the same limit maxopalter=2.  The first alternation settles, no output changes in the second, and the run exits through the num_changed == 0 exit before the limit check.
+* ngspice 47 source: xspice/evt/evtop.c:78-197 (alternation loop; the E_ITERLIM
+*   exit is :170-197, taken only after the noopalter and num_changed exits),
+*   xspice/evt/evtinit.c:354-365 (limits), spicelib/analysis/dcop.c:64-87.
+* Invocation: default (-n -D ngbehavior=psa).
+a1 [vv] [fb] adc1
+a2 fb q buf1
+a3 [q] [aq] dac1
+rq aq vv 1k
+rv vv 0 1k
+vb vb 0 1
+rb vb vv 1meg
+.model adc1 adc_bridge (in_low=1.4 in_high=1.6)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.model buf1 d_buffer (rise_delay=1n fall_delay=1n)
+.options maxopalter=2
+.op
+.end

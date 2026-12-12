@@ -1,0 +1,20 @@
+Numeric ps_* setting through -D (ignored)
+* Tests: ps_global_tmodels=1 given on the command line as -D ps_global_tmodels=1.
+*   A -D assignment is a string variable; cp_getvar(CP_NUM) does not convert it,
+*   so the default (0) applies: the global-model search is off, the timing model
+*   d0_ff defined outside the subcircuit is not found, and the generated
+*   d_au1_dff has no model (MIF-ERROR, as in tmodel_outside_missing.cir).
+* ngspice 47 source: main.c:984-995 (-D handling), frontend/variable.c:720-768
+*   (cp_getvar type conversion), frontend/udevices.c:941-1017 (reads the
+*   ps_* variables), 1829-1862.
+* Invocation: -n -D ngbehavior=psa -D ps_global_tmodels=1 -b in.cir -r op.raw
+.subckt test clk q qb
+U1 DFF(1) DPWR DGND $D_HI $D_HI CLK $D_HI Q QB d0_ff io_std
+.ends
+x1 clk q qb test
+vclk clk 0 5
+rq q 0 1k
+rqb qb 0 1k
+.model d0_ff ueff (tpclkqlhty=5n tpclkqhlty=6n)
+.op
+.end

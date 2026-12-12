@@ -1,0 +1,18 @@
+Startup 0u: two outputs in contention on one node
+* Tests: two A-card outputs (1 and 0) driving the same event node y at the first
+* pass; the resolved value decides the DAC output.
+* ngspice 47 source: xspice/evt/evtop.c:78-197, xspice/evt/evtload.c (output
+*   resolution of multiple drivers), xspice/idn/idndig.c:69-76.
+vh hi 0 5
+vl lo 0 0
+a1 [hi] [h] adc1
+a2 [lo] [l] adc1
+a3 h y buf1
+a4 l y buf1
+a5 [y] [ay] dac1
+rl ay 0 10k
+.model adc1 adc_bridge (in_low=1.5 in_high=2.5)
+.model buf1 d_buffer (rise_delay=1n fall_delay=1n)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.op
+.end

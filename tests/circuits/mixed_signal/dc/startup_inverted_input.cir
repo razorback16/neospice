@@ -1,0 +1,18 @@
+Startup 0u: inverted input (~) on an A card
+* Tests: "~h" on a d_buffer input with the driven input h = 1, so y = 0, and the
+* same inversion on an undriven node u (inverting an unknown stays unknown).
+* ngspice 47 source: frontend/subckt.c:1258-1332 (A-card port handling),
+*   xspice/mif/mifsetup.c (inversion flag), xspice/evt/evtop.c:78-197.
+vh hi 0 5
+a1 [hi] [h] adc1
+a2 ~h y1 buf1
+a3 ~u y2 buf1
+a4 [y1] [ay1] dac1
+a5 [y2] [ay2] dac1
+r1 ay1 0 10k
+r2 ay2 0 10k
+.model adc1 adc_bridge (in_low=1.5 in_high=2.5)
+.model buf1 d_buffer (rise_delay=1n fall_delay=1n)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.op
+.end

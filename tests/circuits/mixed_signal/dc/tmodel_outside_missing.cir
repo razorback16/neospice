@@ -1,0 +1,17 @@
+Timing model outside the subcircuit: no model of that name anywhere
+* Tests: the DFF's timing model d0_ff is defined only at top level, outside the translated subcircuit, and no model d_au1_dff exists.  The translator prints WARNING unable to find tmodel, the generated d_dff instance refers to d_au1_dff, and binding fails (MIF-ERROR) because the subcircuit is used.
+* ngspice 47 source: frontend/udevices.c:1829-1862 (gen_timing_model looks up the
+*   timing model among the models of the translated subcircuit and, with
+*   ps_global_tmodels, the global ones), 1968-1970 (WARNING unable to find
+*   tmodel), frontend/inpcompat.c:456-632 (translation trigger).
+* Invocation: default (-n -D ngbehavior=psa).
+.subckt test clk q qb
+U1 DFF(1) DPWR DGND $D_HI $D_HI CLK $D_HI Q QB d0_ff io_std
+.ends
+x1 clk q qb test
+vclk clk 0 5
+rq q 0 1k
+rqb qb 0 1k
+.model d0_ff ueff (tpclkqlhty=5n tpclkqhlty=6n)
+.op
+.end
