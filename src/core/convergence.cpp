@@ -21,6 +21,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/asrc/asrc_device.hpp"
 #include "core/ckt_mode.hpp"
 #include "core/timestep.hpp"
+#include "core/tran_event_hooks.hpp"
 #include "event/kernel.hpp"
 #include <algorithm>
 #include <cmath>
@@ -869,6 +870,10 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     const double saved_time = ckt.integrator_ctx.current_time;
     const double saved_host_step = host.step;
     const double saved_host_delta = host.delta;
+    // OPtran does not change CKTminBreak (optran.c:424 sets it only on its
+    // restart path, which CKTop never takes): under DCtran the models keep
+    // the transient's (dctran.c:161-164). Restored on every exit.
+    const double saved_host_min_break = host.min_break;
 
     const double op_step = opts.optran_step;
     const double op_final = opts.optran_final;
@@ -927,6 +932,7 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
         cleanup_optran_devices(ckt);
         ckt.integrator_ctx.current_time = saved_time;
         host.step = saved_host_step;
+        host.min_break = saved_host_min_break;
         if (trace) trace->marker(evt, "optran_end", rc);
         if (ok) {
             // optran.c:483-487; CKTmode stays MODETRAN|MODEINITPRED.
@@ -988,27 +994,11 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
             trace->step_plan(evt, "optran", optime, delta, order, opbreaks[0], opbreaks[1],
                              save_delta, brk);
 
-        // optran.c:603-636: the event solution up to the next analog time.
+        // optran.c:603-636: the event solution up to the next analog time
+        // (the code of dctran.c:607-645 on opbreaks).
         host.mode = ckt.integrator_ctx.mode;
         host.delta = delta;
-        if ((optime == 0.0) && (!evt.options().op_alternate)) evt.iterate();
-        while ((mif.circuit.evt_step = evt.next_time()) <= (optime + delta)) {
-            mif.breakpoint.current = 1e30;
-            evt.dequeue(mif.circuit.evt_step);
-            evt.iterate();
-            if (opbreaks[0] < mif.breakpoint.current)
-                if (opbreaks[0] > optime + min_break) mif.breakpoint.current = opbreaks[0];
-            if (mif.breakpoint.current < optime + delta) {
-                if (mif.breakpoint.current > optime + min_break &&
-                    mif.breakpoint.current >= mif.circuit.evt_step) {
-                    save_delta = delta;
-                    delta = mif.breakpoint.current - optime;
-                    mif.breakpoint.last = optime + delta;
-                }
-            }
-            host.delta = delta;
-            if (trace) trace->step_event(evt, "optran", optime, delta);
-        }
+        event_solution(evt, "optran", optime, min_break, opbreaks, delta, save_delta);
 
         // The retry loop (optran.c:672-830).
         for (;;) {

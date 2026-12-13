@@ -1,3 +1,58 @@
+// The analog vector list of an ngspice 47 plot. See core/ngspice_vectors.hpp.
+#include "core/ngspice_vectors.hpp"
+
+#include "core/circuit.hpp"
+#include "devices/ltra.hpp"
+#include "devices/xspice_hybrid/xspice_hybrid.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <map>
+
 namespace neospice {
-// task 3.7
-} // namespace neospice
+
+namespace {
+
+std::string lower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+    return s;
+}
+
+}  // namespace
+
+std::vector<NgspiceVector> ngspice_vectors(const Circuit& ckt) {
+    const int32_t n = ckt.num_vars();
+    const int32_t num_nodes = ckt.num_nodes();
+    std::vector<NgspiceVector> out;
+    for (int32_t i = 0; i < num_nodes; ++i) {
+        if (ckt.is_internal_node(i)) continue;
+        out.push_back({lower(ckt.node_name(i)), false, i});
+    }
+    std::map<int32_t, std::string> branch_names;
+    // The vector name of a device branch: the instance name and suffix
+    // joined by '#', as IFnewUid builds it (va#branch, t1#i1).
+    auto vector_name = [](const std::string& key, const std::string& suffix) {
+        return key.substr(2, key.size() - 3) + "#" + suffix;
+    };
+    for (const auto& dev : ckt.devices()) {
+        if (auto* hybrid = dynamic_cast<const XspiceHybridDevice*>(dev.get())) {
+            const std::vector<std::string> names = hybrid->branch_vector_names();
+            const std::vector<int32_t>& brs = hybrid->adapter().branches();
+            for (std::size_t k = 0; k < brs.size() && k < names.size(); ++k)
+                branch_names[brs[k]] = names[k];
+            continue;
+        }
+        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
+            for (const auto& [suffix, br] : ltra->published_port_currents())
+                if (br >= 0) branch_names[br] = vector_name(ltra->branch_current_key(), suffix.substr(1));
+            continue;
+        }
+        if (dev->branch_index() >= 0)
+            branch_names[dev->branch_index()] = vector_name(dev->branch_current_key(), "branch");
+    }
+    for (const auto& [br, name] : branch_names)
+        if (br >= num_nodes && br < n) out.push_back({name, true, br});
+    return out;
+}
+
+}  // namespace neospice

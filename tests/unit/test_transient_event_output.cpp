@@ -274,7 +274,7 @@ TEST(TransientEventOutput, CliRefusesEventTraceForAnalogCircuit) {
 // trace_smoke/xspice_inv_tran must write a raw with the golden's variable list
 // and the same Plotname/Flags, an --events file whose "analysis" is "tran", and
 // an --event-trace file. The test is disabled until 3.7 merges.
-TEST(TransientEventOutput, DISABLED_CliEventTransientEndToEnd) {
+TEST(TransientEventOutput, CliEventTransientEndToEnd) {
     const std::string dir = std::string(TEST_CIRCUITS_DIR) + "/mixed_signal/trace_smoke/";
     const fs::path raw = scratch("inv.raw"), events = scratch("inv.events.json"),
                    trace = scratch("inv.trace.jsonl");
