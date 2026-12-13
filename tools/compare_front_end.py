@@ -224,11 +224,12 @@ def ngspice_failure(ref):
         m = BIND_NG.search(ln)
         if m:
             return 'bind', m.group(1)
-    for ln in lines:
+    for i, ln in enumerate(lines):
         if 'Cannot compute substitute' in ln:
             return 'numparam', None
         if 'UTF-8 syntax error' in ln:
-            return 'utf8', None
+            # The key is the line and token of the error ("line N at token/word W").
+            return 'utf8', lines[i + 1].strip() if i + 1 < len(lines) else None
         if 'unknown subckt:' in ln:
             return 'unknown_subckt', ln.split('unknown subckt:', 1)[1].strip()
     return 'other', lines[-1] if lines else ''
@@ -246,7 +247,7 @@ def neospice_matches(kind, key, err):
     if kind == 'numparam':
         return 'Cannot compute substitute' in err or 'undefined parameter' in err.lower()
     if kind == 'utf8':
-        return 'UTF-8' in err
+        return 'UTF-8 syntax error' in err and (key is None or key in err)
     if kind == 'unknown_subckt':
         return 'unknown subckt' in err.lower() or 'unknown subcircuit' in err.lower()
     return False
@@ -268,9 +269,11 @@ def compare_stage(case, ref, cli, timeout, rc, out, err):
         return res
     ok = rc != 0 and neospice_matches(kind, key, err)
     res.update(status='stage_match' if ok else 'stage_mismatch', returncode=rc, stderr=err[-400:])
-    if not ok and kind == 'utf8':
-        res['known'] = ('UTF-8 check: neospice has no port of inpcom.c utf8_syntax_check, so a '
-                        'library with bytes that are not UTF-8 is read on')
+    if not ok and kind == 'other' and 'Could not find include file' in str(key) \
+            and 'UTF-8 syntax error' in err:
+        res['known'] = ('one-word .lib: in ps mode ngspice 47 reads `.lib FILE` as `.inc FILE` '
+                        '(inpcom.c:1460-1470) and stops when FILE cannot be opened; neospice skips '
+                        'the line and reads on to the UTF-8 check')
     return res
 
 

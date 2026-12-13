@@ -19,6 +19,13 @@ exactly as `check` runs them, and:
      other added lines only when 47 stops before inp_casefix. A deck that also
      gains translator lines keeps the category translator-warning-ngspice47
      and records the casefix evidence under `inp_casefix`;
+   - utf8-syntax-check-ngspice47: a deck that failed before now stops at
+     ngspice 47's UTF-8 check (utf8_syntax_check, inpcom.c:9749-9771): stderr
+     has its three message lines, and the exit status is unchanged;
+   - utf8-micro-sign-ngspice47: the change only removes lines that quote a
+     micro sign (byte B5): utf8_check (inpcom.c:9686-9747) now reads it as
+     'u', so neospice no longer complains about it; 47 prints no line with
+     that byte either;
    anything else is reported as unclassified and not listed;
 3. for translator-warning-ngspice47, run ngspice 47 on the same deck with the
    same invocation (`ngspice -n -D ngbehavior=psa -b DECK -r RAW`) and compare
@@ -36,6 +43,14 @@ exactly as `check` runs them, and:
    message; `fails-before-card` when 47 stops in the numparam substitution of
    subcircuit expansion, before any card is parsed and so before it could
    print the name. Anything else is reported and not listed.
+
+5. for utf8-syntax-check-ngspice47, the same 47 run must print the same three
+   lines, byte for byte, with the same exit status (`match`). When 47 instead
+   stops earlier in inp_read at a one-word `.lib FILE` line, which it reads as
+   `.inc FILE` in ps mode (inpcom.c:1460-1470) and cannot open, the entry gets
+   the category utf8-check-ngspice47-read-stage: neospice skips such a line, a
+   difference older than the UTF-8 check (an open issue). Anything else is
+   reported and not listed.
 
 With --merge the entries already in the output file for decks not given in
 --keys are kept, so the other categories (written by hand with their own
@@ -72,7 +87,29 @@ REASONS = {
         "names in neospice's messages now have the characters that are neither printable nor "
         "white space replaced by '_', as ngspice 47 inp_casefix (inpcom.c:3476-3535) does to every "
         'card before expansion (inp.c:813-817); the port is casefix_cards (src/parser/tokenizer.hpp)',
+    'utf8-syntax-check-ngspice47':
+        "the deck failed before and now stops at ngspice 47's UTF-8 check (utf8_syntax_check, "
+        "inpcom.c:9749-9771) with 47's message and exit status; the port is Utf8SyntaxCheck "
+        '(src/parser/tokenizer.hpp)',
+    'utf8-micro-sign-ngspice47':
+        "a message about a micro sign is gone: ngspice 47's utf8_check (inpcom.c:9686-9747) reads the "
+        "micro sign as 'u', and neospice now does the same",
+    'utf8-check-ngspice47-read-stage':
+        'the deck failed before and now stops at the UTF-8 check; ngspice 47 stops earlier, in inp_read, '
+        'at a one-word `.lib FILE` line that it reads as `.inc FILE` in ps mode (inpcom.c:1460-1470) and '
+        'cannot open. neospice skips a one-word .lib line; that difference is older than the UTF-8 check '
+        'and is an open issue',
 }
+UTF8_FIRST = 'Error: UTF-8 syntax error in input deck,'
+
+
+def utf8_message(text):
+    """The three lines of 47's UTF-8 error in `text`, or None."""
+    lines = text.split('\n')
+    for i, line in enumerate(lines):
+        if line == UTF8_FIRST:
+            return lines[i:i + 3]
+    return None
 CASEFIX_STAGES = (
     ('UTF-8 syntax error in input deck',
      'inp_readall: utf8_syntax_check (inpcom.c:1097), before inp_casefix (inp.c:813-817)',
@@ -177,6 +214,10 @@ def casefix_delta(old_out, old_err, new_out, new_err):
 
 def classify(old_out, old_err, new_out, new_err):
     d_out, d_err = delta(old_out, new_out), delta(old_err, new_err)
+    if utf8_message(new_err) and not utf8_message(old_err):
+        return 'utf8-syntax-check-ngspice47', 'stderr'
+    if (d_out or d_err) and all(l.startswith('-') and '\xb5' in l for l in d_out + d_err):
+        return 'utf8-micro-sign-ngspice47', 'stderr' if d_err else 'stdout'
     if d_out and not d_err and all(l.startswith('+') and l[1:].startswith(TRANSLATOR_PREFIXES) for l in d_out):
         return 'translator-warning-ngspice47', 'stdout'
     if d_err and not d_out:
@@ -256,6 +297,18 @@ def ngspice_check(ng_run, neo_lines):
     return dict(result='no-translator-lines', exit=status, message=first)
 
 
+def _included_text(text):
+    """The text of the files that a fixture deck's .include/.inc lines name."""
+    out = []
+    for line in text.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].lower() in ('.include', '.inc'):
+            name = parts[1].strip().strip('"')
+            if Path(name).is_file():
+                out.append(Path(name).read_bytes().decode('latin-1'))
+    return '\n'.join(out)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--keys', type=Path, required=True, help='deck keys, one per line (first tab field)')
@@ -304,6 +357,38 @@ def main(argv=None):
             entry = dict(key=key, field=field, category=category, reason=REASONS[category],
                          baseline_io=base['io'], io=n_rec['io'], exit=n_rec['exit'])
             ng_run = None
+            if category == 'utf8-syntax-check-ngspice47':
+                if n_rec['exit'] != base['exit']:
+                    return key, None, dict(problem='exit status changed')
+                ng_run = ngspice_run(a.ngspice, deck, work)
+                status, ng_out, ng_err, _ = ng_run
+                neo_msg, ng_msg = utf8_message(n_err), utf8_message(ng_err)
+                if neo_msg == ng_msg and status == n_rec['exit']:
+                    entry['ngspice47'] = dict(result='match', exit=status, message=ng_msg,
+                                              stage='inp_readall: utf8_syntax_check (inpcom.c:1097)')
+                    return key, entry, None
+                read = [l.strip() for l in (ng_err + '\n' + ng_out).split('\n')
+                        if 'Could not find include file' in l]
+                if ng_msg is None and read and any(
+                        len(l.split()) == 2 and l.split()[0].lower() == '.lib'
+                        for l in (text + '\n' + _included_text(text)).splitlines()):
+                    entry['category'] = 'utf8-check-ngspice47-read-stage'
+                    entry['reason'] = REASONS[entry['category']]
+                    entry['ngspice47'] = dict(result='fails-before-utf8-check', exit=status, message=read[0],
+                                              stage='inp_read: one-word .lib read as .inc in ps mode '
+                                                    '(inpcom.c:1460-1470), file not found')
+                    return key, entry, None
+                return key, None, dict(problem='ngspice 47 UTF-8 comparison', neospice=neo_msg,
+                                       ngspice=ng_msg, exit=status)
+            if category == 'utf8-micro-sign-ngspice47':
+                ng_run = ngspice_run(a.ngspice, deck, work)
+                status, ng_out, ng_err, _ = ng_run
+                if any('\xb5' in l for l in (ng_out + '\n' + ng_err).split('\n')):
+                    return key, None, dict(problem='ngspice 47 prints a micro sign')
+                first = [l.strip() for l in (ng_err + '\n' + ng_out).split('\n') if 'rror' in l][:1]
+                entry['ngspice47'] = dict(result='match', exit=status, removed_lines=sum(
+                    1 for l in delta(o_out, n_out) + delta(o_err, n_err) if l.startswith('-')), first_error=first)
+                return key, entry, None
             if category == 'translator-warning-ngspice47':
                 neo = translator_lines(n_out)
                 entry['translator_lines'] = len(neo)

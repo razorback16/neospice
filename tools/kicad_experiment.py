@@ -247,8 +247,8 @@ def verify(root, output):
 # ---------------------------------------------------------------------------
 
 SCOPE_SCHEMA = 'neospice-kicad-scope-v1'
-DIGITAL_CATEGORY = 'digital_primitives'
-OUT_OF_SCOPE_LABEL = {DIGITAL_CATEGORY: 'out of scope: digital primitives'}
+DIGITAL_CATEGORY = 'digital_interface'
+OUT_OF_SCOPE_LABEL = {DIGITAL_CATEGORY: 'out of scope: digital interface devices'}
 
 
 def scan_cases(corpus, inputs, cases):

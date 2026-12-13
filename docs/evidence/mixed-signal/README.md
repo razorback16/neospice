@@ -37,13 +37,42 @@
     reads it; the deck still fails with "unable to find definition of model".
   - `numparam-code-model-value-ngspice47`: a code-model `.model` value that
     numparam cannot evaluate stops the deck as in 47.
-  `tools/accepted_log_changes.py` builds the translator and casefix entries
-  from the changed decks. It runs the frozen binary and the new one, and
-  ngspice 47 where needed; `--merge` keeps the other entries.
-- `success-to-failure.md`: the decks whose outcome a port of ngspice 47's UTF-8
-  check would change (594 successes that 47 stops at that check, three raw
-  files that would take 47's micro-sign values), with the ngspice 47 result of
-  each. The port is not in the tree.
+  - `utf8-syntax-check-ngspice47`: a deck that already failed now stops at
+    ngspice 47's UTF-8 check (`utf8_syntax_check`, `inpcom.c:9749-9771`) with
+    47's three message lines and exit status, byte for byte.
+  - `utf8-check-ngspice47-read-stage`: as above, but ngspice 47 stops earlier,
+    in `inp_read`, at a one-word `.lib FILE` line that it reads as `.inc FILE`
+    in ps mode (`inpcom.c:1460-1470`) and cannot open. neospice skips such a
+    line (an open issue older than the UTF-8 check).
+  - `utf8-micro-sign-ngspice47`: a message that quoted a micro sign is gone,
+    because `utf8_check` reads the sign as `u`, as in 47.
+  `tools/accepted_log_changes.py` builds the translator, casefix and UTF-8
+  entries from the changed decks. It runs the frozen binary and the new one,
+  and ngspice 47 where needed; `--merge` keeps the other entries.
+- `accepted-outcome-changes.json`: frozen successes whose outcome may differ
+  from the baseline. Each entry names a deck, a kind (`success-to-failure` or
+  `raw-change`), a category, the reason, the hash of the frozen record, the
+  exact new record (every field) and its hash, and the ngspice 47 evidence
+  (exit status and message lines for a failure; the frozen, new and 47 values
+  of every changed signal for a raw change). `check --accepted-outcomes`
+  passes such a deck only when both hashes agree. Any other change of a
+  success still fails, and so does an entry whose change did not happen. A deck
+  is listed in one of the two files at most. `tools/accepted_outcome_changes.py`
+  builds the entries.
+- `success-to-failure.md`: the outcome changes that the UTF-8 check makes
+  (594 successes that stop at the check, as in 47; three raw files that take
+  47's micro-sign values) and the log-only UTF-8 changes, with the ngspice 47
+  result of each.
+- `phase2-gate/`: the phase 2 gate (plan task 2.11) for the tree with the
+  casefix and UTF-8 ports. `digital-reference.jsonl.gz` and
+  `digital-reference-summary.json` are the output of
+  `tools/compare_digital_reference.py --cli build/neospice -j 12` (4,768 case
+  fixtures: 2,834 exact match, 1,716 front-end failure parity, 40 analysis
+  failure parity, 178 excluded interface, 0 mismatch).
+  `front-end-expand.json.gz` and `front-end-expand-summary.json` are the
+  output of `tools/compare_front_end.py --stage expand` (2,783 match, 1,894
+  stage match, 91 mismatches, all the known difference for analysis cards of
+  included files).
 
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).

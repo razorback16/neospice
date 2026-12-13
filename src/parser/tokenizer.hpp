@@ -110,6 +110,61 @@ void inp_casefix(std::string& card, bool blank_quotes = true);
 // becomes a comment is removed.
 void casefix_cards(std::vector<TokenizedLine>& lines);
 
+// ngspice 47 utf8_check (frontend/inpcom.c:9686-9747) on s[from, to): the
+// index of the first byte of the first malformed or overlong UTF-8 sequence,
+// a surrogate or U+FFFE/U+FFFF, or npos when there is none. On the way it
+// replaces each micro sign, the Latin-1 byte B5 or the UTF-8 pair C2 B5, by
+// 'u' (the pair shortens s by one byte; `to` moves with it).
+std::size_t utf8_check(std::string& s, std::size_t from, std::size_t& to);
+
+// ngspice 47 utf8_syntax_check (frontend/inpcom.c:9749-9771), which
+// inp_readall runs on the deck read by inp_read, title excluded, before every
+// other preparation step (inpcom.c:1095-1098). Its cards are the logical
+// cards of inp_read: physical lines as readline returns them (leading blanks
+// and tabs and every '\r' removed, inpcom.c:2304-2341), lowercased, with
+// end-of-line comments stripped (inp_stripcomments_deck) and '+' lines joined
+// to the card before them (inp_stitch_continuation_lines, inpcom.c:674-753).
+// A card that begins with '*' is skipped. For each other card utf8_check
+// runs; the first card with a bad byte stops the run with
+//   Error: UTF-8 syntax error in input deck,
+//       line <first line of the card in its file> at token/word <rest of the card>
+//       input file <file>
+// and controlled_exit(1).
+//
+// NetlistParser::resolve_includes feeds it every physical line it reads, in
+// deck order, and line() translates the micro signs of a card's text in the
+// line itself, as utf8_check does in the card.
+class Utf8SyntaxCheck {
+public:
+    explicit Utf8SyntaxCheck(bool ps_mode) : ps_mode_(ps_mode) {}
+    // One physical line of `source`, number `number` in that file.
+    void line(std::string& raw, int number, const std::string& source);
+    // The cards gathered so far are complete (before an included file's
+    // cards and at the end of a file).
+    void flush();
+    // inp_read stopped the run before the check: an include file it cannot
+    // read (neospice records that error in place, input_error_card).
+    void read_error() { read_error_ = true; }
+    bool failed() const { return failed_ && !read_error_; }
+    // The three lines utf8_syntax_check prints, each ending with '\n'.
+    const std::string& message() const { return message_; }
+
+private:
+    struct Card {
+        std::string text;  // as stitched, without its micro translation
+        int number = 0;
+        std::string source;
+    };
+    void check(Card& card);
+    bool ps_mode_;
+    bool has_pending_ = false;
+    Card pending_;
+    std::vector<Card> solo_;  // cards that inp_stitch_continuation_lines skips
+    bool failed_ = false;
+    bool read_error_ = false;
+    std::string message_;
+};
+
 // Split the text of one card into tokens: on white space, keeping each {...}
 // group whole. A ';' outside braces ends the card, and so does a first token
 // that begins with '$'.

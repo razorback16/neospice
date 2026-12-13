@@ -1,4 +1,8 @@
-"""The digital scope criterion is static, hierarchy-aware and never a comparison class."""
+"""The digital scope criterion is static, hierarchy-aware and never a comparison class.
+
+Only PSpice digital interface devices (N/O with DGTLNET=) are out of scope;
+PSpice digital primitives (U) are compared and reported as `pspice_digital`.
+"""
 import json
 from pathlib import Path
 import sys
@@ -45,7 +49,14 @@ anand [a a] y ls_nand
 .model ls_nand d_nand(rise_delay=1n)
 .ends
 .subckt SHORT a b c
-U1 inv DPWR DGND a b D0 IO
+O1 a DGND DOUT IO DGTLNET=x
+.ends
+.subckt IFACE2 a b
+O1 a DGND DO_STD DGTLNET=d IO_STD
+R1 a b 1k
+.ends
+.subckt IFWRAP a b
+X1 a b IFACE2
 .ends
 .model DX D (IS=1e-14)
 '''
@@ -64,20 +75,26 @@ def library(tmp_path):
     return path
 
 
-@pytest.mark.parametrize('name,digital,kind', [
-    ('GATE', True, 'primitive'),       # direct primitive, continuation lines
-    ('WRAP', True, 'primitive'),       # reached through a subcircuit instance
-    ('IFACE', True, 'interface'),      # DGTLNET interface device
-    ('REF', False, None),              # analog sibling of digital definitions
-    ('OUTER', False, None),            # the nested INNER shadows the digital one
-    ('XSP', False, None),              # XSPICE digital: diagnostic only
+@pytest.mark.parametrize('name,digital,pspice', [
+    ('GATE', False, True),       # direct primitive, continuation lines: compared
+    ('WRAP', False, True),       # reached through a subcircuit instance
+    ('IFACE', True, False),      # DGTLNET interface device: out of scope
+    ('IFWRAP', True, False),     # reached through a subcircuit instance
+    ('REF', False, False),       # analog sibling of digital definitions
+    ('OUTER', False, False),     # the nested INNER shadows the digital one
+    ('XSP', False, False),       # XSPICE digital: diagnostic only
 ])
-def test_criterion_follows_the_instantiated_hierarchy(library, tmp_path, name, digital, kind):
+def test_criterion_follows_the_instantiated_hierarchy(library, tmp_path, name, digital, pspice):
     result = ds.Scanner(tmp_path).scan_deck(deck(library, name), tmp_path)
     assert result['digital'] is digital
-    if kind:
-        assert result['evidence'][0]['kind'] == kind
-        assert result['evidence'][0]['source'] == 'corpus:vendor lib/mixed.lib'
+    assert result['pspice_digital'] is pspice
+    for flag, evidence, kind in (('digital', 'evidence', 'interface'),
+                                 ('pspice_digital', 'pspice_evidence', 'primitive')):
+        if result[flag]:
+            assert result[evidence][0]['kind'] == kind
+            assert result[evidence][0]['source'] == 'corpus:vendor lib/mixed.lib'
+        else:
+            assert result[evidence] == []
     assert result['xspice_digital'] is (name == 'XSP')
 
 
@@ -103,7 +120,7 @@ def test_prose_and_analog_u_cards_are_not_primitives():
 def test_nested_include_and_psa_lib_are_expanded(tmp_path, library):
     top = tmp_path / 'top.lib'
     top.write_text('.lib "vendor lib/mixed.lib"\n')
-    text = f'* t\n.inc {top}\nX1 a b WRAP\n.end\n'
+    text = f'* t\n.inc {top}\nX1 a b IFWRAP\n.end\n'
     assert ds.Scanner().scan_deck(text, tmp_path)['digital']
 
 
@@ -130,8 +147,8 @@ def test_scope_overlay_records_criterion_and_preserves_the_manifest(tmp_path):
     exclusion = scope['exclusions'][0]
     assert exclusion['criterion_id'] == ds.CRITERION_ID
     assert exclusion['implementation']['sha256'] == ds.implementation_sha256()
-    assert exclusion['label'] == 'out of scope: digital primitives'
-    assert names(manifest, exclusion['case_ids']) == ['gate', 'inner', 'short', 'sibling', 'wrap']
+    assert exclusion['label'] == 'out of scope: digital interface devices'
+    assert names(manifest, exclusion['case_ids']) == ['iface2', 'ifwrap', 'short']
     assert ke.verify_scope(root, inputs, scope) == manifest
 
 
@@ -156,10 +173,10 @@ def test_apply_scope_never_reports_excluded_fixtures_as_a_status():
             dict(case_id='b', variant='primary', status='MATCH'),
             dict(case_id='b', variant='isolated_driven', status='NG_ONLY'),
             dict(case_id='c', variant='primary', status='NG_ONLY')]
-    result = ke.apply_scope(rows, {'b': 'digital_primitives'})
+    result = ke.apply_scope(rows, {'b': 'digital_interface'})
     assert result['counts_by_variant'] == {'primary': {'MATCH': 1, 'NG_ONLY': 1}}
-    assert result['out_of_scope_by_variant'] == {'isolated_driven': {'digital_primitives': 1},
-                                                 'primary': {'digital_primitives': 1}}
+    assert result['out_of_scope_by_variant'] == {'isolated_driven': {'digital_interface': 1},
+                                                 'primary': {'digital_interface': 1}}
     assert result['out_of_scope_prior_status_by_variant']['isolated_driven'] == {'NG_ONLY': 1}
 
 
@@ -185,17 +202,17 @@ def test_runner_reports_out_of_scope_separately_and_does_not_run_it(tmp_path, mo
     scope_path = tmp_path / 'scope.json'
     scope_path.write_text(json.dumps(ke.build_scope(root, inputs)))
     plan, decks, output = run_with_fake_simulators(tmp_path, monkeypatch, root, inputs, scope=scope_path)
-    excluded = 5  # IFACE has one port and the generator makes no fixture for it
+    excluded = 3  # IFACE has one port and the generator makes no fixture for it
     in_scope = len(manifest['cases']) - excluded
-    assert plan['out_of_scope_by_variant'] == {'isolated_driven': {'digital_primitives': excluded},
-                                               'primary': {'digital_primitives': excluded}}
+    assert plan['out_of_scope_by_variant'] == {'isolated_driven': {'digital_interface': excluded},
+                                               'primary': {'digital_interface': excluded}}
     assert sum(plan['counts_by_variant']['primary'].values()) == in_scope
-    assert all('U1 nand' not in d for d in decks) and len(decks) == 2 * plan['completed_fixtures']
+    assert all('IFACE2' not in d.upper() for d in decks) and len(decks) == 2 * plan['completed_fixtures']
     record = json.loads((output / 'run.json').read_text())
     assert record['scope']['scope_file']['sha256'] == ke.digest(scope_path.read_bytes())
     assert len(record['out_of_scope_fixtures']) == 2 * excluded
     statuses = {s for v in record['counts_by_variant'].values() for s in v}
-    assert 'digital_primitives' not in statuses
+    assert 'digital_interface' not in statuses
     for item in record['out_of_scope_fixtures']:
         assert not (output / 'cases' / item['case_id']).exists()
 
@@ -203,7 +220,7 @@ def test_runner_reports_out_of_scope_separately_and_does_not_run_it(tmp_path, mo
 def test_runner_applies_the_criterion_without_a_scope_file(tmp_path, monkeypatch):
     root, inputs, _ = make_inputs(tmp_path)
     plan, _, _ = run_with_fake_simulators(tmp_path, monkeypatch, root, inputs)
-    assert plan['out_of_scope_by_variant']['primary'] == {'digital_primitives': 5}
+    assert plan['out_of_scope_by_variant']['primary'] == {'digital_interface': 3}
     assert plan['scope']['scope_file'] is None
 
 
@@ -220,7 +237,7 @@ def test_runner_rejects_a_scope_file_that_does_not_reproduce(tmp_path, monkeypat
 
 
 def test_historical_compare_tool_splits_out_of_scope_tests(library, tmp_path):
-    tests = [('subckt', n, '2-port', deck(library, n), 'mixed.lib') for n in ('GATE', 'REF')]
+    tests = [('subckt', n, '2-port', deck(library, n), 'mixed.lib') for n in ('GATE', 'IFWRAP', 'REF')]
     kept, excluded = ckm.split_out_of_scope(tests, ds.Scanner())
-    assert [t[1] for t in kept] == ['REF']
-    assert [e['name'] for e in excluded] == ['GATE'] and excluded[0]['category'] == 'digital_primitives'
+    assert [t[1] for t in kept] == ['GATE', 'REF']
+    assert [e['name'] for e in excluded] == ['IFWRAP'] and excluded[0]['category'] == 'digital_interface'

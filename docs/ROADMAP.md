@@ -45,9 +45,16 @@ in the design proposals below.
   diode, two VBIC noise) are not copied. B-source `hertz` in AC and
   noise is refused (`UnsupportedInputError`) until a per-frequency
   operating-point re-solve exists.
-- Done November 4, 2026: declared PSpice digital primitives out of scope for
-  the corpus experiment (2,231 of 34,908 cases, selected from the netlist
-  alone) and explained the NG_ONLY rise (no timeouts or regressions).
+- Done November 4, 2026: explained the NG_ONLY rise (no timeouts or
+  regressions).
+- Done December 12, 2026 (branch `mixed-signal`, phase 2): digital `.op` in
+  an event engine. PSpice `U` primitives are translated as ngspice 47 does,
+  XSPICE `A` cards are parsed and bound with 47's grammar, and the digital
+  code models and automatic bridges run for `.op`. ngspice 47's
+  `inp_casefix` and UTF-8 check are ported. Against frozen ngspice 47 results
+  for the 2,295 KiCad cases with digital devices, every fixture is an exact
+  match or fails where 47 fails; none differs. The corpus scope now excludes
+  only the 89 cases with PSpice digital interface devices (`DGTLNET=`).
 
 The [compatibility triage](corpus-mismatch-triage.md) and
 [JOSS progress](joss-progress.md) retain the detailed findings. Publication
@@ -98,7 +105,7 @@ See [performance comparison](performance-analysis.md) and
 |---|---|---|
 | More devices and analyses | Additional compact models such as BSIM-CMG and distortion analysis | Planned; [device integration](device-migration-status.md) |
 | Piecewise-linear simulation | Switching-power transient engine, periodic operating point, and time-domain AC | Proposed; [PWL design](pwl-simulation-design.md) |
-| Digital event simulation | Logic primitives, delayed events, and digital waveforms | Proposed; [mixed-signal design](mixed-signal-architecture.md) |
+| Digital event simulation | Logic primitives, delayed events, and digital waveforms | `.op` implemented (branch `mixed-signal`); transient proposed; [mixed-signal design](mixed-signal-architecture.md) |
 | Mixed-signal coordination | Analog/digital boundary devices and synchronized simulation domains | Proposed; [unified architecture](unified-simulation-architecture.md) |
 | Verilog-A | User-defined device models integrated with the device evaluation API | Proposed in the unified architecture |
 | GPU acceleration | Device evaluation and sparse/batched solves for suitable large workloads | Research; crossover points must be measured |

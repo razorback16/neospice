@@ -30,6 +30,21 @@ entry {"key", "field" ("stdout" or "stderr": the stream that changed),
 "category", "reason", "baseline_io" (the frozen io hash), "io" (the new io
 hash, which covers both streams), ...}; further keys are evidence and are not
 read.
+
+Accepted outcome changes (--accepted-outcomes): {"schema": OUTCOME_SCHEMA,
+"entries": [...]}, each entry {"key", "kind", "category", "reason",
+"baseline_record" (record_hash of the frozen record), "record" (the exact new
+record, every field), "record_hash" (its record_hash), "ngspice47" (the
+ngspice 47 evidence: "exit", and "message" for a success-to-failure entry,
+"values" for a raw-change entry)}. Kinds:
+  success-to-failure  a frozen success whose new record is a failure (no raw
+                      file), as ngspice 47 fails on the same deck;
+  raw-change          a frozen success that still succeeds with another raw
+                      file, whose values are ngspice 47's.
+`check` passes such a deck only when the frozen record has the listed hash and
+the new record is exactly the listed one. Any other change of a success still
+fails, and so does an entry whose change did not happen. A deck is listed in
+one of the two files at most.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -57,6 +72,9 @@ DEFAULT_BASELINE = REPO / 'docs/evidence/mixed-signal/analog-baseline.json'
 DEFAULT_FAILURE_TO_SUCCESS = REPO / 'docs/evidence/mixed-signal/failure-to-success.md'
 DEFAULT_ACCEPTED = REPO / 'docs/evidence/mixed-signal/accepted-log-changes.json'
 ACCEPTED_SCHEMA = 'neospice-accepted-log-changes-v1'
+DEFAULT_OUTCOMES = REPO / 'docs/evidence/mixed-signal/accepted-outcome-changes.json'
+OUTCOME_SCHEMA = 'neospice-accepted-outcome-changes-v1'
+OUTCOME_KINDS = ('success-to-failure', 'raw-change')
 FIELDS = ('exit', 'raw', 'io', 'signals', 'grid')
 
 
@@ -321,13 +339,64 @@ def load_accepted(path, frozen):
     return accepted
 
 
-def compare(baseline, current, listed, accepted=None):
+def record_hash(record):
+    """Hash of a record (a dict of FIELDS, or the frozen list in FIELDS order)."""
+    values = record if isinstance(record, list) else [record[f] for f in FIELDS]
+    return sha(json.dumps(values).encode(), 16)
+
+
+def load_outcomes(path, frozen, accepted):
+    """{key: entry} from the accepted outcome changes file; {} when none."""
+    path = Path(path) if path else None
+    if path is None or not path.exists():
+        return {}
+    data = json.loads(path.read_text())
+    if data.get('schema') != OUTCOME_SCHEMA:
+        raise SystemExit(f'{path}: unsupported accepted-outcomes schema')
+    outcomes = {}
+    for entry in data['entries']:
+        key = entry.get('key')
+        missing = [k for k in ('kind', 'category', 'reason', 'baseline_record', 'record', 'record_hash',
+                               'ngspice47') if not entry.get(k)]
+        if missing:
+            raise SystemExit(f'{path}: entry {key} lacks {missing}')
+        if key in outcomes:
+            raise SystemExit(f'{path}: entry {key} listed twice')
+        if key not in frozen:
+            raise SystemExit(f'{path}: entry {key} is not a deck of the baseline')
+        if key in accepted:
+            raise SystemExit(f'{path}: entry {key} is also an accepted log change')
+        if entry['kind'] not in OUTCOME_KINDS:
+            raise SystemExit(f'{path}: entry {key}: kind must be one of {OUTCOME_KINDS}')
+        record = entry['record']
+        if sorted(record) != sorted(FIELDS) or record_hash(record) != entry['record_hash']:
+            raise SystemExit(f'{path}: entry {key}: record and record_hash disagree')
+        if record_hash(frozen[key]) != entry['baseline_record']:
+            raise SystemExit(f'{path}: entry {key}: baseline_record is not the frozen record')
+        old = dict(zip(FIELDS, frozen[key]))
+        evidence = entry['ngspice47']
+        if 'exit' not in evidence:
+            raise SystemExit(f'{path}: entry {key}: ngspice47 lacks the exit status')
+        if entry['kind'] == 'success-to-failure':
+            if not is_success(old) or is_success(record) or record['raw'] is not None \
+                    or not evidence.get('message'):
+                raise SystemExit(f'{path}: entry {key}: not a success-to-failure entry with evidence')
+        else:
+            if not is_success(old) or not is_success(record) or record['raw'] == old['raw'] \
+                    or not evidence.get('values'):
+                raise SystemExit(f'{path}: entry {key}: not a raw-change entry with evidence')
+        outcomes[key] = entry
+    return outcomes
+
+
+def compare(baseline, current, listed, accepted=None, outcomes=None):
     """Differences between the frozen baseline and a fresh run.
 
-    `current` is {key: record}. Returns a list of (kind, key, detail); the kind
-    accepted-log-change is not a problem.
+    `current` is {key: record}. Returns a list of (kind, key, detail); the kinds
+    accepted-log-change and accepted-outcome-change are not problems.
     """
     accepted = accepted or {}
+    outcomes = outcomes or {}
     problems = []
     frozen = baseline['decks']
     for key in sorted(frozen):
@@ -337,9 +406,21 @@ def compare(baseline, current, listed, accepted=None):
         old = dict(zip(FIELDS, frozen[key]))
         new = current[key]
         entry = accepted.get(key)
+        outcome = outcomes.get(key)
         if all(old[f] == new[f] for f in FIELDS):
             if entry:
                 problems.append(('accepted-unused', key, 'listed log change did not happen'))
+            if outcome:
+                problems.append(('accepted-unused', key, 'listed outcome change did not happen'))
+            continue
+        if outcome:
+            if record_hash(old) == outcome['baseline_record'] and all(
+                    new[f] == outcome['record'][f] for f in FIELDS):
+                problems.append(('accepted-outcome-change', key, outcome['category']))
+            else:
+                problems.append(('accepted-outcome-mismatch', key,
+                                 f"listed {outcome['baseline_record']}->{outcome['record_hash']}, "
+                                 f"found {record_hash(old)}->{record_hash(new)}"))
             continue
         changed = [f for f in FIELDS if old[f] != new[f]]
         if entry and changed == ['io']:
@@ -377,22 +458,28 @@ def check(args):
     words = set(re.findall(r'[^\s`|,:;()\[\]"\'*]+', text))
     listed = {key for key in baseline['decks'] if key in words}
     accepted = load_accepted(getattr(args, 'accepted', None), baseline['decks'])
+    outcomes = load_outcomes(getattr(args, 'accepted_outcomes', None), baseline['decks'], accepted)
     if not args.kicad_inputs:
         # Repository decks only (--repo-only): the KiCad decks were not run.
         baseline = dict(baseline, decks={k: v for k, v in baseline['decks'].items()
                                          if not k.startswith('kicad/')})
-    problems = compare(baseline, current, listed, accepted)
+    problems = compare(baseline, current, listed, accepted, outcomes)
     accepted_changes = [p for p in problems if p[0] == 'accepted-log-change']
-    problems = [p for p in problems if p[0] != 'accepted-log-change']
+    outcome_changes = [p for p in problems if p[0] == 'accepted-outcome-change']
+    problems = [p for p in problems if p[0] not in ('accepted-log-change', 'accepted-outcome-change')]
     for kind, key, detail in problems:
         print(f'{kind}\t{key}\t{detail}')
     unlisted = [p for p in problems if p[0] != 'failure->success']
     by_category = {}
     for _, _, category in accepted_changes:
         by_category[category] = by_category.get(category, 0) + 1
+    by_outcome = {}
+    for _, _, category in outcome_changes:
+        by_outcome[category] = by_outcome.get(category, 0) + 1
     print(f'decks checked: {len(current)}; nondeterministic skipped: {len(skip)}; '
           f'differences: {len(problems)}; failure->success listed: {len(problems) - len(unlisted)}; '
-          f'accepted log changes: {len(accepted_changes)} {json.dumps(by_category, sort_keys=True)}')
+          f'accepted log changes: {len(accepted_changes)} {json.dumps(by_category, sort_keys=True)}; '
+          f'accepted outcome changes: {len(outcome_changes)} {json.dumps(by_outcome, sort_keys=True)}')
     print('no change' if not problems else 'DIFFERENCES FOUND')
     return 1 if unlisted else 0
 
@@ -409,6 +496,8 @@ def main(argv=None):
     parser.add_argument('--failure-to-success', type=Path, default=DEFAULT_FAILURE_TO_SUCCESS)
     parser.add_argument('--accepted', type=Path, default=None,
                         help='check: accepted log changes (JSON); none when omitted')
+    parser.add_argument('--accepted-outcomes', type=Path, default=None,
+                        help='check: accepted outcome changes (JSON); none when omitted')
     parser.add_argument('--jobs', type=int, default=8)
     args = parser.parse_args(argv)
     if bool(args.kicad_inputs) != bool(args.kicad_corpus):

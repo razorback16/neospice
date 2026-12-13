@@ -13,9 +13,10 @@ Result categories:
   NG_ONLY    — ngspice converges, neospice fails
   BOTH_FAIL  — neither simulator converges
 
-Fixtures whose expanded hierarchy contains a PSpice digital primitive
-(tools/digital_scope.py) are not run. They are reported as a separate
-"out of scope: digital primitives" count, never as one of the classes above.
+Fixtures whose expanded hierarchy contains a PSpice digital interface device
+(an N or O card with DGTLNET=; tools/digital_scope.py) are not run. They are
+reported as a separate "out of scope: digital interface devices" count, never
+as one of the classes above.
 
 Usage:
     python3 tools/compare_kicad_models.py [options]
@@ -48,7 +49,7 @@ from test_kicad_models import (
 )
 import digital_scope
 
-OUT_OF_SCOPE_DIGITAL = 'out of scope: digital primitives'
+OUT_OF_SCOPE_DIGITAL = 'out of scope: digital interface devices'
 
 
 def split_out_of_scope(tests, scanner=None):
@@ -63,7 +64,7 @@ def split_out_of_scope(tests, scanner=None):
         result = scanner.scan_deck(test[3], Path.cwd())
         if result['digital']:
             excluded.append(dict(kind=test[0], name=test[1], info=test[2], file=test[4],
-                                 category='digital_primitives', evidence=result['evidence'][:1]))
+                                 category='digital_interface', evidence=result['evidence'][:1]))
         else:
             kept.append(test)
     return kept, excluded

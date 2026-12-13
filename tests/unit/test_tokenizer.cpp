@@ -417,3 +417,103 @@ TEST(InpCasefix, Cards) {
     EXPECT_EQ(lines[2].tokens, (std::vector<std::string>{"x1", "\"n_", "m\"", "sub"}));
 }
 
+// ngspice 47 utf8_check (inpcom.c:9686-9747).
+TEST(Utf8Check, MalformedSequencesAndMicro) {
+    auto bad = [](std::string s) {
+        std::size_t to = s.size();
+        return utf8_check(s, 0, to);
+    };
+    EXPECT_EQ(bad("c1 1 2 1\xce\xb5"), std::string::npos);  // epsilon: valid
+    EXPECT_EQ(bad("x \xb1" "5"), 2u);                          // Latin-1 plus-minus
+    EXPECT_EQ(bad("\xc0\x80"), 0u);                             // overlong
+    EXPECT_EQ(bad("a\xed\xa0\x80"), 1u);                        // surrogate
+    EXPECT_EQ(bad("a\xef\xbf\xbe"), 1u);                        // U+FFFE
+    EXPECT_EQ(bad("a\xf4\x90\x80\x80"), 1u);                    // above U+10FFFF
+    EXPECT_EQ(bad("a\xe2\x82"), 1u);                            // truncated
+    std::string s = "c1 1 2 1\xb5" " 2\xc2\xb5" "f";
+    std::size_t to = s.size();
+    EXPECT_EQ(utf8_check(s, 0, to), std::string::npos);
+    EXPECT_EQ(s, "c1 1 2 1u 2uf");
+    EXPECT_EQ(to, s.size());
+}
+
+// utf8_syntax_check (inpcom.c:9749-9771) on inp_read's cards: comments and
+// end-of-line comments are not checked, '+' lines belong to their card, and
+// the message names the card's first line and the rest of the card.
+TEST(Utf8Check, DeckCards) {
+    Utf8SyntaxCheck check(true);
+    std::string lines[] = {"* comment \xb1", "R1 a b 1 ; note \xb1", "C1 a 0 1\xc2\xb5",
+                           "X1 A \xb1" "5   B", "+ SUB  ", "R2 a 0 1"};
+    int n = 0;
+    for (auto& l : lines) check.line(l, ++n, "lib.lib");
+    check.flush();
+    EXPECT_EQ(lines[2], "C1 a 0 1u");
+    ASSERT_TRUE(check.failed());
+    EXPECT_EQ(check.message(),
+              "Error: UTF-8 syntax error in input deck,\n    line 4 at token/word \xb1" "5   b  sub\n"
+              "    input file lib.lib\n");
+}
+
+// inp_readall runs the UTF-8 check on the deck inp_read returns: a bad byte in
+// an included file stops the run with exit status 1 and 47's message (the
+// line of the card in its own file, the path as opened); the title is not
+// checked; a micro sign reads as 'u'. An include file that cannot be read
+// stops inp_read first, so the UTF-8 error is not raised then.
+TEST(Utf8Check, FileParse) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() /
+                         ("neospice_utf8_" + std::to_string(::getpid()));
+    fs::create_directories(dir);
+    auto write = [](const fs::path& p, const std::string& text) { std::ofstream(p) << text; };
+    write(dir / "bad.lib", "* lib\n.subckt s\xb1 1\nr1 1 0 1k\n.ends\n");
+    write(dir / "deck.cir", "title \xb1\nv1 1 0 1\n.include " + (dir / "bad.lib").string() +
+                                "\nr2 1 0 1k\n.op\n.end\n");
+    write(dir / "micro.cir", "title \xb1\nv1 1 0 1\nr2 1 0 2\xb5\n.op\n.end\n");
+    write(dir / "missing.cir", "title\nv1 1 0 1\n.include " + (dir / "nope.lib").string() +
+                                   "\n.include " + (dir / "bad.lib").string() + "\nr2 1 0 1k\n.op\n.end\n");
+    {
+        NetlistParser parser;
+        testing::internal::CaptureStderr();
+        try {
+            (void)parser.prepare_file((dir / "deck.cir").string());
+            ADD_FAILURE() << "no UTF-8 error";
+        } catch (const ControlledExitError& e) {
+            EXPECT_EQ(e.status(), 1);
+        }
+        const std::string err = testing::internal::GetCapturedStderr();
+        EXPECT_EQ(err, "Error: UTF-8 syntax error in input deck,\n    line 2 at token/word \xb1 1\n"
+                       "    input file " + (dir / "bad.lib").string() +
+                       "\n\nERROR: fatal error in ngspice, exit(1)\n");
+    }
+    {
+        NetlistParser parser;
+        const auto prepared = parser.prepare_file((dir / "micro.cir").string());
+        bool found = false;
+        for (const auto& l : prepared.lines)
+            if (l.tokens[0] == "r2") {
+                found = true;
+                EXPECT_EQ(l.tokens[3], "2u");
+            }
+        EXPECT_TRUE(found);
+    }
+    {
+        NetlistParser parser;
+        try {
+            (void)parser.prepare_file((dir / "missing.cir").string());
+        } catch (const ControlledExitError&) {
+            ADD_FAILURE() << "UTF-8 error raised although an include file is missing";
+        } catch (const std::exception&) {
+        }
+    }
+    fs::remove_all(dir);
+}
+
+TEST(Utf8Check, ReadErrorComesFirst) {
+    Utf8SyntaxCheck check(true);
+    std::string line = "x1 a \xb1 b";
+    check.line(line, 3, "f.lib");
+    check.flush();
+    EXPECT_TRUE(check.failed());
+    check.read_error();
+    EXPECT_FALSE(check.failed());
+}

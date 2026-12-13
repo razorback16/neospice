@@ -27,6 +27,16 @@ struct PreparedNetlist {
     UdeviceStageRecord udevice_stage;
 };
 
+/// The file a text given to NetlistParser::resolve_includes comes from, for
+/// the UTF-8 check that read_and_resolve_includes() runs (Utf8SyntaxCheck):
+/// its path as opened, the number of the first line of the text in it, and
+/// whether that line is the deck's title.
+struct IncludeSource {
+    std::string path;
+    int first_line = 1;
+    bool title = false;
+};
+
 class NetlistParser {
 public:
     Circuit parse(const std::string& netlist);
@@ -84,9 +94,11 @@ public:
     /// Recursively resolve .include / .lib directives in a netlist string.
     /// base_dir: directory of the file containing this netlist (for relative paths)
     /// include_stack: set of canonical paths already being processed (for circular detection)
+    /// source: the file `content` comes from (IncludeSource).
     std::string resolve_includes(const std::string& content,
                                  const std::string& base_dir,
-                                 std::set<std::string>& include_stack);
+                                 std::set<std::string>& include_stack,
+                                 const IncludeSource& source = {});
 
     /// Load subcircuit, model, function, and parameter definitions from a file
     /// without building a full circuit.  Used by Circuit::include().
@@ -114,6 +126,9 @@ private:
     std::optional<bool> force_hs_mode_;
     std::optional<bool> force_xs_mode_;
     FrontEndVariables variables_;
+    // The UTF-8 check of the file being read (read_and_resolve_includes);
+    // null otherwise.
+    Utf8SyntaxCheck* utf8_check_ = nullptr;
     /// newcompat.a: the whole deck is processed by pspice_compat.
     bool a_mode() const {
         return force_a_mode_.value_or(force_pspice_compat_.value_or(false));

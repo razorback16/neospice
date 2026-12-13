@@ -12,10 +12,12 @@ PY=python3
 if [[ "${1:-}" == "--repo-only" ]]; then
     shift
     exec $PY tools/analog_baseline.py check --jobs "${JOBS:-16}" \
-        --accepted docs/evidence/mixed-signal/accepted-log-changes.json "$@"
+        --accepted docs/evidence/mixed-signal/accepted-log-changes.json \
+        --accepted-outcomes docs/evidence/mixed-signal/accepted-outcome-changes.json "$@"
 fi
 exec $PY tools/analog_baseline.py check --jobs "${JOBS:-16}" \
     --accepted docs/evidence/mixed-signal/accepted-log-changes.json \
+    --accepted-outcomes docs/evidence/mixed-signal/accepted-outcome-changes.json \
     --kicad-inputs third_party/mixed-signal-baseline/kicad-inputs \
     --kicad-corpus "$CORPUS" \
     --kicad-scope docs/evidence/corpus/2026-11-04-digital-scope/scope-digital-v1.json "$@"

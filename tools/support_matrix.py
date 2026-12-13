@@ -96,6 +96,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_noise_sources47.cpp': CIRCUIT,
     'tests/unit/test_optran_psa_compare.cpp': CIRCUIT,
     'tests/unit/test_tra47.cpp': CIRCUIT,
+    'tests/unit/test_xspice_a_card.cpp': CIRCUIT,
 }
 
 TEST_RE = re.compile(r'^\s*TEST(_F|_P)?\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)',

@@ -1,0 +1,25 @@
+{
+ "stage": "expand",
+ "cases": 4768,
+ "counts": {
+  "match": 2783,
+  "mismatch": 91,
+  "stage_match": 1894
+ },
+ "compared_blocks": 0,
+ "cases_with_behavioral_blocks": 0,
+ "behavioral_blocks": 0,
+ "cases_with_behavioral_blocks_skipped": 0,
+ "behavioral_blocks_skipped": 0,
+ "by_category": {
+  "A/match": 154,
+  "A/stage_match": 152,
+  "N/O/stage_match": 178,
+  "U/match": 2629,
+  "U/mismatch": 91,
+  "U/stage_match": 1564
+ },
+ "known_mismatches": {
+  "analysis cards of an included file: neospice drops top-level analysis commands of .include/.lib text (netlist_parser.cpp read_and_resolve_includes); ngspice 47 keeps and runs them": 91
+ }
+}

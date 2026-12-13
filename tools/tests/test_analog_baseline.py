@@ -219,3 +219,97 @@ def test_accepted_file_is_validated(stub, decks, tmp_path):
         a.accepted = accepted_file(tmp_path, bad)
         with pytest.raises(SystemExit):
             ab.check(a)
+
+
+def outcomes_file(tmp_path, entries):
+    path = tmp_path / 'outcomes.json'
+    path.write_text(json.dumps(dict(schema=ab.OUTCOME_SCHEMA, entries=entries)))
+    return path
+
+
+def outcome(key, frozen, record, kind='success-to-failure', **evidence):
+    evidence = evidence or (dict(exit=1, message='Error: UTF-8 syntax error in input deck,')
+                            if kind == 'success-to-failure' else dict(exit=0, values={'v(a)': 1.0}))
+    return dict(key=key, kind=kind, category='test-outcome', reason='test',
+                baseline_record=ab.record_hash(frozen), record=record,
+                record_hash=ab.record_hash(record), ngspice47=evidence)
+
+
+def record_of(stub, deck):
+    return ab.run_deck(stub, deck, deck.parent, [], [('<REPO>', str(deck.parent))])
+
+
+def test_listed_success_to_failure_passes_only_with_the_exact_record(stub, decks, tmp_path, capsys):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen = json.loads(a.output.read_text())['decks']['ok.cir']
+    (decks / 'ok.cir').write_text('fail\n')
+    new = record_of(stub, decks / 'ok.cir')
+    assert new['exit'] == 1 and new['raw'] is None
+    # Unlisted: a difference.
+    assert ab.check(a) == 1
+    assert 'changed-success\tok.cir' in capsys.readouterr().out
+    # Listed with the exact record: passes and is counted.
+    a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, new)])
+    assert ab.check(a) == 0
+    assert '"test-outcome": 1' in capsys.readouterr().out
+    # Listed with another new record (another log): fails.
+    other = dict(new, io='0' * 16)
+    a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, other)])
+    assert ab.check(a) == 1
+    assert 'accepted-outcome-mismatch\tok.cir' in capsys.readouterr().out
+
+
+def test_listed_raw_change_needs_the_exact_raw(stub, decks, tmp_path, capsys):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen = json.loads(a.output.read_text())['decks']['ok.cir']
+    (decks / 'ok.cir').write_text('change\n')
+    new = record_of(stub, decks / 'ok.cir')
+    a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, new, kind='raw-change')])
+    assert ab.check(a) == 0
+    a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, dict(new, raw='f' * 64),
+                                                           kind='raw-change')])
+    assert ab.check(a) == 1
+    assert 'accepted-outcome-mismatch\tok.cir' in capsys.readouterr().out
+
+
+def test_unused_outcome_entry_is_a_difference(stub, decks, tmp_path, capsys):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen = json.loads(a.output.read_text())['decks']['ok.cir']
+    failed = dict(exit=1, raw=None, io='0' * 16, signals=None, grid=None)
+    a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, failed)])
+    assert ab.check(a) == 1
+    assert 'accepted-unused\tok.cir' in capsys.readouterr().out
+
+
+def test_outcome_file_is_validated(stub, decks, tmp_path):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    decks_frozen = json.loads(a.output.read_text())['decks']
+    frozen, bad_frozen = decks_frozen['ok.cir'], decks_frozen['bad.cir']
+    failed = dict(exit=1, raw=None, io='0' * 16, signals=None, grid=None)
+    success = dict(zip(ab.FIELDS, frozen))
+    good = outcome('ok.cir', frozen, failed)
+    cases = [
+        [dict(good, key='nope.cir')],
+        [good, good],
+        [dict(good, record_hash='1' * 16)],
+        [dict(good, baseline_record='1' * 16)],
+        [outcome('bad.cir', bad_frozen, failed)],  # not a frozen success
+        [outcome('ok.cir', frozen, dict(success, exit=1))],  # a failure that writes a raw file
+        [dict(good, ngspice47=dict(exit=1))],  # no message
+        [outcome('ok.cir', frozen, dict(success, raw='f' * 64), kind='raw-change', exit=0)],  # no values
+        [outcome('ok.cir', frozen, success, kind='raw-change')],  # same raw
+        [dict(good, kind='other')],
+    ]
+    for entries in cases:
+        a.accepted_outcomes = outcomes_file(tmp_path, entries)
+        with pytest.raises(SystemExit):
+            ab.check(a)
+    # A deck in both files.
+    a.accepted_outcomes = outcomes_file(tmp_path, [good])
+    a.accepted = accepted_file(tmp_path, [entry('ok.cir', frozen[2], '0' * 16)])
+    with pytest.raises(SystemExit):
+        ab.check(a)

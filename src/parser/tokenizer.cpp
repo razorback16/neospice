@@ -629,6 +629,118 @@ void casefix_cards(std::vector<TokenizedLine>& lines) {
     lines.resize(out);
 }
 
+// utf8_check (inpcom.c:9686-9747), statement for statement; `to` stands for
+// 47's '\0'.
+std::size_t utf8_check(std::string& s, std::size_t from, std::size_t& to) {
+    auto at = [&](std::size_t i) -> unsigned char {
+        return i < to ? static_cast<unsigned char>(s[i]) : 0;
+    };
+    std::size_t i = from;
+    while (at(i) != 0) {
+        const unsigned char c = at(i);
+        if (c < 0x80) {
+            ++i;
+        } else if (c == 0xb5) {
+            s[i] = 'u';  // ANSI micro
+            ++i;
+        } else if (c == 0xc2 && at(i + 1) == 0xb5) {
+            s[i] = 'u';  // UTF-8 micro: remove the second byte
+            s.erase(i + 1, 1);
+            --to;
+            ++i;
+        } else if ((c & 0xe0) == 0xc0) {
+            if ((at(i + 1) & 0xc0) != 0x80 || (c & 0xfe) == 0xc0) return i;
+            i += 2;
+        } else if ((c & 0xf0) == 0xe0) {
+            if ((at(i + 1) & 0xc0) != 0x80 || (at(i + 2) & 0xc0) != 0x80 ||
+                (c == 0xe0 && (at(i + 1) & 0xe0) == 0x80) ||
+                (c == 0xed && (at(i + 1) & 0xe0) == 0xa0) ||
+                (c == 0xef && at(i + 1) == 0xbf && (at(i + 2) & 0xfe) == 0xbe))
+                return i;
+            i += 3;
+        } else if ((c & 0xf8) == 0xf0) {
+            if ((at(i + 1) & 0xc0) != 0x80 || (at(i + 2) & 0xc0) != 0x80 ||
+                (at(i + 3) & 0xc0) != 0x80 || (c == 0xf0 && (at(i + 1) & 0xf0) == 0x80) ||
+                (c == 0xf4 && at(i + 1) > 0x8f) || c > 0xf4)
+                return i;
+            i += 4;
+        } else {
+            return i;
+        }
+    }
+    return std::string::npos;
+}
+
+void Utf8SyntaxCheck::line(std::string& raw, int number, const std::string& source) {
+    if (failed_) return;
+    // readline (inpcom.c:2304-2341): leading blanks and tabs away, every '\r'
+    // away (the caller already split off the '\n').
+    std::size_t lead = 0;
+    while (lead < raw.size() && (raw[lead] == ' ' || raw[lead] == '\t')) ++lead;
+    std::string text;
+    text.reserve(raw.size() - lead);
+    for (std::size_t i = lead; i < raw.size(); ++i)
+        if (raw[i] != '\r') text += raw[i];
+    if (text.empty()) return;  // an empty card: nothing to check
+    // inp_read lowercases the line (inpcom.c:1685-1825) and turns .end and
+    // .title lines into comments (inpcom.c:1440-1456, 1879-1883).
+    ngspice_case_fold(text);
+    if (line_ciprefix(".end", text) && (text.size() == 4 || c_isspace(static_cast<unsigned char>(text[4]))))
+        return;
+    if (line_ciprefix(".title", text)) return;
+    if (text[0] == '*') return;  // utf8_syntax_check skips comments
+    // inp_stripcomments_deck.
+    std::size_t keep = 0;
+    if (!strip_eol_comment(text, ps_mode_, keep)) return;
+    text.resize(keep);
+    // utf8_check translates the micro signs of the card in place.
+    {
+        std::size_t end = lead;
+        for (std::size_t got = 0; got < keep && end < raw.size(); ++end)
+            if (raw[end] != '\r') ++got;
+        (void)utf8_check(raw, lead, end);
+    }
+    // inp_stitch_continuation_lines (inpcom.c:681-748) reads the first
+    // character above ' ' (a plain char: bytes from 0x80 count as below).
+    std::size_t f = 0;
+    while (f < text.size() && static_cast<signed char>(text[f]) <= ' ') ++f;
+    const char c = f < text.size() ? text[f] : '\0';
+    if (c == '+' && has_pending_) {
+        // The '+' becomes a blank and the line is appended (inpcom.c:725-730).
+        pending_.text += ' ';
+        pending_.text.append(text, f + 1, std::string::npos);
+        return;
+    }
+    if (c == '+' || c == '#' || c == '$' || c == '*' || c == '\0') {
+        // A card the stitching skips (or an illegal continuation line): it
+        // stays a card of its own, after the card being joined.
+        solo_.push_back(Card{std::move(text), number, source});
+        return;
+    }
+    flush();
+    pending_ = Card{std::move(text), number, source};
+    has_pending_ = true;
+}
+
+void Utf8SyntaxCheck::flush() {
+    if (has_pending_) check(pending_);
+    has_pending_ = false;
+    for (auto& card : solo_) check(card);
+    solo_.clear();
+}
+
+// utf8_syntax_check (inpcom.c:9758-9769).
+void Utf8SyntaxCheck::check(Card& card) {
+    if (failed_) return;
+    std::size_t to = card.text.size();
+    const std::size_t bad = utf8_check(card.text, 0, to);
+    if (bad == std::string::npos) return;
+    failed_ = true;
+    message_ = "Error: UTF-8 syntax error in input deck,\n    line " + std::to_string(card.number) +
+               " at token/word " + card.text.substr(bad, to - bad) + "\n    input file " +
+               card.source + "\n";
+}
+
 std::vector<std::string> split_card_tokens(const std::string& text) {
     return split_tokens(text);
 }

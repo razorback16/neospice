@@ -1213,7 +1213,8 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
 // If multiple matching sections exist, the first one is returned.
 // A bare ".endl" (no section name) also terminates the current section.
 static std::string extract_lib_section(const std::string& content,
-                                       const std::string& section) {
+                                       const std::string& section,
+                                       int* first_line = nullptr) {
     std::string section_lower = to_lower(section);
 
     std::istringstream input(content);
@@ -1221,8 +1222,10 @@ static std::string extract_lib_section(const std::string& content,
     bool in_section = false;
     std::ostringstream result;
     bool found = false;
+    int number = 0;
 
     while (std::getline(input, line)) {
+        ++number;
         // Tokenize the line minimally: split on whitespace
         std::string stripped = line;
         // Find first non-space position
@@ -1256,6 +1259,7 @@ static std::string extract_lib_section(const std::string& content,
                 if (!in_section) {
                     in_section = true;
                     found = true;
+                    if (first_line) *first_line = number + 1;
                 }
                 // Skip the delimiter line itself
                 continue;
@@ -7113,12 +7117,28 @@ open_lib_file(const std::string& filename,
 
 std::string NetlistParser::resolve_includes(const std::string& content,
                                              const std::string& base_dir,
-                                             std::set<std::string>& include_stack) {
+                                             std::set<std::string>& include_stack,
+                                             const IncludeSource& source) {
     std::ostringstream result;
     std::istringstream input(content);
     std::string line;
+    int line_number = source.first_line - 1;
+    // The UTF-8 check sees every card line of this file in deck order; it
+    // translates micro signs in the line it is given.
+    const auto check_utf8 = [&] {
+        if (utf8_check_ && !(source.title && line_number == source.first_line))
+            utf8_check_->line(line, line_number, source.path);
+    };
+    // The path inp_pathresolve gives an included file: as written when
+    // absolute, else after the including file's directory.
+    const auto opened_path = [&](const std::string& filename) {
+        std::filesystem::path p(filename);
+        if (p.is_relative()) p = std::filesystem::path(base_dir) / p;
+        return p.string();
+    };
 
     while (std::getline(input, line)) {
+        ++line_number;
         // Strip leading whitespace to find the directive keyword
         size_t start = 0;
         while (start < line.size() && std::isspace(static_cast<unsigned char>(line[start])))
@@ -7131,6 +7151,7 @@ std::string NetlistParser::resolve_includes(const std::string& content,
         // prefix matching. This avoids a full per-line string allocation for
         // every line of a large included library.
         if (start >= line.size() || line[start] != '.') {
+            check_utf8();
             result << line << '\n';
             continue;
         }
@@ -7159,12 +7180,14 @@ std::string NetlistParser::resolve_includes(const std::string& content,
             // is recorded in place and is fatal when the text is reached
             // (input_error_card, docs/source-compatibility.md).
             if (pos >= line.size()) {
+                if (utf8_check_) utf8_check_->read_error();
                 result << input_error_card(".include filename missing") << '\n';
                 continue;
             }
 
             std::string filename = parse_filename_token(line, pos);
             if (filename.empty()) {
+                if (utf8_check_) utf8_check_->read_error();
                 result << input_error_card(".include filename missing") << '\n';
                 continue;
             }
@@ -7180,7 +7203,9 @@ std::string NetlistParser::resolve_includes(const std::string& content,
 
                 include_stack.insert(canonical_str);
                 std::string included_base_dir = canonical_path.parent_path().string();
-                std::string expanded = resolve_includes(file_content, included_base_dir, include_stack);
+                if (utf8_check_) utf8_check_->flush();
+                std::string expanded = resolve_includes(file_content, included_base_dir, include_stack,
+                                                        IncludeSource{opened_path(filename), 1, false});
                 include_stack.erase(canonical_str);
 
                 // A .subckt left open at the end of an included file would
@@ -7260,6 +7285,7 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                 if (!expanded.empty() && expanded.back() != '\n') result << '\n';
                 result << kLibraryTextEnd << '\n';
             } catch (const ParseError& e) {
+                if (utf8_check_) utf8_check_->read_error();
                 result << input_error_card(std::string("Could not find include file ") +
                                            filename + " (" + e.what() + ")")
                        << '\n';
@@ -7325,10 +7351,15 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                         fprintf(stderr, "Warning: .lib: circular include detected for file: %s — skipping\n",
                                 canonical_str.c_str());
                     } else {
-                        std::string section_content = extract_lib_section(file_content, section);
+                        int section_line = 1;
+                        std::string section_content =
+                            extract_lib_section(file_content, section, &section_line);
                         include_stack.insert(canonical_str);
                         std::string lib_base_dir = canonical_path.parent_path().string();
-                        std::string expanded = resolve_includes(section_content, lib_base_dir, include_stack);
+                        if (utf8_check_) utf8_check_->flush();
+                        std::string expanded = resolve_includes(
+                            section_content, lib_base_dir, include_stack,
+                            IncludeSource{opened_path(filename), section_line, false});
                         include_stack.erase(canonical_str);
 
                         result << kLibraryTextBegin << ' ' << canonical_str << '\n' << expanded;
@@ -7336,6 +7367,7 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                         result << kLibraryTextEnd << '\n';
                     }
                 } catch (const ParseError& e) {
+                    if (utf8_check_) utf8_check_->read_error();
                     result << input_error_card(e.what()) << '\n';
                 }
             }
@@ -7355,8 +7387,10 @@ std::string NetlistParser::resolve_includes(const std::string& content,
             continue;
         }
 
+        check_utf8();
         result << line << '\n';
     }
+    if (utf8_check_) utf8_check_->flush();
 
     return result.str();
 }
@@ -7425,7 +7459,28 @@ std::string NetlistParser::read_and_resolve_includes(const std::string& filepath
         // If canonical fails (shouldn't happen since we already opened the file), just proceed
         include_stack.insert(std::filesystem::absolute(filepath).string());
     }
-    return resolve_includes(strip_utf8_bom_lines(oss.str()), base_dir, include_stack);
+    // inp_readall runs utf8_syntax_check on the whole deck that inp_read
+    // returns, title excluded, before every other step (inpcom.c:1095-1098).
+    Utf8SyntaxCheck utf8(ps_mode(dialect_));
+    utf8_check_ = &utf8;
+    std::string text;
+    try {
+        text = resolve_includes(strip_utf8_bom_lines(oss.str()), base_dir, include_stack,
+                                IncludeSource{filepath, 1, true});
+    } catch (...) {
+        utf8_check_ = nullptr;
+        throw;
+    }
+    utf8_check_ = nullptr;
+    if (utf8.failed()) {
+        // utf8_syntax_check (inpcom.c:9764-9766), then controlled_exit(1)
+        // (frontend/error.c:39-41).
+        std::fputs(utf8.message().c_str(), stderr);
+        std::fputs("\nERROR: fatal error in ngspice, exit(1)\n", stderr);
+        std::fflush(stderr);
+        throw ControlledExitError("UTF-8 syntax error in input deck: fatal error in ngspice, exit(1)", 1);
+    }
+    return text;
 }
 
 Circuit NetlistParser::parse_file(const std::string& filepath) {

@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Static corpus scope criterion: does a fixture depend on PSpice digital devices?
+"""Static corpus scope criterion: does a fixture depend on PSpice digital interface devices?
 
-neospice has no digital simulation engine and rejects PSpice digital devices
-(a7deb42, `is_digital_primitive_card` and `has_digital_net_attribute` in
+In PSpice compatibility mode neospice translates PSpice digital primitives (`U`
+cards) to XSPICE code models as ngspice 47 does and runs the `.op` in its event
+engine, so a fixture with them is compared like any other. It has no PSpice
+digital interface devices (`N`/`O` cards with `DGTLNET=`, which ngspice 47 does
+not simulate either; `has_digital_net_attribute` in
 src/parser/netlist_parser.cpp). This module decides, from the fixture deck and
 the library files it includes and without running either simulator, whether a
 fixture's expanded subcircuit hierarchy contains such a device. Corpus tools
 use the answer to report the fixture as out of scope rather than as a
 comparison outcome.
 
-Criterion `pspice-digital-primitives-v1`. A fixture is out of scope when a card
-that is reachable from its top level is one of:
+Criterion `pspice-digital-interface-v2`. A fixture is out of scope when a card
+that is reachable from its top level is a PSpice digital interface device: an
+`N` or `O` instance with a `DGTLNET=` attribute.
 
-* a PSpice digital primitive: a `U` instance whose second token, after any
-  `(...)` argument list, is a keyword in `PRIMITIVES`;
-* a PSpice digital interface device: an `N` or `O` instance with a
-  `DGTLNET=` attribute.
+A PSpice digital primitive (a `U` instance whose second token, after any
+`(...)` argument list, is a keyword in `PRIMITIVES`) is not part of the
+criterion. It is reported as `pspice_digital`, with its evidence, so that
+corpus tools can count the fixtures that reach one.
 
 The keyword set and the instance-name rule are the ones neospice uses. They
 reject vendor prose that merely starts with a `u`, `n` or `o`.
@@ -38,22 +42,21 @@ file and otherwise a section marker. Cards are logical lines: comment lines
 are dropped, `+` continuations are joined and text after `;` is ignored.
 
 XSPICE `A` instances with digital code models (`d_nand`, `adc_bridge`, ...)
-are *not* part of this criterion. They are reported separately as
+are *not* part of this criterion either. They are reported separately as
 `xspice_digital` so they remain visible in the comparison accounting.
 """
 import hashlib
 import re
 from pathlib import Path
 
-CRITERION_ID = 'pspice-digital-primitives-v1'
+CRITERION_ID = 'pspice-digital-interface-v2'
 CRITERION = (
     'A fixture is out of scope when its expanded subcircuit hierarchy (the deck, '
     'the files it includes, and every subcircuit body reachable through X instances) '
-    'contains a PSpice digital primitive (a U instance whose primitive keyword is in '
-    'the neospice keyword set) or a PSpice digital interface device (an N or O '
-    'instance with a DGTLNET= attribute). A case is out of scope when any of its '
-    'planned fixtures is. The test reads only the input netlist and library text; '
-    'no simulator outcome is used.')
+    'contains a PSpice digital interface device (an N or O instance with a DGTLNET= '
+    'attribute). PSpice digital primitives (U instances) are compared and are not part '
+    'of the criterion. A case is out of scope when any of its planned fixtures is. The '
+    'test reads only the input netlist and library text; no simulator outcome is used.')
 
 # The documented PSpice primitive list, identical to the set in
 # src/parser/netlist_parser.cpp `is_digital_primitive_card`.
@@ -266,7 +269,8 @@ def reachable_digital(root):
             node = node.parent
         return global_models.get(name)
 
-    result = dict(digital=False, evidence=[], xspice_digital=False, xspice_evidence=[],
+    result = dict(digital=False, evidence=[], pspice_digital=False, pspice_evidence=[],
+                  xspice_digital=False, xspice_evidence=[],
                   unresolved_subckts=[], multiple_definitions=[], reachable_definitions=0)
     queue = list(tops)
     for top in tops:
@@ -284,10 +288,13 @@ def reachable_digital(root):
         for source, number, tokens in scope.cards:
             kind = digital_card_kind(tokens)
             if kind:
-                result['digital'] = True
-                if len(result['evidence']) < 5:
-                    result['evidence'].append(dict(kind=kind, source=source, line=number,
-                                                   card=' '.join(tokens[:3])))
+                # Only interface devices are out of scope; primitives are compared.
+                flag, evidence = ('digital', 'evidence') if kind == 'interface' else \
+                    ('pspice_digital', 'pspice_evidence')
+                result[flag] = True
+                if len(result[evidence]) < 5:
+                    result[evidence].append(dict(kind=kind, source=source, line=number,
+                                                 card=' '.join(tokens[:3])))
             letter = tokens[0][0].lower()
             if letter == 'x':
                 name = x_subckt_name(tokens)

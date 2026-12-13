@@ -74,7 +74,11 @@ Netlist text is lowercased line by line as ngspice 47 `inp_read` does, so
 node, instance, model and parameter names are case-insensitive and every
 output vector name is lowercase; `.include`/`.lib` lines keep their case.
 Result lookups by name accept any case. The details and the remaining 47
-exceptions are in `docs/source-compatibility.md` ("Letter case").
+exceptions are in `docs/source-compatibility.md` ("Letter case"). The deck
+must be UTF-8 as in ngspice 47: a card with a malformed sequence stops the
+run with 47's message and exit status, a micro sign reads as `u`, and other
+bytes that are not printable become `_` (`docs/source-compatibility.md`,
+"Input bytes").
 
 A substituted parameter value is written into the card as numparam's `"% 23.15e"` text and read back with `INPevaluate`, an X-card value is bound as a number, and numparam literals are read with `sscanf` and the numparam unit factor, as in ngspice 47, so device values get 47's last bit (see `docs/source-compatibility.md`).
 
@@ -285,13 +289,22 @@ remain available. See [VDMOS scope](vdmos-compatibility.md).
 In PSpice compatibility mode (`ps`, `psa`) the PSpice `U` digital
 primitives are translated to XSPICE code models as ngspice 47 does, and the
 `.op` of the result runs in the event engine (below); outside it the parser
-rejects them by their keyword. Mixed-signal transient simulation is designed
-but not implemented ([mixed-signal architecture](mixed-signal-architecture.md)). In the KiCad corpus, 2,231 cases that use PSpice
-digital primitives (`U` primitives or `DGTLNET` interface devices anywhere in
-their expanded hierarchy) are out of scope and excluded. The criterion is
-static (`tools/digital_scope.py`). Excluded cases are reported as a separate
-count, never as a comparison outcome. See the
-[scope evidence](evidence/corpus/2026-11-04-digital-scope/README.md) and the
+rejects them by their keyword. PSpice digital interface devices (`N` and `O`
+cards with `DGTLNET=`) are rejected. Mixed-signal transient simulation is
+designed but not implemented ([mixed-signal architecture](mixed-signal-architecture.md)).
+
+In the KiCad corpus, 89 cases that use interface devices anywhere in their
+expanded hierarchy are out of scope and excluded (criterion
+`pspice-digital-interface-v2`, static, `tools/digital_scope.py`). Excluded
+cases are reported as a separate count, never as a comparison outcome. The
+2,142 cases with `U` primitives and the 153 cases with XSPICE digital `A`
+devices are compared with frozen ngspice 47 results
+(`tools/compare_digital_reference.py`: the analog columns within the DC
+tolerances, every event node, value, strength and step exact). Per variant,
+1,417 are exact matches, 858 stop in the front end where 47 stops with the
+same message, 20 fail the analysis as 47 does, and none differ. See the
+[scope evidence](evidence/corpus/2026-12-12-digital-scope-v2/README.md), the
+[comparison](evidence/mixed-signal/phase2-gate/) and the
 [corpus triage](corpus-mismatch-triage.md).
 
 The parser reads every XSPICE `A` card with the ngspice 47 MIF grammar

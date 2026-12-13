@@ -135,30 +135,31 @@ not make them untouched hold-outs. A later evaluation split must disclose that
 history and identify any newly designed, previously untested validation inputs.
 
 
-## Declared scope: PSpice digital primitives
+## Declared scope: PSpice digital interface devices
 
-neospice has no digital simulation engine yet (mixed-signal simulation is
-designed but not implemented, see
-[mixed-signal architecture](mixed-signal-architecture.md)). On
-2026-11-04 the author decided to take the fixtures that use PSpice digital
-primitives out of the corpus tests. **2,231 of the 34,908 cases use PSpice
-digital primitives. They are out of scope and excluded: 2,231 primary and
-2,231 isolated driven fixtures.** The in-scope experiment has 32,677 cases and
-62,897 fixture runs: 32,677 primary and 30,220 driven.
+**89 of the 34,908 cases use PSpice digital interface devices. They are out
+of scope and excluded: 89 primary and 89 isolated driven fixtures.** The
+in-scope experiment has 34,819 cases and 67,181 fixture runs: 34,819 primary
+and 32,362 driven.
 
-The criterion is `pspice-digital-primitives-v1`, implemented in
+The criterion is `pspice-digital-interface-v2`, implemented in
 `tools/digital_scope.py`. A fixture is out of scope when its expanded
-subcircuit hierarchy contains one of these:
-
-- a `U` instance with a PSpice primitive keyword (neospice's parser set);
-- an `N` or `O` instance with `DGTLNET=`.
-
-The hierarchy is the deck, its includes and every subcircuit body reachable
+subcircuit hierarchy contains an `N` or `O` instance with `DGTLNET=`. The
+hierarchy is the deck, its includes and every subcircuit body reachable
 through `X` cards. A case is out of scope when any of its fixtures is. The
 test reads only netlist and library text and uses no simulator outcome.
 
-XSPICE `A` devices with digital code models are not in the criterion. They
-reach 153 in-scope cases and remain in the comparison accounting.
+PSpice digital primitives (`U` cards) are compared. In PSpice compatibility
+mode neospice translates them to XSPICE code models as ngspice 47 does and
+runs the `.op` in its event engine
+([capabilities](capabilities.md)). The 2,142 cases that
+reach one are in scope; the digital reference comparison
+(`tools/compare_digital_reference.py`, the analog columns within the DC
+tolerances and every event value exact) gives them, per variant, 1,340 exact
+matches, 782 front-end failure parities and 20 analysis failure parities, with
+no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The scanner
+reports them as `pspice_digital`. XSPICE `A` devices with digital code models
+reach 153 in-scope cases; the scanner reports them as `xspice_digital`.
 
 The scope is a versioned overlay. It does not edit the frozen manifest:
 
@@ -169,15 +170,16 @@ python tools/kicad_experiment.py verify-scope --corpus ... --output /path/to/exp
   --scope scope.json          # rescans; rejects a stale or edited list
 ```
 
-The overlay names the input manifest by SHA-256, here `c2c94732...2ea542`,
-which is unchanged. It records the criterion, the implementation hash and the
-excluded case IDs. The archived overlay for this experiment is
-[`scope-digital-v1.json`](evidence/corpus/2026-11-04-digital-scope/scope-digital-v1.json).
+The overlay names the input manifest by SHA-256. It records the criterion,
+the implementation hash and the excluded case IDs. The current overlay is
+[`scope-digital-v2.json`](evidence/corpus/2026-12-12-digital-scope-v2/scope-digital-v2.json),
+on manifest `7c205dd8...46e1cf`, which has the same case and fixture IDs as
+the archived manifest `c2c94732...2ea542`.
 
 `run_kicad_experiment.py` evaluates the criterion before preflight. It does
 not execute excluded fixtures. It records them in `run.json` as
 `out_of_scope_fixtures` and `out_of_scope_by_variant` (category
-`digital_primitives`), never in `counts_by_variant`. With `--scope FILE`, the
+`digital_interface`), never in `counts_by_variant`. With `--scope FILE`, the
 file must reproduce for the selected cases. `compare_kicad_models.py`
 reports the same fixtures on a separate `OUT_OF_SCOPE` line and in the saved
 `out_of_scope` block. Every corpus summary must state the excluded count
@@ -437,9 +439,10 @@ retain the dated run. The [corpus triage](corpus-mismatch-triage.md) classifies
 checkpoint 36 mismatches.
 
 The [digital scope recomputation](evidence/corpus/2026-11-04-digital-scope/README.md)
-applies the declared scope to checkpoint 36 and to the 2026-10-28 run without
-new simulation. In both runs, 2,231 cases using PSpice digital primitives are
-out of scope and excluded.
+applies the v1 scope (`pspice-digital-primitives-v1`, which also excluded
+every case with PSpice digital primitives) to checkpoint 36 and to the
+2026-10-28 run without new simulation. In both runs, 2,231 cases are out of
+scope and excluded. No full corpus run uses the v2 scope yet.
 
 | Run | Variant | MATCH | MISMATCH | NEO_ONLY | NEO_TRIVIAL | NG_ONLY | BOTH_FAIL | In scope | Out of scope |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|

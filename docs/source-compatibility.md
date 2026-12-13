@@ -255,6 +255,45 @@ tries the exact name, then the lowercase name, as 47 `findvec` does
 its names.
 `ParserPsaCompare.*CaseInsensitive*` cover these cases against 47.
 
+## Input bytes
+
+ngspice 47 checks the deck for UTF-8 in `inp_readall` before any other
+preparation step (`utf8_syntax_check`, `inpcom.c:9749-9771`, called at
+`inpcom.c:1097`), and neospice does the same (`Utf8SyntaxCheck` in
+`src/parser/tokenizer.hpp`, fed by the include resolution). It checks every
+card that `inp_read` returns: `+` lines joined, `*` comments, the title,
+`.end` and end-of-line comments left out. A card with a malformed or overlong
+sequence, a surrogate or U+FFFE/U+FFFF stops the run with exit status 1 and
+47's message:
+
+```
+Error: UTF-8 syntax error in input deck,
+    line <first line of the card in its file> at token/word <rest of the card>
+    input file <file>
+
+ERROR: fatal error in ngspice, exit(1)
+```
+
+An include file that cannot be read stops the run first, as in `inp_read`.
+On the way a micro sign (Latin-1 `B5` or UTF-8 `C2 B5`) becomes `u`
+(`utf8_check`, `inpcom.c:9686-9747`), so `10\xB5` is `10u`.
+
+After the include resolution, `inp_casefix` (`inpcom.c:3476-3535`, applied
+to every card but `.plot` and `.print` at `inp.c:813-817`) runs on every
+card, in neospice as in 47 (`casefix_cards` in `src/parser/tokenizer.hpp`):
+a byte that is neither printable nor white space in the C locale becomes `_`
+outside quotes, and a card that is a single such byte becomes a comment.
+Quoted text is left as it is, except in `.param` cards, `.subckt` cards with
+`="` and X cards with a quote, and the first `file="..."` of a `.model` card
+is never changed. `Utf8Check.*` and `InpCasefix.*` in
+`tests/unit/test_tokenizer.cpp` cover these rules.
+
+Known difference: in ps mode ngspice 47 reads a one-word `.lib FILE` line as
+`.inc FILE` (`inpcom.c:1460-1470`) and stops when FILE cannot be opened.
+neospice skips such a line. In the KiCad corpus this is `.lib standard.dio`
+in `MIC4606-1.sub` and `MIC4606-2.sub`: 47 stops at the missing file, and
+neospice reads on and stops at the UTF-8 check.
+
 ## Comments and continuation lines
 
 The tokenizer reads comments and `+` lines as ngspice 47 `inp_read` does,
@@ -860,12 +899,9 @@ defective text. neospice does not.
   defective real element at the top level of an included file too. That
   card is dropped with a warning, not reported as an error. Put circuit
   elements in the deck or in a subcircuit to get the error.
-- Known difference: a top-level library line made of binary bytes that
-  happens to read as a buildable card is kept, like any buildable card.
-  ngspice 47 rejects the whole file with a UTF-8 syntax error. In the KiCad
-  corpus this affects `transil_ST.lib`: the kept cards leave floating nodes
-  and the operating point fails (47 fails too). Treating a line with invalid
-  UTF-8 as unbuildable library text would remove the difference.
+- A library line made of binary bytes never reaches this rule: the UTF-8
+  check (see "Input bytes") stops the run first, as in ngspice 47. In the
+  KiCad corpus this is `transil_ST.lib`.
 - Exceptions: a card that neospice cannot simulate but ngspice 47 may build
   stays fatal everywhere. Examples are an XSPICE A card with its model, a
   PSpice digital primitive, and an N, P, U or Y card that names a defined
