@@ -9,10 +9,14 @@ from neospice._core import (  # noqa: F401
     ACResult,
     Circuit,
     ConvergenceMethod,
+    DCColumn,
     DCResult,
     DCSweepParam,
     DCSweepResult,
     DeviceInfo,
+    EventNode,
+    EventPoint,
+    EventResult,
     IntegrationMethod,
     MeasureResult,
     NoiseResult,
@@ -36,6 +40,7 @@ from neospice._core import (  # noqa: F401
     TFResult,
     TransientOptions,
     TransientResult,
+    raw_label,
 )
 
 from neospice.circuit import parse_value  # noqa: F401

@@ -4,6 +4,7 @@
 #include <string>
 #include <filesystem>
 #include <chrono>
+#include <fstream>
 #include <optional>
 #include <set>
 
@@ -11,12 +12,16 @@ int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Usage: neospice <netlist.cir> [-o output.raw] [--split] "
                      "[-D name[=value]] [--set name[=value]] "
-                     "[--dump-stage translate|expand|autobridge]\n";
+                     "[--dump-stage translate|expand|autobridge] [--events events.json]\n";
         return 1;
     }
 
     std::string input_path = argv[1];
     std::string output_path;
+    // --events: the event-node values of the .op (EventResult) as one JSON
+    // line, in the layout of the ngspice 47 event-trace history record.
+    // Written only when the run has a .op of a circuit with event instances.
+    std::string events_path;
     bool split = false;
     // Front-end variables in command-line order: -D name=value is ngspice's
     // command-line definition (a string), --set name=value a `set` line of
@@ -36,6 +41,8 @@ int main(int argc, char* argv[]) {
         std::string arg = argv[i];
         if (arg == "-o" && i + 1 < argc) {
             output_path = argv[++i];
+        } else if (arg == "--events" && i + 1 < argc) {
+            events_path = argv[++i];
         } else if (arg == "--split") {
             split = true;
         } else if ((arg == "-D" || arg == "--set") && i + 1 < argc) {
@@ -154,6 +161,14 @@ int main(int argc, char* argv[]) {
         } else {
             neospice::write_raw(output_path, result, ckt.title);
             std::cout << "Results written to " << output_path << "\n";
+        }
+
+        if (!events_path.empty()) {
+            if (const neospice::event::EventResult* events =
+                    neospice::operating_point_events(result)) {
+                std::ofstream out(events_path, std::ios::binary);
+                out << neospice::event::event_result_json(*events);
+            }
         }
 
         auto t_write = Clock::now();

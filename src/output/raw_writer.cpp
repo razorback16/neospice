@@ -1,5 +1,6 @@
 #include "output/raw_writer.hpp"
 #include "api/neospice.hpp"
+#include <cctype>
 #include <cstdio>
 #include <ctime>
 #include <cstring>
@@ -15,6 +16,47 @@ static std::string current_date_string() {
     char buf[64];
     std::strftime(buf, sizeof(buf), "%a %b %d %H:%M:%S %Y", std::localtime(&now));
     return buf;
+}
+
+// guess_type (outitf.c:953-1013) for the names an analog plot of neospice
+// holds, and the label of fileInit_pass2 (outitf.c:1017-1041) without
+// `keep#branch`.
+RawVariable ngspice_raw_variable(const std::string& name) {
+    const std::size_t branch = name.find("#branch");
+    if (branch != std::string::npos) return {"i(" + name.substr(0, branch) + ")", "current"};
+    auto cieq = [&](const char* s) {
+        std::size_t k = 0;
+        for (; s[k] && k < name.size(); ++k)
+            if (std::tolower(static_cast<unsigned char>(name[k])) != s[k]) return false;
+        return s[k] == '\0' && k == name.size();
+    };
+    if (cieq("time")) return {name, "time"};
+    if (cieq("frequency")) return {name, "frequency"};
+    return {"v(" + name + ")", "voltage"};
+}
+
+struct RawVar {
+    std::string label;  // the name as written in the rawfile
+    const char* type;
+    bool log_grid = false;
+};
+
+static void write_plot_header(FILE* fp, const std::string& title,
+                              const char* plotname, bool complex_data,
+                              const std::vector<RawVar>& vars, std::size_t npoints) {
+    std::fprintf(fp, "Title: %s\n", title.c_str());
+    std::fprintf(fp, "Date: %s\n", current_date_string().c_str());
+    std::fprintf(fp, "Plotname: %s\n", plotname);
+    std::fprintf(fp, "Flags: %s\n", complex_data ? "complex" : "real");
+    std::fprintf(fp, "No. Variables: %zu\n", vars.size());
+    std::fprintf(fp, "No. Points: %zu\n", npoints);
+    std::fprintf(fp, "Variables:\n");
+    for (std::size_t i = 0; i < vars.size(); ++i) {
+        std::fprintf(fp, "\t%zu\t%s\t%s", i, vars[i].label.c_str(), vars[i].type);
+        if (vars[i].log_grid) std::fprintf(fp, "\tgrid=3");
+        std::fprintf(fp, "\n");
+    }
+    std::fprintf(fp, "Binary:\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -69,8 +111,31 @@ static void write_plot_transient(FILE* fp, const TransientResult& result,
     }
 }
 
+// An operating point with ngspice 47's vector list (circuits with event
+// instances): every column in order, labelled as outitf.c labels it, so
+// repeated labels stay separate columns. A purely digital .op has no analog
+// vector; ngspice then writes "No. Variables: 0", one point and no payload
+// (fileInit writes the counts, fileEnd the point count, outitf.c:930-945).
+static void write_plot_dc_columns(FILE* fp, const DCResult& result, const std::string& title) {
+    std::vector<RawVar> vars;
+    vars.reserve(result.columns.size());
+    for (const auto& c : result.columns) {
+        RawVariable v = ngspice_raw_variable(c.name);
+        vars.push_back({v.label, v.type});
+    }
+    write_plot_header(fp, title, "Operating Point", false, vars, 1);
+    for (const auto& c : result.columns) {
+        double v = c.value;
+        std::fwrite(&v, sizeof(double), 1, fp);
+    }
+}
+
 static void write_plot_dc(FILE* fp, const DCResult& result,
                           const std::string& title) {
+    if (result.ngspice_columns) {
+        write_plot_dc_columns(fp, result, title);
+        return;
+    }
     std::vector<std::string> var_names;
     std::vector<int> var_types;
 
@@ -216,30 +281,6 @@ static void write_plot_dc_sweep(FILE* fp, const DCSweepResult& result,
 // node and branch vectors (.noise, .tf, .pz).  Laid out as ngspice 47 writes
 // them in batch mode (outitf.c fileInit/fileInit_pass2, guess_type).
 // ---------------------------------------------------------------------------
-
-struct RawVar {
-    std::string label;  // the name as written in the rawfile
-    const char* type;
-    bool log_grid = false;
-};
-
-static void write_plot_header(FILE* fp, const std::string& title,
-                              const char* plotname, bool complex_data,
-                              const std::vector<RawVar>& vars, std::size_t npoints) {
-    std::fprintf(fp, "Title: %s\n", title.c_str());
-    std::fprintf(fp, "Date: %s\n", current_date_string().c_str());
-    std::fprintf(fp, "Plotname: %s\n", plotname);
-    std::fprintf(fp, "Flags: %s\n", complex_data ? "complex" : "real");
-    std::fprintf(fp, "No. Variables: %zu\n", vars.size());
-    std::fprintf(fp, "No. Points: %zu\n", npoints);
-    std::fprintf(fp, "Variables:\n");
-    for (std::size_t i = 0; i < vars.size(); ++i) {
-        std::fprintf(fp, "\t%zu\t%s\t%s", i, vars[i].label.c_str(), vars[i].type);
-        if (vars[i].log_grid) std::fprintf(fp, "\tgrid=3");
-        std::fprintf(fp, "\n");
-    }
-    std::fprintf(fp, "Binary:\n");
-}
 
 // noisean.c: "Noise Spectral Density Curves" with the frequency scale and
 // onoise_spectrum, inoise_spectrum (square roots of the densities), then, for

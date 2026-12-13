@@ -28,6 +28,7 @@ add_executable(neospice_tests
     unit/test_mif_analog_load.cpp
     unit/test_hybrid_replay.cpp
     unit/test_event_op.cpp
+    unit/test_event_result.cpp
     unit/test_event_models_gates.cpp
     unit/test_event_models_seq.cpp
     unit/test_event_models_tristate.cpp
@@ -196,6 +197,20 @@ if(ZLIB_FOUND)
 endif()
 
 gtest_discover_tests(neospice_tests)
+
+# Digital reference gate (tools/compare_digital_reference.py) on the fixed
+# subset tests/regression/digital_reference_subset.txt. It needs the KiCad
+# corpus and the frozen inputs (third_party/mixed-signal-baseline), so it is
+# opt-in and labelled: -DNEOSPICE_DIGITAL_REFERENCE_GATE=ON, ctest -L digital_reference.
+option(NEOSPICE_DIGITAL_REFERENCE_GATE "Register the digital reference subset gate" OFF)
+if(NEOSPICE_DIGITAL_REFERENCE_GATE AND TARGET neospice)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_test(NAME digital_reference_subset
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/compare_digital_reference.py
+            --cli $<TARGET_FILE:neospice>
+            --case-list ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_reference_subset.txt --jobs 4)
+    set_tests_properties(digital_reference_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
+endif()
 
 # Per-device comparison tests
 add_subdirectory(devices/asrc)

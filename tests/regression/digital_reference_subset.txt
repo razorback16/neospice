@@ -1,0 +1,21 @@
+# Fixed subset of the digital reference set for the ctest entry digital_reference_subset
+# (tools/compare_digital_reference.py --case-list). One case per reference outcome:
+# U and A completed (one with two i(auto_dac3) columns each), port-count failures
+# (too few, too many; U and A), a binding and an expansion parse error, a UTF-8
+# read failure, an analysis failure (singular matrix at auto_dac*#branch), an N/O
+# interface case and an A expansion failure (d_state numparam); two cases in both variants.
+case-v1-000a4b6cf59ddb44cae674f4891930279a004a8fce7aa83d754f7b83ab45d3af.primary
+case-v1-0052a691c0eebb7701784c29ae3e9b4bb1826f00f7b56de5ec8e9aa7892e50bf.primary
+case-v1-0058e7f42819e19efc3d1fa788085cba13250d54534cbd3c22f46ea39cb5b422.primary
+case-v1-00811a71b937d71939628f337dfd038653b455357e9c6aa1ffafac819604bfae.primary
+case-v1-016b67d55c396e38159156cd3fafd3fc315422c955cc4711e4546876a62ea3bf.primary
+case-v1-0de9211cfc995723d5ddcd9a0e0260b0c38903df3c9b77ac977d057a9e49f656.primary
+case-v1-641a2879628c911c7a100670507222bd717181528b7c26ae675dc244252da48c.primary
+case-v1-68af222d41ee6d98825975c3930a4701d312e280b3614ff594b1b8e8d0dd6c2b.primary
+case-v1-762b50bc1bed559341dc3d7bb2a4aa88df6c613d175fa3b862b1de9051cc5656.primary
+case-v1-0719b10ba1b68e7e9ba742a85588768a37bc700cdb2a79a1ac8207d78dc05979.primary
+case-v1-098b7e658f665b8894e9e415e3a55a8ef593d32cfec7235cb6d3602f01f7cb3b.primary
+case-v1-284d69a8a2012bfbe9bcd8007354ca4392d1b628161db91bfdcefc7f9912fe66.primary
+case-v1-f66fdf9c93f34f17f5f8b545d2487a912d8c02d5a2594fb57bf5755bbf47dd85.primary
+case-v1-000a4b6cf59ddb44cae674f4891930279a004a8fce7aa83d754f7b83ab45d3af.isolated_driven
+case-v1-284d69a8a2012bfbe9bcd8007354ca4392d1b628161db91bfdcefc7f9912fe66.isolated_driven

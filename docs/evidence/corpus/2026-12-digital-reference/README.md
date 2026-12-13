@@ -191,3 +191,24 @@ Storage: the compressed traces total 28 MB, below the 150 MB limit, so they are 
 without name or time stamp). 2,874 cases write a trace (the runs that reach the
 analysis: 2,834 completed + 40 analysis failures); the others stop earlier and
 write none.
+
+## Comparison with neospice (task 2.11)
+
+`tools/compare_digital_reference.py --cli build/neospice [-j N] [--case ID[.variant]]
+[--case-list FILE] [--category A] [--out results.jsonl] [--summary summary.json]`
+rebuilds each deck from the frozen manifest (the template hash must equal the
+record's), runs `neospice in.cir -D ngbehavior=psa -o op.raw --events events.json`
+(the translated comparison invocation) and gives each case one status of design
+section 5: `exact_match` (same OP column labels in the same order, values within
+the existing DC tolerances, every event node value, strength, op flag and step
+identical to `traces/<case>.<variant>.history.jsonl.gz`), `reference_defect` (the
+reference simulated a literal plain-gate `$d_hi` node that neospice replaces),
+`excluded_interface` (`N/O`, not run), `front_end_failure_parity`,
+`analysis_failure_parity` or `mismatch` with a reason. The exit status is 1 when
+any case is a mismatch. The ctest entry `digital_reference_subset` (configure with
+`-DNEOSPICE_DIGITAL_REFERENCE_GATE=ON`, label `digital_reference`) runs it on
+`tests/regression/digital_reference_subset.txt`.
+
+No reference history holds a literal `$d_hi` node, so no corpus case can take the
+`reference_defect` status; the dedicated fixtures in
+`tests/circuits/mixed_signal/dc/` carry that defect.

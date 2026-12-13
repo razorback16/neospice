@@ -3,7 +3,9 @@
 #include "core/signal_lookup.hpp"
 #include "core/sim_status.hpp"
 #include "core/newton.hpp"
+#include "event/event_result.hpp"
 #include "neospice/types.hpp"
+#include <optional>
 #include <span>
 #include <string>
 #include <map>
@@ -64,6 +66,25 @@ struct DCResult {
     }
 
     SimStatus status;
+
+    // Circuits with XSPICE event instances only (empty otherwise).
+    //
+    // `columns`: every analog vector of the operating point in ngspice 47's
+    // order (node equations, then branch equations in CKTsetup order), each
+    // with its full ngspice vector name: "a", "va#branch",
+    // "auto_dac3#branch_1_0". Repeated raw-file labels stay separate
+    // columns; the raw writer writes these in this order. The map keys of
+    // the branch currents of hybrid devices are i(<full name>), so
+    // current("auto_dac3#branch_1_1") reads the second DAC output.
+    struct Column {
+        std::string name;  // ngspice vector name
+        bool current = false;  // a branch equation
+        double value = 0.0;
+    };
+    std::vector<Column> columns;
+    bool ngspice_columns = false;  // columns are set, even when empty
+    // The event-node values after EVTop_save (design section 4.8).
+    std::optional<event::EventResult> events;
 };
 
 struct DCSweepResult {

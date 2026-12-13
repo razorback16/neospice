@@ -48,8 +48,43 @@ void XspiceHybridDevice::assign_branch_index(int32_t& next) {
     if (adapter_.branches().empty() && adapter_.num_branches() > 0) adapter_.assign_branches(next);
 }
 
+// The ngspice 47 vector name of every created branch, in creation order:
+// MIFsetup makes them with CKTmkCur(ckt, &tmp, here->MIFname, suffix), the
+// suffix "branch_<conn>_<port>" for a voltage output or a resistance port and
+// "ibranch_<conn>_<port>" for a current input (mifsetup.c:301-358), and
+// IFnewUid joins name and suffix with '#'. So the two outputs of
+// auto_dac3 are auto_dac3#branch_1_0 and auto_dac3#branch_1_1. The raw file
+// shortens these names (output/raw_writer.hpp, ngspice_raw_variable).
+std::vector<std::string> XspiceHybridDevice::branch_vector_names() const {
+    // branch_current_key gives the ngspice instance name, lowercased and
+    // with the designator of a subcircuit instance (a.x1.a1).
+    const std::string key = branch_current_key();
+    const std::string base = key.substr(2, key.size() - 3);
+    std::vector<std::string> names;
+    const event::MifInstance& inst = adapter_.instance();
+    for (int i = 0; i < inst.num_conn(); i++) {
+        const event::MifConnData& conn = inst.conn[static_cast<std::size_t>(i)];
+        if (conn.is_null) continue;
+        for (int j = 0; j < conn.size; j++) {
+            const event::MifPortData& port = conn.port[static_cast<std::size_t>(j)];
+            if (port.is_null) continue;
+            const event::MifPortType type = port.type;
+            const std::string ij = std::to_string(i) + "_" + std::to_string(j);
+            if ((conn.is_output && (type == event::MifPortType::Voltage ||
+                                    type == event::MifPortType::DiffVoltage)) ||
+                (type == event::MifPortType::Resistance ||
+                 type == event::MifPortType::DiffResistance))
+                names.push_back(base + "#branch_" + ij);
+            if (conn.is_input && (type == event::MifPortType::Current ||
+                                  type == event::MifPortType::DiffCurrent))
+                names.push_back(base + "#ibranch_" + ij);
+        }
+    }
+    return names;
+}
+
 std::vector<std::string> XspiceHybridDevice::output_currents() const {
-    return std::vector<std::string>(adapter_.branches().size(), "I(" + name_ + ")");
+    return branch_vector_names();
 }
 
 event::MifAnalogLoad::LoadInputs XspiceHybridDevice::load_inputs() const {

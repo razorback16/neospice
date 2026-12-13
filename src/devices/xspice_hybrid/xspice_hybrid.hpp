@@ -54,7 +54,11 @@ public:
     int32_t branch_index() const override {
         return adapter_.branches().empty() ? -1 : adapter_.branches().front();
     }
-    // One current vector per created branch (mifsetup.c:331-358).
+    // The ngspice 47 vector name of each created branch, parallel to
+    // adapter().branches(): <name>#branch_<conn>_<port> or
+    // <name>#ibranch_<conn>_<port> (mifsetup.c:301-358).
+    std::vector<std::string> branch_vector_names() const;
+    // One current vector per created branch: branch_vector_names().
     std::vector<std::string> output_currents() const override;
 
     void stamp_pattern(SparsityBuilder& builder) const override { adapter_.stamp_pattern(builder); }
@@ -87,7 +91,12 @@ public:
     // The LoadInputs evaluate() builds from tls_integrator_ctx.
     event::MifAnalogLoad::LoadInputs load_inputs() const;
 
+    // Keeps the owner of the kernel and the MifInstance (event/elaborate.hpp)
+    // alive until the adapter is gone; declared before it, so released after.
+    void set_keep_alive(std::shared_ptr<const void> owner) { keep_alive_ = std::move(owner); }
+
 private:
+    std::shared_ptr<const void> keep_alive_;
     NgspiceDeviceType type_;
     event::MifAnalogLoad adapter_;
     bool type_leader_ = true;

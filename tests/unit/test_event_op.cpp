@@ -23,6 +23,14 @@
 // the compare_dc tolerances (relative 1e-3, absolute 1e-9); the maximum
 // difference is printed.
 //
+// Results (task 2.10): DCResult::events against the golden's history record
+// (every node, entry, step, op flag, value and driver, exactly), its JSON
+// form parsed back, operating_point_events through SimulationResult, and
+// DCResult::columns and the raw file neospice writes against the golden raw:
+// the same Plotname, Flags and variable list (index, ngspice label and type,
+// in order, repeated i(auto_dac3) labels included), and values within the
+// compare_dc tolerances.
+//
 // Expected exits (from the goldens, written down before the run):
 //   noopalter               CKTop, op_alter noopalter (1 alternation)
 //   maxopalter_reached      CKTop, continue, NIiter, maxopalter rc 103
@@ -45,12 +53,16 @@
 #include "event/model.hpp"
 #include "event/models/digital/factory.hpp"
 #include "event/models/registry.hpp"
+#include "event/event_result.hpp"
 #include "event/types.hpp"
+#include "api/neospice.hpp"
 #include "framework/evt_trace.hpp"
+#include "output/raw_writer.hpp"
 #include "parser/tokenizer.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -494,6 +506,23 @@ RawOp read_raw(const std::string& path) {
     return out;
 }
 
+// The header lines of a raw file that name the plot and its variables:
+// Plotname, Flags, No. Variables and every Variables line.
+std::vector<std::string> raw_header(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::vector<std::string> out;
+    std::string line;
+    bool vars = false;
+    while (std::getline(f, line)) {
+        if (line == "Binary:") break;
+        if (vars || line.rfind("Plotname:", 0) == 0 || line.rfind("Flags:", 0) == 0 ||
+            line.rfind("No. Variables:", 0) == 0)
+            out.push_back(line);
+        if (line == "Variables:") vars = true;
+    }
+    return out;
+}
+
 MifParamData make_param(const models::ParamSpec& ps, const double* given) {
     MifParamData pd;
     pd.is_null = given == nullptr;
@@ -534,6 +563,7 @@ public:
         compare_records();
         compare_history();
         compare_analog();
+        compare_results();
     }
 
 private:
@@ -797,6 +827,106 @@ private:
         }
         std::printf("[ event op ] %s: %zu analog values, max |diff| %.3g (%s)\n", deck_.raw,
                     raw.names.size(), worst, worst_name.empty() ? "-" : worst_name.c_str());
+    }
+
+    // The golden's history record against an EventResult.
+    void expect_history(const event::EventResult& got, const char* what) {
+        const et::Record* hist = nullptr;
+        for (const et::Record& r : records_)
+            if (r.type() == "history") hist = &r;
+        ASSERT_NE(hist, nullptr);
+        EXPECT_EQ(got.analysis, (*hist)["analysis"].str()) << what;
+        EXPECT_EQ(got.rc, (*hist)["rc"].integer()) << what;
+        const auto& nodes = (*hist)["nodes"].array();
+        ASSERT_EQ(got.nodes.size(), nodes.size()) << what;
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+            const et::Value& node = nodes[i];
+            const event::EventNodeResult& n = got.nodes[i];
+            EXPECT_EQ(n.index, node["node"].integer()) << what;
+            EXPECT_EQ(n.name, node["name"].str()) << what;
+            EXPECT_EQ(n.type, node["type"].str()) << what;
+            const auto& entries = node["entries"].array();
+            ASSERT_EQ(n.points.size(), entries.size()) << what << " " << n.name;
+            for (std::size_t k = 0; k < entries.size(); ++k) {
+                const event::EventPoint& p = n.points[k];
+                EXPECT_EQ(hex(p.time), hex(entries[k]["step"].real())) << what << " " << n.name;
+                EXPECT_EQ(p.op, entries[k]["op"].boolean()) << what << " " << n.name;
+                EXPECT_EQ(p.text, entries[k]["val"].str()) << what << " " << n.name;
+                EXPECT_EQ(p.state + p.strength, p.text) << what << " " << n.name;
+                std::vector<std::string> drv;
+                if (entries[k].has("drv"))
+                    for (const et::Value& d : entries[k]["drv"].array()) drv.push_back(d.str());
+                EXPECT_EQ(p.drivers, drv) << what << " " << n.name;
+            }
+        }
+    }
+
+    void compare_results() {
+        if (deck_.expect_failure) return;
+        // EventResult, directly and through the API.
+        ASSERT_TRUE(result_.events.has_value());
+        expect_history(*result_.events, "DCResult::events");
+        SimulationResult sim;
+        sim.analysis = result_;
+        const event::EventResult* via_api = operating_point_events(sim);
+        ASSERT_NE(via_api, nullptr);
+        expect_history(*via_api, "operating_point_events");
+        // The JSON form, parsed back.
+        const std::string json = event::event_result_json(*result_.events);
+        et::Value parsed = et::Value::parse(json);
+        event::EventResult back;
+        back.analysis = parsed["analysis"].str();
+        back.rc = static_cast<int>(parsed["rc"].integer());
+        for (const et::Value& node : parsed["nodes"].array()) {
+            event::EventNodeResult n;
+            n.index = static_cast<int>(node["node"].integer());
+            n.name = node["name"].str();
+            n.type = node["type"].str();
+            for (const et::Value& e : node["entries"].array()) {
+                event::EventPoint p;
+                p.time = e["step"].real();
+                p.op = e["op"].boolean();
+                p.text = e["val"].str();
+                p.state = p.text.substr(0, 1);
+                p.strength = p.text.substr(1);
+                if (e.has("drv"))
+                    for (const et::Value& d : e["drv"].array()) p.drivers.push_back(d.str());
+                n.points.push_back(p);
+            }
+            back.nodes.push_back(std::move(n));
+        }
+        expect_history(back, "event_result_json");
+
+        // Columns and the raw file against the golden raw.
+        const std::string golden = std::string(TEST_CIRCUITS_DIR) + "/" + deck_.raw;
+        RawOp raw = read_raw(golden);
+        ASSERT_TRUE(result_.ngspice_columns);
+        ASSERT_EQ(result_.columns.size(), raw.names.size());
+        for (std::size_t i = 0; i < raw.names.size(); ++i) {
+            const auto& c = result_.columns[i];
+            EXPECT_EQ(ngspice_raw_variable(c.name).label, raw.names[i]) << c.name;
+            EXPECT_LE(std::fabs(c.value - raw.values[i]), 1e-3 * std::fabs(raw.values[i]) + 1e-9)
+                << c.name;
+            if (c.current && c.name.find("#branch_") != std::string::npos) {
+                // A hybrid branch keeps its full name in the map:
+                // i(auto_dac3#branch_1_0).
+                EXPECT_EQ(result_.current(c.name), c.value) << c.name;
+            } else if (c.current) {
+                // Other branches keep the analog key, i(va) for va#branch.
+                EXPECT_EQ(result_.current(c.name.substr(0, c.name.find('#'))), c.value) << c.name;
+            } else {
+                EXPECT_EQ(result_.voltage(c.name), c.value) << c.name;
+            }
+        }
+        const std::string ours = ::testing::TempDir() + "event_op_" +
+                                 std::to_string(reinterpret_cast<std::uintptr_t>(this)) + ".raw";
+        write_raw(ours, result_, "t");
+        EXPECT_EQ(raw_header(ours), raw_header(golden)) << deck_.raw;
+        RawOp written = read_raw(ours);
+        ASSERT_EQ(written.values.size(), result_.columns.size());
+        for (std::size_t i = 0; i < written.values.size(); ++i)
+            EXPECT_EQ(hex(written.values[i]), hex(result_.columns[i].value));
+        std::remove(ours.c_str());
     }
 };
 

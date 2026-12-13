@@ -8,6 +8,7 @@
 #include <nanobind/stl/unique_ptr.h>
 #include <nanobind/stl/unordered_map.h>
 #include "api/neospice.hpp"
+#include "output/raw_writer.hpp"
 #include <cstring>
 
 namespace nb = nanobind;
@@ -334,6 +335,11 @@ NB_MODULE(_core, m) {
         .def(nb::init<>())
         .def("load", &Simulator::load)
         .def("parse", &Simulator::parse)
+        // ngspice 47's -D name=value and `set name=value` (the reference set
+        // runs its decks with -D ngbehavior=psa).
+        .def("set_ngbehavior", &Simulator::set_ngbehavior)
+        .def("define_variable", &Simulator::define_variable)
+        .def("set_command", &Simulator::set_command)
         .def("run_dc", &Simulator::run_dc)
         .def("re_solve", &Simulator::re_solve)
         .def("re_solve_ac", &Simulator::re_solve_ac)
@@ -365,6 +371,58 @@ NB_MODULE(_core, m) {
              nb::arg("options") = MonteCarloOptions{}, nb::arg("from_file") = false,
              nb::call_guard<nb::gil_scoped_release>());
 
+    // --- Event results (design section 4.8) ---
+    nb::class_<event::EventPoint>(m, "EventPoint")
+        .def_ro("time", &event::EventPoint::time)
+        .def_ro("op", &event::EventPoint::op)
+        .def_ro("value", &event::EventPoint::text, "printed value, \"0s\" .. \"Uu\" for digital")
+        .def_ro("state", &event::EventPoint::state, "\"0\", \"1\" or \"U\" for digital")
+        .def_ro("strength", &event::EventPoint::strength, "\"s\", \"r\", \"z\" or \"u\" for digital")
+        .def_ro("drivers", &event::EventPoint::drivers)
+        .def_prop_ro("state_name", [](const event::EventPoint& p) {
+            return std::string(event::digital_state_name(p.value.digital.state));
+        })
+        .def_prop_ro("strength_name", [](const event::EventPoint& p) {
+            return std::string(event::digital_strength_name(p.value.digital.strength));
+        })
+        .def("__repr__", [](const event::EventPoint& p) {
+            return "EventPoint(" + p.text + (p.op ? ", op" : "") + ")";
+        });
+    nb::class_<event::EventNodeResult>(m, "EventNode")
+        .def_ro("name", &event::EventNodeResult::name)
+        .def_ro("type", &event::EventNodeResult::type)
+        .def_ro("index", &event::EventNodeResult::index)
+        .def_ro("points", &event::EventNodeResult::points)
+        .def_prop_ro("value", [](const event::EventNodeResult& n) -> nb::object {
+            const event::EventPoint* p = n.final_point();
+            return p ? nb::cast(p->text) : nb::none();
+        }, "the last retained value, printed");
+    nb::class_<event::EventResult>(m, "EventResult")
+        .def_ro("analysis", &event::EventResult::analysis)
+        .def_ro("rc", &event::EventResult::rc)
+        .def_ro("nodes", &event::EventResult::nodes)
+        .def("node", [](const event::EventResult& r, const std::string& name) {
+            const event::EventNodeResult* n = r.find(name);
+            if (!n) throw nb::key_error(name.c_str());
+            return *n;
+        })
+        .def("values", [](const event::EventResult& r) {
+            std::map<std::string, std::string> out;
+            for (const auto& n : r.nodes)
+                if (const event::EventPoint* p = n.final_point()) out[n.name] = p->text;
+            return out;
+        }, "node name to last retained value, printed")
+        .def("to_json", &event::event_result_json);
+    nb::class_<DCResult::Column>(m, "DCColumn")
+        .def_ro("name", &DCResult::Column::name, "ngspice vector name, e.g. auto_dac3#branch_1_0")
+        .def_ro("current", &DCResult::Column::current)
+        .def_ro("value", &DCResult::Column::value)
+        .def_prop_ro("label", [](const DCResult::Column& c) {
+            return ngspice_raw_variable(c.name).label;
+        }, "the raw-file label, e.g. i(auto_dac3)");
+    m.def("raw_label", [](const std::string& name) { return ngspice_raw_variable(name).label; },
+          "ngspice 47 raw-file label of a vector name");
+
     // --- DCResult ---
     nb::class_<DCResult>(m, "DCResult")
         .def("voltage", [](DCResult& self, const std::string& node) -> double {
@@ -386,7 +444,14 @@ NB_MODULE(_core, m) {
             }
         })
         .def("signal_names", &DCResult::signal_names)
-        .def_ro("status", &DCResult::status);
+        .def_ro("status", &DCResult::status)
+        .def_prop_ro("columns", [](const DCResult& self) -> nb::object {
+            if (!self.ngspice_columns) return nb::none();
+            return nb::cast(self.columns);
+        }, "ngspice-ordered vectors (circuits with event instances), else None")
+        .def_prop_ro("events", [](const DCResult& self) -> nb::object {
+            return self.events ? nb::cast(*self.events) : nb::none();
+        });
 
     // --- TransientResult ---
     nb::class_<TransientResult>(m, "TransientResult")
@@ -653,5 +718,9 @@ NB_MODULE(_core, m) {
         .def_prop_ro("step", [](const SimulationResult& self) -> nb::object {
             return self.step ? nb::cast(*self.step) : nb::none();
         })
-        .def_ro("print_output", &SimulationResult::print_output);
+        .def_ro("print_output", &SimulationResult::print_output)
+        .def_prop_ro("events", [](const SimulationResult& self) -> nb::object {
+            const event::EventResult* e = operating_point_events(self);
+            return e ? nb::cast(*e) : nb::none();
+        }, "the operating point's event-node results, or None");
 }

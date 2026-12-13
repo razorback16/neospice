@@ -44,6 +44,12 @@ struct SimulationResult {
     std::unique_ptr<StepResult> step;       // non-null when .step sweep ran
 };
 
+// The event-node results of a run's operating point (design section 4.8):
+// the DCResult::events of the .op, whether it ran last or before another
+// analysis; nullptr when the run has no .op of a circuit with XSPICE event
+// instances. With .step, the result of one step is passed.
+const event::EventResult* operating_point_events(const SimulationResult& result);
+
 struct StepResult {
     std::vector<double> step_values;
     std::string step_variable;

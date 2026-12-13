@@ -15,6 +15,17 @@
 
 namespace neospice {
 
+const event::EventResult* operating_point_events(const SimulationResult& result) {
+    auto events_of = [](const AnalysisResult& a) -> const event::EventResult* {
+        if (auto* dc = std::get_if<DCResult>(&a); dc && dc->events) return &*dc->events;
+        return nullptr;
+    };
+    if (const event::EventResult* e = events_of(result.analysis)) return e;
+    for (const AnalysisResult& a : result.earlier_analyses)
+        if (const event::EventResult* e = events_of(a)) return e;
+    return nullptr;
+}
+
 namespace {
 std::string lower(const std::string& s) {
     std::string r = s;

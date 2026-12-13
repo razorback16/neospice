@@ -25,6 +25,8 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/ltra.hpp"
 #include "devices/resistor.hpp"
 #include "devices/asrc/asrc_device.hpp"
+#include "devices/xspice_hybrid/xspice_hybrid.hpp"
+#include "event/event_result.hpp"
 #include "core/ckt_mode.hpp"
 #include <algorithm>
 #include <cfloat>
@@ -442,6 +444,7 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
     // in the job leaves set.
     const int uic_bit = ckt.job_uic_bit();
     NewtonResult result;
+    int event_rc = 0;
     if (event_op && ckt.has_event_instances()) {
         // CKTdoJob runs EVTsetup before the analysis (cktdojob.c:188-205),
         // then DCop's XSPICE branch (dcop.c:60-124).
@@ -452,6 +455,7 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
             reuse ? reuse->dc_workspace.get() : nullptr);
         result = evt.analog;
         result.converged = evt.rc == event::kOk;
+        event_rc = evt.rc;
         ckt.set_job_rhs_old(solution);
         if (!result.converged && !ckt.options.no_throw) {
             // doAnalyses reports E_ITERLIM as "iteration limit reached".
@@ -495,10 +499,59 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
             dc_result.branch_currents[key] = solution[br];
     };
     for (const auto& dev : ckt.devices()) {
+        if (auto* hybrid = dynamic_cast<const XspiceHybridDevice*>(dev.get())) {
+            // Every branch under its full ngspice name, i(auto_dac3#branch_1_0).
+            const std::vector<std::string> names = hybrid->branch_vector_names();
+            const std::vector<int32_t>& brs = hybrid->adapter().branches();
+            for (std::size_t k = 0; k < brs.size() && k < names.size(); ++k)
+                add_dc_current(brs[k], "i(" + names[k] + ")");
+            continue;
+        }
         add_dc_current(dev->branch_index(), dev->branch_current_key());
         if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
             for (const auto& [suffix, br] : ltra->published_port_currents())
                 add_dc_current(br, ltra->branch_current_key(suffix));
+    }
+
+    // Circuits with event instances: the ngspice 47 vector list in equation
+    // order (CKTnodes: the node equations, then the current equations in the
+    // order CKTsetup made them, cktmkcur.c/CKTlinkEq), which is the order
+    // of the raw file (outitf.c beginPlot/fileInit_pass2), and the event
+    // node values EVTop_save left (evtop.c:211-278).
+    if (ckt.has_event_instances()) {
+        dc_result.ngspice_columns = true;
+        for (int32_t i = 0; i < num_nodes; ++i) {
+            if (ckt.is_internal_node(i)) continue;
+            dc_result.columns.push_back({to_lower(ckt.node_name(i)), false, solution[i]});
+        }
+        std::map<int32_t, std::string> branch_names;
+        // The vector name of a device branch: the instance name and suffix
+        // joined by '#', as IFnewUid builds it (va#branch, t1#i1).
+        auto vector_name = [](const std::string& key, const std::string& suffix) {
+            return key.substr(2, key.size() - 3) + "#" + suffix;
+        };
+        for (const auto& dev : ckt.devices()) {
+            if (auto* hybrid = dynamic_cast<const XspiceHybridDevice*>(dev.get())) {
+                const std::vector<std::string> names = hybrid->branch_vector_names();
+                const std::vector<int32_t>& brs = hybrid->adapter().branches();
+                for (std::size_t k = 0; k < brs.size() && k < names.size(); ++k)
+                    branch_names[brs[k]] = names[k];
+                continue;
+            }
+            if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
+                for (const auto& [suffix, br] : ltra->published_port_currents())
+                    if (br >= 0) branch_names[br] = vector_name(ltra->branch_current_key(), suffix.substr(1));
+                continue;
+            }
+            if (dev->branch_index() >= 0)
+                branch_names[dev->branch_index()] = vector_name(dev->branch_current_key(), "branch");
+        }
+        for (const auto& [br, name] : branch_names)
+            if (br >= num_nodes && br < n) dc_result.columns.push_back({name, true, solution[br]});
+        if (event_op) {
+            dc_result.events = event::make_event_result(*ckt.event_kernel(), "dcop");
+            dc_result.events->rc = event_rc;
+        }
     }
 
     // Dense node voltage array (ALL nodes, including internal)
