@@ -9,6 +9,7 @@ Copyright 1990 Regents of the University of California. All rights reserved.
 See NOTICE and CREDITS.md for full attribution.
 **********/
 
+#include "event/elaborate.hpp"
 #include "core/newton.hpp"
 #include "core/circuit.hpp"
 #include "core/solver_iface.hpp"
@@ -376,6 +377,9 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         if (force_numeric || always_reorder) {
             bool singular = solver.numeric(pattern, mat, opts.diag_gmin);
             if (singular) {
+                // niiter.c:127-140 (event circuits only, see elaborate.hpp).
+                if (ckt.has_event_instances())
+                    event::report_singular_matrix(ckt, solver.where_singular());
                 return {false, iter + 1, max_residual, worst_idx};
             }
             // SMPreorder clears NISHOULDREORDER.  A mode transition below may
@@ -391,6 +395,8 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
             } catch (const std::exception&) {
                 bool singular = solver.numeric(pattern, mat, opts.diag_gmin);
                 if (singular) {
+                    if (ckt.has_event_instances())
+                        event::report_singular_matrix(ckt, solver.where_singular());
                     return {false, iter + 1, max_residual, worst_idx};
                 }
                 force_numeric = false;

@@ -7,8 +7,13 @@ namespace neospice::event::models {
 
 namespace {
 
-// Models with a translation. Phase 2 adds names here.
-constexpr std::array<std::string_view, 0> kImplemented{};
+// Models with a translation (event/models/digital/factory.cpp), which the
+// elaboration (event/elaborate.hpp) builds.
+constexpr std::array<std::string_view, 20> kImplemented{
+    "adc_bridge", "dac_bridge", "bidi_bridge", "d_buffer",   "d_inverter",
+    "d_and",      "d_nand",     "d_or",        "d_nor",      "d_xor",
+    "d_xnor",     "d_tristate", "d_pullup",    "d_pulldown", "d_open_c",
+    "d_open_e",   "d_dff",      "d_jkff",      "d_dlatch",   "d_srlatch"};
 
 bool iequals(std::string_view a, std::string_view b) {
     if (a.size() != b.size()) return false;

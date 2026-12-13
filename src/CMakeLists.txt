@@ -94,6 +94,7 @@ add_library(neospice_lib
     event/model.cpp
     event/mif_analog_load.cpp
     event/event_op.cpp
+    event/elaborate.cpp
     event/event_result.cpp
     event/models/digital/factory.cpp
     event/models/digital/adc_bridge.cpp

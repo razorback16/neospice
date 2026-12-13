@@ -35,7 +35,16 @@ int main(int argc, char* argv[]) {
         "ngbehavior",        "ps_global_tmodels",      "ps_global_hash_table",
         "ps_ports_and_pins", "ps_udevice_msgs",        "ps_udevice_exit",
         "ps_scan_gates_optimize", "ps_tpz_delays",     "ps_with_inverters",
-        "ps_with_tri_inverters",  "ps_use_mntymx"};
+        "ps_with_tri_inverters",  "ps_use_mntymx",
+        // The event code's variables (event/elaborate.hpp): auto-bridging
+        // (evtcheck_nodes.c), the gate delay type (dlmain.c), xtrtol
+        // (cktdojob.c) and noisyxspice (evtload.c).
+        "auto_bridge", "no_auto_bridge_family", "digital_delay_type", "xtrtol",
+        "noisyxspice"};
+    // auto_bridge_<...> (evtcheck_nodes.c:448-678) and family vcc names.
+    const auto known_variable = [&](const std::string& name) {
+        return kVariables.count(name) != 0 || name.rfind("auto_bridge_", 0) == 0;
+    };
 
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
@@ -48,10 +57,10 @@ int main(int argc, char* argv[]) {
         } else if ((arg == "-D" || arg == "--set") && i + 1 < argc) {
             std::string kv = argv[++i];
             const std::string name = kv.substr(0, kv.find('='));
-            if (!kVariables.count(name)) {
+            if (!known_variable(name)) {
                 std::cerr << "Error: " << arg << " " << name
-                          << " is not supported (only ngbehavior and the ps_* U-device "
-                             "options)\n";
+                          << " is not supported (only ngbehavior, the ps_* U-device "
+                             "options and the XSPICE event variables)\n";
                 return 1;
             }
             variables.emplace_back(arg == "--set", kv);
@@ -77,6 +86,8 @@ int main(int argc, char* argv[]) {
         output_path = p.replace_extension(".raw").string();
     }
 
+    // A circuit with XSPICE event instances (its run warnings are printed).
+    bool event_circuit = false;
     try {
         using Clock = std::chrono::high_resolution_clock;
         neospice::Simulator sim;
@@ -84,12 +95,32 @@ int main(int argc, char* argv[]) {
             if (is_set) sim.set_command(kv);
             else sim.define_variable(kv);
         }
+        if (dump_stage && *dump_stage == neospice::Simulator::FrontEndStage::Autobridge) {
+            // The generated bridge deck as ngspice 47 prints it with
+            // auto_bridge >= 2 (evtcheck_nodes.c:796-801): the parser
+            // prints it while loading; a later load error is not part of
+            // the stage.
+            bool shown = false;
+            for (const auto& [is_set, kv] : variables)
+                if (kv.substr(0, kv.find('=')) == "auto_bridge") shown = true;
+            if (!shown) sim.set_command("auto_bridge=2");
+            try {
+                (void)sim.load(input_path);
+            } catch (const neospice::ControlledExitError& e) {
+                return e.status();
+            } catch (const std::exception& e) {
+                std::cerr << "Error: " << e.what() << "\n";
+                return 1;
+            }
+            return 0;
+        }
         if (dump_stage) {
             std::cout << sim.dump_stage(input_path, *dump_stage);
             return 0;
         }
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
+        event_circuit = ckt.has_event_instances();
         auto t_loaded = Clock::now();
         auto result = sim.run(ckt);
         auto t_sim = Clock::now();
@@ -187,6 +218,11 @@ int main(int argc, char* argv[]) {
         return 1;
     } catch (const neospice::SimulationError& e) {
         const auto& status = e.status();
+        // The warnings an event run gathered, as ngspice prints them before
+        // it stops ("Warning: Too many analog/event-driven solution
+        // alternations", evtop.c). Analog runs keep their output.
+        if (event_circuit)
+            for (const std::string& w : status.warnings) std::cerr << w << "\n";
         std::cerr << "Simulation error: " << e.what() << "\n";
         std::cerr << "  converged: " << (status.converged ? "true" : "false") << "\n";
         std::cerr << "  iterations: " << status.iterations << "\n";

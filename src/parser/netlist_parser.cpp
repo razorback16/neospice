@@ -34,7 +34,9 @@
 #include "devices/cccs_nonlinear.hpp"
 #include "devices/xspice_pwl.hpp"
 #include "devices/xspice_xfer.hpp"
+#include "event/elaborate.hpp"
 #include "event/models/registry.hpp"
+#include "parser/front_end_variables.hpp"
 #include "parser/freq_card.hpp"
 #include <optional>
 #include "devices/tline.hpp"
@@ -68,6 +70,7 @@ static void card_error(const char* fmt, ...) {
 }
 
 static void refuse_event_instances(const ParseState& state);
+static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line);
 
 // A card at the top level of a file read through .include or .lib. If it
 // cannot be built, it is library text that the circuit does not use, so the
@@ -2182,12 +2185,182 @@ Circuit NetlistParser::build_circuit(
     pass05_expand_subcircuits(state);
     pass1_collect_models_params(state);
     pass2_parse_elements(state);
+    bridge_event_nodes(state);
     pass3_resolve_deferred(state);
     refuse_event_instances(state);
+    finish_event_side(state);
     bind_hierarchy_metadata(state);
 
     ckt.finalize();
     return ckt;
+}
+
+// The front-end variables the event code reads with cp_getvar: the `set`
+// variables, then the words of the deck's .options cards (ci_vars).
+static event::FrontEndLookup event_variables(const ParseState& state,
+                                             const FrontEndVariables& set_vars) {
+    std::vector<std::vector<std::string>> cards;
+    for (const auto& line : state.lines) {
+        if (line.tokens.empty()) continue;
+        if (to_lower(line.tokens[0]).compare(0, 4, ".opt") == 0) cards.push_back(line.tokens);
+    }
+    return event::FrontEndLookup(set_vars, event::options_card_variables(cards));
+}
+
+// inp_readall sets probe_alli_given when a card begins with ".probe" and
+// names "alli" as a plain identifier (inpcom.c:9050-9058).
+static bool probe_alli_given(const ParseState& state) {
+    const auto identifier_char = [](char c) {
+        return c == '_' || std::isalnum(static_cast<unsigned char>(c));
+    };
+    const auto scan = [&](const std::vector<TokenizedLine>& lines) {
+        for (const auto& line : lines) {
+            if (line.tokens.empty() || to_lower(line.tokens[0]).compare(0, 6, ".probe") != 0)
+                continue;
+            std::string text;
+            for (const auto& t : line.tokens) text += t + ' ';
+            for (std::size_t p = text.find("alli"); p != std::string::npos;
+                 p = text.find("alli", p + 1)) {
+                if ((p == 0 || !identifier_char(text[p - 1])) &&
+                    (p + 4 >= text.size() || !identifier_char(text[p + 4])))
+                    return true;
+            }
+        }
+        return false;
+    };
+    if (scan(state.lines)) return true;
+    for (const auto& [name, def] : state.subcircuit_defs)
+        if (scan(def.body)) return true;
+    return false;
+}
+
+// Evtcheck_nodes (evtcheck_nodes.c:684-817), run after INPpas2
+// (spiceif.c:183-188).
+void NetlistParser::bridge_event_nodes(ParseState& state) {
+    if (!state.elaboration || !state.a_refusal.empty()) return;
+    event::Elaboration& elab = *state.elaboration;
+    const event::FrontEndLookup vars = event_variables(state, variables_);
+
+    // evtcheck_nodes.c:699-706.
+    if (elab.kernel.counts().num_nodes > 0 && probe_alli_given(state)) {
+        std::fputs("\nError: Dot command '.probe alli' and digital nodes are not compatible.\n",
+                   stderr);
+        std::fputs("    Simulation will fail!\n\n", stderr);
+        std::fputs("\nERROR: fatal error in ngspice, exit(1)\n", stderr);
+        std::fflush(stderr);
+        throw ControlledExitError(
+            "Dot command '.probe alli' and digital nodes are not compatible: fatal error in "
+            "ngspice, exit(1)",
+            1);
+    }
+
+    const auto resolve = [&](const std::string& file) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        if (fs::path(file).is_absolute()) return fs::exists(file, ec) ? file : std::string();
+        if (!source_dir_.empty() && fs::exists(fs::path(source_dir_) / file, ec))
+            return (fs::path(source_dir_) / file).string();
+        return fs::exists(file, ec) ? file : std::string();
+    };
+    event::AutoBridgeContext ctx;
+    ctx.vars = &vars;
+    ctx.analog_node_exists = [&](const std::string& name) {
+        if (name == "0") return true;
+        // Circuit::find_node takes "gnd" for ground; ngspice's CKTnodes has
+        // a node named "gnd" only when a card made one.
+        if (name == "gnd" || name == "GND") return false;
+        try {
+            (void)state.ckt.find_node(name);
+            return true;
+        } catch (const std::out_of_range&) {
+            return false;
+        }
+    };
+    // nupa_get_param: neospice keeps the global (.param) values of the
+    // deck; a subcircuit's own parameters are gone after expansion.
+    ctx.real_param = [&](const std::string& name) -> std::optional<double> {
+        if (name.find('.') != std::string::npos) return std::nullopt;
+        auto it = state.params.find(name);
+        if (it == state.params.end()) return std::nullopt;
+        return it->second;
+    };
+    ctx.string_param = [](const std::string&) -> std::optional<std::string> {
+        return std::nullopt;
+    };
+    ctx.file_exists = [&](const std::string& file) { return !resolve(file).empty(); };
+    ctx.model_of = [&](const event::MifInstance& inst) -> const xspice::AModel* {
+        const event::ElaboratedInstance* rec = elab.record_of(inst);
+        if (!rec) return nullptr;
+        auto it = state.a_models.find(rec->model_key);
+        return it == state.a_models.end() ? nullptr : &it->second;
+    };
+
+    elab.auto_bridge = event::generate_auto_bridges(elab.kernel, ctx);
+    if (!elab.auto_bridge.error.empty()) {
+        // ft_sperror(E_PRIVATE, "Evtcheck_nodes") prints errMsg.
+        throw ParseError("Evtcheck_nodes: " + elab.auto_bridge.error);
+    }
+    if (elab.auto_bridge.cards.empty()) return;
+    if (vars.get_num("auto_bridge").value_or(1) >= 2) {
+        for (const auto& l : elab.auto_bridge.listing) std::printf("%s\n", l.c_str());
+        std::fflush(stdout);
+    }
+
+    // expand_deck (evtcheck_nodes.c:614-648): inp_readall and the
+    // subcircuit expansion of the generated deck, then INPpas1 and INPpas2.
+    std::string text;
+    for (const auto& c : elab.auto_bridge.cards) text += c + "\n";
+    std::set<std::string> include_stack;
+    text = resolve_includes(text, source_dir_.empty() ? "." : source_dir_, include_stack);
+    NetlistParser sub = *this;
+    sub.dialect_ = state.dialect;
+    const NumparamMode saved_mode = numparam_mode();
+    PreparedNetlist bridge_deck = sub.prepare(text);
+    set_numparam_mode(saved_mode);
+    if (!bridge_deck.subcircuit_defs.empty())
+        throw UnsupportedInputError(
+            "auto-bridge: the bridge deck defines subcircuits; neospice inserts code-model "
+            "bridges only. See docs/capabilities.md.");
+    for (const auto& line : bridge_deck.lines) {
+        if (line.tokens.empty()) continue;
+        const std::string head = to_lower(line.tokens[0]);
+        if (head[0] == '*') continue;
+        // The PSpice compatibility parameters inp_readall adds to every
+        // deck (add_pspice_predefined_params) go to the bridge deck's own
+        // numparam dictionary, which nothing reads after the expansion.
+        if (head == ".param" || head == ".end") continue;
+        if (head == ".model") {
+            if (line.tokens.size() >= 2) {
+                const std::string key = to_lower(line.tokens[1]);
+                if (state.model_raw.find(key) == state.model_raw.end()) {
+                    ParseState::RawModel rm;
+                    rm.tokens = line.tokens;
+                    rm.source_order = state.next_model_order++;
+                    state.model_raw.emplace(key, std::move(rm));
+                }
+            }
+            continue;
+        }
+        if (head[line.designator_pos] == 'a') {
+            parse_xspice_a_card(state, line);
+            continue;
+        }
+        throw UnsupportedInputError("Line " + std::to_string(line.line_number) +
+                                    ": auto-bridge card '" + line.tokens[0] +
+                                    "' is not supported: neospice inserts code-model bridges "
+                                    "only. See docs/capabilities.md.");
+    }
+    if (!state.a_refusal.empty()) refuse_event_instances(state);
+}
+
+// EVTinit (spiceif.c:200-207) and the setup the event side needs before
+// the analysis: MIFsetup's parameter defaults, the hybrid devices.
+void NetlistParser::finish_event_side(ParseState& state) {
+    if (!state.elaboration) return;
+    const event::FrontEndLookup vars = event_variables(state, variables_);
+    state.elaboration->finish(state.ckt, state.a_models, state.a_instances, vars);
+    if (state.elaboration->kernel.counts().num_insts > 0)
+        state.ckt.set_event_elaboration(state.elaboration);
 }
 
 std::vector<TokenizedLine> NetlistParser::expand_prepared(const PreparedNetlist& prepared) {
@@ -3288,6 +3461,33 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
             if (!card_text.empty()) card_text += ' ';
             card_text += t;
         }
+        // numparam has replaced each {expr} (and 'expr', which
+        // inp_change_quotes made {expr}) of the .model card with its value
+        // before MIFgetMod reads the card.
+        if (card_text.find('{') != std::string::npos) {
+            std::string out;
+            for (std::size_t i = 0; i < card_text.size();) {
+                if (card_text[i] != '{') {
+                    out += card_text[i++];
+                    continue;
+                }
+                std::size_t end = i;
+                for (int depth = 0; end < card_text.size(); ++end) {
+                    if (card_text[end] == '{') ++depth;
+                    else if (card_text[end] == '}' && --depth == 0) break;
+                }
+                const std::string group =
+                    card_text.substr(i, std::min(end + 1, card_text.size()) - i);
+                try {
+                    out += ' ' + format_numparam_value(eval_expression(group, state.params)) + ' ';
+                } catch (const std::exception& e) {
+                    throw ParseError(where + ": A device '" + tokens[0] + "': model '" + model +
+                                     "': " + e.what());
+                }
+                i = end + 1;
+            }
+            card_text = std::move(out);
+        }
         try {
             mit = state.a_models
                       .emplace(key, xspice::read_a_model(card_text, to_lower(model), *spec))
@@ -3307,18 +3507,27 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
         add_lowered_a_device(state, line, inst, mit->second, code_model, where);
         return;
     }
+    const std::size_t a_index = state.a_instances.size();
     state.a_instances.push_back(std::move(inst));
 
-    // Phase 1 of the mixed-signal work: the front end (U translation, A
-    // cards) is present, the event engine is not, so the deck stops where
-    // the engine would start.
-    if (!lookup.implemented && state.a_refusal.empty())
-        state.a_refusal =
-            where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
-            "', code model '" + code_model +
-            "') is not supported: event simulation is not yet available in "
-            "neospice (no XSPICE code models, no event-driven engine). See "
-            "docs/capabilities.md.";
+    // A code model neospice parses but does not translate stops the deck
+    // once every card is parsed.
+    if (!lookup.implemented) {
+        if (state.a_refusal.empty())
+            state.a_refusal = where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
+                              "', code model '" + code_model +
+                              "') is not supported: neospice does not implement the code "
+                              "model '" + code_model + "' yet. See docs/capabilities.md.";
+        return;
+    }
+    if (state.hierarchical_designators.count(to_lower(tokens[0])) == 0 && line.designator_pos != 0)
+        state.hierarchical_designators[to_lower(tokens[0])] = line.designator_pos;
+    if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
+    const std::string error = state.elaboration->add_instance(
+        state.a_instances[a_index], a_index, mit->second, key,
+        to_lower(event::mif_instance_name(tokens[0], line.designator_pos)), tokens[0],
+        [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); });
+    if (!error.empty()) throw ParseError(where + ": A device '" + tokens[0] + "': " + error);
 }
 
 // The stop for a parsed A instance that neospice cannot simulate yet, after
@@ -3923,6 +4132,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         else if (flag == "keepopinfo") ckt.options.keepopinfo = true;
                         // cktop.c asks cp_getvar("dyngmin", CP_BOOL).
                         else if (flag == "dyngmin") ckt.options.dyngmin = true;
+                        // XSPICE IF_FLAG options (cktsopt.c:218-243): each
+                        // sets its flag whatever the value.
+                        else if (flag == "noopalter") ckt.options.noopalter = true;
+                        else if (flag == "convlimit") ckt.options.convlimit = true;
+                        else if (flag == "autopartial") ckt.options.autopartial = true;
                         continue;
                     }
                     std::string key = to_lower(tokens[i].substr(0, eq_pos));
@@ -3971,6 +4185,30 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                 else if (key == "noopac") ckt.options.noopac = (iv != 0);
                                 else if (key == "keepopinfo") ckt.options.keepopinfo = (iv != 0);
                                 else ckt.options.noopiter = (iv != 0);
+                            } else if (key == "maxopalter" || key == "maxevtiter") {
+                                // XSPICE IF_INTEGER options (cktsopt.c:210-216),
+                                // rounded by if_option with floor(x + 0.5).
+                                const int iv = static_cast<int>(std::floor(val + 0.5));
+                                if (key == "maxopalter") ckt.options.maxopalter = iv;
+                                else ckt.options.maxevtiter = iv;
+                            } else if (key == "noopalter" || key == "convlimit" ||
+                                       key == "autopartial") {
+                                // XSPICE IF_FLAG options: if_option takes a
+                                // CP_NUM value (any value sets the flag,
+                                // cktsopt.c:218-243) and refuses a CP_REAL one.
+                                double nv = 0.0;
+                                if (set_value_numparse(val_str, nv) == 1) {
+                                    if (key == "noopalter") ckt.options.noopalter = true;
+                                    else if (key == "convlimit") ckt.options.convlimit = true;
+                                    else ckt.options.autopartial = true;
+                                }
+                            } else if (key == "ramptime") {
+                                ckt.options.ramptime = val;
+                            } else if (key == "convstep" || key == "convabsstep") {
+                                // cktsopt.c:230-238: also enables the limit.
+                                if (key == "convstep") ckt.options.convstep = val;
+                                else ckt.options.convabsstep = val;
+                                ckt.options.convlimit = true;
                             } else if (key == "xmu") {
                                 // ngspice 47 cktsopt.c OPT_XMU stores the value
                                 // unchanged; nicomcof.c uses it directly.
@@ -7163,6 +7401,7 @@ SpiceDialect NetlistParser::detect_dialect(const std::string& text) const {
 }
 
 std::string NetlistParser::read_and_resolve_includes(const std::string& filepath) {
+    source_dir_ = std::filesystem::path(filepath).parent_path().string();
     std::ifstream ifs(filepath);
     if (!ifs.is_open()) {
         throw ParseError("Cannot open file: " + filepath);
@@ -7312,6 +7551,13 @@ void NetlistParser::expand_subcircuit_into(
     pass2_parse_elements(state);         // adds devices to ckt
     pass3_resolve_deferred(state);       // resolves deferred devices
     refuse_event_instances(state);
+    // The event side of a circuit is built once, from its whole deck
+    // (bridge_event_nodes, finish_event_side); an A card added to a built
+    // circuit has no place in it.
+    if (state.elaboration)
+        throw UnsupportedInputError(
+            "XSPICE event-driven A devices cannot be added to a built circuit by subcircuit "
+            "expansion. See docs/capabilities.md.");
     bind_hierarchy_metadata(state);
 }
 

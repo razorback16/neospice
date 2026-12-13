@@ -28,6 +28,7 @@ add_executable(neospice_tests
     unit/test_mif_analog_load.cpp
     unit/test_hybrid_replay.cpp
     unit/test_event_op.cpp
+    unit/test_event_elaborate.cpp
     unit/test_event_result.cpp
     unit/test_event_models_gates.cpp
     unit/test_event_models_seq.cpp

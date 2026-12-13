@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "event/models/registry.hpp"
+#include "event/models/digital/factory.hpp"
 
 #include <cstdlib>
 #include <cstring>
@@ -37,7 +38,7 @@ TEST(EventRegistry, UnknownAndCaseInsensitive) {
     EXPECT_STREQ(r.spec->c_function_name, "cm_d_nand");
 }
 
-TEST(EventRegistry, AllInScopeModelsPresentAndUntranslated) {
+TEST(EventRegistry, AllInScopeModelsPresentAndTranslatedAsFactoryHas) {
     const char* names[] = {
         "adc_bridge", "dac_bridge", "bidi_bridge", "d_and", "d_or", "d_nand",
         "d_nor", "d_xor", "d_xnor", "d_buffer", "d_inverter", "d_tristate",
@@ -48,8 +49,13 @@ TEST(EventRegistry, AllInScopeModelsPresentAndUntranslated) {
     for (const char* n : names) {
         auto r = find_code_model(n);
         ASSERT_NE(r.spec, nullptr) << n;
-        EXPECT_FALSE(r.implemented) << n;
+        // implemented exactly when the digital factory has a translation.
+        EXPECT_EQ(r.implemented, digital::make_model(n) != nullptr) << n;
     }
+    EXPECT_TRUE(find_code_model("d_nand").implemented);
+    EXPECT_TRUE(find_code_model("adc_bridge").implemented);
+    EXPECT_FALSE(find_code_model("d_tff").implemented);
+    EXPECT_FALSE(find_code_model("d_genlut").implemented);
 }
 
 TEST(EventRegistry, NandPortsAndDefaults) {

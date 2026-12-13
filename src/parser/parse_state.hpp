@@ -20,6 +20,10 @@
 #include <unordered_set>
 #include <vector>
 
+namespace neospice::event {
+class Elaboration;
+}
+
 namespace neospice {
 
 /// A self-contained set of definitions extracted from a SPICE file.
@@ -207,6 +211,9 @@ struct ParseState {
     // Set at the first A card whose code model neospice can parse but not
     // simulate yet: the run stops with it once every card is parsed.
     std::string a_refusal;
+    // The event side of the run (event/elaborate.hpp), created at the first
+    // A card of a code model neospice simulates.
+    std::shared_ptr<event::Elaboration> elaboration;
 
     // The .nodeset and .ic cards, in card order. ngspice 47 reads them in
     // INPpas3 (spicelib/parser/inppas3.c), after every device card.

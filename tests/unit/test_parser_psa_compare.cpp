@@ -478,10 +478,10 @@ std::string neospice_parse_error(const std::string& text) {
 // An XSPICE A device with a digital code model (54hc32 in the KiCad corpus,
 // one d_or gate in a subcircuit). ngspice 47 builds the code model, inserts an
 // automatic dac bridge on the analog output (evtcheck_nodes.c) and drives it
-// to out_high = vcc, which falls back to 3.3 V. neospice has no code models
-// and no event-driven engine. It used to drop the card without a word and
-// return 0 V on the output. It must refuse the deck instead.
-TEST(ParserPsaCompare, XspiceCodeModelDeviceIsRefusedNotDropped) {
+// to out_high = vcc, which falls back to 3.3 V. neospice simulates it the same
+// way (event/elaborate.hpp); it used to drop the card without a word and
+// return 0 V on the output.
+TEST(ParserPsaCompare, XspiceCodeModelDeviceIsSimulatedNotDropped) {
     const std::string deck = R"(xspice d_or gate in a subcircuit
 .subckt 54hc32 in1 in2 out
 aor [in1 in2] out ls_or
@@ -499,14 +499,18 @@ R_in2 net_in2 0 100k
     const auto path = write_deck("xspice_d_or", deck);
     NgspiceRunner ngspice;
     const auto expected = ngspice.run_dc(path);
-    std::filesystem::remove(path);
     ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
     EXPECT_NEAR(expected.voltage("out_net"), 3.3, 1e-9);
 
-    const std::string message = neospice_parse_error(deck);
-    EXPECT_NE(message.find("XSPICE A device 'x1.aor'"), std::string::npos) << message;
-    EXPECT_NE(message.find("code model 'd_or'"), std::string::npos) << message;
-    EXPECT_NE(message.find("docs/capabilities.md"), std::string::npos) << message;
+    Simulator sim;
+    sim.set_pspice_compat(true);
+    auto ckt = sim.load(path);
+    std::filesystem::remove(path);
+    const auto actual = sim.run_dc(ckt);
+    ASSERT_TRUE(actual.status.converged);
+    ASSERT_FALSE(expected.node_voltages.empty());
+    for (const auto& [node, v] : expected.node_voltages)
+        EXPECT_NEAR(actual.voltage(node), v, 1e-3 * std::fabs(v) + 1e-6) << node;
 }
 
 // MIF_INP2A (mif_inp2.c) fails the deck when no .model defines the A

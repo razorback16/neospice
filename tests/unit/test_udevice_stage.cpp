@@ -313,13 +313,11 @@ TEST(UdeviceStage, TimingModelOutsideMissingFailsBindingLikeNgspice47) {
         << message;
 }
 
-TEST(UdeviceStage, TranslatedACardStopsWithEventSimulationNotAvailable) {
+TEST(UdeviceStage, TranslatedACardsAreElaborated) {
     NetlistParser parser;
     psa(parser);
-    const std::string message = parse_error(parser, kBase / "dc" / "tmodel_outside_bound.cir");
-    EXPECT_NE(message.find("event simulation is not yet available"), std::string::npos) << message;
-    const std::string plain = parse_error(parser, kBase / "dc" / "dhi_plain_nand3.cir");
-    EXPECT_NE(plain.find("event simulation is not yet available"), std::string::npos) << plain;
+    EXPECT_EQ(parse_error(parser, kBase / "dc" / "tmodel_outside_bound.cir"), "");
+    EXPECT_EQ(parse_error(parser, kBase / "dc" / "dhi_plain_nand3.cir"), "");
 }
 
 TEST(UdeviceStage, TimingModelOutsideUnusedRunsAnalogOnly) {
@@ -404,9 +402,8 @@ TEST(UdeviceStage, NumericGlobalTmodelsFromSetButNotFromDashD) {
         std::string out;
         const std::string message = parse_error(parser, deck, &out);
         EXPECT_NE(out.find("NOTE using global models hash table search"), std::string::npos) << out;
-        // The model is found, so the deck stops only at the event engine.
-        EXPECT_NE(message.find("event simulation is not yet available"), std::string::npos)
-            << message;
+        // The model is found, so the deck loads.
+        EXPECT_EQ(message, "");
     }
     {
         NetlistParser parser;

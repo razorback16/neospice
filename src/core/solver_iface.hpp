@@ -1,7 +1,9 @@
 #pragma once
 #include "core/matrix.hpp"
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace neospice {
@@ -42,6 +44,11 @@ public:
     //   "markowitz" — NeoSolver
     //   "amdlu"     — AmdLuSolver
     virtual const char* name() const = 0;
+
+    // spWhereSingular (sputils.c): the external row and column (1-based
+    // equation numbers) where the last factorization found the matrix
+    // singular, or {0, 0} when unknown. Only the Sparse port knows them.
+    virtual std::pair<int32_t, int32_t> where_singular() const { return {0, 0}; }
 };
 
 // Factory for the real operating-point and DC-sweep solver path.

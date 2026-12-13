@@ -127,6 +127,9 @@ public:
     }
 
     const char* name() const override { return active().name(); }
+    std::pair<int32_t, int32_t> where_singular() const override {
+        return active().where_singular();
+    }
 
 private:
     ISolver& active() { return fell_back_ ? static_cast<ISolver&>(*neo_)

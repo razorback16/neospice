@@ -147,6 +147,15 @@ private:
         std::vector<TokenizedLine>& lines,
         std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
         bool root_is_circuit = true);
+    // The XSPICE event side (event/elaborate.hpp): Evtcheck_nodes after
+    // pass 2 (the auto-bridges and their second parse), and the finish
+    // (MIFsetup defaults, EVTinit, the hybrid devices) after pass 3.
+    void bridge_event_nodes(ParseState& state);
+    void finish_event_side(ParseState& state);
+    // The directory of the file prepare_file() read ("" for text), where
+    // inp_pathresolve looks for an auto-bridge .include file.
+    std::string source_dir_;
+
     static void pass025_resolve_funcs_params(ParseState& state);
     static void pass04_collect_globals(ParseState& state);
     static void pass05_expand_subcircuits(ParseState& state);

@@ -249,6 +249,21 @@ and what the raw plots of the other analyses cannot match are refused with
 `UnsupportedInputError`. See
 [source compatibility](source-compatibility.md#analysis-order-and-state-between-analyses).
 
+For a circuit with XSPICE event instances, the `.op` result also carries the
+event-node values (`DCResult::events`, or `operating_point_events(result)`;
+Python `result.events`): every event node in ngspice 47's node order with its
+retained values, each with the typed value, its printed form (`0s` .. `Uu`
+for digital: state `0`/`1`/`U`, strength `s`/`r`/`z`/`u`), the op flag and
+the step. `neospice deck.cir --events events.json` writes them as one JSON
+line in the layout of the ngspice 47 event-trace history record.
+`DCResult::columns` (Python `dc.columns`) lists the analog vectors of such an
+`.op` in ngspice 47's equation order with their full vector names
+(`auto_dac3#branch_1_0`); the map keys of hybrid branches use the full name
+(`current("auto_dac3#branch_1_1")`). The raw file writes those columns in that
+order with 47's labels, which shorten a name at `#branch`, so two DAC outputs
+are both `i(auto_dac3)`; a purely digital `.op` writes a plot with no
+variables. Analog-only circuits are written as before.
+
 Results expose named accessors such as `voltage("out")` and `current("v1")`,
 plus typed-handle access. Waveform vectors use dense storage and Python NumPy
 arrays. See [programmatic circuits](programmatic-hierarchy-api.md).
@@ -267,10 +282,11 @@ VDMOS self-heating requires an instance `thermal` flag and model `Rthjc` in
 ngspice 47. neospice rejects that combination. Isothermal five-terminal forms
 remain available. See [VDMOS scope](vdmos-compatibility.md).
 
-The parser rejects documented PSpice digital primitives by their keyword.
-neospice has no digital engine yet. Digital simulation is outside the
-declared scope; mixed-signal simulation is designed but not implemented
-([mixed-signal architecture](mixed-signal-architecture.md)). In the KiCad corpus, 2,231 cases that use PSpice
+In PSpice compatibility mode (`ps`, `psa`) the PSpice `U` digital
+primitives are translated to XSPICE code models as ngspice 47 does, and the
+`.op` of the result runs in the event engine (below); outside it the parser
+rejects them by their keyword. Mixed-signal transient simulation is designed
+but not implemented ([mixed-signal architecture](mixed-signal-architecture.md)). In the KiCad corpus, 2,231 cases that use PSpice
 digital primitives (`U` primitives or `DGTLNET` interface devices anywhere in
 their expanded hierarchy) are out of scope and excluded. The criterion is
 static (`tools/digital_scope.py`). Excluded cases are reported as a separate
@@ -287,14 +303,34 @@ definition of model". A direct `A` card of the analog `pwl` or `xfer` code
 model with voltage ports (and current output for `xfer`) is simulated with
 the device that the E/G TABLE and FREQ lowering uses; other port types, an
 `xfer` Touchstone `file`, and direct `aswitch`, `pswitch` and `spice2poly`
-cards stop with an error that names them. Any other code model stops with an
-error that names it: a digital code model (`d_and`, `d_or` and the others)
-after all cards are parsed ("event simulation is not yet available"), an
-analog one that neospice does not implement at its card. neospice has no
-event-driven engine yet and does not insert the automatic bridges of ngspice
-47. `XspiceACard*` tests (tests/unit/test_xspice_a_card.cpp) and
-`ParserPsaCompare.XspiceCodeModelDeviceIsRefusedNotDropped` cover these
-cases.
+cards stop with an error that names them.
+
+The digital code models `adc_bridge`, `dac_bridge`, `bidi_bridge`,
+`d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`,
+`d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`,
+`d_dff`, `d_jkff`, `d_dlatch` and `d_srlatch` run in the event engine
+(`src/event/elaborate.hpp`) for `.op`. An event node "0" is distinct from
+analog ground. A node that both event and analog cards use gets the automatic
+bridge of ngspice 47 (`evtcheck_nodes.c`), with the same card names, order,
+vcc (global `.param vcc`, else 3.3) and variables (`auto_bridge`,
+`auto_bridge_<type>_<dir>`, `auto_bridge_parm_<type>`,
+`no_auto_bridge_family`); `.probe alli` with event nodes is the fatal error
+of 47. Two parts are missing: a family bridge
+(`bridge_<family>_<type>_<dir>.subcir`, or any bridge deck that defines a
+subcircuit) stops with an error, and the `vcc` and `family` parameters of
+the subcircuits around a bridged node are not searched (the global `.param`
+is). The XSPICE options `maxopalter`,
+`maxevtiter`, `noopalter`, `ramptime`, `convlimit`, `convstep`,
+`convabsstep`, `autopartial` and the variables `xtrtol` and
+`digital_delay_type` apply to circuits with event instances; in a circuit
+without them they are read and do nothing. When a factorization of a circuit
+with event instances finds the matrix singular, neospice prints the warning of
+ngspice 47 (`niiter.c`), `singular matrix:  check node <equation>`, at most
+six times; analog-only circuits keep their own diagnostics. Other analyses of a circuit with
+event instances stop with an error. Any other code model stops with an error
+that names it: a digital one after all cards are parsed, an analog one that
+neospice does not implement at its card. `XspiceACard*`, `AutoBridge*`,
+`EventOptions*` and `MixedSignalDc/DcFixture*` tests cover these cases.
 
 ### BJT and VBIC initialization
 

@@ -17,8 +17,16 @@ inline bool xspice_limit_analog_inputs(std::vector<double>& inputs,
     if (!state0) return false;
     if (last_inputs.size() != inputs.size())
         last_inputs.assign(inputs.size(), 0.0);
-    constexpr double relative_step = 0.25;
-    constexpr double absolute_step = 0.1;
+    // ckt->enh->conv_limit (cktinit.c:119-121); `.options convstep` and
+    // `convabsstep` set it (cktsopt.c:230-238) in circuits with event
+    // instances only (SimOptions::event_options_active).
+    double relative_step = 0.25;
+    double absolute_step = 0.1;
+    if (tls_integrator_ctx && tls_integrator_ctx->options &&
+        tls_integrator_ctx->options->event_options_active) {
+        relative_step = tls_integrator_ctx->options->convstep;
+        absolute_step = tls_integrator_ctx->options->convabsstep;
+    }
 
     const int mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
     bool limited = false;

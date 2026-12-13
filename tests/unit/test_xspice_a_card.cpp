@@ -2,6 +2,7 @@
 // mifgetvalue.c, mifmpara.c, mifsetup.c defaults) and the parser binding of
 // A cards to the code-model tables.
 #include <gtest/gtest.h>
+#include "event/kernel.hpp"
 
 #include "api/neospice.hpp"
 #include "core/types.hpp"
@@ -217,11 +218,11 @@ TEST(XspiceACardParser, GrammarErrorStopsBeforeTheEngineRefusal) {
     }
 }
 
-TEST(XspiceACardParser, DigitalInstanceIsRefusedAfterParsing) {
+TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
     NetlistParser p;
-    // The digital A card binds and the deck stops where the engine would
-    // start, after every card is parsed: the bind error of a later A card
-    // comes first, as ngspice 47 reports every card error before it runs.
+    // Every A card binds before the event side is built: the bind error of
+    // a later A card stops the deck, as ngspice 47 reports every card error
+    // before it runs.
     try {
         p.parse("t\nv1 a 0 1\na1 [a a] y m\n.model m d_nand\na2 [a a] y2 nomodel\n.op\n.end\n");
         FAIL() << "expected an error";
@@ -232,14 +233,20 @@ TEST(XspiceACardParser, DigitalInstanceIsRefusedAfterParsing) {
                   std::string::npos)
             << e.what();
     }
+    // A translated code model is elaborated: the circuit has event
+    // instances (the d_nand and the auto-bridge ADC of node a).
+    Circuit c = p.parse("t\nv1 a 0 1\na1 [a a] y m\n.model m d_nand\n.op\n.end\n");
+    EXPECT_TRUE(c.has_event_instances());
+    ASSERT_NE(c.event_kernel(), nullptr);
+    EXPECT_EQ(c.event_kernel()->counts().num_insts, 2);
+    // An untranslated one stops the deck once every card is parsed.
     try {
-        p.parse("t\nv1 a 0 1\na1 [a a] y m\n.model m d_nand\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a y m\n.model m d_tff\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("event simulation is not yet available"),
+        EXPECT_NE(std::string(e.what()).find("does not implement the code model 'd_tff'"),
                   std::string::npos)
             << e.what();
-        EXPECT_NE(std::string(e.what()).find("code model 'd_nand'"), std::string::npos);
     }
 }
 

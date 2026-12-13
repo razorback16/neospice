@@ -15,6 +15,7 @@
 
 namespace neospice::event {
 class EventKernel;
+class Elaboration;
 }
 
 namespace neospice {
@@ -413,6 +414,14 @@ public:
     /// circuit runs analyses.
     void set_event_kernel(event::EventKernel* kernel) { event_kernel_ = kernel; }
     event::EventKernel* event_kernel() const { return event_kernel_; }
+    /// The parsed deck's event side (event/elaborate.hpp), owner of the
+    /// kernel set above; null for a deck without event A cards.
+    void set_event_elaboration(std::shared_ptr<event::Elaboration> e) {
+        event_elaboration_ = std::move(e);
+    }
+    const std::shared_ptr<event::Elaboration>& event_elaboration() const {
+        return event_elaboration_;
+    }
     /// ckt->evt->counts.num_insts != 0: the circuit has event instances, so
     /// the analysis drivers make the XSPICE event calls.
     bool has_event_instances() const;
@@ -504,6 +513,7 @@ private:
     std::string source_text_;
     std::string source_path_;
     event::EventKernel* event_kernel_ = nullptr;
+    std::shared_ptr<event::Elaboration> event_elaboration_;
 
     // Opaque store for definitions loaded via include().
     // Defined in circuit_include.cpp where DefinitionSet is complete.

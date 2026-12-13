@@ -24,11 +24,13 @@ namespace neospice::udevices {
 // CP_STRING). `set x=2` in .spiceinit gives a number; `-D x=2` on the command
 // line gives a string.
 struct Variable {
-    enum class Type { Bool, Num, Real, String };
+    // List is CP_LIST: `set x = ( a "b c" 1 )`, elements in `list`.
+    enum class Type { Bool, Num, Real, String, List };
     Type type = Type::Bool;
     int num = 0;
     double real = 0.0;
     std::string str;
+    std::vector<Variable> list;
 
     static Variable boolean() { return Variable{}; }
     static Variable number(int v) {

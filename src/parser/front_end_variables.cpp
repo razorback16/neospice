@@ -158,8 +158,32 @@ int set_value_numparse(const std::string& text, double& value) {
 }
 
 // cp_setparse (variable.c:457-543) for one `name=value`: a value in double
-// quotes is a string, otherwise ft_numparse decides.
+// quotes is a string, otherwise ft_numparse decides. A value in parentheses
+// is a list (variable.c:468-520): its words, split at white space outside
+// double quotes, each typed the same way.
 FrontEndVariable set_command_value(const std::string& value) {
+    if (value.size() >= 2 && value.front() == '(' && value.back() == ')') {
+        FrontEndVariable list;
+        list.type = FrontEndVariable::Type::List;
+        const std::string inner = value.substr(1, value.size() - 2);
+        std::size_t i = 0;
+        while (i < inner.size()) {
+            while (i < inner.size() && std::isspace(static_cast<unsigned char>(inner[i]))) ++i;
+            if (i >= inner.size()) break;
+            std::string word;
+            if (inner[i] == '"') {
+                const std::size_t close = inner.find('"', i + 1);
+                const std::size_t end = close == std::string::npos ? inner.size() : close + 1;
+                word = inner.substr(i, end - i);
+                i = end;
+            } else {
+                while (i < inner.size() && !std::isspace(static_cast<unsigned char>(inner[i])))
+                    word += inner[i++];
+            }
+            list.list.push_back(set_command_value(word));
+        }
+        return list;
+    }
     if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
         return FrontEndVariable::string(value.substr(1, value.size() - 2));
     double dbl_val = 0.0;

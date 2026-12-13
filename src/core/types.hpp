@@ -104,6 +104,12 @@ struct SimOptions {
     double convstep = 0.25;          // enh->conv_limit.step
     double convabsstep = 0.1;        // enh->conv_limit.abs_step
     bool autopartial = false;        // OPT_MIF_AUTO_PARTIAL (g_mif_info.auto_partial.global)
+    // Set by the elaboration (event/elaborate.hpp) when the circuit has
+    // event instances: only then do convstep and convabsstep reach the
+    // lowered XSPICE devices and xtrtol the trtol rule.
+    bool event_options_active = false;
+    // The front-end variable xtrtol (cp_getvar CP_NUM, cktdojob.c:81-90).
+    std::optional<int> xtrtol;
 
     // Pseudo-transient continuation: backward Euler companion model.
     // When ptc_g > 0, newton_solve injects ptc_g * ptc_prev[i] into rhs[i]

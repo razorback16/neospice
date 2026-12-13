@@ -31,6 +31,12 @@ ngspice 47 stopped (reference.jsonl `golden_last_stage`):
   bind     expansion succeeds and the full run (`neospice in.cir -D
            ngbehavior=psa`) fails with ngspice's binding message ("unable to
            find definition of model M"): stage_match / stage_mismatch.
+Autobridge stage (`--stage autobridge`), per case with an autobridge golden
+(every case that ngspice 47 ran to the operating point): the
+`999990000: ...` lines of `neospice in.cir -D ngbehavior=psa --dump-stage
+autobridge` (the generated bridge deck as Evtcheck_nodes prints it with
+auto_bridge >= 2) must equal the golden's: match / mismatch, or error when
+neospice failed and printed something else.
 Known differences are reported with their reason (`known` field) and still
 count as mismatches.
 
@@ -162,6 +168,19 @@ def compare_translate(case, golden_text, rc, out, err, skip_behavioral):
     return res
 
 
+def autobridge_lines(text):
+    return [l for l in text.replace('\r', '').split('\n') if dtg.AUTOBRIDGE.match(l)]
+
+
+def compare_autobridge(golden_text, rc, out, err):
+    want, got = autobridge_lines(golden_text), autobridge_lines(out)
+    if want == got:
+        return dict(status='match', cards=len(want))
+    if rc != 0:
+        return dict(status='error', returncode=rc, stderr=err[-400:], cards=len(want))
+    return dict(status='mismatch', difference=first_difference(want, got), cards=len(want))
+
+
 def compare_expand(golden_text, rc, out, err):
     if rc != 0:
         return dict(status='error', returncode=rc, stderr=err[-400:])
@@ -259,7 +278,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--cli', type=Path, default=ROOT / 'build/neospice')
-    ap.add_argument('--stage', choices=('translate', 'expand'), default='translate')
+    ap.add_argument('--stage', choices=('translate', 'expand', 'autobridge'), default='translate')
     ap.add_argument('--corpus', type=Path, default=Path(os.environ.get(
         'KICAD_MODELS', ROOT.parents[2] / 'third_party/KiCad-Spice-Library/Models'
         if (ROOT.parents[2] / 'third_party').exists() else ROOT / 'third_party/KiCad-Spice-Library/Models')))
@@ -273,7 +292,7 @@ def main():
     args = ap.parse_args()
     args.cli = args.cli.resolve()
 
-    kind = 'trans_out' if args.stage == 'translate' else 'expand'
+    kind = {'translate': 'trans_out', 'expand': 'expand', 'autobridge': 'autobridge'}[args.stage]
     index = {}
     for line in open(args.goldens / 'index.jsonl'):
         e = json.loads(line)
@@ -312,6 +331,8 @@ def main():
                                 args.timeout, rc, out, err)
         elif args.stage == 'translate':
             res = compare_translate(case, blob_cache[sha], rc, out, err, args.skip_behavioral)
+        elif args.stage == 'autobridge':
+            res = compare_autobridge(blob_cache[sha], rc, out, err)
         else:
             res = compare_expand(blob_cache[sha], rc, out, err)
         res.update(case_id=case['case_id'], variant=case['variant'], category=case['category'])

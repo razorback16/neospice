@@ -281,12 +281,16 @@ void Circuit::finalize() {
     // XSPICE A device.  Under PSpice compatibility this includes POLY
     // controlled sources and smooth VSWITCH models (static device slot 118).
     // Apply the same job-level rule before any DC OPtran or transient solve.
+    // With event instances every A card counts (CKTadevFlag), and the
+    // front-end variable xtrtol replaces the 1 (cktdojob.c:81-90).
     if (options.trtol > 1.0) {
-        const bool has_xspice_a_device = std::any_of(
+        const bool has_xspice_a_device = has_event_instances() || std::any_of(
             device_load_order_.begin(), device_load_order_.end(),
             [](const Device* dev) { return dev->is_xspice_a_device(); });
         if (has_xspice_a_device)
-            options.trtol = 1.0;
+            options.trtol = (options.event_options_active && options.xtrtol)
+                                ? static_cast<double>(*options.xtrtol)
+                                : 1.0;
     }
 
     // ngspice's voltage-mode behavioral sources own current equations before
@@ -351,6 +355,18 @@ void Circuit::finalize() {
             builder.add(i, i);
             dead_nodes_.push_back(i);
         }
+    // An XSPICE output branch whose terminals are both ground (an event node
+    // "0" auto-bridged to analog ground) has no matrix element: Sparse
+    // (TRANSLATE) never sees the equation, and the in-place spSolve
+    // (spsmp.c SMPsolve, spsolve.c:149-188) leaves its right-hand side, the
+    // loaded output, as its solution. The dead-node diagonal of 1.0 gives
+    // the same.
+    if (has_event_instances())
+        for (int32_t i = next_node_; i < num_vars_; ++i)
+            if (!coupled[i]) {
+                builder.add(i, i);
+                dead_nodes_.push_back(i);
+            }
 
     // ngspice 47 CKTic (cktic.c) creates the diagonal element of every node
     // that has a .nodeset or .ic (SMPmakeElt, after CKTsetup), which CKTload

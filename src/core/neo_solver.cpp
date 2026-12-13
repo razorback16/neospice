@@ -215,6 +215,11 @@ bool NeoSolver::numeric(const SparsityPattern& /*pattern*/,
     return err == solver::SparseError::Singular;
 }
 
+std::pair<int32_t, int32_t> NeoSolver::where_singular() const {
+    if (!matrix_) return {0, 0};
+    return matrix_->where_singular();
+}
+
 bool NeoSolver::pivot_order(std::vector<int32_t>& rows,
                             std::vector<int32_t>& cols) const {
     if (!symbolized_ || !matrix_->ordered()) return false;

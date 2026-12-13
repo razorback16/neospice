@@ -33,6 +33,7 @@ public:
     // interleaved (re, im) layout as solve_complex.
     void solve_complex_transposed(std::vector<double>& rhs) override;
     const char* name() const override { return "markowitz"; }
+    std::pair<int32_t, int32_t> where_singular() const override;
 
     // Pivot order of the current ordering as internal-to-external row and
     // column maps. Returns false before the matrix has been ordered.
