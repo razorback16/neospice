@@ -23,21 +23,32 @@ Node data (what `reconstruct` replays)
 * Operating point: `DCtran` calls `EVTop_save(ckt, MIF_FALSE, 0.0)` right after
   `EVTop` (spicelib/analysis/dctran.c:224-233). For each node an empty list gets
   `rhsold` (op = false, step = 0); a non-empty list gets it appended only when it
-  differs from the last entry (evt/evtop.c:211-278). `rhsold` at that point is
-  the last value the OP's node evaluations (`node_eval`, anal DC) gave the node,
-  or the type's initial value for a node never evaluated (digital `0u`:
-  idn/idndig.c:69-77). No record marks the save; it is applied before the first
-  record of the run that touches node data (`accept`, `backup`, a TRAN
-  `iter_begin`) or at the end, which is equivalent because nothing in between
-  changes node data.
+  differs from the last entry in its resolved value only (evt/evtop.c:211-278,
+  294-319). No record marks the save; it is applied before the first record of
+  the run that touches node data (`accept`, `backup`, a TRAN `iter_begin`) or at
+  the end, which is equivalent because nothing in between changes node data.
+* `rhsold` (what the OP save and every transient entry copy) is replayed from
+  the records that change it, starting from the type's initial value (digital
+  `0u`: idn/idndig.c:69-77; evt/evtsetup.c:400-411):
+  - a DC output processed at once (`dc_output`, changed) copies the value into
+    `rhsold`: the node value for a node with one output, the output's driver
+    slot (`output_value[subindex]`) otherwise (evt/evtload.c:605-652). This
+    includes the outputs of the hybrid calls after which `noopalter` makes
+    EVTop return with no further EVTiter (evt/evtop.c:157-165);
+  - a dequeued output that differs (`deq_output`, changed) does the same in
+    TRAN (evt/evtdeque.c:323-349);
+  - a node evaluation (`node_eval`) gives the resolved node value (`val`, the
+    trace prints `rhsold`); its `drv` is `rhs`'s per-driver values, which
+    differ from `rhsold`'s for a driver whose code model wrote `rhs` in DC
+    without posting an output (evt/evtsetup.c:608-626 points DC outputs at
+    `rhs`), so `drv` is not taken from it (evt/evtiter.c:185-198);
+  - a backup copies the tail entry back into `rhs` and `rhsold`
+    (evt/evtbackup.c:186-192).
 * Transient: in `EVTiter` every evaluated node, changed or not, appends a copy
   of `rhsold` with `step = evt_step` when `anal_type == MIF_TRAN`
   (evt/evtiter.c:227-240). The copy takes `rhsold`'s `op` flag
-  (evt/evtnode_copy.c:141-143), which only a backup changes (it copies the
-  tail entry back, evt/evtbackup.c:187-192). `iter_begin` (anal `TRAN`) gives
-  `evt_step`; `node_eval` gives the value and, for a node with more than one
-  output, the per-driver values (`drv`, equal to `rhsold`'s because
-  evt/evtdeque.c:323-349 keeps `rhs` and `rhsold` equal).
+  (evt/evtnode_copy.c:141-143), which only a backup changes. `iter_begin`
+  (anal `TRAN`) gives `evt_step`.
 * `backup(t)`: for every node modified since the last accept, the list is cut
   at the first entry after `last_step` whose step is `> t`; a node with nothing
   after `last_step` leaves the modified list (evt/evtbackup.c:128-200).
@@ -417,10 +428,23 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
     retained = [NodeList() for _ in range(nn)]
     full = [NodeList() for _ in range(nn)]
     modified = [False] * nn
+    # rhsold of every node: op flag, resolved value, per-driver values.
     rhsold_op = [False] * nn
-    op_val = [TYPE_INITIAL.get(n['type'], '0u') for n in an.nodes]
-    op_drv = [[TYPE_INITIAL.get(n['type'], '0u')] * n['num_outputs'] if n['num_outputs'] > 1
-              else None for n in an.nodes]
+    rhsold_val = [TYPE_INITIAL.get(n['type'], '0u') for n in an.nodes]
+    rhsold_drv = [[TYPE_INITIAL.get(n['type'], '0u')] * n['num_outputs']
+                  if n['num_outputs'] > 1 else None for n in an.nodes]
+
+    def output_to_rhsold(out, val):
+        """evt/evtload.c:614-643 (DC), evt/evtdeque.c:323-349 (TRAN)."""
+        o = outputs[out]
+        i = o['node']
+        if rhsold_drv[i] is not None:
+            rhsold_drv[i][o.get('subindex', 0)] = val
+        else:
+            rhsold_val[i] = val
+
+    def drv_copy(i):
+        return list(rhsold_drv[i]) if rhsold_drv[i] is not None else None
     op_saved = False
     out_q = defaultdict(_Queue)
     inst_q = defaultdict(_Queue)
@@ -480,15 +504,15 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
         if op_saved:
             return
         op_saved = True
-        # evt/evtop.c:211-278 with op = MIF_FALSE, step = 0.0
+        # evt/evtop.c:211-278 with op = MIF_FALSE, step = 0.0; a non-empty
+        # list compares the resolved value only (evt/evtop.c:294-319).
         for i in range(nn):
             for lst in (retained[i], full[i]):
-                if not lst.entries or (lst.entries[-1].val != op_val[i] or
-                                       (lst.entries[-1].drv or None) != op_drv[i]):
+                if not lst.entries or lst.entries[-1].val != rhsold_val[i]:
                     gid = ('op', i)
                     graph[gid] = dict(kind='root', root='op', node_index=i,
                                       node=node_names[i], time=0.0, parents=[])
-                    lst.entries.append(Entry(0.0, False, op_val[i], op_drv[i], -1, gid))
+                    lst.entries.append(Entry(0.0, False, rhsold_val[i], drv_copy(i), -1, gid))
 
     for off, r in enumerate(recs):
         pos = lo + off
@@ -518,11 +542,8 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
             iter_ctx = None
         elif k == 'node_eval':
             i = r['node']
-            drv = r.get('drv')
+            rhsold_val[i] = r['val']
             if iter_ctx is None or iter_ctx['anal'] != 'TRAN':
-                op_val[i] = r['val']
-                if drv is not None:
-                    op_drv[i] = list(drv)
                 continue
             gid = pos
             parents = []
@@ -537,9 +558,9 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
             graph[gid] = node
             if r['changed'] and iter_ctx['passes']:
                 iter_ctx['passes'][-1].append(gid)
-            e_drv = list(drv) if drv is not None else None
             for lst in (retained[i], full[i]):
-                lst.entries.append(Entry(iter_ctx['step'], rhsold_op[i], r['val'], e_drv, pos, gid))
+                lst.entries.append(Entry(iter_ctx['step'], rhsold_op[i], r['val'], drv_copy(i),
+                                         pos, gid))
             modified[i] = True
         elif k in ('inst_call', 'analog_call'):
             if k == 'inst_call' and iter_ctx is not None and not r['step_pending']:
@@ -582,9 +603,11 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
             elif ev.val != r['val']:
                 checks['deq_output_value_differs'] += 1
             if r['changed']:
+                output_to_rhsold(r['out'], r['val'])
                 pending_changed.append((r['out'], ev.cause if ev is not None else None))
         elif k == 'dc_output':
             if r['changed']:
+                output_to_rhsold(r['out'], r['val'])
                 emitter = last_call.get(r.get('inst'))
                 pending_changed.append((r['out'], call_node(emitter) if emitter is not None
                                         else None))
@@ -605,7 +628,10 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
                 retained[i].backup(t)
                 full[i].backup(t)
                 tail = retained[i].entries[-1]
-                rhsold_op[i] = tail.op           # evt/evtbackup.c:187-192
+                # evt/evtbackup.c:186-192: the tail back into rhs and rhsold.
+                rhsold_op[i], rhsold_val[i] = tail.op, tail.val
+                if tail.drv is not None:
+                    rhsold_drv[i] = list(tail.drv)
                 if len(retained[i].entries) - 1 == retained[i].last:
                     modified[i] = False
             for q in inst_q.values():

@@ -44,6 +44,7 @@
 #include "core/ac.hpp"
 #include "core/circuit.hpp"
 #include "core/dc.hpp"
+#include "core/noise.hpp"
 #include "core/sim_status.hpp"
 #include "core/transient.hpp"
 #include "devices/xspice_hybrid/xspice_hybrid.hpp"
@@ -1080,6 +1081,25 @@ TEST(EventOp, AnalogOnlyCircuitIsUnchanged) {
 }
 
 // Analyses whose event calls come in later phases refuse event circuits.
+namespace {
+
+// The message of the UnsupportedInputError `fn` throws ("" when it throws none).
+template <typename Fn>
+std::string unsupported_message(Fn&& fn) {
+    try {
+        fn();
+    } catch (const UnsupportedInputError& e) {
+        return e.what();
+    }
+    return "";
+}
+
+}  // namespace
+
+// DC sweep, AC and noise analyses still refuse a circuit with event instances
+// (core/dc.cpp, core/ac.cpp, core/noise.cpp through refuse_event_analysis);
+// the transient runs it (core/transient_events.cpp), but refuses an instance
+// with no code model, which it cannot call.
 TEST(EventOp, OtherAnalysesRefuseEventCircuits) {
     NodeTypeRegistry types;
     EventKernel kernel(types);
@@ -1103,8 +1123,19 @@ TEST(EventOp, OtherAnalysesRefuseEventCircuits) {
     ckt.R("r1", ckt.node("a"), ckt.node("0"), 1e3);
     ckt.set_event_kernel(&kernel);
     ckt.finalize();
-    EXPECT_TRUE(ckt.has_event_instances());
-    EXPECT_THROW(solve_transient(ckt, 1e-9, 1e-8), UnsupportedInputError);
-    EXPECT_THROW(solve_dc_sweep(ckt, {DCSweepParam{"v1", 0.0, 1.0, 0.5}}), UnsupportedInputError);
-    EXPECT_THROW(solve_ac(ckt, ACMode::DEC, 10, 1.0, 1e3), UnsupportedInputError);
+    ASSERT_TRUE(ckt.has_event_instances());
+    ASSERT_EQ(kernel.instance(0).model, nullptr);
+
+    const std::string refused =
+        " of a circuit with XSPICE event-driven instances is not supported yet";
+    EXPECT_EQ(unsupported_message(
+                  [&] { solve_dc_sweep(ckt, {DCSweepParam{"v1", 0.0, 1.0, 0.5}}); }),
+              "DC sweep analysis" + refused);
+    EXPECT_EQ(unsupported_message([&] { solve_ac(ckt, ACMode::DEC, 10, 1.0, 1e3); }),
+              "AC analysis" + refused);
+    EXPECT_EQ(unsupported_message(
+                  [&] { solve_noise(ckt, "a", "v1", ACMode::DEC, 10, 1.0, 1e3); }),
+              "Noise analysis" + refused);
+    EXPECT_EQ(unsupported_message([&] { solve_transient(ckt, 1e-9, 1e-8); }),
+              "Transient analysis of XSPICE instance a1: it has no code model");
 }

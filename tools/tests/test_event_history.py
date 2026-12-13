@@ -318,6 +318,118 @@ def test_op_save_initial_value_for_an_undriven_node():
     assert entries(eh.reconstruct(recs, save=False), 'u') == [(0.0, '0u')]
 
 
+def test_op_save_takes_a_dc_output_of_the_last_hybrid_call():
+    """With `noopalter`, EVTop returns after EVTcall_hybrids with no further
+    EVTiter (evt/evtop.c:157-165); the hybrid's DC output was processed at once
+    into rhsold (evt/evtload.c:605-652), so EVTop_save sees it although no node
+    evaluation followed."""
+    t = T()
+    del t.recs[-2:]                                   # op_alter, accept
+    t.recs += [T.call('h', 0.0, anal='DC', step_pending=True),
+               dict(r='dc_output', out=1, node=0, val='1s', changed=True, inst='h'),
+               dict(r='op_alter', exit='noopalter'),
+               dict(r='accept', time='0x0p+0')]
+    rec = eh.reconstruct(t.history(), save=True)
+    assert entries(rec, 'a') == [(0.0, '1s')]
+    assert entries(rec, 'n') == [(0.0, '1s')]
+    # An unchanged DC output leaves rhsold alone.
+    t = T()
+    del t.recs[-2:]
+    t.recs += [T.call('h', 0.0, anal='DC', step_pending=True),
+               dict(r='dc_output', out=1, node=0, val='0s', changed=False, inst='h'),
+               dict(r='op_alter', exit='noopalter'),
+               dict(r='accept', time='0x0p+0')]
+    assert entries(eh.reconstruct(t.history(), save=True), 'a') == [(0.0, '0s')]
+
+
+def bus_trace():
+    """A node `b` with two outputs: output 0 of `x` (subindex 0) never posts a
+    DC output, though its code model wrote `Uz` into rhs (node_eval drv shows
+    rhs); output 1 of `y` (subindex 1) does."""
+    return [
+        dict(r='analysis', name='tran'),
+        dict(r='node', node=0, name='b', type='d', num_outputs=2, save=False),
+        dict(r='output', out=0, node=0, subindex=0, inst_name='x'),
+        dict(r='output', out=1, node=0, subindex=1, inst_name='y'),
+        dict(r='op_begin', firstmode=0x220),
+        dict(r='iter_begin', anal='DC', evt_step='0x0p+0'),
+        dict(r='iter_pass', **{'pass': 0}),
+        T.call('x', 0.0, anal='DC', init=True),
+        T.call('y', 0.0, anal='DC', init=True),
+        dict(r='dc_output', out=1, node=0, val='0z', changed=True, inst='y'),
+        dict(r='iter_pass', **{'pass': 1}),
+        dict(r='node_eval', node=0, name='b', val='Uz', changed=True, drv=['Uz', '0z']),
+        T.call('y', 0.0, anal='DC'),
+        dict(r='dc_output', out=1, node=0, val='0s', changed=True, inst='y'),
+        dict(r='iter_pass', **{'pass': 2}),
+        dict(r='node_eval', node=0, name='b', val='0s', changed=True, drv=['Uz', '0s']),
+        dict(r='iter_end', passes=3),
+        dict(r='op_alter', exit='nochange'),
+        dict(r='accept', time='0x0p+0'),
+    ]
+
+
+def test_op_save_drivers_are_rhsold():
+    """The head's per-driver values are rhsold's output_value, which in DC only
+    a processed output changes (evt/evtload.c:614-628); the node evaluation
+    resolves rhs (evt/evtiter.c:185-198) and EVTop_save copies rhsold
+    (evt/evtop.c:228-276, evt/evtnode_copy.c:141-149)."""
+    recs = bus_trace() + [dict(r='history', analysis='tran', rc=0, nodes=[])]
+    node = eh.reconstruct(recs, save=True)['nodes'][0]
+    assert node['entries'] == [dict(step='0x0p+0', op=False, val='0s', drv=['0u', '0s'])]
+
+
+def test_tran_entry_drivers_are_rhsold():
+    """In TRAN a dequeued output that differs from rhsold is copied to rhs and
+    rhsold (evt/evtdeque.c:323-349); the entry copies rhsold
+    (evt/evtiter.c:227-240), so a driver rhs holds from the OP but never
+    dequeued keeps rhsold's value; a backup restores both from the tail
+    (evt/evtbackup.c:186-192)."""
+    recs = bus_trace() + [
+        dict(r='tran_step', outcome='first', new_time='0x1p+0', mode=0x2001),
+        dict(r='accept', time='0x1p+0'),
+        dict(r='dequeue', time='0x1p+1'),
+        dict(r='deq_output', out=1, node=0, val='1s', changed=True),
+        dict(r='iter_begin', anal='TRAN', evt_step='0x1p+1'),
+        dict(r='iter_pass', **{'pass': 0}),
+        dict(r='node_eval', node=0, name='b', val='Us', changed=True, drv=['Uz', '1s']),
+        dict(r='iter_end', passes=1),
+        dict(r='backup', time='0x1.8p+0'),
+        dict(r='dequeue', time='0x1p+1'),
+        dict(r='deq_output', out=0, node=0, val='1z', changed=True),
+        dict(r='iter_begin', anal='TRAN', evt_step='0x1p+1'),
+        dict(r='iter_pass', **{'pass': 0}),
+        dict(r='node_eval', node=0, name='b', val='0s', changed=False, drv=['1z', '0s']),
+        dict(r='iter_end', passes=1),
+        dict(r='tran_step', outcome='accept', new_time='0x1p+1', mode=0x2001),
+        dict(r='accept', time='0x1p+1'),
+        dict(r='history', analysis='tran', rc=0, nodes=[]),
+    ]
+    an = eh.analyze(recs, save=True)
+    assert [(e.step, e.val, e.drv) for e in an.full[0]] == [
+        (0.0, '0s', ['0u', '0s']), (2.0, '0s', ['1z', '0s'])]
+    # Before the backup the TRAN entry had rhsold's ['0u', '1s'].
+    an = eh.analyze(recs[:-10] + [dict(r='history', analysis='tran', rc=0, nodes=[])], save=True)
+    assert [(e.step, e.val, e.drv) for e in an.full[0]] == [
+        (0.0, '0s', ['0u', '0s']), (2.0, 'Us', ['0u', '1s'])]
+
+
+def test_op_entries_of_the_noopalter_and_bus_goldens():
+    """The first entries ngspice 47 keeps for the golden decks of the two
+    rules above (neospice's traces of these decks equal the goldens)."""
+    def head(stem, name):
+        an = eh.analyze(MS / stem, save=True)
+        e = an.full[an.node_names.index(name)][0]
+        return (e.step, e.op, e.val, e.drv)
+
+    assert head('trace_smoke/goldens/xspice_noopalter_tran.trace.jsonl.gz', 'dclk') == \
+        (0.0, False, '0s', None)
+    assert head('tran/goldens/bidi_tran.trace.jsonl.gz', 'dbus') == \
+        (0.0, False, '0s', ['0u', '0s'])
+    assert head('tran/goldens/noopalter_delays.trace.jsonl.gz', 'din') == \
+        (0.0, False, '0s', None)
+
+
 # ----------------------------------------------------------------- pairing
 
 def test_pairwise_identical():
