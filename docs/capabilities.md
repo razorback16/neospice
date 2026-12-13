@@ -321,7 +321,7 @@ cards stop with an error that names them.
 The digital code models `adc_bridge`, `dac_bridge`, `bidi_bridge`,
 `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`,
 `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`,
-`d_dff`, `d_jkff`, `d_dlatch` and `d_srlatch` run in the event engine
+`d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch` and `d_srlatch` run in the event engine
 (`src/event/elaborate.hpp`) for `.op`. An event node "0" is distinct from
 analog ground. A node that both event and analog cards use gets the automatic
 bridge of ngspice 47 (`evtcheck_nodes.c`), with the same card names, order,

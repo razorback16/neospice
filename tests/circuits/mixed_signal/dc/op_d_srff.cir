@@ -1,0 +1,46 @@
+d_srff at the operating point: ic and the set/reset overrides
+* Tests: d_srff at .op with ic=0, 1 and 2 and set and reset low, set high, reset high,
+*   both high, set unknown, NULL set and reset and each output NULL; event outputs
+*   reach resistive loads through auto-bridged DACs, inputs come through an adc_bridge
+*   (2.5 V is in its unknown band).
+* ngspice 47 source: xspice/icm/digital/d_srff/cfunc.mod:310-392 (the TIME = 0 branch),
+*   xspice/evt/evtop.c.
+* Invocation: default (-n -D ngbehavior=psa).
+vhi hi 0 5
+vlo lo 0 0
+vmid mid 0 2.5
+vs s 0 5
+vr r 0 0
+vclk clk 0 5
+abr [hi lo mid s r clk] [dhi dlo dmid ds dr dclk] adc1
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+a1 ds dr dclk dlo dlo q1 qn1 srff0
+a2 ds dr dclk dlo dlo q2 qn2 srff1
+a3 ds dr dclk dlo dlo q3 qn3 srff2
+a4 ds dr dclk dhi dlo q4 qn4 srff0
+a5 ds dr dclk dlo dhi q5 qn5 srff1
+a6 ds dr dclk dhi dhi q6 qn6 srff0
+a7 ds dr dclk dmid dlo q7 qn7 srff1
+a8 ds dr dclk null null q8 null srff1
+a9 ds dr dclk ~dlo dlo null qn9 srff0
+.model srff0 d_srff (ic=0 clk_delay=2n rise_delay=1n fall_delay=1.5n)
+.model srff1 d_srff (ic=1)
+.model srff2 d_srff (ic=2 set_delay=3n reset_delay=4n)
+r1 q1 0 1k
+r1n qn1 0 1k
+r2 q2 0 1k
+r2n qn2 0 1k
+r3 q3 0 1k
+r3n qn3 0 1k
+r4 q4 0 1k
+r4n qn4 0 1k
+r5 q5 0 1k
+r5n qn5 0 1k
+r6 q6 0 1k
+r6n qn6 0 1k
+r7 q7 0 1k
+r7n qn7 0 1k
+r8 q8 0 1k
+r9n qn9 0 1k
+.op
+.end

@@ -117,6 +117,8 @@ add_library(neospice_lib
     event/models/digital/d_jkff.cpp
     event/models/digital/d_dlatch.cpp
     event/models/digital/d_srlatch.cpp
+    event/models/digital/d_tff.cpp
+    event/models/digital/d_srff.cpp
     parser/freq_card.cpp
     parser/front_end_variables.cpp
     parser/udevice_stage.cpp

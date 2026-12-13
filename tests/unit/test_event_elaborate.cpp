@@ -240,6 +240,7 @@ const std::vector<std::string> kFixtures = {
     "dhilo_dff_pre_lo_clr_hi", "dhi_logicexp",            "dhi_plain_nand3",
     "dhi_tied_nand3",          "dlo_plain_nand3",         "event_node_zero",
     "maxopalter_not_reached",  "maxopalter_reached",      "noopalter",
+    "op_d_srff",               "op_d_tff",
     "probe_alli_event",        "ps_numeric_dash_D",       "ps_numeric_spiceinit",
     "startup_contention",      "startup_feedback_gates",  "startup_inverted_input",
     "startup_undriven_input",  "tmodel_outside_bound",    "tmodel_outside_missing",

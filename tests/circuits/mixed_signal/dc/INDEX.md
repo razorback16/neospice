@@ -39,6 +39,8 @@ invocation are marked in the table. Voltages are the raw `.op` values.
 | noopalter | `.options noopalter` on an inverting hybrid loop | default | exit 0; trace op_alter exit `noopalter` at alternation 1 |
 | maxopalter_reached | the same loop, maxopalter=2 | default | exit 1; trace op_alter exit `maxopalter` (rc 103, E_ITERLIM), "Too many analog/event-driven solution alternations", raw header with 0 points |
 | maxopalter_not_reached | non-inverting loop, maxopalter=2 | default | exit 0; trace op_alter exit `nochange` at alternation 2 |
+| op_d_tff | `d_tff` A cards (adc_bridge inputs, auto-bridged outputs): ic 0/1/2, set high, reset high, both high, set unknown, NULL set/reset, NULL out, NULL Nout, inverted set | default | exit 0; q1..q3 = 0/1/U per ic, q4 = 1, q5 = 0, q6 = U, q7 = 1 (ic), q8 = 1, qn9 = 0 |
+| op_d_srff | the same instances as `d_srff` | default | exit 0; the same outputs as op_d_tff |
 | probe_alli_event | `.probe alli` with an event node | default | exit 1; "Dot command '.probe alli' and digital nodes are not compatible", fatal |
 | ps_numeric_dash_D | numeric `ps_global_tmodels=1` via `-D` | `-n -D ngbehavior=psa -D ps_global_tmodels=1 -b in.cir -r op.raw` | exit 1; ignored (outside timing model not found, MIF-ERROR) |
 | ps_numeric_spiceinit | the same setting via `.spiceinit` `set` | `-D ngbehavior=psa -b in.cir -r op.raw` (no `-n`), `.spiceinit` = `set ps_global_tmodels=1`, HOME = run directory | exit 0; effective ("NOTE using global models hash table search", model found) |

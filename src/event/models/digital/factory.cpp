@@ -27,7 +27,9 @@ namespace neospice::event::models::digital {
     X(d_dff) \
     X(d_jkff) \
     X(d_dlatch) \
-    X(d_srlatch)
+    X(d_srlatch) \
+    X(d_tff) \
+    X(d_srff)
 
 #define X(name) std::unique_ptr<EventModel> make_##name();
 NEOSPICE_EVENT_MODELS(X)

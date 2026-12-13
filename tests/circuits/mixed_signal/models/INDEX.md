@@ -13,6 +13,8 @@ default invocation `ngspice -n -D ngbehavior=psa -b in.cir -r op.raw`).
 | seq_random | `d_dff`, `d_jkff`, `d_dlatch`, `d_srlatch` with distinct delays, NULL ports, inverted inputs and all three `ic` values under random pulse trains |
 | inertial_random | `inertial_delay=true` on every gate model, `d_open_c`, `d_open_e` and `d_tristate` under random pulse trains |
 | seq_unknown | the four sequential models under random three-level (0, 5, 2.5 V) stimulus so J, K, data, clock, enable, set and reset also sit in the adc unknown band; four instances of each model tie set and reset to one net (they change together), two instances per model start with set high and reset unknown (`ic=2`) and then raise reset (and the mirror image), and two `d_dlatch` instances run a set pulse, a data rise, a reset pulse and a data fall with the enable high |
+| tff_srff_unknown | `d_tff` and `d_srff` under random three-level (0, 5, 2.5 V) stimulus (toggle, S, R, clock, set and reset also in the adc unknown band), distinct delays, NULL ports, inverted inputs and all three `ic` values; four instances of each model tie set and reset to one net, and two per model start with set high and reset unknown (`ic=2`) and then raise reset (and the mirror image) |
+| tff_srff_directed | `d_tff` and `d_srff` under one scripted 10 ns step sequence (`TSR_SCRIPT` in `generate_coverage_decks.py`): every S/R pair and toggle value on a clock edge, the clock going unknown and back, set and reset changes with the other line low, high and unknown, the clock blocked by set, data changes alone, tied set and reset with an unknown output; `ic` 0, 1 and 2, NULL set and reset, and every instance also with `out` NULL and with `Nout` NULL. `sset` and `srst` go through an adc_bridge with `in_low = in_high` (no unknown band): a 0/5 V ramp through the 1.5..3.5 V band makes a falling set or reset read U first, so only these nets reach the set and reset releases that find the output still unknown |
 | inertial_unknown | `d_and` and `d_nand` (2 to 4 inputs) and `d_tristate` with `inertial_delay=true` under fast three-level pulse trains (gaps shorter than the 1.5n..8n delays) |
 
 
@@ -29,7 +31,9 @@ python3 tools/check_trace_build.py \
   tests/circuits/mixed_signal/models/seq_random.cir \
   tests/circuits/mixed_signal/models/inertial_random.cir \
   tests/circuits/mixed_signal/models/seq_unknown.cir \
-  tests/circuits/mixed_signal/models/inertial_unknown.cir
+  tests/circuits/mixed_signal/models/inertial_unknown.cir \
+  tests/circuits/mixed_signal/models/tff_srff_unknown.cir \
+  tests/circuits/mixed_signal/models/tff_srff_directed.cir
 ```
 
 ## Branches without a golden
@@ -37,6 +41,10 @@ python3 tools/check_trace_build.py \
 gcov over the model replays (all `EventModels*` tests) leaves only branches of the
 translated code that the ngspice 47 code cannot reach either, so no deck can cover them.
 
+- `d_tff` and `d_srff`: every line is covered by `tff_srff_unknown` and
+  `tff_srff_directed`; the only branches never taken are the implicit
+  out-of-range exits of the `switch` statements on a `Digital_State_t` (no
+  fourth value exists) and the exception edges.
 - `d_dlatch`, data-change case with the enable high and the output equal to the new data
   (`cfunc.mod` lines 649-658, `d_dlatch.cpp` 487-492). With the enable high and neither
   set nor reset high, every path that leaves the latch in that condition stores the data
@@ -56,7 +64,8 @@ translated code that the ngspice 47 code cannot reach either, so no deck can cov
 
 ## Generators
 
-`seq_unknown.cir` and `inertial_unknown.cir` come from
+`seq_unknown.cir` (kind `seq`), `inertial_unknown.cir` (`ine`),
+`tff_srff_unknown.cir` (`tsr`) and `tff_srff_directed.cir` (`tsrd`) come from
 `generate_coverage_decks.py <kind> <seed> <outdir>` (the seed is in each deck's
-header); it also prints the replay test entries. `d_dlatch_reachability.py` is the
+header); it also writes the replay test entries (`<kind>.cpp.txt`). `d_dlatch_reachability.py` is the
 brute-force search behind the d_dlatch unreachable-branch claim above.
