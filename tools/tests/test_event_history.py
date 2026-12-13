@@ -39,9 +39,13 @@ def transient_goldens():
         key = f"{path.parent.parent.name}/{path.name[:-len('.trace.jsonl.gz')]}"
         if key in out:
             continue
+        # A run that ends inside the analysis (cm_cexit) writes no history
+        # record, so there is nothing to reconstruct.
         with gzip.open(path, 'rt') as fh:
-            if any('"r":"analysis"' in line and '"name":"tran"' in line for line in fh):
-                out[key] = path
+            lines = fh.readlines()
+        if any('"r":"analysis"' in line and '"name":"tran"' in line for line in lines) and \
+                any(line.startswith('{"r":"history"') for line in lines):
+            out[key] = path
     return sorted(out.items())
 
 
@@ -467,3 +471,20 @@ def test_ulp_distance():
     assert eh.ulp_distance(x, math.nextafter(x, 1.0)) == 1
     assert eh.ulp_distance(-0.0, 0.0) == 0
     assert eh.ulp_distance(math.nextafter(0.0, -1.0), math.nextafter(0.0, 1.0)) == 2
+
+
+def test_initial_values_are_the_trace_spelling_of_a_fresh_node():
+    """A fresh node is ZERO/UNDETERMINED (idn/idndig.c:69-77), real 0.0 and int 0
+    (icm/xtraevt/{real,int}/udnfunc.c initialize), spelled as tr_value_raw writes
+    them: a hex double string for real, a JSON number for int."""
+    assert eh.initial_value('d') == '0u'
+    assert eh.initial_value('real') == '0x0p+0' and eh.dbl(eh.initial_value('real')) == 0.0
+    assert eh.initial_value('int') == 0 and isinstance(eh.initial_value('int'), int)
+    path = MS / 'models' / 'real' / 'goldens' / 'real_gain_tran.trace.jsonl.gz'
+    trace = eh.read_trace(path)
+    types = {r['name']: r['type'] for r in trace if r['r'] == 'node'}
+    assert types['r1'] == 'real'
+    # the golden's first DC output of the real node is the initial value, unchanged
+    first = next(r for r in trace if r['r'] == 'dc_output' and r['node'] == 1)
+    assert first['val'] == eh.initial_value('real') and not first['changed']
+    assert eh.history_equal(eh.reconstruct(trace, save=False), eh.history_record(trace)) == []

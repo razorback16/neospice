@@ -105,6 +105,79 @@ DETAIL_LIMIT = 20
 
 
 # --------------------------------------------------------------- invocation
+def _scan_word(text, i):
+    """End of the word at `text[i:]`: up to unquoted whitespace or `=`."""
+    n = len(text)
+    while i < n and not text[i].isspace() and text[i] != '=':
+        if text[i] == '"':
+            j = text.find('"', i + 1)
+            i = n if j < 0 else j + 1
+        else:
+            i += 1
+    return i
+
+
+def _scan_value(text, i):
+    """End of the value at `text[i:]`: a quoted string, a parenthesised list
+    (quotes inside respected) or a bare word."""
+    n = len(text)
+    if text[i] == '"':
+        j = text.find('"', i + 1)
+        return n if j < 0 else j + 1
+    if text[i] == '(':
+        depth = 0
+        while i < n:
+            if text[i] == '"':
+                j = text.find('"', i + 1)
+                i = n if j < 0 else j + 1
+                continue
+            depth += (text[i] == '(') - (text[i] == ')')
+            i += 1
+            if depth == 0:
+                break
+        return i
+    while i < n and not text[i].isspace():
+        i += 1
+    return i
+
+
+def parse_set_line(line):
+    """The assignments of one `set` command as neospice `--set` arguments.
+
+    ngspice 47 cp_setparse (frontend/variable.c:380-470) takes `name`,
+    `name=value`, `name = value`, `name =value`, `name= value`, several
+    assignments per line, a double-quoted value (a string) and a parenthesised
+    list `name=( "a b" c )`. The value is passed on as one argument, exactly
+    as written (a list keeps its spaces and quotes)."""
+    m = re.fullmatch(r'\s*set(?:\s+(.*?))?\s*', line, re.S)
+    if not m or not m.group(1):
+        raise ValueError(f'.spiceinit line {line!r} is not a set command')
+    text, n, i, out = m.group(1), len(m.group(1)), 0, []
+    while i < n:
+        if text[i].isspace():
+            i += 1
+            continue
+        j = _scan_word(text, i)
+        if j == i:
+            raise ValueError(f'.spiceinit line {line!r} is not a set command')
+        name = text[i:j]
+        k = j
+        while k < n and text[k].isspace():
+            k += 1
+        if k < n and text[k] == '=':
+            k += 1
+            while k < n and text[k].isspace():
+                k += 1
+            if k >= n:
+                raise ValueError(f'.spiceinit line {line!r}: {name} equals what?')
+            e = _scan_value(text, k)
+            out.append(f'{name}={text[k:e]}')
+            i = e
+        else:
+            out.append(name)
+            i = j
+    return out
+
 
 def neospice_command(cli, invocation, raw_name='op.raw', events_name='events.json',
                      spiceinit=()):
@@ -137,10 +210,7 @@ def neospice_command(cli, invocation, raw_name='op.raw', events_name='events.jso
         raise ValueError('reference invocation names no deck')
     sets = []
     for line in spiceinit:
-        m = re.fullmatch(r'\s*set\s+(\S+?)\s*(?:=\s*(\S+))?\s*', line)
-        if not m:
-            raise ValueError(f'.spiceinit line {line!r} is not a set command')
-        sets += ['--set', m.group(1) + ('=' + m.group(2) if m.group(2) is not None else '')]
+        sets += [x for a in parse_set_line(line) for x in ('--set', a)]
     return [str(cli), deck] + sets + defines + ['-o', raw_name, '--events', events_name], raw_name
 
 

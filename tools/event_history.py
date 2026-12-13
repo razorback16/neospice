@@ -112,7 +112,6 @@ import struct
 import sys
 
 MODEUIC = 0x10000  # include/ngspice/cktdefs.h:199
-TYPE_INITIAL = {'d': '0u'}  # idn/idndig.c:69-77 (ZERO, UNDETERMINED)
 ANALOG_ROOTS = ('analog_step', 'analog_call')
 
 
@@ -437,8 +436,8 @@ def analyze(trace, save=None, init_time=0.0, uic=None, analysis='tran'):
     modified = [False] * nn
     # rhsold of every node: op flag, resolved value, per-driver values.
     rhsold_op = [False] * nn
-    rhsold_val = [TYPE_INITIAL.get(n['type'], '0u') for n in an.nodes]
-    rhsold_drv = [[TYPE_INITIAL.get(n['type'], '0u')] * n['num_outputs']
+    rhsold_val = [initial_value(n['type']) for n in an.nodes]
+    rhsold_drv = [[initial_value(n['type'])] * n['num_outputs']
                   if n['num_outputs'] > 1 else None for n in an.nodes]
 
     def output_to_rhsold(out, val):

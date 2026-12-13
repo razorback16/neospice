@@ -66,6 +66,40 @@ def test_command_translates_the_reference_invocation():
         cdr.neospice_command('n', ['-b'])
 
 
+LIST = '( ".model my_r2v real_to_v(gain=1)" "amy_r2v%d %s %s my_r2v" )'
+
+
+@pytest.mark.parametrize('line,expect', [
+    ('set noopalter', ['noopalter']),
+    ('set a=1', ['a=1']),
+    ('set a = 1', ['a=1']),
+    ('set a =1', ['a=1']),
+    ('set a= 1', ['a=1']),
+    ('set a=1 b c="x y"', ['a=1', 'b', 'c="x y"']),
+    ('set auto_bridge_real_out=' + LIST, ['auto_bridge_real_out=' + LIST]),
+    ('set auto_bridge_real_out = ' + LIST + '  ', ['auto_bridge_real_out=' + LIST]),
+    ('set l=(a (b c) d) z=2', ['l=(a (b c) d)', 'z=2']),
+])
+def test_set_line_forms(line, expect):
+    assert cdr.parse_set_line(line) == expect
+
+
+@pytest.mark.parametrize('line', ['foo a=1', 'set', 'set a=', 'set =1'])
+def test_set_line_refused(line):
+    with pytest.raises(ValueError):
+        cdr.parse_set_line(line)
+
+
+def test_command_passes_a_list_value_as_one_argument():
+    cmd, _ = cdr.neospice_command('n', COMPARISON,
+                                  spiceinit=['set auto_bridge_real_out=' + LIST])
+    i = cmd.index('--set')
+    assert cmd[i + 1] == 'auto_bridge_real_out=' + LIST
+    assert cmd.count('--set') == 1
+    cmd, _ = cdr.neospice_command('n', ['-D', 'x=( a b )', 'in.cir'])
+    assert cmd[cmd.index('-D') + 1] == 'x=( a b )'
+
+
 # ----------------------------------------------------------------- analog
 
 def test_reference_values_keep_duplicate_columns():
