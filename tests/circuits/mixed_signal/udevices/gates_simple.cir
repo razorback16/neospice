@@ -1,0 +1,19 @@
+simple gates with local timing models
+* Tests: plain gates (and, nand, or, nor, xor, nxor, buf, inv), $d_hi/$d_lo copied literally, delays from a local ugate model.
+.subckt gates a b c y1 y2 y3 y4 y5 y6 y7 y8 optional: dpwr=$g_dpwr dgnd=$g_dgnd params: mntymxdly=0 io_level=0
+u1 and(2) dpwr dgnd a b y1 tg io_std mntymxdly={mntymxdly} io_level={io_level}
+u2 nand(3) dpwr dgnd a b $d_hi y2 tg io_std
+u3 or(2) dpwr dgnd a $d_lo y3 tg2 io_std
+u4 nor(4) dpwr dgnd a b c a y4 tg2 io_std
+u5 xor dpwr dgnd a b y5 tg io_std
+u6 nxor dpwr dgnd a c y6 tg io_std
+u7 buf dpwr dgnd a y7 tg3 io_std
+u8 inv dpwr dgnd b y8 tg4 io_std
+.model tg ugate (tplhty=5ns tphlty=7ns)
+.model tg2 ugate (tplhmn=2ns tplhmx=6ns tphlmn=3ns tphlmx=9ns)
+.model tg3 ugate (tplhmx=4ns tphlmn=1ns)
+.model tg4 ugate ()
+.ends gates
+v1 1 0 1
+r1 1 0 1k
+.end

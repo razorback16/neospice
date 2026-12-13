@@ -1,0 +1,39 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt tri a b c d en y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 y13
+OUT TRANS_OUT  au1  a  en y1 d_au1_buf3
+OUT TRANS_OUT  .model d_au1_buf3 d_tristate(inertial_delay=true delay = 6ns)
+OUT TRANS_OUT  au2  ~ a   en y2 d_au2_buf3
+OUT TRANS_OUT  .model d_au2_buf3 d_tristate(inertial_delay=true delay = 6ns)
+OUT TRANS_OUT  au3 [ a b ] con_au3_y3 d_au3_nand3
+OUT TRANS_OUT  .model d_au3_nand3 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au3_tri con_au3_y3 en y3 d_au3_tribuf
+OUT TRANS_OUT  .model d_au3_tribuf d_tristate(inertial_delay=true delay = 6ns)
+OUT TRANS_OUT  au4 [ a b ] con_au4_y4 d_au4_xor3
+OUT TRANS_OUT  .model d_au4_xor3 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au4_tri con_au4_y4 en y4 d_au4_tribuf
+OUT TRANS_OUT  .model d_au4_tribuf d_tristate(inertial_delay=true delay = 12ns)
+OUT TRANS_OUT  au5_0  a  en y5 d_au5_buf3a
+OUT TRANS_OUT  .model d_au5_buf3a d_tristate(inertial_delay=true delay = 6ns)
+OUT TRANS_OUT  au5_1  b  en y6 d_au5_buf3a
+OUT TRANS_OUT  au6_0  ~a  en y7 d_au6_buf3a
+OUT TRANS_OUT  .model d_au6_buf3a d_tristate(inertial_delay=true delay = 6ns)
+OUT TRANS_OUT  au6_1  ~b  en y8 d_au6_buf3a
+OUT TRANS_OUT  au7_0 [ a b ] con_au7_0_y9 d_au7_and3a
+OUT TRANS_OUT  .model d_au7_and3a d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au7_0_tri con_au7_0_y9 en y9 d_au7_tribuf
+OUT TRANS_OUT  .model d_au7_tribuf d_tristate(inertial_delay=true delay = 6ns)
+OUT TRANS_OUT  au7_1 [ c d ] con_au7_1_y10 d_au7_and3a
+OUT TRANS_OUT  au7_1_tri con_au7_1_y10 en y10 d_au7_tribuf
+OUT TRANS_OUT  au8_0 [ a b ] con_au8_0_y11 d_au8_xor3a
+OUT TRANS_OUT  .model d_au8_xor3a d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au8_0_tri con_au8_0_y11 en y11 d_au8_tribuf
+OUT TRANS_OUT  .model d_au8_tribuf d_tristate(inertial_delay=true delay = 3.00ns)
+OUT TRANS_OUT  au8_1 [ c d ] con_au8_1_y12 d_au8_xor3a
+OUT TRANS_OUT  au8_1_tri con_au8_1_y12 en y12 d_au8_tribuf
+OUT TRANS_OUT  au9 [ a b c ] con_au9_y13 d_au9_nor3
+OUT TRANS_OUT  .model d_au9_nor3 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au9_tri con_au9_y13 en y13 d_au9_tribuf
+OUT TRANS_OUT  .model d_au9_tribuf d_tristate(inertial_delay=true delay=1.0e-12)
+OUT TRANS_OUT  .ends tri
+EXIT 0

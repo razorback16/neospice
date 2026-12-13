@@ -1,0 +1,14 @@
+compound gates
+* Tests: ao, aoi, oa, oai with neutral-input removal, hilo helpers and the nested helper subcircuits.
+.subckt comp a b c d y1 y2 y3 y4 y5 y6
+u1 ao(2,2) dpwr dgnd a b c d y1 tgc io_std
+u2 aoi(3,2) dpwr dgnd a $d_hi b c $d_lo d y2 tgc io_std
+u3 oa(2,3) dpwr dgnd a $d_lo $d_lo $d_lo b $d_hi y3 tgc io_std
+u4 oai(2,2) dpwr dgnd a b c d y4 tgc io_std
+u5 ao(2,2) dpwr dgnd $d_hi $d_hi a b y5 tgc io_std
+u6 aoi(2,1) dpwr dgnd a b y6 missing_model io_std
+.model tgc ugate (tplhty=3ns tphlty=4ns)
+.ends comp
+v1 1 0 1
+r1 1 0 1k
+.end

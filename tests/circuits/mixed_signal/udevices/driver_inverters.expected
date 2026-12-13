@@ -1,0 +1,25 @@
+SET ngbehavior=psa
+SET ps_with_inverters=1
+SET ps_with_tri_inverters=1
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt inv a b clk pre clr q qb y1 y2 y3 q2 qb2
+OUT TRANS_OUT  au1_pre  pre  not_au1_pre  d_zero_inv99
+OUT TRANS_OUT  au1_clr  clr  not_au1_clr  d_zero_inv99
+OUT TRANS_OUT  au1_0  a  clk  not_au1_pre  not_au1_clr  q  qb  d_au1_dff
+OUT TRANS_OUT  .model d_au1_dff d_dff(clk_delay=1.0e-12 set_delay=1.0e-12 reset_delay=1.0e-12 rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au2  a con_au2_y1 d_au2_inv3
+OUT TRANS_OUT  .model d_au2_inv3 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au2_tri con_au2_y1 b y1 d_au2_tribuf
+OUT TRANS_OUT  .model d_au2_tribuf d_tristate(inertial_delay=true delay=1.0e-12)
+OUT TRANS_OUT  au3_0  a con_au3_0_y2 d_au3_inv3a
+OUT TRANS_OUT  .model d_au3_inv3a d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au3_0_tri con_au3_0_y2 clk y2 d_au3_tribuf
+OUT TRANS_OUT  .model d_au3_tribuf d_tristate(inertial_delay=true delay=1.0e-12)
+OUT TRANS_OUT  au3_1  b con_au3_1_y3 d_au3_inv3a
+OUT TRANS_OUT  au3_1_tri con_au3_1_y3 clk y3 d_au3_tribuf
+OUT TRANS_OUT  au4_clk  clk  not_au4_clk  d_zero_inv99
+OUT TRANS_OUT  au4_0  a  b  not_au4_clk  NULL  NULL  q2  qb2  d_au4_jkff
+OUT TRANS_OUT  .model d_au4_jkff d_jkff(clk_delay=1.0e-12 set_delay=1.0e-12 reset_delay=1.0e-12 rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d_zero_inv99 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends inv
+EXIT 0

@@ -1,0 +1,10 @@
+SET ngbehavior=psa
+SET ps_use_mntymx=6
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt tm a b y1 y2
+OUT TRANS_OUT  au1 [ a b ] y1 d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay = 3ns fall_delay = 5ns)
+OUT TRANS_OUT  au2  a  b y2 d_au2_buf3
+OUT TRANS_OUT  .model d_au2_buf3 d_tristate(inertial_delay=true delay = 4ns)
+OUT TRANS_OUT  .ends tm
+EXIT 0

@@ -1,0 +1,12 @@
+logicexp is not translated yet
+* Tests: a LOGICEXP subcircuit is left untranslated by the pending hook; the next subcircuit is still translated.
+.subckt lx a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
+.ends lx
+.subckt nx a b y
+u1 nor(2) dpwr dgnd a b y d0_gate io_std
+.ends nx
+v1 1 0 1
+r1 1 0 1k
+.end

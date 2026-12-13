@@ -1,0 +1,22 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=7
+OUT TRANS_IN  .subckt pp a b en y z w
+OUT TRANS_IN  .model tg ugate (tplhty=1ns)
+OUT TRANS_IN  u1 nand(2) dpwr dgnd a b y tg io_std
+OUT TRANS_IN  u2 buf3 dpwr dgnd a en z d0_tgate io_std
+OUT TRANS_IN  u3 inv dpwr dgnd z w d0_gate io_std
+OUT TRANS_OUT  .subckt pp a b en y z w
+OUT TRANS_OUT  au1 [ a b ] y d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay = 1ns fall_delay = 1.0e-12)
+OUT TRANS_OUT  au2  a  en z d_au2_buf3
+OUT TRANS_OUT  .model d_au2_buf3 d_tristate(inertial_delay=true delay=1.0e-12)
+OUT TRANS_OUT  au3  z w d_au3_inv
+OUT TRANS_OUT  .model d_au3_inv d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends pp
+OUT * port: a IN
+OUT * port: b IN
+OUT * port: en IN
+OUT * port: y OUT
+OUT * port: z INOUT
+OUT * port: w OUT
+EXIT 0

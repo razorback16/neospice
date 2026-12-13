@@ -88,6 +88,11 @@ add_library(neospice_lib
     event/models/ifspec_tables.cpp
     event/models/registry.cpp
     parser/freq_card.cpp
+    parser/udevices/context.cpp
+    parser/udevices/instance.cpp
+    parser/udevices/timing.cpp
+    parser/udevices/translate.cpp
+    parser/udevices/driver.cpp
     api/neospice.cpp
     api/sweep.cpp
     api/circuit_typed.cpp

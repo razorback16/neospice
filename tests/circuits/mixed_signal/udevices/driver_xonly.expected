@@ -1,0 +1,9 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt xo a b params: k=2
+OUT TRANS_OUT  x1 a b inner params: k={k}
+OUT TRANS_OUT  .ends xo
+OUT TRANS_OUT  .subckt xplain a b
+OUT TRANS_OUT  x2 a b inner
+OUT TRANS_OUT  .ends xplain
+EXIT 0

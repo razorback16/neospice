@@ -1,0 +1,15 @@
+ps_udevice_exit on a syntax error in an unused block
+* spiceinit: set ps_udevice_exit=1
+* Tests: with ps_udevice_exit a U syntax error ends the run even in a block that is never used.
+.subckt first a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+.ends first
+.subckt bad a b y
+u1 nand(3) dpwr dgnd a b
+.ends bad
+.subckt after a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+.ends after
+v1 1 0 1
+r1 1 0 1k
+.end

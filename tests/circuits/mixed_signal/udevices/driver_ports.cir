@@ -1,0 +1,12 @@
+port and pin listing
+* spiceinit: set ps_ports_and_pins=7
+* Tests: ps_ports_and_pins bits 1 (port directions), 2 (TRANS_OUT) and 4 (TRANS_IN).
+.subckt pp a b en y z w
+u1 nand(2) dpwr dgnd a b y tg io_std
+u2 buf3 dpwr dgnd a en z d0_tgate io_std
+u3 inv dpwr dgnd z w d0_gate io_std
+.model tg ugate (tplhty=1ns)
+.ends pp
+v1 1 0 1
+r1 1 0 1k
+.end

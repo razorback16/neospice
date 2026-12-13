@@ -1,0 +1,30 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt arrays a b c d y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 y13 y14 y15 y16
+OUT TRANS_OUT  au1_0 [ a b ] y1 d_au1_anda
+OUT TRANS_OUT  .model d_au1_anda d_and(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au1_1 [ c d ] y2 d_au1_anda
+OUT TRANS_OUT  au2_0 [ a $d_hi ] y3 d_au2_nanda
+OUT TRANS_OUT  .model d_au2_nanda d_nand(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au2_1 [ b c ] y4 d_au2_nanda
+OUT TRANS_OUT  au3_0 [ a b c ] y5 d_au3_ora
+OUT TRANS_OUT  .model d_au3_ora d_or(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au3_1 [ d c b ] y16 d_au3_ora
+OUT TRANS_OUT  au4_0 [ a b ] y6 d_au4_nora
+OUT TRANS_OUT  .model d_au4_nora d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au4_1 [ c d ] y7 d_au4_nora
+OUT TRANS_OUT  au5_0  a y8 d_au5_bufa
+OUT TRANS_OUT  .model d_au5_bufa d_buffer(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au5_1  b y9 d_au5_bufa
+OUT TRANS_OUT  au6_0  a y10 d_au6_inva
+OUT TRANS_OUT  .model d_au6_inva d_inverter(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au6_1  b y11 d_au6_inva
+OUT TRANS_OUT  au6_2  c y12 d_au6_inva
+OUT TRANS_OUT  au7_0 [ a b ] y13 d_au7_xora
+OUT TRANS_OUT  .model d_au7_xora d_xor(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au7_1 [ c d ] y14 d_au7_xora
+OUT TRANS_OUT  au8_0 [ a b ] y15 d_au8_nxora
+OUT TRANS_OUT  .model d_au8_nxora d_xnor(inertial_delay=true rise_delay = 11ns fall_delay = 12ns)
+OUT TRANS_OUT  au8_1 [ c d ] y16 d_au8_nxora
+OUT TRANS_OUT  .ends arrays
+EXIT 0

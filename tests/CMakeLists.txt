@@ -22,6 +22,9 @@ add_executable(neospice_tests
     unit/test_amd.cpp
     unit/test_btf.cpp
     unit/test_event_registry.cpp
+    unit/test_udevices_api.cpp
+    unit/test_udevices_decks.cpp
+    unit/test_udevices_golden.cpp
     unit/test_neo_solver.cpp
     unit/test_amd_lu.cpp
     unit/test_solver_select.cpp
@@ -165,6 +168,18 @@ target_compile_definitions(neospice_tests PRIVATE
     TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits"
     NEOSPICE_CLI_PATH="${CMAKE_BINARY_DIR}/neospice"
 )
+
+# U-device translator golden test: gzip text goldens and the KiCad corpus.
+find_package(ZLIB)
+set(NEOSPICE_KICAD_MODELS_DIR "${PROJECT_SOURCE_DIR}/third_party/KiCad-Spice-Library/Models"
+    CACHE PATH "KiCad-Spice-Library Models directory for the U-device golden test")
+target_compile_definitions(neospice_tests PRIVATE
+    NEOSPICE_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+    NEOSPICE_KICAD_MODELS_DIR="${NEOSPICE_KICAD_MODELS_DIR}")
+if(ZLIB_FOUND)
+    target_link_libraries(neospice_tests PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(neospice_tests PRIVATE NEOSPICE_HAVE_ZLIB=1)
+endif()
 
 gtest_discover_tests(neospice_tests)
 

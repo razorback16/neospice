@@ -1,0 +1,12 @@
+timing: ps_use_mntymx=6 (max, shorter)
+* spiceinit: set ps_use_mntymx=6
+* Tests: max delays with shorter-delay selection.
+.subckt tm a b y1 y2
+u1 nand(2) dpwr dgnd a b y1 tm1 io_std
+u2 buf3 dpwr dgnd a b y2 tt io_std
+.model tm1 ugate (tplhmn=1ns tplhty=2ns tplhmx=3ns tphlmx=5ns)
+.model tt utgate (tplhmx=4ns tphlmx=6ns)
+.ends tm
+v1 1 0 1
+r1 1 0 1k
+.end

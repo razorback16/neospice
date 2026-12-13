@@ -1,0 +1,12 @@
+pullup pulldown and delay line
+* Tests: pullup, pulldn (load = 1pf model), dlyline with a udly model and with a missing model.
+.subckt pd a y1 y2 y3 y4 y5
+u1 pullup(2) dpwr dgnd y1 y2 io_std
+u2 pulldn(1) dpwr dgnd y3 io_std
+u3 dlyline dpwr dgnd a y4 td io_std
+u4 dlyline dpwr dgnd a y5 td_missing io_std
+.model td udly (dlymn=1ns dlymx=3ns)
+.ends pd
+v1 1 0 1
+r1 1 0 1k
+.end

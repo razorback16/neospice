@@ -1,0 +1,6 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt wrap a b params: m=1
+OUT TRANS_OUT  x0 a b div
+OUT TRANS_OUT  .ends wrap
+EXIT 0

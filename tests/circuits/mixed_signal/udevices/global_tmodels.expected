@@ -1,0 +1,14 @@
+SET ngbehavior=psa
+SET ps_global_tmodels=1
+SET ps_ports_and_pins=2
+OUT NOTE using global models hash table search
+OUT TRANS_OUT  .subckt gl a b y1 y2 
+OUT TRANS_OUT  au1 [ a b ] y1 d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay = 10ns fall_delay = 12ns)
+OUT TRANS_OUT  x1 a b y2 dpwr dgnd sub2
+OUT TRANS_OUT  .ends gl
+OUT TRANS_OUT  .subckt sub2 a b y dpwr dgnd
+OUT TRANS_OUT  au1 [ a b ] y d_au1_and
+OUT TRANS_OUT  .model d_au1_and d_and(inertial_delay=true rise_delay = 10ns fall_delay = 12ns)
+OUT TRANS_OUT  .ends sub2
+EXIT 0

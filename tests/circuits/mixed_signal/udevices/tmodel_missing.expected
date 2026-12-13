@@ -1,0 +1,15 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT WARNING unable to find tmodel outside_gate for d_au1_nand d_nand
+OUT TRANS_OUT  .subckt tmiss a b clk y1 y2 q qb y3 y4
+OUT TRANS_OUT  au1 [ a b ] y1 d_au1_nand
+OUT TRANS_OUT  au2 [ a b ] y2 d_au2_nand
+OUT TRANS_OUT  .model d_au2_nand d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au3_0  a  clk  NULL NULL q qb d_au3_dff
+OUT TRANS_OUT  .model d_au3_dff d_dff(clk_delay=1.0e-12 set_delay=1.0e-12 reset_delay=1.0e-12 rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au4  a  b y3 d_au4_buf3
+OUT TRANS_OUT  .model d_au4_buf3 d_tristate(inertial_delay=true delay=1.0e-12)
+OUT TRANS_OUT  au5_0  a  clk  NULL  NULL  y4  ncn_u5_0  d_au5_dltch
+OUT TRANS_OUT  .model d_au5_dltch d_dlatch(data_delay=1.0e-12 enable_delay=1.0e-12 set_delay=1.0e-12 reset_delay=1.0e-12 rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends tmiss
+EXIT 0

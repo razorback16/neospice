@@ -1,0 +1,14 @@
+timing models not found
+* Tests: timing model outside the subcircuit (not found with ps_global_tmodels=0), default d0_* models, local model named d0_gate ignored.
+.subckt tmiss a b clk y1 y2 q qb y3 y4
+u1 nand(2) dpwr dgnd a b y1 outside_gate io_std
+u2 nand(2) dpwr dgnd a b y2 d0_gate io_std
+u3 dff(1) dpwr dgnd $d_hi $d_hi clk a q qb d0_eff io_std
+u4 buf3 dpwr dgnd a b y3 d0_tgate io_std
+u5 dltch(1) dpwr dgnd $d_hi $d_hi clk a y4 $d_nc d0_gff io_std
+.model d0_gate ugate (tplhty=99ns tphlty=99ns)
+.ends tmiss
+.model outside_gate ugate (tplhty=10ns)
+v1 1 0 1
+r1 1 0 1k
+.end

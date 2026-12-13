@@ -1,0 +1,42 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT WARNING unable to find tmodel missing_model for d_u6_aoi_out d_nor
+OUT TRANS_OUT  .subckt comp a b c d y1 y2 y3 y4 y5 y6
+OUT TRANS_OUT  au1_0 [ a b ] con_u1_0 d_u1_ao
+OUT TRANS_OUT  au1_1 [ c d ] con_u1_1 d_u1_ao
+OUT TRANS_OUT  .model d_u1_ao d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au1_out [ con_u1_0 con_u1_1 ] y1 d_u1_ao_out
+OUT TRANS_OUT  .model d_u1_ao_out d_or(inertial_delay=true rise_delay = 3ns fall_delay = 4ns)
+OUT TRANS_OUT  au2_0 [ a b ] con_u2_0 d_u2_aoi
+OUT TRANS_OUT  au2_1 [ c hilo_drive___0 d ] con_u2_1 d_u2_aoi
+OUT TRANS_OUT  .model d_u2_aoi d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au2_out [ con_u2_0 con_u2_1 ] y2 d_u2_aoi_out
+OUT TRANS_OUT  .model d_u2_aoi_out d_nor(inertial_delay=true rise_delay = 3ns fall_delay = 4ns)
+OUT TRANS_OUT  au3_2 [ b hilo_drive___1 ] con_u3_2 d_u3_oa
+OUT TRANS_OUT  .model d_u3_oa d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au3_out [  a hilo_drive___0 con_u3_2 ] y3 d_u3_oa_out
+OUT TRANS_OUT  .model d_u3_oa_out d_and(inertial_delay=true rise_delay = 3ns fall_delay = 4ns)
+OUT TRANS_OUT  au4_0 [ a b ] con_u4_0 d_u4_oai
+OUT TRANS_OUT  au4_1 [ c d ] con_u4_1 d_u4_oai
+OUT TRANS_OUT  .model d_u4_oai d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au4_out [ con_u4_0 con_u4_1 ] y4 d_u4_oai_out
+OUT TRANS_OUT  .model d_u4_oai_out d_nand(inertial_delay=true rise_delay = 3ns fall_delay = 4ns)
+OUT TRANS_OUT  au5_1 [ a b ] con_u5_1 d_u5_ao
+OUT TRANS_OUT  .model d_u5_ao d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au5_out [ hilo_drive___1 con_u5_1 ] y5 d_u5_ao_out
+OUT TRANS_OUT  .model d_u5_ao_out d_or(inertial_delay=true rise_delay = 3ns fall_delay = 4ns)
+OUT TRANS_OUT  au6_0 [ a b ] con_u6_0 d_u6_aoi
+OUT TRANS_OUT  .model d_u6_aoi d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au6_out [ con_u6_0 ] y6 d_u6_aoi_out
+OUT TRANS_OUT  .subckt hilo_dollar___lo drive___0
+OUT TRANS_OUT  a1 0 drive___0 dbuf1
+OUT TRANS_OUT  .model dbuf1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends hilo_dollar___lo
+OUT TRANS_OUT  .subckt hilo_dollar___hi drive___1
+OUT TRANS_OUT  a2 0 drive___1 dinv1
+OUT TRANS_OUT  .model dinv1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends hilo_dollar___hi
+OUT TRANS_OUT  x8100000 hilo_drive___1 hilo_dollar___hi
+OUT TRANS_OUT  x8100001 hilo_drive___0 hilo_dollar___lo
+OUT TRANS_OUT  .ends comp
+EXIT 0

@@ -1,0 +1,14 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT WARNING unable to find tmodel td_missing for d_au4_dlyline dlyline
+OUT TRANS_OUT  .subckt pd a y1 y2 y3 y4 y5
+OUT TRANS_OUT  au1_0 y1 d_au1_pullup
+OUT TRANS_OUT  au1_1 y2 d_au1_pullup
+OUT TRANS_OUT  .model d_au1_pullup d_pullup(load = 1pf)
+OUT TRANS_OUT  au2_0 y3 d_au2_pulldn
+OUT TRANS_OUT  .model d_au2_pulldn d_pulldown(load = 1pf)
+OUT TRANS_OUT  au3 a y4 d_au3_dlyline
+OUT TRANS_OUT  .model d_au3_dlyline d_buffer(inertial_delay=false rise_delay = 2.00ns fall_delay = 2.00ns)
+OUT TRANS_OUT  au4 a y5 d_au4_dlyline
+OUT TRANS_OUT  .ends pd
+EXIT 0

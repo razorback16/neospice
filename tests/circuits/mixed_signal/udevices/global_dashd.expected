@@ -1,0 +1,8 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+DASHD ps_global_tmodels=1
+OUT WARNING unable to find tmodel outside_gate for d_au1_nand d_nand
+OUT TRANS_OUT  .subckt gl a b y1
+OUT TRANS_OUT  au1 [ a b ] y1 d_au1_nand
+OUT TRANS_OUT  .ends gl
+EXIT 0

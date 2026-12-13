@@ -1,0 +1,7 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt test a b y
+OUT TRANS_OUT  au1 [ a b a ] y d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends test
+EXIT 0

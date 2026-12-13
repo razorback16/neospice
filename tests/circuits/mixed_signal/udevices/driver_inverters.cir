@@ -1,0 +1,13 @@
+explicit inverters for controls and tristate inputs
+* spiceinit: set ps_with_inverters=1
+* spiceinit: set ps_with_tri_inverters=1
+* Tests: ps_with_inverters (d_zero_inv99 inverters on ff/latch controls) and ps_with_tri_inverters (inv3 keeps its tristate).
+.subckt inv a b clk pre clr q qb y1 y2 y3 q2 qb2
+u1 dff(1) dpwr dgnd pre clr clk a q qb d0_eff io_std
+u2 inv3 dpwr dgnd a b y1 d0_tgate io_std
+u3 inv3a(2) dpwr dgnd a b clk y2 y3 d0_tgate io_std
+u4 jkff(1) dpwr dgnd $d_hi $d_hi clk a b q2 qb2 d0_eff io_std
+.ends inv
+v1 1 0 1
+r1 1 0 1k
+.end

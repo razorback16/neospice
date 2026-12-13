@@ -1,0 +1,5 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+ERR ERROR name collision: internal node con_u1_1 collides with a pin or port
+ERR ERROR name collision: internal node ncn_u2_0 collides with a pin or port
+EXIT 0

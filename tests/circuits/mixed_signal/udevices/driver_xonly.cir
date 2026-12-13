@@ -1,0 +1,15 @@
+X-only subcircuits are regenerated
+* Tests: an X-only subcircuit is regenerated with comments dropped and optional: removed; params: kept.
+.subckt xo a b optional: dpwr=$g_dpwr dgnd=$g_dgnd params: k=2
+* a comment
+x1 a b inner params: k={k}
+.ends xo
+.subckt inner a b params: k=1
+r1 a b {k}
+.ends inner
+.subckt xplain a b
+x2 a b inner
+.ends xplain
+v1 1 0 1
+r1 1 0 1k
+.end

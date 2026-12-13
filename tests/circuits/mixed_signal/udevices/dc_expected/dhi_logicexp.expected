@@ -1,0 +1,6 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+ERR ERROR expect_token failed tok 257 expected_tok 256 loc 10
+ERR ERROR in .subckt test a b y
+ERR ERROR: fatal error in ngspice, exit(1)
+EXIT 1

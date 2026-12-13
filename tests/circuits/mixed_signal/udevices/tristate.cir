@@ -1,0 +1,19 @@
+tristate gates and arrays
+* Tests: buf3, inv3 (to buf3 with ~), nand3, xor3, buf3a, inv3a, and3a, xor3a; utgate delays incl. shorter-delay selection.
+.subckt tri a b c d en y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 y13
+u1 buf3 dpwr dgnd a en y1 tt io_std
+u2 inv3 dpwr dgnd a en y2 tt io_std
+u3 nand3(2) dpwr dgnd a b en y3 tt io_std
+u4 xor3 dpwr dgnd a b en y4 tt2 io_std
+u5 buf3a(2) dpwr dgnd a b en y5 y6 tt io_std
+u6 inv3a(2) dpwr dgnd a b en y7 y8 tt io_std
+u7 and3a(2,2) dpwr dgnd a b c d en y9 y10 tt io_std
+u8 xor3a(2) dpwr dgnd a b c d en y11 y12 tt3 io_std
+u9 nor3(3) dpwr dgnd a b c en y13 d0_tgate io_std
+.model tt utgate (tplhty=8ns tphlty=6ns tpzhty=20ns)
+.model tt2 utgate (tpzlty=13ns tpzhty=12ns tplzty=15ns tphzty=17ns)
+.model tt3 utgate (tphlmn=2ns tphlmx=4ns)
+.ends tri
+v1 1 0 1
+r1 1 0 1k
+.end

@@ -1,0 +1,3 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+EXIT 0

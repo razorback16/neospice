@@ -1,0 +1,15 @@
+flip-flops and latches
+* Tests: dff, jkff, srff, dltch: $d_hi/$d_nc controls to NULL, helpers on data pins, $d_nc outputs, ueff/ugff delays.
+.subckt seq pre clr clk d1 d2 j k s r g q1 q2 qb1 qb2 q3 qb3 q4 qb4 q5 qb5 q6 q7
+u1 dff(2) dpwr dgnd pre clr clk d1 d2 q1 q2 qb1 qb2 te io_std
+u2 dff(1) dpwr dgnd $d_hi $d_nc clk $d_hi q3 $d_nc te2 io_std
+u3 jkff(1) dpwr dgnd $d_hi clr clk j $d_lo q4 qb4 te io_std
+u4 srff(1) dpwr dgnd pre $d_hi g s r q5 qb5 tgf io_std
+u5 dltch(2) dpwr dgnd $d_hi $d_hi g d1 $d_lo q6 $d_nc $d_nc q7 tgf io_std
+.model te ueff (tpclkqlhty=5ns tpclkqhlty=6ns tppcqlhty=7ns tppcqhlty=8ns)
+.model te2 ueff (tppcqhlty=9ns)
+.model tgf ugff (tpdqlhty=3ns tpdqhlty=4ns tpgqlhty=5ns tppcqlhty=6ns)
+.ends seq
+v1 1 0 1
+r1 1 0 1k
+.end

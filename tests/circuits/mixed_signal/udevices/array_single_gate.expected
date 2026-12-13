@@ -1,0 +1,15 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+ERR ERROR in .subckt arr1 a b c y
+ERR ERROR U* device syntax error
+ERR ERROR at line  "u1 ora(3,1) dpwr dgnd a b c y d0_gate io_std"
+ERR ERROR in .subckt arr2 a b y
+ERR ERROR U* device syntax error
+ERR ERROR at line  "u1 nxora(1) dpwr dgnd a b y d0_gate io_std"
+ERR ERROR in .subckt arr3 a b en y
+ERR ERROR U* device syntax error
+ERR ERROR at line  "u1 xor3a(1) dpwr dgnd a b en y d0_tgate io_std"
+ERR ERROR in .subckt arr4 a y
+ERR ERROR U* device syntax error
+ERR ERROR at line  "u1 inva(1) dpwr dgnd a y d0_gate io_std"
+EXIT 0

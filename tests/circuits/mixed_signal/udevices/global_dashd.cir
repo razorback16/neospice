@@ -1,0 +1,10 @@
+global timing models from -D (ignored)
+* dash-D: ps_global_tmodels=1
+* Tests: a -D string does not set the numeric ps_global_tmodels.
+.subckt gl a b y1
+u1 nand(2) dpwr dgnd a b y1 outside_gate io_std
+.ends gl
+.model outside_gate ugate (tplhty=10ns tphlty=12ns)
+v1 1 0 1
+r1 1 0 1k
+.end

@@ -1,0 +1,13 @@
+name collisions
+* Tests: an internal node that collides with a port, and a reused generated name.
+.subckt coll a b c d con_u1_1 y
+u1 ao(2,2) dpwr dgnd a b c d y d0_gate io_std
+.ends coll
+.subckt coll2 a b c d y z
+u1 ao(2,2) dpwr dgnd a b c d y d0_gate io_std
+u2 dltch(1) dpwr dgnd $d_hi $d_hi a b z $d_nc d0_gff io_std
+u3 dltch(1) dpwr dgnd $d_hi $d_hi a b ncn_u2_0 $d_nc d0_gff io_std
+.ends coll2
+v1 1 0 1
+r1 1 0 1k
+.end

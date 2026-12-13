@@ -1,0 +1,18 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT WARNING estimate_typ units do not match min 500ps max 2ns using delay 1250.00ps tmodel tu1
+OUT WARNING estimate_typ units do not match min 1ns max 3n using delay 2.00ns tmodel tu1
+OUT WARNING estimate_typ units do not match min 2ns max 900ps using delay 2.00ns tmodel tu2
+OUT WARNING estimate_typ units do not match min 1u max 2m using delay 1.00u tmodel tu2
+OUT WARNING select_delay units do not match min 3ns max 2000ps tmodel tu3 using delay 3ns
+OUT TRANS_OUT  .subckt tu a b y1 y2 y3 y4
+OUT TRANS_OUT  au1 [ a b ] y1 d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay = 1250.00ps fall_delay = 2.00ns)
+OUT TRANS_OUT  au2 [ a b ] y2 d_au2_nand
+OUT TRANS_OUT  .model d_au2_nand d_nand(inertial_delay=true rise_delay = 2.00ns fall_delay = 1.00u)
+OUT TRANS_OUT  au3  a  b y3 d_au3_buf3
+OUT TRANS_OUT  .model d_au3_buf3 d_tristate(inertial_delay=true delay = 3ns)
+OUT TRANS_OUT  au4 [ a b ] y4 d_au4_nand
+OUT TRANS_OUT  .model d_au4_nand d_nand(inertial_delay=true rise_delay = 4ns fall_delay = 6ns)
+OUT TRANS_OUT  .ends tu
+EXIT 0

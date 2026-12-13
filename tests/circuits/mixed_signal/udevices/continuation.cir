@@ -1,0 +1,14 @@
+continuation lines with a leading $ token
+* Tests: '+ $d_hi ...' continuation lines and an end-of-line ';' comment inside a U card, as in dig195.lib.
+.subckt cont a b y z
+u1 nand(3) dpwr dgnd
++ a b
++ $d_hi y d0_gate io_std ; a comment
+u2 ao(2,2) dpwr dgnd a b
+* a comment between continuation lines
++ $d_hi $d_lo z
++ d0_gate io_std
+.ends cont
+v1 1 0 1
+r1 1 0 1k
+.end

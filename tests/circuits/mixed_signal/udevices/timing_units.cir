@@ -1,0 +1,15 @@
+timing: unit mismatches
+* Tests: estimate_typ and select_delay unit warnings and averages.
+.subckt tu a b y1 y2 y3 y4
+u1 nand(2) dpwr dgnd a b y1 tu1 io_std
+u2 nand(2) dpwr dgnd a b y2 tu2 io_std
+u3 buf3 dpwr dgnd a b y3 tu3 io_std
+u4 nand(2) dpwr dgnd a b y4 tu4 io_std
+.model tu1 ugate (tplhmn=500ps tplhmx=2ns tphlmn=1ns tphlmx=3n)
+.model tu2 ugate (tplhmn=2ns tplhmx=900ps tphlmn=1u tphlmx=2m)
+.model tu3 utgate (tplhty=3ns tphlty=2000ps)
+.model tu4 ugate (tplhty=-1 tplhmx=4ns tphlty = 6ns)
+.ends tu
+v1 1 0 1
+r1 1 0 1k
+.end

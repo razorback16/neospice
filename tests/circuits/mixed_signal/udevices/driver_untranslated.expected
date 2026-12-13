@@ -1,0 +1,15 @@
+SET ngbehavior=psa
+SET ps_udevice_msgs=2
+SET ps_ports_and_pins=2
+OUT WARNING in .subckt unsup a b y
+OUT WARNING Instance u2 type ram is not supported
+OUT u2 ram(2,2) dpwr dgnd a b y d0_gate io_std
+OUT TRANS_OUT  .subckt ok a b y
+OUT TRANS_OUT  au1 [ a b ] y d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends ok
+ERR ERROR parsing gate
+ERR ERROR in .subckt syntax a b y
+ERR ERROR U* device syntax error
+ERR ERROR at line  "u2 nand(3) dpwr dgnd a b"
+EXIT 0

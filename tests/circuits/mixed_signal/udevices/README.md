@@ -1,0 +1,53 @@
+# U-device translator decks
+
+Small decks for the PSpice U-device translator (`src/parser/udevices/`), one
+feature each. `tests/unit/test_udevices_decks.cpp` translates each deck here
+and each dedicated DC fixture of `../dc/`. It compares the result with what
+ngspice 47 printed for the same deck in `ngbehavior=psa`:
+
+- the `TRANS_OUT` blocks, token by token;
+- the translator's `WARNING`/`NOTE` stdout lines;
+- its `ERROR` stderr lines;
+- the fatal outcome under `ps_udevice_exit`.
+
+For a deck with a LOGICEXP or PINDLY card, only the blocks of the other
+subcircuits are compared. The translation of those cards is not ported yet.
+
+`<deck>.expected` holds ngspice 47's output for a deck in this directory.
+`dc_expected/<deck>.expected` holds it for a DC fixture. Both are written by:
+
+```
+tools/udevices_expected.py --cli <ngspice47 cli> --out tests/circuits/mixed_signal/udevices \
+    tests/circuits/mixed_signal/udevices/*.cir
+tools/udevices_expected.py --cli <ngspice47 cli> --out tests/circuits/mixed_signal/udevices/dc_expected \
+    tests/circuits/mixed_signal/dc/*.cir
+```
+
+A deck can carry option lines for the run:
+
+- `* spiceinit: set name=value` adds a `.spiceinit` line;
+- `* dash-D: name=value` adds a `-D` option.
+
+A DC fixture takes its options from `goldens/<deck>.invocation.json`.
+
+| deck | feature |
+|---|---|
+| gates_simple | plain gates; `$d_hi`/`$d_lo` copied literally; ugate delays (typ, min/max average, defaults) |
+| gate_arrays | gate arrays of two or more gates |
+| array_single_gate | arrays of one gate are syntax errors in ngspice 47 (udevices.c:2531-2539) |
+| compound | ao/aoi/oa/oai; neutral-input removal; hilo helpers; missing tmodel |
+| tristate | tristate gates and arrays; inv3 as buf3 with `~`; utgate delays |
+| ff_latch | dff/jkff/srff/dltch; `$d_hi`/`$d_nc` controls; helpers on data pins; ueff/ugff delays |
+| pull_dly | pullup/pulldn; dlyline with and without a model |
+| timing_mntymx, timing_mntymx2 | `ps_use_mntymx` min/max and longer/shorter delay selection |
+| timing_units | estimate_typ / select_delay unit warnings |
+| tmodel_missing | tmodel outside the subcircuit; `d0_*` defaults; local `d0_gate` ignored |
+| global_tmodels, global_dashd | `ps_global_tmodels` as a number; a `-D` string has no effect |
+| continuation | `+ $d_hi ...` continuation lines; `;` comments |
+| driver_untranslated | unsupported type, analog card, rejected .model, second-pass error |
+| driver_xonly | X-only subcircuits regenerated without `optional:` |
+| driver_collision | name collisions |
+| driver_ports | `ps_ports_and_pins=7`: port directions, TRANS_IN |
+| driver_inverters | `ps_with_inverters`, `ps_with_tri_inverters` |
+| driver_exit | `ps_udevice_exit` fatal outcome |
+| driver_logicexp | LOGICEXP left for the behavioral translator |

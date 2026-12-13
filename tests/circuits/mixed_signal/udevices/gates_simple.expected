@@ -1,0 +1,21 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt gates a b c y1 y2 y3 y4 y5 y6 y7 y8 params: mntymxdly=0 io_level=0
+OUT TRANS_OUT  au1 [ a b ] y1 d_au1_and
+OUT TRANS_OUT  .model d_au1_and d_and(inertial_delay=true rise_delay = 5ns fall_delay = 7ns)
+OUT TRANS_OUT  au2 [ a b $d_hi ] y2 d_au2_nand
+OUT TRANS_OUT  .model d_au2_nand d_nand(inertial_delay=true rise_delay = 5ns fall_delay = 7ns)
+OUT TRANS_OUT  au3 [ a $d_lo ] y3 d_au3_or
+OUT TRANS_OUT  .model d_au3_or d_or(inertial_delay=true rise_delay = 4.00ns fall_delay = 6.00ns)
+OUT TRANS_OUT  au4 [ a b c a ] y4 d_au4_nor
+OUT TRANS_OUT  .model d_au4_nor d_nor(inertial_delay=true rise_delay = 4.00ns fall_delay = 6.00ns)
+OUT TRANS_OUT  au5 [ a b ] y5 d_au5_xor
+OUT TRANS_OUT  .model d_au5_xor d_xor(inertial_delay=true rise_delay = 5ns fall_delay = 7ns)
+OUT TRANS_OUT  au6 [ a c ] y6 d_au6_nxor
+OUT TRANS_OUT  .model d_au6_nxor d_xnor(inertial_delay=true rise_delay = 5ns fall_delay = 7ns)
+OUT TRANS_OUT  au7  a y7 d_au7_buf
+OUT TRANS_OUT  .model d_au7_buf d_buffer(inertial_delay=true rise_delay = 4ns fall_delay = 1ns)
+OUT TRANS_OUT  au8  b y8 d_au8_inv
+OUT TRANS_OUT  .model d_au8_inv d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends gates
+EXIT 0

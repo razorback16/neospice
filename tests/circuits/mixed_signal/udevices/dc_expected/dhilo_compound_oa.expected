@@ -1,0 +1,19 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt test a b y
+OUT TRANS_OUT  au1_1 [ b hilo_drive___1 ] con_u1_1 d_u1_oa
+OUT TRANS_OUT  .model d_u1_oa d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au1_out [  a con_u1_1 ] y d_u1_oa_out
+OUT TRANS_OUT  .model d_u1_oa_out d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .subckt hilo_dollar___lo drive___0
+OUT TRANS_OUT  a1 0 drive___0 dbuf1
+OUT TRANS_OUT  .model dbuf1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends hilo_dollar___lo
+OUT TRANS_OUT  .subckt hilo_dollar___hi drive___1
+OUT TRANS_OUT  a2 0 drive___1 dinv1
+OUT TRANS_OUT  .model dinv1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends hilo_dollar___hi
+OUT TRANS_OUT  x8100000 hilo_drive___1 hilo_dollar___hi
+OUT TRANS_OUT  x8100001 hilo_drive___0 hilo_dollar___lo
+OUT TRANS_OUT  .ends test
+EXIT 0

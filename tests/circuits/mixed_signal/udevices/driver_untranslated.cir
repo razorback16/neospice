@@ -1,0 +1,25 @@
+subcircuits left untranslated
+* spiceinit: set ps_udevice_msgs=2
+* Tests: unsupported U type (ram), an analog card, a rejected .model, a second-pass syntax error; ps_udevice_msgs warnings.
+.subckt unsup a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+u2 ram(2,2) dpwr dgnd a b y d0_gate io_std
+.ends unsup
+.subckt analogcard a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+r1 a b 1k
+.ends analogcard
+.subckt badmodel a b y
+u1 nand(2) dpwr dgnd a b y tbad io_std
+.model tbad d (is=1e-14)
+.ends badmodel
+.subckt syntax a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+u2 nand(3) dpwr dgnd a b
+.ends syntax
+.subckt ok a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+.ends ok
+v1 1 0 1
+r1 1 0 1k
+.end

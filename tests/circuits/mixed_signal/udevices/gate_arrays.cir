@@ -1,0 +1,16 @@
+gate arrays
+* Tests: anda, nanda (with $d_hi copied literally), ora, nora, bufa, inva, xora, nxora.
+.subckt arrays a b c d y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 y13 y14 y15 y16
+u1 anda(2,2) dpwr dgnd a b c d y1 y2 tga io_std
+u2 nanda(2,2) dpwr dgnd a $d_hi b c y3 y4 tga io_std
+u3 ora(3,2) dpwr dgnd a b c d c b y5 y16 tga io_std
+u4 nora(2,2) dpwr dgnd a b c d y6 y7 d0_gate io_std
+u5 bufa(2) dpwr dgnd a b y8 y9 tga io_std
+u6 inva(3) dpwr dgnd a b c y10 y11 y12 tga io_std
+u7 xora(2) dpwr dgnd a b c d y13 y14 tga io_std
+u8 nxora(2) dpwr dgnd a b c d y15 y16 tga io_std
+.model tga ugate (tplhty=11ns tphlty=12ns)
+.ends arrays
+v1 1 0 1
+r1 1 0 1k
+.end

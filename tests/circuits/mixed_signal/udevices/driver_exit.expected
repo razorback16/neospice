@@ -1,0 +1,13 @@
+SET ngbehavior=psa
+SET ps_udevice_exit=1
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt first a b y
+OUT TRANS_OUT  au1 [ a b ] y d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends first
+ERR ERROR parsing gate
+ERR ERROR in .subckt bad a b y
+ERR ERROR U* device syntax error
+ERR ERROR at line  "u1 nand(3) dpwr dgnd a b"
+ERR ERROR: fatal error in ngspice, exit(1)
+EXIT 1

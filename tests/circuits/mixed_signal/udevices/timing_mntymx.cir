@@ -1,0 +1,14 @@
+timing: ps_use_mntymx=1 (min, longer)
+* spiceinit: set ps_use_mntymx=1
+* Tests: min delays with longer-delay selection; typ fallback when min is missing.
+.subckt tm a b y1 y2 y3
+u1 nand(2) dpwr dgnd a b y1 tm1 io_std
+u2 buf3 dpwr dgnd a b y2 tt io_std
+u3 dff(1) dpwr dgnd $d_hi $d_hi a b y3 $d_nc te io_std
+.model tm1 ugate (tplhmn=1ns tplhty=2ns tplhmx=3ns tphlty=5ns)
+.model tt utgate (tplhmn=4ns tphlmn=6ns)
+.model te ueff (tpclkqlhmn=3ns tpclkqhlmn=2ns)
+.ends tm
+v1 1 0 1
+r1 1 0 1k
+.end
