@@ -1,0 +1,331 @@
+// Code-model interface: the MIF instance data (include/ngspice/mifdefs.h,
+// mifcmdat.h) and the call context that reproduces the cm_... support
+// library and the cfunc.mod macros (xspice/cmpp/mod_yacc.y:425-604) for
+// event-driven and hybrid code models.
+//
+// One CallContext is built per code-model call: by EventKernel::load for
+// EVENT (and internal STEP_PENDING) calls, and by the analog adapter (task
+// 2.6, MIFload) for ANALOG calls. A translated model is a stateless
+// EventModel whose call() body follows its cfunc.mod statement by statement.
+//
+// cfunc.mod macro / cm function       -> CallContext member
+// ----------------------------------------------------------------------
+// ARGS                                 -> void call(CallContext& ctx) const
+// INIT                                 -> ctx.init()
+// ANALYSIS (== DC / AC / TRANSIENT)    -> ctx.analysis() (Analysis::Dc/Ac/Tran)
+// CALL_TYPE (== ANALOG / EVENT)        -> ctx.call_type() (CallType::Analog/EventDriven)
+// NEW_TIMEPOINT                        -> ctx.new_timepoint()
+// TIME, T(n), TSTEP, TSTOP             -> ctx.time(), ctx.t(n), ctx.tstep(), ctx.tstop()
+// RAD_FREQ, TEMPERATURE                -> ctx.rad_freq(), ctx.temperature()
+// PARAM(p) / PARAM(p[i])               -> ctx.param_real(P, i), param_int, param_bool,
+//                                          param_string, param_complex
+// PARAM_SIZE(p), PARAM_NULL(p)         -> ctx.param_size(P), ctx.param_null(P)
+// PORT_SIZE(c), PORT_NULL(c)           -> ctx.port_size(C), ctx.port_null(C)
+// INPUT(c[i]) (analog)                 -> ctx.input(C, i)
+// INPUT(c[i]) (digital, pointer)       -> ctx.input_value(C, i) / ctx.input_digital(C, i)
+// INPUT_STATE(c[i]), INPUT_STRENGTH    -> ctx.input_state(C, i), ctx.input_strength(C, i)
+// INPUT_TYPE(c[i]), OUTPUT_TYPE(c[i])  -> ctx.port_type_str(C, i)
+// OUTPUT(c[i]) (analog, lvalue)        -> ctx.output(C, i)
+// OUTPUT(c[i]) (digital, pointer)      -> ctx.output_value(C, i) / ctx.output_digital(C, i)
+// OUTPUT_STATE(c[i]), OUTPUT_STRENGTH  -> ctx.output_state(C, i), ctx.output_strength(C, i)
+// OUTPUT_DELAY(c[i])                   -> ctx.output_delay(C, i)
+// OUTPUT_CHANGED(c[i]), CHANGED        -> ctx.output_changed(C, i)
+// LOAD(c[i]), TOTAL_LOAD(c[i])         -> ctx.load(C, i), ctx.total_load(C, i)
+// MESSAGE(c[i])                        -> ctx.message(C, i) = "text"
+// PARTIAL(o[i], c[j])                  -> ctx.partial(O, i, C, j)
+// AC_GAIN(o[i], c[j])                  -> ctx.ac_gain(O, i, C, j)
+// STATIC_VAR(s) / STATIC_VAR(s[i])     -> ctx.static_var(S, i) (MifValue&)
+// STATIC_VAR_SIZE(s), STATIC_VAR_INST  -> ctx.static_var_inst(S).size, ctx.static_var_inst(S)
+// CALLBACK                             -> ctx.callback()
+// cm_event_alloc(tag, bytes)           -> ctx.event_alloc(tag, bytes)
+// cm_event_get_ptr(tag, timepoint)     -> ctx.event_get_ptr(tag, timepoint)
+// cm_event_queue(time)                 -> ctx.event_queue(time)
+// cm_schedule_output(c, p, delay, v)   -> ctx.schedule_output(c, p, delay, v)
+// cm_probe_node(c, p, v)               -> ctx.probe_node(c, p, v)
+// cm_is_inertial(param)                -> ctx.is_inertial(InertialParam)
+// cm_analog_set_temp_bkpt(t)           -> ctx.analog_set_temp_bkpt(t)
+// cm_analog_set_perm_bkpt(t)           -> ctx.analog_set_perm_bkpt(t)
+// cm_message_send(msg), cm_message_printf -> ctx.message_send(msg)
+// cm_message_get_errmsg()              -> ctx.errmsg()
+// cm_irreversible / cm_analog_alloc / cm_analog_get_ptr / cm_analog_integrate /
+// cm_analog_converge / cm_analog_auto_partial / cm_analog_not_converged
+//                                      -> the analog adapter (task 2.6) through
+//                                         AnalogServices; not used in EVENT calls.
+//
+// Indices C, P, S are the 0-based connection, parameter and static-variable
+// positions of the model's ifspec.ifs tables (event/models/ifspec_tables.hpp),
+// which are the indices cmpp substitutes (mod_yacc.y:446-601).
+#pragma once
+
+#include "event/types.hpp"
+
+#include <complex>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace neospice::event {
+
+class EventKernel;
+struct MifInstance;
+
+// Mif_Analysis_t (miftypes.h:87-92).
+enum class Analysis : int { Dc = 0, Ac = 1, Tran = 2, Noise = 3 };
+
+// Mif_Call_Type_t (miftypes.h:75-79).
+enum class CallType : int { Analog = 0, EventDriven = 1, StepPending = 2 };
+
+// Mif_Port_Type_t (miftypes.h:100-112).
+enum class MifPortType : int {
+    Voltage, DiffVoltage, Current, DiffCurrent, VsourceCurrent,
+    Conductance, DiffConductance, Resistance, DiffResistance,
+    Digital, UserDefined
+};
+
+inline bool is_event_port_type(MifPortType t) {
+    return t == MifPortType::Digital || t == MifPortType::UserDefined;
+}
+
+// Mif_Value_t (miftypes.h): one parameter, static-variable or port value.
+// `svalue` owns its text; `pvalue` is a model-managed pointer.
+struct MifValue {
+    bool bvalue = false;
+    int ivalue = 0;
+    double rvalue = 0.0;
+    std::complex<double> cvalue{};
+    std::string svalue;
+    void* pvalue = nullptr;
+};
+
+// Mif_Evt_Data_t (mifcmdat.h:206-211).
+struct MifEvtData {
+    int node_index = 0;
+    int output_subindex = 0;
+    int port_index = 0;
+    int output_index = 0;
+};
+
+// Mif_Port_Data_t (mifcmdat.h:217-241). The C union `input`/`output` is kept
+// as separate analog (rvalue) and event (pvalue) members.
+struct MifPortData {
+    MifPortType type = MifPortType::Voltage;
+    std::string type_str;
+    std::string pos_node_str;
+    std::string neg_node_str;
+    std::string vsource_str;
+    bool is_null = false;
+    // input.rvalue / output.rvalue (analog ports).
+    double input_rvalue = 0.0;
+    double output_rvalue = 0.0;
+    // input.pvalue / output.pvalue (event ports): pointers into kernel
+    // storage, set by EVTsetup_load_ptrs and EVTload.
+    const EventValue* input_pvalue = nullptr;
+    EventValue* output_pvalue = nullptr;
+    // next_event: index into the kernel's output-event arena, -1 for NULL.
+    int next_event = -1;
+    // partial[j][k]: partial wrt port k of input connection j; ac_gain alike.
+    // Allocated by the analog adapter (mifsetup.c), empty otherwise.
+    std::vector<std::vector<double>> partial;
+    std::vector<std::vector<std::complex<double>>> ac_gain;
+    int old_input = 0;
+    bool invert = false;
+    bool changed = false;
+    double load = 0.0;
+    double total_load = 0.0;
+    double delay = 0.0;
+    // msg: NULL when has_msg is false.
+    bool has_msg = false;
+    std::string msg;
+    MifEvtData evt_data;
+    double nominal_output = 0.0;
+};
+
+// Mif_Conn_Data_t (mifcmdat.h:305-313).
+struct MifConnData {
+    std::string name;
+    std::string description;
+    bool is_null = true;
+    bool is_input = false;
+    bool is_output = false;
+    int size = 0;
+    std::vector<MifPortData> port;
+};
+
+// Mif_Param_Data_t (mifcmdat.h:320-325).
+struct MifParamData {
+    bool is_null = true;
+    int size = 0;
+    std::vector<MifValue> element;
+};
+
+// Mif_Inst_Var_Data_t (mifcmdat.h:332-335). `storage` lets a model own
+// memory that a pointer static variable refers to (the C models malloc it
+// and free it in their MIF_CB_DESTROY callback).
+struct MifInstVarData {
+    int size = 0;
+    std::vector<MifValue> element;
+    std::shared_ptr<void> storage;
+};
+
+class CallContext;
+
+// A translated code model: the cm_<name>() function of its cfunc.mod.
+// Implementations are stateless; all per-instance data lives in the
+// MifInstance (static variables) and in the kernel (event state).
+class EventModel {
+public:
+    virtual ~EventModel() = default;
+    virtual void call(CallContext& ctx) const = 0;
+};
+
+// MIFinstance (mifdefs.h) as far as the event kernel and the models use it.
+// Owned by the run (the elaborated circuit); the kernel refers to it.
+struct MifInstance {
+    std::string name;                 // MIFname
+    const EventModel* model = nullptr;
+    std::vector<MifConnData> conn;    // conn[i], num_conn = conn.size()
+    std::vector<MifParamData> param;  // model parameters (shared values)
+    std::vector<MifInstVarData> inst_var;
+    bool initialized = false;
+    bool analog = false;              // has an analog connection (mif_inp2.c:333-341)
+    bool event_driven = false;        // has an event connection
+    bool irreversible = false;        // cm_irreversible (not used before d_cosim)
+    int inst_index = 0;               // MIFinit_inst sets 0 (mif_inp2.c:686)
+    // Mif_Callback_t: called with MIF_CB_DESTROY by MIFdestroy. Not used by
+    // the in-scope models; kept so translations can register one.
+    void (*callback)(MifInstance&, int reason) = nullptr;
+
+    int num_conn() const { return static_cast<int>(conn.size()); }
+};
+
+// Mif_Circ_Data_t (mifcmdat.h:286-297): the circuit data passed to a call.
+// EVTload leaves frequency, tstep, tstop and t[2..7] unset (stack garbage
+// in C, evtload.c:110-156); they are zero here.
+struct MifCircuitData {
+    bool init = false;
+    Analysis anal_type = Analysis::Dc;
+    bool anal_init = false;
+    CallType call_type = CallType::Analog;
+    double time = 0.0;
+    double frequency = 0.0;
+    double temperature = 0.0;
+    double t[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    double tstep = 0.0;
+    double tstop = 0.0;
+};
+
+// enum param_vals of include/ngspice/inertial.h:12.
+enum class InertialParam : int { Off = 0, On = 1, NotSet = 2 };
+
+// cmconstants / miftypes Mif_Status_t values returned by cm functions.
+constexpr int kMifOk = 0;
+constexpr int kMifError = 1;
+
+class CallContext {
+public:
+    CallContext(EventKernel& kernel, MifInstance& inst, const MifCircuitData& circuit)
+        : kernel_(kernel), inst_(inst), circuit_(circuit) {}
+
+    EventKernel& kernel() { return kernel_; }
+    MifInstance& instance() { return inst_; }
+    MifCircuitData& circuit() { return circuit_; }
+
+    // ---- circuit data (mod_yacc.y:425-450) ----
+    bool init() const { return circuit_.init; }
+    Analysis analysis() const { return circuit_.anal_type; }
+    bool new_timepoint() const { return circuit_.anal_init; }
+    CallType call_type() const { return circuit_.call_type; }
+    double time() const { return circuit_.time; }
+    double t(int n) const { return circuit_.t[n]; }
+    double tstep() const { return circuit_.tstep; }
+    double tstop() const { return circuit_.tstop; }
+    double rad_freq() const { return circuit_.frequency; }
+    double temperature() const { return circuit_.temperature; }
+
+    // ---- parameters (mod_yacc.y:451-462) ----
+    const MifParamData& param(int p) const { return inst_.param[static_cast<std::size_t>(p)]; }
+    double param_real(int p, int i = 0) const { return param(p).element[static_cast<std::size_t>(i)].rvalue; }
+    int param_int(int p, int i = 0) const { return param(p).element[static_cast<std::size_t>(i)].ivalue; }
+    bool param_bool(int p, int i = 0) const { return param(p).element[static_cast<std::size_t>(i)].bvalue; }
+    const std::string& param_string(int p, int i = 0) const { return param(p).element[static_cast<std::size_t>(i)].svalue; }
+    std::complex<double> param_complex(int p, int i = 0) const { return param(p).element[static_cast<std::size_t>(i)].cvalue; }
+    int param_size(int p) const { return param(p).size; }
+    bool param_null(int p) const { return param(p).is_null; }
+
+    // ---- connections and ports (mod_yacc.y:463-597) ----
+    MifConnData& conn(int c) { return inst_.conn[static_cast<std::size_t>(c)]; }
+    MifPortData& port(int c, int i) { return conn(c).port[static_cast<std::size_t>(i)]; }
+    int port_size(int c) { return conn(c).size; }
+    bool port_null(int c) { return conn(c).is_null; }
+    const std::string& port_type_str(int c, int i) { return port(c, i).type_str; }
+
+    double input(int c, int i = 0) { return port(c, i).input_rvalue; }
+    const EventValue* input_value(int c, int i = 0) { return port(c, i).input_pvalue; }
+    const Digital& input_digital(int c, int i = 0) { return port(c, i).input_pvalue->digital; }
+    DigitalState input_state(int c, int i = 0) { return input_digital(c, i).state; }
+    DigitalStrength input_strength(int c, int i = 0) { return input_digital(c, i).strength; }
+
+    double& output(int c, int i = 0) { return port(c, i).output_rvalue; }
+    EventValue* output_value(int c, int i = 0) { return port(c, i).output_pvalue; }
+    Digital& output_digital(int c, int i = 0) { return port(c, i).output_pvalue->digital; }
+    DigitalState& output_state(int c, int i = 0) { return output_digital(c, i).state; }
+    DigitalStrength& output_strength(int c, int i = 0) { return output_digital(c, i).strength; }
+    double& output_delay(int c, int i = 0) { return port(c, i).delay; }
+    bool& output_changed(int c, int i = 0) { return port(c, i).changed; }
+    double& load(int c, int i = 0) { return port(c, i).load; }
+    double& total_load(int c, int i = 0) { return port(c, i).total_load; }
+    // MESSAGE(c[i]) = "text"
+    void message(int c, int i, std::string text) {
+        MifPortData& p = port(c, i);
+        p.has_msg = true;
+        p.msg = std::move(text);
+    }
+    double& partial(int out_c, int out_i, int in_c, int in_i) {
+        return port(out_c, out_i).partial[static_cast<std::size_t>(in_c)][static_cast<std::size_t>(in_i)];
+    }
+    std::complex<double>& ac_gain(int out_c, int out_i, int in_c, int in_i) {
+        return port(out_c, out_i).ac_gain[static_cast<std::size_t>(in_c)][static_cast<std::size_t>(in_i)];
+    }
+
+    // ---- static variables (mod_yacc.y:487-506) ----
+    MifInstVarData& static_var_inst(int s) { return inst_.inst_var[static_cast<std::size_t>(s)]; }
+    MifValue& static_var(int s, int i = 0) { return static_var_inst(s).element[static_cast<std::size_t>(i)]; }
+    void (*&callback())(MifInstance&, int) { return inst_.callback; }
+
+    // ---- event support library (cmevt.c, evtload.c:497-536, cm.c) ----
+    // cm_event_alloc (cmevt.c:63-139)
+    void event_alloc(int tag, int bytes);
+    // cm_event_get_ptr (cmevt.c:157-218); nullptr on error.
+    void* event_get_ptr(int tag, int timepoint);
+    // cm_event_queue (cmevt.c:231-258); returns kMifOk or kMifError.
+    int event_queue(double time);
+    // cm_schedule_output (evtload.c:497-536)
+    bool schedule_output(unsigned conn_index, unsigned port_index, double delay,
+                         const EventValue& value);
+    bool schedule_output(unsigned conn_index, unsigned port_index, double delay,
+                         const Digital& value) {
+        EventValue v;
+        v.digital = value;
+        return schedule_output(conn_index, port_index, delay, v);
+    }
+    // cm_probe_node (cm.c:887-927): resolves the node with `value` in place
+    // of this port's driver value; the result is written back to `value`.
+    bool probe_node(unsigned conn_index, unsigned port_index, EventValue& value);
+    // cm_is_inertial (icm/dlmain.c:597-614)
+    bool is_inertial(InertialParam param) const;
+    // cm_analog_set_temp_bkpt (cm.c:419-447)
+    int analog_set_temp_bkpt(double time);
+    // cm_analog_set_perm_bkpt (cm.c:468-483)
+    int analog_set_perm_bkpt(double time);
+    // cm_message_send (cm.c:665-678)
+    int message_send(const std::string& msg);
+    // cm_message_get_errmsg (cm.c:395-398)
+    const char* errmsg() const;
+
+private:
+    EventKernel& kernel_;
+    MifInstance& inst_;
+    MifCircuitData circuit_;
+};
+
+}  // namespace neospice::event

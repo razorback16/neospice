@@ -22,6 +22,9 @@ add_executable(neospice_tests
     unit/test_amd.cpp
     unit/test_btf.cpp
     unit/test_event_registry.cpp
+    unit/test_event_types.cpp
+    unit/test_event_kernel.cpp
+    unit/test_event_replay.cpp
     unit/test_udevices_api.cpp
     unit/test_udevices_decks.cpp
     unit/test_udevices_golden.cpp
@@ -150,6 +153,7 @@ add_executable(neospice_tests
     unit/test_ltra47.cpp
     framework/ngspice_runner.cpp
     framework/comparator.cpp
+    framework/evt_trace.cpp
 )
 
 target_link_directories(neospice_tests PRIVATE ${NGSPICE_LIBRARY_DIRS})

@@ -1,0 +1,98 @@
+// cm_... support functions for code models (xspice/cm/cmevt.c, cm.c,
+// evtload.c, icm/dlmain.c) on the per-run event kernel.
+#include "event/model.hpp"
+
+#include "event/kernel.hpp"
+
+#include <cmath>
+
+namespace neospice::event {
+
+// cm_event_alloc (cmevt.c:63-139) acts on g_mif_info.instance, which EVTload
+// and MIFload set to the called instance.
+void CallContext::event_alloc(int tag, int bytes) {
+    kernel_.event_alloc(*kernel_.mif().instance, tag, bytes);
+}
+
+// cm_event_get_ptr (cmevt.c:157-218)
+void* CallContext::event_get_ptr(int tag, int timepoint) {
+    return kernel_.event_get_ptr(*kernel_.mif().instance, tag, timepoint);
+}
+
+// cm_event_queue (cmevt.c:231-258): rejected when the time is before the
+// current event step, or equal to it during an EVENT call. ANALOG calls may
+// queue at the current step (cmevt.c:245-247).
+int CallContext::event_queue(double time) {
+    return kernel_.event_queue(*kernel_.mif().instance, time);
+}
+
+// cm_schedule_output (evtload.c:497-536)
+bool CallContext::schedule_output(unsigned conn_index, unsigned port_index, double delay,
+                                  const EventValue& value) {
+    return kernel_.schedule_output(conn_index, port_index, delay, value);
+}
+
+// cm_probe_node (cm.c:887-927)
+bool CallContext::probe_node(unsigned conn_index, unsigned port_index, EventValue& value) {
+    return kernel_.probe_node(conn_index, port_index, value);
+}
+
+// cm_is_inertial (icm/dlmain.c:597-614); digital_delay_type values from
+// include/ngspice/inertial.h:7-10.
+bool CallContext::is_inertial(InertialParam param) const {
+    constexpr int kDefaultTransport = 0;
+    constexpr int kOverrideTransport = 2;
+    const EventKernel::Options& options = kernel_.options();
+    if (options.has_digital_delay_type) {
+        int cvar = options.digital_delay_type;
+        if (cvar >= kOverrideTransport) return cvar > kOverrideTransport;
+        if (param == InertialParam::NotSet) return cvar != kDefaultTransport;
+        return param != InertialParam::Off;
+    }
+    return param == InertialParam::On;
+}
+
+// cm_analog_set_temp_bkpt (cm.c:419-447)
+int CallContext::analog_set_temp_bkpt(double time) {
+    const HostState& ckt = kernel_.host();
+    MifInfo& mif = kernel_.mif();
+
+    if (time < ((ckt.time - ckt.delta) + ckt.min_break)) {
+        mif.errmsg = "ERROR - cm_analog_set_temp_bkpt() - Time < last accepted timepoint\n";
+        return kMifError;
+    }
+
+    if ((ckt.has_breaks && (std::fabs(time - ckt.breaks[0]) < ckt.min_break ||
+                            std::fabs(time - ckt.breaks[1]) < ckt.min_break)) ||
+        std::fabs(time - ckt.time) < ckt.min_break) {
+        mif.errmsg = "WARNING - time is too close to existing break.";
+        return kMifError;
+    }
+
+    if (time < mif.breakpoint.current) mif.breakpoint.current = time;
+
+    return kMifOk;
+}
+
+// cm_analog_set_perm_bkpt (cm.c:468-483)
+int CallContext::analog_set_perm_bkpt(double time) {
+    const HostState& ckt = kernel_.host();
+    if (time < (ckt.time + ckt.min_break))
+        return analog_set_temp_bkpt(time);
+    else if (AnalogServices* services = kernel_.analog_services())
+        services->set_break(time);
+    return kMifOk;
+}
+
+// cm_message_send (cm.c:665-678): printed to stdout with the instance name.
+int CallContext::message_send(const std::string& msg) {
+    const MifInstance* here = kernel_.mif().instance;
+    kernel_.add_diagnostic(false, "\nInstance: " + (here ? here->name : std::string()) +
+                                      "   Message: " + msg + "\n");
+    return 0;
+}
+
+// cm_message_get_errmsg (cm.c:395-398)
+const char* CallContext::errmsg() const { return kernel_.mif().errmsg; }
+
+}  // namespace neospice::event

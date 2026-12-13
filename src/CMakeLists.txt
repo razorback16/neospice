@@ -87,6 +87,9 @@ add_library(neospice_lib
     parser/netlist_parser.cpp
     event/models/ifspec_tables.cpp
     event/models/registry.cpp
+    event/types.cpp
+    event/kernel.cpp
+    event/model.cpp
     parser/freq_card.cpp
     parser/udevices/context.cpp
     parser/udevices/instance.cpp
