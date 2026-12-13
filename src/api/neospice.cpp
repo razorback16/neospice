@@ -167,36 +167,7 @@ bool listing_model_match(const std::string& token, const std::string& model) {
 std::string listing_upper(std::string s) {
     constexpr std::size_t kLbsizeSp = 4096;
     if (s.size() > kLbsizeSp - 1) s.resize(kLbsizeSp - 1);
-    const auto pre = [&](const char* p) {
-        const std::size_t n = std::strlen(p);
-        if (s.size() < n) return false;
-        for (std::size_t i = 0; i < n; ++i)
-            if (std::tolower(static_cast<unsigned char>(s[i])) != p[i]) return false;
-        return true;
-    };
-    if (!s.empty() && !std::isspace(static_cast<unsigned char>(s[0])) &&
-        !std::isprint(static_cast<unsigned char>(s[0])) &&
-        (s.size() == 1 || std::isspace(static_cast<unsigned char>(s[1])))) {
-        s[0] = '*';
-        return s;
-    }
-    bool keepquotes = pre(".param");
-    keepquotes = keepquotes || (pre(".subckt") && s.find("=\"") != std::string::npos);
-    keepquotes = keepquotes || (!s.empty() && s[0] == 'x' && s.find('"') != std::string::npos);
-    std::size_t i = 0;
-    while (i < s.size()) {
-        if (s[i] == '"') {
-            if (!keepquotes) s[i++] = ' ';
-            while (i < s.size() && s[i] != '"') ++i;
-            if (i >= s.size()) continue;
-            if (s[i] == '"' && !keepquotes) s[i] = ' ';
-        }
-        const unsigned char c = static_cast<unsigned char>(s[i]);
-        if (!std::isspace(c) && !std::isprint(c)) s[i] = '_';
-        if (std::isupper(static_cast<unsigned char>(s[i])))
-            s[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
-        ++i;
-    }
+    inp_casefix(s);
     return s;
 }
 

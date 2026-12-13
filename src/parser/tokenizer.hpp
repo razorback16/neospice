@@ -90,6 +90,26 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist,
 // .param regrouping, on every card.
 void finish_card_tokens(std::vector<TokenizedLine>& lines);
 
+// ngspice 47 inp_casefix (frontend/inpcom.c:3476-3535) on the text of one
+// card, in the C locale: a card that is one character that is neither
+// printable nor white space, alone or followed by white space, becomes a
+// comment ('*' replaces that character). Otherwise every character outside a
+// double-quoted string that is neither printable nor white space becomes '_',
+// and letters are lowercased. A double quote becomes a blank unless the card
+// keeps its quotes (.param cards, .subckt cards with `="`, x cards with a
+// quote); a card that keeps its quotes has no quoted string, so its quoted
+// text is converted too. In a .model card the first `file="..."` (XSPICE
+// file input) is left as it is. blank_quotes = false leaves the quote
+// characters in place and changes nothing else.
+void inp_casefix(std::string& card, bool blank_quotes = true);
+
+// inp_casefix on every card, as inp_spsource applies it after inp_readall
+// (frontend/inp.c:813-817), before subcircuit expansion: every card except
+// .plot and .print (whose text 47 leaves as it is). The cards keep their
+// double quotes, which later steps read as 47 reads its blanks. A card that
+// becomes a comment is removed.
+void casefix_cards(std::vector<TokenizedLine>& lines);
+
 // Split the text of one card into tokens: on white space, keeping each {...}
 // group whole. A ';' outside braces ends the card, and so does a first token
 // that begins with '$'.

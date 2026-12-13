@@ -1998,6 +1998,9 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     fix_temper_in_param(prepared.lines);
     if (ps_mode(dialect_)) pspice_tc_compat(prepared.lines);
     behavioral_passive_compat(prepared.lines);
+    // inp_spsource runs inp_casefix on every card after inp_readall and
+    // before subcircuit expansion (inp.c:813-817).
+    casefix_cards(prepared.lines);
     pass0_extract_subcircuits(prepared.lines, prepared.subcircuit_defs);
     return prepared;
 }
@@ -7472,6 +7475,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
     fix_temper_in_param(lines);
     if (ps_mode(d)) pspice_tc_compat(lines);
     behavioral_passive_compat(lines);
+    casefix_cards(lines);
 
     // Create temporary circuit and state for extraction passes
     Circuit tmp_ckt;

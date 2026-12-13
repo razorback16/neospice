@@ -370,3 +370,50 @@ TEST(ModelCards, OutOfRangeLevelIsLevelOne) {
     EXPECT_EQ(model_level_value(-1e12), 1);
     EXPECT_EQ(model_level_value(std::nan("")), 1);
 }
+
+// ngspice 47 inp_casefix (inpcom.c:3476-3535).
+TEST(InpCasefix, NonPrintableCharacters) {
+    std::string s = "r1 a\x7f" "b 0 1K";
+    inp_casefix(s);
+    EXPECT_EQ(s, "r1 a_b 0 1k");
+    s = "r1 \"A\x7f\" 0 1";  // quoted text is skipped, the quotes become blanks
+    inp_casefix(s);
+    EXPECT_EQ(s, "r1  A\x7f  0 1");
+    s = "r1 \"A\x7f\" 0 1";
+    inp_casefix(s, false);
+    EXPECT_EQ(s, "r1 \"A\x7f\" 0 1");
+    s = "x1 a\x01 \"B\x02\" sub";  // keepquotes: no quoted string
+    inp_casefix(s);
+    EXPECT_EQ(s, "x1 a_ \"b_\" sub");
+    s = ".model m d_state(state_file=\"Q\x7f.TXT\" A=\x7f)";
+    inp_casefix(s);
+    EXPECT_EQ(s, ".model m d_state(state_file=\"Q\x7f.TXT\" a=_)");
+    s = "\xc2\xb5" "x 1";
+    inp_casefix(s);
+    EXPECT_EQ(s, "__x 1");
+    s = "\x1a";
+    inp_casefix(s);
+    EXPECT_EQ(s, "*");
+    s = "\x1a 1 2";
+    inp_casefix(s);
+    EXPECT_EQ(s, "* 1 2");
+    s = "\x1a" "a 1 2";
+    inp_casefix(s);
+    EXPECT_EQ(s, "_a 1 2");
+}
+
+// inp_spsource (inp.c:813-817) casefixes every card but .plot and .print and
+// drops a card that became a comment.
+TEST(InpCasefix, Cards) {
+    std::vector<TokenizedLine> lines(4);
+    lines[0].tokens = {"r1", "a\x7f", "0", "1"};
+    lines[1].tokens = {"\x1a"};
+    lines[2].tokens = {".print", "v(a\x7f)"};
+    lines[3].tokens = {"x1", "\"n\x7f", "m\"", "sub"};
+    casefix_cards(lines);
+    ASSERT_EQ(lines.size(), 3u);
+    EXPECT_EQ(lines[0].tokens, (std::vector<std::string>{"r1", "a_", "0", "1"}));
+    EXPECT_EQ(lines[1].tokens, (std::vector<std::string>{".print", "v(a\x7f)"}));
+    EXPECT_EQ(lines[2].tokens, (std::vector<std::string>{"x1", "\"n_", "m\"", "sub"}));
+}
+

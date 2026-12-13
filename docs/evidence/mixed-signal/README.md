@@ -19,14 +19,31 @@
   --accepted` passes such a deck only when its exit status, raw file, signal
   names and grid are identical and its log has exactly the listed hash. Any
   other change still fails, and so does an entry whose change did not happen.
-  Two categories exist. `translator-warning-ngspice47` covers decks whose
-  stdout gains ngspice 47's U-device translator lines. Every entry records the
-  ngspice 47 comparison for the same deck and invocation: either the lines
-  match 47's, or 47 stops before it translates, with the stage named.
-  `a-card-refusal-text` covers decks whose A-device refusal now says that
-  event simulation is not yet available. `tools/accepted_log_changes.py`
-  builds the file from the changed decks. It runs the frozen binary and the
-  new one, and ngspice 47 where needed.
+  Every entry records the ngspice 47 comparison for the same deck and
+  invocation. The categories:
+  - `translator-warning-ngspice47`: stdout gains ngspice 47's U-device
+    translator lines; they match 47's, or 47 stops before it translates, with
+    the stage named.
+  - `inp-casefix-ngspice47`: names in neospice's messages have the characters
+    that are neither printable nor white space replaced by `_`, as ngspice 47
+    `inp_casefix` does to every card before expansion (`inp.c:813-817`). The
+    evidence is `match` (each changed name is a token of 47's output or of a
+    raw variable name), `fails-before-casefix` (47 stops at its UTF-8 check or
+    at an include file it cannot read) or `fails-before-card` (47 stops in the
+    numparam substitution, before any card is parsed). A translator entry whose
+    log also changed this way keeps its category and records the casefix
+    evidence under `inp_casefix`.
+  - `a-card-model-name-mif-gettok`: an `A` card's model name as `MIF_INP2A`
+    reads it; the deck still fails with "unable to find definition of model".
+  - `numparam-code-model-value-ngspice47`: a code-model `.model` value that
+    numparam cannot evaluate stops the deck as in 47.
+  `tools/accepted_log_changes.py` builds the translator and casefix entries
+  from the changed decks. It runs the frozen binary and the new one, and
+  ngspice 47 where needed; `--merge` keeps the other entries.
+- `success-to-failure.md`: the decks whose outcome a port of ngspice 47's UTF-8
+  check would change (594 successes that 47 stops at that check, three raw
+  files that would take 47's micro-sign values), with the ngspice 47 result of
+  each. The port is not in the tree.
 
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).

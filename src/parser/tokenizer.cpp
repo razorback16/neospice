@@ -544,6 +544,91 @@ void finish_card_tokens(std::vector<TokenizedLine>& lines) {
     }
 }
 
+// isspace_c and isprint_c (include/ngspice/ngspice.h:352-354) in the C
+// locale, which ngspice 47 never changes.
+static bool c_isspace(unsigned char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+static bool c_isprint(unsigned char c) { return c >= 0x20 && c <= 0x7e; }
+
+// inp_casefix (inpcom.c:3476-3535), statement for statement. The end of the
+// string stands for 47's '\0'.
+void inp_casefix(std::string& s, bool blank_quotes) {
+    const std::size_t n = s.size();
+    auto at = [&](std::size_t i) -> unsigned char {
+        return i < n ? static_cast<unsigned char>(s[i]) : 0;
+    };
+    // inpcom.c:3480-3484: a single non-printable character.
+    if (n > 0 && !c_isspace(at(0)) && !c_isprint(at(0)) && (at(1) == 0 || c_isspace(at(1)))) {
+        s[0] = '*';
+        return;
+    }
+    // inpcom.c:3488-3497: the XSPICE code-model file input.
+    std::size_t tmpstr = std::string::npos;
+    if (line_ciprefix(".model", s)) tmpstr = s.find("file=\"");
+    // inpcom.c:3499-3504.
+    bool keepquotes = line_ciprefix(".param", s);
+    keepquotes = keepquotes || (line_ciprefix(".subckt", s) && s.find("=\"") != std::string::npos);
+    keepquotes = keepquotes || (at(0) == 'x' && s.find('"') != std::string::npos);
+    std::size_t i = 0;
+    while (i < n) {
+        // inpcom.c:3507-3518.
+        if (i == tmpstr) {
+            i += 6;
+            while (i < n && s[i] != '"') ++i;
+            if (i < n) ++i;
+            if (i >= n) break;
+        }
+        // inpcom.c:3520-3529.
+        if (s[i] == '"') {
+            if (!keepquotes) {
+                if (blank_quotes) s[i] = ' ';
+                ++i;
+            }
+            while (i < n && s[i] != '"') ++i;
+            if (i >= n) continue;
+            if (s[i] == '"' && !keepquotes && blank_quotes) s[i] = ' ';
+        }
+        // inpcom.c:3530-3533.
+        if (!c_isspace(at(i)) && !c_isprint(at(i))) s[i] = '_';
+        s[i] = lower_c(s[i]);
+        ++i;
+    }
+}
+
+void casefix_cards(std::vector<TokenizedLine>& lines) {
+    std::size_t out = 0;
+    for (std::size_t k = 0; k < lines.size(); ++k) {
+        auto& tokens = lines[k].tokens;
+        bool comment = false;
+        // inp.c:814-817: the first token, then the card unless it is .plot or
+        // .print.
+        if (!tokens.empty()) {
+            std::string first = tokens[0];
+            inp_casefix(first);
+            if (first != ".plot" && first != ".print") {
+                std::string text;
+                for (std::size_t t = 0; t < tokens.size(); ++t) {
+                    if (t > 0) text += ' ';
+                    text += tokens[t];
+                }
+                inp_casefix(text, false);
+                if (tokens[0].size() == 1 && text[0] == '*' && tokens[0][0] != '*') {
+                    comment = true;
+                } else {
+                    std::size_t pos = 0;
+                    for (auto& token : tokens) {
+                        token.assign(text, pos, token.size());
+                        pos += token.size() + 1;
+                    }
+                }
+            }
+        }
+        if (comment) continue;
+        if (out != k) lines[out] = std::move(lines[k]);
+        ++out;
+    }
+    lines.resize(out);
+}
+
 std::vector<std::string> split_card_tokens(const std::string& text) {
     return split_tokens(text);
 }
