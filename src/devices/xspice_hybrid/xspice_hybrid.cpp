@@ -17,6 +17,8 @@ NgspiceDeviceType XspiceHybridDevice::device_type_for(std::string_view spice_mod
     if (name == "dac_bridge") return NgspiceDeviceType::xspice_dac_bridge;
     if (name == "bidi_bridge") return NgspiceDeviceType::xspice_bidi_bridge;
     if (name == "d_osc") return NgspiceDeviceType::xspice_d_osc;
+    if (name == "d_pwm") return NgspiceDeviceType::xspice_d_pwm;
+    if (name == "real_to_v") return NgspiceDeviceType::xspice_real_to_v;
     if (name == "gain") return NgspiceDeviceType::xspice_gain;
     if (name == "summer") return NgspiceDeviceType::xspice_summer;
     return NgspiceDeviceType::unknown;

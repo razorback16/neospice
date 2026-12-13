@@ -10,7 +10,7 @@ namespace neospice::event::models {
 struct CodeModelLookup {
     // Null when the name is not a known code model.
     const CodeModelSpec* spec = nullptr;
-    // True once the model has a translation; the parser refuses a known but
+    // True once the model constructor returns a model; the parser refuses a known but
     // untranslated model with an error naming it.
     bool implemented = false;
 };

@@ -126,6 +126,17 @@ add_library(neospice_lib
     event/models/digital/d_tff.cpp
     event/models/digital/d_srff.cpp
     event/models/digital/d_osc.cpp
+    event/models/digital/d_source.cpp
+    event/models/digital/d_state.cpp
+    event/models/digital/d_ram.cpp
+    event/models/digital/d_fdiv.cpp
+    event/models/digital/d_lut.cpp
+    event/models/digital/d_genlut.cpp
+    event/models/digital/d_pwm.cpp
+    event/models/xtraevt/d_to_real.cpp
+    event/models/xtraevt/real_delay.cpp
+    event/models/xtraevt/real_gain.cpp
+    event/models/xtraevt/real_to_v.cpp
     parser/freq_card.cpp
     parser/front_end_variables.cpp
     parser/udevice_stage.cpp

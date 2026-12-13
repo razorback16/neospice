@@ -30,7 +30,18 @@ namespace neospice::event::models::digital {
     X(d_srlatch) \
     X(d_tff) \
     X(d_srff) \
-    X(d_osc)
+    X(d_osc) \
+    X(d_source) \
+    X(d_state) \
+    X(d_ram) \
+    X(d_fdiv) \
+    X(d_lut) \
+    X(d_genlut) \
+    X(d_pwm) \
+    X(d_to_real) \
+    X(real_delay) \
+    X(real_gain) \
+    X(real_to_v)
 
 #define X(name) std::unique_ptr<EventModel> make_##name();
 NEOSPICE_EVENT_MODELS(X)
