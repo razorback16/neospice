@@ -1,0 +1,140 @@
+Unknown-valued stimulus on the sequential models, coverage of the unknown-output and jk-evaluation branches
+* Tests: d_dff, d_jkff, d_dlatch and d_srlatch with random three-level (0, 5, 2.5 V) pwl
+* stimulus so inputs sit in the adc unknown band, set and reset tied together in four instances
+* of each model so they change at the same time (generated from seed 2).
+* ngspice 47 source: xspice/icm/digital/{d_dff,d_jkff,d_dlatch,d_srlatch}/cfunc.mod.
+vclk clk 0 pwl(0.0000e+00 2.5 1.0576e-08 2.5 1.1028e-08 0 5.5029e-08 0 5.6103e-08 5 7.4266e-08 5 7.4807e-08 0 1.5427e-07 0 1.5473e-07 5 1.9853e-07 5 1.9971e-07 0 2.1213e-07 0 2.1308e-07 5 2.3290e-07 5 2.3345e-07 0 2.5096e-07 0 2.5158e-07 5 2.9238e-07 5 2.9297e-07 0 3.0598e-07 0 3.0698e-07 5 3.2162e-07 5 3.2256e-07 2.5 3.3723e-07 2.5 3.3799e-07 0 3.7000e-07 0 3.7055e-07 5 3.8201e-07 5 3.8298e-07 2.5 3.9582e-07 2.5 3.9631e-07 0 4.0569e-07 0 4.0602e-07 5 4.2142e-07 5 4.2174e-07 0 4.5000e-07 0)
+vdat dat 0 pwl(0.0000e+00 5 9.9554e-09 5 1.0392e-08 2.5 3.5734e-08 2.5 3.6338e-08 0 3.7954e-08 0 3.8799e-08 5 7.7511e-08 5 7.8675e-08 0 8.4769e-08 0 8.5657e-08 2.5 1.0593e-07 2.5 1.0628e-07 0 1.1663e-07 0 1.1781e-07 5 1.2080e-07 5 1.2150e-07 0 1.5598e-07 0 1.5642e-07 5 1.6369e-07 5 1.6464e-07 0 2.0163e-07 0 2.0262e-07 5 2.2934e-07 5 2.3019e-07 2.5 2.4387e-07 2.5 2.4426e-07 5 2.5247e-07 5 2.5334e-07 0 2.5901e-07 0 2.5937e-07 5 2.6357e-07 5 2.6452e-07 0 2.8324e-07 0 2.8367e-07 5 2.9083e-07 5 2.9124e-07 0 3.0515e-07 0 3.0547e-07 5 3.2382e-07 5 3.2475e-07 0 3.3161e-07 0 3.3263e-07 5 3.4051e-07 5 3.4145e-07 2.5 3.8168e-07 2.5 3.8242e-07 0 3.9081e-07 0 3.9174e-07 5 3.9391e-07 5 3.9430e-07 2.5 3.9970e-07 2.5 4.0073e-07 5 4.0333e-07 5 4.0424e-07 2.5 4.1892e-07 2.5 4.1983e-07 5 4.2521e-07 5 4.2565e-07 0 4.3042e-07 0 4.3137e-07 5 4.3672e-07 5 4.3788e-07 0 4.3968e-07 0 4.4069e-07 2.5 4.5000e-07 2.5)
+vjj jj 0 pwl(0.0000e+00 5 1.9588e-08 5 2.0242e-08 2.5 2.2207e-08 2.5 2.3146e-08 5 4.8065e-08 5 4.8958e-08 2.5 6.1908e-08 2.5 6.2570e-08 5 7.8986e-08 5 8.0110e-08 2.5 9.8833e-08 2.5 9.9645e-08 0 1.1089e-07 0 1.1128e-07 2.5 1.3615e-07 2.5 1.3712e-07 0 1.5789e-07 0 1.5874e-07 5 1.6907e-07 5 1.7001e-07 0 1.7171e-07 0 1.7249e-07 2.5 2.1251e-07 2.5 2.1284e-07 5 2.1506e-07 5 2.1605e-07 0 2.2209e-07 0 2.2314e-07 5 2.3411e-07 5 2.3475e-07 0 2.5261e-07 0 2.5324e-07 2.5 2.7995e-07 2.5 2.8043e-07 5 3.0473e-07 5 3.0530e-07 2.5 3.1590e-07 2.5 3.1678e-07 0 3.2601e-07 0 3.2706e-07 5 3.2908e-07 5 3.2992e-07 0 3.3251e-07 0 3.3309e-07 5 3.5010e-07 5 3.5050e-07 2.5 3.6135e-07 2.5 3.6197e-07 0 3.8058e-07 0 3.8100e-07 5 4.0534e-07 5 4.0585e-07 0 4.0836e-07 0 4.0882e-07 2.5 4.1141e-07 2.5 4.1244e-07 0 4.2876e-07 0 4.2973e-07 2.5 4.5000e-07 2.5)
+vkk kk 0 pwl(0.0000e+00 2.5 4.4803e-08 2.5 4.5168e-08 5 5.2330e-08 5 5.3492e-08 0 6.2647e-08 0 6.3818e-08 5 1.0532e-07 5 1.0616e-07 2.5 1.2042e-07 2.5 1.2086e-07 5 1.2904e-07 5 1.2947e-07 0 1.3788e-07 0 1.3823e-07 2.5 1.4741e-07 2.5 1.4849e-07 5 1.5793e-07 5 1.5878e-07 2.5 1.6460e-07 2.5 1.6559e-07 0 1.9569e-07 0 1.9647e-07 5 2.0839e-07 5 2.0909e-07 2.5 2.1618e-07 2.5 2.1727e-07 5 2.2924e-07 5 2.3038e-07 0 2.5583e-07 0 2.5613e-07 2.5 2.5847e-07 2.5 2.5879e-07 0 2.8639e-07 0 2.8712e-07 2.5 2.8908e-07 2.5 2.8951e-07 5 3.0943e-07 5 3.1023e-07 0 3.1287e-07 0 3.1378e-07 5 3.1714e-07 5 3.1786e-07 0 3.2009e-07 0 3.2070e-07 5 3.4759e-07 5 3.4853e-07 2.5 4.1309e-07 2.5 4.1357e-07 0 4.2102e-07 0 4.2168e-07 5 4.5000e-07 5)
+ven en 0 pwl(0.0000e+00 0 4.7316e-08 0 4.8248e-08 5 6.1615e-08 5 6.2041e-08 2.5 8.2015e-08 2.5 8.3175e-08 0 1.1096e-07 0 1.1152e-07 5 1.1284e-07 5 1.1388e-07 0 1.3439e-07 0 1.3507e-07 5 1.4381e-07 5 1.4488e-07 0 1.9378e-07 0 1.9475e-07 5 1.9661e-07 5 1.9706e-07 0 2.0803e-07 0 2.0868e-07 2.5 2.2228e-07 2.5 2.2301e-07 0 2.2552e-07 0 2.2612e-07 2.5 2.2746e-07 2.5 2.2854e-07 5 2.7567e-07 5 2.7626e-07 0 2.8660e-07 0 2.8764e-07 5 2.8948e-07 5 2.8980e-07 2.5 3.1043e-07 2.5 3.1088e-07 0 3.2064e-07 0 3.2135e-07 5 3.3181e-07 5 3.3298e-07 0 3.3438e-07 0 3.3547e-07 5 3.5702e-07 5 3.5768e-07 0 3.8386e-07 0 3.8482e-07 2.5 3.8977e-07 2.5 3.9043e-07 5 3.9671e-07 5 3.9706e-07 0 4.5000e-07 0)
+vss ss 0 pwl(0.0000e+00 0 9.9007e-09 0 1.0905e-08 5 3.3316e-08 5 3.4047e-08 0 3.8420e-08 0 3.9302e-08 5 7.3179e-08 5 7.3798e-08 2.5 8.3289e-08 2.5 8.3913e-08 0 1.2323e-07 0 1.2378e-07 5 1.5306e-07 5 1.5367e-07 0 1.6185e-07 0 1.6305e-07 5 1.9948e-07 5 1.9994e-07 0 2.0893e-07 0 2.1010e-07 5 2.1949e-07 5 2.2060e-07 0 2.2354e-07 0 2.2468e-07 5 2.2648e-07 5 2.2688e-07 2.5 2.5496e-07 2.5 2.5576e-07 0 2.5677e-07 0 2.5752e-07 5 2.6618e-07 5 2.6695e-07 0 2.9521e-07 0 2.9622e-07 5 3.0249e-07 5 3.0296e-07 2.5 3.1452e-07 2.5 3.1556e-07 5 3.3608e-07 5 3.3661e-07 0 3.3956e-07 0 3.4037e-07 5 3.5407e-07 5 3.5456e-07 0 3.8352e-07 0 3.8438e-07 2.5 3.8918e-07 2.5 3.8999e-07 5 4.1086e-07 5 4.1158e-07 2.5 4.3427e-07 2.5 4.3538e-07 5 4.5000e-07 5)
+vrr rr 0 pwl(0.0000e+00 5 2.3286e-08 5 2.4226e-08 2.5 4.0207e-08 2.5 4.0821e-08 5 4.2287e-08 5 4.2744e-08 2.5 8.0711e-08 2.5 8.1654e-08 0 9.1016e-08 0 9.1677e-08 5 9.3089e-08 5 9.3399e-08 0 1.0541e-07 0 1.0600e-07 2.5 1.0805e-07 2.5 1.0891e-07 5 1.1080e-07 5 1.1112e-07 0 1.3106e-07 0 1.3137e-07 5 1.4296e-07 5 1.4356e-07 0 1.5211e-07 0 1.5282e-07 5 1.5751e-07 5 1.5814e-07 0 1.6891e-07 0 1.6937e-07 2.5 1.7145e-07 2.5 1.7231e-07 5 1.7448e-07 5 1.7556e-07 0 1.8804e-07 0 1.8834e-07 2.5 1.9825e-07 2.5 1.9916e-07 5 2.2257e-07 5 2.2363e-07 2.5 2.3177e-07 2.5 2.3290e-07 5 2.5591e-07 5 2.5638e-07 0 3.0656e-07 0 3.0710e-07 5 3.1541e-07 5 3.1651e-07 2.5 3.4209e-07 2.5 3.4241e-07 0 3.5500e-07 0 3.5541e-07 5 3.7019e-07 5 3.7126e-07 2.5 3.8669e-07 2.5 3.8713e-07 5 3.8984e-07 5 3.9041e-07 0 4.1260e-07 0 4.1304e-07 2.5 4.1410e-07 2.5 4.1449e-07 0 4.1650e-07 0 4.1768e-07 2.5 4.3919e-07 2.5 4.4035e-07 0 4.5000e-07 0)
+vset set 0 pwl(0.0000e+00 0 5.7733e-08 0 5.8156e-08 5 7.5663e-08 5 7.6765e-08 0 1.9062e-07 0 1.9153e-07 5 2.0239e-07 5 2.0321e-07 2.5 2.6632e-07 2.5 2.6721e-07 0 3.4633e-07 0 3.4676e-07 2.5 3.7503e-07 2.5 3.7596e-07 5 4.0107e-07 5 4.0198e-07 2.5 4.2717e-07 2.5 4.2792e-07 0 4.5000e-07 0)
+vrst rst 0 pwl(0.0000e+00 5 6.9923e-09 5 7.6466e-09 0 9.2247e-08 0 9.3128e-08 2.5 9.9373e-08 2.5 9.9674e-08 0 1.4853e-07 0 1.4956e-07 2.5 1.7529e-07 2.5 1.7603e-07 0 1.8439e-07 0 1.8485e-07 2.5 1.8991e-07 2.5 1.9069e-07 5 2.0695e-07 5 2.0767e-07 2.5 2.4422e-07 2.5 2.4501e-07 5 2.4911e-07 5 2.5015e-07 0 3.1387e-07 0 3.1432e-07 2.5 3.3217e-07 2.5 3.3315e-07 0 3.6473e-07 0 3.6523e-07 5 3.8718e-07 5 3.8783e-07 0 4.0100e-07 0 4.0214e-07 2.5 4.2621e-07 2.5 4.2676e-07 0 4.3086e-07 0 4.3203e-07 5 4.4182e-07 5 4.4261e-07 0 4.5000e-07 0)
+vsr sr 0 pwl(0.0000e+00 2.5 5.4289e-09 2.5 6.0596e-09 0 1.0910e-08 0 1.1435e-08 5 5.6273e-08 5 5.6639e-08 2.5 8.9058e-08 2.5 9.0167e-08 0 1.2913e-07 0 1.2945e-07 5 1.4368e-07 5 1.4417e-07 0 1.6570e-07 0 1.6684e-07 5 1.9175e-07 5 1.9285e-07 0 2.0337e-07 0 2.0372e-07 5 2.3347e-07 5 2.3458e-07 0 3.3898e-07 0 3.4017e-07 2.5 3.4661e-07 2.5 3.4710e-07 0 3.7753e-07 0 3.7828e-07 2.5 4.0574e-07 2.5 4.0691e-07 0 4.5000e-07 0)
+vhi hi 0 pwl(0.0000e+00 5 4.5000e-07 5)
+vrb rb 0 pwl(0.0000e+00 2.5 4.0000e-08 2.5 4.0800e-08 5 1.2000e-07 5 1.2080e-07 0 4.5000e-07 0)
+vlo lo 0 pwl(0.0000e+00 0 4.5000e-07 0)
+vsp sp 0 pwl(0.0000e+00 0 2.0000e-08 0 2.0800e-08 5 4.0000e-08 5 4.0800e-08 0 4.5000e-07 0)
+vdp dp 0 pwl(0.0000e+00 0 6.0000e-08 0 6.0800e-08 5 1.0000e-07 5 1.0080e-07 0 4.5000e-07 0)
+vrq rq 0 pwl(0.0000e+00 0 8.0000e-08 0 8.0800e-08 5 9.0000e-08 5 9.0800e-08 0 4.5000e-07 0)
+ab_clk [clk] [d_clk] adc1
+ab_dat [dat] [d_dat] adc1
+ab_jj [jj] [d_jj] adc1
+ab_kk [kk] [d_kk] adc1
+ab_en [en] [d_en] adc1
+ab_ss [ss] [d_ss] adc1
+ab_rr [rr] [d_rr] adc1
+ab_set [set] [d_set] adc1
+ab_rst [rst] [d_rst] adc1
+ab_sr [sr] [d_sr] adc1
+ab_hi [hi] [d_hi] adc1
+ab_rb [rb] [d_rb] adc1
+ab_lo [lo] [d_lo] adc1
+ab_sp [sp] [d_sp] adc1
+ab_dp [dp] [d_dp] adc1
+ab_rq [rq] [d_rq] adc1
+a100 d_dat d_clk ~d_set d_rst q100 qn100 m100
+.model m100 d_dff (clk_delay=5.37n set_delay=3.96n reset_delay=2.60n ic=2 rise_delay=3.43n fall_delay=2.54n)
+a101 d_dat d_clk ~d_set d_rst q101 qn101 m101
+.model m101 d_dff (clk_delay=3.66n set_delay=5.08n reset_delay=4.51n ic=2 rise_delay=5.67n fall_delay=1.28n)
+a102 d_dat d_clk d_set d_rst q102 qn102 m102
+.model m102 d_dff (clk_delay=2.07n set_delay=4.13n reset_delay=5.92n ic=2 rise_delay=1.83n fall_delay=3.23n)
+a103 ~d_dat d_clk d_set ~d_rst q103 qn103 m103
+.model m103 d_dff (clk_delay=2.42n set_delay=1.18n reset_delay=4.13n ic=2 rise_delay=4.35n fall_delay=4.04n)
+a104 d_dat d_clk null null q104 qn104 m104
+.model m104 d_dff (clk_delay=1.42n set_delay=4.40n reset_delay=4.36n ic=0 rise_delay=5.20n fall_delay=5.63n)
+a105 d_dat d_clk ~d_set ~d_rst q105 qn105 m105
+.model m105 d_dff (clk_delay=1.92n set_delay=4.99n reset_delay=2.99n ic=2 rise_delay=3.48n fall_delay=2.40n)
+a106 d_dat d_clk d_set ~d_rst q106 null m106
+.model m106 d_dff (clk_delay=1.47n set_delay=2.23n reset_delay=1.92n ic=2 rise_delay=2.25n fall_delay=5.58n)
+a107 d_dat ~d_clk d_sr d_sr q107 qn107 m107
+.model m107 d_dff (clk_delay=2.44n set_delay=1.89n reset_delay=1.13n ic=2 rise_delay=3.38n fall_delay=3.63n)
+a108 ~d_dat ~d_clk d_sr d_sr q108 qn108 m108
+.model m108 d_dff (clk_delay=3.20n set_delay=4.95n reset_delay=2.68n ic=1 rise_delay=1.70n fall_delay=5.05n)
+a109 d_dat d_clk ~d_sr d_sr q109 qn109 m109
+.model m109 d_dff (clk_delay=4.83n set_delay=1.90n reset_delay=5.31n ic=0 rise_delay=1.75n fall_delay=2.67n)
+a110 ~d_jj d_kk ~d_clk d_set null q110 qn110 m110
+.model m110 d_jkff (clk_delay=5.12n set_delay=4.88n reset_delay=4.25n ic=1 rise_delay=3.58n fall_delay=4.28n)
+a111 d_jj d_kk d_clk d_set d_rst q111 qn111 m111
+.model m111 d_jkff (clk_delay=4.49n set_delay=2.35n reset_delay=5.40n ic=2 rise_delay=3.36n fall_delay=5.64n)
+a112 d_jj ~d_kk d_clk d_set d_rst q112 qn112 m112
+.model m112 d_jkff (clk_delay=3.59n set_delay=1.61n reset_delay=2.47n ic=2 rise_delay=1.69n fall_delay=3.96n)
+a113 d_jj d_kk ~d_clk ~d_set ~d_rst q113 qn113 m113
+.model m113 d_jkff (clk_delay=4.93n set_delay=3.15n reset_delay=5.61n ic=2 rise_delay=1.33n fall_delay=1.36n)
+a114 d_jj d_kk ~d_clk d_set d_rst q114 qn114 m114
+.model m114 d_jkff (clk_delay=5.82n set_delay=5.00n reset_delay=3.44n ic=2 rise_delay=3.99n fall_delay=5.73n)
+a115 d_jj d_kk d_clk null d_rst null qn115 m115
+.model m115 d_jkff (clk_delay=1.41n set_delay=3.11n reset_delay=5.85n ic=2 rise_delay=4.59n fall_delay=1.89n)
+a116 d_jj d_kk d_clk null d_rst q116 qn116 m116
+.model m116 d_jkff (clk_delay=3.69n set_delay=1.96n reset_delay=3.87n ic=2 rise_delay=1.26n fall_delay=4.66n)
+a117 ~d_jj d_kk d_clk d_sr d_sr q117 qn117 m117
+.model m117 d_jkff (clk_delay=2.52n set_delay=3.14n reset_delay=2.73n ic=2 rise_delay=4.63n fall_delay=3.91n)
+a118 d_jj d_kk d_clk d_sr d_sr q118 qn118 m118
+.model m118 d_jkff (clk_delay=4.18n set_delay=2.68n reset_delay=4.85n ic=2 rise_delay=5.52n fall_delay=3.68n)
+a119 d_jj ~d_kk d_clk d_sr d_sr q119 qn119 m119
+.model m119 d_jkff (clk_delay=5.10n set_delay=5.02n reset_delay=1.05n ic=2 rise_delay=2.09n fall_delay=3.47n)
+a120 ~d_dat ~d_en d_set d_rst q120 qn120 m120
+.model m120 d_dlatch (data_delay=5.90n enable_delay=2.07n set_delay=1.80n reset_delay=4.57n ic=1 rise_delay=4.91n fall_delay=4.58n)
+a121 d_dat d_en d_set ~d_rst q121 null m121
+.model m121 d_dlatch (data_delay=2.19n enable_delay=5.31n set_delay=2.81n reset_delay=3.88n ic=2 rise_delay=1.29n fall_delay=4.37n)
+a122 d_dat d_en d_set d_rst q122 qn122 m122
+.model m122 d_dlatch (data_delay=2.12n enable_delay=4.41n set_delay=5.29n reset_delay=1.70n ic=1 rise_delay=1.81n fall_delay=2.52n)
+a123 ~d_dat ~d_en d_set d_rst q123 qn123 m123
+.model m123 d_dlatch (data_delay=5.62n enable_delay=4.84n set_delay=3.04n reset_delay=1.84n ic=0 rise_delay=1.02n fall_delay=1.76n)
+a124 d_dat d_en ~d_set ~d_rst q124 qn124 m124
+.model m124 d_dlatch (data_delay=2.21n enable_delay=3.48n set_delay=2.22n reset_delay=5.85n ic=0 rise_delay=3.30n fall_delay=3.86n)
+a125 ~d_dat d_en d_set d_rst q125 qn125 m125
+.model m125 d_dlatch (data_delay=1.46n enable_delay=5.19n set_delay=1.73n reset_delay=4.96n ic=2 rise_delay=1.96n fall_delay=2.00n)
+a126 d_dat d_en d_set ~d_rst q126 qn126 m126
+.model m126 d_dlatch (data_delay=3.47n enable_delay=2.14n set_delay=1.65n reset_delay=5.20n ic=2 rise_delay=2.13n fall_delay=2.27n)
+a127 d_dat d_en d_sr d_sr q127 qn127 m127
+.model m127 d_dlatch (data_delay=4.02n enable_delay=4.37n set_delay=3.50n reset_delay=5.99n ic=2 rise_delay=1.87n fall_delay=4.67n)
+a128 d_dat d_en d_sr d_sr q128 null m128
+.model m128 d_dlatch (data_delay=3.36n enable_delay=1.51n set_delay=3.58n reset_delay=5.73n ic=2 rise_delay=1.59n fall_delay=5.84n)
+a129 d_dat ~d_en d_sr d_sr q129 null m129
+.model m129 d_dlatch (data_delay=5.12n enable_delay=5.49n set_delay=3.66n reset_delay=2.90n ic=2 rise_delay=4.05n fall_delay=2.63n)
+a130 ~d_ss d_rr d_en d_set d_rst q130 qn130 m130
+.model m130 d_srlatch (sr_delay=1.40n enable_delay=3.29n set_delay=2.47n reset_delay=3.90n ic=0 rise_delay=4.20n fall_delay=1.92n)
+a131 d_ss d_rr d_en null null q131 qn131 m131
+.model m131 d_srlatch (sr_delay=2.36n enable_delay=5.75n set_delay=5.37n reset_delay=4.35n ic=0 rise_delay=3.05n fall_delay=5.32n)
+a132 d_ss ~d_rr d_en d_set ~d_rst q132 null m132
+.model m132 d_srlatch (sr_delay=2.49n enable_delay=1.85n set_delay=5.91n reset_delay=5.26n ic=2 rise_delay=2.67n fall_delay=5.95n)
+a133 d_ss d_rr d_en d_set d_rst q133 qn133 m133
+.model m133 d_srlatch (sr_delay=3.13n enable_delay=2.53n set_delay=1.09n reset_delay=5.33n ic=2 rise_delay=1.36n fall_delay=2.42n)
+a134 d_ss d_rr d_en d_set d_rst q134 qn134 m134
+.model m134 d_srlatch (sr_delay=1.58n enable_delay=1.69n set_delay=3.02n reset_delay=2.78n ic=2 rise_delay=3.35n fall_delay=3.75n)
+a135 ~d_ss d_rr d_en null d_rst q135 qn135 m135
+.model m135 d_srlatch (sr_delay=1.03n enable_delay=3.67n set_delay=4.27n reset_delay=1.22n ic=0 rise_delay=1.37n fall_delay=2.29n)
+a136 d_ss d_rr d_en d_set d_rst q136 qn136 m136
+.model m136 d_srlatch (sr_delay=3.87n enable_delay=2.96n set_delay=4.44n reset_delay=2.13n ic=0 rise_delay=2.75n fall_delay=4.63n)
+a137 ~d_ss d_rr d_en d_sr d_sr q137 null m137
+.model m137 d_srlatch (sr_delay=5.04n enable_delay=3.18n set_delay=5.46n reset_delay=2.24n ic=2 rise_delay=1.28n fall_delay=4.17n)
+a138 d_ss ~d_rr ~d_en d_sr d_sr q138 qn138 m138
+.model m138 d_srlatch (sr_delay=4.44n enable_delay=2.22n set_delay=3.66n reset_delay=5.97n ic=2 rise_delay=4.01n fall_delay=4.91n)
+a139 d_ss ~d_rr d_en ~d_sr ~d_sr q139 qn139 m139
+.model m139 d_srlatch (sr_delay=5.25n enable_delay=3.77n set_delay=4.93n reset_delay=5.53n ic=2 rise_delay=1.07n fall_delay=2.25n)
+a140 d_dp d_hi d_sp d_rq q140 qn140 m140
+.model m140 d_dlatch (data_delay=1.37n enable_delay=2.13n set_delay=2.94n reset_delay=5.58n ic=0 rise_delay=2.09n fall_delay=3.46n)
+a141 d_dp d_hi d_sp d_rq q141 qn141 m141
+.model m141 d_dlatch (data_delay=3.13n enable_delay=5.76n set_delay=4.38n reset_delay=3.06n ic=1 rise_delay=1.44n fall_delay=2.33n)
+a142 ~d_dat d_clk d_hi d_rb q142 qn142 m142
+.model m142 d_dff (clk_delay=2.48n set_delay=1.89n reset_delay=1.16n ic=2 rise_delay=1.77n fall_delay=3.98n)
+a143 d_dat d_clk d_rb d_hi q143 qn143 m143
+.model m143 d_dff (clk_delay=4.60n set_delay=1.96n reset_delay=3.99n ic=2 rise_delay=3.94n fall_delay=5.89n)
+a144 d_jj ~d_kk ~d_clk d_hi d_rb q144 qn144 m144
+.model m144 d_jkff (clk_delay=4.55n set_delay=5.03n reset_delay=2.49n ic=2 rise_delay=5.12n fall_delay=5.66n)
+a145 d_jj ~d_kk d_clk d_rb d_hi q145 qn145 m145
+.model m145 d_jkff (clk_delay=2.27n set_delay=5.95n reset_delay=2.98n ic=2 rise_delay=3.50n fall_delay=3.25n)
+a146 ~d_dat d_lo d_hi d_rb q146 qn146 m146
+.model m146 d_dlatch (data_delay=2.78n enable_delay=1.44n set_delay=3.43n reset_delay=1.57n ic=2 rise_delay=4.04n fall_delay=3.69n)
+a147 d_dat d_lo d_rb d_hi q147 qn147 m147
+.model m147 d_dlatch (data_delay=5.10n enable_delay=4.08n set_delay=4.97n reset_delay=2.99n ic=2 rise_delay=5.06n fall_delay=4.10n)
+a148 d_ss d_rr d_en d_hi d_rb q148 qn148 m148
+.model m148 d_srlatch (sr_delay=5.51n enable_delay=1.07n set_delay=5.67n reset_delay=3.43n ic=2 rise_delay=3.52n fall_delay=2.17n)
+a149 d_ss d_rr d_en d_rb d_hi q149 qn149 m149
+.model m149 d_srlatch (sr_delay=1.04n enable_delay=2.71n set_delay=1.80n reset_delay=5.96n ic=2 rise_delay=1.46n fall_delay=4.60n)
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.tran 0.5n 450n
+.end

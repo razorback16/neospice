@@ -1,0 +1,59 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: unknown-valued stimulus on the sequential models, coverage of the unknown-output and jk-evaluation branches
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 33  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+clk                                        2.5
+dat                                          5
+jj                                           5
+kk                                         2.5
+en                                           0
+ss                                           0
+rr                                           5
+set                                          0
+rst                                          5
+sr                                         2.5
+hi                                           5
+rb                                         2.5
+lo                                           0
+sp                                           0
+dp                                           0
+rq                                           0
+vrq#branch                                   0
+vdp#branch                                   0
+vsp#branch                                   0
+vlo#branch                                   0
+vrb#branch                                   0
+vhi#branch                                   0
+vsr#branch                                   0
+vrst#branch                                  0
+vset#branch                                  0
+vrr#branch                                   0
+vss#branch                                   0
+ven#branch                                   0
+vkk#branch                                   0
+vjj#branch                                   0
+vdat#branch                                  0
+vclk#branch                                  0
+
+
+No. of Data Rows : 2698
+
+
+
+
+

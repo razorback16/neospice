@@ -10,6 +10,11 @@ default invocation `ngspice -n -D ngbehavior=psa -b in.cir -r op.raw`).
 |---|---|
 | open_e_basic | `d_open_e` (the corpus has no transient golden of it), plain and with `inertial_delay=true`, with `d_pulldown` and `d_pullup` on its output nodes |
 | inertial_gates | `inertial_delay=true` on `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_open_c`, `d_open_e` and five `d_tristate` instances; slow and fast pulse edges through the adc bridge's unknown band reach the normal, third-value and reverted inertial cases and the tristate state/strength combinations |
+| seq_random | `d_dff`, `d_jkff`, `d_dlatch`, `d_srlatch` with distinct delays, NULL ports, inverted inputs and all three `ic` values under random pulse trains |
+| inertial_random | `inertial_delay=true` on every gate model, `d_open_c`, `d_open_e` and `d_tristate` under random pulse trains |
+| seq_unknown | the four sequential models under random three-level (0, 5, 2.5 V) stimulus so J, K, data, clock, enable, set and reset also sit in the adc unknown band; four instances of each model tie set and reset to one net (they change together), two instances per model start with set high and reset unknown (`ic=2`) and then raise reset (and the mirror image), and two `d_dlatch` instances run a set pulse, a data rise, a reset pulse and a data fall with the enable high |
+| inertial_unknown | `d_and` and `d_nand` (2 to 4 inputs) and `d_tristate` with `inertial_delay=true` under fast three-level pulse trains (gaps shorter than the 1.5n..8n delays) |
+
 
 ## Regenerating the goldens
 
@@ -20,15 +25,38 @@ python3 tools/check_trace_build.py \
   --work <scratch> --traces tests/circuits/mixed_signal/models/goldens \
   --text-goldens tests/circuits/mixed_signal/models/goldens \
   tests/circuits/mixed_signal/models/open_e_basic.cir \
-  tests/circuits/mixed_signal/models/inertial_gates.cir
+  tests/circuits/mixed_signal/models/inertial_gates.cir \
+  tests/circuits/mixed_signal/models/seq_random.cir \
+  tests/circuits/mixed_signal/models/inertial_random.cir \
+  tests/circuits/mixed_signal/models/seq_unknown.cir \
+  tests/circuits/mixed_signal/models/inertial_unknown.cir
 ```
 
-## Branches not yet covered by a golden
+## Branches without a golden
 
-gcov over the model replays shows these translated branches have no golden yet; they
-need dedicated decks before phase 2 closes:
-- the "output already unknown" early returns in d_dff, d_jkff, d_dlatch, d_srlatch
-  (e.g. d_dff.cpp lines matching cfunc.mod `*out = *out_old` blocks);
-- cm_eval_jk_result cases in d_jkff and one branch in d_dlatch;
-- one inertial-path delay assignment each in d_and (fall_delay) and d_nand (rise_delay);
-- the Same/Revert/Both combiner cases of d_tristate's reversion paths.
+gcov over the model replays (all `EventModels*` tests) leaves only branches of the
+translated code that the ngspice 47 code cannot reach either, so no deck can cover them.
+
+- `d_dlatch`, data-change case with the enable high and the output equal to the new data
+  (`cfunc.mod` lines 649-658, `d_dlatch.cpp` 487-492). With the enable high and neither
+  set nor reset high, every path that leaves the latch in that condition stores the data
+  as the output (set release at 372-396, reset release at 500-525, enable rise at 578-607, the
+  DC initialisation at 289-300). An exhaustive search over the 165 reachable
+  (data, enable, set, reset, output) states and all 81 input combinations never reaches the
+  branch.
+- `d_tristate` ordering cases (`d_tristate.cpp` 263-264, 278, 281-294, 336-341; `cfunc.mod`
+  341-342, 359-373 and 414-420). The channel
+  with the earlier `when` is `ctl1` (lines 202-210, computed before the channels are
+  updated). A channel is `Idle` or `Normal` only when its `when` is not after `TIME`
+  (lines 215 and 238) and `Same`, `Revert` or `Both` only when it is after `TIME` (lines
+  224 and 249), so a pending channel is never earlier than an `Idle` or `Normal` one.
+  `Same` with `Idle`, `Normal` or `Same` also fails the entry condition (line 170: at
+  least one channel changes). Hence `ctl1` is never `Same` with `ctl2` other than
+  `Revert` or `Both`, and never `Revert` or `Both` with `ctl2` `Idle` or `Normal`.
+
+## Generators
+
+`seq_unknown.cir` and `inertial_unknown.cir` come from
+`generate_coverage_decks.py <kind> <seed> <outdir>` (the seed is in each deck's
+header); it also prints the replay test entries. `d_dlatch_reachability.py` is the
+brute-force search behind the d_dlatch unreachable-branch claim above.
