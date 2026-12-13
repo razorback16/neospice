@@ -181,6 +181,17 @@ NoiseResult solve_noise(Circuit& ckt,
         dc_solution = *operating_point;
     }
 
+    // noisean.c:221-234: with keepopinfo, CKTdump of CKTrhsOld after the
+    // MODEINITSMSIG CKTload (which leaves CKTrhsOld alone). Under noopac
+    // CKTop did not run and CKTrhsOld is what the job's previous analysis
+    // left.
+    std::shared_ptr<const DCResult> keepopinfo_plot;
+    if (ckt.options.keepopinfo)
+        keepopinfo_plot = std::make_shared<const DCResult>(keepopinfo_operating_point(
+            ckt, !event_circuit && ckt.options.noopac && ckt.options.deck_is_linear
+                     ? ckt.job_start_vector()
+                     : dc_solution));
+
     // ---------------------------------------------------------------
     // 4. MODEINITSMSIG pass — compute small-signal parameters
     // ---------------------------------------------------------------
@@ -251,7 +262,7 @@ NoiseResult solve_noise(Circuit& ckt,
     noise_result.frequency = freqs;
     noise_result.input_is_current = input_is != nullptr;
     noise_result.per_device_summary = pts_per_summary != 0;
-    noise_result.keepopinfo = ckt.options.keepopinfo;
+    noise_result.keepopinfo_plot = std::move(keepopinfo_plot);
     noise_result.log_sweep = mode != ACMode::LIN;
     // noisean.c: a one-step LIN sweep, or equal start and stop, has no
     // integrated plot.

@@ -1,0 +1,14 @@
+keepopinfo: AC of a diode clamp writes the AC Operating Point plot
+* .options keepopinfo: ngspice 47 acan.c:155-166 writes the operating point
+* (CKTrhsOld after CKTop and the MODEINITSMSIG CKTload) as a real plot
+* "AC Operating Point" with every node and branch vector, before the AC plot.
+* Nodes and sources are named so that ngspice 47's equation order and
+* neospice's analog name order agree (the raw comparison checks the order).
+.options keepopinfo
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+d1 b 0 dmod
+c1 b 0 1n
+.model dmod d is=1e-14 cjo=1p rs=5
+.ac dec 2 1k 1meg
+.end

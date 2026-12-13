@@ -4,6 +4,7 @@
 #include "core/dc.hpp"
 #include "core/sim_status.hpp"
 #include "event/event_result.hpp"
+#include <memory>
 #include <optional>
 #include "neospice/types.hpp"
 #include <complex>
@@ -182,7 +183,22 @@ struct ACResult {
 
     SimStatus status;
     std::optional<event::EventResult> events;
+    // .options keepopinfo: the "AC Operating Point" plot ngspice 47 writes
+    // before the AC plot (acan.c:155-166); see keepopinfo_operating_point.
+    // A shared pointer, as in NoiseResult and PZResult.
+    std::shared_ptr<const DCResult> keepopinfo_plot;
 };
+
+/// The operating-point plot of `.options keepopinfo`. ACan, NOISEan and PZan
+/// write it after the MODEINITSMSIG CKTload as a real plot with no scale
+/// vector, from CKTnames, as "AC Operating Point" (acan.c:155-166), "NOISE
+/// Operating Point" (noisean.c:221-234) or "Distortion Operating Point"
+/// (pzan.c:53-65). Its one point is CKTdump's CKTrhsOld (cktdump.c:37-41):
+/// the operating point CKTop left, or under noopac the vector the job's
+/// previous analysis left. `rhs_old` is that vector; the result has the
+/// vectors of the circuit's .op result (DCResult), so the raw writer lists
+/// them as it lists the .op plot.
+DCResult keepopinfo_operating_point(const Circuit& ckt, const std::vector<double>& rhs_old);
 
 struct ACOptions {
     const DCResult* op_from = nullptr;

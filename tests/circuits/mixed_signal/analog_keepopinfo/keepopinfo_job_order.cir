@@ -1,0 +1,16 @@
+keepopinfo: .op, .ac and .noise in one job
+* One ngspice 47 job runs AC, then .op, then noise (analysis.c analInfo[]).
+* AC and noise each write their operating-point plot before their own plots;
+* .op writes its plain Operating Point plot.
+.options keepopinfo
+vb a 0 dc 5
+va b 0 dc 0 ac 1
+cin b c 1u
+rb a c 470k
+q1 d c 0 qn
+rc a d 2k
+.model qn npn bf=100 is=1e-15
+.op
+.noise v(d) va dec 1 1k 10k
+.ac dec 1 1k 10k
+.end

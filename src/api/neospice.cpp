@@ -150,6 +150,25 @@ static void apply_save_filter(Result& r, const std::vector<std::string>& sigs) {
             return keep.count(ngspice_raw_variable(c.name).label) == 0;
         });
     }
+    // The operating-point plot of .options keepopinfo keeps the saved
+    // vectors as every plot of the analysis does (outitf.c beginPlot pass 1).
+    if constexpr (requires { r.keepopinfo_plot; }) {
+        if (!sigs.empty() && r.keepopinfo_plot) {
+            DCResult plot = *r.keepopinfo_plot;
+            apply_save_filter(plot, sigs);
+            r.keepopinfo_plot = std::make_shared<const DCResult>(std::move(plot));
+        }
+    }
+}
+
+// Noise and .pz results keep their own vectors (their raw plots refuse a
+// .save card); only their operating-point plot takes the .save list.
+template<typename Result>
+static void apply_keepopinfo_save_filter(Result& r, const std::vector<std::string>& sigs) {
+    if (sigs.empty() || !r.keepopinfo_plot) return;
+    DCResult plot = *r.keepopinfo_plot;
+    apply_save_filter(plot, sigs);
+    r.keepopinfo_plot = std::make_shared<const DCResult>(std::move(plot));
 }
 
 // ---------------------------------------------------------------------------
@@ -630,6 +649,7 @@ SimulationResult Simulator::run(Circuit& ckt) try {
                                       c.mode, c.npoints, c.fstart, c.fstop,
                                       c.pts_per_summary, c.output_ref);
                 nr.save_given = !saved_signals(ckt).empty();
+                apply_keepopinfo_save_filter(nr, saved_signals(ckt));
                 result.analysis = std::move(nr);
             },
             [&](const TFCmd& c) {
@@ -645,6 +665,7 @@ SimulationResult Simulator::run(Circuit& ckt) try {
                                    c.out_pos, c.out_neg,
                                    c.transfer, c.type);
                 pz.save_given = !saved_signals(ckt).empty();
+                apply_keepopinfo_save_filter(pz, saved_signals(ckt));
                 result.analysis = std::move(pz);
             }
         }, cmd);

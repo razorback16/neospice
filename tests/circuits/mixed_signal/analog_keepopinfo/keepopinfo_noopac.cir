@@ -1,0 +1,13 @@
+keepopinfo: noopac on a linear deck dumps CKTrhsOld as left by the job
+* .options noopac skips CKTop for a linear deck (cktdojob.c:109). The
+* operating-point plot is still written from CKTrhsOld (cktdump.c): zero for
+* the AC that runs first in the job, and the real part of the last AC
+* frequency's solution (NIacIter swaps it into CKTrhsOld) for the noise.
+.options keepopinfo noopac
+v1 a 0 dc 2 ac 1
+r1 a b 1k
+r2 b 0 1k
+c1 b 0 1n
+.ac dec 1 1k 10k
+.noise v(b) v1 dec 1 1k 10k
+.end

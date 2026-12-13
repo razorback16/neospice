@@ -248,7 +248,10 @@ last card of a type first.
 `result.analysis` is the analysis that ran last, and `result.earlier_analyses`
 holds the others in run order. The raw file has one plot for each AC, DC
 sweep, `.op`, transient, `.pz`, `.tf` and noise analysis (noise adds an
-integrated plot for a sweep), in run order, with 47's vector names. `.sens`
+integrated plot for a sweep), in run order, with 47's vector names. Under
+`.options keepopinfo` AC, noise and `.pz` each write their operating point as
+one more plot before their own, as 47 does (`ACResult`, `NoiseResult` and
+`PZResult::keepopinfo_plot`). `.sens`
 and what the raw plots of the other analyses cannot match are refused with
 `UnsupportedInputError`. See
 [source compatibility](source-compatibility.md#analysis-order-and-state-between-analyses).

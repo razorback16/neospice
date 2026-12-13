@@ -57,7 +57,7 @@ struct SimOptions {
     // cktdojob.c sets CKTnoopac = noopac && deck_is_linear; AC and noise
     // then skip CKTop.
     bool noopac = false;
-    // .options keepopinfo (cktsopt.c OPT_KEEPOPINFO, IF_FLAG): noise and
+    // .options keepopinfo (cktsopt.c OPT_KEEPOPINFO, IF_FLAG): AC, noise and
     // pole-zero analyses then write their operating point as one more plot.
     bool keepopinfo = false;
     bool deck_is_linear = true;

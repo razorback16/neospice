@@ -13,11 +13,13 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/ltra.hpp"
 #include "devices/tline.hpp"
 #include "core/circuit.hpp"
+#include "core/ac.hpp"
 #include "core/dc.hpp"
 #include "core/newton.hpp"
 #include "core/convergence.hpp"
 #include "core/neo_solver.hpp"
 #include "core/ckt_mode.hpp"
+#include "event/event_op.hpp"
 #include "devices/vsource.hpp"
 #include <algorithm>
 #include <chrono>
@@ -41,6 +43,10 @@ PZResult solve_pz(Circuit& ckt,
 {
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
+
+    // PZan has no XSPICE block (pzan.c:17-80): the event kernel is not set
+    // up for it here, so a circuit with event instances is refused.
+    event::refuse_event_analysis(ckt, "PZ analysis");
 
     // PZinit (pzan.c:93-127) runs before the operating point.
     for (const auto& dev : ckt.devices()) {
@@ -111,6 +117,12 @@ PZResult solve_pz(Circuit& ckt,
         return fail_result;
     }
 
+    // pzan.c:53-65: with keepopinfo, CKTdump of CKTrhsOld (the operating
+    // point; the MODEINITSMSIG CKTload leaves it alone) before CKTpzSetup.
+    std::shared_ptr<const DCResult> keepopinfo_plot;
+    if (ckt.options.keepopinfo)
+        keepopinfo_plot = std::make_shared<const DCResult>(keepopinfo_operating_point(ckt, dc_solution));
+
     // 2. MODEINITSMSIG pass — compute small-signal parameters at DC operating point
     {
         ckt.integrator_ctx.mode = MODEAC_BIT | MODEINITSMSIG_BIT;
@@ -163,7 +175,7 @@ PZResult solve_pz(Circuit& ckt,
 
     PZResult result;
     result.type = type;
-    result.keepopinfo = ckt.options.keepopinfo;
+    result.keepopinfo_plot = std::move(keepopinfo_plot);
     result.transfer_type = transfer;
     result.input_pos = in_pos;
     result.input_neg = in_neg;

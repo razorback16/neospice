@@ -518,14 +518,31 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
   small error and sometimes stops (`Warning: Pole-zero iteration limit
   reached; giving up`) and then writes fewer roots than the circuit has;
   neospice writes all of them.
+- **`.options keepopinfo`**: AC, noise and `.pz` first write the operating
+  point as a real plot with one point and no scale vector, named
+  `AC Operating Point` (`acan.c:155-166`), `NOISE Operating Point`
+  (`noisean.c:221-234`) or `Distortion Operating Point` (`pzan.c:53-65`).
+  It holds the vectors of the `.op` plot of the same circuit, and a `.save`
+  card selects them as it selects the analysis's own vectors. The values are
+  CKTrhsOld after the operating point and the `MODEINITSMSIG` load
+  (`cktdump.c:37-41`): for a circuit with event instances the event
+  operating point; under `noopac` on a linear deck, where no operating point
+  runs, the vector the previous analysis of the run left (zeros for the
+  first). The `.op` plot of the same run is written as before.
+
+In 47's AC plot the imaginary part of the frequency is uninitialized memory:
+`CKTacDump` sets only the real member of the reference value
+(`cktacdum.c:26,33`) and `OUTpData` writes it as a complex value
+(`outitf.c:684-686`). It is usually 0, and a varying tiny value after a
+keepopinfo plot. neospice writes 0.
 
 neospice refuses with `UnsupportedInputError`, before it creates the file, a
 plot it cannot write as 47 does: `.sens` (47 writes one vector for every
 instance and model parameter of every device, `sgen.c`), `.noise` with a
 points-per-summary value (a vector for every generator of every device) and
-noise or `.pz` under `.options keepopinfo` (an operating-point plot) and with
-a `.save` card that does not name `all` (`beginPlot` keeps only the saved
-vectors; `.save all` keeps every vector). As 47 does before the operating
+noise or `.pz` with a `.save` card that does not name `all` (`beginPlot`
+keeps only the saved vectors; `.save all` keeps every vector). `.pz` of a
+circuit with XSPICE event instances is refused when it runs. As 47 does before the operating
 point, neospice refuses a `.noise` input source without an AC value
 (`noisean.c`), and a `.pz` card with a shorted input or output, a transfer
 function of 1 or -1, or a transmission line in the circuit (`PZinit`). The

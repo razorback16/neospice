@@ -151,24 +151,28 @@ static void write_plot_transient(FILE* fp, const TransientResult& result,
 // repeated labels stay separate columns. A purely digital .op has no analog
 // vector; ngspice then writes "No. Variables: 0", one point and no payload
 // (fileInit writes the counts, fileEnd the point count, outitf.c:930-945).
-static void write_plot_dc_columns(FILE* fp, const DCResult& result, const std::string& title) {
+static void write_plot_dc_columns(FILE* fp, const DCResult& result, const std::string& title,
+                                  const char* plotname) {
     std::vector<RawVar> vars;
     vars.reserve(result.columns.size());
     for (const auto& c : result.columns) {
         RawVariable v = ngspice_raw_variable(c.name);
         vars.push_back({v.label, v.type});
     }
-    write_plot_header(fp, title, "Operating Point", false, vars, 1);
+    write_plot_header(fp, title, plotname, false, vars, 1);
     for (const auto& c : result.columns) {
         double v = c.value;
         std::fwrite(&v, sizeof(double), 1, fp);
     }
 }
 
+// `plotname` is "Operating Point" for .op (dcop.c) and the name of the
+// operating-point plot of .options keepopinfo for AC, noise and .pz.
 static void write_plot_dc(FILE* fp, const DCResult& result,
-                          const std::string& title) {
+                          const std::string& title,
+                          const char* plotname = "Operating Point") {
     if (result.ngspice_columns) {
-        write_plot_dc_columns(fp, result, title);
+        write_plot_dc_columns(fp, result, title, plotname);
         return;
     }
     std::vector<std::string> var_names;
@@ -187,7 +191,7 @@ static void write_plot_dc(FILE* fp, const DCResult& result,
 
     std::fprintf(fp, "Title: %s\n", title.c_str());
     std::fprintf(fp, "Date: %s\n", current_date_string().c_str());
-    std::fprintf(fp, "Plotname: Operating Point\n");
+    std::fprintf(fp, "Plotname: %s\n", plotname);
     std::fprintf(fp, "Flags: real\n");
     std::fprintf(fp, "No. Variables: %zu\n", nvars);
     std::fprintf(fp, "No. Points: 1\n");
@@ -236,6 +240,9 @@ static void write_plot_ac_columns(FILE* fp, const ACResult& result, const std::s
 
 static void write_plot_ac(FILE* fp, const ACResult& result,
                           const std::string& title) {
+    // acan.c:155-166: .options keepopinfo writes the operating point first.
+    if (result.keepopinfo_plot)
+        write_plot_dc(fp, *result.keepopinfo_plot, title, "AC Operating Point");
     if (result.ngspice_columns) {
         write_plot_ac_columns(fp, result, title);
         return;
@@ -398,10 +405,6 @@ static void check_plots_noise(const NoiseResult& result) {
         throw UnsupportedInputError(
             "Raw output of .noise with points per summary: ngspice 47 adds a vector for "
             "every generator of every device");
-    if (result.keepopinfo)
-        throw UnsupportedInputError(
-            "Raw output of .noise under .options keepopinfo: ngspice 47 adds an "
-            "operating-point plot");
     if (result.integrated_plot && !result.integration_exact)
         throw UnsupportedInputError(
             "Raw output of the integrated noise plot: ngspice 47 integrates each "
@@ -411,6 +414,9 @@ static void check_plots_noise(const NoiseResult& result) {
 
 static void write_plots_noise(FILE* fp, const NoiseResult& result,
                               const std::string& title) {
+    // noisean.c:221-234: .options keepopinfo writes the operating point first.
+    if (result.keepopinfo_plot)
+        write_plot_dc(fp, *result.keepopinfo_plot, title, "NOISE Operating Point");
     const std::size_t npoints = result.frequency.size();
     std::vector<RawVar> vars{
         {"frequency", "frequency", result.log_sweep},
@@ -463,15 +469,14 @@ static void check_plot_pz(const PZResult& result) {
         throw UnsupportedInputError(
             "Raw output of .pz with a .save card: ngspice 47 keeps only the saved "
             "vectors of the plot");
-
-    if (result.keepopinfo)
-        throw UnsupportedInputError(
-            "Raw output of .pz under .options keepopinfo: ngspice 47 adds an "
-            "operating-point plot");
 }
 
 // Poles then zeros.
 static void write_plot_pz(FILE* fp, const PZResult& result, const std::string& title) {
+    // pzan.c:53-65: .options keepopinfo writes the operating point first,
+    // under the name PZan gives it.
+    if (result.keepopinfo_plot)
+        write_plot_dc(fp, *result.keepopinfo_plot, title, "Distortion Operating Point");
     std::vector<std::complex<double>> poles, zeros;
     auto expand = [](const std::vector<std::complex<double>>& in,
                      std::vector<std::complex<double>>& out) {

@@ -65,6 +65,48 @@ void require_no_hertz_expressions(const Circuit& ckt, const char* analysis) {
     }
 }
 
+DCResult keepopinfo_operating_point(const Circuit& ckt, const std::vector<double>& rhs_old) {
+    // The vectors of solve_dc's DCResult (core/dc.cpp): node voltages
+    // without device-internal nodes, branch currents, and for circuits with
+    // ngspice 47's vector list the columns in equation order.
+    const int32_t n = ckt.num_vars();
+    const int32_t num_nodes = ckt.num_nodes();
+    DCResult op;
+    for (int32_t i = 0; i < num_nodes; ++i) {
+        if (ckt.is_internal_node(i)) continue;
+        op.node_voltages["v(" + to_lower(ckt.node_name(i)) + ")"] = rhs_old[i];
+    }
+    auto add_current = [&](int32_t br, const std::string& key) {
+        if (br >= 0 && br < n) op.branch_currents[key] = rhs_old[br];
+    };
+    for (const auto& dev : ckt.devices()) {
+        if (auto* hybrid = dynamic_cast<const XspiceHybridDevice*>(dev.get())) {
+            const std::vector<std::string> names = hybrid->branch_vector_names();
+            const std::vector<int32_t>& brs = hybrid->adapter().branches();
+            for (std::size_t k = 0; k < brs.size() && k < names.size(); ++k)
+                add_current(brs[k], "i(" + names[k] + ")");
+            continue;
+        }
+        add_current(dev->branch_index(), dev->branch_current_key());
+        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
+            for (const auto& [suffix, br] : ltra->published_port_currents())
+                add_current(br, ltra->branch_current_key(suffix));
+    }
+    if (uses_ngspice_vectors(ckt)) {
+        op.ngspice_columns = true;
+        for (const NgspiceVector& v : ngspice_vectors(ckt))
+            op.columns.push_back({v.name, v.current, rhs_old[v.equation]});
+    }
+    op.node_voltages_dense.assign(rhs_old.begin(), rhs_old.begin() + num_nodes);
+    op.branch_currents_dense.assign(ckt.devices().size(), 0.0);
+    for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
+        const int32_t br = ckt.devices()[d]->branch_index();
+        if (br >= 0 && br < n) op.branch_currents_dense[d] = rhs_old[br];
+    }
+    op.status.converged = true;
+    return op;
+}
+
 static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
                   int npoints, double fstart, double fstop, AnalysisCache* reuse) {
     // re_solve_ac reuses the analog operating point and solvers; the event
@@ -129,6 +171,17 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         dc_solution = *cached;
     }
     ckt.integrator_ctx.options = &ckt.options;
+
+    // acan.c:155-166: with keepopinfo, CKTdump of CKTrhsOld after the
+    // MODEINITSMSIG CKTload, which leaves CKTrhsOld alone. Under noopac
+    // CKTop did not run and CKTrhsOld is what the job left (zero for the
+    // first analysis).
+    std::shared_ptr<const DCResult> keepopinfo_plot;
+    if (ckt.options.keepopinfo)
+        keepopinfo_plot = std::make_shared<const DCResult>(keepopinfo_operating_point(
+            ckt, !event_circuit && ckt.options.noopac && ckt.options.deck_is_linear
+                     ? ckt.job_start_vector()
+                     : dc_solution));
 
     // 2. MODEINITSMSIG pass — compute small-signal parameters (capacitances,
     //    transconductances) at the DC operating point.  ngspice runs this
@@ -344,6 +397,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     auto t_end = std::chrono::steady_clock::now();
     ac_result.status.converged = true;
     if (event_circuit) ac_result.events = std::move(events);
+    ac_result.keepopinfo_plot = std::move(keepopinfo_plot);
     ac_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
 
     return ac_result;

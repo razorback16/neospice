@@ -1,0 +1,15 @@
+keepopinfo: noise of a BJT stage writes the NOISE Operating Point plot
+* .options keepopinfo: ngspice 47 noisean.c:221-234 writes the operating
+* point as a real plot "NOISE Operating Point" before the noise plots.
+* V sources: ngspice 47 lists the branch of the later card first, so vb
+* (supply) comes before va (input) in the deck.
+.options keepopinfo
+vb a 0 dc 5
+va b 0 dc 0 ac 1
+cin b c 1u
+rb a c 470k
+q1 d c 0 qn
+rc a d 2k
+.model qn npn bf=100 is=1e-15 rb=10 cje=1p cjc=1p
+.noise v(d) va dec 2 1k 100k
+.end

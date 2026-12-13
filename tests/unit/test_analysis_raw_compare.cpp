@@ -138,7 +138,21 @@ void expect_same_rawfile(const std::string& name, const std::string& deck_text,
         EXPECT_EQ(actual[p].variables, expected[p].variables);
         EXPECT_EQ(actual[p].points, expected[p].points);
         ASSERT_EQ(actual[p].data.size(), expected[p].data.size());
+        // ngspice 47 defect: CKTacDump sets only freqData.rValue
+        // (cktacdum.c:26,33) and OUTpData writes the complex scale as
+        // refValue->cValue (outitf.c:684-686), so the imaginary part of the
+        // AC frequency is uninitialized stack memory. It is 0 in most runs
+        // and a varying value after the keepopinfo plot (seen: 4.7e-310,
+        // 5.0e-310). The defect-free value is 0, which neospice writes.
+        const bool complex_scale = expected[p].flags == "complex" &&
+                                   !expected[p].variables.empty() &&
+                                   expected[p].variables[0].rfind("frequency\t", 0) == 0;
+        const std::size_t row = 2 * expected[p].variables.size();
         for (std::size_t i = 0; i < expected[p].data.size(); ++i) {
+            if (complex_scale && i % row == 1) {
+                EXPECT_EQ(actual[p].data[i], 0.0) << "imaginary part of frequency " << i / row;
+                continue;
+            }
             const double want = expected[p].data[i], got = actual[p].data[i];
             EXPECT_LE(std::abs(got - want),
                       1e-6 * std::max(std::abs(got), std::abs(want)) + abs_floor)
@@ -384,6 +398,131 @@ r2 b 0 1k
 )", 1e-6);
 }
 
+// .options keepopinfo: AC, noise and .pz write the operating point as one
+// more real plot before their own (acan.c:155-166 "AC Operating Point",
+// noisean.c:221-234 "NOISE Operating Point", pzan.c:53-65 "Distortion
+// Operating Point"): CKTdump of CKTrhsOld after CKTop and the MODEINITSMSIG
+// CKTload, every node and branch vector, one point, no scale vector.
+static std::string read_fixture(const std::string& name) {
+    std::ifstream in(std::string(TEST_CIRCUITS_DIR) + "/mixed_signal/analog_keepopinfo/" + name);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+TEST(AnalysisRawCompare, KeepOpInfoAcNonlinear) {
+    expect_same_rawfile("keepopinfo_ac_diode", read_fixture("keepopinfo_ac_diode.cir"));
+}
+
+TEST(AnalysisRawCompare, KeepOpInfoNoiseNonlinear) {
+    expect_same_rawfile("keepopinfo_noise_bjt", read_fixture("keepopinfo_noise_bjt.cir"));
+}
+
+TEST(AnalysisRawCompare, KeepOpInfoPoleZeroNonlinear) {
+    expect_same_rawfile("keepopinfo_pz_mos", read_fixture("keepopinfo_pz_mos.cir"), 1e-6);
+}
+
+// AC, .op and noise of one job, each with its own plot in run order.
+TEST(AnalysisRawCompare, KeepOpInfoJobOrder) {
+    expect_same_rawfile("keepopinfo_job_order", read_fixture("keepopinfo_job_order.cir"));
+}
+
+// noopac skips CKTop, yet the plot is written: CKTrhsOld is zero for the AC
+// that runs first and the real part of the AC's last solution for the noise.
+TEST(AnalysisRawCompare, KeepOpInfoNoopacDumpsTheJobVector) {
+    expect_same_rawfile("keepopinfo_noopac", read_fixture("keepopinfo_noopac.cir"));
+}
+
+// A .save card keeps only the saved vectors in the operating-point plot as in
+// the AC plot (outitf.c beginPlot pass 1).
+TEST(AnalysisRawCompare, KeepOpInfoAcWithSave) {
+    expect_same_rawfile("keepopinfo_ac_save", R"(t
+.options keepopinfo
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+d1 b c dm
+r2 c 0 100
+.model dm d
+.save v(b) v(c)
+.ac dec 1 1k 10k
+.end
+)");
+}
+
+// The single-analysis writer writes the plot too; without keepopinfo none.
+TEST(AnalysisRawCompare, KeepOpInfoSingleAnalysisWriter) {
+    Simulator sim;
+    auto ckt = sim.parse(read_fixture("keepopinfo_ac_diode.cir"));
+    const auto run = sim.run(ckt);
+    const auto& ac = std::get<ACResult>(run.analysis);
+    ASSERT_TRUE(ac.keepopinfo_plot);
+    EXPECT_NEAR(ac.keepopinfo_plot->voltage("a"), 1.0, 1e-12);
+    const auto path = (deck_dir() / "keepopinfo_single.raw").string();
+    write_raw(path, ac, "t");
+    const auto plots = read_raw(path);
+    ASSERT_EQ(plots.size(), 2u);
+    EXPECT_EQ(plots[0].name, "AC Operating Point");
+    EXPECT_EQ(plots[0].flags, "real");
+    EXPECT_EQ(plots[0].points, 1u);
+    EXPECT_EQ(plots[1].name, "AC Analysis");
+
+    auto plain = sim.parse(R"(t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+d1 b 0 dm
+.model dm d
+.noise v(b) v1 dec 1 1k 10k
+.pz a 0 b 0 vol pol
+.ac dec 1 1k 10k
+.end
+)");
+    const auto plain_run = sim.run(plain);
+    ASSERT_EQ(plain_run.earlier_analyses.size(), 2u);
+    EXPECT_FALSE(std::get<ACResult>(plain_run.earlier_analyses[0]).keepopinfo_plot);
+    EXPECT_FALSE(std::get<PZResult>(plain_run.earlier_analyses[1]).keepopinfo_plot);
+    EXPECT_FALSE(std::get<NoiseResult>(plain_run.analysis).keepopinfo_plot);
+}
+
+// An event circuit's noise writes its operating point from the event
+// operating point (noisean.c:171-182, 221-234), in ngspice 47's vector order.
+TEST(AnalysisRawCompare, KeepOpInfoEventNoise) {
+    expect_same_rawfile("keepopinfo_event_noise", R"(t
+vac in 0 dc 1 ac 1
+r1 in x 1k
+r2 x 0 1k
+a1 [x] [d] adc1
+.model adc1 adc_bridge (in_low=0.3 in_high=0.3)
+a2 d db inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+a3 [db] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1)
+ry y x 10k
+.options keepopinfo
+.noise v(x) vac dec 3 100 10k
+.end
+)");
+}
+
+// .pz of a circuit with event instances is refused (no event pole-zero
+// driver), not run with an unset event kernel.
+TEST(AnalysisRawCompare, EventPoleZeroIsRefused) {
+    Simulator sim;
+    auto ckt = sim.parse(R"(t
+vac in 0 dc 1 ac 1
+r1 in x 1k
+r2 x 0 1k
+a1 [x] [d] adc1
+.model adc1 adc_bridge (in_low=0.3 in_high=0.3)
+a3 [d] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1)
+ry y x 10k
+.options keepopinfo
+.pz in 0 x 0 vol pol
+.end
+)");
+    EXPECT_THROW(sim.run(ckt), UnsupportedInputError);
+}
+
 // What neospice cannot write as 47 does is an error, and no rawfile.
 TEST(AnalysisRawCompare, UnwritablePlotsAreRefused) {
     expect_refused("sens", R"(t
@@ -401,22 +540,6 @@ c1 b 0 1n
 .noise v(b) v1 dec 2 1k 1meg 1
 .end
 )", "points per summary");
-    expect_refused("noise_keepopinfo", R"(t
-v1 a 0 dc 0 ac 1
-r1 a b 1k
-r2 b 0 1k
-.options keepopinfo
-.noise v(b) v1 lin 1 1k 1k
-.end
-)", "keepopinfo");
-    expect_refused("pz_keepopinfo", R"(t
-v1 a 0 dc 0 ac 1
-r1 a b 1k
-c1 b 0 1n
-.options keepopinfo
-.pz a 0 b 0 vol pol
-.end
-)", "keepopinfo");
     expect_refused("tf_save", R"(t
 v1 a 0 1
 r1 a b 1k

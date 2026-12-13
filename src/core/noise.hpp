@@ -3,6 +3,7 @@
 #include "core/signal_lookup.hpp"
 #include "core/sim_status.hpp"
 #include "event/event_result.hpp"
+#include <memory>
 #include <optional>
 #include <string>
 #include <map>
@@ -12,6 +13,8 @@
 #include <stdexcept>
 
 namespace neospice {
+
+struct DCResult;
 
 struct NoiseResult {
     std::vector<double> frequency;
@@ -94,16 +97,19 @@ struct NoiseResult {
     // against 47's generators contributes; the integrated totals are then
     // not 47's.
     bool integration_exact = true;
-    // .noise ... pts_per_summary != 0 (47 adds a vector per generator of every
-    // device) and .options keepopinfo (47 adds an operating-point plot).
+    // .noise ... pts_per_summary != 0: 47 adds a vector per generator of every
+    // device.
     bool per_device_summary = false;
-    bool keepopinfo = false;
     // The deck has a .save card: 47's beginPlot then keeps only the saved
     // vectors of each plot (and fails a plot with none).
     bool save_given = false;
 
     SimStatus status;
     std::optional<event::EventResult> events;
+    // .options keepopinfo: the "NOISE Operating Point" plot ngspice 47 writes
+    // before the noise plots (noisean.c:221-234; keepopinfo_operating_point
+    // in core/ac.hpp). A pointer, as in PZResult.
+    std::shared_ptr<const DCResult> keepopinfo_plot;
 };
 
 /// Run noise analysis on the circuit.
