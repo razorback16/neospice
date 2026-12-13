@@ -98,7 +98,15 @@ Statuses (design section 5; phase 3 minus `analog_step_difference`):
                             ngspice exits 0 with the alternation warning after
                             a failed AC or noise event OP, neospice fails with
                             `AC operating point failed` / `NOISE operating
-                            point failed`). Several reasons join with `+`.
+                            point failed`), `real_to_v_gain` (only the plots
+                            differ, and the traces' `analog_call` records
+                            differ only in the output of real_to_v instances
+                            with gain != 1, each replayed bit for bit with
+                            ngspice 47's ramp, gain on the interpolation term
+                            only, real_to_v/cfunc.mod:47-48, and with
+                            neospice's, the ramp value times gain:
+                            compare_transient_reference.real_to_v_gain).
+                            Several reasons join with `+`.
   excluded_interface        `frequency_dependent_hybrid` (D5); and
                             `hertz_operating_point`: the reference re-runs
                             EVTop inside the frequency loop (a `hertz`-
@@ -1033,11 +1041,21 @@ def _classify(golden, neo, deck, cold, outcome, out):
                             'timeout' if neo.get('timed_out') else 'neospice_failed')
     res = compare_results(golden, neo, deck)
     out['comparison'] = res
-    if not res['neo_ok']:
-        # A truncated cold run without a valid warm golden is no oracle (D3).
-        prefix = ['no_valid_oracle'] if res['cold_trunc'] and not res['use_warm'] else []
-        return 'mismatch', '+'.join(prefix + res['reasons'])
     reasons, evidence = [], {}
+    if not res['neo_ok']:
+        # real_to_v gain (phase6-defects item 6): only the plots differ and
+        # the traces differ only in real_to_v outputs, each as its ramp
+        # formula gives (compare_transient_reference.real_to_v_gain).
+        rtv = None
+        if res['reasons'] == ['analog'] and not res['cold_trunc']:
+            rtv = ctr.real_to_v_gain(deck, golden['trace'], neo.get('trace'))
+            out['real_to_v_gain'] = rtv
+        if rtv is None or not rtv['ok']:
+            # A truncated cold run without a valid warm golden is no oracle (D3).
+            prefix = ['no_valid_oracle'] if res['cold_trunc'] and not res['use_warm'] else []
+            return 'mismatch', '+'.join(prefix + res['reasons'])
+        reasons.append('real_to_v_gain')
+        evidence['real_to_v_gain'] = rtv
     differs = bool(res['cold_vs_warm']) or bool(res['unverified_differs'])
     if differs:
         trunc = rule_hybrid_truncation(res['cold_trunc'], res['use_warm'],

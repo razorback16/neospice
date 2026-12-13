@@ -12,3 +12,4 @@
 {"id": "ac_op_fail", "deck": "tests/circuits/mixed_signal/analyses/defects/ac_op_fail.cir"}
 {"id": "noise_op_fail", "deck": "tests/circuits/mixed_signal/analyses/defects/noise_op_fail.cir"}
 {"id": "dsource_depth0", "deck": "tests/circuits/mixed_signal/analyses/defects/dsource_depth0.cir", "eprint": ["d1", "d2"], "data_files": ["dsource_depth0.txt"]}
+{"id": "rtv_gain_const", "deck": "tests/circuits/mixed_signal/analyses/defects/rtv_gain_const.cir", "eprint": ["r"]}

@@ -63,6 +63,15 @@ definition of the function.
   the error and computes the small-signal result around the unconverged
   state; neospice stops the analysis, as 47 does for `.op` and `.dc` (same
   section).
+- The ramp of the XSPICE `real_to_v` model with `gain` other than 1: 47
+  multiplies only the interpolation term by `gain`
+  (`real_to_v/cfunc.mod:47-48`), while the stored values are unscaled and the
+  other branches output `value * gain`. Because every accepted step restarts
+  the ramp, a constant input of 1.0 with `gain=2` gives 1.0 instead of 2.0
+  once the steps are shorter than `transition_time`, and `gain=0` gives the
+  input. neospice multiplies the whole ramp value by `gain`; with `gain=1` the
+  result is 47's bit for bit
+  ([evidence](evidence/mixed-signal/phase6-defects/README.md), item 6).
 
 ### Input that 47 rejects and neospice accepts
 

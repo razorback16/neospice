@@ -14,6 +14,7 @@
 #include "api/neospice.hpp"
 #include "core/circuit.hpp"
 #include "core/dc.hpp"
+#include "core/transient.hpp"
 #include "event/kernel.hpp"
 #include "event/model.hpp"
 #include "event/models/digital/factory.hpp"
@@ -265,6 +266,56 @@ TEST(XtraevtOp, DToRealUnknown) { check_op_deck("d_to_real_unknown_op"); }
 TEST(XtraevtOp, RealGain) { check_op_deck("real_gain_op"); }
 TEST(XtraevtOp, RealDelay) { check_op_deck("real_delay_op"); }
 TEST(XtraevtOp, RealToV) { check_op_deck("real_to_v_op"); }
+
+// ------------------------------------------------------- real_to_v gain
+
+// real_to_v multiplies the whole ramp value by gain, as its end branches do;
+// ngspice 47 multiplies only the interpolation term (real_to_v/cfunc.mod:47-48),
+// a proven defect that is not copied
+// (docs/evidence/mixed-signal/phase6-defects/README.md, item 6).
+TransientResult run_tran(const std::string& path, double tstep, double tstop) {
+    Simulator sim;
+    sim.define_variable("ngbehavior=psa");
+    testing::internal::CaptureStdout();
+    Circuit ckt = sim.load(path);
+    TransientResult r = solve_transient(ckt, tstep, tstop);
+    testing::internal::GetCapturedStdout();
+    return r;
+}
+
+// A constant real input of 1.0: every point is in * gain, whatever the
+// transition time (ngspice 47 gives 1.0 for gain 2 and gain 0 from the second
+// accepted step on when the steps are shorter than transition_time).
+TEST(RealToV, ConstantInputGivesInTimesGainAtEveryPoint) {
+    const TransientResult r = run_tran(
+        std::string(TEST_CIRCUITS_DIR) + "/mixed_signal/analyses/defects/rtv_gain_const.cir",
+        0.1e-6, 2e-6);
+    ASSERT_GT(r.time.size(), 10u);
+    for (const auto& [node, want] : std::vector<std::pair<std::string, double>>{
+             {"v(o2)", 2.0}, {"v(o2s)", 2.0}, {"v(o1)", 1.0}, {"v(o0)", 0.0}}) {
+        const auto& v = r.voltages.at(node);
+        ASSERT_EQ(v.size(), r.time.size()) << node;
+        for (std::size_t i = 0; i < v.size(); ++i)
+            ASSERT_EQ(v[i], want) << node << " at " << r.time[i];
+    }
+}
+
+// Real input 1 -> 3 at about 20.1u, gain 2: the output stays between the
+// scaled end values 2 and 6 and is exactly 2 before the step.
+TEST(RealToV, RampStaysBetweenTheScaledEndValues) {
+    const TransientResult r = run_tran(kDir + "real_to_v_ramp_gain_tran.cir", 0.1e-6, 40e-6);
+    const auto& out = r.voltages.at("v(out)");
+    ASSERT_EQ(out.size(), r.time.size());
+    bool rose = false;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        if (r.time[i] < 20e-6)
+            ASSERT_EQ(out[i], 2.0) << "at " << r.time[i];
+        ASSERT_GE(out[i], 2.0) << "at " << r.time[i];
+        ASSERT_LE(out[i], 6.0) << "at " << r.time[i];
+        rose = rose || out[i] > 2.0;
+    }
+    EXPECT_TRUE(rose);
+}
 
 // ----------------------------------------------------- real-node bridging
 

@@ -22,8 +22,9 @@ hex doubles in the trace and history records.
 | `real_gain_tran` | `.tran` | offsets, gain, output delay |
 | `real_delay_op`, `real_delay_dc`, `real_delay_tran` | `.op`, `.dc`, `.tran` | no output outside transient; output on a clock rise to ONE only |
 | `real_to_v_op`, `real_to_v_dc` | `.op`, `.dc` | `in * gain` at TIME 0 |
-| `real_to_v_tran`, `real_to_v_gain_tran` | `.tran` | ramp over `transition_time`, gain 1 and 2 |
-| `real_to_v_ramp_gain_tran` | `.tran` | evidence deck for the ramp formula (see below) |
+| `real_to_v_tran` | `.tran` | ramp over `transition_time`, gain 1 (exact match) |
+| `real_to_v_gain_tran` | `.tran` | ramp with gain 2: reference defect `real_to_v_gain` (see below) |
+| `real_to_v_ramp_gain_tran` | `.tran` | evidence deck for the ramp formula: reference defect `real_to_v_gain` (see below) |
 | `real_to_v_ac` | AC | the hybrid in AC (no `ac_gain`) |
 | `real_to_v_order_tran` | `.tran` | real_to_v declared first, called last: slot 125 against adc_bridge 77, dac_bridge 78, d_osc 94 |
 | `real_sum_tran` | `.tran` | a real node with two drivers: resolve sums |
@@ -45,9 +46,19 @@ Notes read from the goldens:
   output (the `d_to_real` output); `auto_bridge_real_in` is for a node read by
   an event input.
 - `real_to_v` ramp formula (`real_to_v/cfunc.mod:47-48`): `gain` multiplies
-  only the interpolation term. ngspice 47 calls every event-driven instance
-  before each accepted time step (STEP_PENDING), so the EVENT branch restarts
-  the ramp at every step. In `real_to_v_ramp_gain_tran` the input is constant
-  1.0 with `gain=2`: the output is 2.0 up to 2 ns and 1.0 from 4 ns on
-  (`analog_call` of `a3`, `out` field). neospice keeps the formula as written
-  and matches bit for bit.
+  only the interpolation term, a proven ngspice 47 defect that neospice does
+  not copy ([evidence](../../../../../docs/evidence/mixed-signal/phase6-defects/README.md),
+  item 6; minimal deck `analyses/defects/rtv_gain_const`). After every
+  accepted step but the first, ngspice 47 calls each hybrid with an EVENT call
+  (`dctran.c:801-814`, `evtcall_hybrids.c:78-79`; `real_to_v` is not
+  irreversible, `evtload.c:148-155`), and the EVENT branch restarts the ramp
+  with `v[0] = v[1] = in`. In `real_to_v_ramp_gain_tran` and
+  `real_to_v_gain_tran` the input is 1.0 with `gain=2`: ngspice 47's output is
+  2.0 at the first accepted points (1 ns, 2 ns) and 1.0 from the analog call
+  at 4 ns on (`analog_call` of `a3`, `out` field). neospice multiplies the
+  whole ramp value by `gain` and gives 2.0. Both decks compare as
+  `reference_defect`, reason `real_to_v_gain`: the events are exact and the
+  traces' `analog_call` records differ only in the outputs of `a3`, each
+  replayed bit for bit with its program's formula (836 and 845 differing
+  calls). `real_to_v_tran` (gain 1), `real_to_v_ac` (TIME 0 in AC) and the
+  example decks (default gain 1) are not affected.

@@ -1,7 +1,7 @@
 # ngspice 47 behaviour of the event `.dc`, AC and noise paths
 
-Evidence for the reference defects of the phase 6 plan (D3, D4, U3) and for the
-`d_source` empty-table case (D9). Each item states the ngspice 47 source lines,
+Evidence for the reference defects of the phase 6 plan (D3, D4, U3), for the
+`d_source` empty-table case (D9) and for the `real_to_v` gain defect (item 6). Each item states the ngspice 47 source lines,
 the decks, the measured result of the unpatched reference CLI and the
 neospice behaviour. ngspice paths are relative to
 `third_party/ngspice47-reference/source/src/`.
@@ -189,3 +189,89 @@ table. This is not a result defect.
 
 neospice: the depth test comes before the read; the outputs are `Uu` at the
 first call and the instance queues no event, as in ngspice 47. The deck runs.
+
+## 6. `real_to_v` gain on the interpolation term only
+
+Source (`xspice/icm/xtraevt/real_to_v/cfunc.mod`). The event blocks hold the
+unscaled input: INIT sets `t = (-2, -1)`, `v = (in, in)` (`:18-27`); an ANALOG
+call at `TIME == 0` outputs `in * gain` and sets `v = (in, in)` (`:36-40`).
+For `TIME > 0` the ANALOG call outputs `v[0] * gain` when `TIME <= t[0]`,
+`v[1] * gain` when `TIME >= t[1]` (`:42-45`), and in between
+
+    v[0] + (v[1] - v[0]) * (TIME - t[0]) / (t[1] - t[0]) * gain     (:47-48)
+
+where `gain` multiplies only the interpolation term. An EVENT call at
+`TIME > 0` starts a new ramp from the current unscaled value: `v[0] = v[1]`
+when `TIME >= t[1]`, else the unscaled interpolated value (`:63-64`, the same
+expression without `gain`); then `v[1] = in`, `t[0] = TIME`,
+`t[1] = TIME + transition_time` (`:56-68`).
+
+Why the EVENT branch runs with an unchanged input. `real_to_v` has an analog
+and an event port, so it is a hybrid (`xspice/evt/evtinit.c:156-157`). After
+every accepted time step except the first (`spicelib/analysis/dctran.c:769-787`
+skips the check of the first point), `DCtran` calls `EVTcall_hybrids`
+(`dctran.c:801-814`), which calls each hybrid with `MIF_STEP_PENDING`
+(`evtcall_hybrids.c:78-79`). `real_to_v` never calls `cm_irreversible`, so the
+call reaches the model as `EVENT` (`evtload.c:148-155`) with `TIME` = the
+accepted time (`dctran.c:813`, `evtload.c:132-133`). Each accepted step
+therefore restarts the ramp with `v[0] = v[1] = in`, `t[0]` = the accepted
+time; the next ANALOG call falls inside the ramp whenever the next step is
+shorter than `transition_time`, and then outputs `v[0] = in`, not
+`in * gain`.
+
+Deck `rtv_gain_const`: the real node `r` is 1.0 for the whole run; four
+`real_to_v` instances read it, each with a 1 kOhm load.
+
+| Instance | gain, transition_time | ngspice 47 output (`batch`) | neospice |
+|---|---|---|---|
+| `a3` -> `o2` | 2, 1 us | 2.0 at 0, 2e-10, 4e-10 s; 1.0 at the 56 points from 8e-10 s to 2 us | 2.0 at every point |
+| `a4` -> `o2s` | 2, 1 ps | 2.0 at every point (each step is longer than 1 ps) | same |
+| `a5` -> `o1` | 1, 1 us | 1.0 at every point | same |
+| `a6` -> `o0` | 0, 1 us | 0.0 at 0, 2e-10, 4e-10 s; 1.0 from 8e-10 s on | 0.0 at every point |
+
+`gdb` (probe `gdb/real_to_v_calls.py`, breakpoint on `ucm_real_to_v`, the
+event blocks read with `cm_event_get_ptr`): the ANALOG calls at 2e-10 s and
+4e-10 s find `t = (-2, -1)`, `v = (1, 1)` and output `v[1] * gain` (2.0 for
+`a3`, 0.0 for `a6`). The first EVENT call with `TIME > 0` comes at 4e-10 s
+from `EVTload_with_event <- EVTcall_hybrids <- DCtran` with input 1.0 and sets
+`t = (4e-10, 1.0004e-06)`, `v = (1, 1)`. The ANALOG calls at 8e-10 s then
+take the interpolation branch and output 1.0 for both instances. Each later
+accepted step repeats this.
+
+Defect. The model contradicts itself:
+
+- the branches give different values for the same state: at `TIME = t[0]` the
+  output is `v[0] * gain` (`:43`), just after `t[0]` it tends to `v[0]`, and
+  just before `t[1]` it tends to `v[0] + (v[1] - v[0]) * gain`, while at
+  `t[1]` it is `v[1] * gain` (`:45`). These agree only when `gain = 1` or
+  `v[0] = 0`, so the output jumps at both ends of every ramp;
+- a constant input gives an output that depends on `transition_time` (`a3`
+  against `a4`) and on whether the previous accepted step came within
+  `transition_time`; with `gain = 0` the output is the input (`a6`).
+
+The model was not meant to scale the slope only: the stored values are
+unscaled and every other branch multiplies them by `gain`, and the EVENT
+branch computes the same interpolation without `gain` to get the restart
+value (`:63-64`). The interface file describes `gain` only as "gain" and
+`transition_time` as "output transition time"
+(`real_to_v/ifspec.ifs:23-26`); the ngspice 47 source tree has no other
+documentation of the model. The examples that use `real_to_v`
+(`examples/xspice/original-examples/{io_types,user_defined_nodes,mixed_mode}.deck`)
+use the default gain 1, where the formula is correct.
+
+The `models/real` fixtures `real_to_v_gain_tran` and `real_to_v_ramp_gain_tran`
+(gain 2, transition_time 10 us) show the same: with input 1.0 the output is
+2.0 up to the second accepted step and 1.0 after it.
+
+neospice: the ramp value is multiplied by `gain` as a whole,
+`(v[0] + (v[1] - v[0]) * (TIME - t[0]) / (t[1] - t[0])) * gain`
+(`src/event/models/xtraevt/real_to_v.cpp`); everything else, including the
+ramp restart at each accepted step, is ngspice 47's. With `gain = 1` the
+result is bit-identical to ngspice 47 (`x * 1.0 == x`). Comparison: reason
+`real_to_v_gain` of `tools/compare_transient_reference.py` and
+`tools/compare_analysis_reference.py` (`compare_transient_reference.real_to_v_gain`).
+It holds only when the events are exact, the two traces have the same
+`analog_call` records except for outputs of `real_to_v` instances with
+gain != 1, and a replay of each instance's event blocks through each trace
+gives every ngspice output with the formula above and every neospice output
+with neospice's, bit for bit.

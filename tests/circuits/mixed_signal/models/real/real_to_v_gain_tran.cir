@@ -1,7 +1,7 @@
 real_to_v transient ramp with gain 2
-* Purpose: the interpolation term carries gain, the end values carry gain too: v[0] + (v[1] - v[0]) * (TIME - t[0]) / (t[1] - t[0]) * gain (cfunc.mod:47-48), so the ramp does not start at v[0] * gain.
+* Purpose: ramp with gain 2. ngspice 47 multiplies only the interpolation term by gain: v[0] + (v[1] - v[0]) * (TIME - t[0]) / (t[1] - t[0]) * gain (cfunc.mod:47-48), while the end values carry gain, so the ramp does not start at v[0] * gain; neospice multiplies the whole ramp value by gain (reference defect, docs/evidence/mixed-signal/phase6-defects/README.md item 6).
 * ngspice 47 source: xspice/icm/xtraevt/real_to_v/cfunc.mod:41-49.
-* Criterion: histories equal; analog waveform equals ngspice 47's (formula kept as written, see the task 6.9 report).
+* Criterion: histories equal; analog waveform differs from ngspice 47's only by the gain defect (reason real_to_v_gain).
 vin in 0 pulse(0 1 5u 1u 1u 30u 80u)
 a1 [in] [d] adc1
 .model adc1 adc_bridge (in_low=0.5 in_high=0.5)

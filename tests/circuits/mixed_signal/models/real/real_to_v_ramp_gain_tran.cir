@@ -1,7 +1,7 @@
 real_to_v ramp with gain 2 after a settled step
-* Purpose: evidence for the ramp formula. Real value steps 1 -> 3 at about 20.1u; gain 2, transition_time 10u. A ramp that scaled the whole interpolated value would run 2 -> 6; ngspice 47 applies gain to the interpolation term only (cfunc.mod:47-48): v[0] + (v[1] - v[0]) * frac * gain, so the output is 1 at the start of the ramp (not 2), 5 at its end, and 6 from t[1] on.
+* Purpose: evidence for the ramp formula. Real value steps 1 -> 3 at about 20.1u; gain 2, transition_time 10u. ngspice 47 applies gain to the interpolation term only (cfunc.mod:47-48): v[0] + (v[1] - v[0]) * frac * gain; every accepted step restarts the ramp, so the output is 1.0, not 2.0, from the second accepted step on. neospice scales the whole ramp value: 2 before the step, between 2 and 6 after it (reference defect, docs/evidence/mixed-signal/phase6-defects/README.md item 6).
 * ngspice 47 source: xspice/icm/xtraevt/real_to_v/cfunc.mod:41-49.
-* Criterion: neospice reproduces the reference waveform exactly (formula kept as written); see the task 6.9 report.
+* Criterion: histories equal; analog waveform differs from ngspice 47's only by the gain defect (reason real_to_v_gain).
 vin in 0 pulse(0 1 20u 1n 1n 100u 200u)
 a1 [in] [d] adc1
 .model adc1 adc_bridge (in_low=0.5 in_high=0.5)

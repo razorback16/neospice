@@ -100,8 +100,21 @@ CASES = [
     ('dsource_depth0', 'batch', None),
     ('dsource_depth0', 'eprint', ['d1', 'd2']),
     ('dsource_depth0', 'gdb', 'dsource_read.py'),
+    # real_to_v gain on the interpolation term only
+    ('rtv_gain_const', 'batch', None),
+    ('rtv_gain_const', 'eprint', ['r']),
+    ('rtv_gain_const', 'gdb', 'real_to_v_calls.py'),
 ]
 DATA_FILES = {'dsource_depth0': ['dsource_depth0.txt']}
+
+
+def shown(path):
+    """A path relative to the repository when it is inside it (`--out` may
+    point elsewhere)."""
+    try:
+        return path.relative_to(REPO)
+    except ValueError:
+        return path
 
 
 def decode_raw(path):
@@ -218,12 +231,12 @@ def main():
         path = args.out / f'{case_id}.{mode}.txt'
         if args.write:
             path.write_text(result)
-            print(f'wrote {path.relative_to(REPO)}')
+            print(f'wrote {shown(path)}')
         elif not path.exists() or path.read_text() != result:
             differ += 1
-            print(f'DIFFERENT {path.relative_to(REPO)}')
+            print(f'DIFFERENT {shown(path)}')
         else:
-            print(f'same      {path.relative_to(REPO)}')
+            print(f'same      {shown(path)}')
     if differ:
         print(f'{differ} of {len(CASES)} runs differ from the committed evidence')
         return 1

@@ -57,7 +57,18 @@ Statuses (plan decision D9, design section 5), one per case:
                             analog discrepancy.
   reference_defect          not a match, and ngspice simulated a literal
                             plain-gate `$d_hi` node (phase 2 rule,
-                            compare_digital_reference.literal_dhi_nodes).
+                            compare_digital_reference.literal_dhi_nodes),
+                            reason `plain_gate_dhi`; or, reason
+                            `real_to_v_gain`, the events are exact, only the
+                            analog plots differ, and the only difference of
+                            the two traces' `analog_call` records is the
+                            output of real_to_v instances with gain != 1, each
+                            replayed bit for bit with ngspice 47's ramp
+                            (gain on the interpolation term only,
+                            real_to_v/cfunc.mod:47-48) on the ngspice side and
+                            with the ramp value times gain on the neospice side
+                            (`real_to_v_gain`; proof in
+                            docs/evidence/mixed-signal/phase6-defects/README.md).
   excluded_interface        an `N`/`O` interface case (none in these sets).
   front_end_failure_parity  ngspice 47 stopped before any analysis and
                             neospice fails with the same failure
@@ -772,6 +783,253 @@ def self_consistency(neo_trace, neo_events, init_time, uic):
     return diffs[:DETAIL_LIMIT]
 
 
+# ------------------------------------------------------ real_to_v gain defect
+
+RTV_GAIN_DOCUMENT = 'docs/evidence/mixed-signal/phase6-defects/README.md'
+RTV_GAIN_RULE = ('real_to_v multiplies only the interpolation term by gain '
+                 '(xspice/icm/xtraevt/real_to_v/cfunc.mod:47-48); neospice scales the '
+                 'whole ramp value, as the end branches do (cfunc.mod:43-45)')
+
+
+def _deck_lines(text):
+    """Logical lines of a deck: continuation lines joined, the title line and
+    comment lines dropped, end-of-line comments cut, lower case."""
+    if isinstance(text, bytes):
+        text = text.decode('utf-8', 'replace')
+    lines = []
+    for raw in text.splitlines():
+        if raw.startswith('+') and lines:
+            lines[-1] += ' ' + raw[1:]
+        else:
+            lines.append(raw)
+    out = []
+    for k, line in enumerate(lines):
+        if k == 0 or line.lstrip().startswith('*'):
+            continue
+        out.append(re.split(r';|\s\$\s', line, maxsplit=1)[0].lower())
+    return out
+
+
+def inp_evaluate(text):
+    """INPevaluate (spicelib/parser/inpeval.c:14-202), with which XSPICE reads
+    a real parameter (xspice/mif/mifgetvalue.c:320-322): the same mantissa,
+    exponent and `pow` so that the double is ngspice's bit for bit. None when
+    the text is not a number."""
+    m = re.fullmatch(r'([+-]?)(\d*)(?:\.(\d*))?(?:[eEdD]([+-]?)(\d*))?([a-zA-Z]*)', text.strip())
+    if not m or not (m.group(2) or m.group(3)):
+        return None
+    sign = -1 if m.group(1) == '-' else 1
+    mantis, expo1, expo2 = 0.0, 0, 0
+    for c in m.group(2):
+        mantis = 10 * mantis + int(c)
+    for c in m.group(3) or '':
+        mantis = 10 * mantis + int(c)
+        expo1 -= 1
+    if m.group(4) is not None and m.group(5) is not None:
+        for c in m.group(5):
+            expo2 = 10 * expo2 + int(c)
+    expsgn = -1 if m.group(4) == '-' else 1
+    suffix = m.group(6).lower()
+    if not m.group(3) and m.group(4) is None and not suffix and '.' not in text:
+        return float(mantis * sign)              # inpeval.c:73-80
+    scale = {'t': 12, 'g': 9, 'k': 3, 'u': -6, 'n': -9, 'p': -12, 'f': -15, 'a': -18}
+    if suffix[:1] in scale:
+        expo1 += scale[suffix[:1]]
+    elif suffix[:1] == 'm':
+        if suffix[1:3] == 'eg':
+            expo1 += 6
+        elif suffix[1:3] == 'il':
+            expo1 -= 6
+            mantis *= 25.4
+        else:
+            expo1 -= 3
+    return sign * mantis * math.pow(10.0, float(expo1 + expsgn * expo2))
+
+
+def real_to_v_instances(deck):
+    """Top-level `real_to_v` instances of a deck: name -> dict(node (the real
+    input), gain, transition_time), with the ifspec defaults gain 1.0 and
+    transition_time 1e-9 (real_to_v/ifspec.ifs:23-26). Only the plain form
+    `aNAME in out MODEL` is read; any other A card is left out, and a call of
+    an instance left out is never explained by the rule."""
+    lines = _deck_lines(deck)
+    models = {}
+    for line in lines:
+        toks = line.replace('(', ' ').replace(')', ' ').split()
+        if len(toks) >= 3 and toks[0] == '.model' and toks[2] == 'real_to_v':
+            par = {}
+            for key, default in (('gain', 1.0), ('transition_time', 1e-9)):
+                m = re.search(r'(?<![\w])' + key + r'\s*=\s*([^\s,()]+)', line)
+                par[key] = inp_evaluate(m.group(1)) if m else default
+            if None not in par.values():         # an expression: not read
+                models[toks[1]] = par
+    out = {}
+    for line in lines:
+        toks = line.split()
+        if len(toks) == 4 and toks[0].startswith('a') and toks[3] in models and \
+                not any(c in line for c in '%[]{}'):
+            out[toks[0]] = dict(models[toks[3]], node=toks[1])
+    return out
+
+
+def rtv_ngspice(v0, v1, time, t0, t1, gain):
+    """real_to_v/cfunc.mod:47-48 as ngspice 47 computes it."""
+    return v0 + (v1 - v0) * (time - t0) / (t1 - t0) * gain
+
+
+def rtv_neospice(v0, v1, time, t0, t1, gain):
+    """The ramp value times gain (neo:src/event/models/xtraevt/real_to_v.cpp)."""
+    return (v0 + (v1 - v0) * (time - t0) / (t1 - t0)) * gain
+
+
+def replay_real_to_v(trace, inst, node, gain, tt, ramp):
+    """Replay the event state of one real_to_v instance through a trace and
+    predict the output of each of its ANALOG calls with `ramp` for the
+    interpolation branch (real_to_v/cfunc.mod:18-69).
+
+    State (TS, VS blocks): INIT sets t = (-2, -1) and v = (in, in); a TRAN
+    EVENT call of an initialized instance first copies the newest block
+    (evt/evtload.c:171-176, evtload.c:329-370); `accept` keeps only the newest
+    block (evt/evtaccept.c), `backup` drops the blocks stepped after its time
+    (evt/evtbackup.c:221-291). The input of an EVENT call is the last value of
+    the real input node: the `node_eval` value of that node, or the `ev_in` of
+    the instance's last ANALOG call.
+
+    Returns dict(ok, calls, differing, first_unexplained): `calls` the ANALOG
+    calls checked, `differing` those whose recorded output differs from what
+    the other formula gives (the defect visible), `ok` when every recorded
+    output is the prediction bit for bit."""
+    other = rtv_neospice if ramp is rtv_ngspice else rtv_ngspice
+    states, cur_in = [], None
+    calls = differing = 0
+    for r in trace:
+        k = r['r']
+        if k == 'node_eval' and r.get('name') == node:
+            try:
+                cur_in = eh.dbl(r['val'])
+            except (TypeError, ValueError):
+                return dict(ok=False, calls=calls, differing=differing,
+                            first_unexplained=dict(n=r.get('n'), why='input node is not real'))
+        elif k == 'accept':
+            states = states[-1:]
+        elif k == 'backup':
+            t = eh.dbl(r['time'])
+            while len(states) > 1 and states[-1]['step'] > t:
+                states.pop()
+        elif k == 'inst_call' and r.get('inst') == inst:
+            time = eh.dbl(r['time'])
+            if r.get('init'):
+                states = [dict(step=time, t0=-2.0, t1=-1.0, v0=cur_in, v1=cur_in)]
+                continue
+            if not states:
+                return dict(ok=False, calls=calls, differing=differing,
+                            first_unexplained=dict(n=r.get('n'), why='call before INIT'))
+            if r.get('anal') == 'TRAN':
+                states.append(dict(states[-1], step=time))
+            if time == 0.0:
+                continue
+            s = states[-1]
+            if cur_in is None:
+                return dict(ok=False, calls=calls, differing=differing,
+                            first_unexplained=dict(n=r.get('n'), why='input unknown'))
+            if time >= s['t1']:
+                s['v0'] = s['v1']
+            else:
+                s['v0'] = s['v0'] + (s['v1'] - s['v0']) * (time - s['t0']) / (s['t1'] - s['t0'])
+            s.update(v1=cur_in, t0=time, t1=time + tt)
+        elif k == 'analog_call' and r.get('inst') == inst:
+            if not states or len(r.get('ev_in') or []) != 1 or len(r.get('out') or []) != 1:
+                return dict(ok=False, calls=calls, differing=differing,
+                            first_unexplained=dict(n=r.get('n'), why='not a real_to_v call'))
+            cur_in = eh.dbl(r['ev_in'][0])
+            time = eh.dbl(r['time'])
+            s = states[-1]
+            alt = None
+            if time == 0.0:
+                want = cur_in * gain
+                s['v0'] = s['v1'] = cur_in
+            elif time <= s['t0']:
+                want = s['v0'] * gain
+            elif time >= s['t1']:
+                want = s['v1'] * gain
+            else:
+                want = ramp(s['v0'], s['v1'], time, s['t0'], s['t1'], gain)
+                alt = other(s['v0'], s['v1'], time, s['t0'], s['t1'], gain)
+            calls += 1
+            got = eh.dbl(r['out'][0])
+            if not eh.same(got, want):
+                return dict(ok=False, calls=calls, differing=differing,
+                            first_unexplained=dict(n=r.get('n'), time=r['time'],
+                                                   recorded=r['out'][0], predicted=eh.hexd(want)))
+            if alt is not None and not eh.same(alt, want):
+                differing += 1
+    return dict(ok=True, calls=calls, differing=differing, first_unexplained=None)
+
+
+def _inst_index(trace, name):
+    for r in trace:
+        if r['r'] == 'inst' and r.get('name') == name:
+            return r.get('inst')
+    return None
+
+
+def real_to_v_gain(deck, ng_trace, neo_trace):
+    """The `real_to_v_gain` reference-defect rule.
+
+    It holds when (1) both traces have the same `analog_call` records, field
+    for field (`n` ignored), apart from `out`; (2) every record whose `out`
+    differs is a call of a real_to_v instance of the deck with gain != 1;
+    (3) for each such instance, the replay of the ngspice trace with
+    ngspice's ramp (rtv_ngspice) and of the neospice trace with neospice's
+    (rtv_neospice) give every recorded output bit for bit; (4) at least one
+    output differs. Returns dict(ok, why, instances, differing_calls)."""
+    out = dict(ok=False, why=None, rule=RTV_GAIN_RULE, document=RTV_GAIN_DOCUMENT,
+               instances={}, differing_calls=0)
+    if not deck or not ng_trace or not neo_trace:
+        out['why'] = 'no deck or trace'
+        return out
+    rtv = {name: p for name, p in real_to_v_instances(deck).items() if p['gain'] != 1.0}
+    if not rtv:
+        out['why'] = 'no real_to_v instance with gain != 1'
+        return out
+    ng_calls = [r for r in ng_trace if r['r'] == 'analog_call']
+    neo_calls = [r for r in neo_trace if r['r'] == 'analog_call']
+    if len(ng_calls) != len(neo_calls):
+        out['why'] = f'analog_call counts differ ({len(ng_calls)} / {len(neo_calls)})'
+        return out
+    touched = set()
+    for a, b in zip(ng_calls, neo_calls):
+        if {k: v for k, v in a.items() if k not in ('n', 'out')} != \
+                {k: v for k, v in b.items() if k not in ('n', 'out')}:
+            out['why'] = f"analog_call records differ (ngspice n={a.get('n')})"
+            return out
+        if a.get('out') != b.get('out'):
+            if a.get('name') not in rtv:
+                out['why'] = f"output of {a.get('name')} differs and it is not a real_to_v " \
+                             f"instance with gain != 1"
+                return out
+            touched.add(a['name'])
+            out['differing_calls'] += 1
+    if not touched:
+        out['why'] = 'no real_to_v output differs'
+        return out
+    for name in sorted(touched):
+        p = rtv[name]
+        ng_inst, neo_inst = _inst_index(ng_trace, name), _inst_index(neo_trace, name)
+        ng = replay_real_to_v(ng_trace, ng_inst, p['node'], p['gain'], p['transition_time'],
+                              rtv_ngspice)
+        neo = replay_real_to_v(neo_trace, neo_inst, p['node'], p['gain'],
+                               p['transition_time'], rtv_neospice)
+        out['instances'][name] = dict(gain=p['gain'], transition_time=p['transition_time'],
+                                      ngspice=ng, neospice=neo)
+        if ng_inst is None or neo_inst is None or not ng['ok'] or not neo['ok'] or \
+                not ng['differing']:
+            out['why'] = f'{name}: outputs not explained by the two ramp formulas'
+            return out
+    out['ok'] = True
+    return out
+
+
 # ------------------------------------------------------------ classification
 
 def analysis_failure_keys(stdout, stderr):
@@ -790,11 +1048,12 @@ def analysis_failure_keys(stdout, stderr):
     return keys
 
 
-def classify(golden, neo, init_time=0.0, uic=None, category=None):
+def classify(golden, neo, init_time=0.0, uic=None, category=None, deck=b''):
     """One status for a case (`_classify`), then the eprint text when the
     golden has one (compare_digital_reference.compare_eprint and gate_eprint,
-    phase 6 plan decision D10)."""
-    out = _classify(golden, neo, init_time, uic, category)
+    phase 6 plan decision D10). `deck`: the materialized deck text, read by
+    the `real_to_v_gain` rule."""
+    out = _classify(golden, neo, init_time, uic, category, deck)
     if golden.get('eprint_stdout') is not None and neo is not None:
         e = neo.get('eprint') or dict(stdout='', stderr='')
         out['eprint'] = cdr.compare_eprint(golden['eprint_stdout'], golden.get('eprint_stderr'),
@@ -804,7 +1063,7 @@ def classify(golden, neo, init_time=0.0, uic=None, category=None):
     return out
 
 
-def _classify(golden, neo, init_time=0.0, uic=None, category=None):
+def _classify(golden, neo, init_time=0.0, uic=None, category=None, deck=b''):
     """One status for a case without the eprint text.
 
     `golden`: load_golden(). `neo`: dict(returncode, timed_out, stdout,
@@ -901,6 +1160,12 @@ def _classify(golden, neo, init_time=0.0, uic=None, category=None):
         return out
     if not analog['ok']:
         reasons.insert(0, 'analog')
+    if reasons == ['analog'] and deck:
+        rtv = real_to_v_gain(deck, golden['trace'], neo.get('trace'))
+        out['real_to_v_gain'] = rtv
+        if rtv['ok']:
+            out.update(status='reference_defect', reason='real_to_v_gain', evidence=rtv)
+            return out
     dhi = cdr.literal_dhi_nodes(ng_hist.get('tran') or ng_hist.get('dcop'))
     neo_hist = histories(neo['events'] or [])
     if dhi and not cdr.literal_dhi_nodes(neo_hist.get('tran') or neo_hist.get('dcop')):
@@ -982,7 +1247,8 @@ def compare_case(case, cli, timeout, corpus, keep=None):
     except ValueError as exc:            # an invocation neospice cannot reproduce
         rec.update(status='mismatch', reason=f'invocation: {exc}')
         return rec
-    res = classify(golden, neo, init_time=tstart, uic=None if not uic_card else True)
+    res = classify(golden, neo, init_time=tstart, uic=None if not uic_card else True,
+                   deck=deck)
     rec.update(status=res.pop('status'), reason=res.pop('reason'))
     rec['neospice'] = dict(returncode=neo['returncode'], timed_out=neo['timed_out'],
                            stderr_tail=neo['stderr'][-400:])

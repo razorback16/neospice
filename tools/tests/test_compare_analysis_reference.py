@@ -629,6 +629,47 @@ def test_eprint_error_text():
     assert res['eprint']['reason'] == 'neospice printed results'
 
 
+def test_real_to_v_gain_is_a_reference_defect():
+    """The defects deck rtv_gain_const (constant real input 1.0, real_to_v
+    with gain 2 and gain 0): a neospice side whose a3/a6 outputs are
+    in * gain, raw columns to match, is the `real_to_v_gain` defect; one
+    output one ULP off is a mismatch (compare_transient_reference.real_to_v_gain)."""
+    import struct
+    case = next((c for c in car.discover(('defects',)) if c['stem'] == 'rtv_gain_const'), None)
+    if case is None:
+        pytest.skip('rtv_gain_const has no goldens')
+    g = car.load_golden(case)
+    deck = car.materialize(case, car.ROOT)
+    neo = car.oracle_neospice(g, deck)
+    trace = [dict(r) for r in neo['trace']]
+    for i, r in enumerate(trace):
+        if r['r'] == 'analog_call' and r['name'] in ('a3', 'a6'):
+            gain = 2.0 if r['name'] == 'a3' else 0.0
+            trace[i] = dict(r, out=[H(eh.dbl(r['ev_in'][0]) * gain)])
+    raw = neo['raw']
+    marker = raw.index(b'Binary:\n') + len(b'Binary:\n')
+    plot = car.ctr.read_raw(raw)[0]
+    names, npts = plot['variables'], plot['num_points']
+    nv = len(names)
+    vals = list(struct.unpack(f'<{nv * npts}d', raw[marker:marker + nv * npts * 8]))
+    for name, v in {'v(o2)': 2.0, 'v(o0)': 0.0, 'i(a3)': -0.002, 'i(a6)': 0.0}.items():
+        for p in range(npts):
+            vals[p * nv + names.index(name)] = v
+    raw = raw[:marker] + struct.pack(f'<{nv * npts}d', *vals) + raw[marker + nv * npts * 8:]
+    fixed = dict(neo, trace=trace, raw=raw)
+    res = car.classify(g, fixed, deck)
+    assert (res['status'], res['reason']) == ('reference_defect', 'real_to_v_gain'), res
+    assert set(res['evidence']['real_to_v_gain']['instances']) == {'a3', 'a6'}
+    # The golden copied (no difference at all) is an exact match.
+    assert car.classify(g, neo, deck)['status'] == 'exact_match'
+    # One output one ULP off the ramp value times gain.
+    k = [i for i, r in enumerate(trace) if r['r'] == 'analog_call' and r['name'] == 'a3'][-1]
+    bad = list(trace)
+    bad[k] = dict(bad[k], out=[H(math.nextafter(2.0, 0.0))])
+    res = car.classify(g, dict(fixed, trace=bad), deck)
+    assert res['status'] == 'mismatch' and not res['real_to_v_gain']['ok']
+
+
 def test_eprint_of_a_defective_cold_golden_is_reported_not_gated():
     cold, warm, cold_plot = truncated_case()
     g = golden(cold, [cold_plot], warm_trace=warm_of(warm), warm_plots=[GOOD_PLOT],

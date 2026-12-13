@@ -6,8 +6,8 @@
 // branch reads only the event state, the input and parameters, so the event
 // transient may rotate the analog state vectors at accept.
 //
-// The analog ramp applies `gain` to the interpolation term only
-// (cfunc.mod:47-48), as ngspice 47 writes it; kept exactly.
+// One deliberate difference: the ramp value is multiplied by `gain` as a
+// whole, as the end branches do (see the ANALOG branch).
 #include "event/model.hpp"
 
 #include <cstring>
@@ -72,8 +72,17 @@ public:
                 else if (ctx.time() >= t.b)
                     ctx.output(kOut) = v.b * ctx.param_real(kGain);
                 else {
-                    ctx.output(kOut) = v.a + (v.b - v.a) * (ctx.time() - t.a) / (t.b - t.a) *
-                                                  ctx.param_real(kGain);
+                    // ngspice 47 defect, not copied: cfunc.mod:47-48 computes
+                    // v[0] + (v[1] - v[0]) * frac * gain, so gain scales only
+                    // the interpolation term, while v[] holds unscaled inputs
+                    // and the branches above output v * gain. The output then
+                    // jumps at t[0] and t[1], and since every accepted step
+                    // restarts the ramp (EVENT call of evtcall_hybrids.c:79),
+                    // a constant input gives `in` instead of `in * gain`.
+                    // Proof: docs/evidence/mixed-signal/phase6-defects/README.md
+                    // item 6. With gain 1 the result is bit-identical.
+                    ctx.output(kOut) = (v.a + (v.b - v.a) * (ctx.time() - t.a) / (t.b - t.a)) *
+                                       ctx.param_real(kGain);
                 }
             }
             break;

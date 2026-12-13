@@ -1,0 +1,33 @@
+real_to_v gain: four real_to_v instances read one constant real node
+* Purpose: the real node r is 1.0 for the whole run.  ANALOG calls output
+*   v[0] * gain or v[1] * gain outside a ramp (real_to_v/cfunc.mod:36-45) but
+*   v[0] + (v[1] - v[0]) * frac * gain inside it (cfunc.mod:47-48).  Every
+*   accepted step after the first calls each hybrid with an EVENT call
+*   (dctran.c:801-814, evtcall_hybrids.c:78-79, evtload.c:152-155), which
+*   restarts the ramp (cfunc.mod:56-61): t[0] = TIME, t[1] = TIME +
+*   transition_time, v[0] = v[1] = 1.0.  When the next step is shorter than
+*   transition_time the output is v[0] = 1.0 whatever the gain.
+* ngspice 47: o2 (gain 2, transition_time 1u) = 2 up to 4e-10, then 1;
+*   o2s (gain 2, transition_time 1p) = 2; o1 (gain 1) = 1;
+*   o0 (gain 0, transition_time 1u) = 0 up to 4e-10, then 1.
+* neospice: the ramp value is multiplied by gain as a whole; o2 = o2s = 2,
+*   o1 = 1, o0 = 0 at every point.
+vin in 0 dc 1
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=0 one=1)
+a3 r o2 rtv2
+.model rtv2 real_to_v (gain=2 transition_time=1u)
+a4 r o2s rtv2s
+.model rtv2s real_to_v (gain=2 transition_time=1p)
+a5 r o1 rtv1
+.model rtv1 real_to_v (gain=1 transition_time=1u)
+a6 r o0 rtv0
+.model rtv0 real_to_v (gain=0 transition_time=1u)
+r2 o2 0 1k
+r2s o2s 0 1k
+r1 o1 0 1k
+r0 o0 0 1k
+.tran 0.1u 2u
+.end

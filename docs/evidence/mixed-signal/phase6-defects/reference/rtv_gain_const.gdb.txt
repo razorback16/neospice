@@ -1,0 +1,69 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/rtv_gain_const.cir
+# gdb probe: tests/circuits/mixed_signal/analyses/defects/gdb/real_to_v_calls.py
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+GDB| a6 call_type=MIF_ANALOG time=2e-10 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=0.0
+GDB| a3 call_type=MIF_ANALOG time=2e-10 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=2.0
+GDB| a6 call_type=MIF_ANALOG time=2e-10 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=0.0
+GDB| a3 call_type=MIF_ANALOG time=2e-10 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=2.0
+GDB| a6 call_type=MIF_ANALOG time=4e-10 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=0.0
+GDB| a3 call_type=MIF_ANALOG time=4e-10 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=2.0
+GDB| a6 call_type=MIF_ANALOG time=4e-10 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=0.0
+GDB| a3 call_type=MIF_ANALOG time=4e-10 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[-2.0, -1.0] v=[1.0, 1.0] out=2.0
+GDB| a3 call_type=MIF_EVENT_DRIVEN time=4e-10 in=1.0 gain=2.0 transition_time=1e-06 via EVTload_with_event <- EVTcall_hybrids <- DCtran
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[4e-10, 1.0004e-06] v=[1.0, 1.0] out=2.0
+GDB| a6 call_type=MIF_EVENT_DRIVEN time=4e-10 in=1.0 gain=0.0 transition_time=1e-06 via EVTload_with_event <- EVTcall_hybrids <- DCtran
+GDB|   before: t=[-2.0, -1.0] v=[1.0, 1.0]
+GDB|   after:  t=[4e-10, 1.0004e-06] v=[1.0, 1.0] out=0.0
+GDB| a6 call_type=MIF_ANALOG time=8e-10 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[4e-10, 1.0004e-06] v=[1.0, 1.0]
+GDB|   after:  t=[4e-10, 1.0004e-06] v=[1.0, 1.0] out=1.0
+GDB| a3 call_type=MIF_ANALOG time=8e-10 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[4e-10, 1.0004e-06] v=[1.0, 1.0]
+GDB|   after:  t=[4e-10, 1.0004e-06] v=[1.0, 1.0] out=1.0
+GDB| a6 call_type=MIF_ANALOG time=8e-10 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[4e-10, 1.0004e-06] v=[1.0, 1.0]
+GDB|   after:  t=[4e-10, 1.0004e-06] v=[1.0, 1.0] out=1.0
+GDB| a3 call_type=MIF_ANALOG time=8e-10 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[4e-10, 1.0004e-06] v=[1.0, 1.0]
+GDB|   after:  t=[4e-10, 1.0004e-06] v=[1.0, 1.0] out=1.0
+GDB| a3 call_type=MIF_EVENT_DRIVEN time=8e-10 in=1.0 gain=2.0 transition_time=1e-06 via EVTload_with_event <- EVTcall_hybrids <- DCtran
+GDB|   before: t=[4e-10, 1.0004e-06] v=[1.0, 1.0]
+GDB|   after:  t=[8e-10, 1.0008e-06] v=[1.0, 1.0] out=1.0
+GDB| a6 call_type=MIF_EVENT_DRIVEN time=8e-10 in=1.0 gain=0.0 transition_time=1e-06 via EVTload_with_event <- EVTcall_hybrids <- DCtran
+GDB|   before: t=[4e-10, 1.0004e-06] v=[1.0, 1.0]
+GDB|   after:  t=[8e-10, 1.0008e-06] v=[1.0, 1.0] out=1.0
+GDB| a6 call_type=MIF_ANALOG time=1.6e-09 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[8e-10, 1.0008e-06] v=[1.0, 1.0]
+GDB|   after:  t=[8e-10, 1.0008e-06] v=[1.0, 1.0] out=1.0
+GDB| a3 call_type=MIF_ANALOG time=1.6e-09 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[8e-10, 1.0008e-06] v=[1.0, 1.0]
+GDB|   after:  t=[8e-10, 1.0008e-06] v=[1.0, 1.0] out=1.0
+GDB| a6 call_type=MIF_ANALOG time=1.6e-09 in=1.0 gain=0.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[8e-10, 1.0008e-06] v=[1.0, 1.0]
+GDB|   after:  t=[8e-10, 1.0008e-06] v=[1.0, 1.0] out=1.0
+GDB| a3 call_type=MIF_ANALOG time=1.6e-09 in=1.0 gain=2.0 transition_time=1e-06 via MIFload <- CKTload <- NIiter
+GDB|   before: t=[8e-10, 1.0008e-06] v=[1.0, 1.0]
+GDB|   after:  t=[8e-10, 1.0008e-06] v=[1.0, 1.0] out=1.0
+GDB| a3 call_type=MIF_EVENT_DRIVEN time=1.6e-09 in=1.0 gain=2.0 transition_time=1e-06 via EVTload_with_event <- EVTcall_hybrids <- DCtran
+GDB|   before: t=[8e-10, 1.0008e-06] v=[1.0, 1.0]
+GDB|   after:  t=[1.6e-09, 1.0015999999999999e-06] v=[1.0, 1.0] out=1.0
+GDB| a6 call_type=MIF_EVENT_DRIVEN time=1.6e-09 in=1.0 gain=0.0 transition_time=1e-06 via EVTload_with_event <- EVTcall_hybrids <- DCtran
+GDB|   before: t=[8e-10, 1.0008e-06] v=[1.0, 1.0]
+GDB|   after:  t=[1.6e-09, 1.0015999999999999e-06] v=[1.0, 1.0] out=1.0

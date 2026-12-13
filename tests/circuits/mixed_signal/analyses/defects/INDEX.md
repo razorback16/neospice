@@ -1,7 +1,8 @@
 # Reference-behaviour decks (phase 6 task 6.3)
 
 Decks that show ngspice 47 behaviour of the event `.dc`, AC and noise paths
-that neospice does not copy, with their control decks. The proof of each item
+and of the `real_to_v` code model that neospice does not copy, with their
+control decks. The proof of each item
 (ngspice 47 source lines, measured reference output, gdb probes) is in
 [`docs/evidence/mixed-signal/phase6-defects/README.md`](../../../../../docs/evidence/mixed-signal/phase6-defects/README.md);
 its `reference/` directory holds the output of every run.
@@ -24,6 +25,7 @@ neospice result. ngspice paths are relative to `source/src/`.
 | `ac_op_fail` | U3 (`acan.c:122-128,148-149`) | EVTop error discarded; AC plot written, exit 0 | fails: `AC operating point failed -` |
 | `noise_op_fail` | U3 (`noisean.c:175-181,217-218`) | EVTop error discarded; noise plots written, exit 0 | fails: `Error: NOISE operating point failed -` |
 | `dsource_depth0` | D9 `d_source` table without data rows (`d_source/cfunc.mod:1087-1088`) | out-of-bounds read of a zero-length table, result independent of it: outputs `Uu`, exit 0 | same result; depth tested before the read |
+| `rtv_gain_const` | `real_to_v` gain on the interpolation term only (`xtraevt/real_to_v/cfunc.mod:47-48`; the ramp restarts at every accepted step, `dctran.c:801-814`) | constant input 1.0: gain 2 / 1 us gives 2 then 1 from 8e-10 s; gain 2 / 1 ps gives 2; gain 0 gives 0 then 1 | `in * gain` at every point (2, 2, 1, 0) |
 
 `dsource_depth0.txt` is the data file of `dsource_depth0` (comment lines only).
 
