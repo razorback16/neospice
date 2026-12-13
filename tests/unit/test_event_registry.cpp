@@ -514,7 +514,7 @@ TEST(SourcePwlSyntax, InnerParenthesesReadAsTheFlatVector) {
 }
 
 TEST(SourcePwlSyntax, InnerParenthesesTransientMatchesNgspice47) {
-    const auto path = circuits_path("source_pwl_nested.cir");
+    const auto path = circuits_path("mixed_signal/sources/source_pwl_nested.cir");
     neospice::NgspiceRunner ngspice;
     const auto expected = ngspice.run_transient(path);
     ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();

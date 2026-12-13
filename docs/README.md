@@ -38,7 +38,8 @@ Python, C++, the CLI, or JavaScript.
 
 - [Contributing](../CONTRIBUTING.md), [roadmap](ROADMAP.md), and [architecture](neospice-design.md)
 - [Device integration](device-migration-status.md) and [sparse solver](sparse-lu/implementation-details.md)
-- Design proposals: [PWL](pwl-simulation-design.md), [mixed-signal](mixed-signal-architecture.md),
+- [Mixed-signal architecture](mixed-signal-architecture.md) (implemented)
+- Design proposals: [PWL](pwl-simulation-design.md),
   [unified simulation](unified-simulation-architecture.md), and [learned initial guesses](ml-initial-guess.md)
 - [PSpice language reference](pspice-model-language-specification.md)
 - [Credits](../CREDITS.md), [NOTICE](../NOTICE), and [license](../LICENSE)

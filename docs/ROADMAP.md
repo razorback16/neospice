@@ -55,6 +55,17 @@ in the design proposals below.
   for the 2,295 KiCad cases with digital devices, every fixture is an exact
   match or fails where 47 fails; none differs. The corpus scope now excludes
   only the 89 cases with PSpice digital interface devices (`DGTLNET=`).
+- Done December 13, 2026 (branch `mixed-signal`, phase 3): digital and
+  mixed-signal transient. The event phase, hybrid calls, step rejection with
+  backup, breakpoints, OPtran and `d_osc` follow `dctran.c` and `optran.c`;
+  `gain` and `summer` run as MIF devices. All 150 transient reference cases are
+  exact matches against ngspice 47, as are 32 of the 35 dedicated fixtures and
+  examples (the other 3 fail where 47 fails), and the kernel replays every
+  transient golden exactly. `.dc`, AC and noise of circuits with event
+  instances, the phase 6 code models (`d_source`, `d_state`, `d_ram`, `d_fdiv`,
+  `d_pwm`, `d_lut`, `d_genlut`), real and int nodes, `eprint` and VCD output
+  are not implemented, and the XSPICE options (`ramptime`, `xtrtol` and the
+  convergence ones) are not applied in decks without event instances.
 
 The [compatibility triage](corpus-mismatch-triage.md) and
 [JOSS progress](joss-progress.md) retain the detailed findings. Publication
@@ -105,8 +116,8 @@ See [performance comparison](performance-analysis.md) and
 |---|---|---|
 | More devices and analyses | Additional compact models such as BSIM-CMG and distortion analysis | Planned; [device integration](device-migration-status.md) |
 | Piecewise-linear simulation | Switching-power transient engine, periodic operating point, and time-domain AC | Proposed; [PWL design](pwl-simulation-design.md) |
-| Digital event simulation | Logic primitives, delayed events, and digital waveforms | `.op` implemented (branch `mixed-signal`); transient proposed; [mixed-signal design](mixed-signal-architecture.md) |
-| Mixed-signal coordination | Analog/digital boundary devices and synchronized simulation domains | Proposed; [unified architecture](unified-simulation-architecture.md) |
+| Digital event simulation | Logic primitives, delayed events, and digital waveforms | `.op` and transient implemented (branch `mixed-signal`); `.dc`, AC, noise and further models planned; [mixed-signal architecture](mixed-signal-architecture.md) |
+| Mixed-signal coordination | Analog/digital boundary devices and synchronized simulation domains | Analog/digital bridges and the SPICE-driven event coupling are implemented for `.op` and transient; a general multi-domain scheduler is proposed; [unified architecture](unified-simulation-architecture.md) |
 | Verilog-A | User-defined device models integrated with the device evaluation API | Proposed in the unified architecture |
 | GPU acceleration | Device evaluation and sparse/batched solves for suitable large workloads | Research; crossover points must be measured |
 | Learned convergence hints | Optional operating-point predictions with normal convergence checks and fallbacks | Research; [initial-guess proposal](ml-initial-guess.md) |

@@ -1,904 +1,188 @@
-# Mixed-Signal Simulation Architecture for neospice
+# Digital and Mixed-Signal Simulation Architecture
 
-**Date:** 2026-05-03
-**Status:** Design — not yet implemented
-
-## 1. Executive Summary
-
-This earlier proposal extends analog transient simulation with partitioning,
-PWL digital devices, and compiled finite-state machines (FSMs).
-The [unified architecture](unified-simulation-architecture.md) extends it with
-separate SPICE, PWL, and digital partition solvers plus OSDI device loading.
-Use that later proposal for cross-mode coordination.
-
-All interfaces, paths, options, and examples below describe proposed work.
-They do not establish current API support or numerical equivalence.
-
-1. Partition weakly coupled circuit regions and give each a local timestep.
-2. Model small digital blocks as PWL voltage-level devices.
-3. Evaluate compiled FSMs at defined clock events.
-
-## 2. Motivation
-
-### 2.1 Why Mixed-Signal Matters
-
-Controllers, PLLs, and sensor interfaces combine analog dynamics and digital
-state. Ideal sources can omit timing, loading, and feedback effects.
-The proposal keeps voltage-level models near analog boundaries and uses
-compiled state transitions where transistor detail is unnecessary.
-
-### 2.2 Why Not Clone XSPICE
-
-This proposal explores a different scheduler and digital representation from
-XSPICE. It must define synchronization, rollback, logic states, and boundary
-loading explicitly. Architectural differences alone do not establish an accuracy
-or runtime advantage over ngspice 47.
-
-### 2.3 Design Principles
-
-1. **No separate engine** — everything flows through the existing transient solver
-2. **Multi-rate by default** — idle subcircuits don't waste computation
-3. **Analog accuracy where it matters** — small mixed-signal blocks retain full voltage-level simulation
-4. **Compilation over interpretation** — large digital blocks are evaluated as native functions, not event queues
-5. **Incremental adoption** — each component (partitioning, PWL models, FSM evaluator) is independently useful
-
----
-
-## 3. Architecture Overview
+neospice runs circuits that contain XSPICE digital code models and PSpice `U`
+digital primitives in `.op` and transient analyses. The behaviour is that of
+ngspice 47, the sole reference: the same typed event values, the same
+same-time order, the same event times, and analog waveforms within the
+comparison tolerances. Source references below are relative to the pinned
+ngspice 47 source (`third_party/ngspice47-reference/source/src`) unless they
+start with `neo:` (this repository). [Capabilities](capabilities.md) lists what
+is supported and refused.
 
 ```text
-Multi-rate scheduler
-  -> partition solvers (local state, timestep, matrix where needed)
-  -> boundary exchange (interpolation, error checks, wake-up)
-  -> common result collection
+ Front ends       PSpice U translation              XSPICE A cards
+                                  \                  /
+ Elaboration      hierarchical A-port expansion, event nodes, auto-bridges
+                                          |
+ Event kernel     node types, per-driver values, output and instance
+                  worklists, to_call, history, backup, accept
+                                          |
+ Model interface  one instance per model: event side + analog adapter
+                                          |
+ Analysis drivers EventOp | OPtran | transient
+                                          |
+ Output           EventResult (typed, per analysis) + analog results
 ```
 
-The architecture has three layers:
-
-- **Layer 1: Multi-Rate Scheduler** — partitions the circuit graph and manages per-partition timesteps
-- **Layer 2: Digital Device Models** — PWL analog models for small blocks, compiled evaluators for large blocks
-- **Layer 3: Boundary Management** — PWL interpolation and threshold-based wake-up at partition interfaces
-
----
-
-## 4. Layer 1: Latency-Based Multi-Rate Partitioning
-
-### 4.1 Core Idea
-
-Instead of solving the entire circuit as one monolithic Newton system at every timestep, we:
-
-1. Partition the circuit into weakly-coupled clusters at `Circuit::finalize()` time
-2. Give each partition its own timestep, matrix, and solver instance
-3. Only re-evaluate a partition when its boundary inputs change beyond a threshold
-4. Between sync points, approximate boundary signals as piecewise-linear
-
-### 4.2 Circuit Graph Partitioning
-
-#### 4.2.1 Graph Construction
-
-At finalize time, build an undirected weighted graph:
-
-- **Nodes** = circuit nodes (voltage unknowns) + branch variables
-- **Edges** = connections through devices, weighted by coupling strength
-
-Coupling strength heuristics:
-
-| Connection Type | Weight | Rationale |
-|----------------|--------|-----------|
-| Resistor < 1kΩ | 1.0 (strong) | Low impedance = tight coupling |
-| Resistor > 1MΩ | 0.01 (weak) | High impedance = natural partition point |
-| Capacitor | `C × ω_max` | Frequency-dependent coupling |
-| MOSFET drain-source | 1.0 (strong) | Active device = tight coupling |
-| MOSFET gate-drain (Cgd) | 0.1–0.5 | Parasitic coupling |
-| Voltage source | ∞ (forced same partition) | Nodes are algebraically coupled |
-| B-source input → output | 0.5 | Behavioral coupling |
-| Digital block I/O | 0.01 (weak) | Natural partition boundary |
-
-#### 4.2.2 Partitioning Algorithm
-
-Use multilevel graph partitioning (Metis-style, but simplified for circuit graphs):
-
-1. **Coarsen** — merge strongly-coupled node pairs into supernodes
-2. **Partition** — bisect the coarsened graph at minimum-weight cuts
-3. **Refine** — un-coarsen and refine boundaries using Kernighan-Lin swaps
-4. **Classify** — label each partition as `ANALOG_FAST`, `ANALOG_SLOW`, `DIGITAL`, or `IDLE`
-
-**Partition classification rules:**
-
-| Classification | Criteria | Timestep Strategy |
-|---------------|----------|-------------------|
-| `ANALOG_FAST` | Contains switching devices, oscillators, or high-frequency signals | Fine adaptive timestep (existing LTE control) |
-| `ANALOG_SLOW` | Contains only bias networks, slow filters, or DC paths | Coarse timestep, subject to error checks |
-| `DIGITAL` | Contains only PWL digital models or compiled FSM blocks | Event-triggered (clock edges only) |
-| `IDLE` | No input changes above threshold since last evaluation | Sleeping — skip entirely |
-
-**Constraints on partitioning:**
-- All nodes of a single device must be in the same partition (no device splitting)
-- Voltage sources force their two nodes into the same partition
-- User can override with `.partition` directives (explicit assignment)
-- Minimum partition size: 2 nodes (below this, merge into neighbor)
-- Maximum partition count: `sqrt(N)` where N = total nodes (diminishing returns beyond this)
-
-#### 4.2.3 Boundary Nodes
-
-Nodes at partition boundaries are **shared nodes**. Each shared node belongs to exactly one partition (the "owner") and appears as a fixed voltage source in all other partitions that reference it.
-
-```
-Partition A (owner of node X)          Partition B (uses node X)
-┌─────────────────────┐                ┌─────────────────────┐
-│  ... ──── node X ───┼── boundary ──→ │  V_boundary = PWL(t)│
-│     (solved)        │                │      (fixed source) │
-└─────────────────────┘                └─────────────────────┘
-```
-
-Ownership assignment: the partition containing the strongest driver of the node owns it. For resistive connections, the partition with the lower Thevenin impedance at that node owns it.
-
-### 4.3 Per-Partition Solver Infrastructure
-
-Each partition gets:
-
-```cpp
-struct Partition {
-    PartitionId id;
-    PartitionType type;  // ANALOG_FAST, ANALOG_SLOW, DIGITAL, IDLE
-
-    // Devices and nodes in this partition
-    std::vector<Device*> devices;
-    std::vector<int32_t> internal_nodes;   // nodes owned by this partition
-    std::vector<int32_t> boundary_nodes;   // shared nodes (input from other partitions)
-
-    // Independent solver state
-    std::unique_ptr<SparsityPattern> pattern;
-    std::unique_ptr<NeoSolver> solver;
-    NumericMatrix matrix;
-    std::vector<double> rhs;
-    std::vector<double> solution;
-
-    // Independent timestep state
-    double t_local;           // current local time
-    double dt_local;          // current local timestep
-    double t_next_sync;       // next mandatory sync point
-
-    // Boundary value cache
-    struct BoundaryValue {
-        int32_t node;
-        double t0, v0;       // start of PWL segment
-        double t1, v1;       // end of PWL segment
-        double slope;         // (v1 - v0) / (t1 - t0)
-    };
-    std::vector<BoundaryValue> boundary_cache;
-
-    // Activity tracking
-    double max_boundary_delta;  // largest boundary change since last eval
-    bool awake;
-};
-```
-
-Each partition's `SparsityPattern` and `NeoSolver` are built during finalization by extracting the sub-matrix corresponding to that partition's nodes. This means each partition solves a smaller linear system — the key performance advantage.
-
-### 4.4 Multi-Rate Time-Stepping Algorithm
-
-#### 4.4.1 Global Scheduler
-
-The scheduler maintains a priority queue of partition wake-up times:
-
-```cpp
-struct SchedulerEvent {
-    double time;
-    PartitionId partition;
-    EventType type;  // TIMESTEP, SYNC, WAKE_FROM_IDLE
-};
-
-// Priority queue ordered by time (earliest first)
-std::priority_queue<SchedulerEvent, ..., greater<>> event_queue;
-```
-
-#### 4.4.2 Main Loop
-
-```
-procedure multi_rate_transient(circuit, t_stop):
-    partitions = partition_circuit(circuit)
-    for each partition p:
-        build_sub_matrix(p)
-        symbolic_factor(p.solver, p.pattern)
-        p.t_local = 0
-        schedule(p, t=0, TIMESTEP)
-
-    // Global sync interval (configurable, default = output timestep)
-    dt_sync = output_timestep
-
-    while event_queue.top().time <= t_stop:
-        event = event_queue.pop()
-        p = partitions[event.partition]
-
-        if event.type == SYNC:
-            exchange_boundary_values(p, partitions)
-            check_wake_conditions(partitions)
-            schedule_next_sync(dt_sync)
-            continue
-
-        if p.type == IDLE:
-            if p.max_boundary_delta < wake_threshold:
-                continue  // stay asleep
-            else:
-                p.type = previous_type
-                p.awake = true
-
-        // Advance partition to event.time
-        t_target = event.time
-
-        if p.type == DIGITAL:
-            evaluate_digital(p, t_target)
-        else:
-            // Standard Newton-Raphson with local adaptive timestep
-            while p.t_local < t_target:
-                dt = min(p.dt_local, t_target - p.t_local)
-                inject_boundary_values(p, p.t_local + dt)
-
-                converged = newton_solve(p)
-                if not converged:
-                    dt /= 8
-                    retry
-                
-                dt_lte = evaluate_lte(p)
-                if dt_lte < 0.9 * dt:
-                    reject, retry with dt_lte
-                
-                accept_step(p, dt)
-                p.t_local += dt
-                p.dt_local = propose_next_dt(p, dt, dt_lte)
-
-        // Schedule next event for this partition
-        schedule(p, p.t_local + p.dt_local, TIMESTEP)
-
-    // Final sync and output interpolation
-    synchronize_all(partitions)
-    interpolate_to_output_times(partitions)
-```
-
-#### 4.4.3 Boundary Value Exchange
-
-At sync points, partitions exchange boundary node values:
-
-```
-procedure exchange_boundary_values(partitions):
-    for each shared node N:
-        owner = partition_owning(N)
-        v_new = owner.solution[N]
-        t_new = owner.t_local
-
-        for each partition P that uses N as boundary:
-            v_old = P.boundary_cache[N].v1
-            t_old = P.boundary_cache[N].t1
-
-            // Update PWL segment
-            P.boundary_cache[N] = {
-                t0 = t_old, v0 = v_old,
-                t1 = t_new, v1 = v_new,
-                slope = (v_new - v_old) / (t_new - t_old)
-            }
-
-            // Track activity
-            delta = abs(v_new - v_old)
-            P.max_boundary_delta = max(P.max_boundary_delta, delta)
-```
-
-Between sync points, boundary values are interpolated using the PWL segment:
-
-```
-function boundary_voltage(partition, node, t):
-    bv = partition.boundary_cache[node]
-    if t <= bv.t0: return bv.v0
-    if t >= bv.t1: return bv.v1
-    return bv.v0 + bv.slope * (t - bv.t0)
-```
-
-#### 4.4.4 Idle Detection and Wake-Up
-
-A partition transitions to `IDLE` when:
-- All its internal nodes have changed less than `idle_threshold` (default: `vntol * 10`) over the last `idle_window` timesteps (default: 5)
-- All its boundary inputs have been stable for the same window
-
-A partition wakes from `IDLE` when:
-- Any boundary input changes by more than `wake_threshold` (default: `vntol * 100`)
-- A scheduled breakpoint (source event) occurs within the partition
-
-### 4.5 Convergence and Stability
-
-#### 4.5.1 Waveform Relaxation Convergence
-
-Multi-rate partitioned simulation is a form of **waveform relaxation** (Gauss-Seidel iteration on waveform segments). Convergence is guaranteed when:
-
-1. The coupling between partitions is weak relative to the coupling within partitions
-2. The sync interval is small enough relative to the time constants of inter-partition coupling
-3. Boundary value extrapolation doesn't diverge
-
-The partitioning algorithm ensures condition (1) by cutting at weak connections. Condition (2) is enforced by the sync interval constraint. Condition (3) is handled by using PWL interpolation (bounded, no divergence) rather than polynomial extrapolation.
-
-#### 4.5.2 Sync Interval Selection
-
-The global sync interval `dt_sync` is set to:
-
-```
-dt_sync = min(
-    output_timestep,                          // land on output points
-    1 / (10 * f_max_boundary),               // 10× Nyquist of fastest boundary signal
-    min_partition_timestep * sync_ratio       // sync_ratio = 10 (configurable)
-)
-```
-
-Where `f_max_boundary` is estimated from the boundary signal slopes observed during simulation (adaptive).
-
-#### 4.5.3 Error Control
-
-Each partition has its own LTE-based timestep control (reusing existing `TimeStepController`). The global error is bounded by:
-
-- **Intra-partition error**: controlled by per-partition LTE (existing mechanism)
-- **Inter-partition error**: controlled by sync interval and boundary PWL approximation error
-
-The boundary PWL approximation error at a sync point is:
-
-```
-e_boundary = |v_actual(t) - v_pwl(t)|_max over the sync interval
-```
-
-This is estimated retrospectively: at each sync, compare the new boundary value against what the PWL predicted. If the error exceeds `boundary_tol` (default: `reltol * |v| + vntol`), halve the sync interval for the next segment.
-
-#### 4.5.4 Fallback to Monolithic
-
-If partitioned simulation fails to converge (boundary errors remain large after sync interval reduction), the scheduler can fall back to monolithic (single-partition) simulation. This ensures robustness:
-
-```
-if sync_interval < dt_min:
-    merge_all_partitions()
-    // Fall back to existing monolithic transient solver
-```
-
----
-
-## 5. Layer 2: Digital Device Models
-
-### 5.1 PWL Analog Digital Models
-
-Use PWL voltage-level models for small digital blocks and analog interfaces.
-Candidate interfaces include comparators, level shifters, and sense amplifiers.
-Choose abstraction limits from accuracy and runtime measurements.
-
-#### 5.1.1 PWL Inverter Model
-
-The fundamental building block. Modeled as a voltage-controlled voltage source with a piecewise-linear transfer curve:
-
-```
-         Vout
-         VDD ┤─────┐
-              │      \
-              │       \  slope = -gain
-              │        \
-           0  ┤         └─────
-              └──┬──┬──┬──────── Vin
-                 0  VIL VIH  VDD
-```
-
-Parameters:
-- `VDD` — supply voltage
-- `VIL` — input low threshold
-- `VIH` — input high threshold
-- `gain` — slope in transition region (= `VDD / (VIH - VIL)`)
-- `Rout` — output resistance
-- `Cin` — input capacitance (loads the driving stage)
-- `tpd` — propagation delay (modeled as an RC at the output)
-
-Device implementation:
-
-```cpp
-class PWLInverter : public Device {
-    // Stamps into KCL matrix as:
-    //   G-source: I_out = f(V_in) where f is the PWL curve
-    //   R_out: output resistance
-    //   C_in: input capacitance
-    //
-    // f(Vin) is continuous and piecewise-linear:
-    //   Vin < VIL:           Vout = VDD
-    //   VIL <= Vin <= VIH:   Vout = VDD - gain*(Vin - VIL)
-    //   Vin > VIH:           Vout = 0
-    //
-    // The Jacobian df/dVin is exact and piecewise-constant:
-    //   dVout/dVin = 0        (Vin < VIL or Vin > VIH)
-    //   dVout/dVin = -gain    (VIL <= Vin <= VIH)
-};
-```
-
-This is numerically well-behaved for SPICE: the transfer function is continuous, the Jacobian is bounded, and Newton converges in 2-3 iterations for typical digital transitions.
-
-#### 5.1.2 PWL Gate Library
-
-All gates derived from the inverter model using De Morgan equivalents and series/parallel output networks:
-
-| Gate | Implementation |
-|------|---------------|
-| Inverter | Single PWL stage |
-| Buffer | Two cascaded inverters |
-| NAND | Parallel pull-up + series pull-down (2-input PWL) |
-| NOR | Series pull-up + parallel pull-down (2-input PWL) |
-| AND | NAND + inverter |
-| OR | NOR + inverter |
-| XOR | NAND/NOR combination |
-| Tristate | PWL with high-impedance output state |
-
-Each gate has parameterizable: `VDD`, `VIL`, `VIH`, `Rout`, `Cin`, `tpd_rise`, `tpd_fall`.
-
-#### 5.1.3 PWL Flip-Flop
-
-A D flip-flop as interconnected PWL gates:
-
-```
-        ┌─────────────────────────────┐
-  D ────┤  Master latch (transparent  │
-        │  when CLK=0)                │
-  CLK ──┤                             ├──── Q
-        │  Slave latch (transparent   │
-  RST ──┤  when CLK=1)               ├──── Q_bar
-        └─────────────────────────────┘
-```
-
-Internally: 4 NAND gates + 2 inverters = 6 PWL elements. The master-slave topology naturally provides edge-triggered behavior through the analog dynamics of the PWL gates and their RC delays.
-
-**Advantage over event-driven**: the flip-flop's setup/hold timing emerges naturally from the analog simulation — no need to specify timing constraints as parameters. Metastability is automatically captured when the setup time is violated.
-
-#### 5.1.4 PWL DAC/ADC Models
-
-**DAC**: A voltage source whose output is computed from digital input bits:
-
-```cpp
-class PWLDac : public Device {
-    // V_out = V_ref * (sum of weighted input bits) / 2^N
-    // Each input bit is a voltage node; threshold at VDD/2
-    // Output has Rout and slew-rate limiting via RC
-};
-```
-
-**ADC**: A bank of comparators (PWL inverters with offset thresholds) driving a priority encoder:
-
-```cpp
-class PWLAdc : public Device {
-    // Flash-style: N comparators at evenly spaced thresholds
-    // Outputs are analog voltages that represent digital bits
-    // Sampling controlled by a clock input (PWL switch)
-};
-```
-
-### 5.2 Compiled FSM Evaluator
-
-For large digital blocks (state machines, protocol controllers, counters, shift registers), gate-level PWL simulation is unnecessarily expensive. Instead, we compile the FSM description into a native evaluation function.
-
-#### 5.2.1 FSM Description Format
-
-Users describe state machines in a structured format (embedded in netlist or separate file):
-
-```spice
-* neospice FSM definition
-.fsm CONTROLLER clk=CLK rst=RST
-+ in=[SDA, SCL, BUSY]
-+ out=[ACK, DATA_VALID, ERROR]
-+ vdd=3.3 vih=1.65 vil=1.65
-+ tpd_rise=1n tpd_fall=1n
-+ rout=100
-
-.state IDLE
-+ out=[0, 0, 0]
-+ SDA=1 SCL=1       -> WAIT_START
-+ SDA=0 SCL=1       -> START_DET
-+ *                  -> IDLE
-
-.state START_DET
-+ out=[0, 0, 0]
-+ BUSY=0             -> RECEIVE
-+ BUSY=1             -> ERROR_STATE
-+ *                  -> IDLE
-
-.state RECEIVE
-+ out=[0, 0, 0]
-+ SCL=1 SDA=*        -> CHECK_DATA
-+ *                  -> RECEIVE
-
-.state CHECK_DATA
-+ out=[1, 1, 0]
-+ *                  -> IDLE
-
-.state ERROR_STATE
-+ out=[0, 0, 1]
-+ RST=1              -> IDLE
-+ *                  -> ERROR_STATE
-
-.ends_fsm
-```
-
-#### 5.2.2 Compilation to Lookup Table
-
-At `Circuit::finalize()` time, the FSM description is compiled into a flat lookup table:
-
-```cpp
-struct CompiledFSM {
-    int n_states;
-    int n_inputs;
-    int n_outputs;
-
-    // Transition table: state × input_combination → next_state
-    // Flattened: transition[state * n_input_combos + input_code] = next_state
-    std::vector<int> transition_table;
-
-    // Output table: state → output_values
-    // Flattened: output[state * n_outputs + output_idx] = value (0.0 or VDD)
-    std::vector<double> output_table;
-
-    // Don't-care mask for input matching
-    std::vector<uint64_t> dont_care_masks;
-};
-```
-
-The lookup is O(1) per clock edge: read input voltages → threshold to bits → table lookup → write output voltages. No event queue, no iteration, no linked lists.
-
-#### 5.2.3 FSM Device Integration
-
-```cpp
-class FSMDevice : public Device {
-    CompiledFSM fsm;
-    int current_state;
-
-    // Clock edge detection
-    double v_clk_prev;
-    bool rising_edge(double v_clk_new) {
-        return v_clk_prev < vih && v_clk_new >= vih;
-    }
-
-    void evaluate(const vector<double>& voltages,
-                  NumericMatrix& mat, vector<double>& rhs) override {
-        double v_clk = voltages[clk_node];
-
-        if (rising_edge(v_clk)) {
-            // Read inputs: threshold analog voltages to digital
-            int input_code = 0;
-            for (int i = 0; i < fsm.n_inputs; i++) {
-                if (voltages[input_nodes[i]] >= vih)
-                    input_code |= (1 << i);
-            }
-
-            // Table lookup: O(1)
-            int next_state = fsm.transition_table[
-                current_state * n_input_combos + input_code];
-            current_state = next_state;
-        }
-
-        // Stamp outputs as voltage sources with Rout
-        for (int i = 0; i < fsm.n_outputs; i++) {
-            double v_target = fsm.output_table[
-                current_state * fsm.n_outputs + i];
-            // Stamp as: I = (v_target - V_node) / Rout
-            double g = 1.0 / rout;
-            mat.add(out_diag[i], g);
-            rhs[out_nodes[i]] += g * v_target;
-        }
-
-        v_clk_prev = v_clk;
-    }
-};
-```
-
-#### 5.2.4 FSM in a Digital Partition
-
-When the FSM device is placed in a `DIGITAL` partition, the multi-rate scheduler only evaluates it on clock edges:
-
-1. Scheduler detects clock edge (boundary input from analog partition crosses threshold)
-2. Wakes the digital partition
-3. FSM evaluates: one table lookup per FSM instance
-4. Output boundary values updated
-5. Partition goes back to sleep until next clock edge
-
-A clock event evaluates the transition table and exchanges boundary values.
-Measure event, delay, synchronization, and output costs before comparing runtime.
-
-### 5.3 Real-Number Behavioral Blocks
-
-For arbitrary analog behavioral functions in the digital domain (inspired by Spectre AMS's Real Number Modeling):
-
-```cpp
-class RealNumberBlock : public Device {
-    // User-defined function: inputs → outputs
-    // Evaluated as a regular B-source expression, but placed in a
-    // DIGITAL partition so it's only evaluated on input changes
-    //
-    // Example: a behavioral DAC
-    //   V(out) = VREF * (V(b0) + 2*V(b1) + 4*V(b2)) / 8
-    //
-    // This is just an ASRCDevice in a digital partition.
-    // The multi-rate scheduler handles the "only evaluate on change" part.
-};
-```
-
-No new device type needed — an existing B-source in a digital partition automatically becomes a real-number behavioral block through the multi-rate scheduler.
-
----
-
-## 6. Layer 3: Boundary Management
-
-### 6.1 Boundary Types
-
-| Boundary | Direction | Method |
-|----------|-----------|--------|
-| Analog → Analog | Bidirectional | PWL interpolation of shared node voltage |
-| Analog → Digital | Unidirectional | Threshold detection on boundary voltage |
-| Digital → Analog | Unidirectional | PWL voltage ramp with slew rate limiting |
-| Digital → Digital | Unidirectional | Immediate value propagation at sync points |
-
-### 6.2 Analog → Digital Threshold Detection
-
-When an analog partition's boundary node crosses a digital partition's input threshold:
-
-```
-procedure check_analog_to_digital_crossing(analog_partition, t_old, t_new):
-    for each boundary node N shared with a digital partition:
-        v_old = analog_partition.solution_prev[N]
-        v_new = analog_partition.solution[N]
-
-        if crosses_threshold(v_old, v_new, VIH) or
-           crosses_threshold(v_old, v_new, VIL):
-            // Interpolate exact crossing time
-            t_cross = t_old + (t_new - t_old) *
-                      (VTH - v_old) / (v_new - v_old)
-            
-            // Schedule digital partition wake-up at t_cross
-            schedule(digital_partition, t_cross, WAKE_FROM_IDLE)
-```
-
-This replaces XSPICE's `adc_bridge` model. No separate device — the scheduler handles it.
-
-### 6.3 Digital → Analog Injection
-
-When a digital partition produces a new output value:
-
-```
-procedure inject_digital_to_analog(digital_partition, analog_partition):
-    for each output node N of digital_partition used by analog_partition:
-        v_old = previous_output[N]
-        v_new = current_output[N]
-
-        if v_new != v_old:
-            // Create PWL ramp: v_old → v_new over rise/fall time
-            t_rise_or_fall = (v_new > v_old) ? tpd_rise : tpd_fall
-            
-            analog_partition.boundary_cache[N] = {
-                t0 = t_now,        v0 = v_old,
-                t1 = t_now + t_rf, v1 = v_new,
-                slope = (v_new - v_old) / t_rf
-            }
-
-            // Insert breakpoint in analog partition at ramp completion
-            analog_partition.add_breakpoint(t_now + t_rf)
-```
-
-This replaces XSPICE's `dac_bridge`. The PWL ramp naturally models the slew rate, and the analog solver's timestep control adapts to track it.
-
-### 6.4 Boundary Error Monitoring
-
-At each sync point, compute the retrospective boundary error:
-
-```
-for each boundary value BV:
-    // What the PWL predicted at this time
-    v_predicted = BV.v0 + BV.slope * (t_sync - BV.t0)
-    // What the owning partition actually computed
-    v_actual = owner.solution[BV.node]
-    
-    error = abs(v_actual - v_predicted)
-    relative_error = error / (abs(v_actual) + vntol)
-
-    if relative_error > boundary_reltol:
-        // Tighten sync interval
-        dt_sync = dt_sync / 2
-        // Re-evaluate affected partitions from last sync
-        rollback_to_last_sync(affected_partitions)
-```
-
----
-
-## 7. Implementation Plan
-
-### 7.1 Phase 1: Partitioning Infrastructure (no multi-rate yet)
-
-**Goal**: Build the circuit graph, partitioning algorithm, and per-partition solver infrastructure. Run all partitions at the same timestep (functionally identical to monolithic, but validates the partitioning).
-
-**Files to create:**
-- `src/core/partition.hpp/.cpp` — `Partition` struct, `CircuitPartitioner` class
-- `src/core/partition_graph.hpp/.cpp` — weighted graph construction from circuit topology
-
-**Files to modify:**
-- `src/core/circuit.hpp/.cpp` — add `partition()` call in `finalize()`, store partition metadata
-- `src/core/transient.hpp/.cpp` — add partition-aware path (initially just iterating partitions sequentially at the same dt)
-
-**Validation**: Existing regressions must pass with partitioning enabled. Compare boundary results with the monolithic solve at the original tolerances.
-
-### 7.2 Phase 2: Multi-Rate Scheduler
-
-**Goal**: Per-partition timestep control and the priority-queue scheduler.
-
-**Files to create:**
-- `src/core/multirate_scheduler.hpp/.cpp` — `SchedulerEvent`, priority queue, main loop
-- `src/core/boundary.hpp/.cpp` — `BoundaryValue` management, PWL interpolation, error monitoring
-
-**Files to modify:**
-- `src/core/transient.cpp` — replace monolithic loop with scheduler dispatch
-- `src/core/timestep.hpp/.cpp` — per-partition `TimeStepController` instances
-
-**Validation**: Benchmark on circuits with widely disparate time constants (e.g., slow bias + fast oscillator). Measure runtime across the declared time-constant ratios. Verify accuracy within tolerances.
-
-### 7.3 Phase 3: PWL Digital Device Models
-
-**Goal**: Implement the PWL gate library as standard neospice devices.
-
-**Files to create:**
-- `src/devices/digital/pwl_inverter.hpp/.cpp`
-- `src/devices/digital/pwl_gate.hpp/.cpp` — parameterized NAND/NOR/XOR
-- `src/devices/digital/pwl_flipflop.hpp/.cpp` — D, JK, SR, T
-- `src/devices/digital/pwl_latch.hpp/.cpp`
-- `src/devices/digital/digital_factory.cpp` — DeviceRegistry integration
-
-**Parser additions:**
-- New element prefix `A` for digital devices (matches ngspice convention)
-- `.model` support for digital device parameters
-
-**Validation**: Compare PWL gate behavior against ngspice XSPICE d_* models. Verify timing, thresholds, and loading effects.
-
-### 7.4 Phase 4: Compiled FSM Evaluator
-
-**Goal**: FSM description parser, compiler, and device integration.
-
-**Files to create:**
-- `src/devices/digital/fsm_parser.hpp/.cpp` — `.fsm` / `.state` / `.ends_fsm` parsing
-- `src/devices/digital/fsm_compiler.hpp/.cpp` — state table → lookup table compilation
-- `src/devices/digital/fsm_device.hpp/.cpp` — `FSMDevice` implementation
-
-**Parser additions:**
-- `.fsm` / `.state` / `.ends_fsm` directives in netlist parser
-
-**Validation**: Implement standard FSM test cases (traffic light controller, SPI master, UART transmitter). Compare I/O behavior against ngspice `d_state` model.
-
-### 7.5 Phase 5: Idle Detection and Adaptive Sync
-
-**Goal**: Full latency optimization — sleeping idle partitions, adaptive sync interval.
-
-**Files to modify:**
-- `src/core/multirate_scheduler.cpp` — idle detection, wake-up logic, adaptive sync interval
-- `src/core/boundary.cpp` — retrospective error estimation, sync interval adaptation
-
-**Validation**: Benchmark on large mixed-signal circuits. Measure idle-partition overhead and check wake-up behavior. Verify that adaptive sync interval converges to appropriate values.
-
-### 7.6 Phase 6: Python API and Documentation
-
-**Goal**: Expose mixed-signal features to Python users.
-
-**Files to modify:**
-- `python/bindings.cpp` — bind digital device types, partition info, FSM definition
-- `python/neospice/__init__.py` — convenience functions for mixed-signal simulation
-
-**New Python API:**
-
-```python
-import neospice as ns
-
-ckt = ns.Circuit()
-
-# PWL digital gates
-ckt.A("inv1", "in", "out", model="d_inv", vdd=3.3)
-ckt.A("nand1", ["a", "b"], "out", model="d_nand", vdd=3.3)
-ckt.A("dff1", d="data", clk="clock", q="out", model="d_dff", vdd=3.3)
-
-# Compiled FSM
-ckt.fsm("ctrl", clk="CLK", rst="RST",
-        inputs=["SDA", "SCL"],
-        outputs=["ACK", "VALID"],
-        states={
-            "IDLE":  {"out": [0, 0], "SDA=1 SCL=1": "START"},
-            "START": {"out": [1, 0], "*": "IDLE"},
-        },
-        vdd=3.3, tpd=1e-9)
-
-# Partition hints (optional — auto-partition by default)
-ckt.set_partition_hint("inv1", "digital")
-ckt.set_partition_hint("R1", "analog_slow")
-
-result = ns.transient(ckt, tstep=1e-9, tstop=1e-3)
-```
-
----
-
-## 8. Performance evaluation
-
-Benchmark the implemented partition scheduler with circuits that span different
-time constants and coupling strengths. Include synchronization, event handling,
-rollback, and output costs. Measure memory use as well as runtime. Validate
-waveforms and switching events before accepting timing samples.
-
----
-
-## 9. Risks and Mitigations
-
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| Partitioning produces poor cuts | No speedup. overhead of partition management | Fallback to monolithic. tunable partition parameters. user override via `.partition` |
-| Boundary PWL approximation error too large | Inaccurate results at partition boundaries | Adaptive sync interval. retrospective error monitoring. automatic fallback to tighter sync |
-| Newton convergence affected by partition boundary injection | More rejected timesteps, slower simulation | Boundary values injected as smooth PWL ramps (not discontinuous jumps). Norton equivalent at boundaries |
-| FSM compilation blowup for large input spaces | Memory explosion for `2^N` input combinations | Don't-care compression. sparse transition table. fall back to interpreted evaluation for >20 inputs |
-| PWL digital models don't converge in feedback loops | Ring oscillator diverges or oscillates | PWL gain tuned to < 1 at DC. output resistance provides natural damping. existing ringing detection handles edge cases |
-
----
-
-## 10. Integration with Existing neospice Architecture
-
-### 10.1 What Changes
-
-| Component | Change |
-|-----------|--------|
-| `Circuit::finalize()` | New partitioning phase after existing sparsity/offset assignment |
-| `transient.cpp` | New multi-rate path alongside existing monolithic path (selected by option) |
-| `newton.cpp` | No change — reused per-partition |
-| `NeoSolver` | No change — one instance per partition |
-| `TimeStepController` | No change — one instance per partition |
-| `Device` interface | No change — existing interface sufficient for PWL and FSM devices |
-| `DeviceRegistry` | Add registrations for new digital device types |
-| Netlist parser | Add `.fsm` / `.state` / `.ends_fsm` / `A` element prefix |
-
-### 10.2 What Doesn't Change
-
-- All existing device models (R, C, L, M, D, Q, B, ...) — unchanged
-- DC operating point — still monolithic (partitioning only benefits transient)
-- AC, noise, sensitivity, PZ — unchanged (small-signal analyses are inherently monolithic)
-- Newton-Raphson algorithm — unchanged
-- NeoSolver sparse LU — unchanged
-- Test framework — unchanged (add new tests, existing tests still pass)
-- Python API — backward compatible (new features are additive)
-
-### 10.3 Activation
-
-Multi-rate partitioning is **opt-in** via simulation option:
-
-```spice
-.options multirate=1          ; enable multi-rate partitioning
-.options partition_method=auto ; auto, manual, or off
-.options sync_ratio=10        ; sync interval = sync_ratio × fastest partition dt
-.options idle_threshold=1e-5  ; voltage change threshold for idle detection
-.options wake_threshold=1e-4  ; voltage change threshold for wake-up
-.options boundary_reltol=1e-3 ; boundary PWL approximation tolerance
-```
-
-Default is `multirate=0` (monolithic, matching current behavior).
-
----
-
-## 11. Future Extensions
-
-### 11.1 Verilog-A Behavioral Models
-
-The [unified OSDI proposal](unified-simulation-architecture.md#6-verilog-a-integration-via-openvafosdi)
-replaces this earlier compiler sketch. It would load compiled Verilog-A devices
-into SPICE partitions.
-
-### 11.2 SystemVerilog Real Number Modeling
-
-The real-number behavioral block concept (Section 5.3) is a subset of SystemVerilog RNM. Full RNM support would add:
-- `real` variable types propagated through digital partitions
-- Module hierarchy with `real` ports
-- Continuous assignment of `real` expressions
-
-### 11.3 GPU-Accelerated Multi-Rate
-
-Multi-rate partitioning is naturally parallel — independent partitions can be evaluated on different GPU streams:
-- `ANALOG_FAST` partitions on GPU (largest matrices, most compute)
-- `ANALOG_SLOW` and `DIGITAL` partitions on CPU (small, infrequent)
-- Boundary exchange via pinned memory
-
-### 11.4 Automatic Abstraction Level Selection
-
-Given both PWL and compiled FSM representations of the same block, automatically select the appropriate level:
-- Close to a mixed-signal boundary → PWL (full analog accuracy)
-- Deep inside digital logic → compiled FSM (maximum speed)
-- Adaptively switch during simulation based on observed signal characteristics
+A circuit takes this path only when its elaborated form has a reachable event
+instance. A deck without one, including a deck that defines digital
+subcircuits but never instantiates them, or one that uses only the analog
+A-card models (`gain` and `summer` on the MIF adapter, `pwl` and `xfer`
+lowered to analog devices), takes the analog path.
+
+## Event kernel (`neo:src/event/`)
+
+All kernel state belongs to one simulation run; the kernel has no global or
+static state, so sweep workers can share a prepared netlist.
+
+- **Node types.** Digital nodes carry a state (0, 1, U) and a strength (s, r,
+  z, u). A node starts as `0u`. Resolution folds the drivers left to right
+  through the 12x12 table in driver order (`xspice/idn/idndig.c:69-76,168-183`).
+- **Per-driver values.** Each driver's value is stored apart from the resolved
+  node value, because rollback restores both
+  (`xspice/evt/evtnode_copy.c:141-157`).
+- **Worklists.** The kernel keeps ngspice 47's separate ordered lists and does
+  not sort events globally: a time-sorted event list per output and a
+  `pending_index` list of outputs in the order their queues became pending
+  (`xspice/evt/evtqueue.c:144-155`); a wake-up list per instance with its own
+  pending list (`evtqueue.c:239-249`). Dequeue handles outputs first, then
+  instance wake-ups (`evtdeque.c`); `to_call` takes wake-ups first, then node
+  fan-out in the order the changed nodes were found (`evtiter.c:150-180`).
+  Posting an event removes the pending events on that output at or after the
+  new time.
+- **Iteration.** `iterate()` reproduces EVTiter, with the per-call limit
+  `maxevtiter` (default: number of outputs plus one). `maxopalter` defaults to
+  the number of hybrid output ports plus one (`xspice/evt/evtinit.c:153-171,359-365`).
+- **Rollback and accept.** `backup(t)` reproduces EVTbackup and `accept(t)`
+  EVTaccept. Event times are compared exactly as doubles. The backup time uses
+  the operation order of `spicelib/analysis/dctran.c:918-934`.
+- **History.** Every node evaluation in transient appends an entry, even
+  without a value change. Retention follows UIC, TSTART and the save flag
+  (`evtiter.c:233-243`, `evtaccept.c:213-235`).
+
+## Model interface
+
+One model instance has an event side and, for hybrids, an analog adapter.
+
+- The call context reproduces MIF: ANALOG and EVENT call types, an INIT flag,
+  the internal STEP_PENDING mode that `EVTcall_hybrids` uses
+  (`xspice/evt/evtcall_hybrids.c:78-80`), analysis type and initialization
+  mode, `TIME` and `T(i)`, persistent instance variables, and separate analog
+  and event state with the event-state-block rules of `xspice/cm/cmevt.c` and
+  `evtload.c`.
+- A wake-up request is rejected before the current event step, or at it during
+  an EVENT call; an ANALOG call may request the current step
+  (`xspice/cm/cmevt.c:243-255`).
+- `MifAnalogLoad` reproduces `MIFload` for hybrids (`xspice/mif/mifload.c`):
+  inputs from the last solution, the nominal call, the auto-partial
+  perturbation pass, state copies, convergence limiting, branch and rhs
+  stamping. A hybrid keeps its analog state in the circuit's state vectors
+  through `Device::state_vars()`.
+- Each code model is translated from its `cfunc.mod` and `ifspec.ifs`, keeping
+  statement order and floating-point expressions; parameter defaults, limits
+  and port rules come from the interface tables.
+
+Models: 23 event models. Hybrids `adc_bridge`, `dac_bridge`, `bidi_bridge`;
+combinational `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`,
+`d_xor`, `d_xnor`; `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`,
+`d_open_e`; sequential `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`,
+`d_srlatch`; and the oscillator `d_osc` (it sets breakpoints).
+
+## Analysis drivers
+
+Each hook returns at once for a circuit without event instances. Each driver
+makes the event calls of its ngspice 47 call site, in the same order.
+
+| Analysis | Behaviour | Reference |
+|---|---|---|
+| `.op` | EventOp: INITJCT before each iteration, a full `CKTop` first and continued Newton afterwards; after each solve call the hybrids, count the alternation, stop when no output changed, fail with E_ITERLIM at `maxopalter`. | `xspice/evt/evtop.c`, `spicelib/analysis/dcop.c` |
+| Transient start | EventOp; a positive `ramptime` sets a breakpoint first. | `dctran.c:217-242,609-613` |
+| OPtran (in `CKTop`, on by default) | Analysis type stays DC under `.op`; model `TIME` stays 0; pending events drain up to each step; hybrids are called after each Newton solve; a retry backs up. | `optran.c`, `cktop.c:97` |
+| Transient | Event phase before the Newton solve; no hybrid call on the first step; on later steps hybrid calls after the first successful truncation test; `backup` on every rejected step; `accept` after each step. | `dctran.c`, `evtcall_hybrids.c` |
+
+Breakpoints follow `cm.c:427-483`, `cktsetbk.c` and `dctran.c:482-485,551-561`.
+Initialization follows EVTsetup (`evtsetup.c`). The options `maxopalter`,
+`maxevtiter`, `noopalter`, `ramptime`, `convlimit`, `convstep`, `convabsstep`
+and `autopartial`, and the variables `xtrtol` and `digital_delay_type`, apply
+to circuits with event instances. `.options` lines and `set` variables both
+reach them, as in ngspice 47's `cp_getvar`.
+
+The kernel does not own a time loop; a continuous engine drives it through
+next event time, run-to-horizon, hybrid calls, backup and accept. The SPICE
+transient driver is the one engine that uses it.
+
+Two device orders are kept: EVT registration order for event and hybrid calls,
+and the ngspice device/model/instance order for analog setup and loading.
+Neospice-only convergence aids stay after the reference cascade; for a circuit
+with event instances a result that only such an aid produced is reported with a
+status separate from a reference-compatible success.
+
+## Elaboration
+
+- Subcircuit expansion handles variable-length A connections, vectors, `~`
+  inversion, port types, `NULL` and `%vnam` as `frontend/subckt.c:1258-1332`
+  does, so each instance of a vendor part gets its own internal digital nets.
+- The A-card parser follows the MIF grammar (`mif_inp2.c`) and binds each card
+  to its `.model` (`mifgetmod.c`). A card that names a code model without a
+  translation fails with an error that names it.
+- Event nodes are named; an event node `0` is distinct from analog ground.
+- Auto-bridging ports `xspice/evt/evtcheck_nodes.c`: direction inference,
+  `vcc` lookup, generated `auto_dac`/`auto_adc` cards in 47's order, the
+  `auto_bridge*` options, and the fatal error of `.probe alli` with event
+  nodes. A family bridge (`bridge_<family>_*.subcir`) is not supported.
+
+## PSpice U translation
+
+The translator runs where ngspice 47 runs it, inside the PSpice compatibility
+stage and before subcircuit extraction (`frontend/inpcompat.c:664-722`,
+`frontend/udevices.c`). A subcircuit made only of `U` and `X` cards and
+accepted timing models is rewritten to XSPICE `A` cards; one that is not is
+left alone and fails only if used; a gate whose timing model is out of reach
+is translated without it. Messages, the `ps_*` defaults and the delay rules
+are ngspice 47's. `$d_hi` and `$d_lo` inputs follow 47 for compound gates and
+`logicexp`; a plain gate with a literal `$d_hi` is connected to the same high
+helper that compound gates use, which corrects a defect of 47 (a plain
+`$d_hi` input reads `0u`); the translation text is still compared uncorrected.
+The translator has no static state.
+
+## Output
+
+`EventResult` holds, per analysis and per event node, the retained values with
+the typed value, its printed form, the op flag and the step. It reaches C++ as
+`DCResult::events` and `TransientResult::events`, Python as `result.events`, and the
+CLI as `--events FILE`. `--event-trace FILE` writes the kernel trace in the
+JSONL layout of the ngspice 47 instrumented build. The raw file lists the
+analog columns in ngspice 47's order and spelling, including the bridge branch
+currents that auto-bridging adds; 47 shortens their names at `#branch`, so two
+DACs both appear as `i(auto_dac3)`. A purely digital `.op` writes a plot with
+no variables.
+
+## Verification
+
+- Text goldens of the translation, the expanded deck and the auto-bridge deck
+  from the ngspice 47 CLI.
+- Event-trace and history goldens from an instrumented build of the 47 CLI
+  (`docs/ngspice47-reference.md`), checked against the unpatched CLI for
+  identical deterministic output. The kernel is replayed against every
+  transient golden: the same calls in the same order give the same entries.
+- `tools/compare_digital_reference.py` (`.op`, 4,768 case fixtures) and
+  `tools/compare_transient_reference.py` (201 transient cases) classify every
+  case as an exact match, an analog-step difference, a reference defect, an
+  excluded interface case, front-end or analysis failure parity, or a
+  mismatch. The gates have no mismatch
+  ([evidence](evidence/mixed-signal/README.md)).
+- Analog-only decks that succeed stay byte-identical to the frozen baseline
+  (`scripts/analog-baseline-check.sh`).
+
+## Not implemented
+
+`.dc`, AC and noise of circuits with event instances are refused with
+`UnsupportedInputError`, as are real and int event nodes, `eprint` output, VCD
+export, the code models `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_pwm`,
+`d_lut`, `d_genlut`, `d_cosim` and `d_process`, family bridge decks, and
+PSpice digital I/O interface devices (`N` and `O` cards with `DGTLNET`;
+ngspice 47 has no implementation). The XSPICE options `ramptime`, `xtrtol`,
+`convlimit`, `convstep`, `convabsstep` and `autopartial` keep neospice's own
+handling in a deck without a reachable event instance; ngspice 47 applies them
+to every XSPICE device (`xtrtol` and `ramptime` are ignored here). This is a
+known difference outside the event path.

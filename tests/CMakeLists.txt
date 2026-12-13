@@ -210,14 +210,25 @@ gtest_discover_tests(neospice_tests)
 # subset tests/regression/digital_reference_subset.txt. It needs the KiCad
 # corpus and the frozen inputs (third_party/mixed-signal-baseline), so it is
 # opt-in and labelled: -DNEOSPICE_DIGITAL_REFERENCE_GATE=ON, ctest -L digital_reference.
+# The neospice target is defined after this directory, so only the generator expression names it;
+# pass -DPython3_EXECUTABLE=<python with numpy> (the comparison tools import numpy).
 option(NEOSPICE_DIGITAL_REFERENCE_GATE "Register the digital reference subset gate" OFF)
-if(NEOSPICE_DIGITAL_REFERENCE_GATE AND TARGET neospice)
+if(NEOSPICE_DIGITAL_REFERENCE_GATE)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_test(NAME digital_reference_subset
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/compare_digital_reference.py
             --cli $<TARGET_FILE:neospice>
             --case-list ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_reference_subset.txt --jobs 4)
     set_tests_properties(digital_reference_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
+    # The transient gate (tools/compare_transient_reference.py) on the fixed subset
+    # tests/regression/digital_transient_subset.txt: 15 of the 150 transient reference
+    # cases and every dedicated fixture and example of tests/circuits/mixed_signal/tran.
+    # It needs the ngspice 47 goldens and the pinned KiCad corpus; no reference run.
+    add_test(NAME digital_transient_subset
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/compare_transient_reference.py
+            --cli $<TARGET_FILE:neospice>
+            --subset ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_transient_subset.txt --jobs 4)
+    set_tests_properties(digital_transient_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
 endif()
 
 # Per-device comparison tests

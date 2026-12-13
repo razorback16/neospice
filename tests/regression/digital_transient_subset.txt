@@ -1,0 +1,54 @@
+# Fixed subset of the transient reference sets for the ctest entry digital_transient_subset
+# (tools/compare_transient_reference.py --subset): every tenth case of tran_reference
+# (15 of the 150 reference cases) and every dedicated fixture and example of tran
+# (35 decks, among them the front-end and analysis failure parity cases).
+tran_reference/74HC4516_045d43d0
+tran_reference/54act174_cad0f75f
+tran_reference/74AS760_48856f13
+tran_reference/54HCT139_3e62a800
+tran_reference/74LS382A_8ca1b9fc
+tran_reference/MC74F109_5d622c2c
+tran_reference/74LS718_34c01705
+tran_reference/CD4043B_5899b736
+tran_reference/10107_d119938d
+tran_reference/74ACT163_1928e096
+tran_reference/MC54F00_89aff6d0
+tran_reference/74LS295A_f3359da0
+tran_reference/MC74F86_412840b2
+tran_reference/74HCT670_aac922eb
+tran_reference/7483A_ae06bab9
+tran/async_set_reset
+tran/bad_io_type
+tran/bidi_tran
+tran/contention
+tran/dac_ramp_breaks
+tran/digital_invert
+tran/digital_models
+tran/digital_models1
+tran/digital_models2
+tran/feedback_divider
+tran/ff_ic
+tran/fmcw-dosc_short_tran
+tran/gear_xtrtol
+tran/hybrid_models1_dc
+tran/hybrid_models1_transient
+tran/hysteresis
+tran/inertial_cancel
+tran/mixed_io_size
+tran/mixed_ref
+tran/noopalter_delays
+tran/op_failure
+tran/op_then_tran
+tran/osc_breakpoints
+tran/osc_forced_zero_delay
+tran/ramptime_long
+tran/ramptime_short
+tran/rejected_steps
+tran/simultaneous_edges
+tran/timestep_too_small
+tran/tmax_large
+tran/tmax_small
+tran/tstart
+tran/uic
+tran/vnam_input
+tran/zero_delay_param

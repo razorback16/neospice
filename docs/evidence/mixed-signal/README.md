@@ -76,6 +76,23 @@
   output of `tools/compare_front_end.py --stage expand` (2,783 match, 1,894
   stage match, 91 mismatches, all the known difference for analysis cards of
   included files).
+- `phase3-gate/`: the phase 3 gate (plan task 3.11) for the tree with the
+  transient event engine. `transient-reference.jsonl.gz`,
+  `transient-reference-summary.json` and `transient-reference-table.md` are the
+  output of `tools/compare_transient_reference.py --cli build/neospice --set
+  tran_reference --set tran --set trace_smoke --set models -j 8` (201 cases:
+  198 exact match, 1 front-end failure parity, 2 analysis failure parity, 0
+  analog-step difference, 0 mismatch; by set: 150 of 150 `tran_reference`, 32
+  of 35 `tran`, 4 of 4 `trace_smoke`, 12 of 12 `models`).
+  `digital-reference-rerun.jsonl.gz` and `digital-reference-rerun-summary.json`
+  are the phase 2 `.op` gate (`tools/compare_digital_reference.py`) run again
+  on this tree: its summary is identical to
+  `phase2-gate/digital-reference-summary.json` (2,834 exact match, 1,716
+  front-end failure parity, 40 analysis failure parity, 178 excluded interface,
+  0 mismatch). `baseline-check.txt` is the output of
+  `scripts/analog-baseline-check.sh`. The opt-in ctest `digital_transient_subset`
+  (`-DNEOSPICE_DIGITAL_REFERENCE_GATE=ON`, `ctest -L digital_reference`) runs the
+  comparison on `tests/regression/digital_transient_subset.txt`.
 
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).

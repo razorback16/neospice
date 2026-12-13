@@ -157,7 +157,14 @@ reach one are in scope; the digital reference comparison
 (`tools/compare_digital_reference.py`, the analog columns within the DC
 tolerances and every event value exact) gives them, per variant, 1,340 exact
 matches, 782 front-end failure parities and 20 analysis failure parities, with
-no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The scanner
+no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The
+transient comparison (`tools/compare_transient_reference.py`) runs the 150
+transient reference cases (PULSE-driven corpus parts with a `.tran`,
+`tests/circuits/mixed_signal/tran_reference`) and the dedicated transient fixtures: 150 of 150 reference cases are exact matches
+and the 35 fixtures and examples give 32 exact matches, 1 front-end failure
+parity and 2 analysis failure parities, with no mismatch
+([phase 3 gate](evidence/mixed-signal/phase3-gate/)). The corpus counts above
+do not change. The scanner
 reports them as `pspice_digital`. XSPICE `A` devices with digital code models
 reach 153 in-scope cases; the scanner reports them as `xspice_digital`.
 
