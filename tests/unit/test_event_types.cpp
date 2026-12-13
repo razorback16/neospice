@@ -145,18 +145,90 @@ TEST(EventTypes, StringRoundTrip) {
     EXPECT_FALSE(digital_from_string("0", x));
 }
 
-TEST(EventTypes, RegistryOrderAndReservedTypes) {
+TEST(EventTypes, RegistryOrder) {
     NodeTypeRegistry reg;
-    ASSERT_EQ(reg.size(), 1);
+    // g_evt_udn_info order: "d", then udnpath.lst "int", "real".
+    ASSERT_EQ(reg.size(), 3);
     EXPECT_EQ(reg.type(0).name(), "d");
-    auto dl = reg.lookup("d");
-    EXPECT_EQ(dl.udn_index, 0);
-    EXPECT_FALSE(dl.reserved);
+    EXPECT_EQ(reg.type(1).name(), "int");
+    EXPECT_EQ(reg.type(2).name(), "real");
+    EXPECT_EQ(reg.lookup("d").udn_index, 0);
+    EXPECT_EQ(reg.lookup("int").udn_index, 1);
+    EXPECT_EQ(reg.lookup("real").udn_index, 2);
     // Case-sensitive strcmp (evttermi.c:268-275).
     EXPECT_EQ(reg.lookup("D").udn_index, -1);
-    EXPECT_FALSE(reg.lookup("D").reserved);
-    EXPECT_EQ(reg.lookup("real").udn_index, -1);
-    EXPECT_TRUE(reg.lookup("real").reserved);
-    EXPECT_TRUE(reg.lookup("int").reserved);
-    EXPECT_FALSE(reg.lookup("foo").reserved);
+    EXPECT_EQ(reg.lookup("Real").udn_index, -1);
+    EXPECT_EQ(reg.lookup("foo").udn_index, -1);
+}
+
+namespace {
+EventValue rv(double x) {
+    EventValue v;
+    v.real = x;
+    return v;
+}
+EventValue iv(int x) {
+    EventValue v;
+    v.integer = x;
+    return v;
+}
+}  // namespace
+
+TEST(EventTypesReal, Behaviour) {
+    RealNodeType t;
+    EXPECT_EQ(t.name(), "real");
+    EXPECT_EQ(t.description(), "real valued data");
+    EXPECT_TRUE(t.has_invert());
+    EventValue v = rv(3.5);
+    t.initialize(v);  // real/udnfunc.c:50-58
+    EXPECT_EQ(v.real, 0.0);
+    v = rv(2.25);
+    t.invert(v);  // real/udnfunc.c:63-70
+    EXPECT_EQ(v.real, -2.25);
+    EventValue to;
+    t.copy(rv(7.0), to);
+    EXPECT_EQ(to.real, 7.0);
+    // resolve sums the drivers (real/udnfunc.c:74-91).
+    EventValue a = rv(0.1), b = rv(0.2), c = rv(0.3), out = rv(99.0);
+    const EventValue* d1[] = {&a};
+    t.resolve(1, d1, out);
+    EXPECT_EQ(out.real, 0.1);
+    const EventValue* d3[] = {&a, &b, &c};
+    t.resolve(3, d3, out);
+    EXPECT_EQ(out.real, ((0.0 + 0.1) + 0.2) + 0.3);
+    t.resolve(0, nullptr, out);
+    EXPECT_EQ(out.real, 0.0);
+    EXPECT_TRUE(t.compare(rv(1.0), rv(1.0)));
+    EXPECT_FALSE(t.compare(rv(1.0), rv(1.0000000000000002)));
+    EXPECT_EQ(t.plot_value(rv(1.25), ""), 1.25);
+    EXPECT_EQ(t.print_value(rv(1.25), ""), "   1.250000e+00");  // real/udnfunc.c:166
+}
+
+TEST(EventTypesInt, Behaviour) {
+    IntNodeType t;
+    EXPECT_EQ(t.name(), "int");
+    EXPECT_EQ(t.description(), "integer valued data");
+    EXPECT_TRUE(t.has_invert());
+    EventValue v = iv(5);
+    t.initialize(v);  // int/udnfunc.c:75-82
+    EXPECT_EQ(v.integer, 0);
+    v = iv(4);
+    t.invert(v);
+    EXPECT_EQ(v.integer, -4);
+    EventValue to;
+    t.copy(iv(9), to);
+    EXPECT_EQ(to.integer, 9);
+    EventValue a = iv(1), b = iv(2), c = iv(4), out = iv(99);
+    const EventValue* d1[] = {&a};
+    t.resolve(1, d1, out);
+    EXPECT_EQ(out.integer, 1);
+    const EventValue* d3[] = {&a, &b, &c};
+    t.resolve(3, d3, out);
+    EXPECT_EQ(out.integer, 7);
+    t.resolve(0, nullptr, out);
+    EXPECT_EQ(out.integer, 0);
+    EXPECT_TRUE(t.compare(iv(3), iv(3)));
+    EXPECT_FALSE(t.compare(iv(3), iv(4)));
+    EXPECT_EQ(t.plot_value(iv(-3), ""), -3.0);
+    EXPECT_EQ(t.print_value(iv(42), ""), "      42");  // int/udnfunc.c:165
 }

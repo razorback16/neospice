@@ -204,7 +204,7 @@ TEST(EventKernel, RegistrationTablesAndErrors) {
 
     MifInstance& bad = n.insts[0];
     EXPECT_EQ(n.k.register_terminal(bad, "s", "foo", 1, 0), "Unrecognized connection type");
-    EXPECT_NE(n.k.register_terminal(bad, "s", "real", 1, 0).find("not implemented"), std::string::npos);
+    EXPECT_EQ(n.k.register_terminal(bad, "s", "Real", 1, 0), "Unrecognized connection type");
 }
 
 TEST(EventKernel, InitLimitsAndInitialValues) {

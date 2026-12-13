@@ -104,12 +104,46 @@ public:
                         Digital& out);            // idndig.c:120-184
 };
 
+// The "real" type (xspice/icm/xtraevt/real/udnfunc.c).
+class RealNodeType final : public NodeType {
+public:
+    std::string_view name() const override { return "real"; }
+    std::string_view description() const override { return "real valued data"; }
+    bool has_invert() const override { return true; }
+
+    void initialize(EventValue& v) const override;
+    void invert(EventValue& v) const override;
+    void copy(const EventValue& from, EventValue& to) const override;
+    void resolve(int num_struct, const EventValue* const* drivers,
+                 EventValue& out) const override;
+    bool compare(const EventValue& a, const EventValue& b) const override;
+    double plot_value(const EventValue& v, std::string_view member) const override;
+    std::string print_value(const EventValue& v, std::string_view member) const override;
+};
+
+// The "int" type (xspice/icm/xtraevt/int/udnfunc.c). No ngspice 47 model
+// allows an int port, so no deck reaches it; it exists for completeness.
+class IntNodeType final : public NodeType {
+public:
+    std::string_view name() const override { return "int"; }
+    std::string_view description() const override { return "integer valued data"; }
+    bool has_invert() const override { return true; }
+
+    void initialize(EventValue& v) const override;
+    void invert(EventValue& v) const override;
+    void copy(const EventValue& from, EventValue& to) const override;
+    void resolve(int num_struct, const EventValue* const* drivers,
+                 EventValue& out) const override;
+    bool compare(const EventValue& a, const EventValue& b) const override;
+    double plot_value(const EventValue& v, std::string_view member) const override;
+    std::string print_value(const EventValue& v, std::string_view member) const override;
+};
+
 // The node types of one run, in the order ngspice 47 registers them in
 // g_evt_udn_info: "d" first (spicelib/devices/dev.c:254), then the xtraevt
 // library types in udnpath.lst order, "int" and "real"
 // (xspice/icm/xtraevt/udnpath.lst, loaded by spinit.in:26). Index =
-// udn_index. Only "d" is implemented; "int" and "real" are reserved names
-// that lookup() reports as known but not implemented.
+// udn_index.
 class NodeTypeRegistry {
 public:
     NodeTypeRegistry();
@@ -118,8 +152,7 @@ public:
     const NodeType& type(int udn_index) const { return *types_[static_cast<std::size_t>(udn_index)]; }
 
     struct Lookup {
-        int udn_index = -1;    // -1 when not a usable type
-        bool reserved = false; // a known ngspice type that is not implemented yet
+        int udn_index = -1;    // -1 when not a known type
     };
     // Exact (case-sensitive) name match, as EVTnode_insert's strcmp
     // (evttermi.c:268-275).

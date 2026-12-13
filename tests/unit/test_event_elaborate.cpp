@@ -351,6 +351,80 @@ TEST(AutoBridge, VariableBridge) {
     EXPECT_EQ(c.event_kernel()->counts().num_insts, 4);
 }
 
+// A real node that an analog node of the same name also touches. ngspice 47
+// has no default real bridge: only the variable auto_bridge_real_in names one,
+// otherwise find_bridge returns NULL (evtcheck_nodes.c:602-653,727-736).
+struct RealNodeNet {
+    NodeTypeRegistry types;
+    EventKernel kernel{types};
+    MifInstance inst;
+
+    RealNodeNet() {
+        inst.name = "a1";
+        MifConnData conn;
+        conn.is_null = false;
+        conn.is_input = true;
+        conn.size = 1;
+        MifPortData port;
+        port.type = MifPortType::UserDefined;
+        port.pos_node_str = "r";
+        conn.port.push_back(port);
+        inst.conn.push_back(std::move(conn));
+        inst.event_driven = true;
+        EXPECT_EQ(kernel.register_terminal(inst, "r", "real", 0, 0), "");
+    }
+
+    AutoBridgeDeck bridges(const FrontEndLookup& vars) {
+        AutoBridgeContext ctx;
+        ctx.vars = &vars;
+        ctx.analog_node_exists = [](const std::string& n) { return n == "r"; };
+        ctx.real_param = [](const std::string&) { return std::optional<double>(); };
+        ctx.string_param = [](const std::string&) { return std::optional<std::string>(); };
+        ctx.file_exists = [](const std::string&) { return false; };
+        ctx.model_of = [](const MifInstance&) -> const xspice::AModel* { return nullptr; };
+        return generate_auto_bridges(kernel, ctx);
+    }
+};
+
+TEST(AutoBridge, RealNodeRegistersWithTheRealType) {
+    RealNodeNet n;
+    ASSERT_EQ(n.kernel.counts().num_nodes, 1);
+    EXPECT_EQ(n.kernel.node_info(0).udn_index, 2);
+    EXPECT_EQ(n.types.type(n.kernel.node_info(0).udn_index).name(), "real");
+}
+
+TEST(AutoBridge, MixedRealNodeWithoutVariableFails) {
+    RealNodeNet n;
+    const AutoBridgeDeck d = n.bridges(FrontEndLookup());
+    EXPECT_EQ(d.error, "Can not insert bridge for mixed-type node r");
+    EXPECT_TRUE(d.cards.empty());
+}
+
+TEST(AutoBridge, MixedRealNodeWithVariableGetsTheNamedBridge) {
+    RealNodeNet n;
+    FrontEndVariables vars;
+    apply_set_assignment(
+        vars, "auto_bridge_real_in=( \".model my_r2v real_to_v(gain = 1)\" "
+              "\"amy_r2v%d [ %s ] [ %s ] my_r2v\" )");
+    const AutoBridgeDeck d = n.bridges(FrontEndLookup(vars, FrontEndVariables()));
+    EXPECT_EQ(d.error, "");
+    ASSERT_EQ(d.cards.size(), 3u);
+    EXPECT_EQ(d.cards[0], "* Auto-bridge sub-deck.");
+    EXPECT_EQ(d.cards[1], ".model my_r2v real_to_v(gain = 1)");
+    EXPECT_EQ(d.cards[2], "amy_r2v2 [ r ] [ r ] my_r2v");
+}
+
+// No ngspice 47 model allows an int port (mif_inp2.c:753-768).
+TEST(EventElaborate, IntPortIsInvalid) {
+    try {
+        (void)parse_text("t\na1 d enb %int r m1\n.model m1 d_to_real\n.op\n.end\n");
+        FAIL() << "expected an error";
+    } catch (const ParseError& e) {
+        EXPECT_NE(std::string(e.what()).find("Port type int is invalid"), std::string::npos)
+            << e.what();
+    }
+}
+
 // A deck without event A cards builds no event side.
 TEST(AutoBridge, AnalogDeckIsUntouched) {
     const Circuit c = parse_text("t\nva a 0 5\nr1 a 0 1k\n.options xtrtol=3 maxopalter=2\n.op\n.end\n");

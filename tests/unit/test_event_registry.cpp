@@ -63,7 +63,9 @@ TEST(EventRegistry, AllInScopeModelsPresentAndTranslatedAsFactoryHas) {
         "d_nor", "d_xor", "d_xnor", "d_buffer", "d_inverter", "d_tristate",
         "d_pullup", "d_pulldown", "d_open_c", "d_open_e", "d_dff", "d_jkff",
         "d_dlatch", "d_srlatch", "d_tff", "d_srff", "d_osc", "d_source",
-        "d_state", "d_ram", "d_fdiv", "d_pwm", "d_lut", "d_genlut"};
+        "d_state", "d_ram", "d_fdiv", "d_pwm", "d_lut", "d_genlut",
+        // appended xtraevt models (icm/xtraevt/modpath.lst)
+        "d_to_real", "real_delay", "real_gain", "real_to_v"};
     EXPECT_EQ(kCodeModelSpecCount, sizeof(names) / sizeof(names[0]));
     for (const char* n : names) {
         auto r = find_code_model(n);

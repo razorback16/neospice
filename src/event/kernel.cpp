@@ -76,9 +76,6 @@ std::string EventKernel::register_terminal(MifInstance& fast, std::string_view n
         // evttermi.c:268-281
         NodeTypeRegistry::Lookup type = types_.lookup(type_name);
         if (type.udn_index < 0) {
-            if (type.reserved)
-                return "Connection type " + std::string(type_name) +
-                       " is not implemented (real and int event nodes come in phase 6)";
             return "Unrecognized connection type";
         }
         int udn_index = type.udn_index;

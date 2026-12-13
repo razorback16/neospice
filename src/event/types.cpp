@@ -1,5 +1,8 @@
-// Digital node type, translated from ngspice 47 xspice/idn/idndig.c.
+// Node types, translated from ngspice 47 xspice/idn/idndig.c (digital) and
+// xspice/icm/xtraevt/{real,int}/udnfunc.c.
 #include "event/types.hpp"
+
+#include <cstdio>
 
 namespace neospice::event {
 
@@ -179,8 +182,78 @@ std::string DigitalNodeType::print_value(const EventValue& v, std::string_view m
     return digital_to_string(d);
 }
 
+// ---------------------------------------------------------------- real
+// xspice/icm/xtraevt/real/udnfunc.c. The C create (udnfunc.c:54-60) mallocs a
+// zeroed double; EventValue is zero-filled.
+
+// real/udnfunc.c:73-82
+void RealNodeType::initialize(EventValue& v) const { v.real = 0.0; }
+
+// real/udnfunc.c:85-94
+void RealNodeType::invert(EventValue& v) const { v.real = -(v.real); }
+
+// real/udnfunc.c:97-113: sum the values in driver order.
+void RealNodeType::resolve(int num_struct, const EventValue* const* drivers,
+                           EventValue& out) const {
+    double sum;
+    int i;
+    for (i = 0, sum = 0.0; i < num_struct; i++) sum += drivers[i]->real;
+    out.real = sum;
+}
+
+// real/udnfunc.c:116-125
+void RealNodeType::copy(const EventValue& from, EventValue& to) const { to.real = from.real; }
+
+// real/udnfunc.c:128-140
+bool RealNodeType::compare(const EventValue& a, const EventValue& b) const {
+    return a.real == b.real;
+}
+
+// real/udnfunc.c:143-153
+double RealNodeType::plot_value(const EventValue& v, std::string_view) const { return v.real; }
+
+// real/udnfunc.c:156-167: sprintf(PRINT_VAL, "%15.6e", *real_struct).
+std::string RealNodeType::print_value(const EventValue& v, std::string_view) const {
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%15.6e", v.real);
+    return buf;
+}
+
+// ----------------------------------------------------------------- int
+// xspice/icm/xtraevt/int/udnfunc.c (functions at lines 54-170; copy
+// comes before resolve here, after it in the real type).
+
+void IntNodeType::initialize(EventValue& v) const { v.integer = 0; }
+
+void IntNodeType::invert(EventValue& v) const { v.integer = -(v.integer); }
+
+void IntNodeType::resolve(int num_struct, const EventValue* const* drivers,
+                          EventValue& out) const {
+    int sum;
+    int i;
+    for (i = 0, sum = 0; i < num_struct; i++) sum += drivers[i]->integer;
+    out.integer = sum;
+}
+
+void IntNodeType::copy(const EventValue& from, EventValue& to) const { to.integer = from.integer; }
+
+bool IntNodeType::compare(const EventValue& a, const EventValue& b) const {
+    return a.integer == b.integer;
+}
+
+double IntNodeType::plot_value(const EventValue& v, std::string_view) const { return v.integer; }
+
+// sprintf(PRINT_VAL, "%8d", *int_struct)
+std::string IntNodeType::print_value(const EventValue& v, std::string_view) const {
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%8d", v.integer);
+    return buf;
+}
+
 NodeTypeRegistry::NodeTypeRegistry() {
     types_.push_back(std::make_unique<DigitalNodeType>());
+    types_.push_back(std::make_unique<IntNodeType>());
+    types_.push_back(std::make_unique<RealNodeType>());
 }
 
 NodeTypeRegistry::Lookup NodeTypeRegistry::lookup(std::string_view type_name) const {
@@ -191,8 +264,6 @@ NodeTypeRegistry::Lookup NodeTypeRegistry::lookup(std::string_view type_name) co
             return result;
         }
     }
-    // xspice/icm/xtraevt/udnpath.lst: int, real (phase 6).
-    if (type_name == "int" || type_name == "real") result.reserved = true;
     return result;
 }
 
