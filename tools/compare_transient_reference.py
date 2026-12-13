@@ -1,0 +1,1000 @@
+#!/usr/bin/env python3
+"""Transient mixed-signal comparison (task 3.9): neospice against the ngspice 47
+transient goldens.
+
+Cases: the transient reference set (`tests/circuits/mixed_signal/tran_reference`,
+deck list in `index.json`) and the dedicated fixtures and examples of
+`tests/circuits/mixed_signal/tran` (every deck with goldens in `tran/goldens`);
+`--set trace_smoke` and `--set models` add the transient smoke and model
+goldens. Each deck is materialized as the golden run had it
+(`__KICAD_MODELS_ROOT__` -> the pinned corpus, `__DECK_DIR__` -> the deck's
+directory; the result must hash to the golden's `deck_sha256`), written to a
+fresh directory as `in.cir` with the golden's `.spiceinit`, and run with the
+golden invocation translated as `compare_digital_reference.neospice_command`
+does, plus the event trace:
+
+    ngspice -n -D ngbehavior=psa -b in.cir -r op.raw
+    neospice in.cir -D ngbehavior=psa -o op.raw --events events.json --event-trace trace.jsonl
+
+with the timeout of `compare_digital_reference.py`.
+
+Analog: the raw plots of both programs, plot by plot (`Plotname`, labels in
+order, headers parsed by `compare_kicad_models._parse_raw_plot`). A transient
+plot is compared by a port of `compare_transient`
+(tests/framework/comparator.cpp:322-351, the interpolation of
+comparator.cpp:119-182 with its long double arithmetic, default
+`Tolerance{1e-3, 1e-9}`); any other plot (the `.op` of an `.op` + `.tran`
+deck) by `compare_digital_reference.compare_analog` (the DC tolerances).
+
+Events (`tools/event_history.py`):
+* the neospice EventResult (`--events`, record `tran`) equals
+  `reconstruct(neospice trace, save=True)`, and the history record of the
+  neospice trace, if any, too (neospice keeps `save = true`, plan D5);
+* per node, the ngspice and neospice reconstructions with `save = true`
+  (CKTinitTime and UIC from the deck's `.tran` card and the trace), every
+  accepted evaluation (step as a double, bit for bit, op flag, value,
+  per-driver values) and their global order;
+* the neospice last entries against the golden `history` record;
+* a `dcop` history (an `.op` before the `.tran`) exactly, as in phase 2.
+
+Statuses (plan decision D9, design section 5), one per case:
+
+  exact_match               ngspice 47 completed; neospice completed; every
+                            event entry, its order and the last entries are
+                            identical; every analog plot within tolerance. The
+                            pairwise step report is attached.
+  analog_step_difference    ngspice 47 completed; neospice completed; per node
+                            the same value sequences and the same delay
+                            operands; every event entry whose time differs has
+                            a primary cause chain of the same shape and delays
+                            as ngspice's, ending at an analog time point (a
+                            hybrid STEP_PENDING call or an ANALOG call, marked
+                            when a temporary breakpoint set that time) that is
+                            an accepted step in both programs, paired by
+                            `event_history.pairwise`, with differing times. The
+                            analog columns are reported, not gated. Never
+                            counted as a match: each is investigated as an
+                            analog discrepancy.
+  reference_defect          not a match, and ngspice simulated a literal
+                            plain-gate `$d_hi` node (phase 2 rule,
+                            compare_digital_reference.literal_dhi_nodes).
+  excluded_interface        an `N`/`O` interface case (none in these sets).
+  front_end_failure_parity  ngspice 47 stopped before any analysis and
+                            neospice fails with the same failure
+                            (compare_digital_reference.front_end_parity; a
+                            failure kind it does not name needs ngspice's last
+                            diagnostic line in neospice's output).
+  analysis_failure_parity   ngspice 47 failed in the analysis (non-zero exit or
+                            history rc) and neospice fails too, printing each
+                            of ngspice's key messages (phase 2 keys plus
+                            "Timestep too small" and "Finding the operating
+                            point for transient simulation failed").
+  mismatch                  anything else; `reason` says what differed.
+
+Output: a JSON report per case (`--reports DIR`: first difference, pairwise
+step report, cause chains of differing events), one JSON line per case
+(`--out`), a summary (`--summary`) and a printed table. Exit status 1 when any
+case is a mismatch.
+
+Usage:
+  tools/compare_transient_reference.py --cli build/neospice [--set tran_reference]
+      [--set tran] [--case ID] [--subset FILE] [--jobs 6] [--reports DIR]
+      [--out results.jsonl] [--summary summary.json]
+"""
+import argparse
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+import gzip
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare_digital_reference as cdr  # noqa: E402
+import compare_kicad_models as ckm  # noqa: E402
+import event_history as eh  # noqa: E402
+import run_kicad_experiment as rke  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+MS = ROOT / 'tests' / 'circuits' / 'mixed_signal'
+SETS = ('tran_reference', 'tran', 'trace_smoke', 'models')
+DEFAULT_SETS = ('tran_reference', 'tran')
+STATUSES = ('exact_match', 'analog_step_difference', 'reference_defect', 'excluded_interface',
+            'front_end_failure_parity', 'analysis_failure_parity', 'mismatch')
+CORPUS_TOKEN = '__KICAD_MODELS_ROOT__'
+DECK_DIR_TOKEN = '__DECK_DIR__'
+DETAIL_LIMIT = 20
+REL_TOL, ABS_TOL = 1e-3, 1e-9      # tests/framework/comparator.hpp:11-14
+DBL_EPS = 2.220446049250313e-16    # std::numeric_limits<double>::epsilon()
+TRAN_ANALYSIS_KEYS = cdr.ANALYSIS_KEYS + [
+    (re.compile(r'[Tt]imestep too small'), lambda m: ['Timestep too small']),
+    (re.compile(r'Finding the operating point for transient simulation failed'),
+     lambda m: ['Finding the operating point for transient simulation failed']),
+]
+
+
+# --------------------------------------------------------------------- cases
+
+def _deck_for(directory, stem):
+    for d in (directory, directory / 'examples'):
+        if not d.is_dir():
+            continue
+        for p in sorted(d.iterdir()):
+            if p.is_file() and p.stem == stem and p.suffix in ('.cir', '.deck', '.sp', '.net'):
+                return p
+    return None
+
+
+def discover(sets=DEFAULT_SETS, ms=MS):
+    """Case dicts (id, set, stem, deck, goldens) of the chosen sets, in order."""
+    cases = []
+    ms = Path(ms)
+    for s in sets:
+        if s == 'tran_reference':
+            for e in json.loads((ms / s / 'index.json').read_text()):
+                cases.append(dict(id=f"{s}/{e['id']}", set=s, stem=e['id'],
+                                  deck=ms / s / 'decks' / f"{e['id']}.cir",
+                                  goldens=ms / s / 'goldens'))
+            continue
+        gdirs = [ms / s / 'goldens', ms / s / 'examples' / 'goldens']
+        for gdir in gdirs:
+            if not gdir.is_dir():
+                continue
+            for inv in sorted(gdir.glob('*.invocation.json')):
+                stem = inv.name[:-len('.invocation.json')]
+                deck = _deck_for(ms / s, stem)
+                if deck is None:
+                    continue
+                if s in ('trace_smoke', 'models') and not re.search(
+                        r'(?im)^\s*\.tran\b', deck.read_text(errors='replace')):
+                    continue
+                cases.append(dict(id=f'{s}/{stem}', set=s, stem=stem, deck=deck, goldens=gdir))
+    return cases
+
+
+def materialize(case, corpus):
+    """The deck bytes as the golden run had them."""
+    raw = Path(case['deck']).read_bytes()
+    raw = raw.replace(CORPUS_TOKEN.encode(), str(Path(corpus).resolve()).encode())
+    raw = raw.replace(DECK_DIR_TOKEN.encode(), str(Path(case['deck']).resolve().parent).encode())
+    return raw
+
+
+def spice_number(text):
+    """A SPICE number with its scale suffix (`1n`, `2.5meg`, `10us`)."""
+    m = re.fullmatch(r'([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)([a-zA-Z]*)', text.strip())
+    if not m:
+        raise ValueError(text)
+    value, suffix = float(m.group(1)), m.group(2).lower()
+    for s, f in (('meg', 1e6), ('mil', 25.4e-6), ('t', 1e12), ('g', 1e9), ('k', 1e3),
+                 ('m', 1e-3), ('u', 1e-6), ('n', 1e-9), ('p', 1e-12), ('f', 1e-15)):
+        if suffix.startswith(s):
+            return value * f
+    return value
+
+
+def tran_card(text):
+    """(tstart, uic) of the deck's last `.tran` card (CKTinitTime and MODEUIC);
+    (0.0, None) without one. Continuation lines are joined."""
+    if isinstance(text, bytes):
+        text = text.decode('utf-8', 'replace')
+    lines = []
+    for line in text.splitlines():
+        if line.startswith('+') and lines:
+            lines[-1] += ' ' + line[1:]
+        else:
+            lines.append(line)
+    found = (0.0, None)
+    for line in lines:
+        toks = line.split(';', 1)[0].split()
+        if not toks or toks[0].lower() != '.tran':
+            continue
+        nums, uic = [], False
+        for t in toks[1:]:
+            if t.lower() == 'uic':
+                uic = True
+                continue
+            try:
+                nums.append(spice_number(t))
+            except ValueError:
+                pass
+        found = (nums[2] if len(nums) >= 3 else 0.0, uic)
+    return found
+
+
+# ------------------------------------------------------------------- goldens
+
+def _read_bytes(path):
+    path = Path(path)
+    if not path.exists():
+        gz = Path(str(path) + '.gz')
+        if not gz.exists():
+            return None
+        path = gz
+    data = path.read_bytes()
+    return gzip.decompress(data) if data[:2] == b'\x1f\x8b' else data
+
+
+def load_golden(case):
+    """The ngspice 47 side of a case from its goldens."""
+    g, stem = Path(case['goldens']), case['stem']
+    inv = json.loads((g / f'{stem}.invocation.json').read_text())
+    trace_path = g / f'{stem}.trace.jsonl.gz'
+    trace = eh.read_trace(trace_path) if trace_path.exists() else []
+    return dict(invocation=inv,
+                stdout=(g / f'{stem}.stdout').read_text(errors='replace'),
+                stderr=(g / f'{stem}.stderr').read_text(errors='replace'),
+                raw=_read_bytes(g / f'{stem}.raw'),
+                trace=trace)
+
+
+def analyses(trace):
+    """Analysis names of a trace in run order."""
+    return [r['name'] for r in trace if r['r'] == 'analysis']
+
+
+def histories(trace):
+    """analysis name -> history record of a trace (or EventResult list)."""
+    return {r['analysis']: r for r in trace if r.get('r', 'history') == 'history'
+            and 'nodes' in r and 'analysis' in r}
+
+
+def golden_outcome(golden):
+    """('completed' | 'analysis_failure' | 'front_end_failure', stage)."""
+    names = analyses(golden['trace'])
+    hist = histories(golden['trace'])
+    status = golden['invocation'].get('exit_status')
+    if not names:
+        text = golden['stdout'] + '\n' + golden['stderr']
+        if status == 0 and golden['raw'] is not None:
+            return 'completed', 'analysis'
+        stage = rke.infer_last_stage(False, status == 'timeout', False, text)
+        return 'front_end_failure', stage
+    if status != 0 or any(h.get('rc') for h in hist.values()) or golden['raw'] is None:
+        return 'analysis_failure', 'analysis'
+    return 'completed', 'analysis'
+
+
+# ----------------------------------------------------------------------- raw
+
+def read_raw(data):
+    """Every plot of a binary raw file with its vectors: dicts with plotname,
+    flags, variables, types, keys (`name#k` for a repeated name), num_points,
+    complete and `vectors` (one list per variable, None when incomplete).
+    Headers are parsed by compare_kicad_models._parse_raw_plot."""
+    if data is None:
+        return None
+    marker = b'Binary:\n'
+    starts = [m.start() for m in re.finditer(re.escape(b'Plotname:'), data)] or [0]
+    plots = []
+    for k, start in enumerate(starts):
+        end = starts[k + 1] if k + 1 < len(starts) else len(data)
+        block = data[start:end]
+        b = block.find(marker)
+        if b < 0:
+            continue
+        payload = block[b + len(marker):]
+        hdr = ckm._parse_raw_plot(block[:b].decode('utf-8', errors='replace'), payload)
+        if hdr is None:
+            continue
+        nv, npts = hdr['num_vars'], hdr['num_points']
+        stride = 16 if 'complex' in hdr['flags'] else 8
+        vectors = None
+        if hdr['complete'] and stride == 8:
+            vals = struct.unpack(f'<{nv * npts}d', payload[:nv * npts * 8])
+            vectors = [list(vals[i::nv]) for i in range(nv)]
+        plots.append(dict(plotname=hdr['plotname'], flags=hdr['flags'],
+                          variables=hdr['variables'],
+                          types=[c['type'] for c in hdr['columns']],
+                          keys=[c['key'] for c in hdr['columns']],
+                          num_points=npts, complete=hdr['complete'], vectors=vectors))
+    return plots
+
+
+# ------------------------------------------------- compare_transient (port)
+
+def _flat(a, b):
+    return abs(a - b) <= 8 * DBL_EPS * max(abs(a), abs(b))
+
+
+def interpolate(xs, ys, x):
+    """comparator.cpp:119-182: the sample at its own coordinate, linear next to
+    flat segments, else the four-point stencil with the smallest third divided
+    difference, in long double (numpy.longdouble, x87 80-bit here)."""
+    n = len(xs)
+    if n == 0:
+        return 0.0
+    if x <= xs[0]:
+        return ys[0]
+    if x >= xs[-1]:
+        return ys[-1]
+    lo, hi = 0, n
+    while lo < hi:                       # std::lower_bound
+        mid = (lo + hi) // 2
+        if xs[mid] < x:
+            lo = mid + 1
+        else:
+            hi = mid
+    idx = lo
+    if idx == 0:
+        return ys[0]
+    if x == xs[idx]:
+        return ys[idx]
+    ia, ib = idx - 1, idx
+    ya, yb = ys[ia], ys[ib]
+    t = (x - xs[ia]) / (xs[ib] - xs[ia])
+    linear = ya + t * (yb - ya)
+    if (ia > 0 and _flat(ys[ia - 1], ya)) or _flat(ya, yb) or (ib + 1 < n and _flat(yb, ys[ib + 1])):
+        return linear
+    LD = np.longdouble
+    scale = LD(xs[ib]) - LD(xs[ia])
+
+    def coordinate(i):
+        return (LD(xs[i]) - LD(xs[ia])) / scale
+
+    def coefficients(left, count):
+        d = [LD(0)] * 4
+        for j in range(count):
+            d[j] = LD(ys[left + j])
+        for order in range(1, count):
+            for j in range(count - 1, order - 1, -1):
+                d[j] = (d[j] - d[j - 1]) / (coordinate(left + j) - coordinate(left + j - order))
+        return d
+
+    count = min(4, n)
+    first = ib - (count - 1) if ib >= count - 1 else 0
+    last = min(ia, n - count)
+    left = first
+    d = coefficients(left, count)
+    for cand in range(first + 1, last + 1):
+        nxt = coefficients(cand, count)
+        if abs(nxt[count - 1]) < abs(d[count - 1]):
+            left, d = cand, nxt
+    query = (LD(x) - LD(xs[ia])) / scale
+    value = d[count - 1]
+    for j in range(count - 1, 0, -1):
+        value = d[j - 1] + (query - coordinate(left + j - 1)) * value
+    return float(value)
+
+
+def relative_error(expected, actual, abstol):
+    if not (math.isfinite(expected) and math.isfinite(actual)):
+        return math.inf
+    return abs(expected - actual) / max(abs(expected), abstol)
+
+
+def _valid_axis(axis):
+    if not axis:
+        return False
+    for i, v in enumerate(axis):
+        if not math.isfinite(v) or v < 0.0 or (i > 0 and v <= axis[i - 1]):
+            return False
+    return True
+
+
+def _same_coordinate(a, b, snap=0.0):
+    return abs(a - b) <= max(snap, 64 * DBL_EPS * max(abs(a), abs(b)))
+
+
+def compare_transient(expected, actual, rel=REL_TOL, abstol=ABS_TOL):
+    """Port of compare_transient (tests/framework/comparator.cpp:322-376).
+
+    `expected` / `actual`: dict(time=[...], voltages={key: [...]},
+    currents={key: [...]}). Returns dict(passed, worst_signal, worst_error,
+    points, signals, detail)."""
+    def valid(v):
+        if len(v['time']) < 2 or not _valid_axis(v['time']):
+            return False
+        if not v['voltages'] and not v['currents']:
+            return False
+        for group in (v['voltages'], v['currents']):
+            for vals in group.values():
+                if len(vals) != len(v['time']) or not all(math.isfinite(x) for x in vals):
+                    return False
+        return True
+
+    if not (valid(expected) and valid(actual)):
+        return dict(passed=False, worst_signal='transient (invalid, empty, or unconverged result)',
+                    worst_error=math.inf, points=0, signals=[])
+    et, at = expected['time'], actual['time']
+    if not ((at[0] <= et[0] or _same_coordinate(at[0], et[0], 1e-18)) and
+            (at[-1] >= et[-1] or _same_coordinate(at[-1], et[-1], 1e-18))):
+        return dict(passed=False, worst_signal='time (actual does not cover reference interval)',
+                    worst_error=math.inf, points=0, signals=[])
+    times = sorted(set(et) | set(at))          # std::set_union of two sorted axes
+    res = dict(passed=True, worst_signal='', worst_error=0.0, points=0, signals=[])
+    for group in ('voltages', 'currents'):     # std::map order: by name
+        for name in sorted(expected[group]):
+            exp_vals = expected[group][name]
+            act_vals = actual[group].get(name)
+            if act_vals is None:
+                res.update(passed=False, worst_signal=name, worst_error=math.inf)
+                return res
+            sig = dict(name=name, points=0, max_absolute_error=0.0, max_normalized_error=0.0,
+                       worst_coordinate=0.0, reference_at_worst=0.0, actual_at_worst=0.0)
+            for t in times:
+                if t < et[0] or t > et[-1]:
+                    continue
+                ref = interpolate(et, exp_vals, t)
+                obs = interpolate(at, act_vals, t)
+                err = relative_error(ref, obs, abstol)
+                aerr = abs(ref - obs) if math.isfinite(ref) and math.isfinite(obs) else math.inf
+                sig['max_absolute_error'] = max(sig['max_absolute_error'], aerr)
+                if sig['points'] == 0 or err > sig['max_normalized_error']:
+                    sig.update(max_normalized_error=err, worst_coordinate=t,
+                               reference_at_worst=ref, actual_at_worst=obs)
+                sig['points'] += 1
+                res['points'] += 1
+                if err > res['worst_error']:
+                    res['worst_error'], res['worst_signal'] = err, name
+                if err > rel:
+                    res['passed'] = False
+            res['signals'].append(sig)
+    if res['points'] == 0:
+        res.update(passed=False, worst_signal='transient (no points compared)', worst_error=math.inf)
+    return res
+
+
+def _transient_of(plot):
+    """A raw transient plot as compare_transient's TransientResult: the first
+    column is time, `current` columns are currents, the rest voltages, keyed by
+    column key (a repeated label keeps every column)."""
+    vec = plot['vectors']
+    out = dict(time=vec[0], voltages={}, currents={})
+    for key, typ, v in zip(plot['keys'][1:], plot['types'][1:], vec[1:]):
+        (out['currents'] if typ == 'current' else out['voltages'])[key] = v
+    return out
+
+
+def compare_analog(ng_plots, neo_plots):
+    """Plot by plot: names and labels in order; transient plots by
+    compare_transient, other plots by the DC tolerances on their first point."""
+    res = dict(ok=True, plots=[])
+    if ng_plots is None or neo_plots is None:
+        return dict(ok=False, reason='raw missing', plots=[])
+    if [p['plotname'] for p in ng_plots] != [p['plotname'] for p in neo_plots]:
+        return dict(ok=False, reason='plots differ',
+                    ngspice=[p['plotname'] for p in ng_plots],
+                    neospice=[p['plotname'] for p in neo_plots], plots=[])
+    for g, n in zip(ng_plots, neo_plots):
+        rec = dict(plotname=g['plotname'], labels_match=g['variables'] == n['variables'])
+        if not rec['labels_match']:
+            rec.update(ok=False, ngspice_labels=g['variables'][:DETAIL_LIMIT * 5],
+                       neospice_labels=n['variables'][:DETAIL_LIMIT * 5])
+        elif g['vectors'] is None or n['vectors'] is None:
+            rec.update(ok=False, reason='incomplete plot')
+        elif g['plotname'].lower().startswith('transient'):
+            c = compare_transient(_transient_of(g), _transient_of(n))
+            worst = sorted(c['signals'], key=lambda s: -s['max_normalized_error'])[:DETAIL_LIMIT]
+            rec.update(ok=c['passed'], worst_signal=c['worst_signal'],
+                       worst_error=c['worst_error'], points=c['points'], signals=worst)
+        else:
+            gv = {k: v[0] for k, v in zip(g['keys'], g['vectors'])}
+            nv = {k: v[0] for k, v in zip(n['keys'], n['vectors'])}
+            c = cdr.compare_analog(g['variables'], gv, n['variables'], nv)
+            rec.update(ok=c['ok'], failures=c['failures'])
+        res['plots'].append(rec)
+        res['ok'] = res['ok'] and rec['ok']
+    return res
+
+
+# --------------------------------------------------------------------- events
+
+def _entry_view(e):
+    return dict(step=eh.hexd(e.step), op=e.op, val=e.val, **({'drv': e.drv} if e.drv else {}))
+
+
+def _parent_pair(ga, gb, a, b):
+    """The first parents of a and b of the same kind and node/instance."""
+    for pa in a['parents']:
+        x = ga[pa]
+        for pb in b['parents']:
+            y = gb[pb]
+            if x['kind'] == y['kind'] and x.get('node') == y.get('node') and \
+                    x.get('inst') == y.get('inst'):
+                return pa, pb
+    return None
+
+
+def _same_hop(a, b):
+    """None when two cause-graph nodes agree in everything but time, else why."""
+    if a['kind'] != b['kind']:
+        return f"cause kinds differ ({a['kind']} / {b['kind']})"
+    for key in ('node', 'inst', 'val', 'call', 'root'):
+        if a.get(key) != b.get(key):
+            return f'{a["kind"]} {key} differs ({a.get(key)!r} / {b.get(key)!r})'
+    if a['kind'] == 'post_output':
+        da, db = a.get('delay'), b.get('delay')
+        if (da is None) != (db is None) or (da is not None and not eh.same(da, db)):
+            return (f"delay operand of {a['inst']} differs "
+                    f"({eh.hexd(da) if da is not None else None} / "
+                    f"{eh.hexd(db) if db is not None else None})")
+    return None
+
+
+class _Explainer:
+    """Walks the primary cause chains of two runs in parallel (memoized)."""
+
+    def __init__(self, an_ng, an_neo, pw):
+        self.ga, self.gb = an_ng.graph, an_neo.graph
+        self.steps_a = {eh.bits(t) for t in an_ng.steps}
+        self.steps_b = {eh.bits(t) for t in an_neo.steps}
+        self.map_ab = pw['map_ab']
+        self.memo = {}
+
+    def explain(self, ia, ib):
+        path, res = [], None
+        while True:
+            key = (ia, ib)
+            if key in self.memo:
+                res = self.memo[key]
+                break
+            path.append(key)
+            a, b = self.ga[ia], self.gb[ib]
+            why = _same_hop(a, b)
+            if why:
+                res = dict(ok=False, reason=why)
+                break
+            if 'root' in a:
+                res = self._root(a, b)
+                break
+            if eh.same(a['time'], b['time']):
+                res = dict(ok=False, reason=f"{a['kind']} at equal times yet a later time differs")
+                break
+            nxt = _parent_pair(self.ga, self.gb, a, b)
+            if nxt is None:
+                who = a.get('inst') or a.get('node')
+                res = dict(ok=False, reason=f"triggers of {a['kind']} {who} differ")
+                break
+            ia, ib = nxt
+        for key in path:
+            self.memo[key] = res
+        return res
+
+    def _root(self, a, b):
+        kind = a['root']
+        view = dict(kind=kind, inst=a.get('inst'), ngspice=eh.hexd(a['time']),
+                    neospice=eh.hexd(b['time']), temp_bkpt=bool(a.get('temp_bkpt')))
+        if kind not in eh.ANALOG_ROOTS:
+            return dict(ok=False, reason=f'root {kind} cannot explain a time difference', root=view)
+        ta, tb = a['time'], b['time']
+        if eh.same(ta, tb):
+            return dict(ok=False, reason='root analog times are equal', root=view)
+        if eh.bits(ta) not in self.steps_a or eh.bits(tb) not in self.steps_b:
+            return dict(ok=False, reason='root is not an accepted step', root=view)
+        paired = self.map_ab.get(eh.bits(ta))
+        if paired is None or not eh.same(paired, tb):
+            return dict(ok=False, reason='root steps are not paired', root=view,
+                        ngspice_pair=eh.hexd(paired) if paired is not None else None)
+        view['ulp'] = eh.ulp_distance(ta, tb)
+        return dict(ok=True, root=view)
+
+
+def _delay_operands(chain):
+    return [eh.hexd(x['delay']) for x in chain if x['kind'] == 'post_output'
+            and x.get('delay') is not None]
+
+
+def compare_tran_events(ng_trace, neo_trace, init_time, uic, ng_history=None):
+    """Event comparison of the `tran` analyses of two traces (both with
+    save = true). Returns dict(exact, step_difference_ok, reasons, ...)."""
+    an_a = eh.analyze(ng_trace, save=True, init_time=init_time, uic=uic)
+    an_b = eh.analyze(neo_trace, save=True, init_time=init_time, uic=uic)
+    pw = eh.pairwise(an_a.steps, an_b.steps)
+    out = dict(pairwise=eh.pairwise_report(pw), reasons=[], differing_events=[],
+               nodes=len(an_a.nodes))
+    by_b = {n['name']: k for k, n in enumerate(an_b.nodes)}
+    names_a = {(n['name'], n['type']) for n in an_a.nodes}
+    names_b = {(n['name'], n['type']) for n in an_b.nodes}
+    out['node_order_matches'] = [n['name'] for n in an_a.nodes] == [n['name'] for n in an_b.nodes]
+    if names_a != names_b:
+        out['reasons'].append('event nodes differ')
+        out.update(exact=False, step_difference_ok=False,
+                   missing=sorted(n for n, _ in names_a - names_b)[:DETAIL_LIMIT],
+                   extra=sorted(n for n, _ in names_b - names_a)[:DETAIL_LIMIT])
+        return out, an_a, an_b
+    # Nodes paired by name, in ngspice's node order.
+    nodes = [(hdr, an_a.retained[k], an_a.full[k], an_b.retained[by_b[hdr['name']]],
+              an_b.full[by_b[hdr['name']]]) for k, hdr in enumerate(an_a.nodes)]
+    # Exact: retained lists (save = true), every accepted evaluation, order.
+    exact = True
+    first = None
+    for hdr, ra, _, rb, _ in nodes:
+        if [e.key() for e in ra] != [e.key() for e in rb]:
+            exact = False
+            if first is None:
+                k = next((i for i, (x, y) in enumerate(zip(ra, rb)) if x.key() != y.key()),
+                         min(len(ra), len(rb)))
+                first = dict(node=hdr['name'], index=k,
+                             ngspice=_entry_view(ra[k]) if k < len(ra) else None,
+                             neospice=_entry_view(rb[k]) if k < len(rb) else None)
+    full_equal = all([e.key() for e in fa] == [e.key() for e in fb]
+                     for _, _, fa, _, fb in nodes)
+    order_a = [(an_a.node_names[i], eh.bits(e.step), e.val) for _, i, e in an_a.order]
+    order_b = [(an_b.node_names[i], eh.bits(e.step), e.val) for _, i, e in an_b.order]
+    out['order_matches'] = order_a == order_b
+    # The posting event of every accepted entry pair: same instance, value and
+    # delay operand (D9; also required of an exact match, since a delay
+    # operand can differ where the sum rounds to the same time).
+    delay_diffs = []
+    for hdr, _, fa, _, fb in nodes:
+        for k, (x, y) in enumerate(zip(fa, fb)):
+            na, nb = an_a.graph[x.cause], an_b.graph[y.cause]
+            pa = an_a.graph[na['parents'][0]] if na['parents'] else None
+            pb = an_b.graph[nb['parents'][0]] if nb['parents'] else None
+            if pa is not None and pb is not None and pa['kind'] == pb['kind'] == 'post_output':
+                why = _same_hop(pa, pb)
+                if why:
+                    delay_diffs.append(f"{hdr['name']}[{k}]: {why}")
+    out['delay_operands_match'] = not delay_diffs
+    exact = exact and full_equal and out['order_matches'] and not delay_diffs
+    out['first_difference'] = first
+    if ng_history is not None:
+        last = []
+        for hdr, _, _, rb, _ in nodes:
+            g = next((n for n in ng_history['nodes'] if n['name'] == hdr['name']), None)
+            ge = g['entries'][-1] if g and g['entries'] else None
+            be = rb[-1] if rb else None
+            if (ge is None) != (be is None) or (ge is not None and (
+                    not eh.same(eh.dbl(ge['step']), be.step) or ge['op'] != be.op
+                    or ge['val'] != be.val or ge.get('drv') != be.drv)):
+                last.append(dict(node=hdr['name'], ngspice=ge,
+                                 neospice=_entry_view(be) if be else None))
+        out['last_entries_match'] = not last
+        out['last_entries_differing'] = last[:DETAIL_LIMIT]
+        exact = exact and not last
+    out['exact'] = exact
+    if exact:
+        out['step_difference_ok'] = False
+        return out, an_a, an_b
+    # Analog-step difference: same value sequences and delay operands; each
+    # differing time explained by a paired analog step.
+    ok = not delay_diffs
+    out['reasons'] += delay_diffs
+    ca, cb = eh.Causes(an_a), eh.Causes(an_b)
+    ex = _Explainer(an_a, an_b, pw)
+    differing = 0
+    for hdr, _, fa, _, fb in nodes:
+        name = hdr['name']
+        if [(e.op, e.val, e.drv) for e in fa] != [(e.op, e.val, e.drv) for e in fb]:
+            ok = False
+            out['reasons'].append(f'value sequence of {name} differs')
+            continue
+        for k, (x, y) in enumerate(zip(fa, fb)):
+            if eh.same(x.step, y.step):
+                continue
+            differing += 1
+            res = ex.explain(x.cause, y.cause)
+            if not res['ok']:
+                ok = False
+                out['reasons'].append(f"{name}[{k}]: {res['reason']}")
+            if len(out['differing_events']) < DETAIL_LIMIT:
+                chain_a = ca.chain(x.cause, limit=40)
+                chain_b = cb.chain(y.cause, limit=40)
+                out['differing_events'].append(dict(
+                    node=name, index=k, val=x.val, ngspice=eh.hexd(x.step),
+                    neospice=eh.hexd(y.step), ulp=eh.ulp_distance(x.step, y.step),
+                    explained=res['ok'], reason=res.get('reason'), root=res.get('root'),
+                    delay_operands=_delay_operands(chain_a),
+                    ngspice_chain=[eh.describe(n) for n in chain_a[:12]],
+                    neospice_chain=[eh.describe(n) for n in chain_b[:12]]))
+    out['differing_count'] = differing
+    if differing == 0 and ok:
+        ok = False
+        out['reasons'].append('no event time differs, yet the histories or their order differ')
+    out['reasons'] = out['reasons'][:DETAIL_LIMIT]
+    out['step_difference_ok'] = ok
+    return out, an_a, an_b
+
+
+def self_consistency(neo_trace, neo_events, init_time, uic):
+    """The neospice EventResult (and its trace's own history record) against
+    reconstruct(neospice trace, save=True): list of differences."""
+    rec = eh.reconstruct(neo_trace, save=True, init_time=init_time, uic=uic)
+    diffs = []
+    tran = histories(neo_events or []).get('tran')
+    if tran is None:
+        diffs.append('neospice --events has no tran record')
+    else:
+        diffs += ['EventResult: ' + d for d in eh.history_equal(tran, rec)]
+    own = eh.history_record(neo_trace)
+    if own is not None:
+        diffs += ['trace history: ' + d for d in eh.history_equal(own, rec)]
+    return diffs[:DETAIL_LIMIT]
+
+
+# ------------------------------------------------------------ classification
+
+def analysis_failure_keys(stdout, stderr):
+    """compare_digital_reference.analysis_failure_keys with the transient keys."""
+    lines = [d['line'] for d in rke.collect_diagnostics(stdout, stderr)['lines']]
+    keys = []
+    for line in lines:
+        for rx, needles in TRAN_ANALYSIS_KEYS:
+            m = rx.search(line)
+            if m:
+                k = needles(m)
+                if k not in keys:
+                    keys.append(k)
+    if not keys and lines:
+        keys.append([lines[-1].strip()])
+    return keys
+
+
+def classify(golden, neo, init_time=0.0, uic=None, category=None):
+    """One status for a case.
+
+    `golden`: load_golden(). `neo`: dict(returncode, timed_out, stdout,
+    stderr, raw (bytes or None), events (records), trace (records or None)),
+    or None when not run. Returns the status record (without case fields)."""
+    out = dict(status=None, reason=None)
+    if category == 'N/O':
+        out.update(status='excluded_interface', reason='N/O interface device (no reference)')
+        return out
+    outcome, stage = golden_outcome(golden)
+    out['ngspice'] = dict(outcome=outcome, stage=stage,
+                          exit_status=golden['invocation'].get('exit_status'),
+                          analyses=analyses(golden['trace']))
+    if neo is None:
+        out.update(status='mismatch', reason='not_run')
+        return out
+    neo_text = neo['stdout'] + '\n' + neo['stderr']
+    unavailable = cdr.ENGINE_UNAVAILABLE in neo_text
+    neo_plots = read_raw(neo['raw']) if neo['raw'] is not None else None
+    neo_completed = (neo['returncode'] == 0 and bool(neo_plots) and
+                     all(p['complete'] for p in neo_plots))
+    if outcome == 'front_end_failure':
+        ref = dict(diagnostics=rke.collect_diagnostics(golden['stdout'], golden['stderr']))
+        ok, detail = cdr.front_end_parity(
+            ref, dict(neo, completed=neo_completed))
+        if not ok and detail.get('ngspice_failure') == 'other' and not neo_completed and \
+                neo['returncode'] not in (0, None) and detail.get('ngspice_key'):
+            # A failure kind compare_front_end does not name: its key is
+            # ngspice's last diagnostic line (compare_front_end.ngspice_failure),
+            # which neospice must print, as for an unnamed analysis failure.
+            ok = detail['ngspice_key'].strip().lower() in neo_text.lower()
+        out.update(detail)
+        out.update(status='front_end_failure_parity' if ok else 'mismatch',
+                   reason=None if ok else ('neospice_completed' if neo_completed
+                                           else 'front_end_message_differs'))
+        return out
+    if outcome == 'analysis_failure':
+        keys = analysis_failure_keys(golden['stdout'], golden['stderr'])
+        missing = [k for k in keys if not all(n.lower() in neo_text.lower() for n in k)]
+        ok = (not neo_completed and neo['returncode'] not in (0, None) and not missing
+              and not unavailable)
+        out['missing_messages'] = missing
+        out.update(status='analysis_failure_parity' if ok else 'mismatch',
+                   reason=None if ok else ('event_simulation_unavailable' if unavailable else
+                                           'neospice_completed' if neo_completed
+                                           else 'analysis_message_differs'))
+        return out
+    if not neo_completed:
+        out.update(status='mismatch',
+                   reason='event_simulation_unavailable' if unavailable else
+                   'timeout' if neo.get('timed_out') else 'neospice_failed')
+        return out
+    analog = compare_analog(read_raw(golden['raw']), neo_plots)
+    out['analog'] = analog
+    ng_hist = histories(golden['trace'])
+    reasons = []
+    exact = analog['ok']
+    step_ok = True
+    events = {}
+    if 'dcop' in ng_hist:
+        neo_dcop = histories(neo['events'] or []).get('dcop')
+        ev = cdr.compare_events(ng_hist['dcop'], neo_dcop) if neo_dcop is not None else \
+            dict(ok=False, reason='neospice --events has no dcop record')
+        events['dcop'] = ev
+        if not ev['ok']:
+            exact = step_ok = False
+            reasons.append('dcop_events')
+    if 'tran' in analyses(golden['trace']):
+        if neo.get('trace') is None or 'tran' not in analyses(neo['trace']):
+            exact = step_ok = False
+            reasons.append('no_event_trace')
+        else:
+            sc = self_consistency(neo['trace'], neo['events'], init_time, uic)
+            if sc:
+                exact = step_ok = False
+                reasons.append('event_result_differs_from_trace')
+                events['self_consistency'] = sc
+            tran, _, _ = compare_tran_events(golden['trace'], neo['trace'], init_time, uic,
+                                             ng_hist.get('tran'))
+            events['tran'] = tran
+            if not tran['exact']:
+                exact = False
+                if not tran['step_difference_ok']:
+                    step_ok = False
+                    reasons.append('events')
+    out['events'] = events
+    if exact:
+        out['status'] = 'exact_match'
+        return out
+    if step_ok and 'tran' in events and not events['tran']['exact']:
+        out['status'] = 'analog_step_difference'
+        return out
+    if not analog['ok']:
+        reasons.insert(0, 'analog')
+    dhi = cdr.literal_dhi_nodes(ng_hist.get('tran') or ng_hist.get('dcop'))
+    neo_hist = histories(neo['events'] or [])
+    if dhi and not cdr.literal_dhi_nodes(neo_hist.get('tran') or neo_hist.get('dcop')):
+        out.update(status='reference_defect', reason='plain_gate_dhi',
+                   evidence=dict(rule='plain-gate $d_hi copied literally by ngspice 47 '
+                                      '(udevices.c:2562-2567,3982-3998,4072-4085)',
+                                 document='docs/evidence/mixed-signal/d_hi-defect.md',
+                                 ngspice_literal_nodes=dhi, reasons=reasons))
+        return out
+    out.update(status='mismatch', reason='+'.join(reasons) or 'unclassified')
+    return out
+
+
+# ------------------------------------------------------------------- running
+
+def run_neospice(deck_text, invocation, cli, timeout, keep=None, name='case'):
+    """Run neospice on a deck in a fresh directory; the `neo` dict of classify."""
+    work = Path(tempfile.mkdtemp(prefix='tranref-'))
+    try:
+        (work / 'in.cir').write_bytes(deck_text)
+        spiceinit = invocation.get('spiceinit')
+        lines = [ln for ln in (spiceinit or '').splitlines()
+                 if ln.strip() and not ln.lstrip().startswith(('*', '#'))]
+        cmd, raw_name = cdr.neospice_command(cli, invocation['args'], spiceinit=lines)
+        cmd += ['--event-trace', 'trace.jsonl']
+        try:
+            proc = subprocess.run(cmd, cwd=work, capture_output=True, timeout=timeout,
+                                  stdin=subprocess.DEVNULL)
+            rc, timed_out = proc.returncode, False
+            stdout = proc.stdout.decode('utf-8', 'replace')
+            stderr = proc.stderr.decode('utf-8', 'replace')
+        except subprocess.TimeoutExpired:
+            rc, timed_out, stdout, stderr = None, True, '', 'timeout'
+        raw = (work / raw_name).read_bytes() if (work / raw_name).exists() else None
+        events = eh.read_trace(work / 'events.json') if (work / 'events.json').exists() else []
+        trace = eh.read_trace(work / 'trace.jsonl') if (work / 'trace.jsonl').exists() else None
+        if keep:
+            shutil.copytree(work, Path(keep) / name.replace('/', '__'), dirs_exist_ok=True)
+        return dict(returncode=rc, timed_out=timed_out, stdout=stdout, stderr=stderr,
+                    raw=raw, events=events, trace=trace, command=cmd[1:])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def compare_case(case, cli, timeout, corpus, keep=None):
+    golden = load_golden(case)
+    deck = materialize(case, corpus)
+    rec = dict(id=case['id'], set=case['set'], deck=str(case['deck']))
+    want = golden['invocation'].get('deck_sha256')
+    if want and hashlib.sha256(deck).hexdigest() != want:
+        rec.update(status='mismatch', reason='deck_differs_from_golden_run',
+                   ngspice=dict(deck_sha256=want))
+        return rec
+    tstart, uic_card = tran_card(deck)
+    try:
+        neo = run_neospice(deck, golden['invocation'], cli, timeout, keep, case['id'])
+    except ValueError as exc:            # an invocation neospice cannot reproduce
+        rec.update(status='mismatch', reason=f'invocation: {exc}')
+        return rec
+    res = classify(golden, neo, init_time=tstart, uic=None if not uic_card else True)
+    rec.update(status=res.pop('status'), reason=res.pop('reason'))
+    rec['neospice'] = dict(returncode=neo['returncode'], timed_out=neo['timed_out'],
+                           stderr_tail=neo['stderr'][-400:])
+    rec.update(res)
+    return rec
+
+
+def jsonable(obj):
+    """Strict JSON: non-finite floats become strings, tuples lists."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else str(obj)
+    if isinstance(obj, dict):
+        return {str(k): jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [jsonable(v) for v in obj]
+    return obj
+
+
+def summarize(records):
+    by_status = Counter(r['status'] for r in records)
+    by_set = Counter((r['set'], r['status']) for r in records)
+    reasons = Counter(r['reason'] for r in records if r['status'] == 'mismatch')
+    return dict(cases=len(records), counts={s: by_status.get(s, 0) for s in STATUSES},
+                by_set={f'{a}/{s}': n for (a, s), n in sorted(by_set.items())},
+                mismatch_reasons=dict(sorted(reasons.items(), key=lambda kv: str(kv[0]))),
+                analog_step_differences=[r['id'] for r in records
+                                         if r['status'] == 'analog_step_difference'])
+
+
+def table(records):
+    """A Markdown summary table: one row per case."""
+    rows = ['| Case | Status | Reason | Analog | First differing step | Max ULP |',
+            '|---|---|---|---|---:|---:|']
+    for r in records:
+        tran = (r.get('events') or {}).get('tran') or {}
+        pw = tran.get('pairwise') or {}
+        analog = r.get('analog') or {}
+        rows.append('| {} | {} | {} | {} | {} | {} |'.format(
+            r['id'], r['status'], r.get('reason') or '',
+            '' if not analog else ('ok' if analog.get('ok') else 'differs'),
+            '' if pw.get('first_differing_index') is None else pw['first_differing_index'],
+            pw.get('max_ulp', '')))
+    return '\n'.join(rows)
+
+
+def _one(args):
+    case, cli, timeout, corpus, keep = args
+    try:
+        return compare_case(case, cli, timeout, corpus, keep)
+    except Exception as exc:          # a tool failure is reported, never hidden
+        return dict(id=case['id'], set=case['set'], status='mismatch',
+                    reason=f'tool_error: {type(exc).__name__}: {exc}')
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--cli', type=Path, default=ROOT / 'build/neospice')
+    ap.add_argument('--corpus', type=Path, default=Path(os.environ.get(
+        'KICAD_MODELS', ROOT.parents[2] / 'third_party/KiCad-Spice-Library/Models'
+        if (ROOT.parents[2] / 'third_party').exists() else ROOT / 'third_party/KiCad-Spice-Library/Models')))
+    ap.add_argument('--set', action='append', choices=SETS, help='case set (repeatable); '
+                    'default: tran_reference and tran')
+    ap.add_argument('--case', action='append', default=[], help='case id (set/stem or stem)')
+    ap.add_argument('--subset', type=Path, help='file of case ids, one per line (a ctest list)')
+    ap.add_argument('--jobs', '-j', type=int, default=6)
+    ap.add_argument('--timeout', type=float, default=cdr.DEFAULT_TIMEOUT)
+    ap.add_argument('--out', type=Path, help='per-case JSONL')
+    ap.add_argument('--summary', type=Path, help='summary JSON')
+    ap.add_argument('--reports', type=Path, help='directory for one JSON report per case')
+    ap.add_argument('--table', type=Path, help='Markdown summary table')
+    ap.add_argument('--keep', type=Path, help='copy each run directory here')
+    args = ap.parse_args(argv)
+    cli = args.cli.resolve()
+    if not cli.exists():
+        ap.error(f'no neospice binary at {cli}')
+    cases = discover(tuple(args.set or DEFAULT_SETS))
+    wanted = list(args.case)
+    if args.subset:
+        wanted += [ln.split('#', 1)[0].strip() for ln in args.subset.read_text().splitlines()
+                   if ln.split('#', 1)[0].strip()]
+    if wanted:
+        chosen = [c for c in cases if c['id'] in wanted or c['stem'] in wanted]
+        known = {c['id'] for c in chosen} | {c['stem'] for c in chosen}
+        unknown = [w for w in wanted if w not in known]
+        if unknown:
+            ap.error(f'unknown case(s): {unknown[:5]}')
+        cases = chosen
+    jobs = [(c, cli, args.timeout, args.corpus, args.keep) for c in cases]
+    with ProcessPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        records = [jsonable(r) for r in pool.map(_one, jobs)]
+    summary = summarize(records)
+    print(table(records))
+    print(json.dumps(summary, indent=1))
+    if args.reports:
+        args.reports.mkdir(parents=True, exist_ok=True)
+        for rec in records:
+            (args.reports / (rec['id'].replace('/', '__') + '.json')).write_text(
+                json.dumps(rec, indent=1, allow_nan=False, default=str) + '\n')
+    if args.out:
+        with open(args.out, 'w') as fh:
+            for rec in records:
+                fh.write(json.dumps(rec, sort_keys=True, allow_nan=False, default=str) + '\n')
+    if args.summary:
+        args.summary.write_text(json.dumps(summary, indent=1) + '\n')
+    if args.table:
+        args.table.write_text(table(records) + '\n')
+    return 1 if summary['counts']['mismatch'] else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
