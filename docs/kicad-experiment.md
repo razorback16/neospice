@@ -161,10 +161,15 @@ no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The
 transient comparison (`tools/compare_transient_reference.py`) runs the 150
 transient reference cases (PULSE-driven corpus parts with a `.tran`,
 `tests/circuits/mixed_signal/tran_reference`) and the dedicated transient fixtures: 150 of 150 reference cases are exact matches
-and the 35 fixtures and examples give 32 exact matches, 1 front-end failure
+and the 45 fixtures and examples give 42 exact matches, 1 front-end failure
 parity and 2 analysis failure parities, with no mismatch
-([phase 3 gate](evidence/mixed-signal/phase3-gate/)). The corpus counts above
-do not change. The scanner
+([phase 6 gate](evidence/mixed-signal/phase6-gate/)). From the same 150 parts,
+`tools/digital_analysis_set.py` derives 124 `.dc`, 50 AC and 20 noise
+reference cases, which `tools/compare_analysis_reference.py` compares: no
+mismatch (2 exact `.dc` matches and 122 reference defects of ngspice 47's
+hybrid calls outside transient, 50 and 20 exact AC and noise matches). No
+corpus case loads a code model added after the `.op` and transient phases, so
+the corpus counts above do not change. The scanner
 reports them as `pspice_digital`. XSPICE `A` devices with digital code models
 reach 153 in-scope cases; the scanner reports them as `xspice_digital`.
 

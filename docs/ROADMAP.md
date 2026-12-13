@@ -61,11 +61,44 @@ in the design proposals below.
   `gain` and `summer` run as MIF devices. All 150 transient reference cases are
   exact matches against ngspice 47, as are 32 of the 35 dedicated fixtures and
   examples (the other 3 fail where 47 fails), and the kernel replays every
-  transient golden exactly. `.dc`, AC and noise of circuits with event
-  instances, the phase 6 code models (`d_source`, `d_state`, `d_ram`, `d_fdiv`,
-  `d_pwm`, `d_lut`, `d_genlut`), real and int nodes, `eprint` and VCD output
-  are not implemented, and the XSPICE options (`ramptime`, `xtrtol` and the
-  convergence ones) are not applied in decks without event instances.
+  transient golden exactly.
+- Done December 13, 2026 (branch `mixed-signal`, phase 6): `.dc`, AC, noise,
+  `.tf` and `.sens` of circuits with event instances; the code models
+  `d_source`, `d_state`, `d_ram` (with 47's data-file lookup), `d_fdiv`,
+  `d_lut`, `d_genlut`, `d_pwm`, `d_to_real`, `real_delay`, `real_gain` and
+  `real_to_v` (34 event models); real and int event nodes; `eprint`
+  (`--eprint`, API and Python); the `keepopinfo` operating-point plot of AC,
+  noise and `.pz`. Against ngspice 47, the 241 event `.dc`, AC and noise cases
+  (fixtures and the reference sets derived from the 150 transient parts) give
+  105 exact matches, 132 reference defects, 3 failure parities and 1 excluded
+  `hertz` case; the 211 transient cases, now with ten ngspice example decks,
+  give 208 exact matches and 3 failure parities; none differs. Not
+  implemented: `.control` and its outputs (`eprvcd`, `edisplay`, `esave`),
+  `.pz` and `hertz` with event instances, `d_process`, `d_cosim`, family
+  bridges; the XSPICE options (`ramptime`, `xtrtol` and the convergence ones)
+  are not applied in decks without event instances.
+- Follow-ups for `main` found on the mixed-signal branch (analog paths, not
+  changed there):
+  - the scale of an analog `.dc` plot is labelled `v1 sweep`; 47 writes
+    `v(v-sweep)` (and `i(i-sweep)`, `temp-sweep`, `res-sweep`);
+  - branch-current names in nested definitions: with `s2` defined inside
+    `s1`, 47 writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`;
+  - the `--dump-stage expand` listing names: 47 lists `v.x1.x2.v1` for
+    top-level definitions, neospice `v.x1.v.x2.v1`;
+  - BSIM4 4.5.0 (BSIM4v5), which PSpice-mode level 8 models select; the two
+    `pll` examples of the ngspice tree wait for it;
+  - `.sens` of an analog-only deck with an XSPICE analog code model: 47 ends
+    the process when a perturbed instance makes a branch equation in its
+    second `DEVsetup` (`cktsens.c:493-498`); neospice applies that refusal
+    only to circuits with event instances;
+  - `.disto`, which neospice ignores;
+  - the analog OPtran's default step and final time, 1 ulp off 47's
+    `100 * 1e-9` and `10 * 1e-6`
+    (`docs/evidence/mixed-signal/optran-constants-analog-impact.json`).
+  The naming and OPtran items are described in
+  [source compatibility](source-compatibility.md), "Results differ: neospice
+  deviations not yet fixed"; `.sens` and `.disto` in its section on `.tf`,
+  `.sens`, `.pz` and `.disto`.
 
 The [compatibility triage](corpus-mismatch-triage.md) and
 [JOSS progress](joss-progress.md) retain the detailed findings. Publication
@@ -116,8 +149,8 @@ See [performance comparison](performance-analysis.md) and
 |---|---|---|
 | More devices and analyses | Additional compact models such as BSIM-CMG and distortion analysis | Planned; [device integration](device-migration-status.md) |
 | Piecewise-linear simulation | Switching-power transient engine, periodic operating point, and time-domain AC | Proposed; [PWL design](pwl-simulation-design.md) |
-| Digital event simulation | Logic primitives, delayed events, and digital waveforms | `.op` and transient implemented (branch `mixed-signal`); `.dc`, AC, noise and further models planned; [mixed-signal architecture](mixed-signal-architecture.md) |
-| Mixed-signal coordination | Analog/digital boundary devices and synchronized simulation domains | Analog/digital bridges and the SPICE-driven event coupling are implemented for `.op` and transient; a general multi-domain scheduler is proposed; [unified architecture](unified-simulation-architecture.md) |
+| Digital event simulation | Logic primitives, delayed events, and digital waveforms | `.op`, `.dc`, AC, noise, transient, `.tf` and `.sens` implemented with 34 event models (branch `mixed-signal`); `.control` outputs, `d_process` and `d_cosim` not implemented; [mixed-signal architecture](mixed-signal-architecture.md) |
+| Mixed-signal coordination | Analog/digital boundary devices and synchronized simulation domains | Analog/digital and real/analog bridges and the SPICE-driven event coupling are implemented for every analysis but `.pz`; a general multi-domain scheduler is proposed; [unified architecture](unified-simulation-architecture.md) |
 | Verilog-A | User-defined device models integrated with the device evaluation API | Proposed in the unified architecture |
 | GPU acceleration | Device evaluation and sparse/batched solves for suitable large workloads | Research; crossover points must be measured |
 | Learned convergence hints | Optional operating-point predictions with normal convergence checks and fallbacks | Research; [initial-guess proposal](ml-initial-guess.md) |

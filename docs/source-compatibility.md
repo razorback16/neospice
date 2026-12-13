@@ -124,9 +124,10 @@ with a different meaning.
 - XSPICE code models that neospice does not translate: an A card that names
   one stops with "neospice does not implement the code model '<name>'"
   ([Capabilities](capabilities.md) lists the translated models).
-- `.dc`, AC and noise of a circuit with event-driven instances: neospice stops
-  with "<analysis> of a circuit with XSPICE event-driven instances is not
-  supported yet". `.op` and transient run.
+- `.pz` of a circuit with event-driven instances: neospice stops with "PZ
+  analysis of a circuit with XSPICE event-driven instances is not supported
+  yet" (see "`.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE
+  instances"). Every other analysis runs.
 
 ### Results differ: neospice deviations not yet fixed
 

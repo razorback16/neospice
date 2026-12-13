@@ -1,0 +1,22 @@
+{
+ "cases": 211,
+ "counts": {
+  "exact_match": 208,
+  "analog_step_difference": 0,
+  "reference_defect": 0,
+  "excluded_interface": 0,
+  "front_end_failure_parity": 1,
+  "analysis_failure_parity": 2,
+  "mismatch": 0
+ },
+ "by_set": {
+  "models/exact_match": 12,
+  "trace_smoke/exact_match": 4,
+  "tran/analysis_failure_parity": 2,
+  "tran/exact_match": 42,
+  "tran/front_end_failure_parity": 1,
+  "tran_reference/exact_match": 150
+ },
+ "mismatch_reasons": {},
+ "analog_step_differences": []
+}

@@ -591,7 +591,10 @@ NB_MODULE(_core, m) {
         .def_ro("status", &ACResult::status)
         .def_prop_ro("events", [](const ACResult& self) -> nb::object {
             return self.events ? nb::cast(*self.events) : nb::none();
-        }, "the AC operating point's event-node results, or None");
+        }, "the AC operating point's event-node results, or None")
+        .def_prop_ro("keepopinfo_plot", [](const ACResult& self) -> nb::object {
+            return self.keepopinfo_plot ? nb::cast(*self.keepopinfo_plot) : nb::none();
+        }, "under .options keepopinfo, the \"AC Operating Point\" plot as a DCResult, else None");
 
     // --- DCSweepResult ---
     nb::class_<DCSweepResult>(m, "DCSweepResult")
@@ -652,7 +655,10 @@ NB_MODULE(_core, m) {
         .def_ro("status", &NoiseResult::status)
         .def_prop_ro("events", [](const NoiseResult& self) -> nb::object {
             return self.events ? nb::cast(*self.events) : nb::none();
-        }, "the noise operating point's event-node results, or None");
+        }, "the noise operating point's event-node results, or None")
+        .def_prop_ro("keepopinfo_plot", [](const NoiseResult& self) -> nb::object {
+            return self.keepopinfo_plot ? nb::cast(*self.keepopinfo_plot) : nb::none();
+        }, "under .options keepopinfo, the \"NOISE Operating Point\" plot as a DCResult, else None");
 
     // --- TFResult ---
     nb::class_<TFResult>(m, "TFResult")
@@ -709,7 +715,10 @@ NB_MODULE(_core, m) {
         .def_ro("input_neg", &PZResult::input_neg)
         .def_ro("output_pos", &PZResult::output_pos)
         .def_ro("output_neg", &PZResult::output_neg)
-        .def_ro("status", &PZResult::status);
+        .def_ro("status", &PZResult::status)
+        .def_prop_ro("keepopinfo_plot", [](const PZResult& self) -> nb::object {
+            return self.keepopinfo_plot ? nb::cast(*self.keepopinfo_plot) : nb::none();
+        }, "under .options keepopinfo, the \"Distortion Operating Point\" plot as a DCResult, else None");
 
     // --- MeasureResult ---
     nb::class_<MeasureResult>(m, "MeasureResult")

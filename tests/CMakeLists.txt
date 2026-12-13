@@ -239,6 +239,17 @@ if(NEOSPICE_DIGITAL_REFERENCE_GATE)
             --cli $<TARGET_FILE:neospice>
             --subset ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_transient_subset.txt --jobs 4)
     set_tests_properties(digital_transient_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
+    # The event .dc, AC and noise gate (tools/compare_analysis_reference.py) on the fixed
+    # subset tests/regression/digital_analysis_subset.txt: 15 dc_reference, 5 ac_reference
+    # and 3 noise_reference cases and every deck of tests/circuits/mixed_signal/analyses.
+    # It needs the ngspice 47 goldens and the pinned KiCad corpus; no reference run.
+    add_test(NAME digital_analysis_subset
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/compare_analysis_reference.py
+            --cli $<TARGET_FILE:neospice>
+            --set dc --set ac --set noise --set order --set eprint --set defects
+            --set dc_reference --set ac_reference --set noise_reference
+            --subset ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_analysis_subset.txt --jobs 4)
+    set_tests_properties(digital_analysis_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
 endif()
 
 # Per-device comparison tests

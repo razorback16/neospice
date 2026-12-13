@@ -1,0 +1,22 @@
+{
+ "cases": 59,
+ "counts": {
+  "exact_match": 51,
+  "analog_step_difference": 0,
+  "reference_defect": 2,
+  "excluded_interface": 0,
+  "front_end_failure_parity": 1,
+  "analysis_failure_parity": 5,
+  "mismatch": 0
+ },
+ "by_set": {
+  "file_sources/analysis_failure_parity": 5,
+  "file_sources/exact_match": 26,
+  "lut_pwm/exact_match": 10,
+  "real/exact_match": 15,
+  "real/front_end_failure_parity": 1,
+  "real/reference_defect": 2
+ },
+ "mismatch_reasons": {},
+ "analog_step_differences": []
+}

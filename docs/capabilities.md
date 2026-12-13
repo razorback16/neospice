@@ -298,7 +298,7 @@ remain available. See [VDMOS scope](vdmos-compatibility.md).
 
 In PSpice compatibility mode (`ps`, `psa`) the PSpice `U` digital
 primitives are translated to XSPICE code models as ngspice 47 does, and the
-`.op` and `.tran` of the result run in the event engine (below); outside it
+analyses of the result run in the event engine (below); outside it
 the parser rejects them by their keyword. PSpice digital interface devices
 (`N` and `O` cards with `DGTLNET=`) are rejected. The design is in the
 [mixed-signal architecture](mixed-signal-architecture.md).
@@ -331,9 +331,19 @@ cards stop with an error that names them.
 The digital code models `adc_bridge`, `dac_bridge`, `bidi_bridge`,
 `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`,
 `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`,
-`d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch` and `d_osc`
-(23 event models) run in the event engine (`src/event/elaborate.hpp`) for `.op`
-and `.tran`. The analog code models `gain` and `summer` are MIF devices of
+`d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`,
+`d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut` and `d_pwm`, and
+the real-valued models `d_to_real`, `real_delay`, `real_gain` and
+`real_to_v` (34 event models) run in the event engine
+(`src/event/elaborate.hpp`) for `.op`, `.dc`, AC, noise, `.tran`, `.tf` and
+`.sens`. Event nodes are digital or real; the int type is implemented, and an
+`int` port is rejected with 47's `Port type int is invalid`, as in 47, where
+no code model has one. `d_source` and `d_state` read their data files and
+`d_ram` its `ic` as 47 does: a relative path is looked for beside the deck,
+then in `NGSPICE_INPUT_DIR` (`Simulator::parse_with_input_dir`, Python
+`Simulator.parse(text, input_dir=...)`, gives text input a deck directory);
+a model that ends the run (`cm_cexit`) prints 47's messages and the CLI exits
+with status 1. The analog code models `gain` and `summer` are MIF devices of
 their own, and `pwl` and `xfer` are lowered as above. An event node "0" is distinct from
 analog ground. A node that both event and analog cards use gets the automatic
 bridge of ngspice 47 (`evtcheck_nodes.c`), with the same card names, order,
@@ -362,22 +372,60 @@ with its retained entries, `neospice deck.cir --events events.json` writes
 them, and `--event-trace trace.jsonl` writes the kernel trace in the layout of
 the ngspice 47 instrumented build. `TransientResult::columns` lists the analog
 vectors in 47's order, as for `.op`. Against ngspice 47 transient goldens
-([phase 3 gate](evidence/mixed-signal/phase3-gate/)): all 150 transient
-reference cases and 32 of the 35 dedicated fixtures and examples are exact
-matches (every event entry, its order and the analog plots within tolerance;
-kernel replay of every golden is exact), the other 3 stop where 47 stops (1 in
-the front end, 2 in the analysis), and none differs. The comparison also
-covers 4 trace smoke decks and 12 model decks, all exact.
+([phase 6 gate](evidence/mixed-signal/phase6-gate/)): all 150 transient
+reference cases and 42 of the 45 dedicated fixtures and examples (among them
+ten example decks of the ngspice 47 tree) are exact matches (every event
+entry, its order and the analog plots within tolerance; kernel replay of
+every golden is exact), the other 3 stop where 47 stops (1 in the front end,
+2 in the analysis), and none differs. The comparison also covers 4 trace
+smoke decks and 12 model decks, all exact, and the 59 `.op` and `.tran` decks
+of the phase 6 model fixtures: 51 exact, 2 reference defects (`real_to_v`
+with `gain` other than 1, below), 6 failure parities.
 
-**Refused.** `.dc`, AC and noise of a circuit with event instances stop with `UnsupportedInputError`; so do real and int
-event nodes, `eprint` and VCD output, the digital code models of later
-phases (`d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_pwm`, `d_lut`,
-`d_genlut`, `d_cosim`, `d_process`), a family bridge deck, and the PSpice
-digital interface devices. Any other code model stops with an error that
+**Event `.dc`, AC and noise.** A `.dc` sweep of a circuit with event
+instances runs the XSPICE block of `DCtrCurv` at every point
+(`dctrcurv.c:291-380`): `EVTop` at the first point and at each restart of an
+inner sweep, otherwise a Newton solve, the hybrid calls and `EVTop` when an
+output changed. AC and noise run `EVTop` before the small-signal solve, and
+the hybrids stamp their `ac_gain`. Each analysis has its own `EventResult`
+(`DCSweepResult`, `ACResult`, `NoiseResult::events`, Python `events`), and
+`--events` writes one line per analysis. `.tf` and `.sens` run `CKTop`
+without `EVTop`, as 47 does. `neospice deck.cir --eprint NODE[,NODE...]`
+(C++ `Simulator::eprint`, Python `Simulator.eprint` and
+`EventResult.eprint`) prints the text of 47's `eprint` for the last analysis
+with event results, byte for byte. Four 47 defects on these paths are not
+copied (see [source compatibility](source-compatibility.md#event-driven-dc-ac-and-noise)):
+neospice calls every hybrid outside transient, labels the event entries of a
+resistance sweep and of a sweep point that needed OPtran with the sweep
+value, and stops AC and noise whose event operating point fails with `AC
+operating point failed` / `NOISE operating point failed`. Against ngspice 47
+goldens ([phase 6 gate](evidence/mixed-signal/phase6-gate/)): of the 241
+analysis fixtures and derived reference cases (124 `.dc`, 50 AC and 20 noise
+cases built from the transient reference parts), 105 are exact matches, 132
+equal the defect-free oracle where the 47 golden shows one of the defects
+above, 3 fail where 47 fails and 1 is an excluded interface case (`hertz`);
+none differs. The `eprint` text of every compared case equals 47's.
+
+**Refused.** `.pz` of a circuit with event instances, AC and noise of a
+circuit with a `hertz`-dependent parameter (47 re-runs the operating point at
+every frequency), the incremental AC re-solve of an event circuit, `.sens` of
+an event circuit with an XSPICE instance that makes a branch equation (47
+ends the process), VCD and the other `.control` outputs (`eprvcd`,
+`edisplay`, `esave`), the code models `d_cosim` and `d_process`, a family
+bridge deck, and the PSpice digital interface devices stop with
+`UnsupportedInputError`. Any other code model stops with an error that
 names it: a digital one after all cards are parsed, an analog one that
 neospice does not implement at its card. `XspiceACard*`, `AutoBridge*`,
 `EventOptions*`, `MixedSignalDc/DcFixture*` and `EventTransient*`, `TransientEventOutput*` and `TranReplay*` tests cover
 these cases.
+
+**Failed analyses.** The CLI writes no raw file when an analysis fails.
+ngspice 47 in batch mode leaves the plot it was writing in its raw file: a
+`.dc` sweep that stops at `maxopalter` (`iteration limit reached`) keeps its
+header with `No. Points: 0` and the binary rows of the points it completed.
+The comparison reads the header, so such a case is an analysis failure parity
+(`dc_maxopalter` in `tests/circuits/mixed_signal/analyses/dc`); the completed
+points are not in neospice's output.
 
 **Known differences.** In a deck without a reachable event instance the XSPICE
 options `ramptime`, `xtrtol`, `convlimit`, `convstep`, `convabsstep` and
@@ -388,7 +436,10 @@ keeps its literal step and final time; see
 [source compatibility](source-compatibility.md). A pre-existing ngspice 47
 defect (a plain gate with a literal `$D_HI` input reads `0u`) is corrected in
 neospice and recorded as a reference defect
-([evidence](evidence/mixed-signal/d_hi-defect.md)).
+([evidence](evidence/mixed-signal/d_hi-defect.md)). So is the ramp of
+`real_to_v` with `gain` other than 1, where 47 multiplies only the
+interpolation term by `gain`; neospice multiplies the ramp value
+([evidence](evidence/mixed-signal/phase6-defects/README.md), item 6).
 
 ### BJT and VBIC initialization
 

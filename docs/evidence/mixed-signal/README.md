@@ -103,6 +103,56 @@
   `tests/circuits/mixed_signal/analyses/defects/`, which that directory's
   `reproduce_evidence.py` regenerates and checks (it needs `NGSPICE47_ROOT`
   and gdb).
+- `phase6-gate/`: the phase 6 gate (plan task 6.14) for the tree with event
+  `.dc`, AC and noise, the phase 6 code models and `eprint`. Each run has a
+  per-case JSONL (`*.jsonl.gz`, the tool's `--out`, with the first difference
+  and the evidence of every case), a summary (`*-summary.json`) and a table
+  (`*-table.md`):
+  - `analysis-reference`: `tools/compare_analysis_reference.py --cli
+    build/neospice` over every set it knows (`--set` `dc`, `ac`, `noise`,
+    `order`, `eprint`, `defects`, `dc_reference`, `ac_reference`,
+    `noise_reference`, `-j 6`). 241 cases: 105 exact match, 132 reference
+    defect (125 `hybrid_truncation`, 3 `res_sweep_label`, 1 `optran_label`,
+    2 `unchecked_ac_op`, 1 `real_to_v_gain`), 1 excluded interface
+    (`hertz_operating_point`), 3 analysis failure parity, 0 mismatch. By set:
+    `dc_reference` 2 exact and 122 defects of 124; `ac_reference` 50 and
+    `noise_reference` 20 exact; the 47 `analyses/` decks 33 exact, 10
+    defects, 1 excluded, 3 failure parities.
+  - `transient-reference`: `tools/compare_transient_reference.py --set
+    tran_reference --set tran --set trace_smoke --set models -j 6`. 211
+    cases: 208 exact match (the 198 of phase 3 and the ten ngspice example
+    decks of `tran/examples`; the two `pll` examples are excluded in
+    `tran/examples/excluded.ndjson`: BSIM4 4.5.0, an analog gap), 1
+    front-end failure parity, 2 analysis failure parity, 0 mismatch.
+  - `model-fixtures-analysis`: `compare_analysis_reference.py --dir` each of
+    `tests/circuits/mixed_signal/models/{file_sources,lut_pwm,real}`, every
+    deck (`.op`, `.dc`, AC, `.tran`). 68 cases: 58 exact match, 4 reference
+    defect (2 `hybrid_truncation`, 2 `real_to_v_gain`), 1 front-end failure
+    parity, 5 analysis failure parity, 0 mismatch.
+  - `model-fixtures-transient`: `compare_transient_reference.py --dir` the
+    same directories, restricted with `--subset` to their 59 `.op` and
+    `.tran` decks (the tool compares a plot as a transient or an operating
+    point and an `eprint` with the cold golden, so the 9 `.dc` and AC decks
+    are the analysis tool's). 59 cases: 51 exact match, 2 reference defect
+    (`real_to_v_gain`), 1 front-end failure parity, 5 analysis failure
+    parity, 0 mismatch.
+  - Every `eprint` comparison of these runs is equal; the one case without
+    neospice text is the excluded `ac/ac_hertz`, which neospice refuses.
+  - `reference-defects.md`: every `reference_defect` case with its reason
+    and evidence, and the two proven 47 output defects that no case status
+    shows (the AC frequency's imaginary part, `.options interp` raw rows).
+  - `digital-reference-rerun.jsonl.gz` and
+    `digital-reference-rerun-summary.json`: the phase 2 `.op` gate
+    (`tools/compare_digital_reference.py -j 6`) on this tree; the summary is
+    identical to `phase2-gate/digital-reference-summary.json`.
+  - `baseline-check.txt`: the output of `scripts/analog-baseline-check.sh`
+    (`JOBS=6`): 63,374 decks, the 154 failure->success decks listed in
+    `failure-to-success.md` (the same as at the phase 3 gate) and no other
+    difference; the accepted log and outcome changes are those of the
+    phase 3 gate.
+  The opt-in ctest `digital_analysis_subset` (`-DNEOSPICE_DIGITAL_REFERENCE_GATE=ON`,
+  `ctest -L digital_reference`) runs the analysis comparison on
+  `tests/regression/digital_analysis_subset.txt`.
 
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).

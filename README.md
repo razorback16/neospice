@@ -38,10 +38,11 @@ device models, and interactive design tools.
   models. Only the `V` cells of the generated
   [support matrix](docs/support-matrix.md) (94 of 207 device/analysis cells) are
   reference-verified against ngspice 47.
-- **Digital and mixed-signal:** XSPICE digital code models, analog/digital
-  bridges and PSpice `U` primitives run in `.op` and transient with ngspice 47's
-  event semantics. `.dc`, AC and noise of circuits with event instances are
-  not supported yet.
+- **Digital and mixed-signal:** XSPICE digital and real-valued code models,
+  analog/digital bridges and PSpice `U` primitives run in `.op`, `.dc`, AC,
+  noise, transient, `.tf` and `.sens` with ngspice 47's event semantics, with
+  `eprint` output. `.control` blocks and `.pz` of circuits with event
+  instances are not supported.
 - **Netlists:** parameters, expressions, functions, subcircuits, model libraries,
   waveforms, `.step`, `.measure`, and SPICE raw output.
 - **Automation:** parallel sweeps, seeded Monte Carlo, DC adjoint gradients,

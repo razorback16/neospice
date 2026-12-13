@@ -1,0 +1,24 @@
+{
+ "cases": 68,
+ "counts": {
+  "exact_match": 58,
+  "reference_defect": 4,
+  "excluded_interface": 0,
+  "front_end_failure_parity": 1,
+  "analysis_failure_parity": 5,
+  "mismatch": 0
+ },
+ "by_set": {
+  "file_sources/analysis_failure_parity": 5,
+  "file_sources/exact_match": 29,
+  "lut_pwm/exact_match": 11,
+  "real/exact_match": 18,
+  "real/front_end_failure_parity": 1,
+  "real/reference_defect": 4
+ },
+ "mismatch_reasons": {},
+ "reference_defects": {
+  "hybrid_truncation": 2,
+  "real_to_v_gain": 2
+ }
+}

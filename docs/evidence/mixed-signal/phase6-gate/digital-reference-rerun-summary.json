@@ -1,0 +1,34 @@
+{
+ "cases": 4768,
+ "counts": {
+  "exact_match": 2834,
+  "reference_defect": 0,
+  "excluded_interface": 178,
+  "front_end_failure_parity": 1716,
+  "analysis_failure_parity": 40,
+  "mismatch": 0
+ },
+ "by_category": {
+  "A/exact_match": 154,
+  "A/front_end_failure_parity": 152,
+  "N/O/excluded_interface": 178,
+  "U/analysis_failure_parity": 40,
+  "U/exact_match": 2680,
+  "U/front_end_failure_parity": 1564
+ },
+ "by_category_variant": {
+  "A/isolated_driven/exact_match": 77,
+  "A/isolated_driven/front_end_failure_parity": 76,
+  "A/primary/exact_match": 77,
+  "A/primary/front_end_failure_parity": 76,
+  "N/O/isolated_driven/excluded_interface": 89,
+  "N/O/primary/excluded_interface": 89,
+  "U/isolated_driven/analysis_failure_parity": 20,
+  "U/isolated_driven/exact_match": 1340,
+  "U/isolated_driven/front_end_failure_parity": 782,
+  "U/primary/analysis_failure_parity": 20,
+  "U/primary/exact_match": 1340,
+  "U/primary/front_end_failure_parity": 782
+ },
+ "mismatch_reasons": {}
+}
