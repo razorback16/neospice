@@ -44,6 +44,7 @@ TokenizedLine card_error_line(const std::string& message, const TokenizedLine& c
     TokenizedLine line = input_error_line(message, card.line_number);
     line.tokens[0] = kCardErrorKeyword;
     line.library_text = card.library_text;
+    line.source_file = card.source_file;
     return line;
 }
 

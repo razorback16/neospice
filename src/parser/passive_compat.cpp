@@ -204,6 +204,7 @@ TokenizedLine card(const std::string& text, const TokenizedLine& from) {
     line.line_number = from.line_number;
     line.designator_pos = 0;
     line.library_text = from.library_text;
+    line.source_file = from.source_file;
     // The B card parser removes the white space around '=' as 47's
     // inp_bsource_compat does; doing it here as well lets the R card of the
     // noise network read "tc1= 1.0e-03" as one assignment, as INPdevParse

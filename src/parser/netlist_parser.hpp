@@ -16,6 +16,8 @@ struct PreparedNetlist {
     std::string title;
     SpiceDialect dialect = SpiceDialect::AUTO;
     std::vector<TokenizedLine> lines;  // top-level lines after subcircuit extraction
+    // The files the lines come from (TokenizedLine::source_file indexes it).
+    std::vector<SourceFile> source_files;
     std::unordered_map<std::string, SubcircuitDef> subcircuit_defs;
 };
 

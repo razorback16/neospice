@@ -182,10 +182,13 @@ Rc c 0 1k
 
 // ---------------------------------------------------------------------------
 // D) '$'-led token: a mid-line '$N_xxxx' is a valid node (ngbehavior=psa),
-//    only a line-START '$' begins a comment.
+//    only a line-START '$' begins a comment. Outside ps mode ngspice 47
+//    reads a '$' after a blank as the start of a comment
+//    (frontend/inpcom.c:3625-3634).
 // ---------------------------------------------------------------------------
 TEST(BordodynovParser, DollarNodeSurvives) {
     Simulator sim;
+    sim.set_ngbehavior("psa");
     std::string netlist = R"(
 * dollar node
 V1 a 0 1

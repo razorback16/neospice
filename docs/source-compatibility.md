@@ -246,6 +246,35 @@ tries the exact name, then the lowercase name, as 47 `findvec` does
 its names.
 `ParserPsaCompare.*CaseInsensitive*` cover these cases against 47.
 
+## Comments and continuation lines
+
+The tokenizer reads comments and `+` lines as ngspice 47 `inp_read` does,
+one physical line at a time and before the lines are joined:
+
+- Leading blanks are dropped (`readline`, `inpcom.c:2304-2341`). A line that
+  then begins with `*` or `#` is a comment.
+- End-of-line comments (`inp_stripcomments_line`, `inpcom.c:3581-3678`): a
+  `;` anywhere, also inside braces and inside a token, and `//` start a
+  comment in every mode. Outside ps mode (an `ngbehavior` without `ps`) a
+  `$` after a blank, tab or `,` starts one as well; in ps mode `$` is an
+  ordinary character, so `+ $D_HI Y d0_gate io_std` continues its card. Text
+  in single or double quotes is skipped, and a `;` right after a closing
+  quote is not tested (`.param p='2';x` keeps `;x`). The blanks before a
+  comment go with it; a line with nothing left is a comment.
+- Joining (`inp_stitch_continuation_lines`, `inpcom.c:674-753`): a line that
+  begins with `$`, `#` or `*` is skipped and does not end the card before
+  it. A line that begins with `;` or one of ``=[]?()&%"!:,`` is a card of its
+  own: it takes the `+` lines that follow and is then a comment
+  (`inp_check_syntax`, `inpcom.c:9063-9091`). 47 warns once for the second
+  group; neospice does not.
+
+In a parse, ps mode is the one the rest of the parser uses: forced by
+`-D ngbehavior=...`, otherwise taken from the detected dialect. Each card also
+records the file it comes from (`TokenizedLine::source_file`, an index into
+`PreparedNetlist::source_files`, one entry per `.include` or `.lib` section in
+reading order). `TokenizerComments.*` and `TokenizerSourceFile.*` hold the
+cases, each checked with the 47 CLI.
+
 ## Names and nodes on device cards
 
 Instance names and node names are read as ngspice 47 reads them:
@@ -671,9 +700,10 @@ V and I sources evaluate their waveforms as ngspice 47 `vsrcload.c` and
   gives no repetition; otherwise the value must be below the entry at
   position order-2 and equal an entry at an even position, or the card fails
   (`V1 a 0 SIN(0 1 1k) R=1` fails, `R=0` is accepted and has no effect on a
-  SIN source). The tokenizer keeps `$` mid-line
-  as an ordinary character (the `ngbehavior=psa` reading), so `V1 a 0 DC 1 $ c`
-  fails on `$` as 47 does in that mode.
+  SIN source). In ps mode (`ngbehavior` with `ps`) the tokenizer keeps `$`
+  mid-line as an ordinary character, so `V1 a 0 DC 1 $ c` fails on `$` as 47
+  does in that mode; outside ps mode the `$` after a blank starts a comment
+  (see "Comments and continuation lines").
 - Source stepping (`CKTsrcFact`): in a DC operating point and a DC sweep a
   source with a DC value loads `DC * srcFact`. A waveform source without a DC
   value loads its time-0 value unscaled. In the transient operating point the

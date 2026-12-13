@@ -1894,6 +1894,7 @@ static void split_multi_inductor_k(std::vector<TokenizedLine>& lines) {
                 pair.line_number = line.line_number;
                 pair.designator_pos = line.designator_pos;
                 pair.library_text = line.library_text;
+                pair.source_file = line.source_file;
                 pair.tokens = {tokens[0] + "_" + std::to_string(a + 1) + "_" +
                                    std::to_string(b + 1),
                                tokens[1 + a], tokens[1 + b], tokens.back()};
@@ -1966,7 +1967,8 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
         prepared.title = first_line;
     }
 
-    prepared.lines = tokenize(trimmed);
+    prepared.lines = tokenize(trimmed, TokenizeOptions{.ps_mode = ps_mode(dialect_)},
+                              &prepared.source_files);
     apply_numparam_mode(dialect_, prepared.lines);
     fix_gnd_names(prepared.lines, ps_mode(dialect_));
     split_brace_led_parameter_names(prepared.lines);
@@ -6817,8 +6819,9 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                 }
 
                 // Mark the included text, so that a card at its top level that
-                // cannot be built is ignored as unused library text.
-                result << kLibraryTextBegin << '\n' << expanded;
+                // cannot be built is ignored as unused library text, and so
+                // that each card records the file it comes from.
+                result << kLibraryTextBegin << ' ' << canonical_str << '\n' << expanded;
                 if (!expanded.empty() && expanded.back() != '\n') result << '\n';
                 result << kLibraryTextEnd << '\n';
             } catch (const ParseError& e) {
@@ -6893,7 +6896,7 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                         std::string expanded = resolve_includes(section_content, lib_base_dir, include_stack);
                         include_stack.erase(canonical_str);
 
-                        result << kLibraryTextBegin << '\n' << expanded;
+                        result << kLibraryTextBegin << ' ' << canonical_str << '\n' << expanded;
                         if (!expanded.empty() && expanded.back() != '\n') result << '\n';
                         result << kLibraryTextEnd << '\n';
                     }
@@ -6923,7 +6926,16 @@ std::string NetlistParser::resolve_includes(const std::string& content,
     return result.str();
 }
 
-SpiceDialect NetlistParser::detect_dialect(const std::string& content) const {
+SpiceDialect NetlistParser::detect_dialect(const std::string& text) const {
+    // The path on a kLibraryTextBegin line is not netlist text.
+    std::string without_paths;
+    if (text.find('\x01') != std::string::npos) {
+        std::istringstream lines(text);
+        std::string line;
+        while (std::getline(lines, line))
+            if (line.empty() || line[0] != '\x01') without_paths += line + '\n';
+    }
+    const std::string& content = without_paths.empty() ? text : without_paths;
     // Case-insensitive substring search over `content` without building an
     // uppercased copy of the whole (possibly very large) expanded netlist.
     // `needle` must be given in UPPERCASE.
@@ -7015,7 +7027,7 @@ DefinitionSet NetlistParser::load_definitions(const std::string& filepath) {
         d = detect_dialect(expanded);
 
     // Tokenize
-    auto lines = tokenize(expanded);
+    auto lines = tokenize(expanded, TokenizeOptions{.ps_mode = ps_mode(d)});
     apply_numparam_mode(d, lines);
     fix_gnd_names(lines, ps_mode(d));
     split_brace_led_parameter_names(lines);

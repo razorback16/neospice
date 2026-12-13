@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 
 namespace neospice {
@@ -83,7 +84,13 @@ static void regroup_param_parens(std::vector<std::string>& tokens) {
     tokens = std::move(out);
 }
 
-static std::vector<std::string> split_tokens(const std::string& line, size_t pos = 0) {
+// Split one card on white space, keeping each {...} group whole. tokenize()
+// passes text whose comments strip_eol_comment() already removed
+// (comments = false). split_card_tokens() keeps its earlier contract
+// (comments = true): a '$'-led first token or a ';' outside braces ends the
+// text.
+static std::vector<std::string> split_tokens(const std::string& line, size_t pos = 0,
+                                             bool comments = true) {
     std::vector<std::string> tokens;
     tokens.reserve(8);
     std::string tok;
@@ -91,17 +98,8 @@ static std::vector<std::string> split_tokens(const std::string& line, size_t pos
     std::string brace_accum;
 
     while (next_ws_token(line, pos, tok)) {
-        // A '$'-led token starts a comment ONLY when it is the first token of
-        // the line. Mid-line, '$' is a valid identifier character (ngspice
-        // ngbehavior=psa: newcompat.ps treats '$' as an ordinary id char, see
-        // inpcom.c:3194 / inpcompat.c:77). PSpice auto-named nodes like
-        // "$N_0002" must survive as node names.
-        if (brace_depth == 0 && tok[0] == '$' && tokens.empty()) break;
-        // An inline ';' comment may be glued mid-token (e.g. "NOUT;OFF" or
-        // "5;note") — ngspice ends the line at ';' anywhere. Honor it at
-        // brace-depth 0, tracking braces within the token so a ';' inside a
-        // {...} expression is not mistaken for a comment.
-        if (brace_depth == 0) {
+        if (comments && brace_depth == 0 && tok[0] == '$' && tokens.empty()) break;
+        if (comments && brace_depth == 0) {
             int d = 0;
             size_t sc = std::string::npos;
             for (size_t i = 0; i < tok.size(); ++i) {
@@ -125,7 +123,7 @@ static std::vector<std::string> split_tokens(const std::string& line, size_t pos
                 const char c = tok[i];
                 if (c == '{') ++brace_depth;
                 else if (c == '}') --brace_depth;
-                else if (c == ';' && brace_depth <= 0) { comment = true; keep = i; break; }
+                else if (comments && c == ';' && brace_depth <= 0) { comment = true; keep = i; break; }
             }
             brace_accum += ' ';
             brace_accum.append(tok, 0, keep);
@@ -189,7 +187,9 @@ static void change_quotes(std::vector<std::string>& tokens) {
             text += c;
         }
     }
-    tokens = split_tokens(text);
+    // The comments of the card are already stripped; a ';' still in it is
+    // text (strip_eol_comment).
+    tokens = split_tokens(text, 0, false);
 }
 
 // ngspice 47 inp_read (inpcom.c:1704-1825) lowercases every physical input
@@ -287,11 +287,77 @@ static void ngspice_case_fold(std::string& line) {
     }
 }
 
+// A kLibraryTextBegin line, with or without a path after one space.
+static bool is_library_begin(const std::string& line) {
+    const std::size_t n = std::char_traits<char>::length(kLibraryTextBegin);
+    return line.compare(0, n, kLibraryTextBegin) == 0 && (line.size() == n || line[n] == ' ');
+}
+
 // A kLibraryTextBegin or kLibraryTextEnd line (trailing white space and CR
 // already removed).
 static bool is_library_marker(const std::string& line) {
     return !line.empty() && line[0] == '\x01' &&
-           (line == kLibraryTextBegin || line == kLibraryTextEnd);
+           (is_library_begin(line) || line == kLibraryTextEnd);
+}
+
+// ngspice 47 inp_stripcomments_line(s, cs = FALSE, inc = FALSE)
+// (inpcom.c:3581-3678), outside a .control section (neospice refuses those).
+// `s` is one physical line without its leading blanks, as readline() returns
+// it (inpcom.c:2304-2341). Returns false when the line is (or becomes) a
+// comment line; otherwise `len` is the length of the text to keep.
+//
+// The scan reads one character c and then tests the next one, *d:
+//  - a quoted string ("..." or '...', a quote after '\\' does not close it)
+//    is skipped whole, and the character right after its closing quote is
+//    never tested for ';';
+//  - *d == ';' starts a comment, in every mode and inside braces;
+//  - outside ps mode, c == '$' after ' ', ',' or '\t' starts a comment
+//    (inpcom.c:3625-3634); in ps mode '$' is text;
+//  - c == '/' with *d == '/' starts a comment.
+// The blanks before the comment go with it. When nothing is left the line is
+// a comment line ('*'). A line that begins with '*' is one already, and one
+// that begins with '#' is made one.
+static bool strip_eol_comment(const std::string& s, bool ps_mode, std::size_t& len) {
+    const std::size_t n = s.size();
+    len = n;
+    if (n == 0) return true;
+    if (s[0] == '*' || s[0] == '#') return false;
+
+    std::size_t d = 0;
+    while (d < n) {
+        const char c = s[d];
+        ++d;
+        if (c == '"' || c == '\'') {
+            while (d < n && (s[d] != c || s[d - 1] == '\\')) ++d;
+            if (d < n) ++d;
+            continue;
+        }
+        if (d < n && s[d] == ';') {
+            break;
+        } else if (c == '$' && !ps_mode) {
+            if (d >= 2 && (s[d - 2] == ' ' || s[d - 2] == ',' || s[d - 2] == '\t')) {
+                --d;
+                break;
+            }
+        } else if (c == '/' && d < n && s[d] == '/') {
+            --d;
+            break;
+        }
+    }
+    // d is the first comment character, or n.
+    if (d == 0) return false;
+    while (d > 0 && (s[d - 1] == ' ' || s[d - 1] == '\t')) --d;
+    if (d == 0) return false;
+    len = d;
+    return true;
+}
+
+// inp_check_syntax (inpcom.c:9063-9091) turns a card (after continuation
+// lines are joined) that begins with one of these characters, or with ';',
+// into a comment. '$' never gets there as the first character of a card:
+// inp_stitch_continuation_lines already skips such a line.
+static bool comment_card_lead(char c) {
+    return c == ';' || (c != '\0' && std::strchr("=[]?()&%$\"!:,\f", c) != nullptr);
 }
 
 // Determine whether the first line should be skipped as a title line.
@@ -323,7 +389,8 @@ static bool should_skip_title(const std::string& netlist) {
     return false;
 }
 
-std::vector<TokenizedLine> tokenize(const std::string& netlist) {
+std::vector<TokenizedLine> tokenize(const std::string& netlist, const TokenizeOptions& options,
+                                    std::vector<SourceFile>* source_files) {
     std::vector<TokenizedLine> result;
     std::istringstream stream(netlist);
     std::string raw_line;
@@ -333,6 +400,10 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
 
     TokenizedLine current;
     current.line_number = 0;
+    // The card being joined begins with ';' or another character that makes
+    // it a comment card (comment_card_lead): it takes its '+' lines and is
+    // then dropped.
+    bool current_is_comment = false;
     auto starts_with_ci = [](const std::string& line, size_t pos, const char* word) {
         for (; *word; ++word, ++pos)
             if (pos >= line.size() ||
@@ -340,9 +411,20 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
                 return false;
         return true;
     };
+    auto flush = [&] {
+        if (!current_is_comment && !current.tokens.empty()) {
+            change_quotes(current.tokens);
+            regroup_param_parens(current.tokens);
+            result.push_back(std::move(current));
+        }
+        current = TokenizedLine{};
+        current_is_comment = false;
+    };
 
-    // Depth of the included files around the current line.
-    int library_depth = 0;
+    // The file table and the inclusions open around the current line; the
+    // netlist text itself is entry 0.
+    std::vector<SourceFile> files{SourceFile{}};
+    std::vector<int> open_files{0};
 
     while (std::getline(stream, raw_line)) {
         if (!raw_line.empty() && raw_line[0] == '\x01') {
@@ -350,12 +432,15 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
             while (!marker.empty() && (marker.back() == '\r' || marker.back() == ' ' ||
                                        marker.back() == '\t'))
                 marker.pop_back();
-            if (marker == kLibraryTextBegin) {
-                ++library_depth;
+            if (is_library_begin(marker)) {
+                const std::size_t n = std::char_traits<char>::length(kLibraryTextBegin);
+                files.push_back(SourceFile{marker.size() > n ? marker.substr(n + 1) : std::string(),
+                                           open_files.back()});
+                open_files.push_back(static_cast<int>(files.size()) - 1);
                 continue;
             }
             if (marker == kLibraryTextEnd) {
-                library_depth = library_depth > 0 ? library_depth - 1 : 0;
+                if (open_files.size() > 1) open_files.pop_back();
                 continue;
             }
         }
@@ -378,10 +463,11 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
 
         // Find the first non-whitespace character. SPICE allows leading
         // whitespace before the significant token, including before a '+'
-        // continuation marker or a '*' comment — ngspice strips it. Vendor
-        // libraries frequently indent continuation lines (e.g.
-        // "        +Rmax={...}"), so the comment / .end / continuation checks
-        // below must look past that leading whitespace, not at raw_line[0].
+        // continuation marker or a '*' comment — ngspice 47 readline()
+        // drops it (inpcom.c:2318-2319). Vendor libraries frequently indent
+        // continuation lines (e.g. "        +Rmax={...}"), so the comment /
+        // .end / continuation checks below look past that leading
+        // whitespace, not at raw_line[0].
         size_t fnw = 0;
         while (fnw < raw_line.size() &&
                std::isspace(static_cast<unsigned char>(raw_line[fnw])))
@@ -401,7 +487,8 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
                 ": .control blocks (ngspice control scripts) are not supported");
 
         // Check for .end directive (case-insensitive) without lowercasing the
-        // whole line: only lines starting with '.' can be ".end".
+        // whole line: only lines starting with '.' can be ".end". ngspice 47
+        // tests the line before it strips comments (inpcom.c:1879-1883).
         if (first_ch == '.' && raw_line.size() >= fnw + 4) {
             char c1 = raw_line[fnw + 1], c2 = raw_line[fnw + 2], c3 = raw_line[fnw + 3];
             auto lc = [](char c) { return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c; };
@@ -412,9 +499,20 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
             }
         }
 
+        // End-of-line comments of this physical line (inp_stripcomments_deck,
+        // inpcom.c:1952, before the lines are joined at inpcom.c:1958).
+        std::string line = raw_line.substr(fnw);
+        std::size_t keep = 0;
+        if (!strip_eol_comment(line, options.ps_mode, keep)) continue;
+        line.resize(keep);
+
+        // inp_stitch_continuation_lines (inpcom.c:674-753) skips a line that
+        // begins with '#', '$' or '*': it does not end the card being joined.
+        if (line[0] == '$') continue;
+
         // Line continuation: append tokens to current line
-        if (first_ch == '+') {
-            auto toks = split_tokens(raw_line, fnw + 1);
+        if (line[0] == '+') {
+            auto toks = split_tokens(line, 1, false);
             current.tokens.insert(current.tokens.end(),
                                   std::make_move_iterator(toks.begin()),
                                   std::make_move_iterator(toks.end()));
@@ -422,24 +520,17 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist) {
         }
 
         // New statement line: flush previous if any
-        if (!current.tokens.empty()) {
-            change_quotes(current.tokens);
-            regroup_param_parens(current.tokens);
-            result.push_back(std::move(current));
-            current = TokenizedLine{};
-        }
+        flush();
 
         current.line_number = line_num;
-        current.library_text = library_depth > 0;
-        current.tokens = split_tokens(raw_line);
+        current.library_text = open_files.size() > 1;
+        current.source_file = open_files.back();
+        current_is_comment = comment_card_lead(line[0]);
+        if (!current_is_comment) current.tokens = split_tokens(line, 0, false);
     }
 
-    if (!current.tokens.empty()) {
-        change_quotes(current.tokens);
-        regroup_param_parens(current.tokens);
-        result.push_back(std::move(current));
-    }
-
+    flush();
+    if (source_files) *source_files = std::move(files);
     return result;
 }
 

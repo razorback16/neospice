@@ -20,23 +20,52 @@ struct TokenizedLine {
     // A top-level library card that cannot be built is library text the
     // circuit does not use (docs/source-compatibility.md, "Input errors").
     bool library_text = false;
+    // The file the card's first line comes from: an index into the
+    // SourceFile table that tokenize() fills. 0 is the netlist text itself;
+    // k > 0 is the k-th file inclusion (.include, or a .lib section) in
+    // reading order. Each inclusion gets its own index, also when the same
+    // file is included twice.
+    int source_file = 0;
+};
+
+// One entry of the table that tokenize() fills: the path that
+// resolve_includes() wrote after kLibraryTextBegin (the canonical path of the
+// included file; empty for entry 0, the netlist text), and the index of the
+// file that included it (-1 for entry 0).
+struct SourceFile {
+    std::string path;
+    int parent = -1;
 };
 
 // The lines that resolve_includes() puts around the text of each included
-// file. tokenize() consumes them: they set TokenizedLine::library_text on the
-// cards between them, and they do not count as netlist lines, so every card
-// keeps its line number. The leading control character cannot start a line
-// of SPICE input.
+// file. tokenize() consumes them: they set TokenizedLine::library_text and
+// TokenizedLine::source_file on the cards between them, and they do not count
+// as netlist lines, so every card keeps its line number. A begin line may
+// carry the file's path after one space. The leading control character cannot
+// start a line of SPICE input.
 inline constexpr const char* kLibraryTextBegin = "\x01neospice-library-text-begin";
 inline constexpr const char* kLibraryTextEnd = "\x01neospice-library-text-end";
 
-// Tokenize a SPICE netlist string into logical lines.
-// Handles: title line (skipped), comments (* and $), line continuations (+),
-// .end (skipped), and whitespace splitting.
-std::vector<TokenizedLine> tokenize(const std::string& netlist);
+struct TokenizeOptions {
+    // ngspice 47 newcompat.ps (an `ngbehavior` value that contains "ps"):
+    // '$' is then an ordinary character, except as the first character of a
+    // line. Otherwise a '$' after a blank, tab or ',' starts an end-of-line
+    // comment (inpcom.c:3625-3634).
+    bool ps_mode = false;
+};
 
-// Split the text of one card into tokens as tokenize() does: on white space,
-// keeping each {...} group whole.
+// Tokenize a SPICE netlist string into logical lines.
+// Handles: title line (skipped), comment lines, end-of-line comments as
+// ngspice 47 inp_stripcomments_line strips them, continuation lines (+) as
+// inp_stitch_continuation_lines joins them, .end (skipped), and white-space
+// splitting. When source_files is given it receives the file table.
+std::vector<TokenizedLine> tokenize(const std::string& netlist,
+                                    const TokenizeOptions& options = {},
+                                    std::vector<SourceFile>* source_files = nullptr);
+
+// Split the text of one card into tokens: on white space, keeping each {...}
+// group whole. A ';' outside braces ends the card, and so does a first token
+// that begins with '$'.
 std::vector<std::string> split_card_tokens(const std::string& text);
 
 // Parse a SPICE number with optional suffix (k, meg, u, n, p, f, etc.)

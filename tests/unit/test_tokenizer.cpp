@@ -1,7 +1,12 @@
 #include <gtest/gtest.h>
 #include "parser/tokenizer.hpp"
 #include "parser/model_cards.hpp"
+#include "parser/netlist_parser.hpp"
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <unistd.h>
 
 using namespace neospice;
 
@@ -83,14 +88,195 @@ TEST(Tokenizer, DollarLineStartComment) {
     // identifier char (PSpice auto-named nodes like "$N_0002") and is NOT a
     // comment — ngspice-psa errors on a bare trailing "$" rather than stripping
     // it. So the trailing tokens must survive.
-    auto c = tokenize("$ this whole line is a comment\nR1 a b 1k\n");
+    const TokenizeOptions ps{.ps_mode = true};
+    auto c = tokenize("$ this whole line is a comment\nR1 a b 1k\n", ps);
     ASSERT_EQ(c.size(), 1u);
     EXPECT_EQ(c[0].tokens[0], "r1");
 
-    auto node = tokenize("* t\nR1 a $N_0002 1k\n");
+    auto node = tokenize("* t\nR1 a $N_0002 1k\n", ps);
     ASSERT_EQ(node.size(), 1u);
     EXPECT_EQ(node[0].tokens.size(), 4u);
     EXPECT_EQ(node[0].tokens[2], "$n_0002");
+}
+
+// ---------------------------------------------------------------------------
+// End-of-line comments and continuation lines as ngspice 47 reads them:
+// readline() drops leading blanks (inpcom.c:2304-2341), then
+// inp_stripcomments_line (inpcom.c:3581-3678) strips end-of-line comments of
+// each physical line, inp_stitch_continuation_lines (inpcom.c:674-753) joins
+// the '+' lines, skipping lines that begin with '#', '$' or '*', and
+// inp_check_syntax (inpcom.c:9063-9091) turns a joined card that begins with
+// ';' or one of "=[]?()&%$\"!:,\f" into a comment. Every expectation below
+// was checked with the ngspice 47 CLI (`listing physical` on the card inside
+// an unused .subckt), in the default mode and with -D ngbehavior=ps / psa.
+// ---------------------------------------------------------------------------
+namespace {
+const TokenizeOptions kDefaultMode{};
+const TokenizeOptions kPsMode{.ps_mode = true};
+
+std::vector<std::vector<std::string>> cards(const std::string& body,
+                                            const TokenizeOptions& options) {
+    std::vector<std::vector<std::string>> out;
+    for (auto& line : tokenize("title\n" + body + "\n.end\n", options))
+        out.push_back(line.tokens);
+    return out;
+}
+
+using Cards = std::vector<std::vector<std::string>>;
+} // namespace
+
+// The real case: Models/uncategorized/spice_complete/dig195.lib:38 continues
+// a U card with "+ $D_HI ...". In ps mode the '$' is an ordinary character,
+// so the line is kept (tests/circuits/mixed_signal/dc/continuation_dhi.cir).
+TEST(TokenizerComments, DollarContinuationKeptInPsMode) {
+    const std::string u = "U1 NAND(3) DPWR DGND A B\n+ $D_HI Y d0_gate io_std";
+    EXPECT_EQ(cards(u, kPsMode),
+              (Cards{{"u1", "nand(3)", "dpwr", "dgnd", "a", "b", "$d_hi", "y", "d0_gate",
+                      "io_std"}}));
+    EXPECT_EQ(cards("r1 1 0\n+$glued5 tc1=0", kPsMode),
+              (Cards{{"r1", "1", "0", "$glued5", "tc1=0"}}));
+    EXPECT_EQ(cards("r1 1 0\n+ $ cont dollar\n+ 1k", kPsMode),
+              (Cards{{"r1", "1", "0", "$", "cont", "dollar", "1k"}}));
+}
+
+// Outside ps mode a '$' after a blank on the '+' line starts a comment; the
+// line keeps only its '+'. A '$' right after the '+' does not.
+TEST(TokenizerComments, DollarContinuationInDefaultMode) {
+    EXPECT_EQ(cards("U1 NAND(3) DPWR DGND A B\n+ $D_HI Y d0_gate io_std", kDefaultMode),
+              (Cards{{"u1", "nand(3)", "dpwr", "dgnd", "a", "b"}}));
+    EXPECT_EQ(cards("r1 1 0\n+ $ cont dollar\n+ 1k", kDefaultMode),
+              (Cards{{"r1", "1", "0", "1k"}}));
+    EXPECT_EQ(cards("r1 1 0\n+$glued5 tc1=0", kDefaultMode),
+              (Cards{{"r1", "1", "0", "$glued5", "tc1=0"}}));
+}
+
+// After white space, a tab or ',' on an element line: a comment outside ps
+// mode (with the blanks before it), text in ps mode. Inside a token it is
+// never a comment.
+TEST(TokenizerComments, DollarOnElementLine) {
+    EXPECT_EQ(cards("r1 1 0 1k $ trailing comment", kDefaultMode), (Cards{{"r1", "1", "0", "1k"}}));
+    EXPECT_EQ(cards("r1 1 0 1k\t$tab", kDefaultMode), (Cards{{"r1", "1", "0", "1k"}}));
+    EXPECT_EQ(cards("r1 1 0 1k,$comma", kDefaultMode), (Cards{{"r1", "1", "0", "1k,"}}));
+    EXPECT_EQ(cards("r1 1 0 1k $", kDefaultMode), (Cards{{"r1", "1", "0", "1k"}}));
+
+    EXPECT_EQ(cards("r1 1 0 1k $ trailing comment", kPsMode),
+              (Cards{{"r1", "1", "0", "1k", "$", "trailing", "comment"}}));
+    EXPECT_EQ(cards("r1 1 0 1k\t$tab", kPsMode), (Cards{{"r1", "1", "0", "1k", "$tab"}}));
+    EXPECT_EQ(cards("r1 1 0 1k,$comma", kPsMode), (Cards{{"r1", "1", "0", "1k,$comma"}}));
+
+    for (const auto& mode : {kDefaultMode, kPsMode}) {
+        EXPECT_EQ(cards("r1 1 0 1k$glued", mode), (Cards{{"r1", "1", "0", "1k$glued"}}));
+        EXPECT_EQ(cards("r1 1 0 1k ($x)", mode), (Cards{{"r1", "1", "0", "1k", "($x)"}}));
+    }
+}
+
+// .model and .param lines follow the same rule; there is no special case.
+TEST(TokenizerComments, DollarOnModelAndParamLines) {
+    const std::string model = ".model dm d is=1e-14 $ model comment\n+ n=1.5 $ more";
+    EXPECT_EQ(cards(model, kDefaultMode), (Cards{{".model", "dm", "d", "is=1e-14", "n=1.5"}}));
+    EXPECT_EQ(cards(model, kPsMode),
+              (Cards{{".model", "dm", "d", "is=1e-14", "$", "model", "comment", "n=1.5", "$",
+                      "more"}}));
+    EXPECT_EQ(cards(".param p3=3 $ param comment", kDefaultMode), (Cards{{".param", "p3=3"}}));
+    EXPECT_EQ(cards(".param p3=3 $ param comment", kPsMode),
+              (Cards{{".param", "p3=3", "$", "param", "comment"}}));
+}
+
+// Braces do not protect a '$' (outside ps mode) or a ';'; quotes protect both.
+TEST(TokenizerComments, BracesAndQuotes) {
+    EXPECT_EQ(cards("r1 1 0 {1k $ inbrace}", kDefaultMode), (Cards{{"r1", "1", "0", "{1k"}}));
+    EXPECT_EQ(cards("r1 1 0 {1k $ inbrace}", kPsMode),
+              (Cards{{"r1", "1", "0", "{1k $ inbrace}"}}));
+    for (const auto& mode : {kDefaultMode, kPsMode}) {
+        EXPECT_EQ(cards("r1 1 0 {1k;x}", mode), (Cards{{"r1", "1", "0", "{1k"}}));
+        EXPECT_EQ(cards(".param p1='1 $ inquote'", mode), (Cards{{".param", "p1={1 $ inquote}"}}));
+        EXPECT_EQ(cards(".param p1='1 ; inquote'", mode), (Cards{{".param", "p1={1 ; inquote}"}}));
+        // The scan never looks for ';' at the character right after a closing
+        // quote (inpcom.c:3603-3623), so this ';' stays.
+        EXPECT_EQ(cards(".param p2='2';afterquote", mode), (Cards{{".param", "p2={2};afterquote"}}));
+    }
+}
+
+// ';' and "//" start a comment in every mode, also inside a token.
+TEST(TokenizerComments, SemicolonAndDoubleSlash) {
+    for (const auto& mode : {kDefaultMode, kPsMode}) {
+        EXPECT_EQ(cards("r1 1 0 1k;semi", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0 1k ;semi", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0\n+ ;semi\n+ 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0 1k // slashes", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0 1k//slashes", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards(".ends*////////", mode), (Cards{{".ends*"}}));
+        EXPECT_EQ(cards("// only a comment\nr1 1 0 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+    }
+}
+
+// A line that begins with '$', '#' or '*' (after leading blanks) is a comment
+// that does not end the card before it: a later '+' line still continues it.
+TEST(TokenizerComments, CommentLinesInsideContinuation) {
+    for (const auto& mode : {kDefaultMode, kPsMode}) {
+        EXPECT_EQ(cards("r1 1 0\n$ col0 dollar\n+ 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0\n  $ indented dollar\n+ 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0\n#hash line\n+ 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0\n  #hash ind\n+ 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        EXPECT_EQ(cards("r1 1 0\n* star\n+ 1k", mode), (Cards{{"r1", "1", "0", "1k"}}));
+        // '#' inside a line is text.
+        EXPECT_EQ(cards("r1 1 0 1k #hash", mode), (Cards{{"r1", "1", "0", "1k", "#hash"}}));
+    }
+}
+
+// A line that begins with ';' is a card of its own: it ends the card before
+// it, takes the '+' lines that follow, and is then a comment.
+TEST(TokenizerComments, SemicolonLineTakesContinuation) {
+    for (const auto& mode : {kDefaultMode, kPsMode}) {
+        EXPECT_EQ(cards("r1 1 0\n;semi line\n+ 1k\nr2 1 0 2k", mode),
+                  (Cards{{"r1", "1", "0"}, {"r2", "1", "0", "2k"}}));
+        EXPECT_EQ(cards("r1 1 0\n  ;semi indented\n+ 1k\nr2 1 0 2k", mode),
+                  (Cards{{"r1", "1", "0"}, {"r2", "1", "0", "2k"}}));
+        EXPECT_EQ(cards("r1 1 0\n(0,0) (1,1)\n+ 1k\nr2 1 0 2k", mode),
+                  (Cards{{"r1", "1", "0"}, {"r2", "1", "0", "2k"}}));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// File of origin: resolve_includes() writes the path after kLibraryTextBegin.
+// ---------------------------------------------------------------------------
+TEST(TokenizerSourceFile, NestedInclusions) {
+    const std::string b = kLibraryTextBegin;
+    const std::string e = kLibraryTextEnd;
+    const std::string text = "title\nr0 1 0 1k\n" + b + " /lib/a.lib\nra 1 0 1k\n" + b +
+                             " /lib/b.lib\nrb 1 0\n" + e + "\n+ 2k\nrc 1 0 1k\n" + e +
+                             "\nrd 1 0 1k\n" + b + " /lib/a.lib\nre 1 0 1k\n" + e + "\n.end\n";
+    std::vector<SourceFile> files;
+    auto lines = tokenize(text, {}, &files);
+    ASSERT_EQ(files.size(), 4u);
+    EXPECT_EQ(files[0].path, "");
+    EXPECT_EQ(files[0].parent, -1);
+    EXPECT_EQ(files[1].path, "/lib/a.lib");
+    EXPECT_EQ(files[1].parent, 0);
+    EXPECT_EQ(files[2].path, "/lib/b.lib");
+    EXPECT_EQ(files[2].parent, 1);
+    EXPECT_EQ(files[3].path, "/lib/a.lib");
+    EXPECT_EQ(files[3].parent, 0);
+
+    ASSERT_EQ(lines.size(), 6u);
+    const std::vector<std::pair<std::string, int>> want = {
+        {"r0", 0}, {"ra", 1}, {"rb", 2}, {"rc", 1}, {"rd", 0}, {"re", 3}};
+    for (std::size_t i = 0; i < want.size(); ++i) {
+        EXPECT_EQ(lines[i].tokens[0], want[i].first);
+        EXPECT_EQ(lines[i].source_file, want[i].second) << want[i].first;
+        EXPECT_EQ(lines[i].library_text, want[i].second != 0) << want[i].first;
+    }
+    // A continuation line in the including file still joins the card that
+    // the included file ended with (ngspice 47 stitches after the include).
+    EXPECT_EQ(lines[2].tokens, (std::vector<std::string>{"rb", "1", "0", "2k"}));
+
+    // A begin line without a path still opens a file.
+    std::vector<SourceFile> bare;
+    auto plain = tokenize("title\n" + b + "\nr1 1 0 1k\n" + e + "\n", {}, &bare);
+    ASSERT_EQ(bare.size(), 2u);
+    EXPECT_EQ(bare[1].path, "");
+    ASSERT_EQ(plain.size(), 1u);
+    EXPECT_EQ(plain[0].source_file, 1);
 }
 
 TEST(Tokenizer, DotCommand) {
@@ -108,6 +294,56 @@ TEST(Tokenizer, TitleLine) {
 TEST(Tokenizer, CaseInsensitive) {
     auto lines = tokenize("r1 NET1 GND 1K\n");
     ASSERT_EQ(lines.size(), 1u);
+}
+
+// The include resolution of a file parse records the canonical path of every
+// inclusion, and the cards keep library_text as before.
+TEST(TokenizerSourceFile, PrepareFileRecordsInclusions) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() /
+                         ("neospice_tok_src_" + std::to_string(::getpid()));
+    fs::create_directories(dir / "lib");
+    auto write = [](const fs::path& p, const std::string& text) { std::ofstream(p) << text; };
+    write(dir / "lib" / "inner.inc", "rinner 1 0 3k\n");
+    write(dir / "lib" / "outer.lib",
+          "* outer\n.lib typ\nrouter 1 0 2k\n.include inner.inc\n.endl typ\n");
+    write(dir / "deck.cir", "title\nv1 1 0 1\n.lib lib/outer.lib typ\nrtop 1 0 1k\n.op\n.end\n");
+
+    NetlistParser parser;
+    const auto prepared = parser.prepare_file((dir / "deck.cir").string());
+    const std::string outer = fs::canonical(dir / "lib" / "outer.lib").string();
+    const std::string inner = fs::canonical(dir / "lib" / "inner.inc").string();
+    ASSERT_EQ(prepared.source_files.size(), 3u);
+    EXPECT_EQ(prepared.source_files[1].path, outer);
+    EXPECT_EQ(prepared.source_files[1].parent, 0);
+    EXPECT_EQ(prepared.source_files[2].path, inner);
+    EXPECT_EQ(prepared.source_files[2].parent, 1);
+
+    std::map<std::string, std::pair<int, bool>> seen;
+    for (const auto& line : prepared.lines)
+        seen[line.tokens[0]] = {line.source_file, line.library_text};
+    EXPECT_EQ(seen.at("v1"), std::make_pair(0, false));
+    EXPECT_EQ(seen.at("router"), std::make_pair(1, true));
+    EXPECT_EQ(seen.at("rinner"), std::make_pair(2, true));
+    EXPECT_EQ(seen.at("rtop"), std::make_pair(0, false));
+    EXPECT_EQ(prepared.title, "title");
+    fs::remove_all(dir);
+}
+
+// tests/circuits/mixed_signal/dc/continuation_dhi.cir under -D ngbehavior=psa
+// (ps mode forced): the U card keeps the continuation line that begins with
+// $D_HI, as in ngspice 47.
+TEST(TokenizerComments, ContinuationDhiFixtureInPsMode) {
+    NetlistParser parser;
+    parser.set_force_pspice_compat(true);
+    parser.set_force_ps_mode(true);
+    const auto prepared =
+        parser.prepare_file(std::string(TEST_CIRCUITS_DIR) + "/mixed_signal/dc/continuation_dhi.cir");
+    const auto& body = prepared.subcircuit_defs.at("test").body;
+    ASSERT_EQ(body.size(), 1u);
+    EXPECT_EQ(body[0].tokens,
+              (std::vector<std::string>{"u1", "nand(3)", "dpwr", "dgnd", "a", "b", "$d_hi", "y",
+                                        "d0_gate", "io_std"}));
 }
 
 // ngspice 47 INPfindLev (inpfindl.c) rounds LEVEL with (int)(x + 0.5) and
