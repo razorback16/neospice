@@ -95,6 +95,19 @@ with a different meaning.
   device (written or translated from a PSpice U device) stops with "event
   simulation is not yet available" (see "PSpice U devices").
 
+### Results differ: neospice deviations not yet fixed
+
+- Analog OPtran step proposals: neospice clamps both truncation proposals
+  to the OPtran step size (`src/core/convergence.cpp:1299,1318`), while
+  ngspice 47's `CKTtrunc` does not (`spicelib/analysis/ckttrunc.c:53,223`,
+  `optran.c:773-790`). The step taken is the same, because the loop clamps
+  it at the top; the difference shows only in the order-2 promotion test
+  when the step exceeds the OPtran step size divided by 1.05, where 47 keeps
+  order 2 and neospice drops to order 1. Analog transient does not have the
+  clamp (`src/core/transient.cpp:445-455`; its only clamp is the resume
+  clamp at `:722`, as `dctran.c:480`). The OPtran of circuits with event
+  instances follows ngspice 47.
+
 ### Results that are not comparable
 
 - Random functions (`gauss`, `agauss`, `unif`, `aunif`, the random sign of
