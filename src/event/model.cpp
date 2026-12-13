@@ -52,13 +52,36 @@ bool CallContext::is_inertial(InertialParam param) const {
     return param == InertialParam::On;
 }
 
+namespace {
+
+// The sink for the transient-only breakpoint records. The ngspice 47 trace
+// patch writes them only inside DCtran (EVT_TRACE_TRAN, evt_trace_in_tran);
+// in neospice the transient driver is the only owner of AnalogServices
+// (core/tran_event_hooks.hpp), so the records go out exactly when services
+// are attached.
+EventTraceSink* tran_trace(const EventKernel& kernel) {
+    return kernel.analog_services() ? kernel.trace_sink() : nullptr;
+}
+
+// tr_inst_index of the patch: g_mif_info.instance->inst_index, or -1.
+int current_inst_index(const EventKernel& kernel) {
+    const MifInstance* here = kernel.mif().instance;
+    return here ? here->inst_index : -1;
+}
+
+}  // namespace
+
 // cm_analog_set_temp_bkpt (cm.c:419-447)
 int CallContext::analog_set_temp_bkpt(double time) {
     const HostState& ckt = kernel_.host();
     MifInfo& mif = kernel_.mif();
+    EventTraceSink* trace = tran_trace(kernel_);
 
     if (time < ((ckt.time - ckt.delta) + ckt.min_break)) {
         mif.errmsg = "ERROR - cm_analog_set_temp_bkpt() - Time < last accepted timepoint\n";
+        if (trace)
+            trace->temp_bkpt(current_inst_index(kernel_), time, kMifError, "before_accepted",
+                             mif.breakpoint.current);
         return kMifError;
     }
 
@@ -66,21 +89,39 @@ int CallContext::analog_set_temp_bkpt(double time) {
                             std::fabs(time - ckt.breaks[1]) < ckt.min_break)) ||
         std::fabs(time - ckt.time) < ckt.min_break) {
         mif.errmsg = "WARNING - time is too close to existing break.";
+        if (trace)
+            trace->temp_bkpt(current_inst_index(kernel_), time, kMifError, "near_break",
+                             mif.breakpoint.current);
         return kMifError;
     }
 
-    if (time < mif.breakpoint.current) mif.breakpoint.current = time;
+    if (time < mif.breakpoint.current) {
+        mif.breakpoint.current = time;
+        if (trace)
+            trace->temp_bkpt(current_inst_index(kernel_), time, kMifOk, "set",
+                             mif.breakpoint.current);
+    } else {
+        if (trace)
+            trace->temp_bkpt(current_inst_index(kernel_), time, kMifOk, "not_earlier",
+                             mif.breakpoint.current);
+    }
 
     return kMifOk;
 }
 
-// cm_analog_set_perm_bkpt (cm.c:468-483)
+// cm_analog_set_perm_bkpt (cm.c:468-483). Without analog services (outside
+// a transient) the CKTsetBreak request is ignored.
 int CallContext::analog_set_perm_bkpt(double time) {
     const HostState& ckt = kernel_.host();
-    if (time < (ckt.time + ckt.min_break))
+    AnalogServices* services = kernel_.analog_services();
+    EventTraceSink* trace = tran_trace(kernel_);
+    if (time < (ckt.time + ckt.min_break)) {
+        if (trace) trace->perm_bkpt(current_inst_index(kernel_), time, "temp");
         return analog_set_temp_bkpt(time);
-    else if (AnalogServices* services = kernel_.analog_services())
+    } else if (services) {
+        if (trace) trace->perm_bkpt(current_inst_index(kernel_), time, "set");
         services->set_break(time);
+    }
     return kMifOk;
 }
 

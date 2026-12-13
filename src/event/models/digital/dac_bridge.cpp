@@ -108,6 +108,14 @@ std::string printf_text(const char* fmt, int a, int b) {
 
 class DacBridge final : public EventModel {
 public:
+    // The EVENT branch (cfunc.mod:288-306) reads input states and sets a
+    // permanent breakpoint; the cm_analog_get_ptr calls before the switch
+    // (cfunc.mod:276-277) only take addresses.
+    static constexpr bool kEventReadsAnalogState = false;
+    bool event_reads_analog_state(const MifInstance&) const override {
+        return kEventReadsAnalogState;
+    }
+
     std::vector<AnalogStateBlock> analog_state_layout(const MifInstance& inst) const override {
         int size_in, size_out, multi;
         widths(inst, size_in, size_out, multi);

@@ -200,6 +200,22 @@ public:
     virtual std::vector<AnalogStateBlock> analog_state_layout(const MifInstance& /*inst*/) const {
         return {};
     }
+    // Whether the model's EVENT branch reads its analog state (the
+    // cm_analog_alloc blocks) for `inst`. neospice rotates the state vectors
+    // when a time point is accepted, ngspice 47 after the event phase
+    // (dctran.c:661-665); the two orders agree only for EVENT calls that read
+    // no analog state, so the event transient refuses a hybrid for which this
+    // is true.
+    //
+    // A model that allocates analog state overrides this with its
+    // compile-time `kEventReadsAnalogState`. The default holds for every
+    // model that allocates none (analog_state_layout empty): it has no analog
+    // state to read. A model with analog state that does not declare the
+    // flag counts as reading it, so a new model cannot silently break the
+    // rotation order.
+    virtual bool event_reads_analog_state(const MifInstance& inst) const {
+        return !analog_state_layout(inst).empty();
+    }
 };
 
 // The analog state of one hybrid instance in the circuit state vectors
@@ -356,9 +372,12 @@ public:
     bool probe_node(unsigned conn_index, unsigned port_index, EventValue& value);
     // cm_is_inertial (icm/dlmain.c:597-614)
     bool is_inertial(InertialParam param) const;
-    // cm_analog_set_temp_bkpt (cm.c:419-447)
+    // cm_analog_set_temp_bkpt (cm.c:419-447). With analog services attached
+    // (the transient driver) it writes the temp_bkpt trace record of the
+    // ngspice 47 trace patch.
     int analog_set_temp_bkpt(double time);
-    // cm_analog_set_perm_bkpt (cm.c:468-483)
+    // cm_analog_set_perm_bkpt (cm.c:468-483). With analog services attached
+    // it writes the perm_bkpt trace record before the request.
     int analog_set_perm_bkpt(double time);
     // cm_analog_alloc (cm.c:89-141) on the instance's MifAnalogState.
     void analog_alloc(int tag, int bytes);

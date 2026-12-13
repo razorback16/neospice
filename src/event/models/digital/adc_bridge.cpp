@@ -68,6 +68,12 @@ std::string printf_text(const char* fmt, int a, int b) {
 
 class AdcBridge final : public EventModel {
 public:
+    // No analog state (no cm_analog_alloc in cfunc.mod).
+    static constexpr bool kEventReadsAnalogState = false;
+    bool event_reads_analog_state(const MifInstance&) const override {
+        return kEventReadsAnalogState;
+    }
+
     // cm_adc_bridge (cfunc.mod:117-289)
     void call(CallContext& ctx) const override {
         double in_low, in_high;

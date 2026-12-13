@@ -99,6 +99,14 @@ int st(const Digital& d) { return to_int(d.state); }
 
 class BidiBridge final : public EventModel {
 public:
+    // The EVENT branch (cfunc.mod:378-444) reads event state and inputs;
+    // cm_analog_get_ptr is called only in the ANALOG branch (cfunc.mod:89-90)
+    // and in INIT (cfunc.mod:50-51), which writes state 1 but reads none.
+    static constexpr bool kEventReadsAnalogState = false;
+    bool event_reads_analog_state(const MifInstance&) const override {
+        return kEventReadsAnalogState;
+    }
+
     std::vector<AnalogStateBlock> analog_state_layout(const MifInstance& inst) const override {
         int size = inst.conn[kA].size;
         AnalogStateBlock b{0, size * static_cast<int>(sizeof(AData)), {}};
