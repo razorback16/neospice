@@ -82,12 +82,16 @@ class TraceExtension(unittest.TestCase):
         cls.baseline = json.loads(BASELINE.read_text())
         cls.sets = golden_sets()
 
+    # The baseline holds the 162 goldens that existed before the extension;
+    # goldens added later (the d_osc decks) were made with the extended CLI
+    # from the start and are covered by test_new_kinds_present only.
     def test_golden_sets_match_baseline(self):
-        self.assertEqual(sorted(self.sets), sorted(self.baseline))
+        self.assertLessEqual(set(self.baseline), set(self.sets))
         self.assertEqual(len(self.baseline), 150 + 4 + 8)
 
     def test_new_trace_minus_new_kinds_equals_committed(self):
-        for key, (directory, stem) in sorted(self.sets.items()):
+        for key in sorted(self.baseline):
+            directory, stem = self.sets[key]
             with self.subTest(golden=key):
                 self.assertEqual(digests(directory, stem, strip_new=True), self.baseline[key])
 
