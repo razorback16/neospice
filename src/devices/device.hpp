@@ -40,6 +40,9 @@ enum class NgspiceDeviceType {
     xspice_xfer,        // E/G FREQ
     xspice_aswitch,     // PSpice-mode ISWITCH
     xspice_pswitch,     // PSpice-mode VSWITCH
+    // XSPICE analog code models built from A cards (devices/xspice_analog).
+    xspice_gain,
+    xspice_summer,
     // XSPICE hybrid code models (devices/xspice_hybrid).
     xspice_adc_bridge,
     xspice_dac_bridge,
@@ -235,6 +238,13 @@ public:
         (void)solution;
         return device_converged();
     }
+
+    /// The CKTnoncon increments of the last evaluate(), as the device's
+    /// ngspice 47 *load.c makes them (e.g. dioload.c:713-724). Reporting
+    /// only: the event trace's analog_call records carry CKTnoncon, which
+    /// NIiter zeroes before CKTload (niiter.c:71) and the devices loaded so
+    /// far have incremented. Newton does not read it (device_converged).
+    virtual int last_load_noncon() const { return 0; }
 
     /// Query a device operating-point or geometry parameter by name.
     /// Returns the parameter value, or std::nullopt if the name is

@@ -271,6 +271,19 @@ def op_failure():
             f'exit {status("op_failure")}, message present')
 
 
+def vnam_input():
+    ins = [f(r['in'][0]) for r in trace('vnam_input')
+           if r['r'] == 'analog_call' and r['name'] == 'aadc']
+    d = (GOLD / 'vnam_input.raw').read_bytes()
+    i = d.index(b'Binary:\n') + 8
+    names = re.findall(rb'\t\d+\t(\S+)\t', d[:i])
+    nvars, npts = len(names), int(re.search(rb'No. Points: (\d+)', d).group(1))
+    vals = struct.unpack(f'<{nvars * npts}d', d[i:i + nvars * npts * 8])
+    vo = vals[names.index(b'v(o)')::nvars]
+    return (min(ins) <= -2e-3 and min(vo) == 0.0 and max(vo) == 1.0,
+            f'aadc input min {min(ins):g}, v(o) {min(vo):g} to {max(vo):g}')
+
+
 CHECKS = {
     'simultaneous_edges': simultaneous_edges,
     'zero_delay_param': zero_delay_param,
@@ -296,6 +309,7 @@ CHECKS = {
     'bidi_tran': bidi_tran,
     'timestep_too_small': timestep_too_small,
     'op_failure': op_failure,
+    'vnam_input': vnam_input,
 }
 
 # Decks whose planned criterion ngspice 47 cannot reach; the check asserts the

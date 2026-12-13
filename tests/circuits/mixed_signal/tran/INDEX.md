@@ -6,8 +6,8 @@ instrumented CLI of task 3.1, whose transient records (`set_break`, `clr_break`,
 produced by `tools/check_trace_build.py --text-goldens` (see below): per deck the trace
 and history (`<id>.trace.jsonl.gz`, `<id>.history.jsonl.gz`), the normalized raw
 (`<id>.raw`, absent when the run writes none), `<id>.stdout`, `<id>.stderr` and
-`<id>.invocation.json` (arguments, exit status, `.spiceinit`, deck hash). All 34 decks
-(24 fixtures, 10 examples) passed the identity check (patched CLI output equals unpatched,
+`<id>.invocation.json` (arguments, exit status, `.spiceinit`, deck hash). All 35 decks
+with goldens (25 fixtures, 10 examples) passed the identity check (patched CLI output equals unpatched,
 and the unpatched CLI is repeatable).
 
 Default invocation, used for every deck: `ngspice -n -D ngbehavior=psa -b in.cir -r op.raw`
@@ -45,6 +45,7 @@ Times are doubles in the trace; times quoted here are rounded. `U` is the unknow
 | bidi_tran | `bidi_bridge` bus with `dir` toggling every 50 ns; external source through 1k on the bus; `d_tristate` driver on the digital side | reached: `analog_call` records of the bridge with `dir` `0s` while the bridge drives the bus (output nonzero) and with `dir` `1s` while it only reads (output 0), plus `dir` `U` calls |
 | timestep_too_small | a 30 V, 1 ps pulse across a diode (junction `exp` overflows at every step size) next to event gates | reached: 21 `nonconv`, one `delmin`, one `too_small` step outcome; stderr `doAnalyses: TRAN:  Timestep too small; time = 5.00061e-09, timestep = 1.25e-22: trouble with dcl-instance d1`; exit 1; no raw |
 | op_failure | analog loop `y = -sign(x)` through equal resistors (no consistent solution) next to event gates | reached: stderr `Error: Finding the operating point for transient simulation failed` (`dctran.c:242-246`) after dynamic and true gmin stepping and source stepping fail; exit 1; no raw |
+| vnam_input | `adc_bridge` whose only analog input is `%vnam v1` (the current of a voltage source, `mifsetup.c:368-377`; the instance makes no branch), into `dac_bridge` | reached: the `analog_call` inputs of `aadc` are i(v1), down to -2 mA, so `d` goes 0 and v(o) spans 0 to 1; exit 0 |
 
 ## Unreachable cases
 
@@ -81,9 +82,10 @@ above, same invocation.
 | original-examples/mixed_io_size.deck | adc_bridge, d_nand, d_inverter, dac_bridge, analog `summer` | exit 0, 207 steps |
 | original-examples/mixed_ref.deck | adc_bridge, d_inverter, analog `gain` | exit 0, 107 steps |
 | original-examples/bad_io_type.deck | dac_bridge, analog `gain` | error parity: exit 1, `Port type d is invalid`, `Error: circuit not parsed.`, no trace |
-| pwm-osc/fmcw-dosc_short.cir | d_osc (two), d_and, RC filter | copy of `pwm-osc/fmcw-dosc.cir` with `.tran 10u 1` replaced by `.tran 10u 40m` (the CRLF line ends are kept); exit 0, 8672 steps. The original is not run: its trace has 7.7 million records. Its `.control` block (`run`, `plot`, `linearize`, `fft`, `meas`) is kept; batch mode ignores `plot` |
+| pwm-osc/fmcw-dosc_short_tran.cir | d_osc (two), d_and, RC filter | `fmcw-dosc_short.cir` (below) without its `.control` block, so neospice, which has no control-script interpreter, runs it: the plain `.tran 10u 40m` card is the analysis, and batch mode with `-r` saves every node voltage and branch current, the vectors the `.control` run saved. CRLF line ends kept. Exit 0, 4336 steps. The raw file is byte-identical to the `.control` run's, and the trace equals the first of that run's two `tran` analyses up to the `history` record, except the nodes' `save` flags: batch mode with `-r` calls `EVTdiscard` (D5 of the phase 3 plan), so the `history` record keeps the last entry per node |
+| pwm-osc/fmcw-dosc_short.cir | d_osc (two), d_and, RC filter | no golden. Copy of `pwm-osc/fmcw-dosc.cir` with `.tran 10u 1` replaced by `.tran 10u 40m` (CRLF line ends kept). Its `.control` block (`run`, `rusage`, `plot`, `linearize`, `fft`, `let`, `meas`) is not supported by neospice, so the deck stops with a front-end error. Under ngspice 47 the trace has two `tran` analyses (8672 steps). `fmcw-dosc_short_tran.cir` is the runnable equivalent. The original `fmcw-dosc.cir` is not run: its trace has 7.7 million records |
 
-`mixed_io_size`, `mixed_ref` and `bad_io_type` also use the analog code models `summer` and `gain`; whether neospice handles them is for the tests that use these goldens.
+`mixed_io_size`, `mixed_ref` and `bad_io_type` also use the analog code models `summer` and `gain`. neospice builds them as MIF devices (`src/devices/xspice_analog`). `digital_models1`, `digital_models2` and the `hybrid_models1` decks use the nested-parenthesis `PWL( (t v) ... )` form.
 
 ### Excluded from the plan's list
 

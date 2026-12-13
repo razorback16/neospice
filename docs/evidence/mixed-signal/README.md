@@ -59,6 +59,13 @@
   (594 successes that stop at the check, as in 47; three raw files that take
   47's micro-sign values) and the log-only UTF-8 changes, with the ngspice 47
   result of each.
+- `optran-constants-analog-impact.json`: the 993 analog baseline records that
+  change if the analog OPtran takes ngspice 47's default step and final time
+  (`100 * 1e-9`, `10 * 1e-6`) in place of the literals it keeps, each with its
+  ngspice 47 comparison (values closer, farther or tied, within the KiCad
+  tolerances before and after, or no 47 values). The analog path keeps the
+  literals on this branch; see "Results differ: neospice deviations not yet
+  fixed" in `docs/source-compatibility.md`.
 - `phase2-gate/`: the phase 2 gate (plan task 2.11) for the tree with the
   casefix and UTF-8 ports. `digital-reference.jsonl.gz` and
   `digital-reference-summary.json` are the output of

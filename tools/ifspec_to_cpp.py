@@ -6,7 +6,8 @@ information cmpp emits in writ_ifs.c (MIFconnTable, MIFparamTable,
 MIFinst_varTable).  The generated file is src/event/models/ifspec_tables.cpp
 (--set digital, the default).  --set lowered writes
 src/parser/xspice_lowered_specs.cpp: the analog code models whose A cards the
-parser maps to its existing devices (pwl, xfer, aswitch, pswitch, spice2poly).
+parser maps to its existing devices (pwl, xfer, aswitch, pswitch, spice2poly)
+or builds as MIF devices (gain, summer).
 
 Usage:
     ifspec_to_cpp.py [--ngspice-src DIR] [--set digital|lowered] [--out FILE]
@@ -35,14 +36,17 @@ MODELS = [
 
 
 # The analog code models that ngspice 47's compatibility translations write
-# and that neospice already simulates with its own devices, with their
-# directory under src/xspice/icm.
+# and that neospice already simulates with its own devices, and the analog
+# code models the parser builds as MIF devices (gain, summer:
+# devices/xspice_analog), with their directory under src/xspice/icm.
 LOWERED_MODELS = [
     ('pwl', 'analog/pwl'),
     ('xfer', 'analog/xfer'),
     ('aswitch', 'xtradev/aswitch'),
     ('pswitch', 'xtradev/pswitch'),
     ('spice2poly', 'spice2poly/icm_spice2poly'),
+    ('gain', 'analog/gain'),
+    ('summer', 'analog/summer'),
 ]
 LOWERED_OUT = REPO / 'src/parser/xspice_lowered_specs.cpp'
 

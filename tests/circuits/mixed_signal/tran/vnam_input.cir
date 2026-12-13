@@ -1,0 +1,14 @@
+adc_bridge whose only analog input is the current of a voltage source
+* Purpose: the bridge reads %vnam v1, the branch current of v1 (CKTfndBranch
+*   in MIFsetup, mifsetup.c:368-377); the instance makes no branch of its own.
+* Criterion: the analog_call inputs of aadc are i(v1) (down to -2 mA), so d
+*   goes 0 while i(v1) is below in_low and v(o) reaches 0.
+v1 a 0 pulse(0 2m 1u 1u 1u 5u 20u)
+r1 a 0 1
+aadc [%vnam v1] [d] adc
+.model adc adc_bridge(in_low=-0.5m in_high=-0.5m)
+adac [d] [o] dac
+.model dac dac_bridge
+r2 o 0 1k
+.tran 0.1u 20u
+.end

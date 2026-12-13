@@ -107,6 +107,42 @@ with a different meaning.
   clamp (`src/core/transient.cpp:445-455`; its only clamp is the resume
   clamp at `:722`, as `dctran.c:480`). The OPtran of circuits with event
   instances follows ngspice 47.
+- OPtran default constants 1 ulp off (analog path): 47's
+  `optran 1 1 1 100n 10u 0` reads the step and the final time with
+  INPevaluate (`optran.c:155,160`), which gives `100 * 1e-9` and
+  `10 * 1e-6`. The analog OPtran keeps the literals `100e-9` and `10e-6`
+  (`SimOptions::optran_step_for`, `src/core/types.hpp`), one ulp off; the
+  OPtran of circuits with event instances uses 47's values, and a value the
+  API sets is used by both. With 47's values, 993 records of the analog
+  baseline change (991 KiCad fixtures, `tests/circuits/jfet2_47_instance_temp.cir`
+  and `tests/circuits/vbic_delay_noise_pnp.cir`), every one a deck whose
+  operating point comes from neospice's OPtran. Against 47
+  (`compare_kicad_models` tolerances): 664 move closer (15 of them into
+  tolerance, 5 still outside), 5 tie, 5 move farther (4 within tolerance
+  before and after, 1 outside before and after; in 3 of them 47 converges
+  before OPtran, so neospice already took another path), and 319 cannot be compared
+  because 47 writes no values (mostly the varistor subcircuits on which 47
+  stops with "unknown subckt" and a segmentation fault). One deck that
+  fails in both changes only neospice's residual line. Evidence:
+  `docs/evidence/mixed-signal/optran-constants-analog-impact.json`.
+- Analog OPtran source breakpoints: 47's OPtran calls `CKTaccept` at
+  CKTtime 0 (`optran.c:449`), and VSRCaccept and ISRCaccept add their
+  breakpoints and next-request times to the transient's table, with TR and
+  TF taken from the OPtran step (`vsrcacct.c:58-63,136-145`). The analog
+  OPtran (`transient_operating_point`) does not run the source accept, so
+  an analog transient whose operating point needs OPtran starts without
+  those breakpoints. The OPtran of circuits with event instances runs it.
+- TRA and LTRA breakpoints of OPtran's `CKTaccept` (`traacct.c`,
+  `ltraacct.c`) are not added to the transient's table in either OPtran.
+- After a `.op` whose OPtran ran, 47 keeps the sources' next-request times
+  (`VSRCbreak_time`, `vsrcacct.c:136-145`) for a later `.tran` in the same
+  run; neospice resets them at the start of each transient.
+- Event trace CKTnoncon of XSPICE analog translations: the `analog_call`
+  record carries CKTnoncon, to which each analog device adds its own
+  count (for example `dioload.c:713-724`, `mifload.c:369`). The
+  translations of `pwl`, `xfer`, the nonlinear sources and the smooth
+  switch report at most 1 per load, where 47's MIFload adds one per
+  limited input. Results are not affected.
 
 ### Results that are not comparable
 
@@ -708,7 +744,8 @@ binned model is rejected as an unknown model.
   does.
 
 OPtran runs by default with a 100 ns step to 10 us, as after 47's
-`optran 1 1 1 100n 10u 0`. The `optran` command lives in `.control`, which
+`optran 1 1 1 100n 10u 0` (the analog OPtran's values are one ulp off; see
+"Results differ: neospice deviations not yet fixed"). The `optran` command lives in `.control`, which
 neospice refuses, so the API sets its state through `SimOptions`
 (`optran`, `optran_step`, `optran_final`). The ramp time is not supported.
 As in 47, a failed OPtran step is divided by 8 down to CKTdelmin, which is

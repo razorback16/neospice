@@ -96,6 +96,13 @@ public:
     bool device_converged() const override {
         return model_.smooth ? !inputs_limited_ : !state_changed_;
     }
+    // CKTnoncon increments of the last load, for the event trace: swload.c /
+    // cswload.c add one when the state changes (see state_changed_). The
+    // smooth XSPICE translation (MIFload counts each clipped input) is not
+    // counted.
+    int last_load_noncon() const override {
+        return !model_.smooth && state_changed_ ? 1 : 0;
+    }
     bool matrix_structure_changed() const override { return state_changed_; }
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
@@ -194,6 +201,13 @@ public:
         double freq, const std::vector<double>& dc_solution) const override;
     bool device_converged() const override {
         return model_.smooth ? !inputs_limited_ : !state_changed_;
+    }
+    // CKTnoncon increments of the last load, for the event trace: swload.c /
+    // cswload.c add one when the state changes (see state_changed_). The
+    // smooth XSPICE translation (MIFload counts each clipped input) is not
+    // counted.
+    int last_load_noncon() const override {
+        return !model_.smooth && state_changed_ ? 1 : 0;
     }
     bool matrix_structure_changed() const override { return state_changed_; }
     double compute_trunc(const IntegratorCtx& ctx,

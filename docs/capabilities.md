@@ -266,7 +266,14 @@ line in the layout of the ngspice 47 event-trace history record.
 (`current("auto_dac3#branch_1_1")`). The raw file writes those columns in that
 order with 47's labels, which shorten a name at `#branch`, so two DAC outputs
 are both `i(auto_dac3)`; a purely digital `.op` writes a plot with no
-variables. Analog-only circuits are written as before.
+variables. A circuit without event instances but with an XSPICE MIF code
+model (`gain`, `summer`) carries the same column list in its `.op`, DC
+sweep, AC and transient results (`columns`), and its raw files list them in
+ngspice 47's order and spelling: the output branch as `i(a1)`, the current
+input of a `%i` or `%id` port as `v(a1#ibranch_0_0)` (outitf.c labels a name
+without `#branch` as a voltage). The DC sweep, AC and transient maps hold
+those two vectors under the same names. Other analog-only circuits are
+written as before.
 
 Results expose named accessors such as `voltage("out")` and `current("v1")`,
 plus typed-handle access. Waveform vectors use dense storage and Python NumPy

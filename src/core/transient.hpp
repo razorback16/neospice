@@ -23,7 +23,8 @@ struct TransientResult {
     std::map<std::string, std::vector<double>> currents;
     int rejected_steps = 0;  // diagnostic
 
-    // Circuits with XSPICE event instances only (empty otherwise).
+    // Circuits whose plots use ngspice 47's vector list (uses_ngspice_vectors:
+    // event instances or XSPICE MIF devices; empty otherwise).
     //
     // `columns`: every analog vector of the transient in ngspice 47's order
     // and spelling (node equations, then branch equations in CKTsetup

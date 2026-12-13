@@ -253,10 +253,10 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
 TEST(XspiceACardParser, UntranslatedCodeModelIsNamed) {
     NetlistParser p;
     try {
-        p.parse("t\nv1 a 0 1\na1 a b g\n.model g gain(gain=2)\nr1 b 0 1k\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a b g\n.model g climit\nr1 b 0 1k\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("code model 'gain'"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("code model 'climit'"), std::string::npos) << e.what();
         EXPECT_NE(std::string(e.what()).find("does not implement the code model"), std::string::npos) << e.what();
     }
 }

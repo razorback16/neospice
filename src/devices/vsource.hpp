@@ -379,14 +379,14 @@ public:
     /// 47 VSRCaccept). Reset on each resolve_defaults() so a reused circuit
     /// starts with a fresh schedule.
     std::optional<double> accept_pulse_breakpoint(double t, double min_break) {
-        if (func_ == SourceFunction::PWL)
-            return pwl_.next_breakpoint(t, min_break, pwl_break_time_, tstop_);
-        if (func_ != SourceFunction::PULSE || pulse_.per <= 0 || t < pulse_next_request_)
-            return std::nullopt;
-        const double next = pulse_.next_breakpoint(t, min_break);
-        if (std::isnan(next)) return std::nullopt;
-        pulse_next_request_ = next - min_break;
-        return next;
+        return accept_breakpoint(pulse_, t, min_break);
+    }
+    /// VSRCaccept with CKTstep = `step`: OPtran sets CKTstep to its own step
+    /// size (optran.c:363) and VSRCaccept takes the TR and TF defaults from
+    /// CKTstep at every call (vsrcacct.c:58-63). PW and PER keep CKTfinalTime.
+    std::optional<double> accept_pulse_breakpoint(double t, double min_break, double step) {
+        if (func_ != SourceFunction::PULSE) return accept_breakpoint(pulse_, t, min_break);
+        return accept_breakpoint(pulse_spec_.resolved(step, tstop_), t, min_break);
     }
 
     /// Return the source function type (DC, PULSE, SIN, etc.).
@@ -409,6 +409,20 @@ public:
                   NumericMatrix& G, NumericMatrix& C) override;
 
 private:
+    // VSRCaccept (vsrcacct.c:47-147 PULSE, 177-226 PWL) with the PULSE
+    // parameters `pulse`.
+    std::optional<double> accept_breakpoint(const PulseParams& pulse, double t,
+                                            double min_break) {
+        if (func_ == SourceFunction::PWL)
+            return pwl_.next_breakpoint(t, min_break, pwl_break_time_, tstop_);
+        if (func_ != SourceFunction::PULSE || pulse.per <= 0 || t < pulse_next_request_)
+            return std::nullopt;
+        const double next = pulse.next_breakpoint(t, min_break);
+        if (std::isnan(next)) return std::nullopt;
+        pulse_next_request_ = next - min_break;
+        return next;
+    }
+
     int32_t np_;           // positive node (GROUND_INTERNAL = -1)
     int32_t nn_;           // negative node (GROUND_INTERNAL = -1)
     double  dc_value_;

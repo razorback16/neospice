@@ -42,9 +42,8 @@ void apply_event_options(EventKernel& kernel, const SimOptions& opts);
 EnhConvLimit conv_limit_from_options(const SimOptions& opts);
 
 struct EventOpResult {
-    // 0, the EVTiter error, E_ITERLIM after maxopalter, or the analog error
-    // (core/dc.cpp ckt_op reports no error code: a failed analog solve is
-    // E_ITERLIM here).
+    // 0, the EVTiter error, E_ITERLIM after maxopalter, or the analog error:
+    // CKTop's code (core/dc.cpp ckt_op), E_ITERLIM for a failed NIiter.
     int rc = 0;
     // The last analog solve.
     NewtonResult analog;

@@ -57,6 +57,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_dc_sweep.cpp`
 - `tests/unit/test_dctran47_compare.cpp`
 - `tests/unit/test_dead_node_pin.cpp`
+- `tests/unit/test_event_registry.cpp`
 - `tests/unit/test_gradient.cpp`
 - `tests/unit/test_input_error_parity.cpp`
 - `tests/unit/test_kicad_lm358_ns.cpp`
@@ -78,6 +79,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_subcircuit_expand.cpp`
 - `tests/unit/test_ths4131.cpp`
 - `tests/unit/test_tra47.cpp`
+- `tests/unit/test_xspice_a_card.cpp`
 - `tests/wasm/gallery_reference.cpp`
 
 So "of N cells" below counts only the rows present. It is not a

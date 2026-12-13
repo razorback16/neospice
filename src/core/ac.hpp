@@ -19,6 +19,18 @@ struct ACResult {
     std::map<std::string, std::vector<std::complex<double>>> voltages;
     std::map<std::string, std::vector<std::complex<double>>> currents;
 
+    // Circuits whose plots use ngspice 47's vector list
+    // (uses_ngspice_vectors; empty otherwise): every analog vector in
+    // ngspice 47's order and spelling (ngspice_vectors), one value per
+    // frequency. The raw writer writes these after the frequency column.
+    struct Column {
+        std::string name;  // ngspice vector name
+        bool current = false;  // a branch equation
+        std::vector<std::complex<double>> values;
+    };
+    std::vector<Column> columns;
+    bool ngspice_columns = false;  // columns are set, even when empty
+
     const std::vector<std::complex<double>>& voltage(const std::string& node) const {
         auto it = find_signal(voltages, "v", node);
         if (it != voltages.end()) return it->second;

@@ -162,6 +162,31 @@ void accept_optran_step(Circuit& ckt, double optime, double ckt_time,
     }
 }
 
+// The source part of CKTaccept at an OPtran point (optran.c:449): VSRCaccept
+// and ISRCaccept in CKTaccept's order, device types in DEVices[] order and
+// then models and instances as CKTload visits them (cktaccept.c:24-35,
+// Circuit::device_load_order()). They run at CKTtime, which OPtran never
+// advances, with CKTstep = opstepsize (optran.c:363) for the TR and TF
+// defaults, CKTbreak as OPtran has it and CKTfinalTime as the analysis has
+// it, and they request their breakpoints from the analysis' table through
+// CKTsetBreak (`services`). Returns CKTsetBreak's first error, as
+// CKTaccept does (vsrcacct.c:139-141, isrcacct.c:115-150).
+int accept_optran_source_breaks(const Circuit& ckt, event::AnalogServices& services,
+                                double ckt_time, double min_break, bool ckt_break,
+                                double op_step) {
+    for (Device* dev : ckt.device_load_order()) {
+        std::optional<double> next;
+        if (auto* vs = dynamic_cast<VSource*>(dev))
+            next = vs->accept_pulse_breakpoint(ckt_time, min_break, op_step);
+        else if (auto* is = dynamic_cast<ISource*>(dev))
+            next = is->accept_pulse_breakpoint(ckt_time, min_break, ckt_break, op_step);
+        if (next) {
+            if (const int rc = services.set_break(*next)) return rc;
+        }
+    }
+    return 0;
+}
+
 void update_optran_source_time(Circuit& ckt, double t) {
     for (auto& dev : ckt.devices()) {
         if (auto* vs = dynamic_cast<VSource*>(dev.get())) {
@@ -853,7 +878,7 @@ namespace {
 //
 // OPtran inherits the analysis type (DC under .op) and keeps its time in a
 // local; CKTtime, and so the models' TIME, stays as CKTop found it. On
-// success CKTmode is left as optran.c leaves it (MODETRAN|MODEINITPRED);
+// success and on failure CKTmode is left as optran.c leaves it;
 // EVTop's trace reads it.
 NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
                                               std::vector<double>& solution,
@@ -866,7 +891,6 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
 
     const std::vector<double> entry_solution = solution;
     const StateCheckpoint entry_state = save_state(ckt);
-    const int saved_mode = ckt.integrator_ctx.mode;
     const double saved_time = ckt.integrator_ctx.current_time;
     const double saved_host_step = host.step;
     const double saved_host_delta = host.delta;
@@ -875,8 +899,8 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     // the transient's (dctran.c:161-164). Restored on every exit.
     const double saved_host_min_break = host.min_break;
 
-    const double op_step = opts.optran_step;
-    const double op_final = opts.optran_final;
+    const double op_step = opts.optran_step_for(true);
+    const double op_final = opts.optran_final_for(true);
     const int method = (opts.method == "gear") ? 1 : 0;
     // optran.c:363: CKTmaxStep = CKTstep = opstepsize.
     const double max_step = op_step;
@@ -916,8 +940,11 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
         std::copy_n(ckt.state0(), ns, ckt.state1());
         std::copy_n(ckt.state0(), ns, ckt.state2());
     }
-    // The mode of the first attempt (MODETRAN|MODEINITTRAN, optran.c:415)
-    // is set by fill_optran_integrator_context.
+    // optran.c:415: CKTmode = MODETRAN|MODEINITTRAN before nextTime, so the
+    // event iterations of the first point see it (OPtran runs inside CKTop
+    // only, without MODEUIC). fill_optran_integrator_context sets it again
+    // for the first attempt.
+    ckt.integrator_ctx.mode = MODETRAN_BIT | MODEINITTRAN_BIT;
 
     NewtonWorkspace workspace(ckt.pattern());
     SimOptions step_opts = opts;
@@ -927,8 +954,12 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     double optime = 0.0;
     int total_iterations = 0;
     NewtonResult last_result;
+    // CKTbreak: OPtran shares it with the analysis that called CKTop (DCtran
+    // sets it before CKTop, dctran.c:195) and leaves it as it is on return.
+    bool brk = ckt.integrator_ctx.ckt_break;
 
     auto finish = [&](bool ok, int rc) {
+        ckt.integrator_ctx.ckt_break = brk;
         cleanup_optran_devices(ckt);
         ckt.integrator_ctx.current_time = saved_time;
         host.step = saved_host_step;
@@ -941,7 +972,8 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
                                 last_result.worst_node_idx};
         }
         host.delta = saved_host_delta;
-        ckt.integrator_ctx.mode = saved_mode;
+        // CKTmode stays as the last attempt left it (optran.c:714, 738,
+        // 814-821); ckt_op restores its own context for the aids after it.
         solution = entry_solution;
         restore_state(ckt, entry_state);
         return NewtonResult{false, total_iterations + last_result.iterations,
@@ -949,11 +981,24 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     };
 
     for (;;) {
-        // nextTime (optran.c:432-489). CKTaccept of the analog devices ran
-        // when the point was accepted (see the retry loop); the initial
-        // state is not re-accepted, as in transient_operating_point.
+        // nextTime (optran.c:432-489). CKTaccept of the analog devices'
+        // states ran when the point was accepted (see the retry loop); the
+        // initial state is not re-accepted, as in transient_operating_point.
+        // The sources' breakpoint requests of CKTaccept (optran.c:449) run
+        // here, at every point and also at optime = 0, under DCtran only:
+        // they go to the transient's CKTbreaks, which carries them into the
+        // transient (with the sources' next-request times). Under DCop no
+        // breakpoint services are attached and they are not made; ngspice
+        // 47 would keep the sources' next-request times for a later .tran
+        // of the same run, which neospice resets (resolve_defaults).
+        if (event::AnalogServices* services = evt.analog_services()) {
+            const int rc = accept_optran_source_breaks(ckt, *services, saved_time, min_break,
+                                                       brk, op_step);
+            if (rc != 0) return finish(false, rc);
+        }
+        // optran.c:451-452, 466
         if (optime > opbreaks[0]) clr_break();
-        int brk = 0;  // CKTbreak
+        brk = false;
         host.mode = ckt.integrator_ctx.mode;
         evt.accept(optime);
         if (almost_equal_ulps(optime, op_final, 100)) return finish(true, event::kOk);
@@ -986,13 +1031,13 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
                 break;
         }
         if (optime + delta > opbreaks[0]) {
-            brk = 1;
+            brk = true;
             save_delta = delta;
             delta = opbreaks[0] - optime;
         }
         if (trace)
             trace->step_plan(evt, "optran", optime, delta, order, opbreaks[0], opbreaks[1],
-                             save_delta, brk);
+                             save_delta, brk ? 1 : 0);
 
         // optran.c:603-636: the event solution up to the next analog time
         // (the code of dctran.c:607-645 on opbreaks).
@@ -1153,8 +1198,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     // have failed.  Unlike diagonal pseudo-transient continuation, OPtran runs
     // the real transient companion models and returns the final transient state
     // as the operating point; it does not require a final singular DC solve.
-    const double op_step = opts.optran_step;
-    const double op_final = opts.optran_final;
+    const double op_step = opts.optran_step_for(false);
+    const double op_final = opts.optran_final_for(false);
     constexpr double kNewtonFailureDtFactor = 8.0;
     constexpr int kMaxOptranSteps = 200000;
 

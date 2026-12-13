@@ -66,10 +66,24 @@ struct SimOptions {
     double gminfactor = 10.0;  // .options gminfactor (CKTgminFactor)
     bool dyngmin = false;      // .options dyngmin front-end variable: only dynamic gmin
     // OPtran (optran.c): the state the 'optran' command sets.  ngspice 47
-    // runs it by default with step 100n and final time 10u.
+    // runs it by default with step 100n and final time 10u: cp_init's
+    // 'optran 1 1 1 100n 10u 0' reads both with INPevaluate (optran.c:155,
+    // 160), which forms mantissa * 10^exponent, so the values are
+    // 100 * 1e-9 and 10 * 1e-6, one ulp from the literals 100e-9 and 10e-6.
+    // Unset means that default. A set value is used by every OPtran.
     bool optran = true;
-    double optran_step  = 100e-9;
-    double optran_final = 10e-6;
+    std::optional<double> optran_step;
+    std::optional<double> optran_final;
+    // The OPtran step and final time of a circuit. The event OPtran uses the
+    // INPevaluate values above. The analog OPtran keeps the literals 100e-9
+    // and 10e-6, one ulp off (docs/source-compatibility.md, "OPtran default
+    // constants 1 ulp off (analog path)").
+    double optran_step_for(bool event_circuit) const {
+        return optran_step.value_or(event_circuit ? 100 * 1e-9 : 100e-9);
+    }
+    double optran_final_for(bool event_circuit) const {
+        return optran_final.value_or(event_circuit ? 10 * 1e-6 : 10e-6);
+    }
     std::string method = "trap"; // integration method: "trap" or "gear"
     bool verbose  = false;
     bool no_throw = false;           // if true, return partial result on non-convergence instead of throwing
@@ -140,6 +154,12 @@ struct IntegratorCtx {
     // DCtran calls CKTop, so OPtran inside the transient operating point
     // sees that value.
     double delmin = 0.0;
+    // CKTbreak as the event transient and its OPtran share it: DCtran sets 1
+    // before CKTop (dctran.c:195); OPtran clears it at every accepted point
+    // and sets it when a permanent breakpoint cuts its step (optran.c:466,
+    // 582-586), and ISRCaccept reads it (isrcacct.c:113-150). Only the event
+    // transient and the event OPtran read and write it.
+    bool ckt_break = false;
 
     double lte_coefficient() const {
         if (order <= 1) return 0.5;

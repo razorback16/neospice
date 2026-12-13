@@ -258,8 +258,21 @@ private:
     bool firsttime_ = true;
 
     // Hybrids.
-    std::map<int, XspiceHybridDevice*> devices_;      // by instance index
-    std::map<int, std::vector<int32_t>> analog_eqs_;  // input equations, conn/port order
+    // An analog input's equations: the value is x[pos] - x[neg] (-1 is
+    // ground).
+    struct InputEqs {
+        int32_t pos = -1;
+        int32_t neg = -1;
+    };
+    struct Hybrid {
+        XspiceHybridDevice* device = nullptr;
+        std::vector<InputEqs> eqs;  // input equations, conn/port order
+    };
+    // Hybrids with event ports by instance index (EVTtermInsert); analog-only
+    // instances by name, since MIFinit_inst gives each of them index 0
+    // (mif_inp2.c:686) and the golden's analog_call records carry that index.
+    std::map<int, Hybrid> event_hybrids_;
+    std::map<std::string, Hybrid> analog_hybrids_;
     std::unique_ptr<NumericMatrix> mat_;
     std::vector<double> rhs_;
     std::vector<double> voltages_;
@@ -385,11 +398,12 @@ private:
             auto* h = dynamic_cast<XspiceHybridDevice*>(dev);
             if (!h) continue;
             const MifInstance& inst = h->adapter().instance();
-            devices_[inst.inst_index] = h;
-            // The equation each analog input reads (MIFload, mifload.c:265-
-            // 288): the node voltage of a single-ended voltage port, the
-            // ibranch of a current port, in MIFsetup branch order.
-            std::vector<int32_t> eqs;
+            Hybrid hy;
+            hy.device = h;
+            // The equations each analog input reads (MIFload, mifload.c:265-
+            // 288): the node voltages of a voltage port, the ibranch of a
+            // current port in MIFsetup branch order, the branch of the source
+            // a %vnam port names (CKTfndBranch, mifsetup.c:368-377).
             std::size_t branch = 0;
             const auto& branches = h->adapter().branches();
             for (const MifConnData& conn : inst.conn) {
@@ -400,24 +414,37 @@ private:
                         (p.type == MifPortType::Voltage || p.type == MifPortType::DiffVoltage))
                         ++branch;
                     if (!conn.is_input) continue;
+                    InputEqs e;
                     switch (p.type) {
                     case MifPortType::Voltage:
+                    case MifPortType::DiffVoltage:
                     case MifPortType::Conductance:
-                        if (!(p.neg_node_str.empty() || p.neg_node_str == "0"))
-                            throw std::runtime_error(inst.name + ": differential analog input");
-                        eqs.push_back(ckt_.node_index(p.pos_node_str));
+                        e.pos = ckt_.node_index(p.pos_node_str);
+                        if (!p.neg_node_str.empty()) e.neg = ckt_.node_index(p.neg_node_str);
                         break;
                     case MifPortType::Current:
+                    case MifPortType::DiffCurrent:
                         if (branch >= branches.size())
                             throw std::runtime_error(inst.name + ": current input branch");
-                        eqs.push_back(branches[branch++]);
+                        e.pos = branches[branch++];
                         break;
+                    case MifPortType::VsourceCurrent: {
+                        const Device* src = ckt_.find_device_ptr(p.vsource_str);
+                        if (!src || src->branch_index() < 0)
+                            throw std::runtime_error(inst.name + ": %vnam source " + p.vsource_str);
+                        e.pos = src->branch_index();
+                        break;
+                    }
                     default:
                         throw std::runtime_error(inst.name + ": analog input port type");
                     }
+                    hy.eqs.push_back(e);
                 }
             }
-            analog_eqs_[inst.inst_index] = eqs;
+            if (inst.event_driven)
+                event_hybrids_[inst.inst_index] = std::move(hy);
+            else
+                analog_hybrids_[inst.name] = std::move(hy);
         }
         mat_ = std::make_unique<NumericMatrix>(ckt_.pattern());
         rhs_.assign(static_cast<std::size_t>(ckt_.num_vars()), 0.0);
@@ -447,27 +474,55 @@ private:
     // ("in", in conn/port order), in CKTmode `mode` at CKTtime `time` with
     // CKTdeltaOld `delta_old`.
     void analog_call(const et::Record& rec, long mode, double time, const double* delta_old) {
-        const int inst = static_cast<int>(rec["inst"].integer());
-        auto it = devices_.find(inst);
-        if (it == devices_.end()) diverge("analog_call of a non-hybrid: " + strip_n(rec.v));
+        Hybrid* hy = nullptr;
+        auto an = analog_hybrids_.find(rec["name"].str());
+        if (an != analog_hybrids_.end()) {
+            hy = &an->second;
+        } else {
+            auto ev = event_hybrids_.find(static_cast<int>(rec["inst"].integer()));
+            if (ev != event_hybrids_.end()) hy = &ev->second;
+        }
+        if (!hy) diverge("analog_call of a non-hybrid: " + strip_n(rec.v));
         IntegratorCtx ctx;
         ctx.mode = static_cast<int>(mode);
         ctx.current_time = time;
         for (int i = 0; i < 7; ++i) ctx.delta_old[i] = delta_old[i];
         ctx.options = &ckt_.options;
         const auto& ins = rec["in"].array();
-        const auto& eqs = analog_eqs_[inst];
+        const auto& eqs = hy->eqs;
         if (ins.size() != eqs.size()) diverge("analog_call input count: " + strip_n(rec.v));
-        for (std::size_t k = 0; k < eqs.size(); ++k) {
-            if (eqs[k] < 0) {  // ground
-                if (ins[k].real() != 0.0) diverge("nonzero input on ground: " + strip_n(rec.v));
-                continue;
+        // Solution values that give each input exactly: x[pos] - x[neg] ==
+        // in, a ground equation reading 0.
+        std::vector<int32_t> set;
+        auto is_set = [&](int32_t eq) { return std::find(set.begin(), set.end(), eq) != set.end(); };
+        auto value = [&](int32_t eq) { return eq < 0 ? 0.0 : voltages_[static_cast<std::size_t>(eq)]; };
+        auto assign = [&](int32_t eq, double v) {
+            if (eq < 0 || is_set(eq)) {
+                if (value(eq) != v) diverge("analog inputs disagree on an equation: " + strip_n(rec.v));
+                return;
             }
-            voltages_[static_cast<std::size_t>(eqs[k])] = ins[k].real();
+            voltages_[static_cast<std::size_t>(eq)] = v;
+            set.push_back(eq);
+        };
+        for (std::size_t k = 0; k < eqs.size(); ++k) {
+            const double in = ins[k].real();
+            const InputEqs& e = eqs[k];
+            if (e.neg < 0) {
+                assign(e.pos, in);
+            } else if (e.pos < 0) {
+                assign(e.neg, -in);
+            } else if (is_set(e.pos) && !is_set(e.neg)) {
+                assign(e.neg, value(e.pos) - in);
+            } else {
+                if (!is_set(e.neg)) assign(e.neg, 0.0);
+                assign(e.pos, in + value(e.neg));
+            }
+            if (value(e.pos) - value(e.neg) != in)
+                diverge("analog input not representable: " + strip_n(rec.v));
         }
         const IntegratorCtx* saved = tls_integrator_ctx;
         tls_integrator_ctx = &ctx;
-        it->second->evaluate(voltages_, *mat_, rhs_);
+        hy->device->evaluate(voltages_, *mat_, rhs_);
         tls_integrator_ctx = saved;
     }
 

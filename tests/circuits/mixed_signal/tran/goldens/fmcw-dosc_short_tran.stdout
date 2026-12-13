@@ -9,33 +9,6 @@ Note: gnd in a subcircuit is not set to 0 automatically
 
 Note: Compatibility modes selected: ps a
 
-Reducing trtol to 1 for xspice 'A' devices
-Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
-
-Using SPARSE 1.3 as Direct Linear Solver
-
-Initial Transient Solution
---------------------------
-
-Node                                   Voltage
-----                                   -------
-ain1                                        -1
-ain2                                        -1
-mout                                       3.3
-afout                                      3.3
-vin2#branch                                  0
-vin1#branch                                  0
-auto_dac2#branch_1_0                         0
-
-
-No. of Data Rows : 4325
-
-
-
-
-FFT: Time span: 0.04001 s, input length: 4001, zero padding: 95
-FFT: Frequency resolution: 24.9938 Hz, output length: 2049
-maxout              =  5.29493e-01 at=  2.44141e+01
 binary raw file "op.raw"
 Reducing trtol to 1 for xspice 'A' devices
 Doing analysis at TEMP = 27.000000 and TNOM = 27.000000

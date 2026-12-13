@@ -67,7 +67,8 @@ struct DCResult {
 
     SimStatus status;
 
-    // Circuits with XSPICE event instances only (empty otherwise).
+    // Circuits whose plots use ngspice 47's vector list (uses_ngspice_vectors:
+    // event instances or XSPICE MIF devices; empty otherwise).
     //
     // `columns`: every analog vector of the operating point in ngspice 47's
     // order (node equations, then branch equations in CKTsetup order), each
@@ -92,6 +93,18 @@ struct DCSweepResult {
     std::vector<double> sweep_values;
     std::map<std::string, std::vector<double>> voltages;
     std::map<std::string, std::vector<double>> currents;
+
+    // Circuits whose plots use ngspice 47's vector list
+    // (uses_ngspice_vectors; empty otherwise): every analog vector in
+    // ngspice 47's order and spelling (ngspice_vectors), one value per sweep
+    // point. The raw writer writes these after the sweep column.
+    struct Column {
+        std::string name;  // ngspice vector name
+        bool current = false;  // a branch equation
+        std::vector<double> values;
+    };
+    std::vector<Column> columns;
+    bool ngspice_columns = false;  // columns are set, even when empty
 
     const std::vector<double>& voltage(const std::string& node) const {
         auto it = find_signal(voltages, "v", node);
@@ -172,10 +185,14 @@ class ISolver;
 /// only with dyngmin; above 1 spice3 gmin), source stepping (srcsteps: 1
 /// Gillespie, above 1 spice3) and OPtran.  The neospice-only aids run only
 /// after all of these have failed.  `status` records the stage that
-/// converged.
+/// converged.  `rc`, when given, takes CKTop's return code: 0 on success
+/// (a neospice-only aid included), OPtran's E_TIMESTEP (106) when it ran
+/// and failed (optran.c:814-821), else the code CKTop had before OPtran
+/// (cktop.c:47, 93-96): 1 when no stage ran, E_ITERLIM (103) otherwise.
 NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution,
                     int firstmode, int continuemode, SimStatus& status,
-                    NewtonWorkspace* workspace = nullptr, int first_iter_mode = -1);
+                    NewtonWorkspace* workspace = nullptr, int first_iter_mode = -1,
+                    int* rc = nullptr);
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params);
 

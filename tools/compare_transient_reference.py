@@ -63,7 +63,9 @@ Statuses (plan decision D9, design section 5), one per case:
                             neospice fails with the same failure
                             (compare_digital_reference.front_end_parity; a
                             failure kind it does not name needs ngspice's last
-                            diagnostic line in neospice's output).
+                            diagnostic line in neospice's output, or, when that
+                            line is "Error: circuit not parsed.", the error
+                            line before it).
   analysis_failure_parity   ngspice 47 failed in the analysis (non-zero exit or
                             history rc) and neospice fails too, printing each
                             of ngspice's key messages (phase 2 keys plus
@@ -754,13 +756,15 @@ def classify(golden, neo, init_time=0.0, uic=None, category=None):
     neo_completed = (neo['returncode'] == 0 and bool(neo_plots) and
                      all(p['complete'] for p in neo_plots))
     if outcome == 'front_end_failure':
-        ref = dict(diagnostics=rke.collect_diagnostics(golden['stdout'], golden['stderr']))
+        ref = dict(diagnostics=rke.collect_diagnostics(golden['stdout'], golden['stderr']),
+                   streams=dict(stdout=golden['stdout'], stderr=golden['stderr']))
         ok, detail = cdr.front_end_parity(
             ref, dict(neo, completed=neo_completed))
         if not ok and detail.get('ngspice_failure') == 'other' and not neo_completed and \
                 neo['returncode'] not in (0, None) and detail.get('ngspice_key'):
             # A failure kind compare_front_end does not name: its key is
-            # ngspice's last diagnostic line (compare_front_end.ngspice_failure),
+            # ngspice's last diagnostic line, or the error line before an
+            # "Error: circuit not parsed." (compare_front_end.ngspice_failure),
             # which neospice must print, as for an unnamed analysis failure.
             ok = detail['ngspice_key'].strip().lower() in neo_text.lower()
         out.update(detail)

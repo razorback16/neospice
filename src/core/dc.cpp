@@ -28,6 +28,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/asrc/asrc_device.hpp"
 #include "devices/xspice_hybrid/xspice_hybrid.hpp"
 #include "event/event_result.hpp"
+#include "event/trace_writer.hpp"
 #include "core/ckt_mode.hpp"
 #include <algorithm>
 #include <cfloat>
@@ -55,12 +56,22 @@ static SimOptions direct_attempt_options(const SimOptions& opts) {
 // attempt; the stage that converged is recorded in `status`.
 NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution,
                     int firstmode, int continuemode, SimStatus& sim_status,
-                    NewtonWorkspace* workspace, int first_iter_mode) {
+                    NewtonWorkspace* workspace, int first_iter_mode, int* rc) {
     const int32_t n = ckt.num_vars();
     const int base_mode = firstmode & ~INITF_MASK;
     const SimOptions& o = ckt.options;
     ckt.integrator_ctx.options = &ckt.options;
     NewtonResult result;
+    // CKTop's `converged` before OPtran: 1 when no stage ran (cktop.c:47),
+    // else the failed stage's error. OPtran replaces it when it runs.
+    const bool no_stage = o.noopiter && o.gminsteps < 1 && o.srcsteps < 1;
+    int fail_rc = no_stage ? 1 : 103 /* E_ITERLIM */;
+    struct RcOut {
+        int* out;
+        const NewtonResult& result;
+        const int& fail_rc;
+        ~RcOut() { if (out) *out = result.converged ? 0 : fail_rc; }
+    } rc_out{rc, result, fail_rc};
 
     auto record = [&](ConvergenceMethod method, const char* warning) {
         sim_status.converged = true;
@@ -178,14 +189,23 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     std::unique_ptr<NeoSolver> solver_before_optran;
     if (neo_solver && o.optran) solver_before_optran = neo_solver->clone();
     if (attempt("op-transient (OPtran)", [&] {
-            // CKTop's `converged` before OPtran: 1 when no stage ran
-            // (cktop.c:47), else the failed stage's error.
-            const bool no_stage = o.noopiter && o.gminsteps < 1 && o.srcsteps < 1;
-            return transient_operating_point(ckt, solver, solution, ckt.options,
-                                             no_stage ? 1 : 103 /* E_ITERLIM */);
+            return transient_operating_point(ckt, solver, solution, ckt.options, fail_rc);
         })) {
         record(ConvergenceMethod::OP_TRANSIENT, "op-transient (OPtran) used");
         return result;
+    }
+    // cktop.c:96-99. A selected OPtran fails only with E_TIMESTEP
+    // (optran.c:814-821; its CKTtrunc errors and the txl/cpl code 1111 have
+    // no neospice counterpart, and its CKTaccept asks for no breakpoint
+    // before CKTtime), so the "cause unrecorded"
+    // branch (cktop.c:100-101) is not reached; a deselected OPtran returns
+    // CKTop's earlier result and prints nothing. Only event runs report
+    // ngspice's messages (cli/main.cpp prints their warnings); an analog
+    // circuit's status keeps the neospice stages only.
+    if (o.optran) {
+        fail_rc = 106;  // E_TIMESTEP
+        if (ckt.has_event_instances())
+            sim_status.warnings.push_back("Error: Transient op failed, timestep too small");
     }
 
     // Here ngspice 47 reports that the operating point could not be found.
@@ -193,6 +213,7 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     // only after the whole reference sequence has failed, so a circuit that
     // any reference stage solves never reaches them. They start from the
     // state the reference stages left before OPtran.
+    const int optran_fail_mode = ckt.integrator_ctx.mode;
     ckt.integrator_ctx = ctx_before_optran;
     if (solver_before_optran) *neo_solver = std::move(*solver_before_optran);
     std::vector<char> pinned(n, 0);
@@ -372,6 +393,10 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     }
     // Every reference stage returned above when it converged.
     sim_status.neospice_only_aid = result.converged;
+    // When the aids fail too, an event circuit's CKTmode is the one 47's
+    // failed OPtran left (optran.c:714, 738), which EVTop's trace records.
+    if (!result.converged && o.optran && ckt.has_event_instances())
+        ckt.integrator_ctx.mode = optran_fail_mode;
     if (!result.converged) {
         sim_status.converged = false;
         sim_status.iterations = result.iterations;
@@ -451,6 +476,20 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
         // then DCop's XSPICE branch (dcop.c:60-124).
         event::EventKernel& kernel = *ckt.event_kernel();
         kernel.setup("op");
+        // The trace writer's CKTnoncon for the analog_call records (see
+        // XspiceHybridDevice::ckt_noncon), while DCop runs.
+        auto* writer = dynamic_cast<event::EventTraceWriter*>(kernel.trace_sink());
+        struct NonconScope {
+            event::EventTraceWriter* writer;
+            ~NonconScope() {
+                if (writer) writer->set_noncon_source(nullptr);
+            }
+        } noncon_scope{writer};
+        if (writer)
+            writer->set_noncon_source([&kernel, &ckt]() {
+                return XspiceHybridDevice::ckt_noncon(ckt.device_load_order(),
+                                                      kernel.mif().instance);
+            });
         const event::EventOpResult evt = event::event_dcop(
             ckt, *solver, solution, uic_bit, sim_status,
             reuse ? reuse->dc_workspace.get() : nullptr);
@@ -459,9 +498,13 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
         event_rc = evt.rc;
         ckt.set_job_rhs_old(solution);
         if (!result.converged && !ckt.options.no_throw) {
-            // doAnalyses reports E_ITERLIM as "iteration limit reached".
+            // doAnalyses reports E_ITERLIM as "iteration limit reached"
+            // (sperror.c:66) and an OPtran E_TIMESTEP with the errMsg OPtran
+            // set, CKTtrouble(ckt, "Timestep too small") (optran.c:818).
             throw SimulationError(evt.rc == event::kErrIterLim
                                       ? "DC operating point failed: iteration limit reached"
+                                  : evt.rc == event::kErrTimestep
+                                      ? "DC operating point failed: Timestep too small"
                                       : "DC operating point failed to converge",
                                   sim_status);
         }
@@ -514,15 +557,18 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
                 add_dc_current(br, ltra->branch_current_key(suffix));
     }
 
-    // Circuits with event instances: the ngspice 47 vector list in equation
-    // order (CKTnodes: the node equations, then the current equations in the
-    // order CKTsetup made them, cktmkcur.c/CKTlinkEq), which is the order
-    // of the raw file (outitf.c beginPlot/fileInit_pass2), and the event
-    // node values EVTop_save left (evtop.c:211-278).
-    if (ckt.has_event_instances()) {
+    // Circuits with event instances or XSPICE MIF devices: the ngspice 47
+    // vector list in equation order (CKTnodes: the node equations, then the
+    // current equations in the order CKTsetup made them, cktmkcur.c/
+    // CKTlinkEq), which is the order of the raw file (outitf.c beginPlot/
+    // fileInit_pass2). With event instances also the event node values
+    // EVTop_save left (evtop.c:211-278).
+    if (uses_ngspice_vectors(ckt)) {
         dc_result.ngspice_columns = true;
         for (const NgspiceVector& v : ngspice_vectors(ckt))
             dc_result.columns.push_back({v.name, v.current, solution[v.equation]});
+    }
+    if (ckt.has_event_instances()) {
         if (event_op) {
             dc_result.events = event::make_event_result(*ckt.event_kernel(), "dcop");
             dc_result.events->rc = event_rc;
@@ -853,10 +899,27 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
             sc_slots.push_back({key, br});
     };
     for (const auto& dev : ckt.devices()) {
+        if (dynamic_cast<const XspiceHybridDevice*>(dev.get())) continue;
         add_sweep_slot(dev->branch_index(), dev->branch_current_key());
         if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
             for (const auto& [suffix, br] : ltra->published_port_currents())
                 add_sweep_slot(br, ltra->branch_current_key(suffix));
+    }
+    // The MIFsetup branches of the XSPICE MIF devices under their raw-file
+    // labels: i(<name>), v(<name>#ibranch_<c>_<p>).
+    for (const HybridResultVector& hv : hybrid_result_vectors(ckt)) {
+        if (hv.voltage)
+            sv_slots.push_back({hv.key, hv.equation});
+        else
+            add_sweep_slot(hv.equation, hv.key);
+    }
+    // The ngspice 47 vector list (raw-file order and spelling).
+    std::vector<NgspiceVector> sweep_vectors;
+    if (uses_ngspice_vectors(ckt)) {
+        sweep_result.ngspice_columns = true;
+        sweep_vectors = ngspice_vectors(ckt);
+        for (const NgspiceVector& v : sweep_vectors)
+            sweep_result.columns.push_back({v.name, v.current, {}});
     }
 
     std::vector<std::vector<double>*> sv_ptrs, sc_ptrs;
@@ -876,6 +939,8 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
             sv_ptrs[k]->push_back(solution[sv_slots[k].idx]);
         for (std::size_t k = 0; k < sc_slots.size(); ++k)
             sc_ptrs[k]->push_back(solution[sc_slots[k].idx]);
+        for (std::size_t k = 0; k < sweep_vectors.size(); ++k)
+            sweep_result.columns[k].values.push_back(solution[sweep_vectors[k].equation]);
 
         // Dense node voltage array (ALL nodes, including internal)
         for (int32_t i = 0; i < num_nodes; ++i)

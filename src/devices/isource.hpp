@@ -78,6 +78,14 @@ public:
         if (func_ != SourceFunction::PULSE) return std::nullopt;
         return pulse_.isrc_breakpoint(t, at_break);
     }
+    /// ISRCaccept with CKTstep = `step`: OPtran sets CKTstep to its own step
+    /// size (optran.c:363) and ISRCaccept takes the TR and TF defaults from
+    /// CKTstep at every call (isrcacct.c:62-67). PW and PER keep CKTfinalTime.
+    std::optional<double> accept_pulse_breakpoint(double t, double min_break, bool at_break,
+                                                  double step) {
+        if (func_ != SourceFunction::PULSE) return accept_pulse_breakpoint(t, min_break, at_break);
+        return pulse_spec_.resolved(step, tstop_).isrc_breakpoint(t, at_break);
+    }
 
     /// Return the source function type (DC, PULSE, SIN, etc.).
     SourceFunction source_function() const { return func_; }

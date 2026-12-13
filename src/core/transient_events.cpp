@@ -148,10 +148,10 @@ void accept_step_evt(const std::vector<AcceptDevice>& devs, const CachedDevicePt
 }
 
 // The trace writer's CKTnoncon while it is attached to this run: the
-// CKTnoncon increments of the hybrids loaded so far in the current CKTload
+// CKTnoncon increments of the devices loaded so far in the current CKTload
 // (CKTnoncon is zeroed before each CKTload, niiter.c:71), up to the instance
-// whose MIFload is now running (g_mif_info.instance, mifload.c:247). The
-// analog devices of neospice do not count CKTnoncon.
+// whose MIFload is now running (g_mif_info.instance, mifload.c:247); see
+// XspiceHybridDevice::ckt_noncon.
 struct NonconScope {
     event::EventTraceWriter* writer = nullptr;
     ~NonconScope() {
@@ -210,20 +210,12 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     // writer's CKTnoncon source.
     event::EventTraceSink* trace = evt.trace_sink();
     auto* writer = dynamic_cast<event::EventTraceWriter*>(trace);
-    std::vector<const XspiceHybridDevice*> hybrid_loads;  // load order
-    for (const Device* dev : ckt.device_load_order())
-        if (auto* h = dynamic_cast<const XspiceHybridDevice*>(dev)) hybrid_loads.push_back(h);
     NonconScope noncon_scope;
     if (writer) {
         writer->write_header(evt, "tran");
         noncon_scope.writer = writer;
-        writer->set_noncon_source([&evt, &hybrid_loads]() {
-            int noncon = 0;
-            for (const XspiceHybridDevice* h : hybrid_loads) {
-                noncon += h->adapter().noncon();
-                if (&h->adapter().instance() == evt.mif().instance) break;
-            }
-            return noncon;
+        writer->set_noncon_source([&evt, &ckt]() {
+            return XspiceHybridDevice::ckt_noncon(ckt.device_load_order(), evt.mif().instance);
         });
     }
     auto write_history = [&](int rc) {
@@ -245,6 +237,12 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     // ---------------------------------------------------------------
     // 1. Operating point: EVTop (dctran.c:224-233)
     // ---------------------------------------------------------------
+    // The sources' TR/TF/PW/PER defaults (CKTstep, CKTfinalTime) and their
+    // next-request times are set up before the operating point: an OPtran
+    // inside it runs VSRCaccept / ISRCaccept (optran.c:449), whose
+    // breakpoints and next-request times carry into the transient
+    // (vsrcacct.c:136-145, VSRCbreak_time).
+    resolve_source_defaults(ckt, tstep, tstop);
     update_source_time(ckt, 0.0);
     ckt.set_job_uic(uic);
     std::vector<double> solution =
@@ -258,7 +256,10 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     } delmin_scope{ckt.integrator_ctx};
     ckt.integrator_ctx.delmin = delmin;
 
-    // dctran.c:171-176, 193-194, 217-221
+    // dctran.c:171-176, 193-195, 217-221. CKTbreak = 1 (dctran.c:195) is
+    // shared with an OPtran inside the operating point, which leaves it as
+    // it ends (optran.c:466, 582-586).
+    ckt.integrator_ctx.ckt_break = true;
     hooks.begin_op();
     // CKTic and DEVsetic, as compute_dc_operating_point does.
     seed_nodeset_ic(ckt, solution);
@@ -301,8 +302,13 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
         ckt.set_job_rhs_old(solution);
         write_history(op.rc);
         if (!ckt.options.no_throw)
+            // doAnalyses reports E_ITERLIM as "iteration limit reached"
+            // (sperror.c:66) and an OPtran E_TIMESTEP with the errMsg OPtran
+            // set, CKTtrouble(ckt, "Timestep too small") (optran.c:818).
             throw SimulationError(op.rc == event::kErrIterLim
                                       ? "Transient operating point failed: iteration limit reached"
+                                  : op.rc == event::kErrTimestep
+                                      ? "Transient operating point failed: Timestep too small"
                                       : "Transient operating point failed to converge",
                                   failure);
         tran_result.status = failure;
@@ -400,11 +406,10 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
             std::copy_n(ckt.state0(), ns, ckt.state3());
         }
     }
-    resolve_source_defaults(ckt, tstep, tstop);
 
     double delta = std::min(tstop / 100.0, tstep) / 10.0;  // CKTdelta (dctran.c:134)
     double time = 0.0;              // CKTtime
-    bool ckt_break = true;          // CKTbreak (dctran.c:183)
+    bool ckt_break = ckt.integrator_ctx.ckt_break;  // CKTbreak (dctran.c:195, OPtran)
     bool firsttime = true;
     int order = 1;                  // CKTorder (dctran.c:304)
     double delta_old[7];            // CKTdeltaOld (dctran.c:306-308)
@@ -469,6 +474,9 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     // 4. Time stepping
     // ---------------------------------------------------------------
     while (!finished) {
+        // CKTtime for the breakpoint calls of resume (the UIC breakpoint and
+        // the throw-out loop), which TranBreakServices reads from the host.
+        evt.host().time = time;
         // resume (dctran.c:480)
         delta = std::min(delta, max_step);
         // dctran.c:483-485

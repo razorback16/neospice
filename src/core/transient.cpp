@@ -32,6 +32,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include "core/ckt_mode.hpp"
+#include "core/ngspice_vectors.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -183,6 +184,14 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     tran_result.status.source_steps = op_status.source_steps;
     tran_result.status.warnings = op_status.warnings;
     auto slots = build_extraction_slots(ckt, num_nodes, n);
+    // Circuits with XSPICE MIF devices: the ngspice 47 vector list (raw-file
+    // order and spelling, core/ngspice_vectors.hpp).
+    std::vector<NgspiceVector> vectors;
+    if (uses_ngspice_vectors(ckt)) {
+        tran_result.ngspice_columns = true;
+        vectors = ngspice_vectors(ckt);
+        for (const NgspiceVector& v : vectors) tran_result.columns.push_back({v.name, v.current, {}});
+    }
 
     std::vector<std::vector<double>*> v_ptrs, c_ptrs;
     for (auto& s : slots.v_slots)
@@ -225,6 +234,8 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
             }
         }
         std::vector<double>().swap(point_rows);
+        for (std::size_t k = 0; k < vectors.size(); ++k)
+            tran_result.columns[k].values = columns[vectors[k].equation];
         // Named slots normally have distinct keys. If two share a vector, keep
         // the point-major interleaving of a per-point push_back.
         std::vector<std::vector<double>*> named(v_ptrs);

@@ -1,0 +1,17 @@
+PWL vectors with inner parentheses (ngspice examples/xspice digital_models1)
+* V and I sources, each written with and without the inner parentheses
+v1 a 0 DC PWL( (0 0.0) (2 0.0) (2.0000000001 1.0) (3 1.0) )
+v2 b 0 DC PWL(0 0.0 2 0.0 2.0000000001 1.0 3 1.0)
+v3 c 0 PWL( (0 0.0) (1.0 0.0) (1.0000000001 1.0) (2 1.0)
++          (2.0000000001 0.0) (3 0.0) (3.0000000001 1.0) (4 1.0) )
+i1 0 d DC PWL( (0 0) (0.5 1m) (1.5 -2m) (4 3m) )
+i2 0 e pwl(0 0 0.5 1m 1.5 -2m 4 3m)
+i3 0 f pwl((0 0)(1 1m)(2 0)) r=0
+r1 a 0 1k
+r2 b 0 1k
+r3 c 0 1k
+r4 d 0 1k
+r5 e 0 1k
+r6 f 0 1k
+.tran 10m 4
+.end

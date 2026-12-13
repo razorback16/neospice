@@ -17,6 +17,8 @@ NgspiceDeviceType XspiceHybridDevice::device_type_for(std::string_view spice_mod
     if (name == "dac_bridge") return NgspiceDeviceType::xspice_dac_bridge;
     if (name == "bidi_bridge") return NgspiceDeviceType::xspice_bidi_bridge;
     if (name == "d_osc") return NgspiceDeviceType::xspice_d_osc;
+    if (name == "gain") return NgspiceDeviceType::xspice_gain;
+    if (name == "summer") return NgspiceDeviceType::xspice_summer;
     return NgspiceDeviceType::unknown;
 }
 
@@ -45,8 +47,11 @@ void XspiceHybridDevice::declare_internal_nodes(Circuit& ckt) {
     if (found) pass_trailer_ = (last_hybrid == this);
 }
 
+// MIFsetup's CKTmkCur calls and CKTfndBranch lookups (mifsetup.c:301-380).
+// An instance that creates no branch still runs them: a %vnam input reads the
+// branch of the source it names (mifsetup.c:368-377).
 void XspiceHybridDevice::assign_branch_index(int32_t& next) {
-    if (adapter_.branches().empty() && adapter_.num_branches() > 0) adapter_.assign_branches(next);
+    if (adapter_.branches().empty()) adapter_.assign_branches(next);
 }
 
 // The ngspice 47 vector name of every created branch, in creation order:
@@ -97,9 +102,27 @@ event::MifAnalogLoad::LoadInputs XspiceHybridDevice::load_inputs() const {
         in.omega = 2.0 * M_PI * ctx->ac_freq;  // CKTomega; ac_freq is in hertz
         if (ctx->options) in.temp = ctx->options->temp;
     }
+    // CKTstep and CKTfinalTime (mifload.c:211-214): the event transient
+    // publishes TSTEP and TSTOP, and OPtran its opstepsize as CKTstep
+    // (optran.c:363) with CKTfinalTime unchanged; .op leaves both as the
+    // circuit has them.
+    const event::HostState& host = adapter_.kernel().host();
+    in.step = host.step;
+    in.final_time = host.final_time;
     in.type_leader = type_leader_;
     in.pass_trailer = pass_trailer_;
     return in;
+}
+
+int XspiceHybridDevice::ckt_noncon(const std::vector<Device*>& load_order,
+                                   const event::MifInstance* current) {
+    int noncon = 0;
+    for (const Device* dev : load_order) {
+        noncon += dev->last_load_noncon();
+        if (const auto* h = dynamic_cast<const XspiceHybridDevice*>(dev))
+            if (&h->adapter().instance() == current) return noncon;
+    }
+    return 0;
 }
 
 void XspiceHybridDevice::evaluate(const std::vector<double>& voltages, NumericMatrix& mat,

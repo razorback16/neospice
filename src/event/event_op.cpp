@@ -93,11 +93,14 @@ EventOpResult event_op(Circuit& ckt, ISolver& solver, std::vector<double>& solut
     if (trace) trace->op_begin(kernel, firstmode, continuemode, first_call);
 
     // A full CKTop (ckt_op); `status` keeps the last one's statistics.
+    // It returns CKTop's code: OPtran's E_TIMESTEP passes through
+    // (cktop.c:93-104, evtop.c:136-144).
     auto full_op = [&]() {
         status.neospice_only_aid = false;
+        int rc = kOk;
         out.analog = ckt_op(ckt, solver, solution, static_cast<int>(firstmode),
-                            static_cast<int>(continuemode), status, workspace);
-        return out.analog.converged ? kOk : kErrIterLim;
+                            static_cast<int>(continuemode), status, workspace, -1, &rc);
+        return rc;
     };
 
     bool firstime = true;

@@ -203,8 +203,38 @@ static void write_plot_dc(FILE* fp, const DCResult& result,
     }
 }
 
+// An AC sweep with ngspice 47's vector list (uses_ngspice_vectors): the
+// frequency, then every column in order, labelled as outitf.c labels it.
+static void write_plot_ac_columns(FILE* fp, const ACResult& result, const std::string& title) {
+    std::vector<RawVar> vars;
+    vars.reserve(result.columns.size() + 1);
+    vars.push_back({"frequency", "frequency", true});
+    for (const auto& c : result.columns) {
+        RawVariable v = ngspice_raw_variable(c.name);
+        vars.push_back({v.label, v.type});
+    }
+    const std::size_t npoints = result.frequency.size();
+    write_plot_header(fp, title, "AC Analysis", true, vars, npoints);
+    std::vector<double> row(2 * vars.size());
+    for (std::size_t pt = 0; pt < npoints; ++pt) {
+        row[0] = result.frequency[pt];
+        row[1] = 0.0;
+        for (std::size_t c = 0; c < result.columns.size(); ++c) {
+            const auto& values = result.columns[c].values;
+            const std::complex<double> v = pt < values.size() ? values[pt] : 0.0;
+            row[2 + 2 * c] = v.real();
+            row[2 + 2 * c + 1] = v.imag();
+        }
+        std::fwrite(row.data(), sizeof(double), row.size(), fp);
+    }
+}
+
 static void write_plot_ac(FILE* fp, const ACResult& result,
                           const std::string& title) {
+    if (result.ngspice_columns) {
+        write_plot_ac_columns(fp, result, title);
+        return;
+    }
     std::vector<std::string> var_names;
     std::vector<int> var_types;
     var_names.push_back("frequency");
@@ -257,8 +287,37 @@ static void write_plot_ac(FILE* fp, const ACResult& result,
     }
 }
 
+// A DC sweep with ngspice 47's vector list (uses_ngspice_vectors): the
+// sweep variable as for every DC sweep, then every column in order,
+// labelled as outitf.c labels it.
+static void write_plot_dc_sweep_columns(FILE* fp, const DCSweepResult& result,
+                                        const std::string& title) {
+    std::vector<RawVar> vars;
+    vars.reserve(result.columns.size() + 1);
+    vars.push_back({result.sweep_var, "sweep"});
+    for (const auto& c : result.columns) {
+        RawVariable v = ngspice_raw_variable(c.name);
+        vars.push_back({v.label, v.type});
+    }
+    const std::size_t npoints = result.sweep_values.size();
+    write_plot_header(fp, title, "DC transfer characteristic", false, vars, npoints);
+    std::vector<double> row(vars.size());
+    for (std::size_t pt = 0; pt < npoints; ++pt) {
+        row[0] = result.sweep_values[pt];
+        for (std::size_t c = 0; c < result.columns.size(); ++c) {
+            const auto& values = result.columns[c].values;
+            row[c + 1] = pt < values.size() ? values[pt] : 0.0;
+        }
+        std::fwrite(row.data(), sizeof(double), row.size(), fp);
+    }
+}
+
 static void write_plot_dc_sweep(FILE* fp, const DCSweepResult& result,
                                 const std::string& title) {
+    if (result.ngspice_columns) {
+        write_plot_dc_sweep_columns(fp, result, title);
+        return;
+    }
     std::vector<std::string> var_names;
     std::vector<int> var_types;
     var_names.push_back(result.sweep_var);

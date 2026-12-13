@@ -18,7 +18,7 @@
 // The circuit driver publishes the analysis type and the other g_mif_info
 // fields through the kernel (EventKernel::mif()); the mode, time and
 // previous steps come from tls_integrator_ctx, the temperature from its
-// options.
+// options, CKTstep and CKTfinalTime from the kernel's host state.
 #include "devices/device.hpp"
 #include "event/mif_analog_load.hpp"
 
@@ -50,6 +50,9 @@ public:
     void declare_internal_nodes(Circuit& ckt) override;
 
     int32_t extra_vars() const override { return adapter_.num_branches(); }
+    // MIFsetup's CKTmkCur calls and CKTfndBranch lookups (mifsetup.c:301-
+    // 380), also for an instance whose only analog input names a voltage
+    // source (%vnam) and that creates no branch.
     void assign_branch_index(int32_t& next) override;
     int32_t branch_index() const override {
         return adapter_.branches().empty() ? -1 : adapter_.branches().front();
@@ -78,6 +81,17 @@ public:
     bool has_trunc() const override { return false; }
     // CKTnoncon from MIFload's input limiting and cm_analog_not_converged.
     bool device_converged() const override { return adapter_.noncon() == 0; }
+    int last_load_noncon() const override { return adapter_.noncon(); }
+
+    // CKTnoncon while the MIFload of `current` runs (g_mif_info.instance,
+    // mifload.c:247): NIiter zeroes it before CKTload (niiter.c:71) and the
+    // devices load in `load_order` (Circuit::device_load_order(), the
+    // DEVices[] order of cktload.c:70-75), so it is the sum of
+    // last_load_noncon() over the devices up to and including the hybrid of
+    // `current`. For the event trace's analog_call records; 0 when no hybrid
+    // of `current` is in `load_order`.
+    static int ckt_noncon(const std::vector<Device*>& load_order,
+                          const event::MifInstance* current);
 
     event::MifAnalogLoad& adapter() { return adapter_; }
     const event::MifAnalogLoad& adapter() const { return adapter_; }

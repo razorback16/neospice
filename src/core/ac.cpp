@@ -18,7 +18,9 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/convergence.hpp"
 #include "core/neo_solver.hpp"
 #include "core/ckt_mode.hpp"
+#include "core/ngspice_vectors.hpp"
 #include "devices/ltra.hpp"
+#include "devices/xspice_hybrid/xspice_hybrid.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
 #include <chrono>
@@ -193,15 +195,33 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
             current_slots.push_back({key, br});
     };
     for (auto& dev : ckt.devices()) {
+        if (dynamic_cast<const XspiceHybridDevice*>(dev.get())) continue;
         add_current(dev->branch_index(), dev->branch_current_key());
         if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
             for (const auto& [suffix, br] : ltra->published_port_currents())
                 add_current(br, ltra->branch_current_key(suffix));
     }
+    // The MIFsetup branches of the XSPICE MIF devices under their raw-file
+    // labels: i(<name>), v(<name>#ibranch_<c>_<p>).
+    for (const HybridResultVector& hv : hybrid_result_vectors(ckt)) {
+        if (hv.voltage)
+            voltage_slots.push_back({hv.key, hv.equation});
+        else
+            add_current(hv.equation, hv.key);
+    }
 
     // Prepare result + cache direct pointers for zero-lookup frequency loop
     ACResult ac_result;
     ac_result.frequency = freqs;
+    // The ngspice 47 vector list (raw-file order and spelling).
+    std::vector<NgspiceVector> ac_vectors;
+    if (uses_ngspice_vectors(ckt)) {
+        ac_result.ngspice_columns = true;
+        ac_vectors = ngspice_vectors(ckt);
+        for (const NgspiceVector& v : ac_vectors)
+            ac_result.columns.push_back(
+                {v.name, v.current, std::vector<std::complex<double>>(freqs.size())});
+    }
     for (auto& vs : voltage_slots)
         ac_result.voltages[vs.key].resize(freqs.size());
     for (auto& cs : current_slots)
@@ -260,6 +280,10 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         for (std::size_t k = 0; k < current_slots.size(); ++k) {
             int32_t br = current_slots[k].branch_idx;
             c_ptrs[k][fi] = {rhs_z[2*br], rhs_z[2*br+1]};
+        }
+        for (std::size_t k = 0; k < ac_vectors.size(); ++k) {
+            const int32_t eq = ac_vectors[k].equation;
+            ac_result.columns[k].values[fi] = {rhs_z[2 * eq], rhs_z[2 * eq + 1]};
         }
 
         // Dense node voltage array (ALL nodes, including internal)

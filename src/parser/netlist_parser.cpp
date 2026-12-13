@@ -33,6 +33,7 @@
 #include "devices/ccvs_nonlinear.hpp"
 #include "devices/cccs_nonlinear.hpp"
 #include "devices/xspice_pwl.hpp"
+#include "devices/xspice_analog/xspice_analog.hpp"
 #include "devices/xspice_xfer.hpp"
 #include "event/elaborate.hpp"
 #include "event/models/registry.hpp"
@@ -655,6 +656,38 @@ std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
             catch (...) { break; }
         }
         return values;
+    }
+
+    // A '(' before the first ')' opens an inner group, as in
+    // `PWL( (0 0.0) (2 0.0) )`. ngspice 47 reads the vector with
+    // INPgetValue (IF_REALVEC, inpgval.c:36-61), whose INPevaluate takes
+    // each number with INPgetUTok; that skips '(' and ')' before a token
+    // and ends a token at them (inpgtok.c:41-57, 65-80), so the inner
+    // parentheses only separate numbers. The vector is every number up to
+    // the ')' that closes the outer group; parentheses inside a {..}
+    // expression belong to it.
+    if (joined.find('(', open + 1) < close) {
+        int depth = 0;
+        int brace = 0;
+        size_t outer = std::string::npos;
+        for (size_t k = open; k < joined.size() && outer == std::string::npos; ++k) {
+            const char c = joined[k];
+            if (c == '{') ++brace;
+            else if (c == '}' && brace > 0) --brace;
+            else if (brace == 0 && c == '(') ++depth;
+            else if (brace == 0 && c == ')' && --depth == 0) outer = k;
+        }
+        if (outer != std::string::npos) {
+            std::string inner = joined.substr(open + 1, outer - open - 1);
+            brace = 0;
+            for (char& c : inner) {
+                if (c == '{') ++brace;
+                else if (c == '}' && brace > 0) --brace;
+                else if (brace == 0 && (c == '(' || c == ')')) c = ' ';
+            }
+            close = outer;
+            joined.replace(open + 1, outer - open - 1, inner);
+        }
     }
 
     std::string content = joined.substr(open + 1, close - open - 1);
@@ -3351,7 +3384,8 @@ static bool is_spice_device_model_type(const std::string& type) {
 // MIF_INP2A and MIFgetMod do; the parameters still null take the ifspec
 // defaults (MIFsetup), and the instance becomes the same device the
 // translation builds. Port types and parameters outside what that device
-// models stop the deck with a message that names them.
+// models stop the deck with a message that names them. The analog code
+// models gain and summer become MIF devices (devices/xspice_analog).
 static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
                                  const xspice::AInstance& inst, xspice::AModel model,
                                  const std::string& code_model, const std::string& where) {
@@ -3414,6 +3448,17 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
             name, node(in.pos_node), node(in.neg_node), node(out.pos_node), node(out.neg_node),
             voltage(out.type), reals("table"), param("r_i").element[0].bvalue,
             param("db").element[0].bvalue, param("rad").element[0].bvalue));
+        return;
+    }
+    if (code_model == "gain" || code_model == "summer") {
+        // MIFload instances (devices/xspice_analog) on the run's event
+        // kernel, which a later event A card shares; every port type the
+        // ifspec allows.
+        if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
+        state.ckt.add_device(XspiceAnalogModelDevice::create(
+            state.ckt, name, to_lower(event::mif_instance_name(name, line.designator_pos)), inst,
+            model, state.elaboration,
+            [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); }));
         return;
     }
     // aswitch, pswitch, spice2poly: the devices model the fixed parameter

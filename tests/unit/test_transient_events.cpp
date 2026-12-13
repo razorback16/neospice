@@ -19,12 +19,17 @@
 #include "api/neospice.hpp"
 #include "core/sim_status.hpp"
 #include "core/transient.hpp"
+#include "core/types.hpp"
+#include "devices/isource.hpp"
+#include "devices/vsource.hpp"
+#include "devices/xspice_hybrid/xspice_hybrid.hpp"
 #include "event/event_result.hpp"
 #include "event/kernel.hpp"
 #include "event/model.hpp"
 #include "event/trace_writer.hpp"
 #include "framework/evt_trace.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -155,10 +160,10 @@ TEST_P(EventTransientTrace, RecordsFromFirstTranPlanMatchGolden) {
     fs::remove(trace);
 }
 
-// Every transient deck of trace_smoke and tran/ that neospice runs. Two decks
-// compare without noncon: their diode (DIOload, dioload.c) counts CKTnoncon
-// before the hybrids load, which neospice's analog devices do not report to
-// the trace; every other field and record matches.
+// Every transient deck of trace_smoke and tran/ that neospice runs, every
+// field compared. In rejected_steps and timestep_too_small a diode loads
+// before the hybrids, so the analog_call records' CKTnoncon includes its
+// DIOload increments (dioload.c:713-724; Device::last_load_noncon).
 INSTANTIATE_TEST_SUITE_P(
     Goldens, EventTransientTrace,
     ::testing::Values(
@@ -181,9 +186,9 @@ INSTANTIATE_TEST_SUITE_P(
         TraceCase{"tran", "osc_forced_zero_delay.cir", "osc_forced_zero_delay", true},
         TraceCase{"tran", "ramptime_long.cir", "ramptime_long", true},
         TraceCase{"tran", "ramptime_short.cir", "ramptime_short", true},
-        TraceCase{"tran", "rejected_steps.cir", "rejected_steps", false},
+        TraceCase{"tran", "rejected_steps.cir", "rejected_steps", true},
         TraceCase{"tran", "simultaneous_edges.cir", "simultaneous_edges", true},
-        TraceCase{"tran", "timestep_too_small.cir", "timestep_too_small", false},
+        TraceCase{"tran", "timestep_too_small.cir", "timestep_too_small", true},
         TraceCase{"tran", "tmax_large.cir", "tmax_large", true},
         TraceCase{"tran", "tmax_small.cir", "tmax_small", true},
         TraceCase{"tran", "tstart.cir", "tstart", true},
@@ -428,4 +433,261 @@ TEST(EventTransient, OperatingPointFailureEndsWithTheHistory) {
     EXPECT_NE(recs.back()["rc"].integer(), 0);
     for (const et::Record& r : recs) EXPECT_NE(r.type(), "tran_plan");
     fs::remove(trace);
+}
+
+// ------------------------------------------------------------ OPtran in DCtran
+
+namespace {
+
+// The records of `recs` from the first marker optran_begin to the next
+// optran_end (both included) of type `type` (every type when empty), as
+// compact JSON without "n".
+std::vector<std::string> optran_records(const std::vector<et::Record>& recs,
+                                        const std::string& type) {
+    std::vector<std::string> out;
+    bool in = false;
+    for (const et::Record& r : recs) {
+        const bool marker = r.type() == "marker";
+        if (marker && r["what"].str() == "optran_begin") in = true;
+        if (in && (type.empty() || r.type() == type)) out.push_back(record_text(r, true));
+        if (marker && r["what"].str() == "optran_end") break;
+    }
+    return out;
+}
+
+}  // namespace
+
+// cp_init's 'optran 1 1 1 100n 10u 0' reads the step and the final time
+// with INPevaluate (optran.c:155, 160): mantissa * 10^exponent. The event
+// OPtran uses those values; the analog OPtran keeps the literals, one ulp off
+// (docs/source-compatibility.md). A set value is used by both.
+TEST(OptranDefaults, AreTheValuesInpevaluateGives) {
+    neospice::SimOptions opts;
+    EXPECT_EQ(opts.optran_step_for(true), 100 * 1e-9);
+    EXPECT_EQ(opts.optran_final_for(true), 10 * 1e-6);
+    // The final time as the op_failure golden records it (brk1 of optran_plan).
+    EXPECT_EQ(opts.optran_final_for(true), 0x1.4f8b588e368fp-17);
+    EXPECT_NE(opts.optran_step_for(true), 100e-9);
+    EXPECT_EQ(opts.optran_step_for(false), 100e-9);
+    EXPECT_EQ(opts.optran_final_for(false), 10e-6);
+    opts.optran_step = 1e-9;
+    opts.optran_final = 2e-6;
+    for (bool event_circuit : {true, false}) {
+        EXPECT_EQ(opts.optran_step_for(event_circuit), 1e-9);
+        EXPECT_EQ(opts.optran_final_for(event_circuit), 2e-6);
+    }
+}
+
+// VSRCaccept and ISRCaccept take the TR and TF defaults from CKTstep at every
+// call (vsrcacct.c:58-63, isrcacct.c:62-67); OPtran sets CKTstep to its own
+// step size (optran.c:363). The next-request time carries over.
+TEST(SourceAccept, PulseDefaultsComeFromTheGivenStep) {
+    neospice::PulseParams p;
+    p.v1 = 0;
+    p.v2 = 1;
+    p.td = 0;
+    p.nvals = 3;  // pulse(0 1 0): TR, TF, PW and PER defaulted
+    const double tstep = 1e-9, tstop = 40e-9, op_step = 100 * 1e-9, min_break = 1e-15;
+
+    neospice::VSource v("v1", 0, -1, 0.0);
+    v.set_pulse(p);
+    v.resolve_defaults(tstep, tstop);
+    const auto at_op = v.accept_pulse_breakpoint(0.0, min_break, op_step);
+    ASSERT_TRUE(at_op.has_value());
+    EXPECT_EQ(*at_op, op_step);  // wait for the end of the rise, TR = opstepsize
+    // VSRCbreak_time = op_step - min_break: a later accept at CKTtime = 0
+    // (the transient's first) asks for nothing.
+    EXPECT_FALSE(v.accept_pulse_breakpoint(0.0, min_break).has_value());
+
+    neospice::VSource fresh("v2", 0, -1, 0.0);
+    fresh.set_pulse(p);
+    fresh.resolve_defaults(tstep, tstop);
+    const auto at_tran = fresh.accept_pulse_breakpoint(0.0, min_break);
+    ASSERT_TRUE(at_tran.has_value());
+    EXPECT_EQ(*at_tran, tstep);
+
+    neospice::ISource i("i1", 0, -1, 0.0);
+    i.set_pulse(p);
+    i.resolve_defaults(tstep, tstop);
+    // ISRCaccept at a breakpoint, time 0 on the pulse start: TR + TD.
+    const auto i_op = i.accept_pulse_breakpoint(0.0, min_break, true, op_step);
+    ASSERT_TRUE(i_op.has_value());
+    EXPECT_EQ(*i_op, op_step);
+    const auto i_tran = i.accept_pulse_breakpoint(0.0, min_break, true);
+    ASSERT_TRUE(i_tran.has_value());
+    EXPECT_EQ(*i_tran, tstep);
+    EXPECT_FALSE(i.accept_pulse_breakpoint(0.0, min_break, false, op_step).has_value());
+}
+
+namespace {
+
+// An event circuit whose transient operating point comes from OPtran
+// (noopiter, no gmin or source stepping: cktop.c:38-93), with an ISRC and a
+// VSRC pulse delayed and a VSRC pulse whose TR defaults to CKTstep.
+const char* kOptranDeck = R"(Event circuit whose transient operating point comes from OPtran
+.options noopiter gminsteps=0 srcsteps=0
+vclk clk 0 pulse(0 3.3 10n 1n 1n 9n 20n)
+vramp rmp 0 pulse(0 1 0)
+iclk 0 ic pulse(0 1m 5n 1n 1n 4n 20n)
+ri ic 0 1k
+rr rmp 0 1k
+abr [clk] [dclk] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+ainv dclk dn inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+adac [dn] [on] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1)
+r3 on 0 1k
+c1 on 0 1p
+.tran 1n 40n
+.end
+)";
+
+}  // namespace
+
+// OPtran's CKTaccept (optran.c:449) runs ISRCaccept and VSRCaccept at
+// CKTtime = 0 with CKTstep = opstepsize, at every accepted OPtran point, and
+// CKTsetBreak puts the breakpoints into the transient's CKTbreaks. The
+// expected records are those of the ngspice 47 trace CLI on this deck
+// (third_party/ngspice47-trace, NGSPICE_EVT_TRACE): ISRC first (DEVices[]
+// order), at the first point (CKTbreak = 1 from dctran.c:195) and again at
+// the point a permanent OPtran breakpoint cut (optran.c:582-586).
+TEST(EventTransient, OptranSourceBreakpointsGoToTheTransientTable) {
+    const fs::path deck = scratch("optran_ok.cir");
+    {
+        std::ofstream out(deck);
+        out << kOptranDeck;
+    }
+    const fs::path trace = scratch("optran_ok.trace.jsonl");
+    fs::remove(trace);
+    const DeckRun run = run_deck(deck.string(), trace.string());
+    EXPECT_FALSE(run.failed) << run.error;
+    const auto recs = et::read_trace(trace.string());
+    const std::vector<std::string> expected = {
+        R"({"r":"set_break","time":"0x1.5798ee2308c3ap-28","ckt_time":"0x0p+0","result":"insert","index":1,"brk0":"0x0p+0","brk1":"0x1.5798ee2308c3ap-28"})",
+        R"({"r":"set_break","time":"0x1.ad7f29abcaf49p-24","ckt_time":"0x0p+0","result":"append","index":3,"brk0":"0x0p+0","brk1":"0x1.5798ee2308c3ap-28"})",
+        R"({"r":"set_break","time":"0x1.5798ee2308c3ap-27","ckt_time":"0x0p+0","result":"insert","index":2,"brk0":"0x0p+0","brk1":"0x1.5798ee2308c3ap-28"})",
+        R"({"r":"set_break","time":"0x1.5798ee2308c3ap-28","ckt_time":"0x0p+0","result":"skip","index":-1,"brk0":"0x0p+0","brk1":"0x1.5798ee2308c3ap-28"})",
+    };
+    EXPECT_EQ(optran_records(recs, "set_break"), expected);
+    // The transient's time-0 CKTaccept asks for none of them again: the
+    // first record after optran_end that changes the table is the clear of
+    // the breakpoint at 0.
+    bool after = false;
+    for (const et::Record& r : recs) {
+        if (r.type() == "marker" && r["what"].str() == "optran_end") after = true;
+        else if (after && (r.type() == "set_break" || r.type() == "clr_break")) {
+            EXPECT_EQ(record_text(r, true),
+                      R"({"r":"clr_break","removed":"0x0p+0","ckt_time":"0x0p+0","brk0":"0x1.5798ee2308c3ap-28","brk1":"0x1.5798ee2308c3ap-27"})");
+            break;
+        }
+    }
+    EXPECT_TRUE(after);
+    fs::remove(trace);
+    fs::remove(deck);
+}
+
+// ngspice 47 prints "Error: Transient op failed, timestep too small" when
+// OPtran fails (cktop.c:98-99), before DCtran's message (dctran.c:242-246);
+// the OPtran's CKTaccept at time 0 sets the pulse delay as a breakpoint of
+// the transient's table (the op_failure golden).
+TEST(EventTransient, OperatingPointFailureReportsTheOptranFailure) {
+    Simulator sim;
+    sim.define_variable("ngbehavior=psa");
+    auto ckt = sim.load(kMs + "tran/op_failure.cir");
+    ckt.options.no_throw = true;
+    const fs::path trace = scratch("op_failure_optran.trace.jsonl");
+    fs::remove(trace);
+    auto writer = std::make_unique<neospice::event::EventTraceWriter>(trace.string());
+    ckt.event_kernel()->set_trace_sink(writer.get());
+    auto result = sim.run(ckt);
+    ckt.event_kernel()->set_trace_sink(nullptr);
+    EXPECT_TRUE(writer->close());
+    const auto& r = std::get<TransientResult>(result.analysis);
+    EXPECT_FALSE(r.status.converged);
+    const auto& w = r.status.warnings;
+    const auto optran = std::find(w.begin(), w.end(),
+                                  "Error: Transient op failed, timestep too small");
+    const auto dctran = std::find(
+        w.begin(), w.end(), "Error: Finding the operating point for transient simulation failed");
+    ASSERT_NE(optran, w.end());
+    ASSERT_NE(dctran, w.end());
+    EXPECT_LT(optran - w.begin(), dctran - w.begin());
+
+    const std::string golden = kMs + "tran/goldens/op_failure.trace.jsonl.gz";
+    const auto g = optran_records(et::read_trace(golden), "set_break");
+    const auto n = optran_records(et::read_trace(trace.string()), "set_break");
+    ASSERT_EQ(g.size(), 1u);
+    ASSERT_GE(n.size(), 1u);
+    EXPECT_EQ(n.front(), g.front());
+
+    // CKTop returns OPtran's E_TIMESTEP (cktop.c:93-104) and EVTop and DCtran
+    // pass it on (evtop.c:136-144, dctran.c:242-246, 284-289).
+    auto rcs = [](const std::vector<et::Record>& recs) {
+        std::vector<std::string> out;
+        for (const et::Record& rec : recs)
+            if (rec.type() == "op_solve" || rec.type() == "op_alter" || rec.type() == "history")
+                out.push_back(rec.type() + " " + std::to_string(rec["rc"].integer()));
+        return out;
+    };
+    const std::vector<std::string> expected{"op_solve 106", "op_alter 106", "history 106"};
+    EXPECT_EQ(rcs(et::read_trace(golden)), expected);
+    EXPECT_EQ(rcs(et::read_trace(trace.string())), expected);
+    // CKTop's record keeps the CKTmode the failed OPtran left
+    // (MODETRAN|MODEINITTRAN, optran.c:714, 738), after the neospice-only
+    // aids have failed too.
+    auto op_solve = [](const std::vector<et::Record>& recs) {
+        for (const et::Record& rec : recs)
+            if (rec.type() == "op_solve") return record_text(rec, true);
+        return std::string();
+    };
+    EXPECT_EQ(op_solve(et::read_trace(trace.string())), op_solve(et::read_trace(golden)));
+
+    // The reference OPtran, record for record; CKTmode is MODETRAN |
+    // MODEINITTRAN from its first event iteration (optran.c:415).
+    const auto g_all = optran_records(et::read_trace(golden), "");
+    const auto n_all = optran_records(et::read_trace(trace.string()), "");
+    ASSERT_GT(g_all.size(), 2u);
+    EXPECT_EQ(n_all.size(), g_all.size());
+    for (std::size_t i = 0; i < std::min(g_all.size(), n_all.size()); ++i)
+        if (n_all[i] != g_all[i]) {
+            ADD_FAILURE() << "record " << i << "\n  golden:   " << g_all[i]
+                          << "\n  neospice: " << n_all[i];
+            break;
+        }
+    fs::remove(trace);
+}
+
+// The CLI message carries OPtran's errMsg, CKTtrouble(ckt, "Timestep too
+// small") (optran.c:818), as doAnalyses prints it.
+TEST(EventTransient, OperatingPointFailureThrowsTheTimestepMessage) {
+    Simulator sim;
+    sim.define_variable("ngbehavior=psa");
+    auto ckt = sim.load(kMs + "tran/op_failure.cir");
+    try {
+        sim.run(ckt);
+        FAIL() << "the operating point converged";
+    } catch (const neospice::SimulationError& e) {
+        EXPECT_STREQ(e.what(), "Transient operating point failed: Timestep too small");
+    }
+}
+
+// MIFload's CKTstep and CKTfinalTime (mifload.c:211-214) come from the
+// kernel's host state, which the transient and OPtran publish.
+TEST(XspiceHybridLoad, StepAndFinalTimeComeFromTheHost) {
+    Simulator sim;
+    sim.define_variable("ngbehavior=psa");
+    auto ckt = sim.load(kMs + "tran/op_failure.cir");
+    ckt.event_kernel()->host().step = 3e-9;
+    ckt.event_kernel()->host().final_time = 7e-6;
+    int hybrids = 0;
+    for (const auto& dev : ckt.devices()) {
+        if (const auto* h = dynamic_cast<const neospice::XspiceHybridDevice*>(dev.get())) {
+            const auto in = h->load_inputs();
+            EXPECT_EQ(in.step, 3e-9);
+            EXPECT_EQ(in.final_time, 7e-6);
+            ++hybrids;
+        }
+    }
+    EXPECT_EQ(hybrids, 2);
 }

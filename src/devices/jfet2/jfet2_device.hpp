@@ -60,6 +60,8 @@ public:
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;
     bool device_converged() const override;
+    // CKTnoncon increments of the last load (*load.c), for the event trace.
+    int last_load_noncon() const override { return last_noncon_; }
     std::optional<double> query_param(const std::string& name) const override;
     /// ngspice 47 JFET2param through JFET2pTable (TEMP, DTEMP, OFF, ...).
     bool set_instance_param(std::string_view key, double value) override;

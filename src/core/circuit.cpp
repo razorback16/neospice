@@ -95,7 +95,9 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::vsrc:      return 50;
     case T::vdmos:     return 51;
     case T::xspice_spice2poly: return 52;   // spice2poly.cm
+    case T::xspice_gain:       return 56;   // analog.cm, modpath.lst line 4
     case T::xspice_pwl:        return 64;   // analog.cm
+    case T::xspice_summer:     return 68;   // analog.cm, modpath.lst line 16
     case T::xspice_xfer:       return 69;   // analog.cm
     // digital.cm follows the 24 analog.cm models (xspice/icm/digital/
     // modpath.lst order: adc_bridge, dac_bridge, bidi_bridge, ...).

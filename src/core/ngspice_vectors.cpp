@@ -55,4 +55,35 @@ std::vector<NgspiceVector> ngspice_vectors(const Circuit& ckt) {
     return out;
 }
 
+bool uses_ngspice_vectors(const Circuit& ckt) {
+    if (ckt.has_event_instances()) return true;
+    for (const auto& dev : ckt.devices())
+        if (dynamic_cast<const XspiceHybridDevice*>(dev.get())) return true;
+    return false;
+}
+
+std::vector<HybridResultVector> hybrid_result_vectors(const Circuit& ckt) {
+    const int32_t n = ckt.num_vars();
+    std::vector<HybridResultVector> out;
+    for (const auto& dev : ckt.devices()) {
+        const auto* hybrid = dynamic_cast<const XspiceHybridDevice*>(dev.get());
+        if (!hybrid) continue;
+        const std::vector<std::string> names = hybrid->branch_vector_names();
+        const std::vector<int32_t>& brs = hybrid->adapter().branches();
+        for (std::size_t k = 0; k < brs.size() && k < names.size(); ++k) {
+            if (brs[k] < 0 || brs[k] >= n) continue;
+            const std::string& name = names[k];
+            const std::size_t cut = name.find("#branch");
+            HybridResultVector v;
+            v.voltage = cut == std::string::npos;
+            v.key = v.voltage ? "v(" + name + ")" : "i(" + name.substr(0, cut) + ")";
+            v.equation = brs[k];
+            bool seen = false;
+            for (const auto& o : out) seen = seen || o.key == v.key;
+            if (!seen) out.push_back(std::move(v));
+        }
+    }
+    return out;
+}
+
 }  // namespace neospice

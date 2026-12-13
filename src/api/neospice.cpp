@@ -2,6 +2,7 @@
 #include <cstring>
 #include "core/fourier.hpp"
 #include "output/output.hpp"
+#include "output/raw_writer.hpp"
 #include "parser/netlist_parser.hpp"
 #include "parser/passive_compat.hpp"
 #include "devices/vsource.hpp"
@@ -106,6 +107,12 @@ static void apply_save_filter(Result& r, const std::vector<std::string>& sigs) {
     } else {
         erase_missing(r.voltages);
         erase_missing(r.currents);
+    }
+    // The ngspice 47 vector list: the saved vectors, by raw-file label.
+    if constexpr (requires { r.columns; }) {
+        std::erase_if(r.columns, [&keep](const auto& c) {
+            return keep.count(ngspice_raw_variable(c.name).label) == 0;
+        });
     }
 }
 

@@ -1,0 +1,34 @@
+direct XSPICE gain and summer A cards, AC
+v1 in 0 dc 0.4 ac 1
+* every port type of the two models, analog only (no event instance)
+r1 in 0 1k
+v2 in2 0 dc 0.3
+r2 in2 0 2k
+* voltage in, voltage out, both offsets
+a1 in out1 g1
+.model g1 gain(gain=2.5 in_offset=0.1 out_offset=-0.2)
+r3 out1 0 1k
+* differential voltage in, differential current out
+a2 %vd(in in2) %id(out2 0) g2
+.model g2 gain(gain=1m)
+r4 out2 0 1k
+* current in, voltage out (g1 again: a second instance of one model)
+r5 in mid 1k
+a3 %i(mid) %v(out3) g1
+r6 out3 0 1k
+* current of a voltage source in, current out
+a4 %vnam v2 %i(out4) g3
+.model g3 gain(gain=-4 out_offset=1m)
+r7 out4 0 1k
+* summer: three inputs of different types, every parameter given
+a5 [in in2 %vd(out1 0)] out5 s1
+.model s1 summer(in_gain=[1 -2 0.5] in_offset=[0 0.1 -0.3] out_gain=1.5 out_offset=0.05)
+r8 out5 0 1k
+* summer with the defaults, differential current out
+a6 [in %i(mid2)] %id(out6 out6n) s2
+.model s2 summer
+r11 in2 mid2 500
+r9 out6 0 1k
+r10 out6n 0 2k
+.ac dec 5 10 1meg
+.end

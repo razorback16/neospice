@@ -213,8 +213,37 @@ BIND_NG = re.compile(r'MIF-ERROR - unable to find definition of model (\S+)')
 BIND_NEO = re.compile(r"unable to find definition of model '([^']*)'")
 
 
+NOT_PARSED = 'Error: circuit not parsed.'
+INTERRUPTED = 'Simulation interrupted due to error!'
+
+
+def not_parsed_key(text):
+    """The error line ngspice 47 printed before its last "Error: circuit not
+    parsed." in `text` (one stream), or None.
+
+    A card that fails to parse is reported as "Error on line N or its
+    substitute:", the card and the error message (inp.c:1505-1506), then
+    "Simulation interrupted due to error!" (inp.c:1926-1969, main.c:1509-1525);
+    the run command that follows prints "Error: circuit not parsed."
+    (runcoms.c:249-250). The key is the last non-blank line before it that is
+    not the interruption line: the error message."""
+    lines = text.splitlines()
+    idx = [i for i, ln in enumerate(lines) if ln.strip() == NOT_PARSED]
+    if not idx:
+        return None
+    for ln in reversed(lines[:idx[-1]]):
+        s = ln.strip()
+        if s and s != INTERRUPTED:
+            return s
+    return None
+
+
 def ngspice_failure(ref):
-    """(kind, key) of ngspice 47's front-end failure from its diagnostics."""
+    """(kind, key) of ngspice 47's front-end failure from its diagnostics.
+
+    `ref['streams']`, when present, holds ngspice's output by stream (stdout,
+    stderr); an unnamed failure whose last diagnostic is "Error: circuit not
+    parsed." is then keyed on the error line before it (not_parsed_key)."""
     lines = [d['line'] for d in ref['diagnostics']['lines']]
     for ln in lines:
         m = PORT_NG.search(ln)
@@ -232,6 +261,11 @@ def ngspice_failure(ref):
             return 'utf8', lines[i + 1].strip() if i + 1 < len(lines) else None
         if 'unknown subckt:' in ln:
             return 'unknown_subckt', ln.split('unknown subckt:', 1)[1].strip()
+    if lines and lines[-1] == NOT_PARSED and ref.get('streams'):
+        stream = ref['diagnostics']['lines'][-1].get('stream')
+        key = not_parsed_key(ref['streams'].get(stream, ''))
+        if key:
+            return 'other', key
     return 'other', lines[-1] if lines else ''
 
 

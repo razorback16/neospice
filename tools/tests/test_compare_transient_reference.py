@@ -287,6 +287,27 @@ def test_front_end_parity_by_kind():
     assert ctr.classify(golden, neo_ok)['status'] == 'mismatch'
 
 
+def test_circuit_not_parsed_keys_on_the_error_line_before_it():
+    # ngspice 47's real output for tran/bad_io_type (inp.c:1505, runcoms.c:250).
+    g = ctr.load_golden(case('tran/bad_io_type'))
+    neo = dict(returncode=1, timed_out=False, stdout='',
+               stderr="Parse error: Line 15: A device 'a1': Port type d is invalid\n",
+               raw=None, events=[], trace=None)
+    res = ctr.classify(g, neo)
+    assert (res['ngspice_failure'], res['ngspice_key']) == ('other', 'Port type d is invalid')
+    assert res['status'] == 'front_end_failure_parity'
+    # Another error message, or only "circuit not parsed", is not parity.
+    other = dict(neo, stderr="Parse error: Line 15: A device 'a1': unknown port type\n")
+    assert ctr.classify(g, other)['status'] == 'mismatch'
+    assert ctr.classify(g, dict(neo, stderr='Error: circuit not parsed.\n'))['status'] == \
+        'mismatch'
+    # Without the streams the key stays ngspice's last diagnostic line.
+    import compare_front_end as cfe
+    ref = dict(diagnostics=dict(lines=[dict(stream='stderr', line=cfe.NOT_PARSED)]))
+    assert cfe.ngspice_failure(ref) == ('other', cfe.NOT_PARSED)
+    assert cfe.not_parsed_key('no such line\n') is None
+
+
 # ------------------------------------------------------------ analog port
 
 def scale_raw(data, column, factor):

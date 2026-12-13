@@ -19,6 +19,7 @@
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include "core/ckt_mode.hpp"
+#include "core/ngspice_vectors.hpp"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -100,6 +101,18 @@ inline ExtractionSlots build_extraction_slots(const Circuit& ckt, int32_t num_no
         } else if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
             for (const auto& [suffix, br] : ltra->published_port_currents())
                 add_slot(br, ltra->branch_current_key(suffix));
+        }
+    }
+    // The MIFsetup branches of the XSPICE MIF devices of an analog-only
+    // circuit under their raw-file labels: i(<name>), v(<name>#ibranch_<c>_<p>)
+    // (core/ngspice_vectors.hpp hybrid_result_vectors), as the DC sweep and
+    // AC results key them.
+    if (!ckt.has_event_instances()) {
+        for (const HybridResultVector& hv : hybrid_result_vectors(ckt)) {
+            if (hv.voltage)
+                slots.v_slots.push_back({hv.key, hv.equation});
+            else
+                add_slot(hv.equation, hv.key);
         }
     }
 
