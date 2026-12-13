@@ -1,0 +1,18 @@
+* AC reference: Transient reference: Test subcircuit 74110
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig000.lib"
+X1 net_prebar net_clrbar net_clk net_j1 net_j2 net_j3 net_k1 net_k2 net_k3 out_net net_qbar 74110
+VI0 net_prebar 0 DC 0 AC 1
+VI1 net_clrbar 0 DC 5
+VI2 net_clk 0 DC 0
+VI3 net_j1 0 DC 5
+VI4 net_j2 0 DC 0
+VI5 net_j3 0 DC 5
+VI6 net_k1 0 DC 0
+VI7 net_k2 0 DC 5
+VI8 net_k3 0 DC 0
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+RL1 net_qbar 0 10k
+CL1 net_qbar 0 10p
+.ac dec 5 1k 10meg
+.end

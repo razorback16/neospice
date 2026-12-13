@@ -1,0 +1,10254 @@
+{
+ "set": "dc_reference",
+ "notes": {
+  "parts_with_an_analog_load_on_an_output": 150,
+  "parts_in_tran_reference": 150,
+  "decks": 124
+ },
+ "decks": [
+  {
+   "part": "74HC4516",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp",
+    "net_up/dnbar",
+    "net_cebar",
+    "net_mr",
+    "net_pl",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC4516_045d43d0.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_up/dnbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC4516_045d43d0",
+   "deck_sha256": "7bf5e4a0581d5eda5d8e765305ab7f3e9f969e36217423d7b2f0a5e25d2c3560"
+  },
+  {
+   "part": "74S373",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_ocbar",
+    "net_c",
+    "net_1d",
+    "net_2d",
+    "net_3d",
+    "net_4d",
+    "net_5d",
+    "net_6d",
+    "net_7d",
+    "net_8d"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_2q",
+    "net_3q",
+    "net_4q",
+    "net_5q",
+    "net_6q",
+    "net_7q",
+    "net_8q"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_dlatch": 1,
+    "d_inverter": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S373_22604585.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_ocbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_c",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S373_22604585",
+   "deck_sha256": "09815d876c2e37dbc29feedb974637414fcaa5b120631a5eeb3f73804f59f136"
+  },
+  {
+   "part": "74H73",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_1clrbar",
+    "net_1clk",
+    "net_1j",
+    "net_1k"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_1qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_or": 1,
+    "d_srlatch": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74H73_27bea8e4.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1clrbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1clk",
+     "start": 0.0,
+     "step": 5.0,
+     "stop": 5.5,
+     "points": [
+      0.0,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    2
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74H73_27bea8e4",
+   "deck_sha256": "8be95552a4287f6b00f36a01b146b68dd991b315d14552d6bdf3f2ac246e071a"
+  },
+  {
+   "part": "54hc05",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc05_5ba2427f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hc05_5ba2427f",
+   "deck_sha256": "fea71530645586a59eac4b1805648eb95bb31ecc73facce4f66471ffafe3bc21"
+  },
+  {
+   "part": "CD4081B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_in1a",
+    "net_in2a"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4081B_04c61b48.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1a",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4081B_04c61b48",
+   "deck_sha256": "90f885813f47f5830293b993a2155b724a0fdbd3d692ade7be881066847d4d57"
+  },
+  {
+   "part": "74ALS811",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b"
+   ],
+   "outputs": [
+    "net_1y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_xnor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74ALS811_0f27cb9b.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1a",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74ALS811_0f27cb9b",
+   "deck_sha256": "1983e0744852656c20be32a55ae5d4bf2689ba43344f2ee6816443294669da6c"
+  },
+  {
+   "part": "74HC86",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b"
+   ],
+   "outputs": [
+    "net_1y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC86_188fa87b.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1a",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC86_188fa87b",
+   "deck_sha256": "99c9261093ff38bc9a9d9c7ad10780d29a1e8e39006b3c584e4c27c8b95f2b3f"
+  },
+  {
+   "part": "74426",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "in_p",
+    "net_g"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74426_37d85a19.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74426_37d85a19",
+   "deck_sha256": "4ef8984454a7f7ea7a80644f8c8664ccc752e0cee808a88439577b6231a805cf"
+  },
+  {
+   "part": "54act174",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "net_clrb",
+    "net_clk",
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_d4",
+    "net_d5",
+    "net_d6"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4",
+    "net_q5",
+    "net_q6"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_dff": 1,
+    "d_pullup": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act174_cad0f75f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clrb",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54act174_cad0f75f",
+   "deck_sha256": "11e63897f9584332ef35171f02c473db2e7fa0d5263b3e0c5a80a4a4a72fa007"
+  },
+  {
+   "part": "54hct04",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct04_0b878ff3.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hct04_0b878ff3",
+   "deck_sha256": "423fafaa2267f5efe8dfe652c6fdef621c167afe7b48bc28713515fe1be81e33"
+  },
+  {
+   "part": "54ALS04B",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS04B_4760db7f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS04B_4760db7f",
+   "deck_sha256": "ddf4ae410e324b9d3b1db6f82cee0831c1e82e4ccb0e55fd40308d4c7b8e1ecd"
+  },
+  {
+   "part": "MC74F04",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F04_b624b0b0.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F04_b624b0b0",
+   "deck_sha256": "4d3b13e9d41410196bb5122fa7ab9a57b90d378e20c1d860c8ce6e55cb986479"
+  },
+  {
+   "part": "MC54F04",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F04_ca0b1a69.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F04_ca0b1a69",
+   "deck_sha256": "7cd6feda85c48300688bc32f16802269968e52fde6ccdd8e334ba2ee17120cfc"
+  },
+  {
+   "part": "74HC7002",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b"
+   ],
+   "outputs": [
+    "net_1y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC7002_077faaa0.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1a",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC7002_077faaa0",
+   "deck_sha256": "e2ac7ccb679b1c7b2b75e0025dac64c05046c8729769e4b53627d9ed3f91f96f"
+  },
+  {
+   "part": "74H51",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "in_p",
+    "in_m"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74H51_1f6e7eae.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 5.0,
+     "stop": 5.5,
+     "points": [
+      0.0,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    2
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74H51_1f6e7eae",
+   "deck_sha256": "3d9cd4a3521dbf1b814de33d1cbbd678d9d96c29b858ab5eb3870dcc8b92b29b"
+  },
+  {
+   "part": "74S135",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b",
+    "net_c",
+    "net_2a",
+    "net_2b"
+   ],
+   "outputs": [
+    "net_1y",
+    "net_2y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 2,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S135_14892e5a.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1a",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1b",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S135_14892e5a",
+   "deck_sha256": "177dbc0973e6480c8a1830669c2b4dec778ebc5b590037f1af591712ad97b3bf"
+  },
+  {
+   "part": "74AS760",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_1gbar",
+    "net_1a1",
+    "net_1a2",
+    "net_1a3",
+    "net_1a4"
+   ],
+   "outputs": [
+    "net_1y1",
+    "net_1y2",
+    "net_1y3",
+    "net_1y4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 4,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74AS760_48856f13.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1gbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74AS760_48856f13",
+   "deck_sha256": "578006bd4f668eb83abce6f73b38003d1de86b0c0f93601a39e41d2693c918dd"
+  },
+  {
+   "part": "74LS183",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b",
+    "net_1cn",
+    "net_2a",
+    "net_2b",
+    "net_2cn"
+   ],
+   "outputs": [
+    "net_1sum",
+    "net_1cn1",
+    "net_2sum",
+    "net_2cn1"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 4,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS183_11405de5.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1a",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1b",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS183_11405de5",
+   "deck_sha256": "eafd224fa2b9313d66e76070abb067f7a5ece5512dffb8e354d5d1bd096522ba"
+  },
+  {
+   "part": "74H52",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_e",
+    "net_f",
+    "net_g",
+    "net_h",
+    "net_i",
+    "net_x"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74H52_88faf60b.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74H52_88faf60b",
+   "deck_sha256": "d7ac4b94d4fcc4ab4ce475fd5ea61156ef589ed5523e714358508edbf59c090b"
+  },
+  {
+   "part": "74110",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_prebar",
+    "net_clrbar",
+    "net_clk",
+    "net_j1",
+    "net_j2",
+    "net_j3",
+    "net_k1",
+    "net_k2",
+    "net_k3"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 2,
+    "d_inverter": 1,
+    "d_jkff": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74110_b5de3d3a.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_prebar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clrbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74110_b5de3d3a",
+   "deck_sha256": "114889cd138d0adc1fe7887d9a6edb52084f5e6e2f0b0cc9138363250bb76598"
+  },
+  {
+   "part": "74LS164",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_clrbar",
+    "net_clk"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_qe",
+    "net_qf",
+    "net_qg",
+    "net_qh"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 9,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS164_00a39bc9.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS164_00a39bc9",
+   "deck_sha256": "e616c406fc22c178e9797afb279726d029c4f4256951330a92a86af93b919748"
+  },
+  {
+   "part": "74S134",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_e",
+    "net_f",
+    "net_g",
+    "net_h",
+    "net_i",
+    "net_j",
+    "net_k",
+    "net_l",
+    "net_ocbar"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_nand": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S134_c5716168.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S134_c5716168",
+   "deck_sha256": "14200d4bab92d3d31a222d3f2c8f6e6277720f751d242bc74a35a11a9642ff4a"
+  },
+  {
+   "part": "54ALS38A",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_nand": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS38A_e1ac7eff.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS38A_e1ac7eff",
+   "deck_sha256": "3cef3ee4fdcd582cf2359e196412e49b7bb5131b12566b1c09366f5f849a9569"
+  },
+  {
+   "part": "54act139",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act139_7fab1a6c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54act139_7fab1a6c",
+   "deck_sha256": "fdb7d02514f651bd297b6effa230802dbdaa3711263815df67ef4a6a5931dd74"
+  },
+  {
+   "part": "MC54F139",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F139_697c449c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F139_697c449c",
+   "deck_sha256": "b6c4f42493c8e2c02861ecc6262204a186774e8762cb3e32cc86334739a53583"
+  },
+  {
+   "part": "54HCT139",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54HCT139_3e62a800.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54HCT139_3e62a800",
+   "deck_sha256": "1a26a6661964bd3f505d70a2902e76990600ae15e5f6da3b4b38fdd2df170e67"
+  },
+  {
+   "part": "54HC139",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54HC139_b7a1e5a7.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54HC139_b7a1e5a7",
+   "deck_sha256": "7acc1fa4a63d3bed960bbddfb7fc9958d59cf6334a77717b80ddd5652da96b53"
+  },
+  {
+   "part": "MC74F139",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F139_d5bcc2f9.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F139_d5bcc2f9",
+   "deck_sha256": "c62b0f82ddb819b9312b7cc66dce74ce763d8841109be790359dacc9229a9314"
+  },
+  {
+   "part": "7490A",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7490A_5b294b74.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r01",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r02",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7490A_5b294b74",
+   "deck_sha256": "1cde644203be4f17254b1635bc2aa2b2e83c68f27baf778001516e369df0201e"
+  },
+  {
+   "part": "CD4076B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_+",
+    "in_p",
+    "in_m",
+    "net_inc",
+    "net_outd",
+    "net_clock",
+    "net_clear",
+    "net_indis1",
+    "net_indis2",
+    "net_outdis1"
+   ],
+   "outputs": [
+    "net_ind",
+    "out_net",
+    "net_outc"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dff": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4076B_071fae86.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_+",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4076B_071fae86",
+   "deck_sha256": "617f1788e16d1f2ac64551993fc69fa3f20d87c65410a0635e9933e440d01f83"
+  },
+  {
+   "part": "74LS57",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_clr",
+    "net_clka",
+    "net_clkb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 7,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS57_66edf5a2.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clr",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clka",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS57_66edf5a2",
+   "deck_sha256": "65ba24bd568d122571f503d774678667d8d9f05d9a55ac9721d1c0be3bceb5c2"
+  },
+  {
+   "part": "74LS160A",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_clrbar",
+    "net_clk",
+    "net_enp",
+    "net_ent",
+    "net_loadbar"
+   ],
+   "outputs": [
+    "net_rco",
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS160A_06db6205.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS160A_06db6205",
+   "deck_sha256": "3f7efb2165f9b7d9ed41477bed06f8401c5694a3c515de185cd673d65fea5598"
+  },
+  {
+   "part": "74LS169B",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS169B_14ed0541.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS169B_14ed0541",
+   "deck_sha256": "d303604360fc3c229fa0b863ac7ded39f843b24e55769584e8efcb2decb4b93b"
+  },
+  {
+   "part": "74LS290",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS290_4ec0c6b4.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r01",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r02",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS290_4ec0c6b4",
+   "deck_sha256": "73a67be8fdac9ffddd2717e86fb20fc0a942a1148e39d76a51ee6bc3e2f44a1a"
+  },
+  {
+   "part": "74LS382A",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_s0",
+    "net_s1",
+    "net_s2",
+    "net_cn",
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3"
+   ],
+   "outputs": [
+    "net_cn4",
+    "net_ovr",
+    "net_f0",
+    "net_f1",
+    "net_f2",
+    "net_f3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 7,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS382A_8ca1b9fc.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_s0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_s1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS382A_8ca1b9fc",
+   "deck_sha256": "a6971f018563850d755e55e69af599dcd21560e18f16d5709c9861c75d5e4087"
+  },
+  {
+   "part": "74HCT4516",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp",
+    "net_up/dnbar",
+    "net_cebar",
+    "net_mr",
+    "net_pl",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT4516_b67f1612.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_up/dnbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HCT4516_b67f1612",
+   "deck_sha256": "01f4c0a6657cd4a73b046045e202b1de02b9170b28843eae6fb471b075548826"
+  },
+  {
+   "part": "54ALS139",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS139_bbedf9fe.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS139_bbedf9fe",
+   "deck_sha256": "f13877c988446424309d57b011d01a72e4f25472c0104e1c002d6db9fcf1bb3e"
+  },
+  {
+   "part": "54act109",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "net_clk",
+    "net_prebar",
+    "net_clrbar",
+    "net_j",
+    "net_kbar"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_jkff": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act109_c72a6b74.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_prebar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54act109_c72a6b74",
+   "deck_sha256": "23abd585f26a0283b9f5bb6971383303447095d0800f5f4ffc346ef53c65f25d"
+  },
+  {
+   "part": "MC54F109",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_clk",
+    "net_prebar",
+    "net_clrbar",
+    "net_j",
+    "net_kbar"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_jkff": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F109_c89107cd.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_prebar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F109_c89107cd",
+   "deck_sha256": "64d6a5593f3651d962310fb4f292fbebd6ba860361bc055080be172d000c78ee"
+  },
+  {
+   "part": "54hct125",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p",
+    "net_gbar"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct125_dba2c88e.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hct125_dba2c88e",
+   "deck_sha256": "3a5a4d4e38d0f062f4d05bb0ebb6b636315315e37ddcc43dd28288430d168a69"
+  },
+  {
+   "part": "54hc126",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p",
+    "net_g"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc126_4e5dac5f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hc126_4e5dac5f",
+   "deck_sha256": "ef2a8a71b6ebe09d00ceb8f7d954049ba06a02a18a537509b6a930ae9652156d"
+  },
+  {
+   "part": "MC74F109",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "net_clk",
+    "net_prebar",
+    "net_clrbar",
+    "net_j",
+    "net_kbar"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_jkff": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F109_5d622c2c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_prebar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F109_5d622c2c",
+   "deck_sha256": "40accf82fecbfe1008758cbc0f488680224fa3c18f10b1121afd5e0a64ce5b70"
+  },
+  {
+   "part": "7483A",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_c0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4"
+   ],
+   "outputs": [
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4",
+    "net_c4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7483A_355e649d.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_c0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7483A_355e649d",
+   "deck_sha256": "11fe0ef2685b670e1a998d4d2b1e85bd7437da73c1c2d0f9c65d268a91eead39"
+  },
+  {
+   "part": "CD4031B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_data1",
+    "net_data2",
+    "net_cl",
+    "net_mode"
+   ],
+   "outputs": [
+    "net_cld",
+    "out_net",
+    "net_qbar",
+    "net_qprime"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 2,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4031B_b2b6e480.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_data1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_data2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4031B_b2b6e480",
+   "deck_sha256": "700a40e2295d2221db2da617a9ea65ba796d9df4edc3bd2d3026b15a4123e82a"
+  },
+  {
+   "part": "74LS56",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_clr",
+    "net_clka",
+    "net_clkb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 7,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS56_86930113.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clr",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clka",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS56_86930113",
+   "deck_sha256": "b17eb762f692ea7c43d46aeafc86264d5328e3fea04841d25a16f2d4da417fa9"
+  },
+  {
+   "part": "74F163A",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_mrbar",
+    "net_cp",
+    "net_cep",
+    "net_cet",
+    "net_pebar"
+   ],
+   "outputs": [
+    "net_tc",
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74F163A_0ca8e300.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_d0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_d1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74F163A_0ca8e300",
+   "deck_sha256": "70b3d899c40944b709e4a53635c6cf19882fe0bee811bfb3dc2622b8a0810dfa"
+  },
+  {
+   "part": "74ALS168B",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74ALS168B_1c590cc3.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74ALS168B_1c590cc3",
+   "deck_sha256": "2d98484583e7245ec77c27a5950694e3f1be86776045fdc2393138626cc4e2c5"
+  },
+  {
+   "part": "74290",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74290_a8328d6b.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r01",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r02",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74290_a8328d6b",
+   "deck_sha256": "e82494ceb2a1e48b24f830abd7b6107171a195f11cb7f5f24d82787f4752a119"
+  },
+  {
+   "part": "74F385",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_mrbar",
+    "net_cp",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4",
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4"
+   ],
+   "outputs": [
+    "net_f1",
+    "net_f2",
+    "net_f3",
+    "net_f4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 4,
+    "d_dff": 5,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74F385_cc310722.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_mrbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74F385_cc310722",
+   "deck_sha256": "d8aaedcd78ccdbee817d54294e5d6682c14e55c4db321373683d707bd6aed65d"
+  },
+  {
+   "part": "74HC4510",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp",
+    "net_up/dnbar",
+    "net_cebar",
+    "net_mr",
+    "net_pl",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC4510_4a96e2b4.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_up/dnbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC4510_4a96e2b4",
+   "deck_sha256": "3517838d958ac15f441757c27fd9d6c2087c8e99af44e445481d2cbb1abadcab"
+  },
+  {
+   "part": "54ALS05A",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS05A_b44ae4f7.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS05A_b44ae4f7",
+   "deck_sha256": "0fa0a9e6f7b54e02958859a777a4ad66b232c20c55ea1ee619b5a17ab7488134"
+  },
+  {
+   "part": "54act00",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act00_a6bc6d3c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54act00_a6bc6d3c",
+   "deck_sha256": "6736d1a40a7be94d651cb9f6955496b8ccfa30955fa7886a69897c4a4c599dbd"
+  },
+  {
+   "part": "MC54F02",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F02_30e13f22.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F02_30e13f22",
+   "deck_sha256": "e411d39439226df448a2598497ff672b27aa29661c39bf451c66f40b768ee9ff"
+  },
+  {
+   "part": "54HCT14",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    0.92,
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54HCT14_922e33d8.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54HCT14_922e33d8",
+   "deck_sha256": "338b3d9ce314c6775b0683d1def1a268124fc7f19f9b1d68df2b2ff9666c4282"
+  },
+  {
+   "part": "54hc125",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p",
+    "net_gbar"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc125_a3cec391.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hc125_a3cec391",
+   "deck_sha256": "40f3519cd2decc17be062995cd33d1ae7774563410d2fbae521873fdf19a6049"
+  },
+  {
+   "part": "MC74F02",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F02_2282b3f3.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F02_2282b3f3",
+   "deck_sha256": "4e9832201ae7ec7cdcc95bee5349eeb363eddf7ea33a4d3cf0f507b92209f873"
+  },
+  {
+   "part": "7497",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_clk",
+    "net_strobe",
+    "net_eni",
+    "net_uni/cas",
+    "net_clr",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4",
+    "net_b5"
+   ],
+   "outputs": [
+    "net_z",
+    "out_net",
+    "net_eno"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 4,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7497_a6ff3f10.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_strobe",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7497_a6ff3f10",
+   "deck_sha256": "95628dcda1e9addbcc3d8928605177f39d9b028fb8628615a31b871e53b92724"
+  },
+  {
+   "part": "CD4043B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_r1",
+    "net_r2",
+    "net_r3",
+    "net_r4",
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4",
+    "net_en"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 1,
+    "d_srlatch": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4043B_5899b736.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4043B_5899b736",
+   "deck_sha256": "c067c53aaad9dd2fe94369da65b2e92facaf2e597f0f89a69025a2b9a56d3a47"
+  },
+  {
+   "part": "7490A",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7490A_742704f6.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r01",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r02",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7490A_742704f6",
+   "deck_sha256": "6fc008ed904d3db0fd9d053d904691e9a2a22cbc3698ca1e801b3ee622cba42a"
+  },
+  {
+   "part": "74AS160",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_clrbar",
+    "net_clk",
+    "net_enp",
+    "net_ent",
+    "net_loadbar"
+   ],
+   "outputs": [
+    "net_rco",
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74AS160_12636f39.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74AS160_12636f39",
+   "deck_sha256": "b291c70bfe2b88023158ef62bd3bd8f4b21c8d4c42d78c3208a55121ebe18cb8"
+  },
+  {
+   "part": "74S168",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S168_362b8417.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S168_362b8417",
+   "deck_sha256": "ae13368bc4f8a811898ab17f5cd41276773dcc8a63d47213ea3fd2de4d905359"
+  },
+  {
+   "part": "74LS592",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_cclrbar",
+    "net_cckenbar",
+    "net_cck",
+    "net_cloadbar",
+    "net_rck",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_e",
+    "net_f",
+    "net_g",
+    "net_h"
+   ],
+   "outputs": [
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_dff": 1,
+    "d_inverter": 1,
+    "d_jkff": 8,
+    "d_nand": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS592_4341f6c4.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cclrbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_cckenbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS592_4341f6c4",
+   "deck_sha256": "a23ca3602cc9c39e046c3ba37dfd267e55fcd7decd519b2e83db1b02c480ce3c"
+  },
+  {
+   "part": "74LS848",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_d4",
+    "net_d5",
+    "net_d6",
+    "net_d7",
+    "net_ei"
+   ],
+   "outputs": [
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_gs",
+    "net_eo"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 2,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 3,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS848_401b16e7.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_d0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_d1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS848_401b16e7",
+   "deck_sha256": "cb43eae9fbe19ded3c2b4bf167ea69223419cbc6693f47972c3e830246d08d5e"
+  },
+  {
+   "part": "74HC4543",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_d0",
+    "net_ph",
+    "net_ld",
+    "net_bi"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_qe",
+    "net_qf",
+    "net_qg"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 7,
+    "d_dlatch": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC4543_653716b2.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_d1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_d2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC4543_653716b2",
+   "deck_sha256": "55c536b61f2f186b80fd45a378b50007553806d1a6514b0094480903596e6e97"
+  },
+  {
+   "part": "54ALS37A",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS37A_4021ddcc.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS37A_4021ddcc",
+   "deck_sha256": "705b46dffc210f640886787e800f04fb3684a837f9949e1e39d6de5b8c7bb8c9"
+  },
+  {
+   "part": "54act74",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "net_clrbar",
+    "net_d",
+    "net_clk",
+    "net_prebar"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_dff": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act74_fc466e38.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clrbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_d",
+     "start": 0.0,
+     "step": 5.0,
+     "stop": 5.5,
+     "points": [
+      0.0,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    2
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54act74_fc466e38",
+   "deck_sha256": "504da9e8beb837a4e54ab2cac08a33d363754f3fb2371a7f12e9a26b677904d0"
+  },
+  {
+   "part": "MC54F32",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F32_6b8b8933.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F32_6b8b8933",
+   "deck_sha256": "ac4bb7302c2a233941d1597becabf340c8c3644eb4b57cc433aea1fe2e2e9167"
+  },
+  {
+   "part": "54hct08",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct08_17c6be4c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hct08_17c6be4c",
+   "deck_sha256": "46a58d741eccaaa8942eb035d185a80c98fcaa7d507d0e016891397f8bef49d6"
+  },
+  {
+   "part": "54hc03",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nand": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc03_a6b69036.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hc03_a6b69036",
+   "deck_sha256": "9100026c8619acf4099dc8af1df4eabcc7e622964e9efb9ed3edb13178361e94"
+  },
+  {
+   "part": "MC74F00",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F00_271db5b2.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F00_271db5b2",
+   "deck_sha256": "254b44b5aaf9ee5475934b35e6d3a46bb12b5299222365e02a0d0754f2ef79a3"
+  },
+  {
+   "part": "74107",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_1clrbar",
+    "net_1clk",
+    "net_1j",
+    "net_1k"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_1qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_or": 1,
+    "d_srlatch": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74107_2b0cf29b.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1clrbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1clk",
+     "start": 0.0,
+     "step": 5.0,
+     "stop": 5.5,
+     "points": [
+      0.0,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    2
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74107_2b0cf29b",
+   "deck_sha256": "12ca033af65b2561fbd1e802cd7e8c73b09903b590ef90c36b8cd78aca232618"
+  },
+  {
+   "part": "CD4044B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_r1",
+    "net_r2",
+    "net_r3",
+    "net_r4",
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4",
+    "net_en"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_srlatch": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4044B_e83adc3e.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4044B_e83adc3e",
+   "deck_sha256": "e03fb41c9ad5d9534238f21104a532f80f967321e116a1f6ef69dcf8e320edde"
+  },
+  {
+   "part": "74LS90",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS90_cf18a96e.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r01",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r02",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS90_cf18a96e",
+   "deck_sha256": "394644a425cbe033139630e45b1fc7e06e2672df3dcc5ddcb15152f5600f9f5c"
+  },
+  {
+   "part": "74ACT163",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "net_p0",
+    "net_p1",
+    "net_p2",
+    "net_p3",
+    "net_mrbar",
+    "net_cp",
+    "net_cep",
+    "net_cet",
+    "net_pebar"
+   ],
+   "outputs": [
+    "net_tc",
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74ACT163_1928e096.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_p0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_p1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74ACT163_1928e096",
+   "deck_sha256": "d6576b868ee09489aa206488e61250d0554f2e6711d7fa281113effc4a1475f0"
+  },
+  {
+   "part": "74F169",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74F169_889095fd.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74F169_889095fd",
+   "deck_sha256": "96ae34c70cd281e5e8740903b3ccd9fed8ea8d872784418ac59fb592417c50ea"
+  },
+  {
+   "part": "74LS295B",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_oc",
+    "net_ld/shb",
+    "net_clk",
+    "net_ser",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_jkff": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS295B_e78d4542.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_oc",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_ld/shb",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS295B_e78d4542",
+   "deck_sha256": "a613595bb413c5d6ee47a2b02b5e9d88f1a7008705941915c0c0ff360c89ba53"
+  },
+  {
+   "part": "74HC583",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_cn"
+   ],
+   "outputs": [
+    "net_s0",
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_cn4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC583_95f78ead.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_a0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC583_95f78ead",
+   "deck_sha256": "a6864fd4a530d04bd2d3c5c5bdd6ea3ca2c859de2f536d14784e1a559e056b4a"
+  },
+  {
+   "part": "74LS670",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_wa",
+    "net_wb",
+    "net_ra",
+    "net_rb",
+    "net_gwbar",
+    "net_grbar",
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_d4"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dlatch": 4,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS670_944132aa.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_wa",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_wb",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS670_944132aa",
+   "deck_sha256": "914ff04853b0341e682923cd02b11506156a1ea154a23dd2186e08d1d6cbb7e4"
+  },
+  {
+   "part": "74HCT4543",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_d0",
+    "net_ph",
+    "net_ld",
+    "net_bi"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_qe",
+    "net_qf",
+    "net_qg"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 7,
+    "d_dlatch": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT4543_a52629d4.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_d1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_d2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HCT4543_a52629d4",
+   "deck_sha256": "f755a394801c9d6875a786026fa55e42d7c64a2b3dd5c244a02ea9e4c5e0a23c"
+  },
+  {
+   "part": "54ALS33A",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS33A_52d8e5cb.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS33A_52d8e5cb",
+   "deck_sha256": "14d5ea17e366d87d2964785fa9264da932dca5349ad35be184913cf1ea3759b4"
+  },
+  {
+   "part": "MC54F00",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F00_89aff6d0.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F00_89aff6d0",
+   "deck_sha256": "a06edcad311b71f95e95e99b405a170178bc9d6361093252f63914b8a6caa61f"
+  },
+  {
+   "part": "54hct02",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct02_5c333d32.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hct02_5c333d32",
+   "deck_sha256": "ec3d2df68339d417f66e41af78043b07bd260d6f3a34ab22f476b95cd1604c17"
+  },
+  {
+   "part": "54hc04",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc04_79a671af.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hc04_79a671af",
+   "deck_sha256": "f6f5ef7e9a8bdfc681ed17962781ebfa4379fb1fa0075a22edcbf8eea2747302"
+  },
+  {
+   "part": "MC74F08",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F08_33fa4f5f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F08_33fa4f5f",
+   "deck_sha256": "e38f31ba836bc5be24a750a4c26bb55052f09da739bf28b60120020d7dcf5ee7"
+  },
+  {
+   "part": "7473",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_1clrbar",
+    "net_1clk",
+    "net_1j",
+    "net_1k"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_1qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_or": 1,
+    "d_srlatch": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7473_666aec69.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1clrbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1clk",
+     "start": 0.0,
+     "step": 5.0,
+     "stop": 5.5,
+     "points": [
+      0.0,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    2
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7473_666aec69",
+   "deck_sha256": "635dbea51f62ae64e7492818ab6260cfb385951feb83d14aaa453ae339083a30"
+  },
+  {
+   "part": "CD4017B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_clk",
+    "net_clkenbar",
+    "net_reset"
+   ],
+   "outputs": [
+    "net_cout",
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4",
+    "net_q5",
+    "net_q6",
+    "net_q7",
+    "net_q8",
+    "net_q9"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 12,
+    "d_dff": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4017B_a8c239e5.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clkenbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4017B_a8c239e5",
+   "deck_sha256": "657ba7400b6d77d67de5e71c57e26fae0423a4d6bb89bbacf7a1b5c4610aa92c"
+  },
+  {
+   "part": "74LS83A",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_c0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4"
+   ],
+   "outputs": [
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4",
+    "net_c4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS83A_04f75152.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_c0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS83A_04f75152",
+   "deck_sha256": "45537db8962a3daafb795bc8264e3e0dbe9ac0bdb4a052fe7b9e3176bcd901fa"
+  },
+  {
+   "part": "74S162",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_clrbar",
+    "net_clk",
+    "net_enp",
+    "net_ent",
+    "net_loadbar"
+   ],
+   "outputs": [
+    "net_rco",
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S162_390954bd.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S162_390954bd",
+   "deck_sha256": "6f9bb360bdbb15b804d623a0fbbadef9e17c4cbf02ede2a8d9f3836e1f5dd315"
+  },
+  {
+   "part": "74AC169",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_cp",
+    "net_p0",
+    "net_p1",
+    "net_p2",
+    "net_p3",
+    "net_cepbar",
+    "net_pebar",
+    "net_cetbar"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74AC169_89c30977.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74AC169_89c30977",
+   "deck_sha256": "0ebd54e12bc19a27029c1d3b134e7f53dfcaa276a6fa3ca9bd37271a9d191edf"
+  },
+  {
+   "part": "74S196",
+   "library": "uncategorized/spice_complete/dig195.lib",
+   "inputs": [
+    "net_clk1",
+    "net_clk2",
+    "net_loadbar",
+    "net_clrbar",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S196_8e903934.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S196_8e903934",
+   "deck_sha256": "fea060aa5191a200b6408b09b01b8d62a3fdbea8cf9ad10cd9ad63519e2a2812"
+  },
+  {
+   "part": "74LS295A",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_pe",
+    "net_p0",
+    "net_p1",
+    "net_p2",
+    "net_p3",
+    "net_ds",
+    "net_cpbar",
+    "net_oe"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_jkff": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS295A_f3359da0.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_pe",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_p0",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS295A_f3359da0",
+   "deck_sha256": "add8d444c435decd1038d1fe75240d7785f52dff176cef0402ce5457fdda57b2"
+  },
+  {
+   "part": "74HCT583",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_cn"
+   ],
+   "outputs": [
+    "net_s0",
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_cn4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT583_b47f9f7c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_a0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HCT583_b47f9f7c",
+   "deck_sha256": "76b01754c3dd681b1e7192ad67a14e328202e6fa041df8001060f5f701996ebd"
+  },
+  {
+   "part": "74F670",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_wa",
+    "net_wb",
+    "net_ra",
+    "net_rb",
+    "net_webar",
+    "net_rebar",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dlatch": 4,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74F670_98799d5e.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_wa",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_wb",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74F670_98799d5e",
+   "deck_sha256": "e916c7881577e2613c6919e0dfa81b00bd2d65113d6b7dacea300a759ff5fa10"
+  },
+  {
+   "part": "74HCT4510",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp",
+    "net_up/dnbar",
+    "net_cebar",
+    "net_mr",
+    "net_pl",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT4510_c97750b1.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_up/dnbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HCT4510_c97750b1",
+   "deck_sha256": "94f282d9b02a08ba6d041c9c6489749c46ecce1b484fb57361f24041f0567b04"
+  },
+  {
+   "part": "54ALS03B",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nand": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS03B_be86344e.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS03B_be86344e",
+   "deck_sha256": "d5cd9ec8fcac1bbafb3027f109e9eb33e09a0a89067f386393c16f77e396ac9e"
+  },
+  {
+   "part": "MC54F08",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F08_9fe9dedd.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F08_9fe9dedd",
+   "deck_sha256": "210d453ecca9014df0db325281b1be98acbd614da4e9bff4e4b74ec2f2397a0a"
+  },
+  {
+   "part": "54hct32",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct32_89e3967c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hct32_89e3967c",
+   "deck_sha256": "fbb87f2d81ee096c59fa156cc74d9b7693f9f3240e6ee83c5ef8ce7e1b4c7883"
+  },
+  {
+   "part": "54HC14",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.67,
+    2.35
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54HC14_e4bd5c3a.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    null
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      null
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54HC14_e4bd5c3a",
+   "deck_sha256": "50580c165eadf281c42ee47acd508ebd8dbc9cdcd2123bbdf9ebaba57303b3f2"
+  },
+  {
+   "part": "MC74F86",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F86_412840b2.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F86_412840b2",
+   "deck_sha256": "60e957948dcf1b8b3d1a8f3045b4ec7d438b8584e7bb29223fdecdb34b980504"
+  },
+  {
+   "part": "7476",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_1prebar",
+    "net_1clrbar",
+    "net_1clk",
+    "net_1j",
+    "net_1k"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_1qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_or": 1,
+    "d_srlatch": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7476_6ff14c1e.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_1prebar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_1clrbar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7476_6ff14c1e",
+   "deck_sha256": "d099cb781206f14b99d00dc44d928c236ef90d838c09d08066c3d0d318e52bc3"
+  },
+  {
+   "part": "CD4013B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_sa",
+    "net_ra",
+    "net_ca",
+    "net_da"
+   ],
+   "outputs": [
+    "net_qa",
+    "net_qabar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 2,
+    "d_dff": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4013B_e0d27164.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_sa",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_ra",
+     "start": 0.0,
+     "step": 5.0,
+     "stop": 5.5,
+     "points": [
+      0.0,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    2
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4013B_e0d27164",
+   "deck_sha256": "b24ed8e860f05f9bac1d4707a334c7f8df7219342aea567d80a95a30082fde8d"
+  },
+  {
+   "part": "7497",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_clk",
+    "net_strobe",
+    "net_eni",
+    "net_uni/cas",
+    "net_clr",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4",
+    "net_b5"
+   ],
+   "outputs": [
+    "net_z",
+    "out_net",
+    "net_eno"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 4,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7497_50d69979.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_strobe",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7497_50d69979",
+   "deck_sha256": "57a089a7ef7a0c97f190ba33b61196610e17ac0a6cc862685bae2b93fb33f6ef"
+  },
+  {
+   "part": "74ALS165",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "net_sh/ldbar",
+    "net_clk_inh",
+    "net_clk",
+    "net_ser",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_e",
+    "net_f",
+    "net_g",
+    "net_h"
+   ],
+   "outputs": [
+    "net_qh",
+    "net_qhbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 2,
+    "d_dff": 8,
+    "d_inverter": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74ALS165_3da66754.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_sh/ldbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk_inh",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74ALS165_3da66754",
+   "deck_sha256": "12bb783225daa9a7e0da22378a3a29bd5d5a822e2fc9f749844d383ef6414043"
+  },
+  {
+   "part": "74ALS169B",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74ALS169B_9e6c759f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74ALS169B_9e6c759f",
+   "deck_sha256": "c55c6c701930a1c867d68856ddc8375a3f8fc3bf1d78906b6819c7d0b9d0e052"
+  },
+  {
+   "part": "74196",
+   "library": "uncategorized/spice_complete/dig195.lib",
+   "inputs": [
+    "net_clk1",
+    "net_clk2",
+    "net_loadbar",
+    "net_clrbar",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74196_96f1c121.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74196_96f1c121",
+   "deck_sha256": "0a5a4ff191a014cf123d97caa73b31f3517e75c39baffb36c4c10dd853c92956"
+  },
+  {
+   "part": "74LS283",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_c0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4"
+   ],
+   "outputs": [
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4",
+    "net_c4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS283_23238b5f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_c0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS283_23238b5f",
+   "deck_sha256": "b9ec87c5702ce2b0588875c52d0f3d80731f40441bbdcd9491474f5389265808"
+  },
+  {
+   "part": "74F583",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_cn"
+   ],
+   "outputs": [
+    "net_s0",
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_cn4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74F583_ffb19fe6.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_a0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74F583_ffb19fe6",
+   "deck_sha256": "e929af0c797d1d6e4dd6cf09ad54151d933ea1e8056176bae02c9f2b314c8fe4"
+  },
+  {
+   "part": "74HCT670",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_wa",
+    "net_wb",
+    "net_ra",
+    "net_rb",
+    "net_webar",
+    "net_rebar",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dlatch": 4,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT670_aac922eb.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_wa",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_wb",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HCT670_aac922eb",
+   "deck_sha256": "07102974cf883aaec558d7481e4b8f5863b123b7ae0822d4c4ac38fdb0d406e8"
+  },
+  {
+   "part": "74HC4518",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp0",
+    "net_cp1bar",
+    "net_mr"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC4518_2fb31422.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cp0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_cp1bar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC4518_2fb31422",
+   "deck_sha256": "62c66ec30c4280bf4c89509636b20653334306b1cd411ef2231500f9de00f90b"
+  },
+  {
+   "part": "54ALS09",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS09_ca5027fd.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54ALS09_ca5027fd",
+   "deck_sha256": "080b7545d92f136040b5159e1e7c29d58dc52921d9d8994599d0fa89745ac8ea"
+  },
+  {
+   "part": "MC54F86",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F86_c8b647f5.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC54F86_c8b647f5",
+   "deck_sha256": "d4cffc9cf1811a2a37b12290628bad316fed0d2d7cba1ffdb3c0e2663ba7573e"
+  },
+  {
+   "part": "54hct00",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct00_9b064b7b.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hct00_9b064b7b",
+   "deck_sha256": "fb4542c352e8ff5bfce6da2145704eab4bd53f6979613e133ebf6a9680416b39"
+  },
+  {
+   "part": "54hc08",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc08_24f672b1.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "54hc08_24f672b1",
+   "deck_sha256": "d0761bbdc835592c5787daa14a6ebad835c0b72f065a0969b994f34c2710ff91"
+  },
+  {
+   "part": "MC74F32",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F32_d657b918.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_in1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    1
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      3
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      3,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      2,
+      2
+     ],
+     "warm_completes": false
+    },
+    {
+     "shape": [
+      5,
+      1
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "MC74F32_d657b918",
+   "deck_sha256": "81ad86a6d0c2870ba732c97c4a85c84ab7eb2b61bb7e02389561eef369085fbf"
+  },
+  {
+   "part": "7493A",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7493A_62328079.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_r01",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_r02",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7493A_62328079",
+   "deck_sha256": "8d069df4770205b0b0fcf72e87eb4b45a660a5e87892c40dbb0f55f9d0b21092"
+  },
+  {
+   "part": "CD4024B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_clk",
+    "net_reset"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4",
+    "net_q5",
+    "net_q6",
+    "net_q7"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 8,
+    "d_inverter": 2,
+    "d_jkff": 7,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4024B_4dab0586.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_reset",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "CD4024B_4dab0586",
+   "deck_sha256": "555eaee8290823eafafc39fff2855ad7cf6635b945bf16bf47aa339ab5991a13"
+  },
+  {
+   "part": "7483A",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_c0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4"
+   ],
+   "outputs": [
+    "net_s1",
+    "net_s2",
+    "net_s3",
+    "net_s4",
+    "net_c4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7483A_ae06bab9.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_c0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_a1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "7483A_ae06bab9",
+   "deck_sha256": "c59bb2cee74784734e31399c8743b08cd75241553728882be9306c10f2367222"
+  },
+  {
+   "part": "74S163",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_clrbar",
+    "net_clk",
+    "net_enp",
+    "net_ent",
+    "net_loadbar"
+   ],
+   "outputs": [
+    "net_rco",
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S163_409fca5c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "in_p",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "in_m",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S163_409fca5c",
+   "deck_sha256": "e5e438d4c37d0711ea349927a5cdd7497d68932b0ed6441a429d86fa7579bb98"
+  },
+  {
+   "part": "74AS168",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74AS168_bcc7e8c2.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_u/dbar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74AS168_bcc7e8c2",
+   "deck_sha256": "a0f34ea19b30a12512bd1b77529412cb126b262a4262e631b72e608e4f1d9144"
+  },
+  {
+   "part": "74LS196",
+   "library": "uncategorized/spice_complete/dig195.lib",
+   "inputs": [
+    "net_clk1",
+    "net_clk2",
+    "net_loadbar",
+    "net_clrbar",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS196_b3a3ee7f.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_clk1",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_clk2",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74LS196_b3a3ee7f",
+   "deck_sha256": "a8e7ee5dea51f7566ac1f8280f42dffe519e6b7eea0b846b4d6461c8ad8ab35a"
+  },
+  {
+   "part": "74F379",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_ebar",
+    "net_cp",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q0bar",
+    "net_q1bar",
+    "net_q2bar",
+    "net_q3bar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 8,
+    "d_dff": 1,
+    "d_inverter": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74F379_30642885.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_ebar",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_cp",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74F379_30642885",
+   "deck_sha256": "4da03897f0d9d52b0de0745c6772ac37e4ac4a4167c70c880809b79371606ca6"
+  },
+  {
+   "part": "74S381",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_s0",
+    "net_s1",
+    "net_s2",
+    "net_cn",
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3"
+   ],
+   "outputs": [
+    "net_gbar",
+    "net_pbar",
+    "net_f0",
+    "net_f1",
+    "net_f2",
+    "net_f3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 7,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S381_a6dbb9c5.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_s0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_s1",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74S381_a6dbb9c5",
+   "deck_sha256": "045df7b093cedd4361968a0036135d5200108a62d90a274ebba563c7e169056b"
+  },
+  {
+   "part": "74HC670",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_wa",
+    "net_wb",
+    "net_ra",
+    "net_rb",
+    "net_webar",
+    "net_rebar",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dlatch": 4,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC670_f412ab8c.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_wa",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_wb",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HC670_f412ab8c",
+   "deck_sha256": "4ba487af76678794ac0f79f297e5ab49a3b80877ca57312a6cc1145f8a435267"
+  },
+  {
+   "part": "74HCT4518",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp0",
+    "net_cp1bar",
+    "net_mr"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT4518_3c2d56f4.cir",
+   "sweeps": [
+    {
+     "source": "VI0",
+     "net": "net_cp0",
+     "start": 0.0,
+     "step": 1.25,
+     "stop": 5.125,
+     "points": [
+      0.0,
+      1.25,
+      2.5,
+      3.75,
+      5.0
+     ]
+    },
+    {
+     "source": "VI1",
+     "net": "net_cp1bar",
+     "start": 0.0,
+     "step": 2.5,
+     "stop": 5.25,
+     "points": [
+      0.0,
+      2.5,
+      5.0
+     ]
+    }
+   ],
+   "fixed_clear": true,
+   "shape": [
+    5,
+    3
+   ],
+   "shapes_tried": [
+    {
+     "shape": [
+      5,
+      3
+     ],
+     "warm_completes": true
+    }
+   ],
+   "id": "74HCT4518_3c2d56f4",
+   "deck_sha256": "e5ba6c91aeb813f13e9548f4fce0d691c1126ced3115adb639f63593d8c3192e"
+  }
+ ],
+ "dropped": [
+  {
+   "id": "100135_b11594ff",
+   "part": "100135",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1118 bp_current 0",
+    ".warm dc: hybrids record n=1184 bp_current 0",
+    ".warm dc: hybrids record n=1212 bp_current 0",
+    ".warm dc: hybrids record n=1229 bp_current 0",
+    ".warm dc: hybrids record n=1241 bp_current 0",
+    ".warm dc: hybrids record n=1253 bp_current 0"
+   ]
+  },
+  {
+   "id": "74HCT243_8584d45e",
+   "part": "74HCT243",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1220 bp_current 0",
+    ".warm dc: hybrids record n=1272 bp_current 0",
+    ".warm dc: hybrids record n=1300 bp_current 0",
+    ".warm dc: hybrids record n=1317 bp_current 0",
+    ".warm dc: hybrids record n=1330 bp_current 0",
+    ".warm dc: hybrids record n=1343 bp_current 0"
+   ]
+  },
+  {
+   "id": "74LS639_0cbb1c6e",
+   "part": "74LS639",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1868 bp_current 0",
+    ".warm dc: hybrids record n=2006 bp_current 0",
+    ".warm dc: hybrids record n=2034 bp_current 0",
+    ".warm dc: hybrids record n=2051 bp_current 0",
+    ".warm dc: hybrids record n=2064 bp_current 0",
+    ".warm dc: hybrids record n=2077 bp_current 0"
+   ]
+  },
+  {
+   "id": "100117_f2c2220f",
+   "part": "100117",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1138 bp_current 0",
+    ".warm dc: hybrids record n=1212 bp_current 0",
+    ".warm dc: hybrids record n=1240 bp_current 0",
+    ".warm dc: hybrids record n=1257 bp_current 0",
+    ".warm dc: hybrids record n=1269 bp_current 0",
+    ".warm dc: hybrids record n=1281 bp_current 0"
+   ]
+  },
+  {
+   "id": "10195_98e1d284",
+   "part": "10195",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1321 bp_current 0",
+    ".warm dc: hybrids record n=1414 bp_current 0",
+    ".warm dc: hybrids record n=1442 bp_current 0",
+    ".warm dc: hybrids record n=1459 bp_current 0",
+    ".warm dc: hybrids record n=1471 bp_current 0",
+    ".warm dc: hybrids record n=1483 bp_current 0"
+   ]
+  },
+  {
+   "id": "74S226_2a649f60",
+   "part": "74S226",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=2079 bp_current 0",
+    ".warm dc: hybrids record n=2246 bp_current 0",
+    ".warm dc: hybrids record n=2274 bp_current 0",
+    ".warm dc: hybrids record n=2292 bp_current 0",
+    ".warm dc: hybrids record n=2355 bp_current 0",
+    ".warm dc: hybrids record n=2366 bp_current 0"
+   ]
+  },
+  {
+   "id": "74AS639_4fde5089",
+   "part": "74AS639",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1868 bp_current 0",
+    ".warm dc: hybrids record n=2006 bp_current 0",
+    ".warm dc: hybrids record n=2034 bp_current 0",
+    ".warm dc: hybrids record n=2051 bp_current 0",
+    ".warm dc: hybrids record n=2064 bp_current 0",
+    ".warm dc: hybrids record n=2077 bp_current 0"
+   ]
+  },
+  {
+   "id": "74LS716_2eb11270",
+   "part": "74LS716",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1680 bp_current 0",
+    ".warm dc: hybrids record n=1749 bp_current 0",
+    ".warm dc: hybrids record n=1789 bp_current 0",
+    ".warm dc: hybrids record n=1811 bp_current 0",
+    ".warm dc: hybrids record n=1827 bp_current 0",
+    ".warm dc: hybrids record n=1843 bp_current 0"
+   ]
+  },
+  {
+   "id": "10166_3c91b75e",
+   "part": "10166",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1670 bp_current 0",
+    ".warm dc: hybrids record n=1804 bp_current 0",
+    ".warm dc: hybrids record n=1832 bp_current 0",
+    ".warm dc: hybrids record n=1849 bp_current 0",
+    ".warm dc: hybrids record n=1861 bp_current 0",
+    ".warm dc: hybrids record n=1873 bp_current 0"
+   ]
+  },
+  {
+   "id": "74HCT242_3dc810e7",
+   "part": "74HCT242",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1160 bp_current 0",
+    ".warm dc: hybrids record n=1198 bp_current 0",
+    ".warm dc: hybrids record n=1226 bp_current 0",
+    ".warm dc: hybrids record n=1243 bp_current 0",
+    ".warm dc: hybrids record n=1256 bp_current 0",
+    ".warm dc: hybrids record n=1269 bp_current 0"
+   ]
+  },
+  {
+   "id": "74ALS639A_73fbb758",
+   "part": "74ALS639A",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1868 bp_current 0",
+    ".warm dc: hybrids record n=2006 bp_current 0",
+    ".warm dc: hybrids record n=2034 bp_current 0",
+    ".warm dc: hybrids record n=2051 bp_current 0",
+    ".warm dc: hybrids record n=2064 bp_current 0",
+    ".warm dc: hybrids record n=2077 bp_current 0"
+   ]
+  },
+  {
+   "id": "74LS718_34c01705",
+   "part": "74LS718",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1668 bp_current 0",
+    ".warm dc: hybrids record n=1737 bp_current 0",
+    ".warm dc: hybrids record n=1777 bp_current 0",
+    ".warm dc: hybrids record n=1799 bp_current 0",
+    ".warm dc: hybrids record n=1815 bp_current 0",
+    ".warm dc: hybrids record n=1831 bp_current 0"
+   ]
+  },
+  {
+   "id": "10165_b674cbbe",
+   "part": "10165",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1603 bp_current 0",
+    ".warm dc: hybrids record n=1742 bp_current 0",
+    ".warm dc: hybrids record n=1770 bp_current 0",
+    ".warm dc: hybrids record n=1787 bp_current 0",
+    ".warm dc: hybrids record n=1799 bp_current 0",
+    ".warm dc: hybrids record n=1811 bp_current 0"
+   ]
+  },
+  {
+   "id": "74HC242_99638ff2",
+   "part": "74HC242",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1160 bp_current 0",
+    ".warm dc: hybrids record n=1198 bp_current 0",
+    ".warm dc: hybrids record n=1226 bp_current 0",
+    ".warm dc: hybrids record n=1243 bp_current 0",
+    ".warm dc: hybrids record n=1256 bp_current 0",
+    ".warm dc: hybrids record n=1269 bp_current 0"
+   ]
+  },
+  {
+   "id": "74AS286_c7cf88b0",
+   "part": "74AS286",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1517 bp_current 0",
+    ".warm dc: hybrids record n=1599 bp_current 0",
+    ".warm dc: hybrids record n=1639 bp_current 0",
+    ".warm dc: hybrids record n=1661 bp_current 0",
+    ".warm dc: hybrids record n=1677 bp_current 0",
+    ".warm dc: hybrids record n=1693 bp_current 0"
+   ]
+  },
+  {
+   "id": "74LS638_1f9f594f",
+   "part": "74LS638",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1792 bp_current 0",
+    ".warm dc: hybrids record n=1904 bp_current 0",
+    ".warm dc: hybrids record n=1932 bp_current 0",
+    ".warm dc: hybrids record n=1949 bp_current 0",
+    ".warm dc: hybrids record n=1962 bp_current 0",
+    ".warm dc: hybrids record n=1975 bp_current 0"
+   ]
+  },
+  {
+   "id": "10107_d119938d",
+   "part": "10107",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1036 bp_current 0",
+    ".warm dc: hybrids record n=1066 bp_current 0",
+    ".warm dc: hybrids record n=1113 bp_current 0",
+    ".warm dc: hybrids record n=1131 bp_current 0",
+    ".warm dc: hybrids record n=1143 bp_current 0",
+    ".warm dc: hybrids record n=1155 bp_current 0"
+   ]
+  },
+  {
+   "id": "74HC243_d11a9492",
+   "part": "74HC243",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1220 bp_current 0",
+    ".warm dc: hybrids record n=1272 bp_current 0",
+    ".warm dc: hybrids record n=1300 bp_current 0",
+    ".warm dc: hybrids record n=1317 bp_current 0",
+    ".warm dc: hybrids record n=1330 bp_current 0",
+    ".warm dc: hybrids record n=1343 bp_current 0"
+   ]
+  },
+  {
+   "id": "74AS638_284f635b",
+   "part": "74AS638",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1603 bp_current 0",
+    ".warm dc: hybrids record n=1690 bp_current 0",
+    ".warm dc: hybrids record n=1718 bp_current 0",
+    ".warm dc: hybrids record n=1735 bp_current 0",
+    ".warm dc: hybrids record n=1748 bp_current 0",
+    ".warm dc: hybrids record n=1761 bp_current 0"
+   ]
+  },
+  {
+   "id": "10212_1ca75a5d",
+   "part": "10212",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1001 bp_current 0",
+    ".warm dc: hybrids record n=1013 bp_current 0",
+    ".warm dc: hybrids record n=1025 bp_current 0",
+    ".warm dc: hybrids record n=1099 bp_current 0",
+    ".warm dc: hybrids record n=1129 bp_current 0",
+    ".warm dc: hybrids record n=1176 bp_current 0"
+   ]
+  },
+  {
+   "id": "74ALS638A_b6d1e360",
+   "part": "74ALS638A",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1603 bp_current 0",
+    ".warm dc: hybrids record n=1690 bp_current 0",
+    ".warm dc: hybrids record n=1718 bp_current 0",
+    ".warm dc: hybrids record n=1735 bp_current 0",
+    ".warm dc: hybrids record n=1748 bp_current 0",
+    ".warm dc: hybrids record n=1761 bp_current 0"
+   ]
+  },
+  {
+   "id": "100301_99d19c4f",
+   "part": "100301",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1060 bp_current 0",
+    ".warm dc: hybrids record n=1122 bp_current 0",
+    ".warm dc: hybrids record n=1150 bp_current 0",
+    ".warm dc: hybrids record n=1167 bp_current 0",
+    ".warm dc: hybrids record n=1179 bp_current 0",
+    ".warm dc: hybrids record n=1191 bp_current 0"
+   ]
+  },
+  {
+   "id": "74ALS642A_02af7764",
+   "part": "74ALS642A",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1609 bp_current 0",
+    ".warm dc: hybrids record n=1646 bp_current 0",
+    ".warm dc: hybrids record n=1674 bp_current 0",
+    ".warm dc: hybrids record n=1691 bp_current 0",
+    ".warm dc: hybrids record n=1704 bp_current 0",
+    ".warm dc: hybrids record n=1717 bp_current 0"
+   ]
+  },
+  {
+   "id": "100175_01105c44",
+   "part": "100175",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1406 bp_current 0",
+    ".warm dc: hybrids record n=1517 bp_current 0",
+    ".warm dc: hybrids record n=1545 bp_current 0",
+    ".warm dc: hybrids record n=1562 bp_current 0",
+    ".warm dc: hybrids record n=1574 bp_current 0",
+    ".warm dc: hybrids record n=1586 bp_current 0"
+   ]
+  },
+  {
+   "id": "74HC640_0ab7a34a",
+   "part": "74HC640",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1418 bp_current 0",
+    ".warm dc: hybrids record n=1480 bp_current 0",
+    ".warm dc: hybrids record n=1508 bp_current 0",
+    ".warm dc: hybrids record n=1525 bp_current 0",
+    ".warm dc: hybrids record n=1538 bp_current 0",
+    ".warm dc: hybrids record n=1551 bp_current 0"
+   ]
+  },
+  {
+   "id": "10164_3dd95193",
+   "part": "10164",
+   "models": [
+    "bidi_bridge"
+   ],
+   "reasons": [
+    ".warm dc: hybrids record n=1461 bp_current 0",
+    ".warm dc: hybrids record n=1563 bp_current 0",
+    ".warm dc: hybrids record n=1591 bp_current 0",
+    ".warm dc: hybrids record n=1608 bp_current 0",
+    ".warm dc: hybrids record n=1620 bp_current 0",
+    ".warm dc: hybrids record n=1632 bp_current 0"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+* DC reference: Transient reference: Test subcircuit 74S373
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig250.lib"
+X1 net_ocbar net_c net_1d net_2d net_3d net_4d net_5d net_6d net_7d net_8d net_1q net_2q net_3q net_4q net_5q net_6q net_7q net_8q 74S373
+VI0 net_ocbar 0 DC 0
+VI1 net_c 0 DC 0
+VI2 net_1d 0 DC 0
+VI3 net_2d 0 DC 5
+VI4 net_3d 0 DC 0
+VI5 net_4d 0 DC 5
+VI6 net_5d 0 DC 0
+VI7 net_6d 0 DC 5
+VI8 net_7d 0 DC 0
+VI9 net_8d 0 DC 5
+RL0 net_1q 0 10k
+CL0 net_1q 0 10p
+RL1 net_2q 0 10k
+CL1 net_2q 0 10p
+RL2 net_3q 0 10k
+CL2 net_3q 0 10p
+RL3 net_4q 0 10k
+CL3 net_4q 0 10p
+RL4 net_5q 0 10k
+CL4 net_5q 0 10p
+RL5 net_6q 0 10k
+CL5 net_6q 0 10p
+RL6 net_7q 0 10k
+CL6 net_7q 0 10p
+RL7 net_8q 0 10k
+CL7 net_8q 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

@@ -1,0 +1,16 @@
+* DC reference: Transient reference: Test subcircuit 74HCT4518
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig874.lib"
+X1 net_cp0 net_cp1bar net_mr net_q0 net_q1 net_q2 net_q3 74HCT4518
+VI0 net_cp0 0 DC 0
+VI1 net_cp1bar 0 DC 0
+VI2 net_mr 0 DC 0
+RL0 net_q0 0 10k
+CL0 net_q0 0 10p
+RL1 net_q1 0 10k
+CL1 net_q1 0 10p
+RL2 net_q2 0 10k
+CL2 net_q2 0 10p
+RL3 net_q3 0 10k
+CL3 net_q3 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

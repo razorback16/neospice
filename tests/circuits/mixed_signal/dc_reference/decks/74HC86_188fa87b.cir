@@ -1,0 +1,9 @@
+* DC reference: Transient reference: Test subcircuit 74HC86
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/Digdemo.lib"
+X1 net_1a net_1b net_1y 74HC86
+VI0 net_1a 0 DC 0
+VI1 net_1b 0 DC 5
+RL0 net_1y 0 10k
+CL0 net_1y 0 10p
+.dc VI0 0 5.125 1.25
+.end

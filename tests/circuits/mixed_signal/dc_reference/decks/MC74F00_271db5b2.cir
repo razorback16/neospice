@@ -1,0 +1,9 @@
+* DC reference: Transient reference: Test subcircuit MC74F00
+.include "__KICAD_MODELS_ROOT__/Digital Logic/74fxx.lib"
+X1 net_in1 net_in2 out_net MC74F00
+VI0 net_in1 0 DC 0
+VI1 net_in2 0 DC 5
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.dc VI0 0 5.125 1.25
+.end

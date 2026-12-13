@@ -1,0 +1,23 @@
+* Noise reference: Transient reference: Test subcircuit 74HCT243
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig195.lib"
+X1 net_oebar net_oe net_a0 net_a1 net_a2 net_a3 net_b0 net_b1 net_b2 net_b3 74HCT243
+VI0 net_oebar 0 DC 0 AC 1
+VI1 net_oe 0 DC 5
+RL0 net_a0 0 10k
+CL0 net_a0 0 10p
+RL1 net_a1 0 10k
+CL1 net_a1 0 10p
+RL2 net_a2 0 10k
+CL2 net_a2 0 10p
+RL3 net_a3 0 10k
+CL3 net_a3 0 10p
+RL4 net_b0 0 10k
+CL4 net_b0 0 10p
+RL5 net_b1 0 10k
+CL5 net_b1 0 10p
+RL6 net_b2 0 10k
+CL6 net_b2 0 10p
+RL7 net_b3 0 10k
+CL7 net_b3 0 10p
+.noise v(net_a0) VI0 dec 5 1k 10meg
+.end

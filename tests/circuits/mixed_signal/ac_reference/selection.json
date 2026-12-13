@@ -1,0 +1,1766 @@
+{
+ "set": "ac_reference",
+ "notes": {
+  "parts_with_an_analog_load_on_an_output": 150,
+  "parts_in_tran_reference": 150,
+  "decks": 50
+ },
+ "decks": [
+  {
+   "part": "74HC4516",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp",
+    "net_up/dnbar",
+    "net_cebar",
+    "net_mr",
+    "net_pl",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC4516_045d43d0.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74HC4516_045d43d0",
+   "deck_sha256": "26f3c6a154735f59c90703b5ef497d3ad0c4be2ab368dbb80c5099a7b1a3eef0"
+  },
+  {
+   "part": "100135",
+   "library": "uncategorized/spice_complete/ecl.lib",
+   "inputs": [
+    "net_c0",
+    "net_s0",
+    "net_cp0",
+    "net_j0",
+    "net_k0"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q0bar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "bidi_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 1,
+    "d_jkff": 1,
+    "d_pulldown": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/100135_b11594ff.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "100135_b11594ff",
+   "deck_sha256": "d6978a9b0ad1c1b4febea1d013fb4d3fb6e67c9ac0d11364cd6c9df55d2a0bc9"
+  },
+  {
+   "part": "74S373",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_ocbar",
+    "net_c",
+    "net_1d",
+    "net_2d",
+    "net_3d",
+    "net_4d",
+    "net_5d",
+    "net_6d",
+    "net_7d",
+    "net_8d"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_2q",
+    "net_3q",
+    "net_4q",
+    "net_5q",
+    "net_6q",
+    "net_7q",
+    "net_8q"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_dlatch": 1,
+    "d_inverter": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S373_22604585.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74S373_22604585",
+   "deck_sha256": "4c9910d63522f67cfc87ec47a27aaf3f8174731bc22ea65f386e12d14c90f699"
+  },
+  {
+   "part": "74HCT243",
+   "library": "uncategorized/spice_complete/dig195.lib",
+   "inputs": [
+    "net_oebar",
+    "net_oe"
+   ],
+   "outputs": [
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "bidi_bridge": 1,
+    "d_inverter": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 2
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT243_8584d45e.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74HCT243_8584d45e",
+   "deck_sha256": "a4e73cd5fbbea3339bf041014b32bbe249d06a777e0019c740edbe87a467a512"
+  },
+  {
+   "part": "74H73",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_1clrbar",
+    "net_1clk",
+    "net_1j",
+    "net_1k"
+   ],
+   "outputs": [
+    "net_1q",
+    "net_1qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_or": 1,
+    "d_srlatch": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74H73_27bea8e4.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74H73_27bea8e4",
+   "deck_sha256": "e4ce2c4389deac0874c22376eadf4d9577c133165f832e422ae9f709755e5b9f"
+  },
+  {
+   "part": "54hc05",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc05_5ba2427f.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54hc05_5ba2427f",
+   "deck_sha256": "58c75591491aa2e473839380276eacc95150b6a32c10a3cc5b962549d4ee04ef"
+  },
+  {
+   "part": "CD4081B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_in1a",
+    "net_in2a"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4081B_04c61b48.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "CD4081B_04c61b48",
+   "deck_sha256": "799ecef3021b192b73d9d6f7f19d26c1e23f4331561f399e92c840d57e3e744e"
+  },
+  {
+   "part": "74ALS811",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b"
+   ],
+   "outputs": [
+    "net_1y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_xnor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74ALS811_0f27cb9b.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74ALS811_0f27cb9b",
+   "deck_sha256": "6e6550720c6910aa5504f146add05b9965a189fa6793a62a8129df60ab8224ac"
+  },
+  {
+   "part": "74HC86",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b"
+   ],
+   "outputs": [
+    "net_1y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC86_188fa87b.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74HC86_188fa87b",
+   "deck_sha256": "b838ba9f8acd945ee01ebdf2a185fc924985d77907badfcbf5a103b834042612"
+  },
+  {
+   "part": "74426",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "in_p",
+    "net_g"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74426_37d85a19.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74426_37d85a19",
+   "deck_sha256": "d659c50f45f2714cae35a15f3982c2fab42fc3d62717ff9796641bd5cf12fa7e"
+  },
+  {
+   "part": "54act174",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "net_clrb",
+    "net_clk",
+    "net_d1",
+    "net_d2",
+    "net_d3",
+    "net_d4",
+    "net_d5",
+    "net_d6"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4",
+    "net_q5",
+    "net_q6"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_dff": 1,
+    "d_pullup": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act174_cad0f75f.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54act174_cad0f75f",
+   "deck_sha256": "b369b239d4dc6291703637e87fc2a99d6d18e083e16806332471a1074432dc49"
+  },
+  {
+   "part": "74LS639",
+   "library": "uncategorized/spice_complete/dig604.lib",
+   "inputs": [
+    "net_gbar",
+    "net_dir"
+   ],
+   "outputs": [
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_a5",
+    "net_a6",
+    "net_a7",
+    "net_a8",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4",
+    "net_b5",
+    "net_b6",
+    "net_b7",
+    "net_b8"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "bidi_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 9,
+    "d_inverter": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_tristate": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS639_0cbb1c6e.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS639_0cbb1c6e",
+   "deck_sha256": "de7409f467ee223a93926b7288133aef7a077b640c82725fcd6f18c1306592c8"
+  },
+  {
+   "part": "54hct04",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct04_0b878ff3.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54hct04_0b878ff3",
+   "deck_sha256": "a385f99ee20754943d4b3a1b2e5a2206bc4292b98f7f80916b62fb7ab75144cf"
+  },
+  {
+   "part": "54ALS04B",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS04B_4760db7f.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54ALS04B_4760db7f",
+   "deck_sha256": "6cc4bfbeb345c202d95b6425dc1562d93bd66af66f388da1b579992f58cf8a34"
+  },
+  {
+   "part": "MC74F04",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F04_b624b0b0.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "MC74F04_b624b0b0",
+   "deck_sha256": "32f3dd45b1343151ee508affef5d22504c20d6ee405498d843cf336c21afa1cf"
+  },
+  {
+   "part": "MC54F04",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "in_p"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F04_ca0b1a69.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "MC54F04_ca0b1a69",
+   "deck_sha256": "d3456d293ee0e1aef253e061d6b73b0d743f789a077c47152b1594490d02ec2b"
+  },
+  {
+   "part": "74HC7002",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b"
+   ],
+   "outputs": [
+    "net_1y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HC7002_077faaa0.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74HC7002_077faaa0",
+   "deck_sha256": "cb54e3be63f2e8363f5593d74f7cc338c63ba3312c60b898a653e220e12bb1cb"
+  },
+  {
+   "part": "74H51",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "in_p",
+    "in_m"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74H51_1f6e7eae.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74H51_1f6e7eae",
+   "deck_sha256": "5b513c73379e17053ca1972531f6291aa6edcd8433b129d62c7da66cdb15f49a"
+  },
+  {
+   "part": "74S135",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b",
+    "net_c",
+    "net_2a",
+    "net_2b"
+   ],
+   "outputs": [
+    "net_1y",
+    "net_2y"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 2,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S135_14892e5a.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74S135_14892e5a",
+   "deck_sha256": "6f00095d3843e5bf3de4b430ef47b99a3f45dfae22d1dbdefdea409c2533defa"
+  },
+  {
+   "part": "100117",
+   "library": "uncategorized/spice_complete/ecl.lib",
+   "inputs": [
+    "net_ea",
+    "net_d1a",
+    "net_d2a",
+    "net_d3a",
+    "net_d4a"
+   ],
+   "outputs": [
+    "net_oa",
+    "net_oabar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "bidi_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 2,
+    "d_inverter": 1,
+    "d_or": 1,
+    "d_pulldown": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/100117_f2c2220f.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "100117_f2c2220f",
+   "deck_sha256": "ca707929553062a55d5c86922859bc02ae515a98f9b03e3ccd3c92492474091b"
+  },
+  {
+   "part": "74AS760",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_1gbar",
+    "net_1a1",
+    "net_1a2",
+    "net_1a3",
+    "net_1a4"
+   ],
+   "outputs": [
+    "net_1y1",
+    "net_1y2",
+    "net_1y3",
+    "net_1y4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 4,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74AS760_48856f13.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74AS760_48856f13",
+   "deck_sha256": "6515cece899c4339a97879028e6e276c61c39b608fc318f1173476d9d870c59d"
+  },
+  {
+   "part": "74LS183",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_1a",
+    "net_1b",
+    "net_1cn",
+    "net_2a",
+    "net_2b",
+    "net_2cn"
+   ],
+   "outputs": [
+    "net_1sum",
+    "net_1cn1",
+    "net_2sum",
+    "net_2cn1"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 4,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS183_11405de5.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS183_11405de5",
+   "deck_sha256": "a85c4972b58b3b85c00aa09786e264f341a6838eb76b11c536ccf4a7b84ada7e"
+  },
+  {
+   "part": "74H52",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_e",
+    "net_f",
+    "net_g",
+    "net_h",
+    "net_i",
+    "net_x"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74H52_88faf60b.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74H52_88faf60b",
+   "deck_sha256": "539f1a52c78b3846f37a68d18f2cc8066dad9e9756ea2a8e46faed2c718ea172"
+  },
+  {
+   "part": "74110",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_prebar",
+    "net_clrbar",
+    "net_clk",
+    "net_j1",
+    "net_j2",
+    "net_j3",
+    "net_k1",
+    "net_k2",
+    "net_k3"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 2,
+    "d_inverter": 1,
+    "d_jkff": 2,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74110_b5de3d3a.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74110_b5de3d3a",
+   "deck_sha256": "b47c932a09cd296ed8fe96bf16aedf3ff66d1c17a699e64a54e7e336be4ddf51"
+  },
+  {
+   "part": "74LS164",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_clrbar",
+    "net_clk"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_qe",
+    "net_qf",
+    "net_qg",
+    "net_qh"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 9,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS164_00a39bc9.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS164_00a39bc9",
+   "deck_sha256": "89be3cc6e967b8108ef36e86efeda829a1753aa8a53284d6a100d5c8584b92af"
+  },
+  {
+   "part": "10195",
+   "library": "uncategorized/spice_complete/ecl.lib",
+   "inputs": [
+    "in_p",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4",
+    "net_b5",
+    "net_b6"
+   ],
+   "outputs": [
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_q4",
+    "net_q5",
+    "net_q6"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "bidi_bridge": 1,
+    "d_buffer": 6,
+    "d_pulldown": 1,
+    "d_xnor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/10195_98e1d284.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "10195_98e1d284",
+   "deck_sha256": "c647e7c9613ece7622c8b49d5d2cfc0bef6414487d0fb55c8a06c29a0cf0bbbd"
+  },
+  {
+   "part": "74S134",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_e",
+    "net_f",
+    "net_g",
+    "net_h",
+    "net_i",
+    "net_j",
+    "net_k",
+    "net_l",
+    "net_ocbar"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_nand": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S134_c5716168.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74S134_c5716168",
+   "deck_sha256": "f1f5479d46a380e1dfb4d981f9448d794b08b934b706df9d8169f5c879bb934b"
+  },
+  {
+   "part": "54ALS38A",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "net_in1",
+    "net_in2"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_nand": 1,
+    "d_open_c": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS38A_e1ac7eff.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54ALS38A_e1ac7eff",
+   "deck_sha256": "a80725d78ca8fbcb24ca6cf479355eaa8840ff96a7eaad5823f794c437762abe"
+  },
+  {
+   "part": "54act139",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act139_7fab1a6c.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54act139_7fab1a6c",
+   "deck_sha256": "a13e003965ec9f7bf6ef44d6e4e3f01bcfdd22706e8eae0520bda2f47fd84d24"
+  },
+  {
+   "part": "MC54F139",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F139_697c449c.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "MC54F139_697c449c",
+   "deck_sha256": "d2559bf00a476d5fa47099e25bab1130121873e25b15a9f595514fd866282200"
+  },
+  {
+   "part": "54HCT139",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54HCT139_3e62a800.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54HCT139_3e62a800",
+   "deck_sha256": "7dfb5811c157cea10f7880754a85d2866c97887bb08ff82f1ff81de525685095"
+  },
+  {
+   "part": "54HC139",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54HC139_b7a1e5a7.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54HC139_b7a1e5a7",
+   "deck_sha256": "e842c598ddf8b8144fa8830bbecfa898b0c496965ac6808291e784a39c2241e4"
+  },
+  {
+   "part": "MC74F139",
+   "library": "Digital Logic/74fxx.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC74F139_d5bcc2f9.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "MC74F139_d5bcc2f9",
+   "deck_sha256": "37fa2a5c332ae1d151819128365cce316aece6a0cab5f59a578b18c1643a1dd2"
+  },
+  {
+   "part": "7490A",
+   "library": "uncategorized/spice_complete/Digdemo.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/7490A_5b294b74.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "7490A_5b294b74",
+   "deck_sha256": "c1239e358185e7e4db1ee495b1f7e1b7ca9a5d04ce6660bebbab17b6829e0042"
+  },
+  {
+   "part": "CD4076B",
+   "library": "uncategorized/spice_complete/cmos.lib",
+   "inputs": [
+    "net_+",
+    "in_p",
+    "in_m",
+    "net_inc",
+    "net_outd",
+    "net_clock",
+    "net_clear",
+    "net_indis1",
+    "net_indis2",
+    "net_outdis1"
+   ],
+   "outputs": [
+    "net_ind",
+    "out_net",
+    "net_outc"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dff": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_tristate": 4,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/CD4076B_071fae86.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "CD4076B_071fae86",
+   "deck_sha256": "ef77c3a04d234a6fd3e66c9f6fc83ead41eae2425c59eccb811065e17cf616a9"
+  },
+  {
+   "part": "74LS57",
+   "library": "uncategorized/spice_complete/dig000.lib",
+   "inputs": [
+    "net_clr",
+    "net_clka",
+    "net_clkb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 7,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS57_66edf5a2.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS57_66edf5a2",
+   "deck_sha256": "eaf7683c6e7604b21ae90ae7277ce4f664d8cdbff79afad53a08213f15804525"
+  },
+  {
+   "part": "74LS160A",
+   "library": "uncategorized/spice_complete/dig150.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_clrbar",
+    "net_clk",
+    "net_enp",
+    "net_ent",
+    "net_loadbar"
+   ],
+   "outputs": [
+    "net_rco",
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_or": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS160A_06db6205.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS160A_06db6205",
+   "deck_sha256": "bf54c663c348ad508b83500e1025f3a0798ba319d12489c60f59d741857e6a0d"
+  },
+  {
+   "part": "74LS169B",
+   "library": "uncategorized/spice_complete/dig167.lib",
+   "inputs": [
+    "net_u/dbar",
+    "net_clk",
+    "in_p",
+    "in_m",
+    "net_c",
+    "net_d",
+    "net_enpbar",
+    "net_loadbar",
+    "net_entbar"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd",
+    "net_rcobar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_jkff": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS169B_14ed0541.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS169B_14ed0541",
+   "deck_sha256": "905e36741d33df6062f0a5fba03d5c06f4517b241f6a18016b01f6428a3351c2"
+  },
+  {
+   "part": "74S226",
+   "library": "uncategorized/spice_complete/dig195.lib",
+   "inputs": [
+    "net_s1",
+    "net_s2",
+    "net_gab",
+    "net_gba",
+    "net_ocab",
+    "net_ocba"
+   ],
+   "outputs": [
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "bidi_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 1,
+    "d_dlatch": 16,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_tristate": 8
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74S226_2a649f60.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74S226_2a649f60",
+   "deck_sha256": "715466def2ae4caf1c40f2afa4d35fd135b0e7433ea132660f75ce24b8c89d2d"
+  },
+  {
+   "part": "74LS290",
+   "library": "uncategorized/spice_complete/dig250.lib",
+   "inputs": [
+    "net_r01",
+    "net_r02",
+    "net_r91",
+    "net_r92",
+    "net_cka",
+    "net_ckb"
+   ],
+   "outputs": [
+    "net_qa",
+    "out_net",
+    "net_qc",
+    "net_qd"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_inverter": 1,
+    "d_jkff": 4,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS290_4ec0c6b4.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS290_4ec0c6b4",
+   "deck_sha256": "45883f60b795350da2e1551368ef395d8e80ffc31c478c629d671fb5a6a10e55"
+  },
+  {
+   "part": "74LS382A",
+   "library": "uncategorized/spice_complete/dig381.lib",
+   "inputs": [
+    "net_s0",
+    "net_s1",
+    "net_s2",
+    "net_cn",
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3"
+   ],
+   "outputs": [
+    "net_cn4",
+    "net_ovr",
+    "net_f0",
+    "net_f1",
+    "net_f2",
+    "net_f3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 7,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS382A_8ca1b9fc.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS382A_8ca1b9fc",
+   "deck_sha256": "f51a0a1dfced3f3ac1ec79d2e39724d72350a1aa80edbbd6e39fe50e25a9331f"
+  },
+  {
+   "part": "74AS639",
+   "library": "uncategorized/spice_complete/dig604.lib",
+   "inputs": [
+    "net_gbar",
+    "net_dir"
+   ],
+   "outputs": [
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_a5",
+    "net_a6",
+    "net_a7",
+    "net_a8",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4",
+    "net_b5",
+    "net_b6",
+    "net_b7",
+    "net_b8"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "bidi_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 9,
+    "d_inverter": 1,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_tristate": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74AS639_4fde5089.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74AS639_4fde5089",
+   "deck_sha256": "ceb7d8d3e88f78fd2fd27e9cd16fc35edd63eba457cedd7aaf7f0ffcd65175db"
+  },
+  {
+   "part": "74LS716",
+   "library": "uncategorized/spice_complete/dig652.lib",
+   "inputs": [
+    "net_clock",
+    "net_mrbar",
+    "net_gate",
+    "net_pebar",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_bus"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "bidi_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 6,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74LS716_2eb11270.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74LS716_2eb11270",
+   "deck_sha256": "bdc7bc7ce27bfca3ddc5daac321f0bc04c28bc68ea6942f3acfc2b6e7580488f"
+  },
+  {
+   "part": "74HCT4516",
+   "library": "uncategorized/spice_complete/dig874.lib",
+   "inputs": [
+    "net_cp",
+    "net_up/dnbar",
+    "net_cebar",
+    "net_mr",
+    "net_pl",
+    "net_d0",
+    "net_d1",
+    "net_d2",
+    "net_d3"
+   ],
+   "outputs": [
+    "net_q0",
+    "net_q1",
+    "net_q2",
+    "net_q3",
+    "net_tcbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 5,
+    "d_dff": 4,
+    "d_nand": 1,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_xnor": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/74HCT4516_b67f1612.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "74HCT4516_b67f1612",
+   "deck_sha256": "ed89305c1f5d7841b0f21fc8e2e57a4eeedad7df710c76dcac484c0fd8ce68f2"
+  },
+  {
+   "part": "10166",
+   "library": "uncategorized/spice_complete/ecl.lib",
+   "inputs": [
+    "net_ebar",
+    "net_a0",
+    "net_a1",
+    "net_a2",
+    "net_a3",
+    "net_a4",
+    "net_b0",
+    "net_b1",
+    "net_b2",
+    "net_b3",
+    "net_b4"
+   ],
+   "outputs": [
+    "net_agtb",
+    "net_altb"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "bidi_bridge": 1,
+    "d_and": 1,
+    "d_buffer": 3,
+    "d_nor": 1,
+    "d_or": 1,
+    "d_pulldown": 1,
+    "d_xor": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/10166_3c91b75e.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "10166_3c91b75e",
+   "deck_sha256": "50c1b248898ff756099a5c1e013a26b7c7392748e0452979e835a6ed776a7e7e"
+  },
+  {
+   "part": "54ALS139",
+   "library": "Digital Logic/54ALS.lib",
+   "inputs": [
+    "in_p",
+    "in_m",
+    "net_gb"
+   ],
+   "outputs": [
+    "net_y0",
+    "net_y1",
+    "net_y2",
+    "net_y3"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_inverter": 2,
+    "d_nand": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54ALS139_bbedf9fe.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54ALS139_bbedf9fe",
+   "deck_sha256": "1e430157a7ea14b4697e209a6ae63ccf6b8feb4e40071567bb71876c34487b8a"
+  },
+  {
+   "part": "54act109",
+   "library": "Digital Logic/54actxx.lib",
+   "inputs": [
+    "net_clk",
+    "net_prebar",
+    "net_clrbar",
+    "net_j",
+    "net_kbar"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_jkff": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54act109_c72a6b74.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54act109_c72a6b74",
+   "deck_sha256": "a90f2e718d80a7f2f4a159e6ade099e95017e272bad8adbea4a24bf34aef35b8"
+  },
+  {
+   "part": "MC54F109",
+   "library": "Digital Logic/54fxx.lib",
+   "inputs": [
+    "net_clk",
+    "net_prebar",
+    "net_clrbar",
+    "net_j",
+    "net_kbar"
+   ],
+   "outputs": [
+    "out_net",
+    "net_qbar"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_jkff": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/MC54F109_c89107cd.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "MC54F109_c89107cd",
+   "deck_sha256": "080924ea4dc2f5c37ea23cdff3115f55d5d316d5c5083c34005eda4581b21975"
+  },
+  {
+   "part": "54hct125",
+   "library": "Digital Logic/54hctxx.lib",
+   "inputs": [
+    "in_p",
+    "net_gbar"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_inverter": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hct125_dba2c88e.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54hct125_dba2c88e",
+   "deck_sha256": "d1b88be64d78a176c7c722c9bfa3506c0ce22cbf80b22207293177b194400763"
+  },
+  {
+   "part": "54hc126",
+   "library": "Digital Logic/54hcxx.lib",
+   "inputs": [
+    "in_p",
+    "net_g"
+   ],
+   "outputs": [
+    "out_net"
+   ],
+   "level": 5.0,
+   "code_models": {
+    "adc_bridge": 1,
+    "d_buffer": 1,
+    "d_tristate": 1,
+    "dac_bridge": 1
+   },
+   "thresholds": [
+    1.65
+   ],
+   "unreadable_thresholds": [],
+   "tran_deck": "tran_reference/decks/54hc126_4e5dac5f.cir",
+   "ac_source": "VI0",
+   "card": ".ac dec 5 1k 10meg",
+   "fixed_clear": true,
+   "id": "54hc126_4e5dac5f",
+   "deck_sha256": "148fa7fc8920b3a368682467b84cb526c3481c146de581b8f88e91b7c28a8fd9"
+  }
+ ]
+}

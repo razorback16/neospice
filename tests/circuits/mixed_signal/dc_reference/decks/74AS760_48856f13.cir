@@ -1,0 +1,18 @@
+* DC reference: Transient reference: Test subcircuit 74AS760
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig652.lib"
+X1 net_1gbar net_1a1 net_1a2 net_1a3 net_1a4 net_1y1 net_1y2 net_1y3 net_1y4 74AS760
+VI0 net_1gbar 0 DC 0
+VI1 net_1a1 0 DC 0
+VI2 net_1a2 0 DC 0
+VI3 net_1a3 0 DC 5
+VI4 net_1a4 0 DC 0
+RL0 net_1y1 0 10k
+CL0 net_1y1 0 10p
+RL1 net_1y2 0 10k
+CL1 net_1y2 0 10p
+RL2 net_1y3 0 10k
+CL2 net_1y3 0 10p
+RL3 net_1y4 0 10k
+CL3 net_1y4 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

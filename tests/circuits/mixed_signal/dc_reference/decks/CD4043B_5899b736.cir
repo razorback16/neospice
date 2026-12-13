@@ -1,0 +1,22 @@
+* DC reference: Transient reference: Test subcircuit CD4043B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_r1 net_r2 net_r3 net_r4 net_s1 net_s2 net_s3 net_s4 net_q1 net_q2 net_q3 net_q4 net_en CD4043B
+VI0 net_r1 0 DC 0
+VI1 net_r2 0 DC 0
+VI2 net_r3 0 DC 0
+VI3 net_r4 0 DC 5
+VI4 net_s1 0 DC 0
+VI5 net_s2 0 DC 5
+VI6 net_s3 0 DC 0
+VI7 net_s4 0 DC 5
+VI8 net_en 0 DC 0
+RL0 net_q1 0 10k
+CL0 net_q1 0 10p
+RL1 net_q2 0 10k
+CL1 net_q2 0 10p
+RL2 net_q3 0 10k
+CL2 net_q3 0 10p
+RL3 net_q4 0 10k
+CL3 net_q4 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

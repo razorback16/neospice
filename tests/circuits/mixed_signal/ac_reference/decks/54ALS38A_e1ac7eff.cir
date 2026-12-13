@@ -1,0 +1,9 @@
+* AC reference: Transient reference: Test subcircuit 54ALS38A
+.include "__KICAD_MODELS_ROOT__/Digital Logic/54ALS.lib"
+X1 net_in1 net_in2 out_net 54ALS38A
+VI0 net_in1 0 DC 0 AC 1
+VI1 net_in2 0 DC 5
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.ac dec 5 1k 10meg
+.end

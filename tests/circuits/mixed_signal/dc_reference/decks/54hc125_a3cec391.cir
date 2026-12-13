@@ -1,0 +1,9 @@
+* DC reference: Transient reference: Test subcircuit 54hc125
+.include "__KICAD_MODELS_ROOT__/Digital Logic/54hcxx.lib"
+X1 in_p net_gbar out_net 54hc125
+VI0 in_p 0 DC 0
+VI1 net_gbar 0 DC 5
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.dc VI0 0 5.125 1.25
+.end

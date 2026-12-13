@@ -1,0 +1,19 @@
+* DC reference: Transient reference: Test subcircuit 74290
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig250.lib"
+X1 net_r01 net_r02 net_r91 net_r92 net_cka net_ckb net_qa out_net net_qc net_qd 74290
+VI0 net_r01 0 DC 0
+VI1 net_r02 0 DC 0
+VI2 net_r91 0 DC 0
+VI3 net_r92 0 DC 5
+VI4 net_cka 0 DC 0
+VI5 net_ckb 0 DC 5
+RL0 net_qa 0 10k
+CL0 net_qa 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_qc 0 10k
+CL2 net_qc 0 10p
+RL3 net_qd 0 10k
+CL3 net_qd 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

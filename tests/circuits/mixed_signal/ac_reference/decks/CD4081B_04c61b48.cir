@@ -1,0 +1,9 @@
+* AC reference: Transient reference: Test subcircuit CD4081B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_in1a net_in2a out_net CD4081B
+VI0 net_in1a 0 DC 0 AC 1
+VI1 net_in2a 0 DC 5
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.ac dec 5 1k 10meg
+.end

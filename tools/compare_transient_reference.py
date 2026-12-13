@@ -543,6 +543,13 @@ def compare_analog(ng_plots, neo_plots):
                        neospice_labels=n['variables'][:DETAIL_LIMIT * 5])
         elif g['vectors'] is None or n['vectors'] is None:
             rec.update(ok=False, reason='incomplete plot')
+        elif g['plotname'].lower().startswith('transient') and len(g['variables']) == 1:
+            # A deck with no analog node writes only the time vector, which
+            # compare_transient has no signal to judge: the times must be equal.
+            gt, nt = g['vectors'][0], n['vectors'][0]
+            same = gt == nt
+            rec.update(ok=same, worst_signal=None if same else 'time',
+                       worst_error=0.0 if same else math.inf, points=len(gt), signals=[])
         elif g['plotname'].lower().startswith('transient'):
             c = compare_transient(_transient_of(g), _transient_of(n))
             worst = sorted(c['signals'], key=lambda s: -s['max_normalized_error'])[:DETAIL_LIMIT]

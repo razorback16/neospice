@@ -1,0 +1,21 @@
+* DC reference: Transient reference: Test subcircuit CD4076B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_+ in_p in_m net_inc net_ind out_net out_net net_outc net_outd net_clock net_clear net_indis1 net_indis2 net_outdis1 CD4076B
+VI0 net_+ 0 DC 0
+VI1 in_p 0 DC 0
+VI2 in_m 0 DC 0
+VI3 net_inc 0 DC 5
+VI4 net_outd 0 DC 0
+VI5 net_clock 0 DC 5
+VI6 net_clear 0 DC 0
+VI7 net_indis1 0 DC 5
+VI8 net_indis2 0 DC 0
+VI9 net_outdis1 0 DC 5
+RL0 net_ind 0 10k
+CL0 net_ind 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_outc 0 10k
+CL2 net_outc 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

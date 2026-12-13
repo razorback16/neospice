@@ -1,0 +1,21 @@
+* DC reference: Transient reference: Test subcircuit 74ALS165
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig150.lib"
+X1 net_sh/ldbar net_clk_inh net_clk net_ser in_p in_m net_c net_d net_e net_f net_g net_h net_qh net_qhbar 74ALS165
+VI0 net_sh/ldbar 0 DC 0
+VI1 net_clk_inh 0 DC 0
+VI2 net_clk 0 DC 0
+VI3 net_ser 0 DC 5
+VI4 in_p 0 DC 0
+VI5 in_m 0 DC 5
+VI6 net_c 0 DC 0
+VI7 net_d 0 DC 5
+VI8 net_e 0 DC 0
+VI9 net_f 0 DC 5
+VI10 net_g 0 DC 0
+VI11 net_h 0 DC 5
+RL0 net_qh 0 10k
+CL0 net_qh 0 10p
+RL1 net_qhbar 0 10k
+CL1 net_qhbar 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

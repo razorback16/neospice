@@ -1,0 +1,2 @@
+ERROR expect_token failed tok 44 expected_tok 256 loc 4
+ERROR in .subckt 74f552 a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7  cpr cerbar cesbar oeasbar oebrbar parity fs fr errbar  optional: dpwr=$d_dpwr dgnd=$g_dgnd  params: mntymxdly=0 io_level=0

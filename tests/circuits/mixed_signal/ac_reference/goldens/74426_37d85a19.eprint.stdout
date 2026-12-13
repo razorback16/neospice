@@ -1,0 +1,42 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: * ac reference: transient reference: test subcircuit 74426
+
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 21
+
+**** Results Data ****
+
+Time or Step
+in_p
+out_net
+
+
+DCOP                0s    0s
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  2
+Operating point load calls:                 10
+Operating point event passes:               4
+Transient analysis load calls:              0
+Transient analysis timestep backups:        0
+
+
+Note: Simulation executed from .control section 

@@ -1,0 +1,21 @@
+* DC reference: Transient reference: Test subcircuit 74LS295A
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig250.lib"
+X1 net_pe net_p0 net_p1 net_p2 net_p3 net_ds net_cpbar net_oe net_q0 net_q1 net_q2 net_q3 74LS295A
+VI0 net_pe 0 DC 0
+VI1 net_p0 0 DC 0
+VI2 net_p1 0 DC 0
+VI3 net_p2 0 DC 5
+VI4 net_p3 0 DC 0
+VI5 net_ds 0 DC 5
+VI6 net_cpbar 0 DC 0
+VI7 net_oe 0 DC 5
+RL0 net_q0 0 10k
+CL0 net_q0 0 10p
+RL1 net_q1 0 10k
+CL1 net_q1 0 10p
+RL2 net_q2 0 10k
+CL2 net_q2 0 10p
+RL3 net_q3 0 10k
+CL3 net_q3 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

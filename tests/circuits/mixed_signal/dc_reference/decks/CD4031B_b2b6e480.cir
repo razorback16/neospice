@@ -1,0 +1,17 @@
+* DC reference: Transient reference: Test subcircuit CD4031B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_data1 net_data2 net_cl net_cld net_mode out_net net_qbar net_qprime CD4031B
+VI0 net_data1 0 DC 0
+VI1 net_data2 0 DC 0
+VI2 net_cl 0 DC 0
+VI3 net_mode 0 DC 5
+RL0 net_cld 0 10k
+CL0 net_cld 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_qbar 0 10k
+CL2 net_qbar 0 10p
+RL3 net_qprime 0 10k
+CL3 net_qprime 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

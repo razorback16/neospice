@@ -1,0 +1,9 @@
+* AC reference: Transient reference: Test subcircuit 74426
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig381.lib"
+X1 in_p net_g out_net 74426
+VI0 in_p 0 DC 0 AC 1
+VI1 net_g 0 DC 5
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.ac dec 5 1k 10meg
+.end

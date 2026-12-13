@@ -1,0 +1,29 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+bstmt_postfix: syntax error [      i2bar = {~i2}      i3bar = {~i3}      i4bar = {~i4}      i5bar = {~i5}      i6bar = {~i6}      i7bar = {~i7}      i8bar = {~i8}      i9bar = {~i9}      nor89 = {~(i8bar | i9bar)}      a_o = {~((i1bar & i2 & i4 & i6 & nor89) | (i3bar & i4 & i6 & nor89) | (i5bar & i6 & nor89) |                 (i7bar & nor89) | i9bar)}      b_o = {~((i2bar & i4 & i5 & nor89) | (i3bar & i4 & i5 & nor89) | (i6bar & nor89) |                 (i7bar & nor89))}      c_o = {~((i4bar & nor89) | (i5bar & nor89) | (i6bar & nor89) | (i7bar & nor89))}      d_o = {~(i8bar | i9bar)}]
+bstmt_postfix: syntax error [      a1_o = {~((i2bar & i4 & i5 & eibar) | (i3bar & i4 & i5 & eibar) | (i6bar & eibar) |                   (i7bar & eibar))}      a2_o = {~((i4bar & eibar) | (i5bar & eibar) | (i6bar & eibar) | (i7bar & eibar))}]
+
+Circuit: * noise reference: transient reference: test subcircuit 74hc86
+
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 3  
+
+No. of Data Rows : 21
+No. of Data Columns : 2  
+
+No. of Data Rows : 1
+
+
+
+
+

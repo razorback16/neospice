@@ -1,0 +1,9 @@
+* AC reference: Transient reference: Test subcircuit 74ALS811
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig652.lib"
+X1 net_1a net_1b net_1y 74ALS811
+VI0 net_1a 0 DC 0 AC 1
+VI1 net_1b 0 DC 5
+RL0 net_1y 0 10k
+CL0 net_1y 0 10p
+.ac dec 5 1k 10meg
+.end

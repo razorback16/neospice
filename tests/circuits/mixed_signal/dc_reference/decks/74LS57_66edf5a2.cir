@@ -1,0 +1,14 @@
+* DC reference: Transient reference: Test subcircuit 74LS57
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig000.lib"
+X1 net_clr net_clka net_clkb net_qa out_net net_qc 74LS57
+VI0 net_clr 0 DC 0
+VI1 net_clka 0 DC 0
+VI2 net_clkb 0 DC 0
+RL0 net_qa 0 10k
+CL0 net_qa 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_qc 0 10k
+CL2 net_qc 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

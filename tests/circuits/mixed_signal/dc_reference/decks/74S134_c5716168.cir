@@ -1,0 +1,20 @@
+* DC reference: Transient reference: Test subcircuit 74S134
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig000.lib"
+X1 in_p in_m net_c net_d net_e net_f net_g net_h net_i net_j net_k net_l net_ocbar out_net 74S134
+VI0 in_p 0 DC 0
+VI1 in_m 0 DC 0
+VI2 net_c 0 DC 0
+VI3 net_d 0 DC 5
+VI4 net_e 0 DC 0
+VI5 net_f 0 DC 5
+VI6 net_g 0 DC 0
+VI7 net_h 0 DC 5
+VI8 net_i 0 DC 0
+VI9 net_j 0 DC 5
+VI10 net_k 0 DC 0
+VI11 net_l 0 DC 5
+VI12 net_ocbar 0 DC 0
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

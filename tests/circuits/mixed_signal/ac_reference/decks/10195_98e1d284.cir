@@ -1,0 +1,24 @@
+* AC reference: Transient reference: Test subcircuit 10195
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/ecl.lib"
+X1 in_p net_b1 net_b2 net_b3 net_b4 net_b5 net_b6 net_q1 net_q2 net_q3 net_q4 net_q5 net_q6 10195
+VI0 in_p 0 DC 0 AC 1
+VI1 net_b1 0 DC 5
+VI2 net_b2 0 DC 0
+VI3 net_b3 0 DC 5
+VI4 net_b4 0 DC 0
+VI5 net_b5 0 DC 5
+VI6 net_b6 0 DC 0
+RL0 net_q1 0 10k
+CL0 net_q1 0 10p
+RL1 net_q2 0 10k
+CL1 net_q2 0 10p
+RL2 net_q3 0 10k
+CL2 net_q3 0 10p
+RL3 net_q4 0 10k
+CL3 net_q4 0 10p
+RL4 net_q5 0 10k
+CL4 net_q5 0 10p
+RL5 net_q6 0 10k
+CL5 net_q6 0 10p
+.ac dec 5 1k 10meg
+.end

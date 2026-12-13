@@ -1,0 +1,14 @@
+* AC reference: Transient reference: Test subcircuit 74S135
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig000.lib"
+X1 net_1a net_1b net_c net_2a net_2b net_1y net_2y 74S135
+VI0 net_1a 0 DC 0 AC 1
+VI1 net_1b 0 DC 5
+VI2 net_c 0 DC 0
+VI3 net_2a 0 DC 5
+VI4 net_2b 0 DC 0
+RL0 net_1y 0 10k
+CL0 net_1y 0 10p
+RL1 net_2y 0 10k
+CL1 net_2y 0 10p
+.ac dec 5 1k 10meg
+.end

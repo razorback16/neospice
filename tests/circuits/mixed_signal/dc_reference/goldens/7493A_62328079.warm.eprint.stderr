@@ -1,0 +1,6 @@
+ERROR parsing logicexp
+ERROR in instance u1log
+ERROR in .subckt 74hc147 i1 i2 i3 i4 i5 i6 i7 i8 i9 a b c d      optional:  dpwr=$g_dpwr dgnd=$g_dgnd      params:  mntymxdly=0 io_level=0
+ERROR parsing logicexp
+ERROR in instance u1log
+ERROR in .subckt 74hc148 i0 i1 i2 i3 i4 i5 i6 i7 ei a0 a1 a2 eo gs      optional:  dpwr=$g_dpwr dgnd=$g_dgnd      params:  mntymxdly=0 io_level=0

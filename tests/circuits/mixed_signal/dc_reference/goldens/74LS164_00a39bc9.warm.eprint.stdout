@@ -1,0 +1,84 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: * dc reference: transient reference: test subcircuit 74ls164
+
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+in_p                                         0
+in_m                                         0
+net_clrbar                                   0
+net_clk                                      5
+net_qa                                       0
+out_net                                      0
+net_qc                                       0
+net_qd                                       0
+net_qe                                       0
+net_qf                                       0
+net_qg                                       0
+net_qh                                       0
+vi3#branch                                   0
+vi2#branch                                   0
+vi1#branch                                   0
+vi0#branch                                   0
+auto_dac3#branch_1_0                         0
+auto_dac3#branch_1_1                         0
+auto_dac3#branch_1_2                         0
+auto_dac3#branch_1_3                         0
+auto_dac3#branch_1_4                         0
+auto_dac3#branch_1_5                         0
+auto_dac3#branch_1_6                         0
+auto_dac3#branch_1_7                         0
+
+
+No. of Data Rows : 59
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 15
+
+**** Results Data ****
+
+Time or Step
+in_p
+net_qa
+
+
+0.000000000e+00    0s    0s
+2.500000000e+00    1s    0s
+0.000000000e+00    0s    0s
+2.500000000e+00    1s    0s
+0.000000000e+00    0s    0s
+2.500000000e+00    1s    0s
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  9
+Operating point load calls:                 184
+Operating point event passes:               21
+Transient analysis load calls:              0
+Transient analysis timestep backups:        0
+
+
+Note: Simulation executed from .control section 

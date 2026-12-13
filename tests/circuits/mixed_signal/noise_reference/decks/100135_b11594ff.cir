@@ -1,0 +1,14 @@
+* Noise reference: Transient reference: Test subcircuit 100135
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/ecl.lib"
+X1 net_c0 net_s0 net_cp0 net_j0 net_k0 net_q0 net_q0bar 100135
+VI0 net_c0 0 DC 0 AC 1
+VI1 net_s0 0 DC 5
+VI2 net_cp0 0 DC 0
+VI3 net_j0 0 DC 5
+VI4 net_k0 0 DC 0
+RL0 net_q0 0 10k
+CL0 net_q0 0 10p
+RL1 net_q0bar 0 10k
+CL1 net_q0bar 0 10p
+.noise v(net_q0) VI0 dec 5 1k 10meg
+.end

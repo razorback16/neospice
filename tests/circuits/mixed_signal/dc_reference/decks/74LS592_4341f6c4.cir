@@ -1,0 +1,20 @@
+* DC reference: Transient reference: Test subcircuit 74LS592
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig381.lib"
+X1 net_cclrbar net_cckenbar net_cck net_cloadbar net_rck in_p in_m net_c net_d net_e net_f net_g net_h net_rcobar 74LS592
+VI0 net_cclrbar 0 DC 0
+VI1 net_cckenbar 0 DC 0
+VI2 net_cck 0 DC 0
+VI3 net_cloadbar 0 DC 5
+VI4 net_rck 0 DC 0
+VI5 in_p 0 DC 5
+VI6 in_m 0 DC 0
+VI7 net_c 0 DC 5
+VI8 net_d 0 DC 0
+VI9 net_e 0 DC 5
+VI10 net_f 0 DC 0
+VI11 net_g 0 DC 5
+VI12 net_h 0 DC 0
+RL0 net_rcobar 0 10k
+CL0 net_rcobar 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.25 2.5
+.end

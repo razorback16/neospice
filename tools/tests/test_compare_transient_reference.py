@@ -544,3 +544,12 @@ def test_real_to_v_gain_rule_is_narrow():
     trace[k] = dict(trace[k], val='0s' if trace[k]['val'] != '0s' else '1s')
     res = ctr.classify(g, as_neospice(g, trace, raw=neo['raw']), deck=deck)
     assert res['status'] == 'mismatch' and 'real_to_v_gain' not in res
+
+
+def test_time_only_transient_plot_compares_the_times():
+    plot = lambda times: dict(plotname='Transient Analysis', variables=['time'],
+                              types=['time'], keys=['time'], vectors=[times])
+    same = ctr.compare_analog([plot([0.0, 1e-9, 2e-9])], [plot([0.0, 1e-9, 2e-9])])
+    assert same['ok'] and same['plots'][0]['points'] == 3
+    moved = ctr.compare_analog([plot([0.0, 1e-9, 2e-9])], [plot([0.0, 1.5e-9, 2e-9])])
+    assert not moved['ok'] and moved['plots'][0]['worst_signal'] == 'time'

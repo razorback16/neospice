@@ -1,0 +1,13 @@
+* DC reference: Transient reference: Test subcircuit 7473
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/Digdemo.lib"
+X1 net_1clrbar net_1clk net_1j net_1k net_1q net_1qbar 7473
+VI0 net_1clrbar 0 DC 0
+VI1 net_1clk 0 DC 0
+VI2 net_1j 0 DC 0
+VI3 net_1k 0 DC 5
+RL0 net_1q 0 10k
+CL0 net_1q 0 10p
+RL1 net_1qbar 0 10k
+CL1 net_1qbar 0 10p
+.dc VI0 0 5.125 1.25 VI1 0 5.5 5
+.end
