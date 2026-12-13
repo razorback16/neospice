@@ -50,7 +50,16 @@ Each case gets exactly one status of design section 5:
                             logicexp parse error).
   mismatch                  anything else; `reason` says what differed
                             (`event_simulation_unavailable` while neospice stops
-                            with "event simulation is not yet available").
+                            with "event simulation is not yet available";
+                            `eprint` when the eprint text differs).
+
+A case may carry `data_files` (copied beside `in.cir`) and `eprint` (a second
+run with `--eprint`), and a reference record `eprint_stdout` /
+`eprint_stderr`: the eprint text is then compared byte for byte
+(`compare_eprint`, phase 6 plan decision D10); a difference is a mismatch
+except in a reference-defect case (`gate_eprint`). The helpers are shared
+with tools/compare_transient_reference.py and
+tools/compare_analysis_reference.py.
 
 The `.op`-only corpus has no "analog-step difference" (that status needs
 transient event times).
@@ -390,27 +399,131 @@ def classify(ref, neo, ref_hist, neo_hist):
     return out
 
 
+# ------------------------------------------- data files and eprint (phase 6)
+
+def data_file_pairs(relatives, deck_dir):
+    """(source, relative) pairs of a deck-list entry's `data_files`: paths
+    relative to the deck's directory, copied at the same relative paths beside
+    `in.cir` in the run directory (phase 6 plan decision D9;
+    tools/check_trace_build.py data_file_pairs)."""
+    pairs = []
+    for relative in relatives or ():
+        rel = Path(relative)
+        if rel.is_absolute() or '..' in rel.parts:
+            raise ValueError(f'data file path must be relative to the deck: {relative}')
+        pairs.append((Path(deck_dir) / rel, rel))
+    return pairs
+
+
+def copy_data_files(pairs, work):
+    for source, rel in pairs:
+        target = Path(work) / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+
+EPRINT_START = '\n**** Results Data ****\n'
+EPRINT_LAST = 'Transient analysis timestep backups:'
+
+
+def eprint_span(text):
+    """The `eprint` text of a stdout (xspice/evt/evtprint.c:183-301; phase 6
+    plan decision D10): from `\\n**** Results Data ****` through the `\\n\\n`
+    after the statistics, or None when the stdout holds none."""
+    if text is None:
+        return None
+    i = text.find(EPRINT_START)
+    if i < 0:
+        return None
+    k = text.find(EPRINT_LAST, i)
+    end = text.find('\n', k) if k >= 0 else -1
+    if end < 0:
+        return text[i:]
+    end += 1
+    if text.startswith('\n\n', end):
+        end += 2
+    return text[i:end]
+
+
+def eprint_errors(text):
+    """The `ERROR - ` lines `eprint` writes to stderr (evtprint.c:148,166)."""
+    return [ln.strip() for ln in (text or '').splitlines() if ln.startswith('ERROR - ')]
+
+
+def compare_eprint(ng_stdout, ng_stderr, neo_stdout, neo_stderr):
+    """The eprint text of both programs, byte for byte (D10). When ngspice
+    printed no text, its `ERROR - ` lines must appear on neospice's stderr and
+    neospice prints no text. Returns dict(ok, reason, ...)."""
+    ng, neo = eprint_span(ng_stdout), eprint_span(neo_stdout)
+    if ng is None:
+        errors = eprint_errors(ng_stderr)
+        missing = [e for e in errors if e not in (neo_stderr or '')]
+        ok = neo is None and not missing
+        return dict(ok=ok, ngspice_span=False, errors=errors, missing_errors=missing,
+                    reason=None if ok else ('neospice printed results' if neo is not None
+                                            else 'error text differs'))
+    if neo == ng:
+        return dict(ok=True, ngspice_span=True)
+    la, lb = ng.splitlines(), (neo or '').splitlines()
+    line = next((i for i, (x, y) in enumerate(zip(la, lb)) if x != y), min(len(la), len(lb)))
+    return dict(ok=False, ngspice_span=True,
+                reason='no neospice eprint text' if neo is None else 'text differs',
+                first_line=line + 1, ngspice=la[line] if line < len(la) else None,
+                neospice=lb[line] if line < len(lb) else None)
+
+
+def eprint_command(command, nodes):
+    """The neospice command of an eprint run: the case's command with
+    `--eprint NODE,NODE...` (phase 6 plan decision U1)."""
+    return list(command) + ['--eprint', ','.join(nodes)]
+
+
+def gate_eprint(status, reason, eprint):
+    """The case status after its eprint comparison: an eprint difference makes
+    a mismatch, except in a reference-defect case, whose eprint golden comes
+    from the defective run (the difference is then reported only)."""
+    if eprint is None or eprint['ok']:
+        return status, reason
+    if status == 'reference_defect':
+        eprint['note'] = ('the eprint golden comes from the run that shows the reference '
+                          'defect; reported, not gated')
+        return status, reason
+    if status != 'mismatch':
+        return 'mismatch', 'eprint'
+    return status, f'{reason}+eprint' if reason else 'eprint'
+
+
 # ------------------------------------------------------------------- running
 
+def _run(cmd, work, timeout):
+    try:
+        proc = subprocess.run(cmd, cwd=work, capture_output=True, timeout=timeout)
+        return (proc.returncode, False, proc.stdout.decode('utf-8', 'replace'),
+                proc.stderr.decode('utf-8', 'replace'))
+    except subprocess.TimeoutExpired:
+        return None, True, '', 'timeout'
+
+
 def run_neospice(case, ref, cli, timeout, keep=None):
-    """Run one case; returns the `neo` dict of classify()."""
+    """Run one case; returns the `neo` dict of classify(). A case may carry
+    `data_files` ((source, relative) pairs, copied into the run directory)
+    and `eprint` (node names: a second run with `--eprint`, its output in
+    `neo['eprint']`)."""
     work = Path(tempfile.mkdtemp(prefix='digref-'))
     try:
         (work / 'in.cir').write_bytes(case['text'])
+        copy_data_files(case.get('data_files') or (), work)
         cmd, raw_name = neospice_command(cli, ref['invocation'],
                                          spiceinit=ref.get('spiceinit') or ())
-        try:
-            proc = subprocess.run(cmd, cwd=work, capture_output=True, timeout=timeout)
-            rc, timed_out = proc.returncode, False
-            stdout = proc.stdout.decode('utf-8', 'replace')
-            stderr = proc.stderr.decode('utf-8', 'replace')
-        except subprocess.TimeoutExpired:
-            rc, timed_out, stdout, stderr = None, True, '', 'timeout'
+        rc, timed_out, stdout, stderr = _run(cmd, work, timeout)
         parsed = neospice_values(work / raw_name) if rc == 0 else None
         neo_hist = read_history(work / 'events.json')
         neo = dict(returncode=rc, timed_out=timed_out, stdout=stdout, stderr=stderr,
                    completed=parsed is not None,
                    labels=parsed[0] if parsed else [], values=parsed[1] if parsed else {})
+        if case.get('eprint'):
+            erc, _, eout, eerr = _run(eprint_command(cmd, case['eprint']), work, timeout)
+            neo['eprint'] = dict(returncode=erc, stdout=eout, stderr=eerr)
         if keep:
             dest = Path(keep) / f"{case['case_id']}.{case['variant']}"
             shutil.copytree(work, dest, dirs_exist_ok=True)
@@ -428,6 +541,13 @@ def compare_case(case, ref, cli, timeout, reference_dir=REFERENCE_DIR, keep=None
         ref_hist = (read_history(history_path(ref['case_id'], ref['variant'], reference_dir))
                     if ref['completed_op'] else None)
         res = classify(ref, neo, ref_hist, neo_hist)
+        if ref.get('eprint_stdout') is not None:
+            # A reference record with eprint text (phase 6, D10).
+            e = neo.get('eprint') or dict(stdout='', stderr='')
+            res['eprint'] = compare_eprint(ref['eprint_stdout'], ref.get('eprint_stderr'),
+                                           e['stdout'], e['stderr'])
+            res['status'], res['reason'] = gate_eprint(res['status'], res['reason'],
+                                                       res['eprint'])
     rec = dict(case_id=ref['case_id'], variant=ref['variant'], category=ref['category'],
                file=ref.get('file'), name=ref.get('name'), status=res.pop('status'),
                reason=res.pop('reason'), ngspice=dict(

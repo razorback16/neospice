@@ -73,6 +73,15 @@ Statuses (plan decision D9, design section 5), one per case:
                             point for transient simulation failed").
   mismatch                  anything else; `reason` says what differed.
 
+Phase 6 (plan decisions D9, D10): a deck list (`decks.ndjson` or
+`decks.jsonl`) beside a deck or in its set directory may give the case
+`data_files`, copied at their relative paths beside `in.cir`, and `eprint`
+nodes; with an `<stem>.eprint.stdout` golden, neospice runs a second time with
+`--eprint` and its text is compared byte for byte
+(compare_digital_reference.compare_eprint): a difference makes the case a
+mismatch (reason `eprint`), except in a `reference_defect` case. `--dir`
+adds a set directory outside the fixed sets (the phase 6 model fixtures).
+
 Output: a JSON report per case (`--reports DIR`: first difference, pairwise
 step report, cause chains of differing events), one JSON line per case
 (`--out`), a summary (`--summary`) and a printed table. Exit status 1 when any
@@ -80,7 +89,7 @@ case is a mismatch.
 
 Usage:
   tools/compare_transient_reference.py --cli build/neospice [--set tran_reference]
-      [--set tran] [--case ID] [--subset FILE] [--jobs 6] [--reports DIR]
+      [--set tran] [--dir DIR] [--case ID] [--subset FILE] [--jobs 6] [--reports DIR]
       [--out results.jsonl] [--summary summary.json]
 """
 import argparse
@@ -137,8 +146,49 @@ def _deck_for(directory, stem):
     return None
 
 
+def deck_entries(*directories):
+    """id -> deck-list entry of the first `decks.ndjson` / `decks.jsonl` found
+    in the directories (phase 6: `data_files`, `eprint`)."""
+    for d in directories:
+        for name in ('decks.ndjson', 'decks.jsonl'):
+            p = Path(d) / name
+            if p.is_file():
+                return {e['id']: e for e in (json.loads(ln) for ln in p.read_text().splitlines()
+                                             if ln.strip())}
+    return {}
+
+
+def _with_entries(cases, set_dir):
+    """Each case with its deck-list entry (`entry`, {} without one)."""
+    for c in cases:
+        c['entry'] = deck_entries(Path(c['deck']).parent, set_dir).get(c['stem'], {})
+    return cases
+
+
+def discover_dirs(dirs):
+    """Cases of extra set directories (`--dir`): goldens in `<dir>/goldens`
+    (or `<dir>/examples/goldens`), decks beside them, set name = directory
+    name."""
+    cases = []
+    for d in map(Path, dirs):
+        for gdir in (d / 'goldens', d / 'examples' / 'goldens'):
+            if not gdir.is_dir():
+                continue
+            for inv in sorted(gdir.glob('*.invocation.json')):
+                stem = inv.name[:-len('.invocation.json')]
+                if stem.endswith('.eprint'):
+                    continue
+                deck = _deck_for(d, stem)
+                if deck is not None:
+                    cases.append(dict(id=f'{d.name}/{stem}', set=d.name, stem=stem, deck=deck,
+                                      goldens=gdir))
+        _with_entries([c for c in cases if c['set'] == d.name], d)
+    return cases
+
+
 def discover(sets=DEFAULT_SETS, ms=MS):
-    """Case dicts (id, set, stem, deck, goldens) of the chosen sets, in order."""
+    """Case dicts (id, set, stem, deck, goldens, entry) of the chosen sets, in
+    order."""
     cases = []
     ms = Path(ms)
     for s in sets:
@@ -154,6 +204,8 @@ def discover(sets=DEFAULT_SETS, ms=MS):
                 continue
             for inv in sorted(gdir.glob('*.invocation.json')):
                 stem = inv.name[:-len('.invocation.json')]
+                if stem.endswith('.eprint'):
+                    continue
                 deck = _deck_for(ms / s, stem)
                 if deck is None:
                     continue
@@ -161,6 +213,8 @@ def discover(sets=DEFAULT_SETS, ms=MS):
                         r'(?im)^\s*\.tran\b', deck.read_text(errors='replace')):
                     continue
                 cases.append(dict(id=f'{s}/{stem}', set=s, stem=stem, deck=deck, goldens=gdir))
+    for c in cases:
+        c['entry'] = deck_entries(Path(c['deck']).parent, ms / c['set']).get(c['stem'], {})
     return cases
 
 
@@ -233,11 +287,14 @@ def load_golden(case):
     inv = json.loads((g / f'{stem}.invocation.json').read_text())
     trace_path = g / f'{stem}.trace.jsonl.gz'
     trace = eh.read_trace(trace_path) if trace_path.exists() else []
+    ep_out, ep_err = g / f'{stem}.eprint.stdout', g / f'{stem}.eprint.stderr'
     return dict(invocation=inv,
                 stdout=(g / f'{stem}.stdout').read_text(errors='replace'),
                 stderr=(g / f'{stem}.stderr').read_text(errors='replace'),
                 raw=_read_bytes(g / f'{stem}.raw'),
-                trace=trace)
+                trace=trace,
+                eprint_stdout=ep_out.read_text(errors='replace') if ep_out.exists() else None,
+                eprint_stderr=ep_err.read_text(errors='replace') if ep_err.exists() else None)
 
 
 def analyses(trace):
@@ -734,7 +791,21 @@ def analysis_failure_keys(stdout, stderr):
 
 
 def classify(golden, neo, init_time=0.0, uic=None, category=None):
-    """One status for a case.
+    """One status for a case (`_classify`), then the eprint text when the
+    golden has one (compare_digital_reference.compare_eprint and gate_eprint,
+    phase 6 plan decision D10)."""
+    out = _classify(golden, neo, init_time, uic, category)
+    if golden.get('eprint_stdout') is not None and neo is not None:
+        e = neo.get('eprint') or dict(stdout='', stderr='')
+        out['eprint'] = cdr.compare_eprint(golden['eprint_stdout'], golden.get('eprint_stderr'),
+                                           e['stdout'], e['stderr'])
+        out['status'], out['reason'] = cdr.gate_eprint(out['status'], out['reason'],
+                                                       out['eprint'])
+    return out
+
+
+def _classify(golden, neo, init_time=0.0, uic=None, category=None):
+    """One status for a case without the eprint text.
 
     `golden`: load_golden(). `neo`: dict(returncode, timed_out, stdout,
     stderr, raw (bytes or None), events (records), trace (records or None)),
@@ -845,11 +916,16 @@ def classify(golden, neo, init_time=0.0, uic=None, category=None):
 
 # ------------------------------------------------------------------- running
 
-def run_neospice(deck_text, invocation, cli, timeout, keep=None, name='case'):
-    """Run neospice on a deck in a fresh directory; the `neo` dict of classify."""
+def run_neospice(deck_text, invocation, cli, timeout, keep=None, name='case', data_files=(),
+                 eprint=None):
+    """Run neospice on a deck in a fresh directory; the `neo` dict of classify.
+    `data_files` ((source, relative) pairs) are copied beside `in.cir`; with
+    `eprint` (node names) a second run adds `--eprint` and its output is
+    `neo['eprint']` (phase 6 plan decisions D9, D10)."""
     work = Path(tempfile.mkdtemp(prefix='tranref-'))
     try:
         (work / 'in.cir').write_bytes(deck_text)
+        cdr.copy_data_files(data_files, work)
         spiceinit = invocation.get('spiceinit')
         lines = [ln for ln in (spiceinit or '').splitlines()
                  if ln.strip() and not ln.lstrip().startswith(('*', '#'))]
@@ -866,10 +942,21 @@ def run_neospice(deck_text, invocation, cli, timeout, keep=None, name='case'):
         raw = (work / raw_name).read_bytes() if (work / raw_name).exists() else None
         events = eh.read_trace(work / 'events.json') if (work / 'events.json').exists() else []
         trace = eh.read_trace(work / 'trace.jsonl') if (work / 'trace.jsonl').exists() else None
+        ep = None
+        if eprint:
+            try:
+                proc = subprocess.run(cdr.eprint_command(cmd, eprint), cwd=work,
+                                      capture_output=True, timeout=timeout,
+                                      stdin=subprocess.DEVNULL)
+                ep = dict(returncode=proc.returncode,
+                          stdout=proc.stdout.decode('utf-8', 'replace'),
+                          stderr=proc.stderr.decode('utf-8', 'replace'))
+            except subprocess.TimeoutExpired:
+                ep = dict(returncode=None, stdout='', stderr='timeout')
         if keep:
             shutil.copytree(work, Path(keep) / name.replace('/', '__'), dirs_exist_ok=True)
         return dict(returncode=rc, timed_out=timed_out, stdout=stdout, stderr=stderr,
-                    raw=raw, events=events, trace=trace, command=cmd[1:])
+                    raw=raw, events=events, trace=trace, command=cmd[1:], eprint=ep)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -884,8 +971,14 @@ def compare_case(case, cli, timeout, corpus, keep=None):
                    ngspice=dict(deck_sha256=want))
         return rec
     tstart, uic_card = tran_card(deck)
+    entry = case.get('entry') or {}
     try:
-        neo = run_neospice(deck, golden['invocation'], cli, timeout, keep, case['id'])
+        data_files = cdr.data_file_pairs(entry.get('data_files'),
+                                         Path(case['deck']).resolve().parent)
+        neo = run_neospice(deck, golden['invocation'], cli, timeout, keep, case['id'],
+                           data_files=data_files,
+                           eprint=entry.get('eprint') if golden.get('eprint_stdout')
+                           is not None else None)
     except ValueError as exc:            # an invocation neospice cannot reproduce
         rec.update(status='mismatch', reason=f'invocation: {exc}')
         return rec
@@ -953,6 +1046,9 @@ def main(argv=None):
         if (ROOT.parents[2] / 'third_party').exists() else ROOT / 'third_party/KiCad-Spice-Library/Models')))
     ap.add_argument('--set', action='append', choices=SETS, help='case set (repeatable); '
                     'default: tran_reference and tran')
+    ap.add_argument('--dir', action='append', default=[], type=Path,
+                    help='extra set directory: decks with goldens in <dir>/goldens and an '
+                         'optional deck list (data_files, eprint); repeatable')
     ap.add_argument('--case', action='append', default=[], help='case id (set/stem or stem)')
     ap.add_argument('--subset', type=Path, help='file of case ids, one per line (a ctest list)')
     ap.add_argument('--jobs', '-j', type=int, default=6)
@@ -966,7 +1062,8 @@ def main(argv=None):
     cli = args.cli.resolve()
     if not cli.exists():
         ap.error(f'no neospice binary at {cli}')
-    cases = discover(tuple(args.set or DEFAULT_SETS))
+    cases = discover(tuple(args.set or (() if args.dir else DEFAULT_SETS))) + \
+        discover_dirs(args.dir)
     wanted = list(args.case)
     if args.subset:
         wanted += [ln.split('#', 1)[0].strip() for ln in args.subset.read_text().splitlines()

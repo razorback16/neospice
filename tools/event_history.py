@@ -15,6 +15,13 @@ Reads the JSONL event trace that the patched ngspice 47 CLI writes
 * `accepted_steps(trace)` and `pairwise(a, b)`: the accepted analog time points
   of a run and their pairing between two runs.
 
+For the `.dc`, AC and noise analyses (phase 6, tools/compare_analysis_reference.py)
+it also cuts a trace into its analyses (`sections`) and reads from them the
+`.dc` sweep points (`dc_points`), the `.dc` node data with the sweep point
+that saved each entry (`dc_replay`), the truncated hybrid calls
+(`truncated_hybrids`) and the per-frequency MIFload calls
+(`frequency_blocks`).
+
 ngspice 47 citations are relative to `third_party/ngspice47-reference/source/src`;
 `evt/` is `xspice/evt/`.
 
@@ -897,6 +904,170 @@ def describe(node):
             continue
         out[key] = hexd(v) if isinstance(v, float) else v
     return out
+
+
+# ------------------------------------------------- .dc, AC and noise readers
+#
+# The trace patch writes the `.dc`, AC and noise records only for a circuit
+# with event instances, inside DCtrCurv, ACan and NOISEan (plan decision D11;
+# docs/ngspice47-reference.md). Each analysis starts with its `analysis`
+# record; EVTsetup runs once per analysis (spicelib/analysis/cktdojob.c:
+# 188-205), so every analysis starts from fresh node data.
+
+# Initial rhsold value of each node type (evt/evtsetup.c:400-411 calls the
+# type's initialize function): digital ZERO/UNDETERMINED (idn/idndig.c:69-77),
+# real 0.0 (icm/xtraevt/real/udnfunc.c), int 0 (icm/xtraevt/int/udnfunc.c),
+# spelled as the trace writes them.
+INITIAL_VALUE = {'d': '0u', 'real': '0x0p+0', 'int': 0}
+
+
+def initial_value(node_type):
+    return INITIAL_VALUE.get(node_type, '0u')
+
+
+def value_equal(node_type, a, b):
+    """The node type's compare function on two trace values: `==` on the
+    number for real and int (real/udnfunc.c, int/udnfunc.c), state and
+    strength for digital (idn/idndig.c), i.e. the spelling."""
+    if node_type == 'real':
+        return dbl(a) == dbl(b)
+    if node_type == 'int':
+        return int(a) == int(b)
+    return a == b
+
+
+def sections(trace):
+    """The analyses of a trace in run order: dicts with `name`, `lo`, `hi`
+    (record positions: from the `analysis` record up to the next one) and
+    `recs` (the records)."""
+    trace = as_trace(trace)
+    starts = [i for i, r in enumerate(trace) if r['r'] == 'analysis']
+    out = []
+    for k, lo in enumerate(starts):
+        hi = starts[k + 1] if k + 1 < len(starts) else len(trace)
+        out.append(dict(name=trace[lo].get('name'), lo=lo, hi=hi, recs=trace[lo:hi]))
+    return out
+
+
+def section_history(section):
+    """The section's own `history` record, or None."""
+    for r in section['recs']:
+        if r['r'] == 'history' and r.get('analysis') == section['name']:
+            return r
+    return None
+
+
+def truncated_hybrids(section):
+    """The `hybrids` records of a section that called fewer hybrids than the
+    circuit has: EVTcall_hybrids stopped early because the call left
+    g_mif_info.breakpoint.current below CKTtime (evt/evtcall_hybrids.c:
+    79-83; plan decision D3)."""
+    return [r for r in section['recs'] if r['r'] == 'hybrids'
+            and r.get('called', 0) < r.get('num_hybrids', 0)]
+
+
+def dc_points(section):
+    """The sweep points of a `dc` section: dicts with `point`, `first`,
+    `step` (`evt_step` the point used), `ckt_time` (the host CKTtime before
+    the point: the previous point's sweep value, dctrcurv.c:369-378),
+    `evtop` (the `dc_evtop` record, None when the point ran no EVTop),
+    `niiter` (the `dc_niiter` record of a non-first point) and `optran`
+    (an `optran_begin` marker inside the point)."""
+    out = []
+    for r in section['recs']:
+        k = r['r']
+        if k == 'dc_point':
+            out.append(dict(point=r['point'], first=r['first'], step=dbl(r['step']),
+                            ckt_time=dbl(r['ckt_time']), evtop=None, niiter=None,
+                            optran=False))
+        elif not out:
+            continue
+        elif k == 'dc_evtop':
+            out[-1]['evtop'] = r
+        elif k == 'dc_niiter':
+            out[-1]['niiter'] = r
+        elif k == 'marker' and r.get('what') == 'optran_begin':
+            out[-1]['optran'] = True
+    return out
+
+
+def dc_replay(section):
+    """The node data of a `dc` section rebuilt from its records, with the
+    sweep point that saved each entry.
+
+    `rhsold` is replayed as `analyze` replays it (initial values, `dc_output`
+    of a changed output, `node_eval`, backups inside an OPtran fallback), and
+    at every `dc_evtop` the save of EVTop_save(ckt, MIF_FALSE, evt_step)
+    (dctrcurv.c:335-346, 353-364) is applied: an empty list gets `rhsold`, a
+    non-empty one gets it appended when the type's compare says the resolved
+    value differs from the last entry (evt/evtop.c:211-278, 294-319); the
+    step is `evt_step` after the EVTop call (the record's `step`).
+
+    Returns a history-record-shaped dict (analysis `dc`, nodes with entries
+    of step `%a`, op, val[, drv]) whose entries also carry `point` (the
+    sweep point index)."""
+    recs = section['recs']
+    nodes = sorted((r for r in recs if r['r'] == 'node'), key=lambda r: r['node'])
+    outputs = {r['out']: r for r in recs if r['r'] == 'output'}
+    val = [initial_value(n['type']) for n in nodes]
+    drv = [[initial_value(n['type'])] * n['num_outputs'] if n['num_outputs'] > 1 else None
+           for n in nodes]
+    lists = [[] for _ in nodes]
+    point = None
+    for r in recs:
+        k = r['r']
+        if k == 'dc_point':
+            point = r['point']
+        elif k in ('dc_output', 'deq_output'):
+            if r['changed']:
+                o = outputs[r['out']]
+                i = o['node']
+                if drv[i] is not None:
+                    drv[i][o.get('subindex', 0)] = r['val']
+                else:
+                    val[i] = r['val']
+        elif k == 'node_eval':
+            val[r['node']] = r['val']
+        elif k == 'backup':
+            # evt/evtbackup.c:186-192: the tail entry back into rhsold.
+            for i, lst in enumerate(lists):
+                if lst:
+                    val[i] = lst[-1]['val']
+                    if lst[-1].get('drv') is not None:
+                        drv[i] = list(lst[-1]['drv'])
+        elif k == 'dc_evtop':
+            for i, n in enumerate(nodes):
+                lst = lists[i]
+                if not lst or not value_equal(n['type'], lst[-1]['val'], val[i]):
+                    e = dict(step=r['step'], op=False, val=val[i])
+                    if drv[i] is not None:
+                        e['drv'] = list(drv[i])
+                    e['point'] = point
+                    lst.append(e)
+    return dict(analysis='dc', nodes=[dict(node=n['node'], name=n['name'], type=n['type'],
+                                           entries=lst) for n, lst in zip(nodes, lists)])
+
+
+def strip_points(history):
+    """A copy of a history record without the `point` fields of dc_replay."""
+    out = dict(history)
+    out['nodes'] = [dict(n, entries=[{k: v for k, v in e.items() if k != 'point'}
+                                     for e in n['entries']]) for n in history.get('nodes', [])]
+    return out
+
+
+def frequency_blocks(section):
+    """The per-frequency MIFload calls of an `ac` or `noise` section: a list of
+    (frequency `%a`, [analog_call records without `n`]), one per `ac_point` /
+    `noise_point` record, holding the `analog_call` records up to the next
+    point or the end of the section."""
+    blocks = []
+    for r in section['recs']:
+        if r['r'] in ('ac_point', 'noise_point'):
+            blocks.append((r['freq'], []))
+        elif r['r'] == 'analog_call' and blocks:
+            blocks[-1][1].append({k: v for k, v in r.items() if k != 'n'})
+    return blocks
 
 
 # ------------------------------------------------------------------- CLI
