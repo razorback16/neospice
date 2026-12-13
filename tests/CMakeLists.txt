@@ -21,6 +21,7 @@ add_executable(neospice_tests
     unit/test_matrix.cpp
     unit/test_amd.cpp
     unit/test_btf.cpp
+    unit/test_event_registry.cpp
     unit/test_neo_solver.cpp
     unit/test_amd_lu.cpp
     unit/test_solver_select.cpp

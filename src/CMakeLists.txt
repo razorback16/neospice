@@ -85,6 +85,8 @@ add_library(neospice_lib
     parser/passive_compat.cpp
     parser/temper_params.cpp
     parser/netlist_parser.cpp
+    event/models/ifspec_tables.cpp
+    event/models/registry.cpp
     parser/freq_card.cpp
     api/neospice.cpp
     api/sweep.cpp
