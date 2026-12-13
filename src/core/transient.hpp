@@ -2,6 +2,8 @@
 #include "core/circuit.hpp"
 #include "core/signal_lookup.hpp"
 #include "core/dc.hpp"
+#include "event/event_result.hpp"
+#include <optional>
 #include "core/sim_status.hpp"
 #include "core/timestep.hpp"
 #include "neospice/types.hpp"
@@ -20,6 +22,25 @@ struct TransientResult {
     std::map<std::string, std::vector<double>> voltages;
     std::map<std::string, std::vector<double>> currents;
     int rejected_steps = 0;  // diagnostic
+
+    // Circuits with XSPICE event instances only (empty otherwise).
+    //
+    // `columns`: every analog vector of the transient in ngspice 47's order
+    // and spelling (node equations, then branch equations in CKTsetup
+    // order; the list ngspice_vectors builds for DCResult::columns too),
+    // one value per point of `time`. Repeated raw-file labels stay separate
+    // columns; the raw writer writes these in this order. On failure the
+    // columns hold the points up to the last accepted one.
+    struct Column {
+        std::string name;  // ngspice vector name
+        bool current = false;  // a branch equation
+        std::vector<double> values;
+    };
+    std::vector<Column> columns;
+    bool ngspice_columns = false;  // columns are set, even when empty
+    // The event-node histories of the run, make_event_result(kernel,
+    // "tran"), with EVTop's/DCtran's return code.
+    std::optional<event::EventResult> events;
 
     const std::vector<double>& voltage(const std::string& node) const {
         auto it = find_signal(voltages, "v", node);

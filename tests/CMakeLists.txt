@@ -35,6 +35,9 @@ add_executable(neospice_tests
     unit/test_event_models_osc.cpp
     unit/test_trace_writer.cpp
     unit/test_tran_event_hooks.cpp
+    unit/test_tran_replay.cpp
+    unit/test_transient_events.cpp
+    unit/test_transient_event_output.cpp
     unit/test_event_models_tristate.cpp
     unit/test_udevices_api.cpp
     unit/test_udevices_decks.cpp
@@ -169,6 +172,7 @@ add_executable(neospice_tests
     framework/comparator.cpp
     framework/evt_trace.cpp
     framework/model_replay.cpp
+    framework/tran_replay.cpp
 )
 
 target_link_directories(neospice_tests PRIVATE ${NGSPICE_LIBRARY_DIRS})

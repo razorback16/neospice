@@ -46,6 +46,8 @@ add_library(neospice_lib
     core/gradient.cpp
     core/transient.cpp
     core/tran_event_hooks.cpp
+    core/transient_events.cpp
+    core/ngspice_vectors.cpp
     core/ac.cpp
     core/noise.cpp
     ${_PZ_SOURCE}
