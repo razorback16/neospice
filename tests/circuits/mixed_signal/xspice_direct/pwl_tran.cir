@@ -1,0 +1,7 @@
+direct XSPICE pwl A card, transient, default port types and parameters
+v1 in 0 dc 0 sin(0 2 1k)
+a1 in out shape
+.model shape pwl(x_array=[-1 0 1 2] y_array=[-2 0 1 1.5] limit=true)
+r1 out 0 1k
+.tran 10u 2m
+.end

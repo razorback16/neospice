@@ -21,8 +21,18 @@ subcircuit and compared block by block, in order. A case is
 Every block is compared, including those of subcircuits with a LOGICEXP or
 PINDLY card (frontend/logicexp.c); --skip-behavioral leaves those out of both
 sides and counts them (cases and blocks skipped).
-Expand stage: the listing cards in order (`--stage expand`); reported, not
-gated, until hierarchical A-port expansion (plan task 1.8).
+Expand stage (`--stage expand`), per case and by the stage at which
+ngspice 47 stopped (reference.jsonl `golden_last_stage`):
+  op       the `listing expand` cards (tools/front_end_text.py) must equal
+           the expand golden: match / mismatch / error;
+  expand,  `--dump-stage expand` must fail with ngspice's message (the port
+  read     count, numparam, unknown-subcircuit or UTF-8 error, compared by
+           its key fields): stage_match / stage_mismatch;
+  bind     expansion succeeds and the full run (`neospice in.cir -D
+           ngbehavior=psa`) fails with ngspice's binding message ("unable to
+           find definition of model M"): stage_match / stage_mismatch.
+Known differences are reported with their reason (`known` field) and still
+count as mismatches.
 
 Usage:
   tools/compare_front_end.py --cli build/neospice [--stage translate] \\
@@ -98,8 +108,12 @@ def run_case(case, cli, stage, timeout):
     try:
         (work / 'in.cir').write_bytes(case['text'])
         try:
-            proc = subprocess.run([str(cli), 'in.cir', '-D', 'ngbehavior=psa',
-                                   '--dump-stage', stage],
+            args = [str(cli), 'in.cir', '-D', 'ngbehavior=psa']
+            if stage:
+                args += ['--dump-stage', stage]
+            else:
+                args += ['-o', 'out.raw']
+            proc = subprocess.run(args,
                                   cwd=work, capture_output=True, timeout=timeout)
             return proc.returncode, proc.stdout.decode('utf-8', 'replace'), \
                 proc.stderr.decode('utf-8', 'replace')
@@ -154,7 +168,91 @@ def compare_expand(golden_text, rc, out, err):
     want, got = fet.listing_cards(golden_text), fet.listing_cards(out)
     if want == got:
         return dict(status='match', cards=len(want))
-    return dict(status='mismatch', difference=first_difference(want, got), cards=len(want))
+    res = dict(status='mismatch', difference=first_difference(want, got), cards=len(want))
+    known = known_expand_difference(want, got)
+    if known:
+        res['known'] = known
+    return res
+
+
+ANALYSIS = re.compile(r'^\.(dc|tran|ac|op|noise|tf|sens|pz|four|fourier|meas|measure|temp|step)\b')
+
+
+def known_expand_difference(want, got):
+    """The reason for a listing difference that is a known neospice policy."""
+    extra = [c for c in want if c not in got]
+    if extra and all(ANALYSIS.match(c) for c in extra) and [c for c in want if c in got] == got:
+        return ('analysis cards of an included file: neospice drops top-level analysis '
+                'commands of .include/.lib text (netlist_parser.cpp read_and_resolve_includes); '
+                'ngspice 47 keeps and runs them')
+    return None
+
+
+PORT_NG = re.compile(r'(Too few|Too many) parameters for subcircuit type "([^"]*)" \(instance: x(.*)\)')
+PORT_NEO = re.compile(r'(Too few|Too many) parameters for subcircuit type "([^"]*)" \(instance: ([^)]*)\)')
+BIND_NG = re.compile(r'MIF-ERROR - unable to find definition of model (\S+)')
+BIND_NEO = re.compile(r"unable to find definition of model '([^']*)'")
+
+
+def ngspice_failure(ref):
+    """(kind, key) of ngspice 47's front-end failure from its diagnostics."""
+    lines = [d['line'] for d in ref['diagnostics']['lines']]
+    for ln in lines:
+        m = PORT_NG.search(ln)
+        if m:
+            return 'ports', (m.group(1), m.group(2), m.group(3))
+    for ln in lines:
+        m = BIND_NG.search(ln)
+        if m:
+            return 'bind', m.group(1)
+    for ln in lines:
+        if 'Cannot compute substitute' in ln:
+            return 'numparam', None
+        if 'UTF-8 syntax error' in ln:
+            return 'utf8', None
+        if 'unknown subckt:' in ln:
+            return 'unknown_subckt', ln.split('unknown subckt:', 1)[1].strip()
+    return 'other', lines[-1] if lines else ''
+
+
+def neospice_matches(kind, key, err):
+    """Whether neospice's stderr reports the failure ngspice 47 reports."""
+    if kind == 'ports':
+        for m in PORT_NEO.finditer(err):
+            if (m.group(1), m.group(2), m.group(3)) == key:
+                return True
+        return False
+    if kind == 'bind':
+        return any(n == key or n.endswith('.' + key) for n in BIND_NEO.findall(err))
+    if kind == 'numparam':
+        return 'Cannot compute substitute' in err or 'undefined parameter' in err.lower()
+    if kind == 'utf8':
+        return 'UTF-8' in err
+    if kind == 'unknown_subckt':
+        return 'unknown subckt' in err.lower() or 'unknown subcircuit' in err.lower()
+    return False
+
+
+def compare_stage(case, ref, cli, timeout, rc, out, err):
+    """Stage and message parity of a case that ngspice 47 stops in the front end."""
+    stage = ref['golden_last_stage']
+    kind, key = ngspice_failure(ref)
+    res = dict(ngspice_stage=stage, ngspice_failure=kind, ngspice_key=key)
+    if stage == 'bind':
+        if rc != 0:
+            res.update(status='stage_mismatch', reason='expansion failed', stderr=err[-400:])
+            return res
+        rc2, _, err2 = run_case(case, cli, None, timeout)
+        ok = rc2 != 0 and neospice_matches(kind, key, err2)
+        res.update(status='stage_match' if ok else 'stage_mismatch', returncode=rc2,
+                   stderr=err2[-400:])
+        return res
+    ok = rc != 0 and neospice_matches(kind, key, err)
+    res.update(status='stage_match' if ok else 'stage_mismatch', returncode=rc, stderr=err[-400:])
+    if not ok and kind == 'utf8':
+        res['known'] = ('UTF-8 check: neospice has no port of inpcom.c utf8_syntax_check, so a '
+                        'library with bytes that are not UTF-8 is read on')
+    return res
 
 
 def main():
@@ -182,19 +280,23 @@ def main():
         index[(e['case_id'], e['variant'])] = e
     # The template hash identifies the fixture; the deck hash also covers the
     # asset directory, which differs from the reference run's.
-    templates = {}
+    templates, refs = {}, {}
     for line in open(REFERENCE):
         r = json.loads(line)
         templates[(r['case_id'], r['variant'])] = r['netlist_sha256']
+        refs[(r['case_id'], r['variant'])] = r
     cases, _ = drs.build_cases(args.manifest, args.corpus, SCOPE, verify_inputs=False)
     todo = []
     for c in cases:
         e = index.get((c['case_id'], c['variant']))
-        if not e or not e.get(kind):
+        ref = refs.get((c['case_id'], c['variant']))
+        front_end_stop = (args.stage == 'expand' and ref is not None and
+                          ref['golden_last_stage'] in ('read', 'expand', 'bind'))
+        if not front_end_stop and (not e or not e.get(kind)):
             continue
         if templates.get((c['case_id'], c['variant'])) != c['netlist_sha256']:
             raise SystemExit(f"fixture differs from the reference run's: {c['case_id']}.{c['variant']}")
-        todo.append((c, e[kind]))
+        todo.append((c, None if front_end_stop else e[kind]))
     if args.limit:
         todo = todo[:args.limit]
 
@@ -202,10 +304,13 @@ def main():
 
     def one(item):
         case, sha = item
-        if sha not in blob_cache:
+        if sha is not None and sha not in blob_cache:
             blob_cache[sha] = dtg.read_blob(args.goldens, sha)
         rc, out, err = run_case(case, args.cli, args.stage, args.timeout)
-        if args.stage == 'translate':
+        if sha is None:
+            res = compare_stage(case, refs[(case['case_id'], case['variant'])], args.cli,
+                                args.timeout, rc, out, err)
+        elif args.stage == 'translate':
             res = compare_translate(case, blob_cache[sha], rc, out, err, args.skip_behavioral)
         else:
             res = compare_expand(blob_cache[sha], rc, out, err)
@@ -228,11 +333,16 @@ def main():
                    behavioral_blocks_skipped=skipped_blocks,
                    by_category={f'{k[0]}/{k[1]}': v for k, v in sorted(by_cat.items())})
     print(json.dumps(summary, indent=1))
-    for r in [r for r in results if r['status'] in ('mismatch', 'error')][:10]:
+    known = Counter(r['known'] for r in results if r.get('known'))
+    if known:
+        summary['known_mismatches'] = dict(known)
+        print(json.dumps(dict(known_mismatches=dict(known)), indent=1))
+    for r in [r for r in results
+              if r['status'] in ('mismatch', 'error', 'stage_mismatch') and not r.get('known')][:10]:
         print(json.dumps(r)[:600])
     if args.report:
         args.report.write_text(json.dumps(dict(summary=summary, results=results), indent=1) + '\n')
-    return 0 if counts.get('mismatch', 0) == 0 and counts.get('error', 0) == 0 else 1
+    return 0 if all(counts.get(k, 0) == 0 for k in ('mismatch', 'error', 'stage_mismatch')) else 1
 
 
 if __name__ == '__main__':

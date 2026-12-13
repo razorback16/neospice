@@ -19,7 +19,8 @@ Both sides are compared card by card after these rules, and only these:
    subcircuit).
 5. Expand stage (`expand` goldens, `--dump-stage expand`, the `listing expand`
    layout `%6d : <card>`, inp.c:239-290): the header line, the title card
-   and the line-number field are dropped, cards keep their order, and the
+   (listed only when it is not a comment) and the line-number field are
+   dropped, cards keep their order, and the
    listing ends at its first `.end` (com_listing then lists the auto-bridge
    deck, inp.c:126-128, which is the autobridge stage).
 """
@@ -69,7 +70,11 @@ def trans_out_blocks(cards):
 def listing_cards(text):
     """The cards of a `listing expand` text (rules 2, 3 and 5)."""
     cards = []
+    title = None
     for line in text.splitlines():
+        if title is None and line.startswith('\t'):
+            title = card(line)  # the header: "\t<title>" (inp.c com_listing)
+            continue
         m = _LISTING.match(line)
         if not m:
             continue
@@ -78,4 +83,8 @@ def listing_cards(text):
             break  # what follows is the auto-bridge deck (ci_auto), inp.c:126-128
         if c:
             cards.append(c)
-    return cards[1:] if cards else cards  # the first card is the title
+    # The title card is listed like any card, so not when it is a comment
+    # ('*', inp.c:257-262); drop it where it is listed.
+    if cards and title is not None and cards[0] == title:
+        return cards[1:]
+    return cards

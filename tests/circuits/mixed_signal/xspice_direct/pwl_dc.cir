@@ -1,0 +1,7 @@
+direct XSPICE pwl A card, DC sweep
+v1 in 0 dc 0
+a1 %vd(in 0) %vd(out 0) shape
+.model shape pwl(x_array=[-1 0 1 2] y_array=[-2 0 1 1.5] input_domain=0.05 fraction=true limit=false)
+r1 out 0 1k
+.dc v1 -3 3 0.05
+.end

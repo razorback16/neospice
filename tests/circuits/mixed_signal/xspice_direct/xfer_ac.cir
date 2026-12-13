@@ -1,0 +1,9 @@
+direct XSPICE xfer A card, AC, voltage and current outputs
+v1 in 0 dc 0 ac 1
+a1 in out1 lp
+a2 %v(in) %id(out2 0) lp
+.model lp xfer(table=[0 0 0 1k -3 -45 10k -20 -84 100k -40 -89])
+r1 out1 0 1k
+r2 out2 0 1k
+.ac dec 10 10 50k
+.end

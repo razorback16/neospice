@@ -1,10 +1,24 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace neospice {
+
+// A token that subcircuit expansion gave an instance prefix and that ngspice
+// 47's expanded deck spells differently (frontend/subckt.c): a model name,
+// which modtranslate() writes as "x1:x2:name", or an instance name named on
+// another card (an A card's %vnam source, a controlling source), which
+// translate_inst_name() writes as "v.x1.v.x2.name". `prefix` is the length of
+// the instance prefix in the token ("x1.x2"). Only the `--dump-stage expand`
+// listing reads it.
+struct ListingRef {
+    std::uint32_t token = 0;
+    std::uint32_t prefix = 0;
+    bool model = false;
+};
 
 struct TokenizedLine {
     std::vector<std::string> tokens;
@@ -26,6 +40,8 @@ struct TokenizedLine {
     // reading order. Each inclusion gets its own index, also when the same
     // file is included twice.
     int source_file = 0;
+    // Set by subcircuit expansion; see ListingRef.
+    std::vector<ListingRef> listing_refs;
 };
 
 // One entry of the table that tokenize() fills: the path that

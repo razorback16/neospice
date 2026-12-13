@@ -1,7 +1,9 @@
 #include "api/neospice.hpp"
+#include <cstring>
 #include "core/fourier.hpp"
 #include "output/output.hpp"
 #include "parser/netlist_parser.hpp"
+#include "parser/passive_compat.hpp"
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
 #include <unordered_set>
@@ -103,6 +105,144 @@ void Simulator::define_variable(const std::string& assignment) {
     if (name == "ngbehavior" && v.type == FrontEndVariable::Type::String) set_ngbehavior(v.str);
 }
 
+namespace {
+
+// translate_inst_name (frontend/subckt.c:1131-1144) applied once per level:
+// the instance "x1.xb.q1" (prefix "x1.xb") is "q.x1.q.xb.q1"; an X name
+// takes no letter.
+std::string listing_instance_name(const std::string& t, std::size_t prefix) {
+    const std::string name = t.substr(prefix + 1);
+    const char letter = name.empty() ? '\0' : name[0];
+    std::string out;
+    std::size_t from = 0;
+    while (from <= prefix) {
+        std::size_t dot = t.find('.', from);
+        if (dot == std::string::npos || dot > prefix) dot = prefix;
+        if (letter != 'x' && letter != 'X') {
+            out += letter;
+            out += '.';
+        }
+        out += t.substr(from, dot - from + 1);
+        from = dot + 1;
+        if (dot == prefix) break;
+    }
+    return out + name;
+}
+
+// modtranslate (frontend/subckt.c:1741-1790) applied once per level: the
+// model "x1.xb.m" (prefix "x1.xb") is "x1:xb:m".
+std::string listing_model_name(const std::string& t, std::size_t prefix) {
+    std::string out = t.substr(0, prefix);
+    std::replace(out.begin(), out.end(), '.', ':');
+    return out + ':' + t.substr(prefix + 1);
+}
+
+// model_name_match (misc/string.c:1066-1090): the model, or a binned model
+// "<name>.<digits>".
+bool listing_model_match(const std::string& token, const std::string& model) {
+    if (model.compare(0, token.size(), token) != 0) return false;
+    if (model.size() == token.size()) return true;
+    if (model[token.size()] != '.' || model.size() == token.size() + 1) return false;
+    for (std::size_t i = token.size() + 1; i < model.size(); ++i)
+        if (!std::isdigit(static_cast<unsigned char>(model[i]))) return false;
+    return true;
+}
+
+// upper() (inp.c:217-232): the listing prints each card through
+// inp_casefix (inpcom.c:3476-3535), truncated to LBSIZE_SP - 1 characters: a
+// double quote becomes a blank unless the card keeps its quotes, any other
+// character that is neither printable nor white space becomes '_', and
+// letters are lowercased.
+std::string listing_upper(std::string s) {
+    constexpr std::size_t kLbsizeSp = 4096;
+    if (s.size() > kLbsizeSp - 1) s.resize(kLbsizeSp - 1);
+    const auto pre = [&](const char* p) {
+        const std::size_t n = std::strlen(p);
+        if (s.size() < n) return false;
+        for (std::size_t i = 0; i < n; ++i)
+            if (std::tolower(static_cast<unsigned char>(s[i])) != p[i]) return false;
+        return true;
+    };
+    if (!s.empty() && !std::isspace(static_cast<unsigned char>(s[0])) &&
+        !std::isprint(static_cast<unsigned char>(s[0])) &&
+        (s.size() == 1 || std::isspace(static_cast<unsigned char>(s[1])))) {
+        s[0] = '*';
+        return s;
+    }
+    bool keepquotes = pre(".param");
+    keepquotes = keepquotes || (pre(".subckt") && s.find("=\"") != std::string::npos);
+    keepquotes = keepquotes || (!s.empty() && s[0] == 'x' && s.find('"') != std::string::npos);
+    std::size_t i = 0;
+    while (i < s.size()) {
+        if (s[i] == '"') {
+            if (!keepquotes) s[i++] = ' ';
+            while (i < s.size() && s[i] != '"') ++i;
+            if (i >= s.size()) continue;
+            if (s[i] == '"' && !keepquotes) s[i] = ' ';
+        }
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (!std::isspace(c) && !std::isprint(c)) s[i] = '_';
+        if (std::isupper(static_cast<unsigned char>(s[i])))
+            s[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
+        ++i;
+    }
+    return s;
+}
+
+bool has_dot_if(const std::vector<TokenizedLine>& lines) {
+    for (const auto& l : lines)
+        if (!l.tokens.empty() && (l.tokens[0] == ".if" || l.tokens[0] == ".IF")) return true;
+    return false;
+}
+
+// The .model cards that ngspice 47 comments out before expansion, so that
+// its listing does not show them: inp_rem_unused_models (inpcom.c:9552-9675)
+// keeps a model when some device card names it. A model of a subcircuit that
+// is not instantiated was commented out with the subcircuit
+// (comment_out_unused_subckt_models, inpcom.c:3261-3375), so the cards that
+// count are those of the expanded deck. V, I, B, E, F, G, H, K and T cards
+// name no model; an A card names its model last (get_adevice_model_name).
+// Nothing is removed when the deck has an .if (inpcom.c:1133-1140).
+std::vector<bool> unused_listing_models(const PreparedNetlist& prepared,
+                                        const std::vector<TokenizedLine>& lines) {
+    std::vector<bool> drop(lines.size(), false);
+    bool any_if = has_dot_if(prepared.lines);
+    for (const auto& [name, def] : prepared.subcircuit_defs)
+        any_if = any_if || has_dot_if(def.body);
+    if (any_if) return drop;
+    std::unordered_set<std::string> named;
+    for (const auto& l : lines) {
+        if (l.tokens.empty() || l.tokens[0].empty() || l.tokens[0][0] == '.') continue;
+        const std::size_t at = std::min(l.designator_pos, l.tokens[0].size() - 1);
+        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(l.tokens[0][at])));
+        if (std::strchr("*vibefghkt", c) != nullptr) continue;
+        const auto add = [&](std::string t) {
+            for (char& ch : t) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            named.insert(std::move(t));
+        };
+        if (c == 'a') {
+            add(l.tokens.back());
+            continue;
+        }
+        for (std::size_t j = 1; j < l.tokens.size(); ++j)
+            if (l.tokens[j].find('=') == std::string::npos) add(l.tokens[j]);
+    }
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const auto& l = lines[i];
+        if (l.tokens.size() < 2 || (l.tokens[0] != ".model" && l.tokens[0] != ".MODEL")) continue;
+        std::string model = l.tokens[1];
+        for (char& ch : model) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        bool used = named.count(model) != 0;
+        const std::size_t dot = model.rfind('.');
+        if (!used && dot != std::string::npos && listing_model_match(model.substr(0, dot), model))
+            used = named.count(model.substr(0, dot)) != 0;
+        drop[i] = !used;
+    }
+    return drop;
+}
+
+}  // namespace
+
 std::string Simulator::dump_stage(const std::string& filepath, FrontEndStage stage) {
     NetlistParser parser;
     configure_parser(parser);
@@ -114,37 +254,42 @@ std::string Simulator::dump_stage(const std::string& filepath, FrontEndStage sta
     // each card as "%6d : %s", then "%6d : .end" with the next index.
     std::string out = "\t" + prepared.title + "\n\n";
     const auto lines = parser.expand_prepared(prepared);
+    const std::vector<bool> drop = unused_listing_models(prepared, lines);
     char buf[32];
-    out += "     1 : " + prepared.title + "\n";  // the title card
-    for (const auto& l : lines) {
-        if (l.tokens.empty()) continue;
+    // The title card is listed like any card: not when it is a comment
+    // (inp.c:257-262).
+    if (prepared.title.empty() || prepared.title[0] != '*')
+        out += "     1 : " + prepared.title + "\n";
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const auto& l = lines[i];
+        if (l.tokens.empty() || drop[i]) continue;
         // numparam has consumed the .param cards by listing time; they are
         // comments there, which the listing skips (inp.c:262).
         if (l.tokens[0] == ".param") continue;
         std::snprintf(buf, sizeof(buf), "%6d : ", l.line_number);
         out += buf;
+        std::string card;
         for (std::size_t j = 0; j < l.tokens.size(); ++j) {
-            if (j) out += ' ';
+            if (j) card += ' ';
             if (j == 0 && l.designator_pos > 0 && l.designator_pos < l.tokens[0].size()) {
                 // subckt.c translate() names an expanded instance
                 // <letter>.<instance>.<name> at every level: x1.xb.q1 is
                 // q.x1.q.xb.q1.
-                const std::string& t = l.tokens[0];
-                const char letter = t[l.designator_pos];
-                std::size_t from = 0;
-                while (from < l.designator_pos) {
-                    const std::size_t dot = t.find('.', from);
-                    if (dot == std::string::npos || dot >= l.designator_pos) break;
-                    out += letter;
-                    out += '.';
-                    out += t.substr(from, dot - from + 1);
-                    from = dot + 1;
-                }
-                out += t.substr(from);
+                card += listing_instance_name(l.tokens[0], l.designator_pos - 1);
                 continue;
             }
-            out += l.tokens[j];
+            const auto ref = std::find_if(l.listing_refs.begin(), l.listing_refs.end(),
+                                          [&](const ListingRef& r) { return r.token == j; });
+            if (ref != l.listing_refs.end() && ref->prefix > 0 && ref->prefix < l.tokens[j].size()) {
+                card += ref->model ? listing_model_name(l.tokens[j], ref->prefix)
+                                  : listing_instance_name(l.tokens[j], ref->prefix);
+                continue;
+            }
+            card += l.tokens[j];
         }
+        // The deck has been through inp_remove_excess_ws (inpcom.c:3913-3934)
+        // before expansion: no white space around '=' and the like.
+        out += listing_upper(inp_remove_ws(card));
         out += '\n';
     }
     std::snprintf(buf, sizeof(buf), "%6d : .end\n", static_cast<int>(lines.size()) + 1);

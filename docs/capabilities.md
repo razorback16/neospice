@@ -278,15 +278,22 @@ count, never as a comparison outcome. See the
 [scope evidence](evidence/corpus/2026-11-04-digital-scope/README.md) and the
 [corpus triage](corpus-mismatch-triage.md).
 
-The parser also rejects every XSPICE `A` device. neospice has no XSPICE code
-models (`d_and`, `d_or` and the others) and no event-driven engine, so it does
-not insert the automatic bridges that ngspice 47 adds. The error names the
-device and its code model. As in ngspice 47, an `A` device whose model has no
-`.model` card fails with "unable to find definition of model". Before this
-check, neospice dropped `A` cards without an error and reported 0 V on gate
-outputs that ngspice 47 drives to 3.3 V.
-`ParserPsaCompare.XspiceCodeModelDeviceIsRefusedNotDropped` and
-`ParserPsaCompare.XspiceDeviceWithoutModelIsRejectedLikeNgspice47` cover these
+The parser reads every XSPICE `A` card with the ngspice 47 MIF grammar
+(`mif_inp2.c`: port lists, `[ ]` vectors, `~`, `%` port types, `null`) and
+binds it to its `.model` card (`mifgetmod.c`: typed parameters, vectors,
+defaults, limits). Grammar, port and parameter errors carry 47's messages; an
+`A` device whose model has no `.model` card fails with "unable to find
+definition of model". A direct `A` card of the analog `pwl` or `xfer` code
+model with voltage ports (and current output for `xfer`) is simulated with
+the device that the E/G TABLE and FREQ lowering uses; other port types, an
+`xfer` Touchstone `file`, and direct `aswitch`, `pswitch` and `spice2poly`
+cards stop with an error that names them. Any other code model stops with an
+error that names it: a digital code model (`d_and`, `d_or` and the others)
+after all cards are parsed ("event simulation is not yet available"), an
+analog one that neospice does not implement at its card. neospice has no
+event-driven engine yet and does not insert the automatic bridges of ngspice
+47. `XspiceACard*` tests (tests/unit/test_xspice_a_card.cpp) and
+`ParserPsaCompare.XspiceCodeModelDeviceIsRefusedNotDropped` cover these
 cases.
 
 ### BJT and VBIC initialization

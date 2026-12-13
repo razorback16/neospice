@@ -5,6 +5,7 @@
 #include "parser/model_cards.hpp"
 #include "parser/subcircuit.hpp"
 #include "parser/tokenizer.hpp"
+#include "parser/xspice_a_card.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include "devices/asrc/expression_ast.hpp"
 #include "devices/device_registry.hpp"
@@ -197,6 +198,15 @@ struct ParseState {
     std::vector<DeferredCSwitch> deferred_cswitches;
     std::vector<DeferredLTRA> deferred_ltras;
     std::vector<DeferredASRC> deferred_asrcs;
+
+    // XSPICE A cards (parser/xspice_a_card.hpp): the instances in card
+    // order and the code-model .model cards they name, by lowercase model
+    // name. The event kernel builds its MifInstance data from them.
+    std::vector<xspice::AInstance> a_instances;
+    std::unordered_map<std::string, xspice::AModel> a_models;
+    // Set at the first A card whose code model neospice can parse but not
+    // simulate yet: the run stops with it once every card is parsed.
+    std::string a_refusal;
 
     // The .nodeset and .ic cards, in card order. ngspice 47 reads them in
     // INPpas3 (spicelib/parser/inppas3.c), after every device card.

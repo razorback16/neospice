@@ -1416,9 +1416,11 @@ x1 in 0 outer
 
 // ngspice 47 strips OPTIONAL: from a subcircuit whose body it translates as
 // digital U devices (inpcompat.c), so the KiCad 74xx libraries instantiate
-// there. neospice has no digital simulation. It must report the digital
-// primitive, which is the real limitation, and not the OPTIONAL: section.
-TEST(SubcircuitExpand, OptionalInterfaceNodesOnDigitalBodyReportDigitalPrimitive) {
+// there under ngbehavior=psa. Without the translation (this deck: no psa
+// mode) the keyword "optional:" stays one more formal node, and ngspice 47
+// -b stops with 'Too few parameters for subcircuit type "7404" (instance:
+// xx1)'. The node=default entries must not be evaluated as .param values.
+TEST(SubcircuitExpand, OptionalInterfaceNodesOnUntranslatedDigitalBodyCountAsNgspice47) {
     const std::string netlist = wrap(R"(
 .subckt 7404 a y
 + optional: dpwr=$g_dpwr dgnd=$g_dgnd
@@ -1438,8 +1440,9 @@ x1 in out 7404
         message = e.what();
     }
     const std::string stderr_text = testing::internal::GetCapturedStderr();
-    EXPECT_NE(message.find("digital primitive"), std::string::npos) << message;
-    EXPECT_EQ(message.find("OPTIONAL:"), std::string::npos) << message;
+    EXPECT_NE(message.find("Too few parameters for subcircuit type \"7404\" (instance: x1)"),
+              std::string::npos)
+        << message;
     EXPECT_EQ(stderr_text.find("failed to evaluate .param"), std::string::npos) << stderr_text;
 }
 

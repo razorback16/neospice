@@ -34,6 +34,7 @@
 #include "devices/cccs_nonlinear.hpp"
 #include "devices/xspice_pwl.hpp"
 #include "devices/xspice_xfer.hpp"
+#include "event/models/registry.hpp"
 #include "parser/freq_card.hpp"
 #include <optional>
 #include "devices/tline.hpp"
@@ -65,6 +66,8 @@ static void card_error(const char* fmt, ...) {
     va_end(ap);
     throw ParseError(buf);
 }
+
+static void refuse_event_instances(const ParseState& state);
 
 // A card at the top level of a file read through .include or .lib. If it
 // cannot be built, it is library text that the circuit does not use, so the
@@ -2180,6 +2183,7 @@ Circuit NetlistParser::build_circuit(
     pass1_collect_models_params(state);
     pass2_parse_elements(state);
     pass3_resolve_deferred(state);
+    refuse_event_instances(state);
     bind_hierarchy_metadata(state);
 
     ckt.finalize();
@@ -3144,6 +3148,186 @@ static void read_device_card_heads(ParseState& state) {
 // ---------------------------------------------------------------------------
 // Pass 2: Parse element lines and dot commands
 // ---------------------------------------------------------------------------
+// ngspice 47 model types that are not code models: an A card naming such a
+// model fails with "Invalid model type for A type device" (mif_inp2.c:232-237,
+// DEVicesfl[type] == 0). The names are the INPtypelook keys of the devices
+// neospice builds.
+static bool is_spice_device_model_type(const std::string& type) {
+    static const std::unordered_set<std::string> kTypes = {
+        "r", "res", "c", "l", "sw", "csw", "urc", "ltra", "d", "npn", "pnp", "lpnp", "njf",
+        "pjf", "nmos", "pmos", "nmf", "pmf", "nhfet", "phfet", "vdmos", "txl", "cpl",
+        "isource", "vsource"};
+    return kTypes.count(type) != 0;
+}
+
+// One XSPICE A card (ngspice 47 MIF_INP2A, xspice/mif/mif_inp2.c:166-500):
+// the model lookup (MIFgetMod), the code-model binding, the .model
+// parameters, and the connections. The parsed instance is kept in the
+// ParseState; a code model that neospice parses but cannot simulate stops the
+// run once every card is parsed (refuse_event_instances).
+// A direct A card of an analog code model that the parser already builds as
+// the translation of a PSpice or SPICE2 card (inpcom.c inp_compat: E/G TABLE
+// -> pwl, E/G FREQ -> xfer). The card has been read and checked as
+// MIF_INP2A and MIFgetMod do; the parameters still null take the ifspec
+// defaults (MIFsetup), and the instance becomes the same device the
+// translation builds. Port types and parameters outside what that device
+// models stop the deck with a message that names them.
+static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
+                                 const xspice::AInstance& inst, xspice::AModel model,
+                                 const std::string& code_model, const std::string& where) {
+    xspice::apply_param_defaults(model, {&inst});
+    const std::string& name = line.tokens[0];
+    const auto refuse = [&](const std::string& what) {
+        throw UnsupportedInputError(where + ": XSPICE A device '" + name + "' (model '" +
+                                    inst.model + "', code model '" + code_model +
+                                    "') is not supported: " + what +
+                                    ". See docs/capabilities.md.");
+    };
+    const auto param = [&](const char* pname) -> const xspice::AParam& {
+        for (int i = 0; i < model.spec->num_params; ++i)
+            if (std::string_view(model.spec->params[i].name) == pname) return model.params[i];
+        throw std::logic_error(std::string("code model parameter ") + pname);
+    };
+    const auto reals = [&](const char* pname) {
+        std::vector<double> v;
+        for (const auto& e : param(pname).element) v.push_back(e.rvalue);
+        return v;
+    };
+    const auto node = [&](const std::string& n) -> int32_t {
+        return n == "0" ? GROUND_INTERNAL : state.node_raw(n);
+    };
+    using event::models::PortType;
+    const auto voltage = [](PortType t) {
+        return t == PortType::Voltage || t == PortType::DiffVoltage;
+    };
+    const auto current = [](PortType t) {
+        return t == PortType::Current || t == PortType::DiffCurrent;
+    };
+    const xspice::APort& in = inst.conn[0].port[0];
+    const xspice::APort& out = inst.conn[1].port[0];
+    if (state.hierarchical_designators.count(to_lower(name)) == 0 && line.designator_pos != 0)
+        state.hierarchical_designators[to_lower(name)] = line.designator_pos;
+
+    if (code_model == "pwl") {
+        if (!voltage(in.type) || !voltage(out.type))
+            refuse("neospice models the pwl code model with a voltage input and a voltage "
+                   "output (%v, %vd), not the port types '%" + in.type_str + "' and '%" +
+                   out.type_str + "'");
+        std::vector<double> xs = reals("x_array"), ys = reals("y_array");
+        if (xs.size() != ys.size())
+            refuse("x_array and y_array differ in size");
+        state.ckt.add_device(std::make_unique<XspicePwl>(
+            name, node(in.pos_node), node(in.neg_node), node(out.pos_node), node(out.neg_node),
+            std::move(xs), std::move(ys), param("input_domain").element[0].rvalue,
+            param("fraction").element[0].bvalue, param("limit").element[0].bvalue));
+        return;
+    }
+    if (code_model == "xfer") {
+        if (!voltage(in.type) || !(voltage(out.type) || current(out.type)))
+            refuse("neospice models the xfer code model with a voltage input, not the port "
+                   "type '%" + in.type_str + "'");
+        if (!param("file").is_null)
+            refuse("the xfer table from a Touchstone file is not implemented");
+        if (param("span").element[0].ivalue != 3 || param("offset").element[0].ivalue != 1)
+            refuse("neospice models the xfer table with span=3 offset=1 only");
+        state.ckt.add_device(std::make_unique<XspiceXfer>(
+            name, node(in.pos_node), node(in.neg_node), node(out.pos_node), node(out.neg_node),
+            voltage(out.type), reals("table"), param("r_i").element[0].bvalue,
+            param("db").element[0].bvalue, param("rad").element[0].bvalue));
+        return;
+    }
+    // aswitch, pswitch, spice2poly: the devices model the fixed parameter
+    // sets the PSpice switch and POLY translations write, not a free card.
+    refuse("neospice builds the " + code_model +
+           " code model only as the translation of a PSpice or SPICE2 card, not from a "
+           "direct A card");
+}
+
+static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
+    const auto& tokens = line.tokens;
+    const std::string where = "Line " + std::to_string(line.line_number);
+    if (tokens.size() < 2)
+        throw ParseError(where + ": missing model on A type device '" + tokens[0] + "'");
+    std::string text;
+    for (const auto& t : tokens) {
+        if (!text.empty()) text += ' ';
+        text += t;
+    }
+    const xspice::AHead head = xspice::read_a_head(text);
+    const std::string& model = head.model.empty() ? tokens.back() : head.model;
+    const auto rit = state.model_raw.find(to_lower(model));
+    if (rit == state.model_raw.end())
+        throw ParseError(where + ": unable to find definition of model '" + model +
+                         "' for A device '" + tokens[0] + "'");
+    const auto& card = rit->second.tokens;
+    const std::string code_model =
+        to_lower(card.size() > 2 ? card[2].substr(0, card[2].find('(')) : "");
+    const auto lookup = event::models::find_code_model(code_model);
+    const event::models::CodeModelSpec* lowered =
+        lookup.spec ? nullptr : xspice::find_lowered_code_model(code_model);
+    const event::models::CodeModelSpec* spec = lookup.spec ? lookup.spec : lowered;
+    if (!spec) {
+        if (xspice::is_ngspice_code_model(code_model))
+            throw UnsupportedInputError(
+                where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
+                "', code model '" + code_model +
+                "') is not supported: neospice does not implement the code model '" +
+                code_model + "'. See docs/capabilities.md.");
+        if (is_spice_device_model_type(code_model))
+            throw ParseError(where + ": A device '" + tokens[0] +
+                             "': Invalid model type for A type device");
+        throw ParseError(where + ": A device '" + tokens[0] +
+                         "': MIF: Unknown device type for model " + model);
+    }
+
+    const std::string key = to_lower(model);
+    auto mit = state.a_models.find(key);
+    if (mit == state.a_models.end()) {
+        std::string card_text;
+        for (const auto& t : card) {
+            if (!card_text.empty()) card_text += ' ';
+            card_text += t;
+        }
+        try {
+            mit = state.a_models
+                      .emplace(key, xspice::read_a_model(card_text, to_lower(model), *spec))
+                      .first;
+        } catch (const xspice::ACardError& e) {
+            throw ParseError(where + ": A device '" + tokens[0] + "': " + e.what());
+        }
+    }
+    xspice::AInstance inst;
+    try {
+        inst = xspice::read_a_instance(text, mit->second);
+    } catch (const xspice::ACardError& e) {
+        throw ParseError(where + ": A device '" + tokens[0] + "': " + e.what());
+    }
+    inst.line_number = line.line_number;
+    if (lowered) {
+        add_lowered_a_device(state, line, inst, mit->second, code_model, where);
+        return;
+    }
+    state.a_instances.push_back(std::move(inst));
+
+    // Phase 1 of the mixed-signal work: the front end (U translation, A
+    // cards) is present, the event engine is not, so the deck stops where
+    // the engine would start.
+    if (!lookup.implemented && state.a_refusal.empty())
+        state.a_refusal =
+            where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
+            "', code model '" + code_model +
+            "') is not supported: event simulation is not yet available in "
+            "neospice (no XSPICE code models, no event-driven engine). See "
+            "docs/capabilities.md.";
+}
+
+// The stop for a parsed A instance that neospice cannot simulate yet, after
+// every card has been parsed and bound (ngspice 47 reports every card error
+// before the analysis starts).
+static void refuse_event_instances(const ParseState& state) {
+    if (!state.a_refusal.empty()) throw UnsupportedInputError(state.a_refusal);
+}
+
 void NetlistParser::pass2_parse_elements(ParseState& state) {
     read_device_card_heads(state);
 
@@ -4174,37 +4358,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         ") is not supported; neospice has no digital simulation "
                         "engine. See docs/capabilities.md.");
                 }
-                // An XSPICE A device.  ngspice 47 MIF_INP2A (mif_inp2.c) takes
-                // the last token as the model and fails the deck when no
-                // .model defines it (MIFgetMod, mifgetmod.c: "unable to find
-                // definition of model").  With a code model, 47 builds the
-                // device, inserts the automatic bridges (evtcheck_nodes.c)
-                // and solves the event-driven circuit.  neospice has no
-                // code models and no event-driven engine, so that deck is
-                // rejected as well: dropping the card returned 0 V on gate
-                // outputs that 47 drives to 3.3 V.
+                // An XSPICE A device: ngspice 47 MIF_INP2A (mif_inp2.c).
                 if (elem_type == 'a') {
-                    const std::string where = "Line " + std::to_string(line.line_number);
-                    if (tokens.size() < 2)
-                        throw ParseError(where + ": missing model on A type device '" +
-                                         tokens[0] + "'");
-                    const std::string& model = tokens.back();
-                    const auto rit = state.model_raw.find(to_lower(model));
-                    if (rit == state.model_raw.end())
-                        throw ParseError(where + ": unable to find definition of model '" +
-                                         model + "' for A device '" + tokens[0] + "'");
-                    const auto& card = rit->second.tokens;
-                    const std::string code_model =
-                        card.size() > 2 ? card[2].substr(0, card[2].find('(')) : "";
-                    // Phase 1 of the mixed-signal work: the front end (U
-                    // translation, A cards) is present, the event engine is
-                    // not, so the deck stops where the engine would start.
-                    throw UnsupportedInputError(
-                        where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
-                        "', code model '" + code_model +
-                        "') is not supported: event simulation is not yet available in "
-                        "neospice (no XSPICE code models, no event-driven engine). See "
-                        "docs/capabilities.md.");
+                    parse_xspice_a_card(state, line);
+                    continue;
                 }
                 static const std::string comment_leaders = "=[]?()&%$\"!:,\f;#";
                 if (comment_leaders.find(elem_type) != std::string::npos)
@@ -7154,6 +7311,7 @@ void NetlistParser::expand_subcircuit_into(
     pass1_collect_models_params(state);  // picks up .model from expanded subcircuit body
     pass2_parse_elements(state);         // adds devices to ckt
     pass3_resolve_deferred(state);       // resolves deferred devices
+    refuse_event_instances(state);
     bind_hierarchy_metadata(state);
 }
 

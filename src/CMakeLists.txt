@@ -85,6 +85,8 @@ add_library(neospice_lib
     parser/passive_compat.cpp
     parser/temper_params.cpp
     parser/netlist_parser.cpp
+    parser/xspice_a_card.cpp
+    parser/xspice_lowered_specs.cpp
     event/models/ifspec_tables.cpp
     event/models/registry.cpp
     event/types.cpp

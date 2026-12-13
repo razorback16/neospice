@@ -1,4 +1,5 @@
 #include "parser/subcircuit_expand.hpp"
+#include "parser/xspice_a_card.hpp"
 #include "parser/conditionals.hpp"
 #include "parser/expression.hpp"
 #include "parser/freq_card.hpp"
@@ -1058,12 +1059,21 @@ std::vector<TokenizedLine> expand_instance(
     // ngspice 47 subckt.c translate() fails the deck when the connection
     // count differs from the definition's port count ("Too many parameters
     // for subcircuit type" / "Too few parameters for subcircuit type").
+    //
+    // A digital body that the U-device translator did not replace keeps its
+    // OPTIONAL: section on the .subckt line in ngspice 47 (the section is
+    // removed only by the translation, inpcompat.c), so the keyword itself
+    // is one more formal node there: settrans() counts it, and each
+    // node=default entry is a parameter (inp_fix_subckt). The count check
+    // uses that formal list.
     const std::vector<std::string>& conns = connections;
-    if (conns.size() != def.ports.size())
+    const std::size_t formals =
+        def.ports.size() + (!def.optional_nodes.empty() && digital_body ? 1 : 0);
+    if (conns.size() != formals)
         throw ParseError("Line " + std::to_string(line_number) + ": " +
-                         (conns.size() > def.ports.size() ? "Too many" : "Too few") +
+                         (conns.size() > formals ? "Too many" : "Too few") +
                          " parameters for subcircuit type \"" + def.name + "\" (instance: " +
-                         instance_prefix + "): " + std::to_string(def.ports.size()) +
+                         instance_prefix + "): " + std::to_string(formals) +
                          " port(s), " + std::to_string(conns.size()) + " connection(s)");
 
     // Build port-to-connection map
@@ -1257,6 +1267,22 @@ std::vector<TokenizedLine> expand_instance(
         auto it = visible_models.find(lower);
         return it == visible_models.end() ? nullptr : &it->second;
     };
+    // Append a resolved model name (`lower` is the name on the card) and
+    // record it for the listing.
+    auto push_model = [](TokenizedLine& out, const std::string& lower,
+                         const std::string& resolved) {
+        out.listing_refs.push_back({static_cast<std::uint32_t>(out.tokens.size()),
+                                    static_cast<std::uint32_t>(resolved.size() - lower.size() - 1),
+                                    true});
+        out.tokens.push_back(resolved);
+    };
+    // Append an instance name of this body (a controlling source) with the
+    // instance prefix, recorded for the listing.
+    auto push_instance = [&](TokenizedLine& out, const std::string& name) {
+        out.listing_refs.push_back({static_cast<std::uint32_t>(out.tokens.size()),
+                                    static_cast<std::uint32_t>(instance_prefix.size()), false});
+        out.tokens.push_back(instance_prefix + "." + to_lower(name));
+    };
 
     // Definitions nested here see this body's models and those it sees.
     std::unordered_map<std::string, ModelScope> nested_model_scopes;
@@ -1291,6 +1317,42 @@ std::vector<TokenizedLine> expand_instance(
             continue;
         }
 
+        // numparam (nupa_eval) substitutes every brace of every body card,
+        // after inp_fix_param_values (inpcom.c:4922) has braced each value
+        // that does not read as a number; a brace that does not evaluate
+        // stops ngspice 47 with "Cannot compute substitute". neospice
+        // evaluates braces when a device needs them, so it checks here only
+        // the digital cards it does not simulate: the PSpice digital
+        // interface devices N and O and the .model card of an XSPICE code
+        // model (d_state(state_file=count16.txt) is {count16.txt}).
+        if (first[0] == 'n' || first[0] == 'o' ||
+            (first == ".model" && line.tokens.size() >= 3 &&
+             xspice::is_ngspice_code_model(
+                 to_lower(line.tokens[2].substr(0, line.tokens[2].find('(')))))) {
+            std::string text;
+            for (const auto& t : line.tokens) text += (text.empty() ? "" : " ") + t;
+            text = inp_fix_param_values_text(inp_remove_ws(text));
+            for (std::size_t open = text.find('{'); open != std::string::npos;) {
+                int depth = 0;
+                std::size_t close = std::string::npos;
+                for (std::size_t j = open; j < text.size(); ++j) {
+                    if (text[j] == '{') ++depth;
+                    else if (text[j] == '}' && --depth == 0) { close = j; break; }
+                }
+                if (close == std::string::npos) break;
+                const std::string expr = text.substr(open, close - open + 1);
+                if (!has_temperature_identifier(expr)) {
+                    try {
+                        (void)eval_expression(expr, params);
+                    } catch (...) {
+                        throw ParseError("Line " + std::to_string(line.line_number) +
+                                         ": Cannot compute substitute: " + expr);
+                    }
+                }
+                open = text.find('{', close + 1);
+            }
+        }
+
         // .model lines: prefix name with instance hierarchy to avoid
         // collisions between different instances, and evaluate {param}
         // expressions in the model parameters.
@@ -1300,6 +1362,8 @@ std::vector<TokenizedLine> expand_instance(
             new_line.tokens.push_back(line.tokens[0]);  // ".model"
             if (line.tokens.size() >= 2) {
                 new_line.tokens.push_back(instance_prefix + "." + to_lower(line.tokens[1]));
+                new_line.listing_refs.push_back(
+                    {1, static_cast<std::uint32_t>(instance_prefix.size()), true});
             }
             // Remaining tokens: substitute {param} and 'param' references
             // in-place, preserving surrounding syntax like parens:
@@ -1390,10 +1454,40 @@ std::vector<TokenizedLine> expand_instance(
 
             const SubcircuitDef& sub_def = merged_defs.at(subckt_name);
 
+            // ngspice 47 translate() renames numnodes() tokens of a body X
+            // card as nodes, and numnodes() is the formal count of the
+            // called subcircuit (frontend/subckt.c:1672-1700, 1430-1470).
+            // When the card has fewer nodes than that, the subcircuit name
+            // itself is renamed, and the call fails as an unknown subcircuit
+            // (doit, "unknown subckt"). An untranslated digital body counts
+            // its OPTIONAL: keyword as a formal (see expand_instance).
+            {
+                const bool sub_digital = std::any_of(
+                    sub_def.body.begin(), sub_def.body.end(),
+                    [](const TokenizedLine& l) { return is_pspice_digital_primitive(l.tokens); });
+                const std::size_t sub_formals =
+                    sub_def.ports.size() +
+                    (!sub_def.optional_nodes.empty() && sub_digital ? 1 : 0);
+                if (subckt_pos - 1 < sub_formals) {
+                    std::string text = instance_prefix + "." + x_name;
+                    for (size_t i = 1; i < line.tokens.size(); ++i) {
+                        const std::string lower = to_lower(line.tokens[i]);
+                        text += ' ';
+                        text += i <= sub_formals ? subst_node(lower) : lower;
+                    }
+                    throw ParseError("Line " + std::to_string(line.line_number) +
+                                     ": Error: unknown subckt: " + text);
+                }
+            }
+
             // Connections: tokens[1..subckt_pos-1]
             std::vector<std::string> sub_connections;
             for (size_t i = 1; i < subckt_pos; ++i) {
-                sub_connections.push_back(subst_node(line.tokens[i]));
+                // ngspice 47 holds "null" as a global node (subckt.c:148-151),
+                // so a NULL passed down to an A port stays NULL.
+                sub_connections.push_back(to_lower(line.tokens[i]) == "null"
+                                              ? std::string("null")
+                                              : subst_node(line.tokens[i]));
             }
 
             // Param overrides from this X line
@@ -1564,6 +1658,61 @@ std::vector<TokenizedLine> expand_instance(
             new_line.tokens.push_back(instance_prefix + "." + orig_name);
             new_line.designator_pos = instance_prefix.size() + 1;
 
+            // A (XSPICE code model): ngspice 47 translate() reads the card
+            // with MIFgettok (frontend/subckt.c:1258-1332). '[', ']' and '~'
+            // are copied, a '%' and its port type become one token, the
+            // token after %vnam is an instance name, every other token but
+            // the last is a node, and the last token is the model, which
+            // devmodtranslate() renames when this body defines it
+            // (subckt.c:1845-1880). "0" and "null" are global nodes
+            // (subckt.c:148-151).
+            if (elem_type == 'a') {
+                // numparam has substituted the braces of the card before
+                // translate() reads it ("td={td}" is "td=2.000000000000000e-09"
+                // there, which MIFgettok reads as two tokens).
+                std::string text;
+                for (const auto& t : line.tokens) {
+                    if (!text.empty()) text += ' ';
+                    text += t.find('{') == std::string::npos ? t : subst_brace_params(t, params);
+                }
+                xspice::MifTokenReader reader(text);
+                const auto a_name = reader.gettok();
+                new_line.tokens[0] = instance_prefix + "." + to_lower(a_name ? *a_name : orig_name);
+                std::optional<std::string> name;
+                std::optional<std::string> next_name = reader.gettok();
+                bool got_vnam = false;
+                for (;;) {
+                    name = next_name;
+                    next_name = reader.gettok();
+                    if (!next_name || !name) break;
+                    const char c = name->empty() ? '\0' : (*name)[0];
+                    if (c == '[' || c == ']' || c == '~') {
+                        new_line.tokens.push_back(*name);
+                    } else if (c == '%') {
+                        name = next_name;
+                        if (*name == "vnam") got_vnam = true;
+                        next_name = reader.gettok();
+                        new_line.tokens.push_back("%" + *name);
+                        if (!next_name) { name.reset(); break; }
+                    } else if (got_vnam) {
+                        push_instance(new_line, *name);
+                        got_vnam = false;
+                    } else {
+                        const std::string lower = to_lower(*name);
+                        new_line.tokens.push_back(lower == "null" ? lower : subst_node(*name));
+                    }
+                }
+                if (name) {
+                    const std::string lower = to_lower(*name);
+                    if (const std::string* model = resolve_model(lower))
+                        push_model(new_line, lower, *model);
+                    else
+                        new_line.tokens.push_back(*name);
+                }
+                result.push_back(new_line);
+                continue;
+            }
+
             // S (VSWITCH): emit 4 substituted node atoms (handling any
             // gettok_node form incl. two parenthesized groups) followed by the
             // model name and any trailing tokens, then continue. Must stay in
@@ -1576,7 +1725,7 @@ std::vector<TokenizedLine> expand_instance(
                 for (size_t i = 1 + consumed; i < line.tokens.size(); ++i) {
                     std::string tok_lower = to_lower(line.tokens[i]);
                     if (const std::string* model = resolve_model(tok_lower))
-                        new_line.tokens.push_back(*model);
+                        push_model(new_line, tok_lower, *model);
                     else
                         new_line.tokens.push_back(line.tokens[i]);
                 }
@@ -1622,7 +1771,7 @@ std::vector<TokenizedLine> expand_instance(
                 size_t ctrl_consumed = 0;
                 auto ctrl = extract_node_atoms(line.tokens, value_start, 1, ctrl_consumed);
                 for (const auto& c : ctrl)
-                    new_line.tokens.push_back(instance_prefix + "." + to_lower(c));
+                    push_instance(new_line, c);
                 value_start += ctrl_consumed;
             } else if (fh_paren_out) {
                 size_t consumed = 0;
@@ -1800,11 +1949,11 @@ std::vector<TokenizedLine> expand_instance(
                     auto vs_names = extract_node_atoms(line.tokens, scan_tok,
                                                        poly_dim, consumed, scan_off);
                     for (const auto& vs : vs_names)
-                        new_line.tokens.push_back(instance_prefix + "." + to_lower(vs));
+                        push_instance(new_line, vs);
                     value_start = scan_tok + consumed;
                 } else {
                     // Simple form: single Vsense name
-                    new_line.tokens.push_back(instance_prefix + "." + tok3);
+                    push_instance(new_line, tok3);
                     value_start++;
                 }
             }
@@ -1817,8 +1966,7 @@ std::vector<TokenizedLine> expand_instance(
             // inductors into pairs, as ngspice 47 inp_compat does.
             if (elem_type == 'k' && value_start + 1 < line.tokens.size()) {
                 while (value_start + 1 < line.tokens.size()) {
-                    std::string l_name = to_lower(line.tokens[value_start]);
-                    new_line.tokens.push_back(instance_prefix + "." + l_name);
+                    push_instance(new_line, line.tokens[value_start]);
                     value_start++;
                 }
             }
@@ -1843,7 +1991,7 @@ std::vector<TokenizedLine> expand_instance(
                     const std::string* model =
                         elem_type == 'v' || elem_type == 'i' ? nullptr : resolve_model(tok_lower);
                     if (model) {
-                        new_line.tokens.push_back(*model);
+                        push_model(new_line, tok_lower, *model);
                     } else {
                         // Could be a value or a model name — try param evaluation
                         new_line.tokens.push_back(eval_value_token(tok, params));
