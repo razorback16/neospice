@@ -3,6 +3,8 @@
 #include "core/signal_lookup.hpp"
 #include "core/dc.hpp"
 #include "core/sim_status.hpp"
+#include "event/event_result.hpp"
+#include <optional>
 #include "neospice/types.hpp"
 #include <complex>
 #include <span>
@@ -179,6 +181,7 @@ struct ACResult {
     }
 
     SimStatus status;
+    std::optional<event::EventResult> events;
 };
 
 struct ACOptions {

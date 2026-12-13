@@ -45,6 +45,10 @@ struct EventPoint {
     // The per-driver values (Evt_Node_t.output_value), printed, in output
     // subindex order; only for a node with more than one output.
     std::vector<std::string> drivers;
+    // For a .dc result: the index of the sweep point whose op_save appended
+    // this entry (nested sweeps repeat step labels); -1 elsewhere. A
+    // neospice field: event_result_json does not write it.
+    int sweep_point = -1;
 };
 
 // One event node.
@@ -59,12 +63,35 @@ struct EventNodeResult {
     bool is_digital() const { return type == "d"; }
 };
 
+// The five counters of EventKernel::Statistics at the end of an analysis.
+struct EventStatistics {
+    int op_alternations = 0;
+    int op_load_calls = 0;
+    int op_event_passes = 0;
+    int tran_load_calls = 0;
+    int tran_time_backups = 0;
+};
+
+// One retained message of Evt_Msg_Data (evt.h:264-270), resolved to names.
+struct EventMessage {
+    std::string node;        // the event node of the output port
+    std::string instance;    // the instance that wrote the message
+    std::string connection;  // the connection name of the port
+    int port = 0;            // Evt_Msg_t.port_index
+    double step = 0.0;       // Evt_Msg_t.step
+    bool op = false;         // Evt_Msg_t.op
+    std::string text;        // Evt_Msg_t.text
+};
+
 struct EventResult {
     // "dcop" for .op (EVTop_save with op = TRUE).
     std::string analysis;
     // The analysis return code (EVTop's), 0 on success.
     int rc = 0;
     std::vector<EventNodeResult> nodes;  // EVT node order
+    // Inputs of eprint; event_result_json does not write them.
+    EventStatistics statistics;
+    std::vector<EventMessage> messages;
 
     // Exact name match, or nullptr.
     const EventNodeResult* find(std::string_view name) const;

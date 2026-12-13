@@ -40,6 +40,8 @@ add_library(neospice_lib
     core/convergence.cpp
     core/node_classify.cpp
     core/dc.cpp
+    core/dc_sweep_events.cpp
+    core/ac_events.cpp
     core/topology.cpp
     core/tf.cpp
     core/sens.cpp
@@ -100,6 +102,7 @@ add_library(neospice_lib
     event/trace_writer.cpp
     event/elaborate.cpp
     event/event_result.cpp
+    event/eprint.cpp
     event/run_files.cpp
     event/cm_file.cpp
     event/models/digital/factory.cpp

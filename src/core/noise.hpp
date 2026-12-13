@@ -2,6 +2,8 @@
 #include "core/circuit.hpp"
 #include "core/signal_lookup.hpp"
 #include "core/sim_status.hpp"
+#include "event/event_result.hpp"
+#include <optional>
 #include <string>
 #include <map>
 #include <vector>
@@ -101,6 +103,7 @@ struct NoiseResult {
     bool save_given = false;
 
     SimStatus status;
+    std::optional<event::EventResult> events;
 };
 
 /// Run noise analysis on the circuit.

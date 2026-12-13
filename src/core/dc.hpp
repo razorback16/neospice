@@ -163,6 +163,7 @@ struct DCSweepResult {
     }
 
     SimStatus status;
+    std::optional<event::EventResult> events;
 };
 
 DCResult solve_dc(Circuit& ckt);
@@ -195,5 +196,8 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
                     int* rc = nullptr);
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params);
+/// The XSPICE event DC sweep driver (plan D1, D2); defined in
+/// core/dc_sweep_events.cpp. solve_dc_sweep dispatches here for event circuits.
+DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam>& params);
 
 } // namespace neospice
