@@ -13,6 +13,8 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/resistor.hpp"
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
+#include "event/event_op.hpp"
+#include "event/kernel.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -117,6 +119,36 @@ SensResult solve_sens(Circuit& ckt, const std::string& output_var) {
     // perturbed solve starts from that same vector, so the finite
     // differences do not depend on the solve before them.
     const std::vector<double> start_vector = ckt.job_start_vector();
+
+    // CKTdoJob runs EVTsetup once before the analysis (cktdojob.c:188-205).
+    // CKTsens calls only CKTop (cktsens.c:174) and CKTsetup/CKTunsetup for its
+    // perturbations, never EVTop: the event instances keep the state
+    // EVTsetup left and the hybrid instances load through CKTop.
+    if (ckt.has_event_instances()) {
+        event::EventKernel& kernel = *ckt.event_kernel();
+        for (int i = 0; i < kernel.counts().num_insts; ++i)
+            if (kernel.instance(i).model == nullptr)
+                throw UnsupportedInputError("Sensitivity analysis of XSPICE instance " +
+                                            kernel.instance(i).name +
+                                            ": it has no code model");
+        // CKTsens re-runs DEVsetup of the perturbed device (cktsens.c:493).
+        // MIFsetup makes a branch equation with CKTmkCur for every analog
+        // voltage or resistance output and current input port
+        // (mifsetup.c:325-358), which adds a node; cktsens.c:495-498 then
+        // prints "Internal Error: node allocation in DEVsetup() during
+        // sensitivity analysis" and ends the process with
+        // controlled_exit(EXIT_FAILURE). That is a process abort, not a
+        // result, so such a circuit is refused.
+        for (const auto& dev : ckt.devices())
+            if (dev->is_xspice_a_device() && dev->extra_vars() > 0)
+                throw UnsupportedInputError(
+                    "Sensitivity analysis of XSPICE instance " + dev->name() +
+                    ": it makes a branch equation, and ngspice 47 ends the process with "
+                    "\"Internal Error: node allocation in DEVsetup() during sensitivity "
+                    "analysis\" (cktsens.c:493-498)");
+        kernel.setup("sens");
+        event::apply_event_options(kernel, ckt.options);
+    }
     const auto baseline = solve_point("Sensitivity baseline");
     if (!baseline) return result;
     const double out_baseline = extract_output(*baseline, output_var);

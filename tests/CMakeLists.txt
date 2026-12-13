@@ -32,6 +32,7 @@ add_executable(neospice_tests
     unit/test_event_result.cpp
     unit/test_dc_sweep_events.cpp
     unit/test_ac_events.cpp
+    unit/test_event_other_analyses.cpp
     unit/test_eprint.cpp
     unit/test_event_analysis_output.cpp
     unit/test_event_models_gates.cpp

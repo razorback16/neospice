@@ -1065,6 +1065,31 @@ ngspice paths are relative to `source/src/`.
   `Uu` and queues no event. neospice tests the depth first and gives the same
   result.
 
+## `.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE instances
+
+ngspice paths are relative to `source/src/`.
+
+- `.tf`. `TFan` calls `CKTop` and has no XSPICE block
+  (`spicelib/analysis/tfanal.c:44-47`), so 47 makes no `EVTop` call;
+  `CKTdoJob` runs `EVTsetup` first (`cktdojob.c:188-205`). neospice does the
+  same: `.tf` solves the analog operating point with `CKTop` alone, hybrid
+  instances load through its Newton iterations, and the results equal 47's
+  (a `dac_bridge` output that no event call has driven reads 0, as in 47).
+- `.sens`. `CKTsens` also calls only `CKTop` (`cktsens.c:174`) and runs
+  without `EVTop`; neospice does the same. An instance that makes a branch
+  equation (a voltage or resistance output, or a current input, of an analog
+  or hybrid code model, `xspice/mif/mifsetup.c:325-358`) ends the 47
+  process: `CKTsens` calls `DEVsetup` again for each perturbed device
+  (`cktsens.c:493`), `MIFsetup` allocates another node, and `cktsens.c:495-498`
+  prints "Internal Error: node allocation in DEVsetup() during sensitivity
+  analysis" and calls `controlled_exit(EXIT_FAILURE)`. neospice refuses such a
+  circuit with `UnsupportedInputError` when it also has event instances.
+- `.pz`. `PZan` has no XSPICE block either (`pzan.c:17-80`). neospice does not
+  set up the event kernel for it and refuses a circuit with event instances
+  with `UnsupportedInputError`.
+- `.disto`. neospice has no `.disto` analysis; the card is ignored for every
+  circuit, with or without event instances.
+
 ## Input-referred noise at very small or zero gain
 
 Noise analysis follows ngspice 47's `N_MINGAIN` convention:

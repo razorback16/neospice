@@ -16,6 +16,8 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
 #include "core/ckt_mode.hpp"
+#include "event/kernel.hpp"
+#include "event/event_op.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -51,6 +53,21 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
 
     auto solver = std::make_unique<NeoSolver>();
     solver->symbolic(pattern);
+
+    // CKTdoJob runs EVTsetup before the analysis (cktdojob.c:188-205). TFan
+    // has no XSPICE block (tfanal.c:44-47): its CKTop is the analog one, with
+    // no EVTop, so the event instances keep the state EVTsetup left and the
+    // hybrid instances load through CKTop's Newton iterations.
+    if (ckt.has_event_instances()) {
+        event::EventKernel& kernel = *ckt.event_kernel();
+        for (int i = 0; i < kernel.counts().num_insts; ++i)
+            if (kernel.instance(i).model == nullptr)
+                throw UnsupportedInputError("TF analysis of XSPICE instance " +
+                                            kernel.instance(i).name +
+                                            ": it has no code model");
+        kernel.setup("tf");
+        event::apply_event_options(kernel, ckt.options);
+    }
 
     SimStatus op_status;
     // tfanal.c:45 keeps the MODEUIC bit an earlier uic transient left.
