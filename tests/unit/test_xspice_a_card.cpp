@@ -241,10 +241,10 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
     EXPECT_EQ(c.event_kernel()->counts().num_insts, 2);
     // An untranslated one stops the deck once every card is parsed.
     try {
-        p.parse("t\nv1 a 0 1\na1 a y m\n.model m d_fdiv\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a y m\n.model m climit\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("does not implement the code model 'd_fdiv'"),
+        EXPECT_NE(std::string(e.what()).find("does not implement the code model 'climit'"),
                   std::string::npos)
             << e.what();
     }

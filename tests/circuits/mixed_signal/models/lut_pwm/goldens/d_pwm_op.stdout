@@ -1,0 +1,44 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: d_pwm operating point: initial phase and duty cycle
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 32  
+
+Instance: a1   Message: Error: duty cycle 0 is not positive, value replaced by 0.01.
+
+Instance: a1   Message: Error: duty cycle 1 is 1 or larger, value replaced by 0.99.
+
+Instance: a2   Message: Error: duty cycle 0 is not positive, value replaced by 0.01.
+
+Instance: a2   Message: Error: duty cycle 1 is 1 or larger, value replaced by 0.99.
+
+Instance: a3   Message: Error: duty cycle 0 is not positive, value replaced by 0.01.
+
+Instance: a3   Message: Error: duty cycle 1 is 1 or larger, value replaced by 0.99.
+
+Instance: a4   Message: Error: duty cycle 0 is not positive, value replaced by 0.01.
+
+Instance: a4   Message: Error: duty cycle 1 is 1 or larger, value replaced by 0.99.
+
+Instance: a5   Message: Error: duty cycle 0 is not positive, value replaced by 0.01.
+
+Instance: a5   Message: Error: duty cycle 1 is 1 or larger, value replaced by 0.99.
+
+Instance: a6   Message: Error: duty cycle 0 is not positive, value replaced by 0.01.
+
+Instance: a6   Message: Error: duty cycle 1 is 1 or larger, value replaced by 0.99.
+
+No. of Data Rows : 1
+
+
+
+
+

@@ -1,0 +1,44 @@
+d_lut transient: table sizes, unknown inputs, delays
+* Tests: d_lut transient (cfunc.mod:233-262): 1 to 4 input tables and an 8 input table
+* under three-level random stimulus (0, 5 and 2.5 V, the last in the adc unknown band),
+* distinct rise and fall delays, a short table (unknown entries reached), a long table,
+* the output going to and from UNKNOWN (rise or fall delay chosen by the old output).
+* ngspice 47 source: xspice/icm/digital/d_lut/cfunc.mod.
+vs0 s0 0 pwl(0 0 25n 0 27n 5 75n 5 77n 0 100n 0 102n 2.5 125n 2.5 127n 5 150n 5 152n 2.5 175n 2.5 177n 5 225n 5 227n 2.5 250n 2.5 252n 0 275n 0 277n 2.5 300n 2.5 302n 0 350n 0 352n 2.5 375n 2.5 377n 5 425n 5 427n 0 450n 0 452n 2.5 500n 2.5 502n 0 525n 0 527n 5 550n 5 552n 0 575n 0 577n 5 600n 5 602n 0 700n 0 702n 5 750n 5 752n 2.5 775n 2.5 777n 5 800n 5 802n 0 825n 0 827n 5 875n 5 877n 2.5 900n 2.5 902n 5 950n 5 952n 0 975n 0 977n 2.5 1000n 2.5)
+vs1 s1 0 pwl(0 2.5 25n 2.5 27n 0 50n 0 52n 2.5 75n 2.5 77n 5 125n 5 127n 0 150n 0 152n 2.5 200n 2.5 202n 0 225n 0 227n 2.5 250n 2.5 252n 0 275n 0 277n 5 325n 5 327n 2.5 350n 2.5 352n 0 375n 0 377n 5 425n 5 427n 0 450n 0 452n 5 475n 5 477n 0 550n 0 552n 5 575n 5 577n 2.5 600n 2.5 602n 5 625n 5 627n 0 650n 0 652n 5 700n 5 702n 0 725n 0 727n 2.5 750n 2.5 752n 5 800n 5 802n 0 850n 0 852n 5 925n 5 927n 0 975n 0 977n 2.5 1000n 2.5)
+vs2 s2 0 pwl(0 0 25n 0 27n 2.5 75n 2.5 77n 5 100n 5 102n 0 125n 0 127n 2.5 225n 2.5 227n 0 250n 0 252n 5 300n 5 302n 2.5 325n 2.5 327n 5 350n 5 352n 2.5 400n 2.5 402n 0 425n 0 427n 2.5 575n 2.5 577n 0 600n 0 602n 2.5 625n 2.5 627n 5 675n 5 677n 0 700n 0 702n 2.5 725n 2.5 727n 0 800n 0 802n 2.5 825n 2.5 827n 0 850n 0 852n 2.5 900n 2.5 902n 5 925n 5 927n 2.5 950n 2.5 952n 0 975n 0 977n 2.5 1000n 2.5)
+vs3 s3 0 pwl(0 2.5 25n 2.5 27n 5 50n 5 52n 2.5 125n 2.5 127n 0 150n 0 152n 2.5 175n 2.5 177n 0 200n 0 202n 2.5 250n 2.5 252n 0 275n 0 277n 2.5 300n 2.5 302n 5 375n 5 377n 2.5 400n 2.5 402n 0 425n 0 427n 5 450n 5 452n 0 525n 0 527n 2.5 550n 2.5 552n 0 650n 0 652n 2.5 675n 2.5 677n 0 700n 0 702n 2.5 750n 2.5 752n 5 775n 5 777n 0 800n 0 802n 2.5 825n 2.5 827n 5 850n 5 852n 2.5 950n 2.5 952n 5 975n 5 977n 0 1000n 0)
+vs4 s4 0 pwl(0 0 50n 0 52n 2.5 75n 2.5 77n 0 100n 0 102n 5 150n 5 152n 0 175n 0 177n 2.5 200n 2.5 202n 0 375n 0 377n 2.5 400n 2.5 402n 5 450n 5 452n 2.5 475n 2.5 477n 0 525n 0 527n 2.5 550n 2.5 552n 5 625n 5 627n 2.5 650n 2.5 652n 0 675n 0 677n 2.5 700n 2.5 702n 5 750n 5 752n 0 775n 0 777n 5 825n 5 827n 2.5 850n 2.5 852n 0 875n 0 877n 5 900n 5 902n 0 925n 0 927n 2.5 950n 2.5 952n 0 1000n 0)
+vs5 s5 0 pwl(0 2.5 25n 2.5 27n 5 50n 5 52n 2.5 75n 2.5 77n 0 125n 0 127n 5 150n 5 152n 2.5 200n 2.5 202n 5 250n 5 252n 0 275n 0 277n 5 300n 5 302n 0 375n 0 377n 2.5 400n 2.5 402n 5 450n 5 452n 0 475n 0 477n 5 500n 5 502n 2.5 525n 2.5 527n 5 600n 5 602n 2.5 625n 2.5 627n 0 650n 0 652n 2.5 675n 2.5 677n 0 700n 0 702n 2.5 725n 2.5 727n 5 750n 5 752n 2.5 775n 2.5 777n 5 800n 5 802n 0 825n 0 827n 5 850n 5 852n 2.5 875n 2.5 877n 0 900n 0 902n 5 925n 5 927n 2.5 975n 2.5 977n 0 1000n 0)
+vs6 s6 0 pwl(0 2.5 25n 2.5 27n 5 50n 5 52n 0 75n 0 77n 2.5 125n 2.5 127n 5 150n 5 152n 0 175n 0 177n 5 200n 5 202n 0 250n 0 252n 5 350n 5 352n 2.5 400n 2.5 402n 5 425n 5 427n 2.5 450n 2.5 452n 0 475n 0 477n 2.5 500n 2.5 502n 5 550n 5 552n 2.5 575n 2.5 577n 5 600n 5 602n 2.5 625n 2.5 627n 0 675n 0 677n 5 775n 5 777n 0 800n 0 802n 5 875n 5 877n 0 925n 0 927n 5 950n 5 952n 0 1000n 0)
+vs7 s7 0 pwl(0 0 25n 0 27n 2.5 125n 2.5 127n 5 200n 5 202n 0 225n 0 227n 5 250n 5 252n 2.5 275n 2.5 277n 0 300n 0 302n 5 350n 5 352n 2.5 375n 2.5 377n 0 400n 0 402n 2.5 450n 2.5 452n 5 500n 5 502n 0 550n 0 552n 2.5 575n 2.5 577n 0 625n 0 627n 2.5 675n 2.5 677n 0 725n 0 727n 5 750n 5 752n 0 850n 0 852n 5 875n 5 877n 0 925n 0 927n 5 975n 5 977n 0 1000n 0)
+a0 [s0 s1 s2 s3 s4 s5 s6 s7] [i0 i1 i2 i3 i4 i5 i6 i7] adc1
+a1 [i0] q1 lutA
+a2 [i0 i1] q2 lutB
+a3 [i1 i2 i3] q3 lutC
+a4 [i4 i5 i6 i7] q4 lutD
+a5 [i0 i1 i2 i3 i4 i5 i6 i7] q5 lutE
+a6 [i2 i3 i4] q6 lutF
+a7 [i5 i6] q7 lutG
+a8 [i7 i0 i3] q8 lutH
+.model lutA d_lut (rise_delay=3n fall_delay=1n table_values "10")
+.model lutB d_lut (rise_delay=1n fall_delay=4n table_values "0110")
+.model lutC d_lut (rise_delay=2n fall_delay=2n table_values "01101001")
+.model lutD d_lut (rise_delay=5n fall_delay=3n table_values "0110100110010110")
+.model lutE d_lut (rise_delay=2n fall_delay=6n table_values "0110000000101111101010011110100110010010000100111110001110101100100110101111101000001001101001111001000010100000110111101000001110000110100101011110000100000110001100110110101111110011110111111010100111011111101001000110010010000100111001010001000101110011")
+.model lutF d_lut (rise_delay=1n fall_delay=1n table_values "0111")
+.model lutG d_lut (rise_delay=4n fall_delay=2n table_values "011011111")
+.model lutH d_lut (rise_delay=1n fall_delay=2n table_values "1x0?01z1")
+a20 [q1 q2 q3 q4 q5 q6 q7 q8] [aq1 aq2 aq3 aq4 aq5 aq6 aq7 aq8] dac1
+r1 aq1 0 10k
+r2 aq2 0 10k
+r3 aq3 0 10k
+r4 aq4 0 10k
+r5 aq5 0 10k
+r6 aq6 0 10k
+r7 aq7 0 10k
+r8 aq8 0 10k
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 1n 1u
+.end

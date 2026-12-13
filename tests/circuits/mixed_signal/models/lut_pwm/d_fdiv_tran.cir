@@ -1,0 +1,45 @@
+d_fdiv transient: division factors, i_count at each end, unknown input
+* Tests: d_fdiv edge counting (cfunc.mod:203-243): div_factor 1 to 5, high_cycles below, at
+* and above div_factor, i_count 0 and div_factor-1, rise and fall delays, a clock that
+* crosses the adc unknown band slowly (an edge into ONE from UNKNOWN counts) and a
+* three-level clock.
+* ngspice 47 source: xspice/icm/digital/d_fdiv/cfunc.mod.
+vck ck_a 0 pulse(0 5 20n 1n 1n 20n 50n)
+vsck sck_a 0 pulse(0 5 20n 30n 30n 30n 150n)
+vuck uck_a 0 pwl(0 5 40n 5 42n 2.5 80n 2.5 82n 5 160n 5 162n 2.5 240n 2.5 242n 0 320n 0 322n 2.5 360n 2.5 362n 5 400n 5 402n 2.5 480n 2.5 482n 0 560n 0 562n 5 640n 5 642n 0 720n 0 722n 2.5 840n 2.5 842n 0 880n 0 882n 2.5 920n 2.5 922n 5 960n 5)
+a0 [ck_a sck_a uck_a] [ck sck uck] adc1
+a1 ck q1 fd1
+a2 ck q2 fd2
+a3 ck q3 fd3
+a4 ck q4 fd4
+a5 ck q5 fd4i3
+a6 ck q6 fd4i0
+a7 ck q7 fd3h3
+a8 ck q8 fd5i4
+a9 sck q9 fd3slow
+a10 uck q10 fd2u
+.model fd1 d_fdiv (div_factor=1 rise_delay=2n fall_delay=3n)
+.model fd2 d_fdiv (div_factor=2 high_cycles=1)
+.model fd3 d_fdiv (div_factor=3 high_cycles=2 rise_delay=5n fall_delay=1n)
+.model fd4 d_fdiv (div_factor=4 high_cycles=2)
+.model fd4i3 d_fdiv (div_factor=4 high_cycles=2 i_count=3)
+.model fd4i0 d_fdiv (div_factor=4 high_cycles=3 i_count=0)
+.model fd3h3 d_fdiv (div_factor=3 high_cycles=3)
+.model fd5i4 d_fdiv (div_factor=5 high_cycles=1 i_count=4)
+.model fd3slow d_fdiv (div_factor=3 high_cycles=1)
+.model fd2u d_fdiv (div_factor=2 high_cycles=1 i_count=1)
+a20 [q1 q2 q3 q4 q5 q6 q7 q8 q9 q10] [aq1 aq2 aq3 aq4 aq5 aq6 aq7 aq8 aq9 aq10] dac1
+r1 aq1 0 10k
+r2 aq2 0 10k
+r3 aq3 0 10k
+r4 aq4 0 10k
+r5 aq5 0 10k
+r6 aq6 0 10k
+r7 aq7 0 10k
+r8 aq8 0 10k
+r9 aq9 0 10k
+r10 aq10 0 10k
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 1n 1u
+.end

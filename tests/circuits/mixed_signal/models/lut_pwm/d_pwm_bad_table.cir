@@ -1,0 +1,20 @@
+d_pwm INIT messages
+* Tests: d_pwm INIT (cfunc.mod:86-129): a non-increasing cntl_array and a size mismatch
+* ("Badly-formed control table", the instance never drives its output) and duty
+* cycles 0 and 1 (replaced by 0.01 and 0.99 with a message).
+* ngspice 47 source: xspice/icm/digital/d_pwm/cfunc.mod.
+vc c 0 dc 0.5
+rc c 0 1k
+a1 c q1 pbad1
+a2 c q2 pbad2
+a3 c q3 pdc
+.model pbad1 d_pwm (cntl_array=[1 0] dc_array=[0.2 0.8])
+.model pbad2 d_pwm (cntl_array=[0 1 2] dc_array=[0.2 0.8])
+.model pdc d_pwm (cntl_array=[0 1] dc_array=[0 1] frequency=2meg)
+a20 [q1 q2 q3] [aq1 aq2 aq3] dac1
+r1 aq1 0 10k
+r2 aq2 0 10k
+r3 aq3 0 10k
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 10n 3u
+.end

@@ -1,0 +1,67 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: d_genlut transient: per-output delays, input delays, strength changes
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 41  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+s0                                           0
+s1                                           0
+s2                                           5
+s3                                           0
+s4                                           5
+s5                                           5
+ao1                                       1.65
+ao2a                                       3.3
+ao2b                                         0
+ao3a                                         0
+ao3b                                       3.3
+ao4a                                       3.3
+ao4b                                         0
+ao4c                                         0
+ao5a                                       3.3
+ao5b                                       3.3
+ao6a                                      1.65
+ao6b                                       3.3
+ao7a                                       3.3
+ao7b                                         0
+vs5#branch                                   0
+vs4#branch                                   0
+vs3#branch                                   0
+vs2#branch                                   0
+vs1#branch                                   0
+vs0#branch                                   0
+a20#branch_1_0                       -0.000165
+a20#branch_1_1                        -0.00033
+a20#branch_1_2                               0
+a20#branch_1_3                               0
+a20#branch_1_4                        -0.00033
+a20#branch_1_5                        -0.00033
+a20#branch_1_6                               0
+a20#branch_1_7                               0
+a20#branch_1_8                        -0.00033
+a20#branch_1_9                        -0.00033
+a20#branch_1_10                      -0.000165
+a20#branch_1_11                       -0.00033
+a20#branch_1_12                       -0.00033
+a20#branch_1_13                              0
+
+
+No. of Data Rows : 2032
+
+
+
+
+

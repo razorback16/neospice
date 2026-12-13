@@ -1,0 +1,11 @@
+{"id": "d_fdiv_op", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_fdiv_op.cir", "eprint": ["q1", "q3", "q7"]}
+{"id": "d_fdiv_tran", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_fdiv_tran.cir", "eprint": ["q1", "q4", "q9"]}
+{"id": "d_lut_op", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_lut_op.cir", "eprint": ["q1", "q4", "q9"]}
+{"id": "d_lut_tran", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_lut_tran.cir", "eprint": ["q1", "q5", "q8"]}
+{"id": "d_genlut_op", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_genlut_op.cir", "eprint": ["g1", "g2a", "g3c"]}
+{"id": "d_genlut_tran", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_genlut_tran.cir", "eprint": ["o1", "o2b", "o4c"]}
+{"id": "d_pwm_op", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_pwm_op.cir", "eprint": ["q1", "q3", "q6"]}
+{"id": "d_pwm_tran", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_pwm_tran.cir", "eprint": ["q1", "q4", "q5"]}
+{"id": "d_pwm_bad_table", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_pwm_bad_table.cir", "eprint": ["q3"]}
+{"id": "d_pwm_ac", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_pwm_ac.cir"}
+{"id": "d_pwm_order", "deck": "tests/circuits/mixed_signal/models/lut_pwm/d_pwm_order.cir"}

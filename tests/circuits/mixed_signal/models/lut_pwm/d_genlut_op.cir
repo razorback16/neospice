@@ -1,0 +1,42 @@
+d_genlut operating point: outputs, strengths and tables at the edges
+* Tests: d_genlut .op (cfunc.mod:182-287): 1 input x 1 output, 2 x 2 and 3 x 3 tables,
+* 'z' (high impedance) and other entries (undetermined), a table shorter and longer than
+* outputs x 2^inputs, an input in the adc unknown band.
+* ngspice 47 source: xspice/icm/digital/d_genlut/cfunc.mod.
+.op
+v0 l0 0 dc 0
+v1 l1 0 dc 5
+v2 lu 0 dc 2.5
+a0 [l0 l1 lu] [d0 d1 du] adc1
+a1 [d1] [g1] gl11
+a2 [d1 d0] [g2a g2b] gl22
+a3 [d0 d1 d1] [g3a g3b g3c] gl33
+a4 [d1 du] [g4a g4b] gl22u
+a5 [d1 d1] [g5a g5b] gl22s
+a6 [d0 d1] [g6a g6b] gl22l
+a7 [d0 d0] [g7a g7b] gl22z
+.model gl11 d_genlut (table_values "10")
+.model gl22 d_genlut (table_values "01101001")
+.model gl33 d_genlut (table_values "0110100110010110z1zz0101")
+.model gl22u d_genlut (table_values "0110z001")
+.model gl22s d_genlut (table_values "0101")
+.model gl22l d_genlut (table_values "0110010110101010")
+.model gl22z d_genlut (table_values "z1zz0000")
+a20 [g1 g2a g2b g3a g3b g3c g4a g4b g5a g5b g6a g6b g7a g7b] [ag1 ag2a ag2b ag3a ag3b ag3c ag4a ag4b ag5a ag5b ag6a ag6b ag7a ag7b] dac1
+r1 ag1 0 10k
+r2 ag2a 0 10k
+r3 ag2b 0 10k
+r4 ag3a 0 10k
+r5 ag3b 0 10k
+r6 ag3c 0 10k
+r7 ag4a 0 10k
+r8 ag4b 0 10k
+r9 ag5a 0 10k
+r10 ag5b 0 10k
+r11 ag6a 0 10k
+r12 ag6b 0 10k
+r13 ag7a 0 10k
+r14 ag7b 0 10k
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.end

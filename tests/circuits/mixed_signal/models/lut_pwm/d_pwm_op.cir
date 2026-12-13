@@ -1,0 +1,49 @@
+d_pwm operating point: initial phase and duty cycle
+* Tests: d_pwm .op (cfunc.mod:136-161, 167-235): the time-0 analog call sets the initial
+* state from init_phase (negative, 0, 90, 359) and the clamped duty cycle; the time-0
+* event call drives the output only near a transition.
+* ngspice 47 source: xspice/icm/digital/d_pwm/cfunc.mod.
+.op
+vc1 c1 0 dc 0.5
+rc1 c1 0 1k
+a1 c1 q1 pdef
+vc2 c2 0 dc 0.5
+rc2 c2 0 1k
+a2 c2 q2 pp0
+vc3 c3 0 dc 0.5
+rc3 c3 0 1k
+a3 c3 q3 pm90
+vc4 c4 0 dc 0.5
+rc4 c4 0 1k
+a4 c4 q4 pm180
+vc5 c5 0 dc 0.5
+rc5 c5 0 1k
+a5 c5 q5 pp90
+vc6 c6 0 dc 0.5
+rc6 c6 0 1k
+a6 c6 q6 pp359
+vc7 c7 0 dc 1.5
+rc7 c7 0 1k
+a7 c7 q7 ptab
+vc8 c8 0 dc 5
+rc8 c8 0 1k
+a8 c8 q8 pclamp
+.model pdef d_pwm ()
+.model pp0 d_pwm (init_phase=0)
+.model pm90 d_pwm (init_phase=-90)
+.model pm180 d_pwm (init_phase=-180)
+.model pp90 d_pwm (init_phase=90)
+.model pp359 d_pwm (init_phase=359)
+.model ptab d_pwm (cntl_array=[0 1 2] dc_array=[0.2 0.5 0.8] init_phase=-45)
+.model pclamp d_pwm (cntl_array=[0 1] dc_array=[0.3 0.9] init_phase=270)
+a20 [q1 q2 q3 q4 q5 q6 q7 q8] [aq1 aq2 aq3 aq4 aq5 aq6 aq7 aq8] dac1
+r1 aq1 0 10k
+r2 aq2 0 10k
+r3 aq3 0 10k
+r4 aq4 0 10k
+r5 aq5 0 10k
+r6 aq6 0 10k
+r7 aq7 0 10k
+r8 aq8 0 10k
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.end

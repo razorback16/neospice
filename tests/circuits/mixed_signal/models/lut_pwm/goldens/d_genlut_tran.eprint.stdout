@@ -1,0 +1,173 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: d_genlut transient: per-output delays, input delays, strength changes
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+s0                                           0
+s1                                           0
+s2                                           5
+s3                                           0
+s4                                           5
+s5                                           5
+ao1                                       1.65
+ao2a                                       3.3
+ao2b                                         0
+ao3a                                         0
+ao3b                                       3.3
+ao4a                                       3.3
+ao4b                                         0
+ao4c                                         0
+ao5a                                       3.3
+ao5b                                       3.3
+ao6a                                      1.65
+ao6b                                       3.3
+ao7a                                       3.3
+ao7b                                         0
+vs5#branch                                   0
+vs4#branch                                   0
+vs3#branch                                   0
+vs2#branch                                   0
+vs1#branch                                   0
+vs0#branch                                   0
+a20#branch_1_0                       -0.000165
+a20#branch_1_1                        -0.00033
+a20#branch_1_2                               0
+a20#branch_1_3                               0
+a20#branch_1_4                        -0.00033
+a20#branch_1_5                        -0.00033
+a20#branch_1_6                               0
+a20#branch_1_7                               0
+a20#branch_1_8                        -0.00033
+a20#branch_1_9                        -0.00033
+a20#branch_1_10                      -0.000165
+a20#branch_1_11                       -0.00033
+a20#branch_1_12                       -0.00033
+a20#branch_1_13                              0
+
+
+No. of Data Rows : 2032
+
+**** Results Data ****
+
+Time or Step
+o1
+o2b
+o4c
+
+
+0.000000000e+00    Uz    0s    0s
+2.835000000e-08    Uz    0s    Uu
+3.335000000e-08    Uz    Uu    Uu
+5.400000000e-08    Uz    Uu    1s
+5.535000000e-08    0u    Uu    1s
+7.835000000e-08    0u    Uu    Uu
+1.040000000e-07    0u    Uu    0s
+1.080000000e-07    0u    0s    0s
+1.083500000e-07    Uz    0s    0s
+1.327000000e-07    Uz    Uu    0s
+1.330000000e-07    Uz    0s    0s
+1.533500000e-07    Uz    0s    Uu
+1.553500000e-07    Uz    Uu    Uu
+1.613500000e-07    Uu    Uu    Uu
+1.783500000e-07    Uu    Uu    1s
+1.793500000e-07    1s    Uu    1s
+2.027000000e-07    1s    Uu    Uu
+2.047000000e-07    Uu    Uu    Uu
+2.090000000e-07    1z    Uu    Uu
+2.290000000e-07    1z    Uu    0s
+2.363500000e-07    Uu    Uu    0s
+2.533500000e-07    Uu    Uu    Uu
+2.543500000e-07    1s    Uu    Uu
+2.573500000e-07    1s    0s    Uu
+2.783500000e-07    1s    0s    0s
+2.803500000e-07    Uu    Uu    0s
+3.027000000e-07    Uu    Uu    Uu
+3.040000000e-07    Uu    Uu    0s
+3.043500000e-07    Uu    0s    0s
+3.083500000e-07    1z    0s    0s
+3.277000000e-07    1z    0s    Uu
+3.303500000e-07    1z    Uu    Uu
+3.363500000e-07    Uu    Uu    Uu
+3.543500000e-07    Uu    0s    Uu
+3.643500000e-07    0z    0s    Uu
+3.790000000e-07    0z    0s    0s
+3.797000000e-07    0z    Uu    0s
+3.800000000e-07    1s    Uu    0s
+4.033500000e-07    1s    Uu    Uu
+4.290000000e-07    1s    Uu    0s
+4.323500000e-07    1s    0s    0s
+4.533500000e-07    1s    0s    Uu
+4.577000000e-07    1s    Uu    Uu
+4.580000000e-07    1s    0s    Uu
+4.797000000e-07    Uu    Uu    Uu
+4.840000000e-07    1z    Uu    Uu
+5.073500000e-07    1z    0s    Uu
+5.327000000e-07    1z    Uu    Uu
+5.363500000e-07    0u    Uu    Uu
+5.533500000e-07    0u    Uu    1s
+5.643500000e-07    Uz    Uu    1s
+5.777000000e-07    Uz    Uu    Uu
+5.800000000e-07    1s    Uu    Uu
+5.830000000e-07    1s    0s    Uu
+6.033500000e-07    1s    0s    1s
+6.053500000e-07    Uu    Uu    1s
+6.283500000e-07    Uu    Uu    Uu
+6.540000000e-07    Uu    Uu    1s
+6.543500000e-07    1s    0s    1s
+6.777000000e-07    1s    0s    Uu
+6.790000000e-07    1s    0s    1s
+7.027000000e-07    1s    0s    Uu
+7.040000000e-07    1s    0s    0s
+7.053500000e-07    Uu    0s    0s
+7.077000000e-07    Uu    Uu    0s
+7.277000000e-07    Uu    Uu    Uu
+7.330000000e-07    Uu    0s    Uu
+7.333500000e-07    1z    0s    Uu
+7.547000000e-07    1z    Uu    Uu
+7.550000000e-07    1s    0s    Uu
+7.833500000e-07    1s    Uu    Uu
+8.047000000e-07    Uu    Uu    Uu
+8.080000000e-07    Uu    0s    Uu
+8.090000000e-07    1z    0s    Uu
+8.290000000e-07    1z    0s    0s
+8.327000000e-07    1z    Uu    0s
+8.363500000e-07    0u    Uu    0s
+8.527000000e-07    0u    Uu    Uu
+8.543500000e-07    1s    Uu    Uu
+8.823500000e-07    1s    0s    Uu
+9.040000000e-07    1s    0s    1s
+9.053500000e-07    Uu    Uu    1s
+9.533500000e-07    Uu    Uu    Uu
+9.573500000e-07    Uu    0s    Uu
+9.583500000e-07    Uz    0s    Uu
+9.783500000e-07    Uz    0s    0s
+9.803500000e-07    Uz    Uu    0s
+9.863500000e-07    1u    Uu    0s
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  2
+Operating point load calls:                 22
+Operating point event passes:               4
+Transient analysis load calls:              4819
+Transient analysis timestep backups:        0
+
+
+Note: Simulation executed from .control section 

@@ -1,0 +1,36 @@
+d_fdiv operating point: initial count at each end
+* Tests: d_fdiv .op (cfunc.mod:186-201): div_factor 1, i_count 0 (output not set), i_count
+* equal to div_factor and far above it (zero equivalent), i_count inside and past
+* high_cycles, high_cycles larger than div_factor.
+* ngspice 47 source: xspice/icm/digital/d_fdiv/cfunc.mod.
+.op
+v0 z 0 dc 0
+a0 [z] [dz] adc1
+a1 dz q1 fd1
+a2 dz q2 fd1i1
+a3 dz q3 fd4i0
+a4 dz q4 fd4i1
+a5 dz q5 fd4i2
+a6 dz q6 fd4i3
+a7 dz q7 fd4i7
+a8 dz q8 fd2h5i1
+.model fd1 d_fdiv (div_factor=1)
+.model fd1i1 d_fdiv (div_factor=1 i_count=1)
+.model fd4i0 d_fdiv (div_factor=4 high_cycles=2)
+.model fd4i1 d_fdiv (div_factor=4 high_cycles=2 i_count=1)
+.model fd4i2 d_fdiv (div_factor=4 high_cycles=2 i_count=2)
+.model fd4i3 d_fdiv (div_factor=4 high_cycles=2 i_count=3)
+.model fd4i7 d_fdiv (div_factor=4 high_cycles=2 i_count=7)
+.model fd2h5i1 d_fdiv (div_factor=2 high_cycles=5 i_count=1)
+a20 [q1 q2 q3 q4 q5 q6 q7 q8] [aq1 aq2 aq3 aq4 aq5 aq6 aq7 aq8] dac1
+r1 aq1 0 10k
+r2 aq2 0 10k
+r3 aq3 0 10k
+r4 aq4 0 10k
+r5 aq5 0 10k
+r6 aq6 0 10k
+r7 aq7 0 10k
+r8 aq8 0 10k
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.end

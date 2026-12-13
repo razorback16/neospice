@@ -1,0 +1,37 @@
+d_pwm transient: ramped control input, negative init_phase
+* Tests: d_pwm transient (cfunc.mod:163-235): a control ramp across and beyond the table
+* (slope continuation, duty clamped to 0.01..0.99), control steps that make the next
+* transition due earlier (missed transitions, temporary breakpoints), init_phase -90 and
+* -180 (previous transition shifted by one period), a constant control.
+* ngspice 47 source: xspice/icm/digital/d_pwm/cfunc.mod.
+vramp ramp 0 pwl(0 -0.5 5u 2.5)
+vstep step 0 pwl(0 0 1.3u 0 1.35u 1 2.7u 1 2.72u 0 3.9u 0 3.91u 1)
+vconst const 0 dc 0.5
+rramp ramp 0 1k
+rstep step 0 1k
+rconst const 0 1k
+a1 ramp q1 pdef
+a2 ramp q2 pm90
+a3 ramp q3 pm180
+a4 ramp q4 ptab
+a5 step q5 pstep
+a6 step q6 pfast
+a7 const q7 pconst
+.model pdef d_pwm (frequency=2meg)
+.model pm90 d_pwm (frequency=2meg init_phase=-90)
+.model pm180 d_pwm (frequency=2meg init_phase=-180)
+.model ptab d_pwm (frequency=1meg cntl_array=[0 1 2] dc_array=[0.2 0.5 0.8] init_phase=-45)
+.model pstep d_pwm (frequency=1meg cntl_array=[0 1] dc_array=[0.1 0.9])
+.model pfast d_pwm (frequency=5meg cntl_array=[0 1] dc_array=[0.05 0.95] init_phase=90)
+.model pconst d_pwm (frequency=2meg init_phase=-90)
+a20 [q1 q2 q3 q4 q5 q6 q7] [aq1 aq2 aq3 aq4 aq5 aq6 aq7] dac1
+r1 aq1 0 10k
+r2 aq2 0 10k
+r3 aq3 0 10k
+r4 aq4 0 10k
+r5 aq5 0 10k
+r6 aq6 0 10k
+r7 aq7 0 10k
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 10n 6u
+.end
