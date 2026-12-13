@@ -40,6 +40,10 @@ enum class NgspiceDeviceType {
     xspice_xfer,        // E/G FREQ
     xspice_aswitch,     // PSpice-mode ISWITCH
     xspice_pswitch,     // PSpice-mode VSWITCH
+    // XSPICE hybrid code models (devices/xspice_hybrid).
+    xspice_adc_bridge,
+    xspice_dac_bridge,
+    xspice_bidi_bridge,
 };
 
 constexpr int32_t GROUND_INTERNAL = static_cast<int32_t>(GND);  // internal index for ground node
@@ -202,6 +206,13 @@ public:
     virtual void set_state_ptrs(double* /*state0*/, double* /*state1*/,
                                 double* /*state2*/, double* /*state3*/,
                                 int32_t /*base*/) {}
+
+    /// Append the indices (base + local slot) of this device's state slots
+    /// that hold non-numeric data, such as the Digital_t an XSPICE hybrid
+    /// keeps in its analog state. Node damping and any other arithmetic on
+    /// the state vectors leave them alone. Default: none.
+    virtual void append_non_numeric_states(std::vector<int32_t>& /*out*/,
+                                           int32_t /*base*/) const {}
 
     /// Compute device-specific timestep limit from local truncation error.
     /// Returns suggested maximum timestep (or a very large value if no

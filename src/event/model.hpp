@@ -47,10 +47,15 @@
 // cm_analog_set_perm_bkpt(t)           -> ctx.analog_set_perm_bkpt(t)
 // cm_message_send(msg), cm_message_printf -> ctx.message_send(msg)
 // cm_message_get_errmsg()              -> ctx.errmsg()
-// cm_irreversible / cm_analog_alloc / cm_analog_get_ptr / cm_analog_integrate /
-// cm_analog_converge / cm_analog_auto_partial / cm_analog_not_converged
-//                                      -> the analog adapter (task 2.6) through
-//                                         AnalogServices; not used in EVENT calls.
+// cm_analog_alloc(tag, bytes)          -> ctx.analog_alloc(tag, bytes)
+// cm_analog_get_ptr(tag, timepoint)    -> ctx.analog_get_ptr(tag, timepoint)
+// cm_analog_not_converged()            -> ctx.analog_not_converged()
+// cm_analog_auto_partial()             -> ctx.analog_auto_partial()
+// cm_smooth_discontinuity(...)         -> CallContext::smooth_discontinuity(...)
+// cm_irreversible / cm_analog_integrate / cm_analog_converge
+//                                      -> not implemented (no in-scope model).
+// The analog state functions act on MifInstance::analog_state, which the
+// analog adapter (event/mif_analog_load.hpp) binds.
 //
 // Indices C, P, S are the 0-based connection, parameter and static-variable
 // positions of the model's ifspec.ifs tables (event/models/ifspec_tables.hpp),
@@ -168,6 +173,20 @@ struct MifInstVarData {
 };
 
 class CallContext;
+struct MifInstance;
+
+// One block of analog state that a model allocates with cm_analog_alloc.
+// ngspice 47 grows CKTstates when the INIT call allocates
+// (xspice/cm/cm.c:107-141); neospice sizes the state vectors before the
+// run, so a hybrid model declares its blocks in advance and the INIT call's
+// cm_analog_alloc must match one of them. `non_numeric_doubles` lists the
+// doubles of the block (0-based) whose bytes hold non-numeric data, such as
+// a Digital_t: they are excluded from node damping.
+struct AnalogStateBlock {
+    int tag = 0;
+    int bytes = 0;
+    std::vector<int> non_numeric_doubles;
+};
 
 // A translated code model: the cm_<name>() function of its cfunc.mod.
 // Implementations are stateless; all per-instance data lives in the
@@ -176,6 +195,27 @@ class EventModel {
 public:
     virtual ~EventModel() = default;
     virtual void call(CallContext& ctx) const = 0;
+    // The cm_analog_alloc blocks the model's INIT call makes for `inst`, in
+    // allocation order. Empty for models without analog state.
+    virtual std::vector<AnalogStateBlock> analog_state_layout(const MifInstance& /*inst*/) const {
+        return {};
+    }
+};
+
+// The analog state of one hybrid instance in the circuit state vectors
+// (cm_analog_alloc, cm_analog_get_ptr, cm_analog_not_converged). The analog
+// adapter binds it to the instance; models reach it in every call type,
+// because an INIT call that allocates analog state may be an EVENT call.
+class MifAnalogState {
+public:
+    virtual ~MifAnalogState() = default;
+    // cm_analog_alloc (cm.c:89-141). Returns the C error message or nullptr.
+    virtual const char* alloc(int tag, int bytes) = 0;
+    // cm_analog_get_ptr (cm.c:155-193). On error returns nullptr and sets
+    // `errmsg` to the C message.
+    virtual void* get_ptr(int tag, int timepoint, const char*& errmsg) = 0;
+    // cm_analog_not_converged (cm.c:649-652): CKTnoncon++.
+    virtual void not_converged() = 0;
 };
 
 // MIFinstance (mifdefs.h) as far as the event kernel and the models use it.
@@ -194,6 +234,9 @@ struct MifInstance {
     // Mif_Callback_t: called with MIF_CB_DESTROY by MIFdestroy. Not used by
     // the in-scope models; kept so translations can register one.
     void (*callback)(MifInstance&, int reason) = nullptr;
+    // Analog state of a hybrid (here->state, cm.c:107-141), bound by the
+    // analog adapter. Null for instances without one.
+    MifAnalogState* analog_state = nullptr;
 
     int num_conn() const { return static_cast<int>(conn.size()); }
 };
@@ -317,6 +360,18 @@ public:
     int analog_set_temp_bkpt(double time);
     // cm_analog_set_perm_bkpt (cm.c:468-483)
     int analog_set_perm_bkpt(double time);
+    // cm_analog_alloc (cm.c:89-141) on the instance's MifAnalogState.
+    void analog_alloc(int tag, int bytes);
+    // cm_analog_get_ptr (cm.c:155-193); nullptr on error.
+    void* analog_get_ptr(int tag, int timepoint);
+    // cm_analog_not_converged (cm.c:649-652)
+    void analog_not_converged();
+    // cm_analog_auto_partial (cm.c:696-699)
+    void analog_auto_partial();
+    // cm_smooth_discontinuity (cmutil.c:134-177)
+    static void smooth_discontinuity(double x_input, double x_lower, double y_lower,
+                                     double x_upper, double y_upper, double* y_output,
+                                     double* dy_dx);
     // cm_message_send (cm.c:665-678)
     int message_send(const std::string& msg);
     // cm_message_get_errmsg (cm.c:395-398)

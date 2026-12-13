@@ -84,6 +84,71 @@ int CallContext::analog_set_perm_bkpt(double time) {
     return kMifOk;
 }
 
+// cm_analog_alloc (cm.c:89-141): the block lives in the circuit state
+// vectors through the instance's analog adapter.
+void CallContext::analog_alloc(int tag, int bytes) {
+    if (inst_.analog_state == nullptr) {
+        kernel_.mif().errmsg = "ERROR - cm_analog_alloc() - Instance has no analog state\n";
+        return;
+    }
+    if (const char* err = inst_.analog_state->alloc(tag, bytes)) kernel_.mif().errmsg = err;
+}
+
+// cm_analog_get_ptr (cm.c:155-193)
+void* CallContext::analog_get_ptr(int tag, int timepoint) {
+    if (inst_.analog_state == nullptr) {
+        kernel_.mif().errmsg = "ERROR - cm_analog_get_ptr() - Bad tag\n";
+        return nullptr;
+    }
+    const char* err = nullptr;
+    void* p = inst_.analog_state->get_ptr(tag, timepoint, err);
+    if (err) kernel_.mif().errmsg = err;
+    return p;
+}
+
+// cm_analog_not_converged (cm.c:649-652)
+void CallContext::analog_not_converged() {
+    if (inst_.analog_state) inst_.analog_state->not_converged();
+}
+
+// cm_analog_auto_partial (cm.c:696-699)
+void CallContext::analog_auto_partial() { kernel_.mif().auto_partial.local = true; }
+
+// cm_smooth_discontinuity (cmutil.c:134-177)
+void CallContext::smooth_discontinuity(double x_input, double x_lower, double y_lower,
+                                       double x_upper, double y_upper, double* y_output,
+                                       double* dy_dx) {
+    double x_center, y_center, a, b, c, center_slope;
+
+    x_center = (x_upper + x_lower) / 2.0;
+    y_center = (y_upper + y_lower) / 2.0;
+    center_slope = 2.0 * (y_upper - y_lower) / (x_upper - x_lower);
+
+    if (x_input < x_lower) {
+        *y_output = y_lower;
+        *dy_dx = 0.0;
+    } else {
+        if (x_input < x_center) {
+            a = center_slope / (x_upper - x_lower);
+            b = center_slope - 2.0 * a * x_center;
+            c = y_center - a * x_center * x_center - b * x_center;
+            *y_output = a * x_input * x_input + b * x_input + c;
+            *dy_dx = 2.0 * a * x_input + b;
+        } else {
+            if (x_input < x_upper) {
+                a = -center_slope / (x_upper - x_lower);
+                b = -2.0 * a * x_upper;
+                c = y_upper - a * x_upper * x_upper - b * x_upper;
+                *y_output = a * x_input * x_input + b * x_input + c;
+                *dy_dx = 2.0 * a * x_input + b;
+            } else {
+                *y_output = y_upper;
+                *dy_dx = 0.0;
+            }
+        }
+    }
+}
+
 // cm_message_send (cm.c:665-678): printed to stdout with the instance name.
 int CallContext::message_send(const std::string& msg) {
     const MifInstance* here = kernel_.mif().instance;

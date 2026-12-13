@@ -149,6 +149,11 @@ public:
     virtual void accept(const EventKernel&, double /*time*/) {}
     virtual void hybrids(const EventKernel&, int /*called*/, int /*num_hybrids*/,
                          const MifInstance* /*rejecter*/) {}
+    // MIFload, after each code-model call (mifload.c:455, 849, 908): `pert`
+    // is -1 for the nominal call, the perturbed input's position for an
+    // auto-partial call and -2 for the final nominal call. `mode` is CKTmode.
+    virtual void analog_call(const EventKernel&, const MifInstance&, const MifCircuitData&,
+                             long /*mode*/, int /*pert*/) {}
 };
 
 class EventKernel {

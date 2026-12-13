@@ -1,0 +1,48 @@
+Inertial delay branches of the digital gate models
+* Tests: every single-output gate model with inertial_delay=true, driven by a
+* slow-edged pulse (the adc bridge passes through its unknown band), a narrow
+* fast pulse (reverted transitions) and an enable pulse, so the three inertial
+* cases (normal, third value, reverted) and the tristate state/strength
+* combinations occur.  ngspice 47 source: xspice/icm/digital/<model>/cfunc.mod
+* and icm/dlmain.c cm_is_inertial.
+va a_in 0 pulse(0 5 20n 4n 4n 3n 40n)
+vb b_in 0 pulse(0 5 25n 0.2n 0.2n 2n 30n)
+ve e_in 0 pulse(0 5 15n 6n 6n 10n 50n)
+vf f_in 0 pulse(0 5 33n 1n 1n 5n 27n)
+a1 [a_in] [a] adc1
+a2 [b_in] [b] adc1
+a3 [e_in] [e] adc1
+a4 [f_in] [f] adc1
+a10 a y_buf buf1
+a11 b y_inv inv1
+a12 [a b] y_and and1
+a13 [a b f] y_nand nand1
+a14 [a b] y_or or1
+a15 [a f b] y_nor nor1
+a16 [a b] y_xor xor1
+a17 [b f] y_xnor xnor1
+a18 a y_oc oc1
+a19 b y_oe oe1
+a20 a e y_tri1 tri1
+a21 b e y_tri2 tri1
+a22 a b y_tri3 tri1
+a23 f a y_tri4 tri1
+a24 b f y_tri5 tri1
+a30 y_oc pu1
+a31 y_oe pd1
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.model buf1 d_buffer (rise_delay=6n fall_delay=5n inertial_delay=true)
+.model inv1 d_inverter (rise_delay=4n fall_delay=5n inertial_delay=true)
+.model and1 d_and (rise_delay=6n fall_delay=5n inertial_delay=true)
+.model nand1 d_nand (rise_delay=3n fall_delay=6n inertial_delay=true)
+.model or1 d_or (rise_delay=5n fall_delay=4n inertial_delay=true)
+.model nor1 d_nor (rise_delay=4n fall_delay=5n inertial_delay=true)
+.model xor1 d_xor (rise_delay=6n fall_delay=6n inertial_delay=true)
+.model xnor1 d_xnor (rise_delay=5n fall_delay=3n inertial_delay=true)
+.model oc1 d_open_c (open_delay=6n fall_delay=4n inertial_delay=true)
+.model oe1 d_open_e (rise_delay=4n open_delay=6n inertial_delay=true)
+.model tri1 d_tristate (delay=6n inertial_delay=true)
+.model pu1 d_pullup (load=2p)
+.model pd1 d_pulldown (load=2p)
+.tran 0.5n 200n
+.end

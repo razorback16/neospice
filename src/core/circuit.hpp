@@ -302,6 +302,9 @@ public:
     double* state1() { return state1_.data(); }
     double* state2() { return state2_.data(); }
     double* state3() { return state3_.data(); }
+    /// State slots that hold non-numeric data (Device::append_non_numeric_states),
+    /// sorted. Node damping leaves them alone. Empty for analog-only circuits.
+    const std::vector<int32_t>& non_numeric_states() const { return non_numeric_states_; }
 
     /// Rotate state history: state3 <- state2 <- state1 <- state0.
     void rotate_state();
@@ -477,6 +480,7 @@ private:
     int32_t num_vars_  = 0;
     int32_t num_states_ = 0;
     std::vector<double> state0_, state1_, state2_, state3_;
+    std::vector<int32_t> non_numeric_states_;
     std::vector<double> operating_point_;
     std::pair<std::vector<int32_t>, std::vector<int32_t>> operating_point_pivots_;
     bool in_job_ = false;

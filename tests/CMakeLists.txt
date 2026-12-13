@@ -25,6 +25,11 @@ add_executable(neospice_tests
     unit/test_event_types.cpp
     unit/test_event_kernel.cpp
     unit/test_event_replay.cpp
+    unit/test_mif_analog_load.cpp
+    unit/test_hybrid_replay.cpp
+    unit/test_event_models_gates.cpp
+    unit/test_event_models_seq.cpp
+    unit/test_event_models_tristate.cpp
     unit/test_udevices_api.cpp
     unit/test_udevices_decks.cpp
     unit/test_udevices_golden.cpp
@@ -156,6 +161,7 @@ add_executable(neospice_tests
     framework/ngspice_runner.cpp
     framework/comparator.cpp
     framework/evt_trace.cpp
+    framework/model_replay.cpp
 )
 
 target_link_directories(neospice_tests PRIVATE ${NGSPICE_LIBRARY_DIRS})

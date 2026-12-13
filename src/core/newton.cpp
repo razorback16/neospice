@@ -514,8 +514,22 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
                     if (!ckt.is_voltage_variable(i)) continue;
                     solution[i] = old_solution[i] + damp_factor * (solution[i] - old_solution[i]);
                 }
-                for (int32_t i = 0; i < num_states; ++i) {
-                    ckt.state0()[i] = old_state0[i] + damp_factor * (ckt.state0()[i] - old_state0[i]);
+                const std::vector<int32_t>& opaque = ckt.non_numeric_states();
+                if (opaque.empty()) {
+                    for (int32_t i = 0; i < num_states; ++i) {
+                        ckt.state0()[i] = old_state0[i] + damp_factor * (ckt.state0()[i] - old_state0[i]);
+                    }
+                } else {
+                    // Slots holding non-numeric data (an XSPICE hybrid's
+                    // Digital_t) keep their loaded bytes.
+                    std::size_t next_opaque = 0;
+                    for (int32_t i = 0; i < num_states; ++i) {
+                        if (next_opaque < opaque.size() && opaque[next_opaque] == i) {
+                            ++next_opaque;
+                            continue;
+                        }
+                        ckt.state0()[i] = old_state0[i] + damp_factor * (ckt.state0()[i] - old_state0[i]);
+                    }
                 }
             }
         }

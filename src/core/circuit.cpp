@@ -92,6 +92,11 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::xspice_spice2poly: return 52;   // spice2poly.cm
     case T::xspice_pwl:        return 64;   // analog.cm
     case T::xspice_xfer:       return 69;   // analog.cm
+    // digital.cm follows the 24 analog.cm models (xspice/icm/digital/
+    // modpath.lst order: adc_bridge, dac_bridge, bidi_bridge, ...).
+    case T::xspice_adc_bridge:  return 77;  // digital.cm
+    case T::xspice_dac_bridge:  return 78;  // digital.cm
+    case T::xspice_bidi_bridge: return 79;  // digital.cm
     case T::xspice_aswitch:    return 109;  // xtradev.cm
     case T::xspice_pswitch:    return 120;  // xtradev.cm
     case T::unknown:   break;
@@ -376,6 +381,21 @@ void Circuit::finalize() {
     state3_.assign(num_states_, 0.0);
 
     rebind_device_states();
+
+    // State slots with non-numeric data, at the bases rebind_device_states
+    // assigned.
+    non_numeric_states_.clear();
+    {
+        int32_t base = 0;
+        for (Device* dev : device_load_order_) {
+            const int32_t n = dev->state_vars();
+            if (n > 0) {
+                dev->append_non_numeric_states(non_numeric_states_, base);
+                base += n;
+            }
+        }
+        std::sort(non_numeric_states_.begin(), non_numeric_states_.end());
+    }
 
     finalized_ = true;
 }

@@ -1,0 +1,45 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: sequential models with distinct delays, null ports and inversions, random stimulus
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 19  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+clk                                          0
+dat                                          0
+jj                                           5
+kk                                           5
+en                                           0
+ss                                           0
+rr                                           5
+set                                          0
+rst                                          0
+vrst#branch                                  0
+vset#branch                                  0
+vrr#branch                                   0
+vss#branch                                   0
+ven#branch                                   0
+vkk#branch                                   0
+vjj#branch                                   0
+vdat#branch                                  0
+vclk#branch                                  0
+
+
+No. of Data Rows : 2438
+
+
+
+
+

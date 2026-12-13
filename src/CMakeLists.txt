@@ -90,6 +90,28 @@ add_library(neospice_lib
     event/types.cpp
     event/kernel.cpp
     event/model.cpp
+    event/mif_analog_load.cpp
+    event/models/digital/factory.cpp
+    event/models/digital/adc_bridge.cpp
+    event/models/digital/dac_bridge.cpp
+    event/models/digital/bidi_bridge.cpp
+    event/models/digital/d_buffer.cpp
+    event/models/digital/d_inverter.cpp
+    event/models/digital/d_and.cpp
+    event/models/digital/d_nand.cpp
+    event/models/digital/d_or.cpp
+    event/models/digital/d_nor.cpp
+    event/models/digital/d_xor.cpp
+    event/models/digital/d_xnor.cpp
+    event/models/digital/d_tristate.cpp
+    event/models/digital/d_pullup.cpp
+    event/models/digital/d_pulldown.cpp
+    event/models/digital/d_open_c.cpp
+    event/models/digital/d_open_e.cpp
+    event/models/digital/d_dff.cpp
+    event/models/digital/d_jkff.cpp
+    event/models/digital/d_dlatch.cpp
+    event/models/digital/d_srlatch.cpp
     parser/freq_card.cpp
     parser/front_end_variables.cpp
     parser/udevice_stage.cpp
