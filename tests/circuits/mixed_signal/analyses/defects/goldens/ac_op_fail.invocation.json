@@ -1,0 +1,14 @@
+{
+ "args": [
+  "-n",
+  "-D",
+  "ngbehavior=psa",
+  "-b",
+  "in.cir",
+  "-r",
+  "op.raw"
+ ],
+ "exit_status": 0,
+ "spiceinit": null,
+ "deck_sha256": "7ad69843c855a144d3e87b163f60a323676c0484d67937ec3746e5d46c422972"
+}

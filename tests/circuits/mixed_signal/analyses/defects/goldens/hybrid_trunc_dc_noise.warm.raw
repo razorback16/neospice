@@ -1,0 +1,10 @@
+Title: hybrid truncation after .dc: the noise operating point inherits the last sweep value
+Plotname: Integrated Noise
+Flags: real
+No. Variables: 2
+No. Points: 1
+Variables:
+	0	v(onoise_total)	voltage
+	1	v(inoise_total)	voltage
+Binary:
+Z4é€êk>?Ã*®‡³¹>

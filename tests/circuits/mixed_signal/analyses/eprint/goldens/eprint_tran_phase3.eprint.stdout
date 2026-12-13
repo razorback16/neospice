@@ -1,0 +1,56 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: slow triangle into an adc_bridge with a wide unknown band
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+in                                           0
+dout                                         0
+vtri#branch                                  0
+adac#branch_1_0                              0
+
+
+No. of Data Rows : 433
+
+**** Results Data ****
+
+Time or Step
+din
+
+
+0.000000000e+00    0s
+3.228000000e-08    Us
+7.108000000e-08    1s
+1.315000000e-07    Us
+1.710000000e-07    0s
+2.315000000e-07    Us
+2.710000000e-07    1s
+3.315000000e-07    Us
+3.710000000e-07    0s
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  2
+Operating point load calls:                 7
+Operating point event passes:               2
+Transient analysis load calls:              879
+Transient analysis timestep backups:        0
+
+
+Note: Simulation executed from .control section 

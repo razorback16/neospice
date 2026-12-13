@@ -588,6 +588,41 @@ void EventTraceWriter::put_trunc(long order, double delta, double newdelta) {
     end();
 }
 
+void EventTraceWriter::put_dc_point(bool first, double step, double ckt_time, long point) {
+    begin("dc_point");
+    boolean("first", first);
+    dbl("step", step);
+    dbl("ckt_time", ckt_time);
+    num("point", point);
+    end();
+}
+
+void EventTraceWriter::put_dc_niiter(long rc, long num_changed) {
+    begin("dc_niiter");
+    num("rc", rc);
+    num("num_changed", num_changed);
+    end();
+}
+
+void EventTraceWriter::put_dc_evtop(bool first_call, long rc, double step) {
+    begin("dc_evtop");
+    boolean("first_call", first_call);
+    num("rc", rc);
+    dbl("step", step);
+    end();
+}
+
+void EventTraceWriter::put_small_signal_op(const char* type, long rc) {
+    begin(type);
+    num("rc", rc);
+    end();
+}
+
+void EventTraceWriter::put_small_signal_point(const char* type, double freq) {
+    begin(type);
+    dbl("freq", freq);
+    end();
+}
 
 // ------------------------------------------------- header and history
 void EventTraceWriter::write_header(const EventKernel& k, std::string_view name) {
@@ -850,6 +885,27 @@ void EventTraceWriter::perm_bkpt(int inst, double time, const char* path) {
 
 void EventTraceWriter::trunc(int order, double delta, double newdelta) {
     put_trunc(order, delta, newdelta);
+}
+
+// evt_trace_small_signal_op / _point pick the type from `what` (strcmp "noise").
+void EventTraceWriter::dc_point(bool first, double step, double ckt_time, long point) {
+    put_dc_point(first, step, ckt_time, point);
+}
+
+void EventTraceWriter::dc_niiter(int rc, long num_changed) {
+    put_dc_niiter(rc, num_changed);
+}
+
+void EventTraceWriter::dc_evtop(bool first_call, int rc, double step) {
+    put_dc_evtop(first_call, rc, step);
+}
+
+void EventTraceWriter::small_signal_op(const char* analysis, int rc) {
+    put_small_signal_op(std::strcmp(analysis, "noise") == 0 ? "noise_op" : "ac_op", rc);
+}
+
+void EventTraceWriter::small_signal_point(const char* analysis, double freq) {
+    put_small_signal_point(std::strcmp(analysis, "noise") == 0 ? "noise_point" : "ac_point", freq);
 }
 
 }  // namespace neospice::event

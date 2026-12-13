@@ -1,0 +1,20 @@
+.dc followed by .noise in one deck
+* Purpose: `.dc` followed by `.noise` in one deck: the noise operating point starts with the last sweep value as CKTtime (D3).
+* ngspice 47 source: analysis.c:36-46, noisean.c:171-182.
+* Criterion: two plots after the dc plot: Noise Spectral Density Curves, Integrated Noise.
+* Invocation: default (-n -D ngbehavior=psa).
+vin in 0 dc 0 ac 1
+rin in x 1k
+rx x 0 1k
+a1 [x] [d] adc1
+.model adc1 adc_bridge (in_low=0.55 in_high=0.55)
+a2 d db inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+a3 [db] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+rz1 in z 1k
+rz2 z 0 1k
+ry y z 5k
+.dc vin 0 2 0.5
+.noise v(z) vin dec 3 1k 10k
+.end

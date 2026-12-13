@@ -1,0 +1,21 @@
+Newton failure at a sweep point recovered by EVTop
+* Purpose: Newton fails at a sweep point (a bistable tanh latch, rc 103 from NIiter) and EVTop recovers (gmin stepping inside CKTop).
+* ngspice 47 source: dctrcurv.c:350-364, evtop.c:107-120.
+* Criterion: a dc_niiter record with rc 103 followed by dc_evtop first_call false rc 0; stderr notes dynamic gmin stepping.
+* Invocation: default (-n -D ngbehavior=psa).
+iin 0 a dc 0
+ra a ma 1k
+b1 ma 0 v=tanh(100*v(b))
+rb b mb 1k
+b2 mb 0 v=-tanh(100*v(a))
+rl a 0 100k
+rl2 b 0 100k
+a1 [a] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d db inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+a3 [db] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1)
+ry y 0 1k
+.dc iin -2m 2m 0.1m
+.end

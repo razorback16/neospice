@@ -1,0 +1,10 @@
+{"id": "dc_bidi", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_bidi.cir", "warm": true, "eprint": ["dbus", "dir"]}
+{"id": "dc_decreasing", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_decreasing.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_isweep", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_isweep.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_maxopalter", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_maxopalter.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_nested", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_nested.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_newton_recover", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_newton_recover.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_rsweep", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_rsweep.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_tempsweep", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_tempsweep.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_threshold_exact", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_threshold_exact.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "dc_vsweep", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_vsweep.cir", "warm": true, "eprint": ["d", "db"]}

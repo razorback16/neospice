@@ -1,0 +1,10 @@
+Title: .dc followed by .noise in one deck
+Plotname: Integrated Noise
+Flags: real
+No. Variables: 2
+No. Points: 1
+Variables:
+	0	v(onoise_total)	voltage
+	1	v(inoise_total)	voltage
+Binary:
+s³Ï¼y‘>3¹~9£>

@@ -1,0 +1,3 @@
+{"id": "order_ac_dc_op", "deck": "tests/circuits/mixed_signal/analyses/order/order_ac_dc_op.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "order_dc_noise", "deck": "tests/circuits/mixed_signal/analyses/order/order_dc_noise.cir", "warm": true, "eprint": ["d", "db"]}
+{"id": "order_dc_op", "deck": "tests/circuits/mixed_signal/analyses/order/order_dc_op.cir", "warm": true, "eprint": ["d", "db"]}

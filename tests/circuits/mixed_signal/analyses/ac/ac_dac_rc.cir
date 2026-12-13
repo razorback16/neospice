@@ -1,0 +1,15 @@
+dac_bridge drives an RC network in AC
+* Purpose: dac_bridge (input held high by d_pullup) feeding an RC network, AC analysis. EVTop runs once before the frequency loop.
+* ngspice 47 source: acan.c:118-128, 145-148.
+* Criterion: ac_op rc 0; ac_point records one per frequency; analog_call blocks identical per frequency.
+* Invocation: default (-n -D ngbehavior=psa).
+vac in 0 dc 0 ac 1
+rin in out 1k
+c1 out 0 1n
+apu dd pu1
+.model pu1 d_pullup (load=1p)
+adac [dd] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=2)
+rs y out 2k
+.ac dec 5 1k 1meg
+.end

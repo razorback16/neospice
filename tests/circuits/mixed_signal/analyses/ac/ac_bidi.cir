@@ -1,0 +1,17 @@
+bidi_bridge on a node in AC
+* Purpose: bidi_bridge on an analog node, AC analysis.
+* ngspice 47 source: acan.c:118-148; bidi_bridge cfunc.mod.
+* Criterion: ac_op rc 0, one hybrid.
+* Invocation: default (-n -D ngbehavior=psa).
+vac in 0 dc 1 ac 1
+rin in bus 1k
+rl bus 0 10k
+apu dbus pu1
+.model pu1 d_pullup (load=1p)
+apd dir pd1
+.model pd1 d_pulldown (load=1p)
+abidi [bus] [dbus] [dir] bidi1
+.model bidi1 bidi_bridge (out_low=0 out_high=3.3 in_low=0.8 in_high=2.0 t_rise=1n t_fall=1n)
+c1 bus 0 1n
+.ac dec 5 1k 1meg
+.end

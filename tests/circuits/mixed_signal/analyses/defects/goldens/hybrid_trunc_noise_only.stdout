@@ -1,0 +1,23 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: hybrid truncation control: hybrid_trunc_dc_noise without the .dc
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 3  
+
+No. of Data Rows : 2
+No. of Data Columns : 2  
+
+No. of Data Rows : 1
+
+
+
+
+

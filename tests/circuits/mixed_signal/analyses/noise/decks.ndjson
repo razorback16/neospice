@@ -1,0 +1,2 @@
+{"id": "noise_adc_dac_loop", "deck": "tests/circuits/mixed_signal/analyses/noise/noise_adc_dac_loop.cir", "eprint": ["d", "db"]}
+{"id": "noise_dac_rn", "deck": "tests/circuits/mixed_signal/analyses/noise/noise_dac_rn.cir", "eprint": ["dd"]}

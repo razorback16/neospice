@@ -203,6 +203,16 @@ bool write_record(EventTraceWriter& w, const et::Record& r) {
         w.put_perm_bkpt(L("inst"), D("time"), cstr(r["path"], s1));
     } else if (t == "trunc") {
         w.put_trunc(L("order"), D("delta"), D("newdelta"));
+    } else if (t == "dc_point") {
+        w.put_dc_point(B("first"), D("step"), D("ckt_time"), L("point"));
+    } else if (t == "dc_niiter") {
+        w.put_dc_niiter(L("rc"), L("num_changed"));
+    } else if (t == "dc_evtop") {
+        w.put_dc_evtop(B("first_call"), L("rc"), D("step"));
+    } else if (t == "ac_op" || t == "noise_op") {
+        w.put_small_signal_op(t.c_str(), L("rc"));
+    } else if (t == "ac_point" || t == "noise_point") {
+        w.put_small_signal_point(t.c_str(), D("freq"));
     } else {
         return false;
     }
@@ -273,9 +283,52 @@ TEST(TraceWriter, GoldenRoundTripIsByteIdentical) {
                           "dequeue", "deq_output", "deq_inst", "backup", "accept", "hybrids",
                           "analog_call", "tran_plan", "tran_event", "tran_step", "optran_plan",
                           "optran_step", "set_break", "clr_break", "temp_bkpt", "perm_bkpt",
-                          "trunc"})
+                          "trunc", "dc_point", "dc_niiter", "dc_evtop", "ac_op", "noise_op",
+                          "ac_point", "noise_point"})
         EXPECT_GT(kinds[k], 0) << "no golden record of kind " << k;
     for (const auto& [k, n] : kinds) std::printf("[ trace writer ] %-12s %ld records\n", k.c_str(), n);
+}
+
+// The .dc, AC and noise records (evttrace.c evt_trace_dc_point and following):
+// field names, order and formats, through put_ and through the sink virtuals.
+TEST(TraceWriter, DcAcNoiseRecords) {
+    const std::string p = tmp_path("dcac");
+    {
+        EventTraceWriter w(p);
+        w.put_dc_point(true, 0.25, 0.0, 3);
+        w.put_dc_niiter(103, 2);
+        w.put_dc_evtop(false, 0, 1.0);
+        w.put_small_signal_op("ac_op", 0);
+        w.put_small_signal_op("noise_op", 103);
+        w.put_small_signal_point("ac_point", 1000.0);
+        w.put_small_signal_point("noise_point", 1.0);
+        EventTraceSink& s = w;
+        s.dc_point(false, 0.5, 0.25, 4);
+        s.dc_niiter(0, 1);
+        s.dc_evtop(true, 0, 0.0);
+        s.small_signal_op("ac", 0);
+        s.small_signal_op("noise", 0);
+        s.small_signal_point("ac", 10.0);
+        s.small_signal_point("noise", 20.0);
+    }
+    const std::string s = slurp(p);
+    fs::remove(p);
+    const char* expect =
+        "{\"r\":\"dc_point\",\"n\":0,\"first\":true,\"step\":\"0x1p-2\",\"ckt_time\":\"0x0p+0\",\"point\":3}\n"
+        "{\"r\":\"dc_niiter\",\"n\":1,\"rc\":103,\"num_changed\":2}\n"
+        "{\"r\":\"dc_evtop\",\"n\":2,\"first_call\":false,\"rc\":0,\"step\":\"0x1p+0\"}\n"
+        "{\"r\":\"ac_op\",\"n\":3,\"rc\":0}\n"
+        "{\"r\":\"noise_op\",\"n\":4,\"rc\":103}\n"
+        "{\"r\":\"ac_point\",\"n\":5,\"freq\":\"0x1.f4p+9\"}\n"
+        "{\"r\":\"noise_point\",\"n\":6,\"freq\":\"0x1p+0\"}\n"
+        "{\"r\":\"dc_point\",\"n\":7,\"first\":false,\"step\":\"0x1p-1\",\"ckt_time\":\"0x1p-2\",\"point\":4}\n"
+        "{\"r\":\"dc_niiter\",\"n\":8,\"rc\":0,\"num_changed\":1}\n"
+        "{\"r\":\"dc_evtop\",\"n\":9,\"first_call\":true,\"rc\":0,\"step\":\"0x0p+0\"}\n"
+        "{\"r\":\"ac_op\",\"n\":10,\"rc\":0}\n"
+        "{\"r\":\"noise_op\",\"n\":11,\"rc\":0}\n"
+        "{\"r\":\"ac_point\",\"n\":12,\"freq\":\"0x1.4p+3\"}\n"
+        "{\"r\":\"noise_point\",\"n\":13,\"freq\":\"0x1.4p+4\"}\n";
+    EXPECT_EQ(s, expect);
 }
 
 // "optran_event" does not occur in the goldens; the writer builds its type

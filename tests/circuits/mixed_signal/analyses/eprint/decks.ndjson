@@ -1,0 +1,12 @@
+{"id": "eprint_dc_nested_single", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_nested.cir", "eprint": ["d"]}
+{"id": "eprint_dc_threshold_reverse", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_threshold_exact.cir", "eprint": ["db", "d"]}
+{"id": "eprint_dc_maxopalter_failed", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_maxopalter.cir", "eprint": ["db"]}
+{"id": "eprint_ac_loop", "deck": "tests/circuits/mixed_signal/analyses/ac/ac_adc_dac_loop.cir", "eprint": ["db", "d"]}
+{"id": "eprint_noise_dac", "deck": "tests/circuits/mixed_signal/analyses/noise/noise_dac_rn.cir", "eprint": ["dd"]}
+{"id": "eprint_op_phase3", "deck": "tests/circuits/mixed_signal/dc/startup_feedback_gates.cir", "eprint": ["q", "qb"]}
+{"id": "eprint_tran_phase3", "deck": "tests/circuits/mixed_signal/tran/hysteresis.cir", "eprint": ["din"]}
+{"id": "eprint_nonevent_node", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_vsweep.cir", "eprint": ["x"]}
+{"id": "eprint_mixed_nonevent", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_vsweep.cir", "eprint": ["d", "x"]}
+{"id": "eprint_unknown_node", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_vsweep.cir", "eprint": ["nosuchnode"]}
+{"id": "eprint_93_args", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_vsweep.cir", "eprint": ["d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d"]}
+{"id": "eprint_94_args", "deck": "tests/circuits/mixed_signal/analyses/dc/dc_vsweep.cir", "eprint": ["d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d", "d"]}

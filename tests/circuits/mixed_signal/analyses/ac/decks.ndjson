@@ -1,0 +1,5 @@
+{"id": "ac_adc_dac_loop", "deck": "tests/circuits/mixed_signal/analyses/ac/ac_adc_dac_loop.cir", "eprint": ["d", "db"]}
+{"id": "ac_bidi", "deck": "tests/circuits/mixed_signal/analyses/ac/ac_bidi.cir", "eprint": ["dbus", "dir"]}
+{"id": "ac_dac_rc", "deck": "tests/circuits/mixed_signal/analyses/ac/ac_dac_rc.cir", "eprint": ["dd"]}
+{"id": "ac_hertz", "deck": "tests/circuits/mixed_signal/analyses/ac/ac_hertz.cir", "eprint": ["dd"]}
+{"id": "ac_keepopinfo", "deck": "tests/circuits/mixed_signal/analyses/ac/ac_keepopinfo.cir", "eprint": ["d", "db"]}

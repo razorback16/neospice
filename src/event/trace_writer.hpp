@@ -98,6 +98,11 @@ public:
     void temp_bkpt(int inst, double time, int rc, const char* reason, double bp_current) override;
     void perm_bkpt(int inst, double time, const char* path) override;
     void trunc(int order, double delta, double newdelta) override;
+    void dc_point(bool first, double step, double ckt_time, long point) override;
+    void dc_niiter(int rc, long num_changed) override;
+    void dc_evtop(bool first_call, int rc, double step) override;
+    void small_signal_op(const char* analysis, int rc) override;
+    void small_signal_point(const char* analysis, double freq) override;
 
     // ------------------------------------------------ value formatting
     // JSON text of a node value of the kernel node `node_index`'s type
@@ -188,6 +193,13 @@ public:
     void put_temp_bkpt(long inst, double time, long rc, const char* reason, double bp_current);
     void put_perm_bkpt(long inst, double time, const char* path);
     void put_trunc(long order, double delta, double newdelta);
+    // evt_trace_dc_point, _dc_niiter, _dc_evtop, _small_signal_op (type `ac_op` or `noise_op`)
+    // and _small_signal_point (`ac_point` or `noise_point`); the type is the kind passed in.
+    void put_dc_point(bool first, double step, double ckt_time, long point);
+    void put_dc_niiter(long rc, long num_changed);
+    void put_dc_evtop(bool first_call, long rc, double step);
+    void put_small_signal_op(const char* type, long rc);
+    void put_small_signal_point(const char* type, double freq);
 
 private:
     void begin(std::string_view type);

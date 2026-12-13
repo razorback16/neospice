@@ -1,0 +1,17 @@
+Temperature sweep moving a divider across an adc_bridge threshold
+* Purpose: Temperature sweep (-25..125 C); r1 has tc1 so the divider output crosses the adc_bridge threshold. The step label is CKTtemp - CONSTCtoK.
+* ngspice 47 source: dctrcurv.c:321-333.
+* Criterion: history d: 1s at -25, 0s at 50 (labels are temperatures).
+* Invocation: default (-n -D ngbehavior=psa).
+vdd vdd 0 1
+r1 vdd x 1k tc1=0.004
+r2 x 0 1k
+a1 [x] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d db inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+a3 [db] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+ry y 0 1k
+.dc temp -25 125 25
+.end
