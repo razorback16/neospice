@@ -1358,12 +1358,25 @@ void EventKernel::deque_process_output(int output_index, const EventValue& value
 // ===================================================== evtcall_hybrids.c
 
 // EVTcall_hybrids (evtcall_hybrids.c:62-86)
+//
+// The loop stops after a hybrid that leaves g_mif_info.breakpoint.current
+// before CKTtime (evtcall_hybrids.c:79-83): an instance that rejected the
+// time step. neospice applies the stop only while the job is a transient
+// (plan decision D3, a reference defect). Outside transient only DCtran and
+// OPtran raise breakpoint.current (dctran.c:279,692; optran.c:400,680), so in
+// ngspice 47 the test compares the process's leftover breakpoint with the
+// CKTtime a `.dc` sweep left (dctrcurv.c:369-378): every hybrid after the
+// first is skipped, depending on what ran earlier in the process
+// (docs/evidence/mixed-signal/phase6-defects/README.md). A transient's own
+// operating point runs at CKTtime = 0 (dctran.c:193), where the test never
+// fires, so the transient keeps ngspice 47's loop exactly.
 void EventKernel::call_hybrids() {
     int num_hybrids = counts_.num_hybrids;
+    const bool transient = !jobs_.empty() && jobs_.back().name == "tran";
     int i;
     for (i = 0; i < num_hybrids; i++) {
         load(*hybrids_[static_cast<std::size_t>(i)], CallType::StepPending);
-        if (mif_.breakpoint.current < host_.time) {
+        if (transient && mif_.breakpoint.current < host_.time) {
             // An XSPICE instance rejected the time-step.
             break;
         }
