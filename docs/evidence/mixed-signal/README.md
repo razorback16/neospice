@@ -93,6 +93,16 @@
   `scripts/analog-baseline-check.sh`. The opt-in ctest `digital_transient_subset`
   (`-DNEOSPICE_DIGITAL_REFERENCE_GATE=ON`, `ctest -L digital_reference`) runs the
   comparison on `tests/regression/digital_transient_subset.txt`.
+- `phase6-defects/`: the evidence for the ngspice 47 defects in event `.dc`,
+  AC and noise that neospice does not copy (hybrid calls cut short outside
+  transient; the step label of event results in a resistance sweep and at an
+  OPtran sweep point; AC and noise continuing after a failed event operating
+  point), and for `d_source` with an empty table, where neospice gives 47's
+  result. `README.md` gives the source lines and measured results per item;
+  `reference/` holds the reference CLI output of every run of the decks in
+  `tests/circuits/mixed_signal/analyses/defects/`, which that directory's
+  `reproduce_evidence.py` regenerates and checks (it needs `NGSPICE47_ROOT`
+  and gdb).
 
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).

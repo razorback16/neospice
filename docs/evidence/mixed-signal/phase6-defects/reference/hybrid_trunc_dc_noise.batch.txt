@@ -1,0 +1,42 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/hybrid_trunc_dc_noise.cir
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+exit status: 0
+--- stdout (normalized)
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: hybrid truncation after .dc: the noise operating point inherits the last sweep value
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 8  
+
+No. of Data Rows : 5
+No. of Data Columns : 3  
+
+No. of Data Rows : 2
+No. of Data Columns : 2  
+
+No. of Data Rows : 1
+--- stderr
+
+--- op.raw (decoded)
+plot: DC transfer characteristic
+variables: v(v-sweep) v(in) v(o1) v(o2) v(n) i(vin) i(adac) i(adac)
+0.0 0.0 0.0 0.0 4.6716756307786534e-39 4.6716756307786534e-42 0.0 4.6716756307786534e-42
+0.25 0.25 0.0 0.0 0.1249999993146891 -0.00012500000068531091 0.0 0.0001249999993146891
+0.5 0.5 1.0 0.0 0.24999992105243463 -0.0002500000789475654 -0.001 0.0002499999210524346
+0.75 0.75 1.0 0.0 0.37499010562283835 -0.0003750098943771617 -0.001 0.00037499010562283834
+1.0 1.0 1.0 0.0 0.4988129371426286 -0.0005011870628573714 -0.001 0.0004988129371426286
+plot: Noise Spectral Density Curves
+variables: frequency onoise_spectrum inoise_spectrum
+1000.0 2.783969139574003e-09 5.823477140507089e-09
+10000.000000000002 2.783969139574003e-09 5.823477140507089e-09
+plot: Integrated Noise
+variables: v(onoise_total) v(inoise_total)
+2.6411050250019166e-07 5.524635499778041e-07

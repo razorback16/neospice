@@ -1,0 +1,56 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/hybrid_trunc_dc_op.cir
+# appended before .end: .control / tran 1n 2n / run / .endc
+# gdb probe: tests/circuits/mixed_signal/analyses/defects/gdb/hybrid_calls.py
+# args: -n -D ngbehavior=psa -b in.cir
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.0 breakpoint.current=0.0 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.0 breakpoint.current=0.0 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from DCtrCurv: CKTtime=0.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from DCtrCurv: CKTtime=0.25 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.25 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from DCtrCurv: CKTtime=0.5 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from DCtrCurv: CKTtime=0.75 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=1.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=1.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac
+GDB| EVTcall_hybrids from EVTop: CKTtime=0.0 breakpoint.current=1e+30 num_hybrids=3
+GDB|   hybrid called: a1
+GDB|   hybrid called: a2
+GDB|   hybrid called: adac

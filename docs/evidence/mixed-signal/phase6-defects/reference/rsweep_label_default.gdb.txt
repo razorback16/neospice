@@ -1,0 +1,5 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/rsweep_label_default.cir
+# gdb probe: tests/circuits/mixed_signal/analyses/defects/gdb/dc_save_labels.py
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+GDB| EVTop_save from DCtrCurv: op=0 step=0.0 RESresist=500.0 model REStempCoeffe=0.0
+GDB| EVTop_save from DCtrCurv: op=0 step=0.0 RESresist=1500.0 model REStempCoeffe=0.0

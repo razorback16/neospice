@@ -1,0 +1,32 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/hybrid_trunc_noise_only.cir
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+exit status: 0
+--- stdout (normalized)
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: hybrid truncation control: hybrid_trunc_dc_noise without the .dc
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 3  
+
+No. of Data Rows : 2
+No. of Data Columns : 2  
+
+No. of Data Rows : 1
+--- stderr
+
+--- op.raw (decoded)
+plot: Noise Spectral Density Curves
+variables: frequency onoise_spectrum inoise_spectrum
+1000.0 5.481034300643404e-10 1.6147814642643894e-08
+10000.000000000002 5.481034300643404e-10 1.6147814642643894e-08
+plot: Integrated Noise
+variables: v(onoise_total) v(inoise_total)
+5.199765697062376e-08 1.5319162051491791e-06

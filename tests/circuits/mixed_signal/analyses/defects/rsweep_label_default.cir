@@ -1,0 +1,12 @@
+Resistance sweep step label: resistor without a model (default tce = 0)
+* Purpose: as rsweep_label_tce; the default model's tce is 0
+*   (res/ressetup.c:35).
+* ngspice 47: both event history entries are labelled 0.
+* neospice: the entries are labelled 500 and 1500.
+v1 vdd 0 1
+r1 vdd in 1k
+r2 in 0 1k
+a1 [in] [d1] adc1
+.model adc1 adc_bridge (in_low=0.45 in_high=0.45)
+.dc r1 500 2000 500
+.end

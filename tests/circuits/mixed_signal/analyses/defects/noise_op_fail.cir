@@ -1,0 +1,20 @@
+Noise of a circuit whose event operating point exceeds the alternation limit
+* Purpose: adc_bridge -> d_inverter -> dac_bridge loop; every alternation flips
+*   the inverter output, so EVTop reaches the alternation limit
+*   (evtop.c:172-197; default limit evtinit.c:365).
+* ngspice 47: EVTop returns E_ITERLIM; NOISEan overwrites the error with the
+*   CKTload result (noisean.c:175-181,217-218), writes both noise plots and
+*   exits 0.
+* neospice: the analysis fails with "Error: NOISE operating point failed -".
+vac in 0 dc 0 ac 1
+r1 in x 1k
+r2 x 0 1k
+a1 [x] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d db inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+a3 [db] [y] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1)
+r3 y x 10
+.noise v(x) vac dec 1 1k 10k
+.end

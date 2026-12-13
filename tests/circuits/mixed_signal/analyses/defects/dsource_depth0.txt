@@ -1,0 +1,2 @@
+* d_source table with no data rows: every line is a comment
+* time  d1  d2

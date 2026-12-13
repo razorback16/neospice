@@ -1,0 +1,3 @@
+# gdb static: (long) &((RESinstance *) 0)->RESresist ; (long) &((RESmodel *) 0)->REStempCoeffe
+GDB| (long) &((RESinstance *) 0)->RESresist = 64
+GDB| (long) &((RESmodel *) 0)->REStempCoeffe = 64

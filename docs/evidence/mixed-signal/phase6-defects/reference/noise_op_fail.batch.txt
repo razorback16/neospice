@@ -1,0 +1,37 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/noise_op_fail.cir
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+exit status: 0
+--- stdout (normalized)
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: noise of a circuit whose event operating point exceeds the alternation limit
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+WARNING: Convergence problems at node (d).  
+    Instance: a1
+    Connection: out
+    Port: 0
+No. of Data Columns : 3  
+
+No. of Data Rows : 2
+No. of Data Columns : 2  
+
+No. of Data Rows : 1
+--- stderr
+Warning: Too many analog/event-driven solution alternations
+--- op.raw (decoded)
+plot: Noise Spectral Density Curves
+variables: frequency onoise_spectrum inoise_spectrum
+1000.0 4.0312585164670634e-10 4.111883686796405e-08
+10000.000000000002 4.0312585164670634e-10 4.111883686796405e-08
+plot: Integrated Noise
+variables: v(onoise_total) v(inoise_total)
+3.8243876246961954e-08 3.900875377190119e-06

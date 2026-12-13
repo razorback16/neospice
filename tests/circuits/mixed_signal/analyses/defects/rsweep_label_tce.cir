@@ -1,0 +1,16 @@
+Resistance sweep step label: resistor model with tce=0.125
+* Purpose: DCtrCurv reads the step label of a resistance sweep through
+*   job->TRCVvElt[0]->GENmodPtr cast to RESinstance* (dctrcurv.c:328-330);
+*   RESinstance.RESresist and RESmodel.REStempCoeffe are both at offset 64.
+*   tce has no effect on the resistance here (TEMP = TNOM).
+* ngspice 47: both event history entries (r1 = 500 and r1 = 1500) are labelled
+*   1.25e-01, the model's tce.
+* neospice: the entries are labelled 500 and 1500, the instance resistance.
+v1 vdd 0 1
+r1 vdd in rmod 1k
+r2 in 0 1k
+.model rmod r (tce=0.125)
+a1 [in] [d1] adc1
+.model adc1 adc_bridge (in_low=0.45 in_high=0.45)
+.dc r1 500 2000 500
+.end

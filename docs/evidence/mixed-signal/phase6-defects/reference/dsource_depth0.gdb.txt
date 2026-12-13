@@ -1,0 +1,5 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/dsource_depth0.cir
+# gdb probe: tests/circuits/mixed_signal/analyses/defects/gdb/dsource_read.py
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+GDB| digital/d_source/cfunc.c:1089: test_double = loc->all_timepoints[*row_index];
+GDB| depth=0 row_index=0 all_timepoints requested bytes=0 value read=0.0

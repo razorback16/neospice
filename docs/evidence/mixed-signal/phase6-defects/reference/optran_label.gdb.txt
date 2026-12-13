@@ -1,0 +1,5 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/optran_label.cir
+# gdb probe: tests/circuits/mixed_signal/analyses/defects/gdb/dc_save_labels.py
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+GDB| EVTop_save from DCtrCurv: op=0 step=9.999999999999999e-06 VSRCdcValue=0.0
+GDB| EVTop_save from DCtrCurv: op=0 step=9.999999999999999e-06 VSRCdcValue=0.5

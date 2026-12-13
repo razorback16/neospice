@@ -47,6 +47,22 @@ definition of the function.
   with a tied input or as an AOI gives 0
   ([evidence](evidence/mixed-signal/d_hi-defect.md)). neospice connects it to
   the high helper that 47's compound gates use (see "PSpice U devices").
+- Hybrid calls in `.dc`, `.op`, AC and noise of event circuits: 47 calls only
+  the first hybrid instance once `CKTtime`, which holds the previous sweep
+  value, exceeds a breakpoint time that only transient sets, so two identical
+  `adc_bridge` instances on one node give different outputs, and the result
+  depends on the sign of the sweep and on earlier analyses in the process.
+  neospice calls every hybrid (see "Event-driven `.dc`, AC and noise").
+- The step label of event results in a resistance sweep: 47 reads the
+  model's `tce` through an instance pointer cast; neospice labels the entry
+  with the resistance (same section).
+- The step label of event results at a sweep point whose operating point came
+  from OPtran: 47 labels it with OPtran's final time; neospice labels it with
+  the sweep value (same section).
+- AC and noise of an event circuit whose operating point fails: 47 discards
+  the error and computes the small-signal result around the unconverged
+  state; neospice stops the analysis, as 47 does for `.op` and `.dc` (same
+  section).
 
 ### Input that 47 rejects and neospice accepts
 
@@ -91,9 +107,12 @@ with a different meaning.
   neospice has no control-script interpreter.
 - `-D` and `--set` variables other than `ngbehavior` and the `ps_*` options
   of the U-device translator.
-- XSPICE code models and event-driven simulation: a deck that reaches an A
-  device (written or translated from a PSpice U device) stops with "event
-  simulation is not yet available" (see "PSpice U devices").
+- XSPICE code models that neospice does not translate: an A card that names
+  one stops with "neospice does not implement the code model '<name>'"
+  ([Capabilities](capabilities.md) lists the translated models).
+- `.dc`, AC and noise of a circuit with event-driven instances: neospice stops
+  with "<analysis> of a circuit with XSPICE event-driven instances is not
+  supported yet". `.op` and transient run.
 
 ### Results differ: neospice deviations not yet fixed
 
@@ -888,9 +907,8 @@ it inside `pspice_compat`:
   translation (`src/parser/udevices_dhi_correction.hpp`); see "Results differ"
   above. `$D_LO` is kept as 47 writes it.
 
-There is no event-driven engine yet, so a deck that instantiates a translated
-subcircuit stops at its first A device; a translated A card whose timing model
-47 cannot find stops with 47's "unable to find definition of model".
+A translated A card whose timing model 47 cannot find stops with 47's "unable
+to find definition of model".
 
 Known limitations:
 
@@ -902,6 +920,54 @@ Known limitations:
 - With `ps_ports_and_pins` bit 2 set (a `TRANS_OUT` listing),
   `--dump-stage translate` prints each `TRANS_OUT` line twice: once as the
   translator's message, once as the dump.
+
+## Event-driven `.dc`, AC and noise
+
+The decks below are in `tests/circuits/mixed_signal/analyses/defects/`; the
+proof of each item (47 source lines, reference output, gdb probes of the
+reference CLI) is in
+[the phase 6 defect evidence](evidence/mixed-signal/phase6-defects/README.md).
+ngspice paths are relative to `source/src/`.
+
+- Hybrid calls outside transient. `EVTcall_hybrids` stops after the first
+  hybrid whose call leaves `g_mif_info.breakpoint.current < CKTtime`
+  (`xspice/evt/evtcall_hybrids.c:78-85`), a test for a rejected time step.
+  Only transient and OPtran set `breakpoint.current` (0.0 before the first
+  transient), and outside transient `CKTtime` holds the previous sweep value
+  until the next job starts (`dctrcurv.c:370-378`, `cktdojob.c:134-137`). In
+  47, a `.dc` over positive values therefore calls only the first hybrid from
+  its third point on (`hybrid_trunc_pos`: of two identical `adc_bridge`
+  instances on one node, one switches at 0.5 V and the other stays `0s`),
+  while the same sweep over negative values calls all of them
+  (`hybrid_trunc_neg`). A `.op` or `.noise` after a `.dc` in the same deck
+  starts at the last sweep value and calls only the first hybrid too
+  (`hybrid_trunc_dc_op`, `hybrid_trunc_dc_noise`). The same decks run after a
+  `tran 1n 2n` in the same 47 process call every hybrid. neospice calls every
+  hybrid outside transient and keeps the test inside transient.
+- Step label of a resistance sweep. 47 reads the label as
+  `((RESinstance*)(job->TRCVvElt[0]->GENmodPtr))->RESresist`
+  (`dctrcurv.c:328-330`), a model read as an instance, which lands on the
+  model's `tce` (`rsweep_label_tce`: every entry labelled 0.125). neospice
+  labels each entry with the instance's resistance, the value 47 assigns to
+  `CKTtime` (`dctrcurv.c:375-376`).
+- Step label after OPtran. When `EVTop` at a sweep point reaches OPtran,
+  OPtran leaves its time in `evt_step` (`optran.c:698-700`) and 47 saves the
+  entry with it (`dctrcurv.c:344,361`; `optran_label`: entries at 0 V and
+  0.5 V both labelled 1e-05). neospice labels every DC entry with the sweep
+  value of its point.
+- AC and noise whose event operating point fails. 47 overwrites the error of
+  the first `EVTop` with the `CKTload` result (`acan.c:122-128,148-149`,
+  `noisean.c:175-181,217-218`), so `ac_op_fail` and `noise_op_fail` write
+  their plots from the unconverged state and exit 0, while the analog branch
+  of the same statement, the `hertz` loop, `.op` (`op_fail`) and `.dc` stop.
+  neospice stops with `AC operating point failed -` (stdout) or
+  `Error: NOISE operating point failed -` (stderr).
+- `d_source` with a table file that has no data rows (`dsource_depth0`). At
+  time 0, 47 reads `all_timepoints[0]` of a zero-length table before it tests
+  the depth (`xspice/icm/digital/d_source/cfunc.mod:1087-1088`). The value
+  read cannot change the result: the depth test fails and the model posts
+  `Uu` and queues no event. neospice tests the depth first and gives the same
+  result.
 
 ## Input-referred noise at very small or zero gain
 

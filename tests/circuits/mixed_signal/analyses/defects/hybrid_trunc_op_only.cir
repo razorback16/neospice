@@ -1,0 +1,14 @@
+Hybrid truncation control: hybrid_trunc_dc_op without the .dc
+* Purpose: the .op runs at CKTtime = 0, where the stop condition never holds.
+* ngspice 47: d1 = d2 = 1s; v(o1) = v(o2) = 1.
+* neospice: same result.
+vin in 0 1
+a1 [in] [d1] adc1
+a2 [in] [d2] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+adac [d1 d2] [o1 o2] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1)
+r1 o1 0 1k
+r2 o2 0 1k
+.op
+.end

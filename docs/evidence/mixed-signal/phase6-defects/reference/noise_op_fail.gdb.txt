@@ -1,0 +1,4 @@
+# deck: tests/circuits/mixed_signal/analyses/defects/noise_op_fail.cir
+# gdb probe: tests/circuits/mixed_signal/analyses/defects/gdb/evtop_return.py
+# args: -n -D ngbehavior=psa -b in.cir -r op.raw
+GDB| EVTop from NOISEan returned 103
