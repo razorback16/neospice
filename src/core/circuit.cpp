@@ -102,6 +102,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::xspice_adc_bridge:  return 77;  // digital.cm
     case T::xspice_dac_bridge:  return 78;  // digital.cm
     case T::xspice_bidi_bridge: return 79;  // digital.cm
+    case T::xspice_d_osc:       return 94;  // digital.cm, modpath.lst line 18
     case T::xspice_aswitch:    return 109;  // xtradev.cm
     case T::xspice_pswitch:    return 120;  // xtradev.cm
     case T::unknown:   break;

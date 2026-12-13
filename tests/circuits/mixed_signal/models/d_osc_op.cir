@@ -1,0 +1,37 @@
+d_osc operating point with dac and adc bridges
+* Tests: the .op of hybrid_models1_dc.deck (examples/xspice/original-examples,
+* d_osc, dac_bridge, adc_bridge) with three more d_osc instances, initial
+* state ONE (init_phase -90 and 359) and ZERO (duty_cycle 0.9). The time-0
+* analog call sets the initial state (cfunc.mod:122-147). The time-0 event
+* call drives the output only when TIME is within FACTOR1 of the next
+* transition (cfunc.mod:194-211): init_phase 359 toggles to ZERO at once;
+* the other outputs are not changed (cfunc.mod:212-224) and stay 0u.
+* ngspice 47 source: xspice/icm/digital/d_osc/cfunc.mod.
+.op
+v1 1 0 DC 2
+v2 2 0 DC 2
+a1 1 10 d_osc1
+.model d_osc1 d_osc (cntl_array=[-1.0 0.0 1.0 2.0]
++                    freq_array=[100 100 1000 1000]
++                    duty_cycle=0.5 init_phase=0.0
++                    rise_delay=1.0e-6 fall_delay=2.0e-6)
+a4 1 11 d_osc_m90
+a5 1 12 d_osc_p359
+a6 1 13 d_osc_d09
+.model d_osc_m90 d_osc (init_phase=-90)
+.model d_osc_p359 d_osc (init_phase=359)
+.model d_osc_d09 d_osc (duty_cycle=0.9)
+a2 [10 11 12 13] [20 21 22 23] dac_bridge1
+.model dac_bridge1 dac_bridge (out_low=0.5 out_high=4.5 out_undef=1.8
++                              input_load=1.0e-12
++                              t_rise=1.0e-6 t_fall=2.0e-6)
+a3 [2] [30] adc_bridge1
+.model adc_bridge1 adc_bridge (in_low=0.7 in_high=2.4
++                              rise_delay=1.0e-12 fall_delay=2.0e-12)
+r1 1 0 1k
+r2 2 0 1k
+r20 20 0 1k
+r21 21 0 1k
+r22 22 0 1k
+r23 23 0 1k
+.end

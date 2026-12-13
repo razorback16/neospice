@@ -1,0 +1,43 @@
+d_osc with default and phase/duty variants at a constant control
+* Tests: d_osc (controlled digital oscillator) with the default table
+* (cntl 0..1, 1..2 MHz) at a constant 0.5 V control: the defaults,
+* init_phase 0, 90, -90 and 359, duty_cycle 0.1 and 0.9, and phase 90 with
+* duty_cycle 0.75, whose hypothetical previous transition falls exactly on
+* time 0 and takes the forced path of the first event call. The d_osc cards
+* come first in the deck; the adc and dac bridges load before them (DEVices
+* slots 77, 78 and 94).
+* ngspice 47 source: xspice/icm/digital/d_osc/cfunc.mod.
+a1 c o1 osc_def
+a2 c o2 osc_p0
+a3 c o3 osc_p90
+a4 c o4 osc_m90
+a5 c o5 osc_p359
+a6 c o6 osc_d01
+a7 c o7 osc_d09
+a8 c o8 osc_forced
+vc c 0 dc 0.5
+rc c 0 1k
+vb b_in 0 pulse(0 5 100n 1n 1n 300n 700n)
+a10 [b_in] [b] adc1
+a11 [o1 o2 o3 o4 o5 o6 o7 o8 b] [ao1 ao2 ao3 ao4 ao5 ao6 ao7 ao8 ab] dac1
+r1 ao1 0 10k
+r2 ao2 0 10k
+r3 ao3 0 10k
+r4 ao4 0 10k
+r5 ao5 0 10k
+r6 ao6 0 10k
+r7 ao7 0 10k
+r8 ao8 0 10k
+r9 ab 0 10k
+.model osc_def d_osc
+.model osc_p0 d_osc (init_phase=0)
+.model osc_p90 d_osc (init_phase=90)
+.model osc_m90 d_osc (init_phase=-90)
+.model osc_p359 d_osc (init_phase=359)
+.model osc_d01 d_osc (duty_cycle=0.1)
+.model osc_d09 d_osc (duty_cycle=0.9)
+.model osc_forced d_osc (init_phase=90 duty_cycle=0.75)
+.model adc1 adc_bridge (in_low=1.5 in_high=3.5)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 10n 3u
+.end

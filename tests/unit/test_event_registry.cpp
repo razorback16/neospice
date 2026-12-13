@@ -56,7 +56,7 @@ TEST(EventRegistry, AllInScopeModelsPresentAndTranslatedAsFactoryHas) {
     EXPECT_TRUE(find_code_model("adc_bridge").implemented);
     EXPECT_TRUE(find_code_model("d_tff").implemented);
     EXPECT_TRUE(find_code_model("d_srff").implemented);
-    EXPECT_FALSE(find_code_model("d_osc").implemented);
+    EXPECT_TRUE(find_code_model("d_osc").implemented);
     EXPECT_FALSE(find_code_model("d_genlut").implemented);
 }
 

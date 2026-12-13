@@ -1,0 +1,22 @@
+d_osc table errors: non-increasing control, size mismatch, zero frequency
+* Tests: d_osc INIT table validation. A non-increasing cntl_array and a
+* cntl_array longer than freq_array print "Badly-formed control table" and
+* leave the instance without a table (every later call returns at once, so
+* the output is never driven); a zero frequency (allowed by the [0 -] limit)
+* prints the "is not positive" message and is replaced by 1e-16.
+* ngspice 47 source: xspice/icm/digital/d_osc/cfunc.mod lines 76-115.
+vc c 0 dc 0.5
+rc c 0 1k
+a1 c o1 osc_flat
+a2 c o2 osc_size
+a3 c o3 osc_zero
+a4 [o1 o2 o3] [ao1 ao2 ao3] dac1
+r1 ao1 0 10k
+r2 ao2 0 10k
+r3 ao3 0 10k
+.model osc_flat d_osc (cntl_array=[0 1 1] freq_array=[1e6 2e6 3e6])
+.model osc_size d_osc (cntl_array=[0 1 2] freq_array=[1e6 2e6])
+.model osc_zero d_osc (cntl_array=[0 1] freq_array=[0 2e6])
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 10n 2u
+.end

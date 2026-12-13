@@ -1,0 +1,30 @@
+d_osc with a three-point table, voltage and current control
+* Tests: d_osc get_period over a three-point table (cntl 0, 1, 2 V,
+* frequency 2, 3, 2.5 MHz) with a control ramp from -1 V to 3 V, so the
+* control leaves the table on both sides and the slope continues; the same
+* shape with a current input (%i, cntl in mA); and a table whose frequency
+* rises a hundredfold when a control step arrives in 1 ns, so the pending
+* transition is missed and the event call takes the forced path with its
+* temporary breakpoints (cm_analog_set_temp_bkpt) and T(1) test.
+* ngspice 47 source: xspice/icm/digital/d_osc/cfunc.mod.
+vr r 0 pwl(0 -1 4u 3)
+rr r 0 1k
+a1 r o1 osc_tab
+ii 0 ci pwl(0 -1m 4u 3m)
+a2 %i ci o2 osc_cur
+vs s 0 pulse(0 1 1.13u 1n 1n 1.2u 2.4u)
+rs s 0 1k
+a3 s o3 osc_step
+a4 s o4 osc_step2
+a5 [o1 o2 o3 o4] [ao1 ao2 ao3 ao4] dac1
+r1 ao1 0 10k
+r2 ao2 0 10k
+r3 ao3 0 10k
+r4 ao4 0 10k
+.model osc_tab d_osc (cntl_array=[0 1 2] freq_array=[2e6 3e6 2.5e6])
+.model osc_cur d_osc (cntl_array=[0 1m 2m] freq_array=[2e6 3e6 2.5e6] duty_cycle=0.3)
+.model osc_step d_osc (cntl_array=[0 1] freq_array=[1e5 1e7])
+.model osc_step2 d_osc (cntl_array=[0 1] freq_array=[2e5 2e7] init_phase=45 duty_cycle=0.2)
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+.tran 10n 4u
+.end

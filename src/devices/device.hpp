@@ -44,6 +44,7 @@ enum class NgspiceDeviceType {
     xspice_adc_bridge,
     xspice_dac_bridge,
     xspice_bidi_bridge,
+    xspice_d_osc,
 };
 
 constexpr int32_t GROUND_INTERNAL = static_cast<int32_t>(GND);  // internal index for ground node

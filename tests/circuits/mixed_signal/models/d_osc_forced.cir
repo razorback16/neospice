@@ -1,0 +1,39 @@
+d_osc forced path: missed transitions under a fast frequency rise
+* Tests: the d_osc event call whose transition is already due (TIME >= when,
+* cfunc.mod:168-191). A triangle control (0..1 V, 10 us sides) sweeps the
+* frequency between 100 kHz and 1 or 3 MHz with 1 us time steps, so a rising
+* frequency makes a queued call find its transition missed: the first
+* temporary breakpoint is set in the current step (cm_analog_set_temp_bkpt
+* "set", then a past_breakpoint step), lies before the last accepted time,
+* or is retried at (T(1) + when) / 2. A step control (1 ns edge) on two more
+* instances gives the same path with the first request in the fixed past
+* and `when` not after T(1), so the output is forced at once (delay 0).
+* No bridge loads the outputs, so only events and breakpoints set the time
+* steps.
+* ngspice 47 source: xspice/icm/digital/d_osc/cfunc.mod.
+vq q 0 pwl(0 0 10u 1 20u 0 30u 1)
+rq q 0 1k
+vs s 0 pulse(0 1 11.3u 1n 1n 12u 24u)
+rs s 0 1k
+a1 q o1 osc1
+.model osc1 d_osc (cntl_array=[0 1] freq_array=[1e5 1e6] init_phase=0)
+a2 q o2 osc2
+.model osc2 d_osc (cntl_array=[0 1] freq_array=[1e5 1e6] init_phase=45)
+a3 q o3 osc3
+.model osc3 d_osc (cntl_array=[0 1] freq_array=[1e5 1e6] init_phase=90)
+a4 q o4 osc4
+.model osc4 d_osc (cntl_array=[0 1] freq_array=[1e5 1e6] init_phase=135)
+a5 q o5 osc5
+.model osc5 d_osc (cntl_array=[0 1] freq_array=[1e5 3e6] init_phase=0)
+a6 q o6 osc6
+.model osc6 d_osc (cntl_array=[0 1] freq_array=[1e5 3e6] init_phase=45)
+a7 q o7 osc7
+.model osc7 d_osc (cntl_array=[0 1] freq_array=[1e5 3e6] init_phase=90)
+a8 q o8 osc8
+.model osc8 d_osc (cntl_array=[0 1] freq_array=[1e5 3e6] init_phase=135)
+a9 s o9 osc9
+.model osc9 d_osc (cntl_array=[0 1] freq_array=[1e5 1e7])
+a10 s o10 osc10
+.model osc10 d_osc (cntl_array=[0 1] freq_array=[1e5 2e7] init_phase=45 duty_cycle=0.2)
+.tran 1u 40u
+.end
