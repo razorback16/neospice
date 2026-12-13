@@ -171,6 +171,14 @@ with a different meaning.
   translations of `pwl`, `xfer`, the nonlinear sources and the smooth
   switch report at most 1 per load, where 47's MIFload adds one per
   limited input. Results are not affected.
+- Scale of an analog DC sweep plot: 47 names it by the type of the inner
+  sweep (`dctrcurv.c:183-192`) and the raw file labels it as `outitf.c`
+  does (`guess_type`, `:954-1041`): `v(v-sweep) voltage`,
+  `i(i-sweep) current`, `temp-sweep temp-sweep`, `res-sweep res-sweep`.
+  neospice writes the source name with the type `sweep` (`v1 sweep`) for a
+  circuit without event instances or XSPICE MIF devices. Circuits with them
+  (the ngspice vector list, `uses_ngspice_vectors`) already get 47's label.
+  The values are the same.
 
 ### Results that are not comparable
 

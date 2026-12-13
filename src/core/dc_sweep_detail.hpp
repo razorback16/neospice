@@ -106,6 +106,18 @@ inline std::vector<SweepLevel> resolve_levels(Circuit& ckt,
     return levels;
 }
 
+// The scale vector of the plot, named by the type of the inner sweep
+// (dctrcurv.c:183-192, IFnewUid).
+inline const char* sweep_vector_name(SweepKind kind) {
+    switch (kind) {
+    case SweepKind::Vsource: return "v-sweep";
+    case SweepKind::Isource: return "i-sweep";
+    case SweepKind::Temperature: return "temp-sweep";
+    case SweepKind::Resistor: return "res-sweep";
+    }
+    return "?-sweep";
+}
+
 // Swept values live where dctrcurv.c keeps them: VSRCdcValue,
 // ISRCdcValue, RESresist (the nominal resistance) and CKTtemp (kelvin).
 inline double value_of(const Circuit& ckt, const SweepLevel& level) {

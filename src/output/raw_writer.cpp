@@ -32,6 +32,11 @@ RawVariable ngspice_raw_variable(const std::string& name) {
     };
     if (cieq("time")) return {name, "time"};
     if (cieq("frequency")) return {name, "frequency"};
+    // The DC sweep scales (outitf.c:972-977): SV_TEMP and SV_RES print
+    // their type name, "temp-sweep" and "res-sweep" (ft_typenames).
+    if (cieq("temp-sweep")) return {name, "temp-sweep"};
+    if (cieq("res-sweep")) return {name, "res-sweep"};
+    if (cieq("i-sweep")) return {"i(" + name + ")", "current"};
     return {"v(" + name + ")", "voltage"};
 }
 
@@ -288,13 +293,19 @@ static void write_plot_ac(FILE* fp, const ACResult& result,
 }
 
 // A DC sweep with ngspice 47's vector list (uses_ngspice_vectors): the
-// sweep variable as for every DC sweep, then every column in order,
-// labelled as outitf.c labels it.
+// scale vector, then every column in order, labelled as outitf.c labels it.
 static void write_plot_dc_sweep_columns(FILE* fp, const DCSweepResult& result,
                                         const std::string& title) {
     std::vector<RawVar> vars;
     vars.reserve(result.columns.size() + 1);
-    vars.push_back({result.sweep_var, "sweep"});
+    // ngspice 47's scale vector (dctrcurv.c:183-192), labelled as outitf.c
+    // labels it: v(v-sweep), i(i-sweep), temp-sweep, res-sweep.
+    if (result.sweep_vector.empty()) {
+        vars.push_back({result.sweep_var, "sweep"});
+    } else {
+        RawVariable scale = ngspice_raw_variable(result.sweep_vector);
+        vars.push_back({scale.label, scale.type});
+    }
     for (const auto& c : result.columns) {
         RawVariable v = ngspice_raw_variable(c.name);
         vars.push_back({v.label, v.type});

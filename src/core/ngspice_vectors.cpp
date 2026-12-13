@@ -50,8 +50,15 @@ std::vector<NgspiceVector> ngspice_vectors(const Circuit& ckt) {
         if (dev->branch_index() >= 0)
             branch_names[dev->branch_index()] = vector_name(dev->branch_current_key(), "branch");
     }
+    // Every current equation in equation order. The current equations of
+    // voltage-mode behavioral sources come first: ASRCsetup makes them
+    // before the setup of later devices makes their internal nodes and
+    // branches (Circuit::finalize keeps them below num_nodes() as
+    // early-branch slots), and the raw file lists them by equation number
+    // like any other branch (outitf.c beginPlot).
     for (const auto& [br, name] : branch_names)
-        if (br >= num_nodes && br < n) out.push_back({name, true, br});
+        if (br >= 0 && br < n && (br >= num_nodes || !ckt.is_voltage_variable(br)))
+            out.push_back({name, true, br});
     return out;
 }
 

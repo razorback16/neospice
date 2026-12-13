@@ -639,7 +639,9 @@ DCResult re_solve_dc(Circuit& ckt) {
 // ---------------------------------------------------------------------------
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params) {
-    event::refuse_event_analysis(ckt, "DC sweep analysis");
+    // Plan D1: a circuit with event instances takes the XSPICE branch of
+    // DCtrCurv (dctrcurv.c:291-366), core/dc_sweep_events.cpp.
+    if (ckt.has_event_instances()) return solve_dc_sweep_events(ckt, params);
     using namespace dc_sweep_detail;
     auto t_start = std::chrono::steady_clock::now();
     if (params.empty() || params.size() > 2) {
@@ -669,6 +671,7 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     // Result: inner sweep variable is the x-axis (ngspice convention)
     DCSweepResult sweep_result;
     sweep_result.sweep_var = to_lower(params.front().source_name);
+    sweep_result.sweep_vector = sweep_vector_name(levels[0].kind);
 
     auto solver = make_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());

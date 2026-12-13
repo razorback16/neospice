@@ -984,6 +984,10 @@ def classify(golden, neo, deck=b''):
         eprint['oracle'] = ep_oracle
         out['eprint'] = eprint
     status, reason = _classify(golden, neo, deck, cold, outcome, out)
+    if eprint is not None and not eprint['ok'] and label_defect_only(reason, ep_out, neo):
+        # The warm run carries the D4 step-label defect too: the texts may differ
+        # only in the step label at the start of each row.
+        eprint.update(ok=True, note='differs only in the step labels of the D4 defect')
     if eprint is not None and ep_oracle == 'warm' and not eprint['ok']:
         # The warm text is defect-free: its difference is gated in every case.
         status, reason = cdr.gate_eprint('mismatch' if status == 'reference_defect' else status,
@@ -992,6 +996,23 @@ def classify(golden, neo, deck=b''):
         status, reason = cdr.gate_eprint(status, reason, eprint)
     out.update(status=status, reason=reason)
     return out
+
+
+LABEL_DEFECTS = ('res_sweep_label', 'optran_label')
+_STEP_LABEL = re.compile(r'^(?:[-+]?\d\.\d+e[-+]\d+|DCOP)(?= )', re.M)
+
+
+def label_defect_only(reason, ng_stdout, neo):
+    """True when the case has a D4 step-label defect and the two eprint texts
+    are equal once the step label that starts each row is blanked
+    (evtprint.c:265-283 prints it with %-16.9e or as DCOP)."""
+    if not reason or not any(r in reason.split('+') for r in LABEL_DEFECTS):
+        return False
+    ng = cdr.eprint_span(ng_stdout)
+    neo_text = cdr.eprint_span((neo.get('eprint') or {}).get('stdout'))
+    if ng is None or neo_text is None:
+        return False
+    return _STEP_LABEL.sub('<step>', ng) == _STEP_LABEL.sub('<step>', neo_text)
 
 
 def _classify(golden, neo, deck, cold, outcome, out):

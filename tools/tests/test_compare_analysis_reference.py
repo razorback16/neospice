@@ -974,3 +974,18 @@ def test_digital_tool_runs_data_files_and_eprint(tmp_path):
     calls = [json.loads(ln) for ln in log.read_text().splitlines()]
     assert calls[1]['args'] == calls[0]['args'] + ['--eprint', 'd1']
     assert {c['data'] for c in calls} == {'rows\n'}
+
+
+def test_label_defect_eprint_differs_only_in_step_labels():
+    head = '\n**** Results Data ****\n\nTime or Step\nd\n\n\n'
+    tail = '\n\n\n**** Messages ****\n\n\n**** Statistics ****\n\n' \
+           'Transient analysis timestep backups:        0\n\n'
+    ng = 'x' + head + '0.000000000e+00    0s\n0.000000000e+00    1s' + tail
+    neo = 'y' + head + '5.000000000e+02    0s\n1.500000000e+03    1s' + tail
+    other = 'y' + head + '5.000000000e+02    0s\n1.500000000e+03    0s' + tail
+    run = lambda text: dict(eprint=dict(stdout=text, stderr=''))
+    assert car.label_defect_only('res_sweep_label', ng, run(neo))
+    assert car.label_defect_only('hybrid_truncation+optran_label', ng, run(neo))
+    assert not car.label_defect_only('res_sweep_label', ng, run(other))
+    assert not car.label_defect_only('hybrid_truncation', ng, run(neo))
+    assert not car.label_defect_only(None, ng, run(neo))
