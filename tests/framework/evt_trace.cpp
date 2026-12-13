@@ -271,4 +271,10 @@ bool is_transient_only_kind(std::string_view type) {
            type == "perm_bkpt" || type == "trunc";
 }
 
+bool is_analysis_kind(std::string_view type) {
+    return type == "dc_point" || type == "dc_niiter" || type == "dc_evtop" ||
+           type == "ac_op" || type == "noise_op" || type == "ac_point" ||
+           type == "noise_point";
+}
+
 }  // namespace neospice::test::evt_trace

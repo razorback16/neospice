@@ -60,6 +60,11 @@ std::vector<Record> read_trace(const std::string& path);
 // clr_break, temp_bkpt, perm_bkpt, trunc). Replays that do not drive breakpoints skip them.
 bool is_transient_only_kind(std::string_view type);
 
+// Record kinds written only by the `.dc`, AC and noise hooks of the trace patch (dc_point,
+// dc_niiter, dc_evtop, ac_op, noise_op, ac_point, noise_point). Their `analysis` and
+// `history` records are the ones of the other analyses with the names "dc", "ac", "noise".
+bool is_analysis_kind(std::string_view type);
+
 // Exact bit comparison of two "%a" strings via their double values.
 bool same_double(const Value& a, const Value& b);
 

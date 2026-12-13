@@ -29,6 +29,29 @@ generator wrote them.
 A deck-list entry may carry `args` (full CLI arguments; the default includes
 `-n`, which skips startup files) and `spiceinit` (text written to `.spiceinit`
 in the run directory, with HOME set there; the args then omit `-n`).
+
+It may also carry three fields for the analysis fixtures of the mixed-signal
+work. A deck that already has a `.control` block is refused when it uses
+`warm` or `eprint`; fixtures use cards only.
+
+  data_files  paths relative to the deck's directory; every run copies each to
+              the same relative path in its run directory beside `in.cir`.
+  warm        true: a second variant of the deck runs with this block inserted
+              before `.end`:
+
+                  .control / tran 1n 2n / run / write warm.raw / .endc
+
+              so that a transient runs first in the same process, then the
+              deck's own analysis. The arguments are the case's without
+              `-r <file>`. It is stored as `<id>.warm.trace.jsonl.gz`,
+              `<id>.warm.history.jsonl.gz` and `<id>.warm.raw`.
+  eprint      list of node names: a third variant runs with
+              `.control / run / eprint <nodes> / .endc` before `.end`, without
+              `-r`; its normalized output is stored as `<id>.eprint.stdout`,
+              `<id>.eprint.stderr` and `<id>.eprint.invocation.json`.
+
+Every variant gets the same checks as the main run (two unpatched runs
+identical, the trace CLI's output identical to the unpatched run).
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -60,12 +83,22 @@ def safe_id(text):
     return re.sub(r'[^A-Za-z0-9_.-]+', '_', text)
 
 
-def run_once(cli, deck_text, args, run_dir, timeout, trace_path=None, spiceinit=None):
-    """Run one CLI on one deck in a fresh directory; return normalized output."""
+def run_once(cli, deck_text, args, run_dir, timeout, trace_path=None, spiceinit=None,
+             data_files=(), raw_name='op.raw'):
+    """Run one CLI on one deck in a fresh directory; return normalized output.
+
+    `data_files` is a sequence of (source path, relative path); each is copied
+    to the relative path under the run directory. The raw file read back is
+    `raw_name` (None: the run writes none).
+    """
     if run_dir.exists():
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
     (run_dir / 'in.cir').write_bytes(deck_text)
+    for source, relative in data_files:
+        target = run_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
     env = {k: v for k, v in os.environ.items() if k != TRACE_ENV}
     if spiceinit is not None:
         # A per-deck .spiceinit is read from the working directory; HOME points
@@ -81,9 +114,9 @@ def run_once(cli, deck_text, args, run_dir, timeout, trace_path=None, spiceinit=
         status, stdout, stderr = proc.returncode, proc.stdout, proc.stderr
     except subprocess.TimeoutExpired as exc:
         status, stdout, stderr = 'timeout', exc.stdout or b'', exc.stderr or b''
-    raw_path = run_dir / 'op.raw'
+    raw_path = run_dir / raw_name if raw_name else None
     raw_error = None
-    if raw_path.exists():
+    if raw_path is not None and raw_path.exists():
         try:
             raw = normalize_ngspice_raw(raw_path)
         except ValueError as exc:
@@ -121,25 +154,113 @@ def first_diff_line(a, b):
     return dict(line=min(len(la), len(lb)) + 1, first_len=len(la), second_len=len(lb))
 
 
-def check_case(case, opts):
-    case_dir = opts.work / safe_id(case['id'])
-    deck_text = Path(case['deck']).read_bytes() if 'text' not in case else case['text']
-    args = case.get('args') or DEFAULT_ARGS
-    spiceinit = case['spiceinit'].encode() if case.get('spiceinit') is not None else None
-    run1 = run_once(opts.reference_cli, deck_text, args, case_dir / 'ref1', opts.timeout,
-                    spiceinit=spiceinit)
-    run2 = run_once(opts.reference_cli, deck_text, args, case_dir / 'ref2', opts.timeout,
-                    spiceinit=spiceinit)
-    trace_file = (case_dir / 'trace.jsonl').resolve()
+CONTROL_RE = re.compile(rb'^[ \t]*\.control\b', re.IGNORECASE | re.MULTILINE)
+END_RE = re.compile(rb'^[ \t]*\.end[ \t]*\r?$', re.IGNORECASE | re.MULTILINE)
+WARM_BLOCK = b'.control\ntran 1n 2n\nrun\nwrite warm.raw\n.endc\n'
+
+
+def strip_raw_args(args):
+    """The CLI arguments without `-r <file>` (the variant writes no raw file itself)."""
+    out, skip = [], False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg == '-r':
+            skip = True
+        else:
+            out.append(arg)
+    return out
+
+
+def insert_control_block(deck_text, block):
+    """Insert `block` before the last `.end` line of the deck (append when none).
+
+    A deck with its own `.control` block is refused: fixtures use cards only.
+    """
+    if CONTROL_RE.search(deck_text):
+        raise ValueError('deck already has a .control block; warm and eprint need cards only')
+    ends = list(END_RE.finditer(deck_text))
+    if not ends:
+        return deck_text + (b'' if deck_text.endswith(b'\n') else b'\n') + block
+    at = ends[-1].start()
+    return deck_text[:at] + block + deck_text[at:]
+
+
+def warm_deck(deck_text):
+    return insert_control_block(deck_text, WARM_BLOCK)
+
+
+def eprint_deck(deck_text, nodes):
+    if not nodes or not all(isinstance(n, str) and n.split() == [n] for n in nodes):
+        raise ValueError('eprint takes a list of node names')
+    return insert_control_block(deck_text, b'.control\nrun\neprint ' + ' '.join(nodes).encode() +
+                                b'\n.endc\n')
+
+
+def case_variants(case, deck_text, args):
+    """The runs of one case: the main run, then `warm` and `eprint` when requested."""
+    variants = [dict(name='cold', prefix='', stem='', deck=deck_text, args=args,
+                     raw_name='op.raw', trace=True)]
+    if case.get('warm'):
+        variants.append(dict(name='warm', prefix='warm_', stem='.warm', deck=warm_deck(deck_text),
+                             args=strip_raw_args(args), raw_name='warm.raw', trace=True))
+    if case.get('eprint'):
+        variants.append(dict(name='eprint', prefix='eprint_', stem='.eprint',
+                             deck=eprint_deck(deck_text, case['eprint']),
+                             args=strip_raw_args(args), raw_name=None, trace=False))
+    return variants
+
+
+def data_file_pairs(case):
+    """(source, relative) pairs of the case's `data_files` (relative to the deck)."""
+    base = Path(case['deck']).resolve().parent
+    pairs = []
+    for relative in case.get('data_files') or ():
+        rel = Path(relative)
+        if rel.is_absolute() or '..' in rel.parts:
+            raise ValueError(f'data file path must be relative to the deck: {relative}')
+        source = base / rel
+        if not source.is_file():
+            raise ValueError(f'data file not found: {source}')
+        pairs.append((source, str(rel)))
+    return pairs
+
+
+def store_trace(trace_file, stem, opts):
+    """Store the gzip trace and history of one run; return its summary fields."""
+    data = trace_file.read_bytes()
+    lines = data.splitlines(keepends=True)
+    history = b''.join(line for line in lines if line.startswith(b'{"r":"history"'))
+    counts = {}
+    for line in lines:
+        kind = line[6:line.index(b'"', 6)].decode()
+        counts[kind] = counts.get(kind, 0) + 1
+    opts.traces.mkdir(parents=True, exist_ok=True)
+    write_gzip(Path(f'{stem}.trace.jsonl.gz'), data)
+    write_gzip(Path(f'{stem}.history.jsonl.gz'), history)
+    trace_file.unlink()
+    return dict(trace_sha256=sha256(data), trace_records=len(lines),
+                trace_counts=dict(sorted(counts.items())))
+
+
+def check_variant(variant, case, opts, case_dir, spiceinit, data_files):
+    """Two unpatched runs and one trace run of one variant; store its goldens."""
+    prefix, stem_suffix = variant['prefix'], variant['stem']
+    deck_text, args, raw_name = variant['deck'], variant['args'], variant['raw_name']
+    common = dict(spiceinit=spiceinit, data_files=data_files, raw_name=raw_name)
+    run1 = run_once(opts.reference_cli, deck_text, args, case_dir / f'{prefix}ref1', opts.timeout,
+                    **common)
+    run2 = run_once(opts.reference_cli, deck_text, args, case_dir / f'{prefix}ref2', opts.timeout,
+                    **common)
+    trace_file = (case_dir / f'{prefix}trace.jsonl').resolve()
     case_dir.mkdir(parents=True, exist_ok=True)
     if trace_file.exists():
         trace_file.unlink()
-    run3 = run_once(opts.trace_cli, deck_text, args, case_dir / 'trace', opts.timeout,
-                    trace_path=trace_file, spiceinit=spiceinit)
+    run3 = run_once(opts.trace_cli, deck_text, args, case_dir / f'{prefix}trace', opts.timeout,
+                    trace_path=trace_file, **common)
     repeat = differences(run1, run2)
     identity = differences(run1, run3)
-    result = dict(id=case['id'], deck=str(case['deck']), args=args,
-                  deck_sha256=sha256(deck_text), status=run1['status'],
+    result = dict(args=args, deck_sha256=sha256(deck_text), status=run1['status'],
                   raw_sha256=sha256(run1['raw']) if run1['raw'] is not None else None,
                   repeat_diff=repeat, identity_diff=identity)
     for name, other, keys in (('repeat_detail', run2, repeat), ('identity_detail', run3, identity)):
@@ -151,37 +272,56 @@ def check_case(case, opts):
                 detail[key] = [repr(run1[key])[:200], repr(other[key])[:200]]
         if detail:
             result[name] = detail
-    if trace_file.exists():
-        data = trace_file.read_bytes()
-        lines = data.splitlines(keepends=True)
-        history = b''.join(line for line in lines if line.startswith(b'{"r":"history"'))
-        counts = {}
-        for line in lines:
-            kind = line[6:line.index(b'"', 6)].decode()
-            counts[kind] = counts.get(kind, 0) + 1
-        opts.traces.mkdir(parents=True, exist_ok=True)
-        stem = opts.traces / safe_id(case['id'])
-        write_gzip(Path(f'{stem}.trace.jsonl.gz'), data)
-        write_gzip(Path(f'{stem}.history.jsonl.gz'), history)
-        result.update(trace_sha256=sha256(data), trace_records=len(lines),
-                      trace_counts=dict(sorted(counts.items())))
-        trace_file.unlink()
+    stem = opts.traces / safe_id(case['id'])
+    if variant['trace'] and trace_file.exists():
+        result.update(store_trace(trace_file, f'{stem}{stem_suffix}', opts))
     else:
+        if trace_file.exists():
+            trace_file.unlink()
         result.update(trace_sha256=None, trace_records=0, trace_counts={})
     if opts.text_goldens:
         opts.text_goldens.mkdir(parents=True, exist_ok=True)
-        stem = opts.text_goldens / safe_id(case['id'])
-        Path(f'{stem}.stdout').write_text(run1['stdout'])
-        Path(f'{stem}.stderr').write_text(run1['stderr'])
-        if run1['raw'] is not None:
-            Path(f'{stem}.raw').write_bytes(run1['raw'])
-        Path(f'{stem}.invocation.json').write_text(json.dumps(
-            dict(args=args, exit_status=run1['status'], spiceinit=case.get('spiceinit'),
-                 deck_sha256=sha256(deck_text)), indent=1) + '\n')
+        tstem = opts.text_goldens / safe_id(case['id'])
+        if variant['name'] == 'warm':
+            if run1['raw'] is not None:
+                Path(f'{tstem}.warm.raw').write_bytes(run1['raw'])
+        else:
+            Path(f'{tstem}{stem_suffix}.stdout').write_text(run1['stdout'])
+            Path(f'{tstem}{stem_suffix}.stderr').write_text(run1['stderr'])
+            if run1['raw'] is not None:
+                Path(f'{tstem}{stem_suffix}.raw').write_bytes(run1['raw'])
+            Path(f'{tstem}{stem_suffix}.invocation.json').write_text(json.dumps(
+                dict(args=args, exit_status=run1['status'], spiceinit=case.get('spiceinit'),
+                     deck_sha256=result['deck_sha256']), indent=1) + '\n')
     result['pass'] = not repeat and not identity
     if result['pass'] and not opts.keep_runs:
         for sub in ('ref1', 'ref2', 'trace'):
-            shutil.rmtree(case_dir / sub, ignore_errors=True)
+            shutil.rmtree(case_dir / f'{prefix}{sub}', ignore_errors=True)
+    return result
+
+
+def check_case(case, opts):
+    case_dir = opts.work / safe_id(case['id'])
+    deck_text = Path(case['deck']).read_bytes() if 'text' not in case else case['text']
+    args = case.get('args') or DEFAULT_ARGS
+    spiceinit = case['spiceinit'].encode() if case.get('spiceinit') is not None else None
+    try:
+        variants = case_variants(case, deck_text, args)
+        data_files = data_file_pairs(case)
+    except ValueError as exc:
+        return dict(id=case['id'], deck=str(case['deck']), args=args,
+                    deck_sha256=sha256(deck_text), status=None, raw_sha256=None,
+                    repeat_diff=[], identity_diff=[], trace_sha256=None, trace_records=0,
+                    trace_counts={}, error=str(exc), **{'pass': False})
+    results = [check_variant(v, case, opts, case_dir, spiceinit, data_files) for v in variants]
+    result = dict(id=case['id'], deck=str(case['deck']), **results[0])
+    for variant, extra in zip(variants[1:], results[1:]):
+        result[variant['name']] = extra
+        result['repeat_diff'] = result['repeat_diff'] + [f"{variant['name']}:{k}"
+                                                         for k in extra['repeat_diff']]
+        result['identity_diff'] = result['identity_diff'] + [f"{variant['name']}:{k}"
+                                                             for k in extra['identity_diff']]
+    result['pass'] = all(r['pass'] for r in results)
     return result
 
 
@@ -287,6 +427,8 @@ def main():
     for r in results:
         mark = 'PASS' if r['pass'] else 'FAIL'
         extra = '' if r['pass'] else f" repeat={r['repeat_diff']} identity={r['identity_diff']}"
+        if r.get('error'):
+            extra += f" error={r['error']}"
         print(f"{mark} {r['id']} status={r['status']} records={r['trace_records']}{extra}")
     print(f"{summary['passed']}/{summary['cases']} passed; "
           f"{len(summary['repeat_failures'])} not repeatable, "

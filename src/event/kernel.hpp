@@ -204,6 +204,24 @@ public:
     virtual void perm_bkpt(int /*inst*/, double /*time*/, const char* /*path*/) {}
     // After each CKTtrunc call of DCtran (dctran.c:796, 825).
     virtual void trunc(int /*order*/, double /*delta*/, double /*newdelta*/) {}
+
+    // `.dc`, AC and noise records (ngspice 47 patch, emitted inside DCtrCurv, ACan and
+    // NOISEan of a circuit with event instances; evttrace.c evt_trace_dc_point and following).
+    // DCtrCurv, before the event block of one sweep point (dctrcurv.c:318-336): `first` is
+    // the firstTime flag, `step` the evt_step the point uses, `ckt_time` the host CKTtime
+    // (the previous point's sweep value) and `point` the index of the point.
+    virtual void dc_point(bool /*first*/, double /*step*/, double /*ckt_time*/, long /*point*/) {}
+    // DCtrCurv, after NIiter and EVTcall_hybrids of a non-first point (dctrcurv.c:352-353):
+    // NIiter's result and the changed-output count after the hybrid call.
+    virtual void dc_niiter(int /*rc*/, long /*num_changed*/) {}
+    // DCtrCurv, after each EVTop (dctrcurv.c:338, 355): `step` is evt_step after the call,
+    // which shows the OPtran overwrite.
+    virtual void dc_evtop(bool /*first_call*/, int /*rc*/, double /*step*/) {}
+    // ACan and NOISEan, after the first EVTop (acan.c:122, noisean.c:175): `analysis` is
+    // "ac" or "noise".
+    virtual void small_signal_op(const char* /*analysis*/, int /*rc*/) {}
+    // ACan and NOISEan, at the top of each frequency.
+    virtual void small_signal_point(const char* /*analysis*/, double /*freq*/) {}
 };
 
 class EventKernel {

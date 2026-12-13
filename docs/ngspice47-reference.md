@@ -99,6 +99,31 @@ integers. The record types are:
   - `trunc` after each `CKTtrunc` call of `DCtran` (`dctran.c:796,825`):
     `order`, `delta` (`CKTdelta`), `newdelta`.
 
+- the `.dc`, AC and noise records, written only when the circuit has event
+  instances (`num_insts > 0`) and only inside `DCtrCurv`, `ACan` and `NOISEan`:
+  - `analysis` (`name` `dc`, `ac` or `noise`) with its `node`, `inst` and
+    `output` tables, written where the analysis starts its event work:
+    after `dctrcurv.c:172` for `.dc`, before the first `EVTop` for AC and
+    noise (`acan.c:122`, `noisean.c:175`);
+  - `dc_point` before the event block of each sweep point
+    (`dctrcurv.c:318-336`, after `evt_step` is set): `first` (the `firstTime`
+    flag), `step` (`evt_step` the point uses), `ckt_time` (the host `CKTtime`,
+    the previous point's sweep value) and `point` (index within the analysis);
+  - `dc_niiter` after `NIiter` and `EVTcall_hybrids` of a non-first point
+    (`dctrcurv.c:352-353`): `rc` of `NIiter` and `num_changed`, the count of
+    changed outputs after the hybrid call;
+  - `dc_evtop` after each `EVTop` of the sweep (`dctrcurv.c:338,355`):
+    `first_call`, `rc` and `step` (`evt_step` after the call, which shows an
+    OPtran overwrite);
+  - `ac_op` and `noise_op` after the first `EVTop` (`rc`);
+  - `ac_point` and `noise_point` at the top of each frequency (`freq`);
+  - `history` with `analysis` `dc` at every return of `DCtrCurv` (the wrapper
+    `DCtrCurv` around `DCtrCurv_body`; the flag `evt_trace_in_dc` is set at the
+    `analysis` record and cleared there), and with `analysis` `ac` or `noise`
+    after `EVTop_save`.
+
+  The `.op` and transient records are unchanged by these hooks.
+
 Build it from the pinned archive with
 `NGSPICE47_ROOT=... bash scripts/build-ngspice47-trace.sh`. The script checks
 the archive checksum, extracts it fresh, applies the patch and builds the CLI
@@ -116,6 +141,32 @@ never builds the trace CLI. The transient records are an extension of the
 original trace: a trace with the five transient-only kinds removed and the
 counter `n` ignored equals the trace written before the extension
 (`tools/tests/test_trace_extension.py`).
+
+A deck-list entry (or case) may carry `data_files` (paths relative to the deck,
+copied at the same relative paths beside `in.cir` in every run), `warm` (a
+second variant of the deck with `.control` / `tran 1n 2n` / `run` /
+`write warm.raw` / `.endc` inserted before `.end`, so that a transient runs
+first in the same process; stored as `<id>.warm.trace.jsonl.gz`,
+`<id>.warm.history.jsonl.gz`, `<id>.warm.raw`) and `eprint` (a list of node
+names; a variant with `.control` / `run` / `eprint <nodes>` / `.endc`, run
+without `-r` and stored as `<id>.eprint.stdout`, `.eprint.stderr`,
+`.eprint.invocation.json`). Each variant goes through the same repeat and
+identity checks. A deck that already has a `.control` block is refused for
+`warm` and `eprint`. `tools/tests/test_check_trace_build.py` covers the fields.
+
+Regenerating every committed trace golden with the extended CLI gives files
+identical to the committed ones (decompressed content; raw, stdout, stderr and
+invocation files byte for byte): `trace_smoke` 7 decks, `dc` 30, `models` 13,
+`tran` 35 and `tran_reference` 150 (1,389 files, no difference). Per set, with
+the deck list built from each golden's `invocation.json` (`args`, `spiceinit`):
+
+```
+python3 tools/check_trace_build.py --deck-list <deck-list.jsonl> \
+  --reference-cli third_party/ngspice47-reference/cli/bin/ngspice \
+  --trace-cli third_party/ngspice47-trace/cli/bin/ngspice \
+  --work <scratch> --traces <scratch>/new --text-goldens <scratch>/new \
+  --corpus <KiCad-Spice-Library/Models>
+```
 
 ## Current verified behavior
 

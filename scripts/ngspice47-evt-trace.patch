@@ -1,7 +1,7 @@
 diff -ruN a/src/include/ngspice/evttrace.h b/src/include/ngspice/evttrace.h
 --- a/src/include/ngspice/evttrace.h
 +++ b/src/include/ngspice/evttrace.h
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,101 @@
 +#ifndef ngspice_EVTTRACE_H
 +#define ngspice_EVTTRACE_H
 +
@@ -91,7 +91,57 @@ diff -ruN a/src/include/ngspice/evttrace.h b/src/include/ngspice/evttrace.h
 +void evt_trace_perm_bkpt(CKTcircuit *ckt, double time, const char *path);
 +void evt_trace_trunc(CKTcircuit *ckt, double newdelta);
 +
++/* Set inside DCtrCurv while a circuit with event instances runs its sweep;
++ * DCtrCurv writes the closing history record on every return and clears it. */
++extern int evt_trace_in_dc;
++
++void evt_trace_dc_point(CKTcircuit *ckt, int first);
++void evt_trace_dc_niiter(CKTcircuit *ckt, int rc);
++void evt_trace_dc_evtop(CKTcircuit *ckt, int first_call, int rc);
++void evt_trace_small_signal_op(CKTcircuit *ckt, const char *what, int rc);
++void evt_trace_small_signal_point(CKTcircuit *ckt, const char *what,
++                                  double freq);
++
 +#endif
+diff -ruN a/src/spicelib/analysis/acan.c b/src/spicelib/analysis/acan.c
+--- a/src/spicelib/analysis/acan.c
++++ b/src/spicelib/analysis/acan.c
+@@ -17,6 +17,8 @@
+ #include "ngspice/mif.h"
+ #include "ngspice/evtproto.h"
+ #include "ngspice/ipctiein.h"
++#include "ngspice/evttrace.h"
++#define AC_TRACE(call) do { if (ckt->evt->counts.num_insts > 0) EVT_TRACE(call); } while (0)
+ /* gtri - end - wbk */
+ #endif
+ 
+@@ -119,13 +121,16 @@
+         /* gtri - begin - wbk - Call EVTop if event-driven instances exist */
+ 
+         if (ckt->evt->counts.num_insts != 0) {
++            EVT_TRACE(evt_trace_analysis(ckt, "ac"));
+             error = EVTop(ckt,
+                 (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITJCT,
+                 (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITFLOAT,
+                 ckt->CKTdcMaxIter,
+                 MIF_TRUE);
++            EVT_TRACE(evt_trace_small_signal_op(ckt, "ac", error));
+             EVTdump(ckt, IPC_ANAL_DCOP, 0.0);
+             EVTop_save(ckt, MIF_TRUE, 0.0);
++            EVT_TRACE(evt_trace_history(ckt, "ac", error));
+         }
+         else
+ #endif 
+@@ -246,6 +251,9 @@
+             return(E_PAUSE);
+         }
+         ckt->CKTomega = 2.0 * M_PI * freq;
++#ifdef XSPICE
++        AC_TRACE(evt_trace_small_signal_point(ckt, "ac", freq));
++#endif
+ 
+         /* Update opertating point, if variable 'hertz' is given */
+         if (ckt->CKTvarHertz) {
 diff -ruN a/src/spicelib/analysis/cktclrbk.c b/src/spicelib/analysis/cktclrbk.c
 --- a/src/spicelib/analysis/cktclrbk.c
 +++ b/src/spicelib/analysis/cktclrbk.c
@@ -403,6 +453,126 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
                  /* return upon convergence failure */
                  return(E_TIMESTEP);
              }
+diff -ruN a/src/spicelib/analysis/dctrcurv.c b/src/spicelib/analysis/dctrcurv.c
+--- a/src/spicelib/analysis/dctrcurv.c
++++ b/src/spicelib/analysis/dctrcurv.c
+@@ -21,6 +21,7 @@
+ #include "ngspice/mif.h"
+ #include "ngspice/evtproto.h"
+ #include "ngspice/ipctiein.h"
++#include "ngspice/evttrace.h"
+ #endif
+ 
+ #include "ngspice/devdefs.h"
+@@ -30,9 +31,24 @@
+ #endif
+ 
+ 
++static int DCtrCurv_body(CKTcircuit *ckt, int restart);
++
++/* The event-trace flag evt_trace_in_dc is set inside DCtrCurv_body and
++   cleared here, on every return of DCtrCurv, after the history record. */
+ int
+ DCtrCurv(CKTcircuit *ckt, int restart)
+ {
++    int rc = DCtrCurv_body(ckt, restart);
++    if (evt_trace_in_dc) {
++        evt_trace_in_dc = 0;
++        EVT_TRACE(evt_trace_history(ckt, "dc", rc));
++    }
++    return rc;
++}
++
++static int
++DCtrCurv_body(CKTcircuit *ckt, int restart)
++{
+     TRCV *job = (TRCV *) ckt->CKTcurJob;
+ 
+     int i;
+@@ -171,6 +187,11 @@
+ 
+     g_mif_info.circuit.anal_init = MIF_TRUE;
+ 
++    if (ckt->evt->counts.num_insts != 0) {
++        EVT_TRACE(evt_trace_analysis(ckt, "dc"));
++        evt_trace_in_dc = 1;
++    }
++
+ #endif
+ 
+     error = CKTnames(ckt, &numNames, &nameList);
+@@ -333,6 +354,8 @@
+                     ckt->CKTtemp - CONSTCtoK;
+             }
+ 
++            EVT_TRACE(evt_trace_dc_point(ckt, firstTime));
++
+             /* if first time through, call EVTop immediately and save event results */
+             if (firstTime) {
+                 converged = EVTop(ckt,
+@@ -340,6 +363,7 @@
+                                   (ckt->CKTmode & MODEUIC) | MODEDCTRANCURVE | MODEINITFLOAT,
+                                   ckt->CKTdcMaxIter,
+                                   MIF_TRUE);
++                EVT_TRACE(evt_trace_dc_evtop(ckt, 1, converged));
+                 EVTdump(ckt, IPC_ANAL_DCOP, g_mif_info.circuit.evt_step);
+                 EVTop_save(ckt, MIF_FALSE, g_mif_info.circuit.evt_step);
+                 if (converged != 0)
+@@ -351,12 +375,14 @@
+             else {
+                 converged = NIiter(ckt, ckt->CKTdcTrcvMaxIter);
+                 EVTcall_hybrids(ckt);
++                EVT_TRACE(evt_trace_dc_niiter(ckt, converged));
+                 if ((converged != 0) || (ckt->evt->queue.output.num_changed != 0)) {
+                     converged = EVTop(ckt,
+                                       (ckt->CKTmode & MODEUIC) | MODEDCTRANCURVE | MODEINITJCT,
+                                       (ckt->CKTmode & MODEUIC) | MODEDCTRANCURVE | MODEINITFLOAT,
+                                       ckt->CKTdcMaxIter,
+                                       MIF_FALSE);
++                    EVT_TRACE(evt_trace_dc_evtop(ckt, 0, converged));
+                     EVTdump(ckt, IPC_ANAL_DCTRCURVE, g_mif_info.circuit.evt_step);
+                     EVTop_save(ckt, MIF_FALSE, g_mif_info.circuit.evt_step);
+                     if (converged != 0)
+diff -ruN a/src/spicelib/analysis/noisean.c b/src/spicelib/analysis/noisean.c
+--- a/src/spicelib/analysis/noisean.c
++++ b/src/spicelib/analysis/noisean.c
+@@ -28,6 +28,8 @@
+ #include "ngspice/mif.h"
+ #include "ngspice/evtproto.h"
+ #include "ngspice/ipctiein.h"
++#include "ngspice/evttrace.h"
++#define NOISE_TRACE(call) do { if (ckt->evt->counts.num_insts > 0) EVT_TRACE(call); } while (0)
+ /* gtri - end - wbk */
+ #endif
+ 
+@@ -172,13 +174,16 @@
+         /* gtri - begin - wbk - Call EVTop if event-driven instances exist */
+ 
+         if (ckt->evt->counts.num_insts != 0) {
++            EVT_TRACE(evt_trace_analysis(ckt, "noise"));
+             error = EVTop(ckt,
+                 (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITJCT,
+                 (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITFLOAT,
+                 ckt->CKTdcMaxIter,
+                 MIF_TRUE);
++            EVT_TRACE(evt_trace_small_signal_op(ckt, "noise", error));
+             EVTdump(ckt, IPC_ANAL_DCOP, 0.0);
+             EVTop_save(ckt, MIF_TRUE, 0.0);
++            EVT_TRACE(evt_trace_history(ckt, "noise", error));
+         }
+         else
+ #endif
+@@ -369,6 +374,10 @@
+             return (E_PAUSE);
+         }
+ 
++#ifdef XSPICE
++        NOISE_TRACE(evt_trace_small_signal_point(ckt, "noise", data->freq));
++#endif
++
+         /* Update opertating point, if variable 'hertz' is given */
+         if (ckt->CKTvarHertz) {
+ 
 diff -ruN a/src/spicelib/analysis/optran.c b/src/spicelib/analysis/optran.c
 --- a/src/spicelib/analysis/optran.c
 +++ b/src/spicelib/analysis/optran.c
@@ -934,7 +1104,7 @@ diff -ruN a/src/xspice/evt/evtqueue.c b/src/xspice/evt/evtqueue.c
 diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 --- a/src/xspice/evt/evttrace.c
 +++ b/src/xspice/evt/evttrace.c
-@@ -0,0 +1,872 @@
+@@ -0,0 +1,932 @@
 +/*
 + * Event-trace writer for the neospice reference build (see
 + * ngspice/evttrace.h).  This file is compiled as part of evtdump.c
@@ -962,6 +1132,8 @@ diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 +
 +int evt_trace_state = 0;
 +int evt_trace_in_tran = 0;
++int evt_trace_in_dc = 0;
++static long tr_dc_point = 0;
 +
 +static int            tr_fd = -1;
 +static char           tr_buf[1 << 16];
@@ -1185,6 +1357,8 @@ diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 +    Evt_Ckt_Data_t *evt = ckt->evt;
 +    int i, k;
 +
++    if (strcmp(name, "dc") == 0)
++        tr_dc_point = 0;
 +    tr_begin("analysis");
 +    tr_str("name", name);
 +    tr_long("num_insts", evt->counts.num_insts);
@@ -1805,6 +1979,62 @@ diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 +    tr_long("order", ckt->CKTorder);
 +    tr_dbl("delta", ckt->CKTdelta);
 +    tr_dbl("newdelta", newdelta);
++    tr_end();
++}
++
++/* ------------------------------------------------------------------ */
++/* DC sweep, AC and noise (DCtrCurv, ACan, NOISEan)                   */
++/* ------------------------------------------------------------------ */
++
++/* DCtrCurv, before the event block of one sweep point: `first` is the
++   firstTime flag, `step` the value of g_mif_info.circuit.evt_step the point
++   uses, `ckt_time` the host CKTtime (the previous point's sweep value). */
++void evt_trace_dc_point(CKTcircuit *ckt, int first)
++{
++    tr_begin("dc_point");
++    tr_bool("first", first);
++    tr_dbl("step", g_mif_info.circuit.evt_step);
++    tr_dbl("ckt_time", ckt->CKTtime);
++    tr_long("point", tr_dc_point++);
++    tr_end();
++}
++
++/* DCtrCurv, after NIiter and EVTcall_hybrids of a non-first point. */
++void evt_trace_dc_niiter(CKTcircuit *ckt, int rc)
++{
++    tr_begin("dc_niiter");
++    tr_long("rc", rc);
++    tr_long("num_changed", ckt->evt->queue.output.num_changed);
++    tr_end();
++}
++
++/* DCtrCurv, after each EVTop; `step` is evt_step after the call. */
++void evt_trace_dc_evtop(CKTcircuit *ckt, int first_call, int rc)
++{
++    NG_IGNORE(ckt);
++    tr_begin("dc_evtop");
++    tr_bool("first_call", first_call);
++    tr_long("rc", rc);
++    tr_dbl("step", g_mif_info.circuit.evt_step);
++    tr_end();
++}
++
++/* ACan and NOISEan, after the first EVTop; `what` is "ac" or "noise". */
++void evt_trace_small_signal_op(CKTcircuit *ckt, const char *what, int rc)
++{
++    NG_IGNORE(ckt);
++    tr_begin(strcmp(what, "noise") == 0 ? "noise_op" : "ac_op");
++    tr_long("rc", rc);
++    tr_end();
++}
++
++/* ACan and NOISEan, at the top of each frequency. */
++void evt_trace_small_signal_point(CKTcircuit *ckt, const char *what,
++                                  double freq)
++{
++    NG_IGNORE(ckt);
++    tr_begin(strcmp(what, "noise") == 0 ? "noise_point" : "ac_point");
++    tr_dbl("freq", freq);
 +    tr_end();
 +}
 diff -ruN a/src/xspice/mif/mifload.c b/src/xspice/mif/mifload.c
