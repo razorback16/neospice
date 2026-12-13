@@ -32,6 +32,9 @@ add_executable(neospice_tests
     unit/test_event_result.cpp
     unit/test_event_models_gates.cpp
     unit/test_event_models_seq.cpp
+    unit/test_event_models_osc.cpp
+    unit/test_trace_writer.cpp
+    unit/test_tran_event_hooks.cpp
     unit/test_event_models_tristate.cpp
     unit/test_udevices_api.cpp
     unit/test_udevices_decks.cpp

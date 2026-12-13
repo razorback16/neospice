@@ -45,6 +45,7 @@ add_library(neospice_lib
     core/sens.cpp
     core/gradient.cpp
     core/transient.cpp
+    core/tran_event_hooks.cpp
     core/ac.cpp
     core/noise.cpp
     ${_PZ_SOURCE}
@@ -94,6 +95,7 @@ add_library(neospice_lib
     event/model.cpp
     event/mif_analog_load.cpp
     event/event_op.cpp
+    event/trace_writer.cpp
     event/elaborate.cpp
     event/event_result.cpp
     event/models/digital/factory.cpp
@@ -119,6 +121,7 @@ add_library(neospice_lib
     event/models/digital/d_srlatch.cpp
     event/models/digital/d_tff.cpp
     event/models/digital/d_srff.cpp
+    event/models/digital/d_osc.cpp
     parser/freq_card.cpp
     parser/front_end_variables.cpp
     parser/udevice_stage.cpp
