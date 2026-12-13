@@ -237,11 +237,14 @@ TEST(TraceWriter, GoldenRoundTripIsByteIdentical) {
             ASSERT_TRUE(w.ok());
             std::istringstream lines(original);
             std::string line;
+            // A *.history.jsonl golden holds the history records of the
+            // trace stream (evttrace.c writes one stream with one counter), so
+            // its "n" values are those of the stream, with gaps.
+            const bool picked = path.find(".history.") != std::string::npos;
             bool first = true;
             while (std::getline(lines, line)) {
                 et::Record rec{V::parse(line)};
-                // History files continue the numbering of their trace.
-                if (first) w.set_sequence(static_cast<unsigned long>(rec.seq()));
+                if (picked || first) w.set_sequence(static_cast<unsigned long>(rec.seq()));
                 first = false;
                 ASSERT_TRUE(write_record(w, rec)) << path << ": unhandled kind " << rec.type();
                 ++kinds[rec.type()];

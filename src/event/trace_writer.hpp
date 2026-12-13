@@ -40,8 +40,9 @@ public:
     bool ok() const { return file_ != nullptr && !failed_; }
     // Records written so far (the next record's "n").
     unsigned long records() const { return seq_; }
-    // Sets the "n" of the next record. A run's history records go to a file
-    // of their own, whose numbers continue those of the run's trace.
+    // Sets the "n" of the next record. The patch writes history records into
+    // the one trace stream; a *.history.jsonl file of the goldens is those
+    // records picked out of the trace, so their numbers have gaps.
     void set_sequence(unsigned long next) { seq_ = next; }
     void flush();
     // Flushes and closes the stream. Returns false if a write failed.
