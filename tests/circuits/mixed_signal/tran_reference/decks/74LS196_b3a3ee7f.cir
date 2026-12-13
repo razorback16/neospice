@@ -1,0 +1,21 @@
+* Transient reference: Test subcircuit 74LS196
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig195.lib"
+X1 net_clk1 net_clk2 net_loadbar net_clrbar in_p in_m net_c net_d net_qa out_net net_qc net_qd 74LS196
+VI0 net_clk1 0 PULSE(0 5 100n 1n 1n 199n 400n)
+VI1 net_clk2 0 PULSE(0 5 100n 1n 1n 99n 400n)
+VI2 net_loadbar 0 PULSE(0 5 150n 1n 1n 299n 600n)
+VI3 net_clrbar 0 PULSE(0 5 175n 1n 1n 399n 800n)
+VI4 in_p 0 PULSE(0 5 100n 1n 1n 499n 1000n)
+VI5 in_m 0 PULSE(0 5 125n 1n 1n 599n 1200n)
+VI6 net_c 0 PULSE(0 5 150n 1n 1n 599n 1200n)
+VI7 net_d 0 PULSE(0 5 175n 1n 1n 599n 1200n)
+RL0 net_qa 0 10k
+CL0 net_qa 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_qc 0 10k
+CL2 net_qc 0 10p
+RL3 net_qd 0 10k
+CL3 net_qd 0 10p
+.tran 5n 2400n
+.end

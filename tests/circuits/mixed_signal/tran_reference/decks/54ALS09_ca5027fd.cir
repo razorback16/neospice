@@ -1,0 +1,9 @@
+* Transient reference: Test subcircuit 54ALS09
+.include "__KICAD_MODELS_ROOT__/Digital Logic/54ALS.lib"
+X1 net_in1 net_in2 out_net 54ALS09
+VI0 net_in1 0 PULSE(0 5 200n 1n 1n 399n 800n)
+VI1 net_in2 0 PULSE(0 5 200n 1n 1n 199n 800n)
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.tran 10n 4800n
+.end

@@ -1,0 +1,23 @@
+* Transient reference: Test subcircuit 74LS716
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig652.lib"
+X1 net_clock net_mrbar net_gate net_pebar net_d0 net_d1 net_d2 net_d3 net_q0 net_q1 net_q2 net_q3 net_bus 74LS716
+VI0 net_clock 0 PULSE(0 5 200n 1n 1n 399n 800n)
+VI1 net_mrbar 0 PULSE(0 5 200n 1n 1n 199n 800n)
+VI2 net_gate 0 PULSE(0 5 300n 1n 1n 599n 1200n)
+VI3 net_pebar 0 PULSE(0 5 350n 1n 1n 799n 1600n)
+VI4 net_d0 0 PULSE(0 5 200n 1n 1n 999n 2000n)
+VI5 net_d1 0 PULSE(0 5 250n 1n 1n 1199n 2400n)
+VI6 net_d2 0 PULSE(0 5 300n 1n 1n 1199n 2400n)
+VI7 net_d3 0 PULSE(0 5 350n 1n 1n 1199n 2400n)
+RL0 net_q0 0 10k
+CL0 net_q0 0 10p
+RL1 net_q1 0 10k
+CL1 net_q1 0 10p
+RL2 net_q2 0 10k
+CL2 net_q2 0 10p
+RL3 net_q3 0 10k
+CL3 net_q3 0 10p
+RL4 net_bus 0 10k
+CL4 net_bus 0 10p
+.tran 10n 4800n
+.end

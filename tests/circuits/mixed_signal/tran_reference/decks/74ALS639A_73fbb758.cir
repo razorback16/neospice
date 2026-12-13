@@ -1,0 +1,39 @@
+* Transient reference: Test subcircuit 74ALS639A
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig604.lib"
+X1 net_gbar net_dir net_a1 net_a2 net_a3 net_a4 net_a5 net_a6 net_a7 net_a8 net_b1 net_b2 net_b3 net_b4 net_b5 net_b6 net_b7 net_b8 74ALS639A
+VI0 net_gbar 0 PULSE(0 5 50n 1n 1n 99n 200n)
+VI1 net_dir 0 PULSE(0 5 50n 1n 1n 49n 200n)
+RL0 net_a1 0 10k
+CL0 net_a1 0 10p
+RL1 net_a2 0 10k
+CL1 net_a2 0 10p
+RL2 net_a3 0 10k
+CL2 net_a3 0 10p
+RL3 net_a4 0 10k
+CL3 net_a4 0 10p
+RL4 net_a5 0 10k
+CL4 net_a5 0 10p
+RL5 net_a6 0 10k
+CL5 net_a6 0 10p
+RL6 net_a7 0 10k
+CL6 net_a7 0 10p
+RL7 net_a8 0 10k
+CL7 net_a8 0 10p
+RL8 net_b1 0 10k
+CL8 net_b1 0 10p
+RL9 net_b2 0 10k
+CL9 net_b2 0 10p
+RL10 net_b3 0 10k
+CL10 net_b3 0 10p
+RL11 net_b4 0 10k
+CL11 net_b4 0 10p
+RL12 net_b5 0 10k
+CL12 net_b5 0 10p
+RL13 net_b6 0 10k
+CL13 net_b6 0 10p
+RL14 net_b7 0 10k
+CL14 net_b7 0 10p
+RL15 net_b8 0 10k
+CL15 net_b8 0 10p
+.tran 2n 1200n
+.end

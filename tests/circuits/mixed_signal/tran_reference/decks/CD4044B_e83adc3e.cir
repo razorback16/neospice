@@ -1,0 +1,22 @@
+* Transient reference: Test subcircuit CD4044B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_r1 net_r2 net_r3 net_r4 net_s1 net_s2 net_s3 net_s4 net_q1 net_q2 net_q3 net_q4 net_en CD4044B
+VI0 net_r1 0 PULSE(0 5 500n 1n 1n 999n 2000n)
+VI1 net_r2 0 PULSE(0 5 500n 1n 1n 499n 2000n)
+VI2 net_r3 0 PULSE(0 5 750n 1n 1n 1499n 3000n)
+VI3 net_r4 0 PULSE(0 5 875n 1n 1n 1999n 4000n)
+VI4 net_s1 0 PULSE(0 5 500n 1n 1n 2499n 5000n)
+VI5 net_s2 0 PULSE(0 5 625n 1n 1n 2999n 6000n)
+VI6 net_s3 0 PULSE(0 5 750n 1n 1n 2999n 6000n)
+VI7 net_s4 0 PULSE(0 5 875n 1n 1n 2999n 6000n)
+VI8 net_en 0 PULSE(0 5 500n 1n 1n 2999n 6000n)
+RL0 net_q1 0 10k
+CL0 net_q1 0 10p
+RL1 net_q2 0 10k
+CL1 net_q2 0 10p
+RL2 net_q3 0 10k
+CL2 net_q3 0 10p
+RL3 net_q4 0 10k
+CL3 net_q4 0 10p
+.tran 25n 12000n
+.end

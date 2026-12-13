@@ -1,0 +1,13 @@
+* Transient reference: Test subcircuit 54act74
+.include "__KICAD_MODELS_ROOT__/Digital Logic/54actxx.lib"
+X1 net_clrbar net_d net_clk net_prebar out_net net_qbar 54act74
+VI0 net_clrbar 0 PULSE(0 5 50n 1n 1n 99n 200n)
+VI1 net_d 0 PULSE(0 5 50n 1n 1n 49n 200n)
+VI2 net_clk 0 PULSE(0 5 75n 1n 1n 149n 300n)
+VI3 net_prebar 0 PULSE(0 5 88n 1n 1n 199n 400n)
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+RL1 net_qbar 0 10k
+CL1 net_qbar 0 10p
+.tran 2n 1200n
+.end

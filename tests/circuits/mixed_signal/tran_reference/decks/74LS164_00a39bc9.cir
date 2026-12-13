@@ -1,0 +1,25 @@
+* Transient reference: Test subcircuit 74LS164
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig150.lib"
+X1 in_p in_m net_clrbar net_clk net_qa out_net net_qc net_qd net_qe net_qf net_qg net_qh 74LS164
+VI0 in_p 0 PULSE(0 5 100n 1n 1n 199n 400n)
+VI1 in_m 0 PULSE(0 5 100n 1n 1n 99n 400n)
+VI2 net_clrbar 0 PULSE(0 5 150n 1n 1n 299n 600n)
+VI3 net_clk 0 PULSE(0 5 175n 1n 1n 399n 800n)
+RL0 net_qa 0 10k
+CL0 net_qa 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_qc 0 10k
+CL2 net_qc 0 10p
+RL3 net_qd 0 10k
+CL3 net_qd 0 10p
+RL4 net_qe 0 10k
+CL4 net_qe 0 10p
+RL5 net_qf 0 10k
+CL5 net_qf 0 10p
+RL6 net_qg 0 10k
+CL6 net_qg 0 10p
+RL7 net_qh 0 10k
+CL7 net_qh 0 10p
+.tran 5n 2400n
+.end

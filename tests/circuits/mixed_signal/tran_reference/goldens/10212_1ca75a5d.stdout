@@ -1,0 +1,43 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: * transient reference: test subcircuit 10212
+
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 13  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+net_ain1                                     0
+net_ain2                                     0
+net_ain3                                     0
+net_aout1                                    0
+net_aout2                                  3.3
+net_aout3                                  3.3
+vi2#branch                                   0
+vi1#branch                                   0
+vi0#branch                                   0
+auto_dac3#branch_1_0                  -0.00033
+auto_dac3#branch_1_1                  -0.00033
+auto_dac3#branch_1_2                         0
+
+
+No. of Data Rows : 1006
+
+
+
+
+

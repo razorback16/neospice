@@ -18,6 +18,9 @@ deck copied to `in.cir`, so the default invocation
 The trace of each deck is stored gzip-compressed (`<case>.trace.jsonl.gz`),
 with the `history` records also in `<case>.history.jsonl.gz`.
 
+A deck that contains `__KICAD_MODELS_ROOT__` gets `--corpus` substituted for it, and
+`__DECK_DIR__` is replaced by the deck file's directory.
+
 Decks come from positional paths, from `--deck-list` (JSON lines with `id`,
 `deck` and optional `args`), or from a frozen KiCad manifest (`--manifest`,
 `--corpus`, `--scope`, `--sample`), materialized exactly as the frozen
@@ -45,6 +48,7 @@ from deterministic_output import normalize_log, normalize_ngspice_raw  # noqa: E
 DEFAULT_ARGS = ['-n', '-D', 'ngbehavior=psa', '-b', 'in.cir', '-r', 'op.raw']
 CORPUS_TOKEN = '__KICAD_MODELS_ROOT__'
 ASSET_TOKEN = '__FROZEN_ASSETS_ROOT__'
+DECK_DIR_TOKEN = '__DECK_DIR__'
 TRACE_ENV = 'NGSPICE_EVT_TRACE'
 
 
@@ -247,6 +251,16 @@ def main():
         for line in opts.deck_list.read_text().splitlines():
             if line.strip():
                 cases.append(json.loads(line))
+    for case in cases:
+        # Decks that carry the corpus token get the pinned corpus path (--corpus);
+        # `__DECK_DIR__` is the directory of the deck file.
+        if 'text' not in case:
+            raw = Path(case['deck']).read_bytes()
+            if opts.corpus:
+                raw = raw.replace(CORPUS_TOKEN.encode(), str(opts.corpus.resolve()).encode())
+            raw = raw.replace(DECK_DIR_TOKEN.encode(), str(Path(case['deck']).resolve().parent).encode())
+            if raw != Path(case['deck']).read_bytes():
+                case['text'] = raw
     if opts.manifest:
         if not (opts.corpus and opts.scope):
             parser.error('--manifest needs --corpus and --scope')

@@ -1,0 +1,13 @@
+* Transient reference: Test subcircuit CD4013B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_sa net_ra net_ca net_da net_qa net_qabar CD4013B
+VI0 net_sa 0 PULSE(0 5 1000n 1n 1n 1999n 4000n)
+VI1 net_ra 0 PULSE(0 5 1000n 1n 1n 999n 4000n)
+VI2 net_ca 0 PULSE(0 5 1500n 1n 1n 2999n 6000n)
+VI3 net_da 0 PULSE(0 5 1750n 1n 1n 3999n 8000n)
+RL0 net_qa 0 10k
+CL0 net_qa 0 10p
+RL1 net_qabar 0 10k
+CL1 net_qabar 0 10p
+.tran 50n 24000n
+.end

@@ -1,0 +1,7217 @@
+[
+ {
+  "id": "74HC4516_045d43d0",
+  "case_id": "case-v1-045d43d0a6696c4d529d33031debfaf914dd62e8dd673d2d8a2ba863ba3cad85",
+  "part": "74HC4516",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_dff": 4,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xnor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "cm:adc_bridge",
+   "cm:d_and",
+   "cm:d_buffer",
+   "cm:d_dff",
+   "cm:d_nand",
+   "cm:d_nor",
+   "cm:d_or",
+   "cm:d_xnor",
+   "cm:d_xor",
+   "cm:dac_bridge",
+   "lib:uncategorized/spice_complete/dig874.lib",
+   "u:constraint",
+   "u:dff",
+   "u:logicexp",
+   "u:pindly"
+  ],
+  "deck_sha256": "f3d628725dc04e60e2bc6467a5668f2e79941483fc1ba544246a86fa06ab6b24",
+  "inputs": [
+   "net_cp",
+   "net_up/dnbar",
+   "net_cebar",
+   "net_mr",
+   "net_pl",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_tcbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "100135_b11594ff",
+  "case_id": "case-v1-b11594ffaa2bb5e29099a59e4ff33d4cffca27f5a23178a0da58e8b592bdc1e1",
+  "part": "100135",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 1,
+   "d_jkff": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "bufa",
+   "inva",
+   "jkff",
+   "pulldn"
+  ],
+  "stage": "cover",
+  "covers": [
+   "cm:bidi_bridge",
+   "cm:d_inverter",
+   "cm:d_jkff",
+   "cm:d_pulldown",
+   "lib:uncategorized/spice_complete/ecl.lib",
+   "u:bufa",
+   "u:inva",
+   "u:jkff",
+   "u:pulldn"
+  ],
+  "deck_sha256": "fbcbf44683ad678606013f08a39a576c54efb699498de117737c6fd9962ea0cd",
+  "inputs": [
+   "net_c0",
+   "net_s0",
+   "net_cp0",
+   "net_j0",
+   "net_k0"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q0bar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "74S373_22604585",
+  "case_id": "case-v1-2260458584c2c4c10cdac64f81a613bdf4ac025c6f2bb8ee73697e16b2ba76d5",
+  "part": "74S373",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_dlatch": 1,
+   "d_inverter": 1,
+   "d_tristate": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "buf",
+   "dltch",
+   "inv",
+   "inv3a"
+  ],
+  "stage": "cover",
+  "covers": [
+   "cm:d_dlatch",
+   "cm:d_tristate",
+   "lib:uncategorized/spice_complete/dig250.lib",
+   "u:buf",
+   "u:dltch",
+   "u:inv",
+   "u:inv3a"
+  ],
+  "deck_sha256": "278e773d9b94af74e9532524c9fb2fb00942651f9d03203b6838dafa5d4297f4",
+  "inputs": [
+   "net_ocbar",
+   "net_c",
+   "net_1d",
+   "net_2d",
+   "net_3d",
+   "net_4d",
+   "net_5d",
+   "net_6d",
+   "net_7d",
+   "net_8d"
+  ],
+  "outputs": [
+   "net_1q",
+   "net_2q",
+   "net_3q",
+   "net_4q",
+   "net_5q",
+   "net_6q",
+   "net_7q",
+   "net_8q"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74HCT243_8584d45e",
+  "case_id": "case-v1-8584d45e7690809e99d8a48c0ad2885e34fc0aed757f440d956e40ecb57172a9",
+  "part": "74HCT243",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 2
+  },
+  "u_types": [
+   "buf3a",
+   "inva",
+   "nand",
+   "nora",
+   "or"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/dig195.lib",
+   "u:buf3a",
+   "u:nand",
+   "u:nora",
+   "u:or"
+  ],
+  "deck_sha256": "5bed7af090da53f7e04f3a57c61ff06f79e6cf0e8171d8282cf475fa452d14eb",
+  "inputs": [
+   "net_oebar",
+   "net_oe"
+  ],
+  "outputs": [
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74H73_27bea8e4",
+  "case_id": "case-v1-27bea8e494687346d52fca9fc2a137ad42e654b4f1f26eb6b8c7636934fc2b0b",
+  "part": "74H73",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 3,
+   "d_or": 1,
+   "d_srlatch": 2,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "logicexp",
+   "pindly",
+   "srff"
+  ],
+  "stage": "cover",
+  "covers": [
+   "cm:d_srlatch",
+   "lib:uncategorized/spice_complete/dig000.lib",
+   "u:srff"
+  ],
+  "deck_sha256": "8641284580a59fb180b51b4d6f412a826c41d6ad2d26a8391b417566146556ba",
+  "inputs": [
+   "net_1clrbar",
+   "net_1clk",
+   "net_1j",
+   "net_1k"
+  ],
+  "outputs": [
+   "net_1q",
+   "net_1qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "54hc05_5ba2427f",
+  "case_id": "case-v1-5ba2427fa8d9fef54ad0bd376e1fcdcf187fb275a899cd0aa5fac3d59a0c0abd",
+  "part": "54hc05",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_open_c": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "cover",
+  "covers": [
+   "cm:d_open_c",
+   "lib:Digital Logic/54hcxx.lib"
+  ],
+  "deck_sha256": "e7115addba6af81887ae85f32b7fa5a67be1582004e307357c02614decc95557",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "CD4081B_04c61b48",
+  "case_id": "case-v1-04c61b48e90fcfc801fe31aee2a7284f94aedbdb5f54fe3dd28f7a4eaf300193",
+  "part": "CD4081B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "and"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/cmos.lib",
+   "u:and"
+  ],
+  "deck_sha256": "9ccc97b3ca83f4f2f49ba15c3feee6f7ad4513df2dd5b23283523b24be103eaa",
+  "inputs": [
+   "net_in1a",
+   "net_in2a"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 500,
+  "stop_ns": 12000,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74ALS811_0f27cb9b",
+  "case_id": "case-v1-0f27cb9b5080eea26261c024e58a26f015c656c26cf048e6358de9a26225a63f",
+  "part": "74ALS811",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_xnor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "nxor",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/dig652.lib",
+   "u:nxor"
+  ],
+  "deck_sha256": "1f3466faa8dbcb42974316f89efe6c2cec8338552ec3fb405ee018f71272190a",
+  "inputs": [
+   "net_1a",
+   "net_1b"
+  ],
+  "outputs": [
+   "net_1y"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74HC86_188fa87b",
+  "case_id": "case-v1-188fa87b803d80f735e9e2333ee883aa1cf94d303b106c47d0c3d9e35d51eee2",
+  "part": "74HC86",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "xor"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/Digdemo.lib",
+   "u:xor"
+  ],
+  "deck_sha256": "43ec1f396e3f9fbf9f20aaebdbcfe4a755d47176379f79dc260305fa915ca91a",
+  "inputs": [
+   "net_1a",
+   "net_1b"
+  ],
+  "outputs": [
+   "net_1y"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74426_37d85a19",
+  "case_id": "case-v1-37d85a19be531754d4d9ed7c0b9a5d7180ac9f68ccd91eb659c36b55e1ea89c3",
+  "part": "74426",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_tristate": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "buf3"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/dig381.lib",
+   "u:buf3"
+  ],
+  "deck_sha256": "541f6176d3b29067e251b3a4cd2122ef16c3a13761ba4936a7ce3d3f3e6a7a92",
+  "inputs": [
+   "in_p",
+   "net_g"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54act174_cad0f75f",
+  "case_id": "case-v1-cad0f75fe703e8ce98c2461247cc7cc693c6d9c0f7ec28be0a617eb025f91750",
+  "part": "54act174",
+  "library": "Digital Logic/54actxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_dff": 1,
+   "d_pullup": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "cover",
+  "covers": [
+   "cm:d_pullup",
+   "lib:Digital Logic/54actxx.lib"
+  ],
+  "deck_sha256": "1521b7be96e7b4acd4afa5fd7baf372f4c99bff737a02c4c61eff2d648a221c7",
+  "inputs": [
+   "net_clrb",
+   "net_clk",
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d4",
+   "net_d5",
+   "net_d6"
+  ],
+  "outputs": [
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4",
+   "net_q5",
+   "net_q6"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74LS639_0cbb1c6e",
+  "case_id": "case-v1-0cbb1c6eb62bd3342d40ec75a6796c27ec9266f8f389102097f026e0c5eabbeb",
+  "part": "74LS639",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 9,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 1
+  },
+  "u_types": [
+   "buf3a",
+   "inva",
+   "logicexp",
+   "nanda",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/dig604.lib",
+   "u:nanda"
+  ],
+  "deck_sha256": "4393c7aa77c0b315e859c56bbcfd6956e686c07cc18e7842e4038b163285a3a3",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hct04_0b878ff3",
+  "case_id": "case-v1-0b878ff3562598537e0160fa7bbd6e0de31874290a783a77f007ec33b07d1b0d",
+  "part": "54hct04",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "cover",
+  "covers": [
+   "lib:Digital Logic/54hctxx.lib"
+  ],
+  "deck_sha256": "d45ad16e429c35f80ef5c5468e15c6cfd744adf4e4dd6845d825b6cc31181705",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "54ALS04B_4760db7f",
+  "case_id": "case-v1-4760db7f4e235ef25c39caaacad9cb35df419873d1d28314e5ac46737c364c3a",
+  "part": "54ALS04B",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "cover",
+  "covers": [
+   "lib:Digital Logic/54ALS.lib"
+  ],
+  "deck_sha256": "93f158089ff310ae9badddd8275bbb355c31c2e30bec210c7d782e027503c969",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "MC74F04_b624b0b0",
+  "case_id": "case-v1-b624b0b0c5de0d15614f7925ba3c0b1d72ae125fd78d9dac5d37598b646592c1",
+  "part": "MC74F04",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "cover",
+  "covers": [
+   "lib:Digital Logic/74fxx.lib"
+  ],
+  "deck_sha256": "24cb540281d4401b6adda557661b28b8e6b1399269277b1212f2e630517a4e5a",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "MC54F04_ca0b1a69",
+  "case_id": "case-v1-ca0b1a6932a0fc235b3e5c843f802675e5bb42ab6a588b42200caf308bb07f1a",
+  "part": "MC54F04",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "cover",
+  "covers": [
+   "lib:Digital Logic/54fxx.lib"
+  ],
+  "deck_sha256": "8839598802d7f706361ab71ab19998c53f4d71babc32db2bcb474c7cca0da4f5",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "74HC7002_077faaa0",
+  "case_id": "case-v1-077faaa0fd75b77fe269c0622a5de06093f43ec957ca22d2a47f269226d636d9",
+  "part": "74HC7002",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "nor"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:nor"
+  ],
+  "deck_sha256": "5d63eccd9579496099ce4eda771c315b9af59f6acd90bd76512abfa0ad1c4fc5",
+  "inputs": [
+   "net_1a",
+   "net_1b"
+  ],
+  "outputs": [
+   "net_1y"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74H51_1f6e7eae",
+  "case_id": "case-v1-1f6e7eaec0edeb95359d54871036c599b616ab3d8479c86a9219c577ce465529",
+  "part": "74H51",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "aoi"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:aoi"
+  ],
+  "deck_sha256": "810c512fa0b02d17840f1869092eba6c6a1977e6eb33f20e3b38560d466fffaa",
+  "inputs": [
+   "in_p",
+   "in_m"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [
+   "vcc_net",
+   "vee_net"
+  ],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74S135_14892e5a",
+  "case_id": "case-v1-14892e5a92c6c8c0981d0b012a416647d9c21ef61d1b1582dcbfb8668f42cbe6",
+  "part": "74S135",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 2,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "pindly",
+   "xora"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:xora"
+  ],
+  "deck_sha256": "ea64b6184568756ae1f4450aff4e29095282f8905e9380148a2ea1f790e0c22e",
+  "inputs": [
+   "net_1a",
+   "net_1b",
+   "net_c",
+   "net_2a",
+   "net_2b"
+  ],
+  "outputs": [
+   "net_1y",
+   "net_2y"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "100117_f2c2220f",
+  "case_id": "case-v1-f2c2220fe3ad76508d765fbbf3f33051e44d123d3ecf08272921c75d85b962d1",
+  "part": "100117",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 2,
+   "d_inverter": 1,
+   "d_or": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "inv",
+   "oa",
+   "pindly",
+   "pulldn"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:oa"
+  ],
+  "deck_sha256": "99fa4851f9ba1fab8264a39a94ed51d2e581842e43b63783f43f8936ec23e81f",
+  "inputs": [
+   "net_ea",
+   "net_d1a",
+   "net_d2a",
+   "net_d3a",
+   "net_d4a"
+  ],
+  "outputs": [
+   "net_oa",
+   "net_oabar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "74AS760_48856f13",
+  "case_id": "case-v1-48856f13d7bb50d264ebde4726f21ce408a8bf72bdc582edd5bf68dba9dad03e",
+  "part": "74AS760",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 4,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "ora",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:ora"
+  ],
+  "deck_sha256": "e62da13b98c25efaca04fb5e49fdc1c3695cae102b8ca435ad1f01a8a7b08c5d",
+  "inputs": [
+   "net_1gbar",
+   "net_1a1",
+   "net_1a2",
+   "net_1a3",
+   "net_1a4"
+  ],
+  "outputs": [
+   "net_1y1",
+   "net_1y2",
+   "net_1y3",
+   "net_1y4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "74LS183_11405de5",
+  "case_id": "case-v1-11405de5325894064cbfe3c23133e991a8eefd0a298446cd849d468cebd5f15c",
+  "part": "74LS183",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 4,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/dig167.lib"
+  ],
+  "deck_sha256": "809701a7e21e306854260acc1d14cc9aa35c298cb214123614e23e11590979df",
+  "inputs": [
+   "net_1a",
+   "net_1b",
+   "net_1cn",
+   "net_2a",
+   "net_2b",
+   "net_2cn"
+  ],
+  "outputs": [
+   "net_1sum",
+   "net_1cn1",
+   "net_2sum",
+   "net_2cn1"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 41,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74H52_88faf60b",
+  "case_id": "case-v1-88faf60bb86bdbd1f194b494c36956e1de6bcf8b35a5926324f58ef40fffdc10",
+  "part": "74H52",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "ao"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:ao"
+  ],
+  "deck_sha256": "bdd9805cd9d28939978ce4fc083fae14577d335d0d1db9fd90d66f311fa6389d",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_e",
+   "net_f",
+   "net_g",
+   "net_h",
+   "net_i",
+   "net_x"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74110_b5de3d3a",
+  "case_id": "case-v1-b5de3d3a6aaaffd574a0d4bae483cdea50b3c11a5db6ddc64fbf3ec024cbcc2f",
+  "part": "74110",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 2,
+   "d_inverter": 1,
+   "d_jkff": 2,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "anda",
+   "constraint",
+   "inv",
+   "jkff",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:anda"
+  ],
+  "deck_sha256": "c8f6e08b07e41c66e1d560587c27ba058ff6f4de99da82219c43bcab30dcbefc",
+  "inputs": [
+   "net_prebar",
+   "net_clrbar",
+   "net_clk",
+   "net_j1",
+   "net_j2",
+   "net_j3",
+   "net_k1",
+   "net_k2",
+   "net_k3"
+  ],
+  "outputs": [
+   "out_net",
+   "net_qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74LS164_00a39bc9",
+  "case_id": "case-v1-00a39bc935375d74a329a7a5525862ee484684a2d12a9650dc819048de4731a5",
+  "part": "74LS164",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 9,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "cover",
+  "covers": [
+   "lib:uncategorized/spice_complete/dig150.lib"
+  ],
+  "deck_sha256": "9b829995cafdcbbcf97457764ce8ec9d6f5ce3d78d72cdc32df6db11693099bb",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_clrbar",
+   "net_clk"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_qe",
+   "net_qf",
+   "net_qg",
+   "net_qh"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "10195_98e1d284",
+  "case_id": "case-v1-98e1d284c15ce54b876627519199216f3f7b547d62ab4eff71e67dfb43b8480e",
+  "part": "10195",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 6,
+   "d_pulldown": 1,
+   "d_xnor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "nxora",
+   "pindly",
+   "pulldn"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:nxora"
+  ],
+  "deck_sha256": "246995c768e301ff8eb29eed29595c3f8b2f7f212ce31d5e3f6d1d3793e61a8b",
+  "inputs": [
+   "in_p",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6"
+  ],
+  "outputs": [
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4",
+   "net_q5",
+   "net_q6"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 44
+ },
+ {
+  "id": "74S134_c5716168",
+  "case_id": "case-v1-c571616834804935b8af4ab2e9574b76e0a39ee7d68ae262532de129a4e86a43",
+  "part": "74S134",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_tristate": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "inv",
+   "nand3"
+  ],
+  "stage": "cover",
+  "covers": [
+   "u:nand3"
+  ],
+  "deck_sha256": "0d83510bba14549b21b2df43d0e95dc64b8ed55fcf42f5b42770da2dcce16eef",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_e",
+   "net_f",
+   "net_g",
+   "net_h",
+   "net_i",
+   "net_j",
+   "net_k",
+   "net_l",
+   "net_ocbar"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 62
+ },
+ {
+  "id": "54ALS38A_e1ac7eff",
+  "case_id": "case-v1-e1ac7eff1556f48d523769416cacd78ebeb6bd0e6f622476e51c56c3f3370c43",
+  "part": "54ALS38A",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_nand": 1,
+   "d_open_c": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_buffer",
+   "pair:Digital Logic/54ALS.lib|d_nand",
+   "pair:Digital Logic/54ALS.lib|d_open_c",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "3586e58a7b26657b1114a372d217eb3d425b6500690b6d3704fed7d527e94008",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54act139_7fab1a6c",
+  "case_id": "case-v1-7fab1a6c5ac72ebee650939c0ed52c12af57f22ef8ee209bd9227a7f208a6c33",
+  "part": "54act139",
+  "library": "Digital Logic/54actxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54actxx.lib|adc_bridge",
+   "pair:Digital Logic/54actxx.lib|d_buffer",
+   "pair:Digital Logic/54actxx.lib|d_inverter",
+   "pair:Digital Logic/54actxx.lib|d_nand",
+   "pair:Digital Logic/54actxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "85eba39e4bbf4497ac25e89405ce664e3f00f34901e8c41ec5c8bf8aabf71519",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_gb"
+  ],
+  "outputs": [
+   "net_y0",
+   "net_y1",
+   "net_y2",
+   "net_y3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "MC54F139_697c449c",
+  "case_id": "case-v1-697c449c9e4a6ccbdcb965a4036ee578148698cb0287af03f14eac92df07f2a8",
+  "part": "MC54F139",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_buffer",
+   "pair:Digital Logic/54fxx.lib|d_inverter",
+   "pair:Digital Logic/54fxx.lib|d_nand",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "a979b48cd3cbc6d2957c4f037bd4878f3db94d880197bca1f28aa9b03bbe3ee8",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_gb"
+  ],
+  "outputs": [
+   "net_y0",
+   "net_y1",
+   "net_y2",
+   "net_y3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "54HCT139_3e62a800",
+  "case_id": "case-v1-3e62a8006c500cff802af15908de067ead6d00fdc39425ea4297138aa50e151d",
+  "part": "54HCT139",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_buffer",
+   "pair:Digital Logic/54hctxx.lib|d_inverter",
+   "pair:Digital Logic/54hctxx.lib|d_nand",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "a8362fafdaec8656b428cd0c40d953e14063b080abdbdcb568f2588f0089ab31",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_gb"
+  ],
+  "outputs": [
+   "net_y0",
+   "net_y1",
+   "net_y2",
+   "net_y3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "54HC139_b7a1e5a7",
+  "case_id": "case-v1-b7a1e5a752b51c39901f6ae206063cd214566bae5b4a96143c041b6772c04828",
+  "part": "54HC139",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_buffer",
+   "pair:Digital Logic/54hcxx.lib|d_inverter",
+   "pair:Digital Logic/54hcxx.lib|d_nand",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "3f4d5a56eddf9520c0176ae2715aebd6a6f70969767ca9ec1953dbc94aa1acd3",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_gb"
+  ],
+  "outputs": [
+   "net_y0",
+   "net_y1",
+   "net_y2",
+   "net_y3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "MC74F139_d5bcc2f9",
+  "case_id": "case-v1-d5bcc2f9af0f43e7d8d632f3f474461de630ea5c85dd7d674fb7f284b808ab19",
+  "part": "MC74F139",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_buffer",
+   "pair:Digital Logic/74fxx.lib|d_inverter",
+   "pair:Digital Logic/74fxx.lib|d_nand",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "65b5f9af6982932de8f69083e72b7936ea2b86c8f067fd604105f61235b5d234",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_gb"
+  ],
+  "outputs": [
+   "net_y0",
+   "net_y1",
+   "net_y2",
+   "net_y3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "7490A_5b294b74",
+  "case_id": "case-v1-5b294b746fc66847d642c0896a7df962789eee625b2d3f2067e9c9e6957c255c",
+  "part": "7490A",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_and",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_inverter",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_jkff",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_nand",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "52fe6def2df1b32ae0a89f1c31b1c187e9296095796c8e629f79e0f573b362bf",
+  "inputs": [
+   "net_r01",
+   "net_r02",
+   "net_r91",
+   "net_r92",
+   "net_cka",
+   "net_ckb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "CD4076B_071fae86",
+  "case_id": "case-v1-071fae867c1af395fd86ad79aad9de9965a587977af7e0864b36ebf52469e1a3",
+  "part": "CD4076B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dff": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_and",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_dff",
+   "pair:uncategorized/spice_complete/cmos.lib|d_nor",
+   "pair:uncategorized/spice_complete/cmos.lib|d_or",
+   "pair:uncategorized/spice_complete/cmos.lib|d_tristate",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "7e3a3016187fbe2cb061f7591888cae2499bf6c76e5ee61c03d3b1914bab139b",
+  "inputs": [
+   "net_+",
+   "in_p",
+   "in_m",
+   "net_inc",
+   "net_outd",
+   "net_clock",
+   "net_clear",
+   "net_indis1",
+   "net_indis2",
+   "net_outdis1"
+  ],
+  "outputs": [
+   "net_ind",
+   "out_net",
+   "net_outc"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 1000,
+  "stop_ns": 24000,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74LS57_66edf5a2",
+  "case_id": "case-v1-66edf5a22b0edea7ae2f62f2870d96d0ee72f5dcdd211b1350f8a9bdd60eaeff",
+  "part": "74LS57",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 7,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig000.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "63841d3f3c2885a7f9069870a51a626f2f38dee82827013722097fbeb42e3a21",
+  "inputs": [
+   "net_clr",
+   "net_clka",
+   "net_clkb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "74LS160A_06db6205",
+  "case_id": "case-v1-06db62058e32b611af161c03b3f1097c82de092d28b4252f92757443147506be",
+  "part": "74LS160A",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_and",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "bb5c47a43488d84b7645e62161d452d505c9795d3af6b1f3d17255e9f99e29ab",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_clrbar",
+   "net_clk",
+   "net_enp",
+   "net_ent",
+   "net_loadbar"
+  ],
+  "outputs": [
+   "net_rco",
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74LS169B_14ed0541",
+  "case_id": "case-v1-14ed05414b1578e657ed7a7807fc7f27144ab3a88ecf200e039ce413dfc5d09d",
+  "part": "74LS169B",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "74af556aaa66bfcfe129d0a3f27ee390066c80050c7e28775e6f5fd2fabdcf51",
+  "inputs": [
+   "net_u/dbar",
+   "net_clk",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_enpbar",
+   "net_loadbar",
+   "net_entbar"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74S226_2a649f60",
+  "case_id": "case-v1-2a649f60c41192feddcbe9de74d7ed45b09c2e7c281cc1d3291ba70eb310826d",
+  "part": "74S226",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dlatch": 16,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 8
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_and",
+   "pair:uncategorized/spice_complete/dig195.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig195.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig195.lib|d_tristate"
+  ],
+  "deck_sha256": "59bfa6e5701295c511be69f59083a2e2a4e7b5f6720a840ccfcef49d3208a176",
+  "inputs": [
+   "net_s1",
+   "net_s2",
+   "net_gab",
+   "net_gba",
+   "net_ocab",
+   "net_ocba"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "74LS290_4ec0c6b4",
+  "case_id": "case-v1-4ec0c6b426019be86ff5d9a63a9588f0b584d1aed04349f29d14c6977399cbc4",
+  "part": "74LS290",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_and",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig250.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig250.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "a71679d51986ce8e96215e4e415e1bdf3314230652fe10f8bca9c7ebb11f7c2d",
+  "inputs": [
+   "net_r01",
+   "net_r02",
+   "net_r91",
+   "net_r92",
+   "net_cka",
+   "net_ckb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "74LS382A_8ca1b9fc",
+  "case_id": "case-v1-8ca1b9fcbad574ca5ff3bacd558d38059eddc60db5a1af5e682569bf2665daa7",
+  "part": "74LS382A",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 7,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xnor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_or",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xnor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "da92eef40fc3c59fefe43271038134fbb7ca04b8d91de5ca45dc81f8c4d65be3",
+  "inputs": [
+   "net_s0",
+   "net_s1",
+   "net_s2",
+   "net_cn",
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3"
+  ],
+  "outputs": [
+   "net_cn4",
+   "net_ovr",
+   "net_f0",
+   "net_f1",
+   "net_f2",
+   "net_f3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 59
+ },
+ {
+  "id": "74AS639_4fde5089",
+  "case_id": "case-v1-4fde50891c1de11d91289263e9d09816192a89b3d637483e21a9f1c0dd54ca6c",
+  "part": "74AS639",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 9,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 1
+  },
+  "u_types": [
+   "buf3a",
+   "inva",
+   "logicexp",
+   "nanda",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig604.lib|d_tristate"
+  ],
+  "deck_sha256": "e0bd75c75914d64f27ca9155221ff7d4e6af2c46fdada5bbf0ffd1963ab66161",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74LS716_2eb11270",
+  "case_id": "case-v1-2eb1127060502edfd4a744abf5dabec0080204ee30d11636fbbd7fa85e3378b1",
+  "part": "74LS716",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_dff": 4,
+   "d_nand": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "bc1f7a1ff9dc4b67d61e089c7b4bb13ab53ee86cd1c140d5d48c4abc29e20935",
+  "inputs": [
+   "net_clock",
+   "net_mrbar",
+   "net_gate",
+   "net_pebar",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_bus"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74HCT4516_b67f1612",
+  "case_id": "case-v1-b67f16124b069de7174e72ee3077dc5a84000aa0538ebfce423757d83934fce4",
+  "part": "74HCT4516",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_dff": 4,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xnor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig874.lib|d_or",
+   "pair:uncategorized/spice_complete/dig874.lib|d_xnor",
+   "pair:uncategorized/spice_complete/dig874.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "8162540b504380a1b96cff5d770e195d9f3a5ae9dd3ee56f4a0cd6798658c824",
+  "inputs": [
+   "net_cp",
+   "net_up/dnbar",
+   "net_cebar",
+   "net_mr",
+   "net_pl",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_tcbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "10166_3c91b75e",
+  "case_id": "case-v1-3c91b75ec238cfecf8955614d0cd5af3fefad26cbb54204e6031436b04cb3f4e",
+  "part": "10166",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 3,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_pulldown": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly",
+   "pulldn"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_and",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_nor",
+   "pair:uncategorized/spice_complete/ecl.lib|d_or",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|d_xor",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "b264a864d4748777a8a47eb93517307783023a6c4cb96336eb7bf6cc45bd95fd",
+  "inputs": [
+   "net_ebar",
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "outputs": [
+   "net_agtb",
+   "net_altb"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 56
+ },
+ {
+  "id": "54ALS139_bbedf9fe",
+  "case_id": "case-v1-bbedf9fe8e59ba1035875202cdd6585e6237f80365fe88843d8ba82a655924fd",
+  "part": "54ALS139",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_buffer",
+   "pair:Digital Logic/54ALS.lib|d_inverter",
+   "pair:Digital Logic/54ALS.lib|d_nand",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "a7b68f57c153523bea834da85cfdff33db5c81398d8abb0ecd7ef624b2946d23",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_gb"
+  ],
+  "outputs": [
+   "net_y0",
+   "net_y1",
+   "net_y2",
+   "net_y3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "54act109_c72a6b74",
+  "case_id": "case-v1-c72a6b74bc979f25fc178e8dcae9fef201448546f5b3b4ab5428e4bdb1ff1b0c",
+  "part": "54act109",
+  "library": "Digital Logic/54actxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_jkff": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54actxx.lib|adc_bridge",
+   "pair:Digital Logic/54actxx.lib|d_inverter",
+   "pair:Digital Logic/54actxx.lib|d_jkff",
+   "pair:Digital Logic/54actxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "c9826a732d3573efb78c372ad9306e41289ba0cacd3a2a2fec88b8307c40022e",
+  "inputs": [
+   "net_clk",
+   "net_prebar",
+   "net_clrbar",
+   "net_j",
+   "net_kbar"
+  ],
+  "outputs": [
+   "out_net",
+   "net_qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "MC54F109_c89107cd",
+  "case_id": "case-v1-c89107cdf62d37b8601daf6f675ed677fc7ae6f6b261b98b3eb63dde87c50ebe",
+  "part": "MC54F109",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_jkff": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_inverter",
+   "pair:Digital Logic/54fxx.lib|d_jkff",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "0cba9f03ce0fc1530f20b5547d07036b2d33c99941277fc442af6beba8b1b374",
+  "inputs": [
+   "net_clk",
+   "net_prebar",
+   "net_clrbar",
+   "net_j",
+   "net_kbar"
+  ],
+  "outputs": [
+   "out_net",
+   "net_qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "54hct125_dba2c88e",
+  "case_id": "case-v1-dba2c88e5c107dc4a78b0a21ce5f3bc0df07e07e7a4d285fd241d08aab0fb4ed",
+  "part": "54hct125",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_tristate": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_inverter",
+   "pair:Digital Logic/54hctxx.lib|d_tristate",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "5409f6f136ed3a8276a76e119ab98c69c04068ca60adc6db9acf9f99891ec7a4",
+  "inputs": [
+   "in_p",
+   "net_gbar"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hc126_4e5dac5f",
+  "case_id": "case-v1-4e5dac5f5efe5924b254f674ebd1239713954352a67e9d6333f3a57494a42e1d",
+  "part": "54hc126",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_tristate": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_buffer",
+   "pair:Digital Logic/54hcxx.lib|d_tristate",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "69727d90f0955a0d27ab8448285161c5c58971fdd7bf5b5ed37f039efe8f400e",
+  "inputs": [
+   "in_p",
+   "net_g"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC74F109_5d622c2c",
+  "case_id": "case-v1-5d622c2c100619b3adce154edd0db04fee42616cbd537539fc9d68c51ffc6533",
+  "part": "MC74F109",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_jkff": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_inverter",
+   "pair:Digital Logic/74fxx.lib|d_jkff",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "3367ec1e4e1a037826b548862cb6576506f6ccded637097f9404aebd4d72c9c6",
+  "inputs": [
+   "net_clk",
+   "net_prebar",
+   "net_clrbar",
+   "net_j",
+   "net_kbar"
+  ],
+  "outputs": [
+   "out_net",
+   "net_qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "7483A_355e649d",
+  "case_id": "case-v1-355e649d78c58e69250a8eada7cd75e437adcc51e51ab3177986671ad00ecfb4",
+  "part": "7483A",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_and",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_nand",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_nor",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_xor",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "91615962599802f0662582c0e7a0669421b25e6cc1f2726dcd9bffb1e5695f41",
+  "inputs": [
+   "net_c0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "outputs": [
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4",
+   "net_c4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "CD4031B_b2b6e480",
+  "case_id": "case-v1-b2b6e4808b266f4483c0c731dacaa81e1dd67823384729be048197fa168e5adc",
+  "part": "CD4031B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_dff": 2,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_and",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_dff",
+   "pair:uncategorized/spice_complete/cmos.lib|d_or",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "a4cc3e64a3a0b0e301fd4f3dbc93b59efa0d2c835982bddbc26c63f13e1ead57",
+  "inputs": [
+   "net_data1",
+   "net_data2",
+   "net_cl",
+   "net_mode"
+  ],
+  "outputs": [
+   "net_cld",
+   "out_net",
+   "net_qbar",
+   "net_qprime"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 1000,
+  "stop_ns": 24000,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "74LS56_86930113",
+  "case_id": "case-v1-8693011320d4a66bbf4bc05600689b9849aadb835434000c8252807ffc7eecdd",
+  "part": "74LS56",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 7,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig000.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "6ed5757f38c9bea0f89f973c073f5ab33e4a72d3864611492c4ea0c012a314fe",
+  "inputs": [
+   "net_clr",
+   "net_clka",
+   "net_clkb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "74F163A_0ca8e300",
+  "case_id": "case-v1-0ca8e300d4049eece52492bb04f5f967083af35c9497601673913dd3413eddbd",
+  "part": "74F163A",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_and",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "c15724fa45b65e38cf420b777e1f75c64db8628bfbf19f6b1166365996d6b1f3",
+  "inputs": [
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_mrbar",
+   "net_cp",
+   "net_cep",
+   "net_cet",
+   "net_pebar"
+  ],
+  "outputs": [
+   "net_tc",
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74ALS168B_1c590cc3",
+  "case_id": "case-v1-1c590cc32513bd4a96910c1078ee30a08e6b9a1f78850d81e0db96abf88192e2",
+  "part": "74ALS168B",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "ebc7fdea3c445586620e865181660d94a76c1821750fd7837a6a4452dfc2889d",
+  "inputs": [
+   "net_u/dbar",
+   "net_clk",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_enpbar",
+   "net_loadbar",
+   "net_entbar"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74HCT242_3dc810e7",
+  "case_id": "case-v1-3dc810e7737db55ff38defbe7981edbb011982378c281efdda318885a4e26354",
+  "part": "74HCT242",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 2
+  },
+  "u_types": [
+   "inv3a",
+   "inva",
+   "nand",
+   "nora",
+   "or"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig195.lib|d_or",
+   "pair:uncategorized/spice_complete/dig195.lib|d_tristate"
+  ],
+  "deck_sha256": "8a45b860bbe86f7746d74ef36b3e56aa8e0eade805191d841bd99202e169f6fc",
+  "inputs": [
+   "net_oebar",
+   "net_oe"
+  ],
+  "outputs": [
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74290_a8328d6b",
+  "case_id": "case-v1-a8328d6bc607d2b9fc7a5dcf8170eb1083adf08bbe3887153cd72f4f63314d1a",
+  "part": "74290",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_and",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig250.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig250.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "5d2b78090ea18bef22a6b8b824fbeb3f8595720499650e1e85a0cfa9f190babd",
+  "inputs": [
+   "net_r01",
+   "net_r02",
+   "net_r91",
+   "net_r92",
+   "net_cka",
+   "net_ckb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "74F385_cc310722",
+  "case_id": "case-v1-cc310722685c5ac0de614dbd99d858f8bf043deaf62792648e556883ac94aced",
+  "part": "74F385",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 4,
+   "d_dff": 5,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xnor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xnor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "b84722e539f142bd71488a86fe4daaae007b7275039ebd59d6d76ddd8f5a9c34",
+  "inputs": [
+   "net_mrbar",
+   "net_cp",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4"
+  ],
+  "outputs": [
+   "net_f1",
+   "net_f2",
+   "net_f3",
+   "net_f4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 65
+ },
+ {
+  "id": "74ALS639A_73fbb758",
+  "case_id": "case-v1-73fbb758afc1b5d1efd0d8098933a73a62675c021b2e0d1ecf5ec7e1ec67007e",
+  "part": "74ALS639A",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 9,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 1
+  },
+  "u_types": [
+   "buf3a",
+   "inva",
+   "logicexp",
+   "nanda",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig604.lib|d_tristate"
+  ],
+  "deck_sha256": "dea32ab1d40f32524cd216d859b07c4a6496de9bc15afe3f442868a5ba72a638",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74LS718_34c01705",
+  "case_id": "case-v1-34c01705d0d9d5d46e9f92edc3fcf6528b0bfe5e0a0482d694677f5775974a95",
+  "part": "74LS718",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_dff": 4,
+   "d_nand": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "351621e18265438de1868ffc4ec07a94a8eccc07dc55a1f12fc01038e81e5757",
+  "inputs": [
+   "net_clock",
+   "net_mrbar",
+   "net_gate",
+   "net_pebar",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_bus"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74HC4510_4a96e2b4",
+  "case_id": "case-v1-4a96e2b470c30beae2e9c694bc9252ea3af4fe9ce9ddaf52ad808d8bf915661b",
+  "part": "74HC4510",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_dff": 4,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig874.lib|d_or",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "82d3a855554200a13a43915739e5258133400aa1426acc0f94b61f827ecdee88",
+  "inputs": [
+   "net_cp",
+   "net_up/dnbar",
+   "net_cebar",
+   "net_mr",
+   "net_pl",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_tcbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "10165_b674cbbe",
+  "case_id": "case-v1-b674cbbe1751596997d238d7d2502e19d8f4316c21125b0615cb15ff654a3b97",
+  "part": "10165",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dlatch": 1,
+   "d_or": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "dltch",
+   "logicexp",
+   "pulldn"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_and",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/ecl.lib|d_or",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "a42fb2f6dfa4ca7fbf56771fd7248e40b0f30d24b3261ee95c5f8506c56c01f1",
+  "inputs": [
+   "net_c",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d4",
+   "net_d5",
+   "net_d6",
+   "net_d7"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "54ALS05A_b44ae4f7",
+  "case_id": "case-v1-b44ae4f79c512ff35757f4afbb17d06762ae93ae7d909de2f688b1c4115065a7",
+  "part": "54ALS05A",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_open_c": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_inverter",
+   "pair:Digital Logic/54ALS.lib|d_open_c",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "ce8714d8feed5e8fdd98f5d7d90d6e5fa89fee6f5d031d5f66fdb363b059138c",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "54act00_a6bc6d3c",
+  "case_id": "case-v1-a6bc6d3c6093665d062620ba3c245445ff6909891cf5b2a74286125dffeeb765",
+  "part": "54act00",
+  "library": "Digital Logic/54actxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54actxx.lib|adc_bridge",
+   "pair:Digital Logic/54actxx.lib|d_nand",
+   "pair:Digital Logic/54actxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "9e7a88cd4eab976c82f15fc68f2de669f32a61f661955525fed929c11a388f06",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC54F02_30e13f22",
+  "case_id": "case-v1-30e13f222a874c3ed122a4e076482838c62ec5aaad2fe1ea6ae0b897ec7501c2",
+  "part": "MC54F02",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_nor",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "f4f468280a531719d375ec33c2a3ea62682d88a192924e8abc79a651a3978832",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54HCT14_922e33d8",
+  "case_id": "case-v1-922e33d8cc7f43dae089cd00b34978c5befb7a8c57b338f99c7e163c221c7fc0",
+  "part": "54HCT14",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_inverter",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "3bcee1b714b0598ddb08207617e6a263fc0f7e218786457802ee3c1073aa7f46",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "54hc125_a3cec391",
+  "case_id": "case-v1-a3cec3915fd1a7509d74e62aec76e4ce19762f2c6f16b8f3f38f47e0e98745f1",
+  "part": "54hc125",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "d_tristate": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_inverter",
+   "pair:Digital Logic/54hcxx.lib|d_tristate",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "6702a90a63424f2951993c6bb56dccc7dfe5d7f10bfc7568380e12435a22f269",
+  "inputs": [
+   "in_p",
+   "net_gbar"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC74F02_2282b3f3",
+  "case_id": "case-v1-2282b3f367f2576a6cfc7026e453fb621ce5fb008cadb08f7d74eefbce325067",
+  "part": "MC74F02",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_nor",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "17ee8394d5b99c4e6114b0b4d592a0aaa0032efc14427c067eae6040bddceba8",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "7497_a6ff3f10",
+  "case_id": "case-v1-a6ff3f10dc9dd3dec1b4380c5a915325bb7fa7a0eccbe2a56d75e8efdc325733",
+  "part": "7497",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 4,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_and",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_jkff",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_nand",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_nor",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "6cf53595c532dd7da04168eb02f84cadaf85f0234a993bae6beaeaada1ed2c43",
+  "inputs": [
+   "net_clk",
+   "net_strobe",
+   "net_eni",
+   "net_uni/cas",
+   "net_clr",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5"
+  ],
+  "outputs": [
+   "net_z",
+   "out_net",
+   "net_eno"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 56
+ },
+ {
+  "id": "CD4043B_5899b736",
+  "case_id": "case-v1-5899b7367613996a1264692988b28a063353f1c368ac816cdc996cedf0d26238",
+  "part": "CD4043B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 1,
+   "d_srlatch": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "pindly",
+   "srff"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_inverter",
+   "pair:uncategorized/spice_complete/cmos.lib|d_srlatch",
+   "pair:uncategorized/spice_complete/cmos.lib|d_tristate",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "c79781dd80caa482817232a1753713a936f8ff0ab0b4e1b4e6ae92f97b112f69",
+  "inputs": [
+   "net_r1",
+   "net_r2",
+   "net_r3",
+   "net_r4",
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4",
+   "net_en"
+  ],
+  "outputs": [
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 500,
+  "stop_ns": 12000,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "7490A_742704f6",
+  "case_id": "case-v1-742704f6a9fefe468cae763b1d67602dfc18993db48b317ea73d2b0a01d3e133",
+  "part": "7490A",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig000.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "1f79be5086aa7fbfabe9f383ffbe1c186be31930eacd39035b0f45079491dbde",
+  "inputs": [
+   "net_r01",
+   "net_r02",
+   "net_r91",
+   "net_r92",
+   "net_cka",
+   "net_ckb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "74AS160_12636f39",
+  "case_id": "case-v1-12636f39c6107b98a0ef2371db6c800223b4e40b056dc8460126ee0b6525323d",
+  "part": "74AS160",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_and",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "16df9bac319fcbdf658efea6c624aeace0c6228d049cd00d74e19cf863f7af24",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_clrbar",
+   "net_clk",
+   "net_enp",
+   "net_ent",
+   "net_loadbar"
+  ],
+  "outputs": [
+   "net_rco",
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74S168_362b8417",
+  "case_id": "case-v1-362b84177500f52d418c99226f5fd775a82a8137d5fecd5056e528fbc93165ef",
+  "part": "74S168",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "629bda95f17f5c3808af77dab8c570e2a755c0b9308be559c310822367c71002",
+  "inputs": [
+   "net_u/dbar",
+   "net_clk",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_enpbar",
+   "net_loadbar",
+   "net_entbar"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74HC242_99638ff2",
+  "case_id": "case-v1-99638ff22832c33316ff2e85741ffe73aa25a14b84330b4dac794436077d3749",
+  "part": "74HC242",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 2
+  },
+  "u_types": [
+   "inv3a",
+   "inva",
+   "nand",
+   "nora",
+   "or"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig195.lib|d_or",
+   "pair:uncategorized/spice_complete/dig195.lib|d_tristate"
+  ],
+  "deck_sha256": "1e2b0972fd0730f9c7d81c63c9d9588ad6123d0fd4818e6a2233cc5228150307",
+  "inputs": [
+   "net_g1",
+   "net_g2"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74AS286_c7cf88b0",
+  "case_id": "case-v1-c7cf88b0e2aac02dd029b5103dbd88e08357b40e5d37b9ed210253559880a9c4",
+  "part": "74AS286",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_buffer": 2,
+   "d_nand": 1,
+   "d_tristate": 1,
+   "d_xnor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig250.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig250.lib|d_xnor",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "dfc8f25ca6997aa11479113774b9ad343b1e5bfcd45a30f17bfc1d0b06f79b91",
+  "inputs": [
+   "net_xmitbar",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_e",
+   "net_f",
+   "net_g",
+   "net_h",
+   "net_i"
+  ],
+  "outputs": [
+   "net_p_i/o",
+   "net_p_err"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74LS592_4341f6c4",
+  "case_id": "case-v1-4341f6c4c7c04bc2fc3e0995058d7d0bbdaae519ca0565c1a76a3042e7acd573",
+  "part": "74LS592",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 3,
+   "d_dff": 1,
+   "d_inverter": 1,
+   "d_jkff": 8,
+   "d_nand": 2,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "jkff",
+   "logicexp",
+   "nand",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig381.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig381.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "2badac7c9243e982f85b7985cd676739b16601b8c432a9175afc1e56c4d3a56b",
+  "inputs": [
+   "net_cclrbar",
+   "net_cckenbar",
+   "net_cck",
+   "net_cloadbar",
+   "net_rck",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_e",
+   "net_f",
+   "net_g",
+   "net_h"
+  ],
+  "outputs": [
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 62
+ },
+ {
+  "id": "74LS638_1f9f594f",
+  "case_id": "case-v1-1f9f594fb51024dbe0877c36a22fc53f92be8d2a569ad77ecd725c44c98fc326",
+  "part": "74LS638",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 10,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 1
+  },
+  "u_types": [
+   "bufa",
+   "inv3a",
+   "logicexp",
+   "nanda",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig604.lib|d_tristate"
+  ],
+  "deck_sha256": "2e6923c02de50ad3db096c9dd19f079ccf46bc2ab605100fed549fa76fe8e763",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74LS848_401b16e7",
+  "case_id": "case-v1-401b16e788553fd46cf0b59713810d30dad9644c3b3adec50746f0482b4f934a",
+  "part": "74LS848",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 2,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 3,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|d_or",
+   "pair:uncategorized/spice_complete/dig652.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "cc6074f0f70e93b5c86ef2cce285dfcecbb9e7478c00ad0815bbfc34504d0ab8",
+  "inputs": [
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d4",
+   "net_d5",
+   "net_d6",
+   "net_d7",
+   "net_ei"
+  ],
+  "outputs": [
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_gs",
+   "net_eo"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74HC4543_653716b2",
+  "case_id": "case-v1-653716b22689c47be4a1092dcd2ae3e7b3f57f71ac9ef609c17efc73ea4614e0",
+  "part": "74HC4543",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 7,
+   "d_dlatch": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig874.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "f0b6f3fc46610a6174de977c4798064a7c98118af2f8b5ac08b8c1c8170f413a",
+  "inputs": [
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d0",
+   "net_ph",
+   "net_ld",
+   "net_bi"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_qe",
+   "net_qf",
+   "net_qg"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 44
+ },
+ {
+  "id": "10107_d119938d",
+  "case_id": "case-v1-d119938de18bc462a8eabb571ac12972e796f845b95ec3cb5839e2c31944bad7",
+  "part": "10107",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 1,
+   "d_pulldown": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "buf",
+   "inv",
+   "pulldn",
+   "xor"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_inverter",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|d_xor",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "5f00d7d0bc0b15d2a64c38294caf940c2c20c6da00af1564fef7d26fe32f949c",
+  "inputs": [
+   "net_ain1",
+   "net_ain2"
+  ],
+  "outputs": [
+   "net_aout",
+   "net_aoutbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54ALS37A_4021ddcc",
+  "case_id": "case-v1-4021ddccc6ca583d9511bbdd5a1fc450c9478ce7c6461031469acac2dda8db44",
+  "part": "54ALS37A",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_buffer",
+   "pair:Digital Logic/54ALS.lib|d_nand",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "68ed748feed179fdd1eb279e6ab469c69c2ed939abef2cfacab6a9802437035e",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54act74_fc466e38",
+  "case_id": "case-v1-fc466e3840ac79b3ef71f70f46295c34bd89bf5fca536d1dd28b700b9c441956",
+  "part": "54act74",
+  "library": "Digital Logic/54actxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_dff": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54actxx.lib|adc_bridge",
+   "pair:Digital Logic/54actxx.lib|d_dff",
+   "pair:Digital Logic/54actxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "1d6ae5435d8bf389004e69bfb35bd0c4b100b6a9cf74ebb9269267acb895b6e0",
+  "inputs": [
+   "net_clrbar",
+   "net_d",
+   "net_clk",
+   "net_prebar"
+  ],
+  "outputs": [
+   "out_net",
+   "net_qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "MC54F32_6b8b8933",
+  "case_id": "case-v1-6b8b893366d0e78b9f5421d2ba73903899628b67fb081775716d183949602fae",
+  "part": "MC54F32",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_or",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "f72ce9029a852fa5337cd4458d4c7b9b897e39425dc75a18564ed8db0f661b7b",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hct08_17c6be4c",
+  "case_id": "case-v1-17c6be4c94785bcd3fbaac9f344a45f787d67ae509401b2cbe5efead2652d030",
+  "part": "54hct08",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_and",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "6a42839862c58b764dafb1c11f254618926414be4c110d27dcb16612dc177148",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hc03_a6b69036",
+  "case_id": "case-v1-a6b69036d0f96b3ac1bd79099589becc4b3cacaf91bf4fdec7e1d18a04f9c865",
+  "part": "54hc03",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nand": 1,
+   "d_open_c": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_nand",
+   "pair:Digital Logic/54hcxx.lib|d_open_c",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "d94f4ff1a59c9e69df03558a53b036ed9c1fc1540c5e9a365e5948036c4c2239",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC74F00_271db5b2",
+  "case_id": "case-v1-271db5b230e5ae35d307416dc243b323ff513438fd8e4a7e7a74646e65488850",
+  "part": "MC74F00",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_nand",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "9d75d002861a4fe8b97bb1bddf772d6af0907fe36ae1c7dc6c063f84bcbaaf4c",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74107_2b0cf29b",
+  "case_id": "case-v1-2b0cf29b0b4dd9554a549a8b1c05bea52bcb4cbf7300b40778417ebac0384d5f",
+  "part": "74107",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 3,
+   "d_or": 1,
+   "d_srlatch": 2,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "logicexp",
+   "pindly",
+   "srff"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_and",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_or",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_srlatch",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "725790012713123bf0dda8f5042306027dcab5ab50e56b56e31056fbb4971e37",
+  "inputs": [
+   "net_1clrbar",
+   "net_1clk",
+   "net_1j",
+   "net_1k"
+  ],
+  "outputs": [
+   "net_1q",
+   "net_1qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "CD4044B_e83adc3e",
+  "case_id": "case-v1-e83adc3e6ddb9be8dfea8feae74c81f31f7d256c47ca76d5ff5d420396f93d96",
+  "part": "CD4044B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 2,
+   "d_srlatch": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "inva",
+   "pindly",
+   "srff"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_inverter",
+   "pair:uncategorized/spice_complete/cmos.lib|d_srlatch",
+   "pair:uncategorized/spice_complete/cmos.lib|d_tristate",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "00906131c692578d361657612b356a29889a782792954c32e76d8b61aa0d7f0b",
+  "inputs": [
+   "net_r1",
+   "net_r2",
+   "net_r3",
+   "net_r4",
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4",
+   "net_en"
+  ],
+  "outputs": [
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 500,
+  "stop_ns": 12000,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74LS90_cf18a96e",
+  "case_id": "case-v1-cf18a96e2000f7901d6aef5c17bb29e3c4c1f9e6b0f323a6cdef6da811a989f5",
+  "part": "74LS90",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig000.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "1ff41db59f8db7219ed12ddb64c1e1a6f50001e8f75abace1f4b4bb48826b330",
+  "inputs": [
+   "net_r01",
+   "net_r02",
+   "net_r91",
+   "net_r92",
+   "net_cka",
+   "net_ckb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "74ACT163_1928e096",
+  "case_id": "case-v1-1928e096bfd48a679029f2b871adbac209bd233722a2b60306603594ddb95f53",
+  "part": "74ACT163",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_and",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "6d0e7e3ee09e0dd74eedfeb01f5e587fdff171f2b62b6629cbbc7fd35fde5182",
+  "inputs": [
+   "net_p0",
+   "net_p1",
+   "net_p2",
+   "net_p3",
+   "net_mrbar",
+   "net_cp",
+   "net_cep",
+   "net_cet",
+   "net_pebar"
+  ],
+  "outputs": [
+   "net_tc",
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74F169_889095fd",
+  "case_id": "case-v1-889095fdce2938ca6bdf7750ae8e0da2a47616f8e320b09600d48fcfd29f1071",
+  "part": "74F169",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "df37e12d3505f0e0920db2b33f3c364d831af309ba8e84db60b14c0bcb7dfe0a",
+  "inputs": [
+   "net_u/dbar",
+   "net_clk",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_enpbar",
+   "net_loadbar",
+   "net_entbar"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74HC243_d11a9492",
+  "case_id": "case-v1-d11a9492c4c22bb9e97c4483a5aada0f2d139dc3979b530e03fccea558be098b",
+  "part": "74HC243",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 2
+  },
+  "u_types": [
+   "buf3a",
+   "inva",
+   "nand",
+   "nora",
+   "or"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig195.lib|d_or",
+   "pair:uncategorized/spice_complete/dig195.lib|d_tristate"
+  ],
+  "deck_sha256": "2c10b596095c9476f483d9cff705776a0e927a31b6b4f091a20b3aa38bd459a2",
+  "inputs": [
+   "net_g1",
+   "net_g2"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74LS295B_e78d4542",
+  "case_id": "case-v1-e78d4542a6c155b82840199a1cb6df5aa75f8fc59db57c198ec890fe3a913f3d",
+  "part": "74LS295B",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_jkff": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_and",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig250.lib|d_or",
+   "pair:uncategorized/spice_complete/dig250.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "45a9f105422dbca6e6eb3e0dfa8ee52f0006e9e7da4a8497d6f21e23928bffd2",
+  "inputs": [
+   "net_oc",
+   "net_ld/shb",
+   "net_clk",
+   "net_ser",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74HC583_95f78ead",
+  "case_id": "case-v1-95f78ead341251642d935df5d05e0b09a3df1c6851c69d78de6c8fa015e5ad7c",
+  "part": "74HC583",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_or",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "59756ffa1cd74c921783515e6212fe262f11744c5bd1eacdc0efc223027ae218",
+  "inputs": [
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_cn"
+  ],
+  "outputs": [
+   "net_s0",
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_cn4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74AS638_284f635b",
+  "case_id": "case-v1-284f635ba59564a1f2b7289d2766e87b3bb5e9c1c0fda1f485f9b010f6606861",
+  "part": "74AS638",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 9,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 1
+  },
+  "u_types": [
+   "inv3a",
+   "logicexp",
+   "nanda",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig604.lib|d_tristate"
+  ],
+  "deck_sha256": "5def126aa256c480a6b843ec48be328b758a94aad946f03a098e242d5939a8c2",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74LS670_944132aa",
+  "case_id": "case-v1-944132aa099173ec4f78e844fc50918b51bcf762288b9a3fc58c430973c98541",
+  "part": "74LS670",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dlatch": 4,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|d_or",
+   "pair:uncategorized/spice_complete/dig652.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "a8bd4940aaf180d54bc0f5c64404f1d34548c845efbbbbb0715820bd2e9c6004",
+  "inputs": [
+   "net_wa",
+   "net_wb",
+   "net_ra",
+   "net_rb",
+   "net_gwbar",
+   "net_grbar",
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d4"
+  ],
+  "outputs": [
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74HCT4543_a52629d4",
+  "case_id": "case-v1-a52629d4db2deb8b3e6a85e0639db6bd21a06a39dd359408a8c779f41b7279f2",
+  "part": "74HCT4543",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 7,
+   "d_dlatch": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig874.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "8b3b9ac8bf9ff87a0d73e2ffd1daa119f31056255abefe20f9059fcf38dd0d57",
+  "inputs": [
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d0",
+   "net_ph",
+   "net_ld",
+   "net_bi"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_qe",
+   "net_qf",
+   "net_qg"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 44
+ },
+ {
+  "id": "10212_1ca75a5d",
+  "case_id": "case-v1-1ca75a5da8ee5fc0f4dcc39bffb40d086a17433564fe93b26a06f7f0ec1c0e97",
+  "part": "10212",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 1,
+   "d_nor": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "bufa",
+   "inv",
+   "nor",
+   "pulldn"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_inverter",
+   "pair:uncategorized/spice_complete/ecl.lib|d_nor",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "3824e2960ab6b1bea1e76dc0f4c9eb3afa49b5eb4d1ee92bc6bbfc997126c752",
+  "inputs": [
+   "net_ain1",
+   "net_ain2",
+   "net_ain3"
+  ],
+  "outputs": [
+   "net_aout1",
+   "net_aout2",
+   "net_aout3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "54ALS33A_52d8e5cb",
+  "case_id": "case-v1-52d8e5cbcbbab246d34b3b753a4fa97810b8b6710ed42a0065dbbd4cbd5ce7ea",
+  "part": "54ALS33A",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_buffer",
+   "pair:Digital Logic/54ALS.lib|d_nor",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "c98db529c90ac9715ba9287021b165ee74afe6cc62cf7faaae727eb3d7001332",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC54F00_89aff6d0",
+  "case_id": "case-v1-89aff6d012a6dcc7531b38fccb7ab0d01b4a3f0d540f2ef8e4b170ff83bb51bd",
+  "part": "MC54F00",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_nand",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "f3aec5aeab5b8badb624f2520c5cb73a60d5492910fafca9067a75ff4c21d33c",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hct02_5c333d32",
+  "case_id": "case-v1-5c333d32b348cebf24d739de9dc461206cab72fdc4da880d6d1faa6392a3638e",
+  "part": "54hct02",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_nor",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "5ec1d6653a97bfb2d626c32f8c8b42f3f08ce004a7e7cf743184619a2df39c5c",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hc04_79a671af",
+  "case_id": "case-v1-79a671af7c0223d0afd963492577265a7afc1528161b9f660af06cb5efd11f1b",
+  "part": "54hc04",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_inverter",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "ee51dba9ea9fd4245b80103bec046a2f7c7eb9aa0ade92a16d3942447424e7d8",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "MC74F08_33fa4f5f",
+  "case_id": "case-v1-33fa4f5f423d979e8d054355cedbb562470b663626ed210dd22ec72af72e8895",
+  "part": "MC74F08",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_and",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "60de9a675eb564bd6339f057baba12a076dc3a290c94435cad498c4492fec34f",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "7473_666aec69",
+  "case_id": "case-v1-666aec691051738c9c73f3c54f2d4eb629cffd2e4a69280360d411e0f582b089",
+  "part": "7473",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 3,
+   "d_or": 1,
+   "d_srlatch": 2,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "logicexp",
+   "pindly",
+   "srff"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_and",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_or",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_srlatch",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "693e33acb334ba58aa350f7109d0ab4d211dbf6ab45c62ffce5933a4af2b1983",
+  "inputs": [
+   "net_1clrbar",
+   "net_1clk",
+   "net_1j",
+   "net_1k"
+  ],
+  "outputs": [
+   "net_1q",
+   "net_1qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "CD4017B_a8c239e5",
+  "case_id": "case-v1-a8c239e52df4995e16f8c6a83bb138dde73fc58275116f2ae857590e69442f66",
+  "part": "CD4017B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 12,
+   "d_dff": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_and",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_dff",
+   "pair:uncategorized/spice_complete/cmos.lib|d_or",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "ff0979bc7bbf46709700b7744b4ce28f6f39cdc59171ac1f977a03638ee39447",
+  "inputs": [
+   "net_clk",
+   "net_clkenbar",
+   "net_reset"
+  ],
+  "outputs": [
+   "net_cout",
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4",
+   "net_q5",
+   "net_q6",
+   "net_q7",
+   "net_q8",
+   "net_q9"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 2000,
+  "stop_ns": 48000,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "74LS83A_04f75152",
+  "case_id": "case-v1-04f75152013dd3fe22fb5088363f291f2ba72d3c08e279c96b3c5d76ef54720d",
+  "part": "74LS83A",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig000.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "68d1996e9749d52ef3fe983b2841691ec86c7a4b14d3a46eb129624afe66c1f5",
+  "inputs": [
+   "net_c0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "outputs": [
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4",
+   "net_c4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74S162_390954bd",
+  "case_id": "case-v1-390954bdf253999c8cd2b5a41bb5f3d33aaa7b12cc22d3c77c37b97d44b3f430",
+  "part": "74S162",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_and",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "d8e446e753643a5329fef126343daf53335ba9138377726b49e06632e7c664a3",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_clrbar",
+   "net_clk",
+   "net_enp",
+   "net_ent",
+   "net_loadbar"
+  ],
+  "outputs": [
+   "net_rco",
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74AC169_89c30977",
+  "case_id": "case-v1-89c3097726712ed4190044a0a195f6f01c5f71f7e46708f2fde17bd3a97a0d0a",
+  "part": "74AC169",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "1556abf76ea17e1d58e460c17c501d4c3bb3df7504e625f4c0f3c8e2c5e1b0c7",
+  "inputs": [
+   "net_u/dbar",
+   "net_cp",
+   "net_p0",
+   "net_p1",
+   "net_p2",
+   "net_p3",
+   "net_cepbar",
+   "net_pebar",
+   "net_cetbar"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_tcbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74S196_8e903934",
+  "case_id": "case-v1-8e90393437847c61bab33506e138542bcef7478b709bf4c1c986f9620a8555b8",
+  "part": "74S196",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_and",
+   "pair:uncategorized/spice_complete/dig195.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig195.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig195.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|dac_bridge"
+  ],
+  "deck_sha256": "f577cfa42ac3dcbd21fd66cbb5a0828638564b547ca287a081397d4f9fa4d40a",
+  "inputs": [
+   "net_clk1",
+   "net_clk2",
+   "net_loadbar",
+   "net_clrbar",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74LS295A_f3359da0",
+  "case_id": "case-v1-f3359da065d1d56b6e4f692784cd7b7ef7afba575cec62e42af852abc15a1926",
+  "part": "74LS295A",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_jkff": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_and",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig250.lib|d_or",
+   "pair:uncategorized/spice_complete/dig250.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "f4288bff8d5a6d8ddea2f3c1fc6c0a72fa567554eaefd20373dbdee962261179",
+  "inputs": [
+   "net_pe",
+   "net_p0",
+   "net_p1",
+   "net_p2",
+   "net_p3",
+   "net_ds",
+   "net_cpbar",
+   "net_oe"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74HCT583_b47f9f7c",
+  "case_id": "case-v1-b47f9f7c16a2a355576d6f6f42fda671db14c8826031b5c1b8e602be4f586c4f",
+  "part": "74HCT583",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_or",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "de8be4e1dfde9623df93bdda85c1e2869c141f568e0e33fec45aa94173ef9124",
+  "inputs": [
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_cn"
+  ],
+  "outputs": [
+   "net_s0",
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_cn4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74ALS638A_b6d1e360",
+  "case_id": "case-v1-b6d1e3600f6e9288befa7a64fbf776d80fac67ff494a1edc4335fad7018d020b",
+  "part": "74ALS638A",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 9,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_tristate": 1
+  },
+  "u_types": [
+   "inv3a",
+   "logicexp",
+   "nanda",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig604.lib|d_tristate"
+  ],
+  "deck_sha256": "37c64e017113988494027ce71ccfce79013b9193e796cd91fbec9da834d83fe6",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74F670_98799d5e",
+  "case_id": "case-v1-98799d5e3dff394a4716fc7532b70d5d47c5cf98bafc80425a4b985bd3282841",
+  "part": "74F670",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dlatch": 4,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|d_or",
+   "pair:uncategorized/spice_complete/dig652.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "53be17321ef8a3a128cf7a1a65b8f8b61ba6b3cb7b8022ab87bd4157c30cd7a3",
+  "inputs": [
+   "net_wa",
+   "net_wb",
+   "net_ra",
+   "net_rb",
+   "net_webar",
+   "net_rebar",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74HCT4510_c97750b1",
+  "case_id": "case-v1-c97750b1db725c4ebbabafb8e8588a96e1228b4db9537d7c79261b8f69452d95",
+  "part": "74HCT4510",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_dff": 4,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig874.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig874.lib|d_or",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "47179b4465c23db82bdad4e85c1b0cd6d56a4f5a176fcf67a2c72510d4488c85",
+  "inputs": [
+   "net_cp",
+   "net_up/dnbar",
+   "net_cebar",
+   "net_mr",
+   "net_pl",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_tcbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "100301_99d19c4f",
+  "case_id": "case-v1-99d19c4f15e27a37accad2ed1410cf958f064cedfa5f71005b6a0511ae2dd236",
+  "part": "100301",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 1,
+   "d_inverter": 1,
+   "d_or": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "buf",
+   "inv",
+   "or",
+   "pulldn"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_inverter",
+   "pair:uncategorized/spice_complete/ecl.lib|d_or",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "5b01388c9fb94bdcdae4c51da8b42a0c9190ccf342f8bd7736257edbf3675cf9",
+  "inputs": [
+   "net_d1a",
+   "net_d2a",
+   "net_d3a",
+   "net_d4a",
+   "net_d5a"
+  ],
+  "outputs": [
+   "net_oa",
+   "net_oabar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "54ALS03B_be86344e",
+  "case_id": "case-v1-be86344e15ae8172c1beefb25a3c5eded747d1f9f95631d891f891dff7a5d7f2",
+  "part": "54ALS03B",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nand": 1,
+   "d_open_c": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_nand",
+   "pair:Digital Logic/54ALS.lib|d_open_c",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "67b6bf0df211dcba44a32a98edd3a8d3655d8e2f8068ab244b22a1e7a22c7fb9",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC54F08_9fe9dedd",
+  "case_id": "case-v1-9fe9dedd25cfae5e1dbf68d009d8a138a9add3968e170f504977ac01e0d4a2b2",
+  "part": "MC54F08",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_and",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "9b4c82e993da01a728a0150686e385a3004f4b862aba0109f0f3dd1e74b30a04",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hct32_89e3967c",
+  "case_id": "case-v1-89e3967cf494610e62a47a8a894e3d163a6e5cb2700a039c6f54a9b39527f3e4",
+  "part": "54hct32",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_or",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "3f166164e03c97de24c900ec6a3b006c8ef5fe3cfcf1322445b4e04c1eb67762",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54HC14_e4bd5c3a",
+  "case_id": "case-v1-e4bd5c3aff6486ad377a0a1629b12c53c40365f3b9e6042eaabc3418c18c8ae0",
+  "part": "54HC14",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_inverter",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "f1fd8fa6dec720fce529dbe8d1500e09efb8f4e63d3529bb64c63cab3c0c0e5b",
+  "inputs": [
+   "in_p"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 11
+ },
+ {
+  "id": "MC74F86_412840b2",
+  "case_id": "case-v1-412840b2b84ac4d0b1cae4e5ec6eaf8790a4da2a552efb8e9ee9df6524a8b9ae",
+  "part": "MC74F86",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_xor",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "5f21b6aabffee2e595bd724ed6a7a32475bbd6e2a0fdb4495db9747a6866a1c8",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "7476_6ff14c1e",
+  "case_id": "case-v1-6ff14c1ee944bcf19c13849f87a11344168b5086ec1d0b1ad04e950c97fa3e0e",
+  "part": "7476",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 3,
+   "d_or": 1,
+   "d_srlatch": 2,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "logicexp",
+   "pindly",
+   "srff"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_and",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_or",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_srlatch",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "29f34bc0ad8f7dba1603bcc487d38b8dea29d652cdccbc1f002f9465ad3b7c7d",
+  "inputs": [
+   "net_1prebar",
+   "net_1clrbar",
+   "net_1clk",
+   "net_1j",
+   "net_1k"
+  ],
+  "outputs": [
+   "net_1q",
+   "net_1qbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 38
+ },
+ {
+  "id": "CD4013B_e0d27164",
+  "case_id": "case-v1-e0d27164d881c5e2eee3f61ed435652c7f2261eea5a7cd914c57d1e8887591c1",
+  "part": "CD4013B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 2,
+   "d_dff": 1,
+   "d_inverter": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "inva",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_dff",
+   "pair:uncategorized/spice_complete/cmos.lib|d_inverter",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "09f3a235de041315fc5a825997becb3c05da57672fa581c324409cdc569304fd",
+  "inputs": [
+   "net_sa",
+   "net_ra",
+   "net_ca",
+   "net_da"
+  ],
+  "outputs": [
+   "net_qa",
+   "net_qabar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 1000,
+  "stop_ns": 24000,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "7497_50d69979",
+  "case_id": "case-v1-50d6997953bb39c95891ad748c29599dc6f3d0426959015d334d23299b6584cb",
+  "part": "7497",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 4,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "62ffac17c93fca5375ff4f01a7518da0c04251cb8deb0e97dd1ac24698019e4a",
+  "inputs": [
+   "net_clk",
+   "net_strobe",
+   "net_eni",
+   "net_uni/cas",
+   "net_clr",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5"
+  ],
+  "outputs": [
+   "net_z",
+   "out_net",
+   "net_eno"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 56
+ },
+ {
+  "id": "74ALS165_3da66754",
+  "case_id": "case-v1-3da6675426492c120bde4e205a249c1022f1bc01132364665af6dd4a7255708d",
+  "part": "74ALS165",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 2,
+   "d_dff": 8,
+   "d_inverter": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "c4c7a1ca1104393ad996df2ad3cfc98e9d1bba1dfd864ecbc6f6ce737f7a93ca",
+  "inputs": [
+   "net_sh/ldbar",
+   "net_clk_inh",
+   "net_clk",
+   "net_ser",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_e",
+   "net_f",
+   "net_g",
+   "net_h"
+  ],
+  "outputs": [
+   "net_qh",
+   "net_qhbar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 59
+ },
+ {
+  "id": "74ALS169B_9e6c759f",
+  "case_id": "case-v1-9e6c759fc9b86c2d84a7f1d48010ba9a704c6adf25f7042da577a2ac4d9ec985",
+  "part": "74ALS169B",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "1038b14dbdd7e11aa110cc26c1b790847c067a713c0a537343f314658e6901b7",
+  "inputs": [
+   "net_u/dbar",
+   "net_clk",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_enpbar",
+   "net_loadbar",
+   "net_entbar"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74196_96f1c121",
+  "case_id": "case-v1-96f1c12113bc3d3c26978daeb97498449c7585b3140703e30cb3f21eb6c21a01",
+  "part": "74196",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_and",
+   "pair:uncategorized/spice_complete/dig195.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig195.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig195.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|dac_bridge"
+  ],
+  "deck_sha256": "193bd701344fa080a3e10c9f1c6575ca80c98132816d68e60c533900096bf36d",
+  "inputs": [
+   "net_clk1",
+   "net_clk2",
+   "net_loadbar",
+   "net_clrbar",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74LS283_23238b5f",
+  "case_id": "case-v1-23238b5f4b7fcf10ec753f5105b76e1d76384c9bf11c939273289f881d0a9ecd",
+  "part": "74LS283",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_and",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig250.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig250.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "a5b248e1a82d24250a3d9bac33ee1b008343fc087e046f1cfb0a0d66bc20ed47",
+  "inputs": [
+   "net_c0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "outputs": [
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4",
+   "net_c4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74F583_ffb19fe6",
+  "case_id": "case-v1-ffb19fe64da7576cd06799d4946086d0dedb0faf1180cd39c70390672e88597f",
+  "part": "74F583",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_or",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "4d20f42297022484088749adad46e2de375d30d1619353907791968185bf72a1",
+  "inputs": [
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_cn"
+  ],
+  "outputs": [
+   "net_s0",
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_cn4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74ALS642A_02af7764",
+  "case_id": "case-v1-02af77649abb8d060dd14db8131367f46954ec314c60dc69e379327c59b2e3a6",
+  "part": "74ALS642A",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 17,
+   "d_nand": 1,
+   "d_nor": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor"
+  ],
+  "deck_sha256": "18ad398c6574da9121c3db83942a42d1cf1e894685fe91ab2eefd64381876f10",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74HCT670_aac922eb",
+  "case_id": "case-v1-aac922eb75aab29e9bc944fd04615bcd3c27f8ed7edf908ff47bf189154e2df7",
+  "part": "74HCT670",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dlatch": 4,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|d_or",
+   "pair:uncategorized/spice_complete/dig652.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "620b4c1fa67c01c31a95af68583c909c43019f08a5f93de2075dbd8dd0d01fc8",
+  "inputs": [
+   "net_wa",
+   "net_wb",
+   "net_ra",
+   "net_rb",
+   "net_webar",
+   "net_rebar",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74HC4518_2fb31422",
+  "case_id": "case-v1-2fb31422c23187fcdcfc1bec0b53f44afd78c0b3e53cdc0dfc277a12e7512c78",
+  "part": "74HC4518",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_dff": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig874.lib|d_or",
+   "pair:uncategorized/spice_complete/dig874.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "3f6c929cadc05130509c56082e6e9fd1677922b3586480a042a078a4cb66a81d",
+  "inputs": [
+   "net_cp0",
+   "net_cp1bar",
+   "net_mr"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "100175_01105c44",
+  "case_id": "case-v1-01105c449ed5ca01e40cd2cffa90ef9f01c1cc3342d758ea3947a0be1ef31bd9",
+  "part": "100175",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 6,
+   "d_dlatch": 1,
+   "d_nor": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly",
+   "pulldn"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/ecl.lib|d_nor",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "7045914ba200be1289365d5fe42004ea320225ccec6271c540352e6b227de4a2",
+  "inputs": [
+   "net_e1",
+   "net_e2",
+   "net_c",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3",
+   "net_d4"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "54ALS09_ca5027fd",
+  "case_id": "case-v1-ca5027fd914a09fd71f1e884ab293f679047fb5125b38dd96f8ad534502b6c91",
+  "part": "54ALS09",
+  "library": "Digital Logic/54ALS.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_open_c": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54ALS.lib|adc_bridge",
+   "pair:Digital Logic/54ALS.lib|d_and",
+   "pair:Digital Logic/54ALS.lib|d_open_c",
+   "pair:Digital Logic/54ALS.lib|dac_bridge"
+  ],
+  "deck_sha256": "247435c9c5c19c41833ba368e09403b6481bbd132c7a082bf34f3a05b0856a97",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 200,
+  "stop_ns": 4800,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC54F86_c8b647f5",
+  "case_id": "case-v1-c8b647f5398267181352a2ba192cd58d4b6431864f64214c72d75551b30459c7",
+  "part": "MC54F86",
+  "library": "Digital Logic/54fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54fxx.lib|adc_bridge",
+   "pair:Digital Logic/54fxx.lib|d_xor",
+   "pair:Digital Logic/54fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "9692a133e11f9cff7feb82df8960b3dcb7e12609183e431d0195b4353d56f276",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hct00_9b064b7b",
+  "case_id": "case-v1-9b064b7b6952ab416906b35ff0194c6a0ac4fc033d18c3bb1ca4e248fb93f10c",
+  "part": "54hct00",
+  "library": "Digital Logic/54hctxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hctxx.lib|adc_bridge",
+   "pair:Digital Logic/54hctxx.lib|d_nand",
+   "pair:Digital Logic/54hctxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "60dd4cb2790fcdd025a6422e706f89a891949e43f6f2563d40e314c59db5726e",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "54hc08_24f672b1",
+  "case_id": "case-v1-24f672b1666e19169d6439bc54efd9691691eb382a2c27d5a28aae4317e8b72a",
+  "part": "54hc08",
+  "library": "Digital Logic/54hcxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/54hcxx.lib|adc_bridge",
+   "pair:Digital Logic/54hcxx.lib|d_and",
+   "pair:Digital Logic/54hcxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "76562600dbede9ed2613e9e969cf153d4a713b7e444b22feab569fcb81ee0e31",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "MC74F32_d657b918",
+  "case_id": "case-v1-d657b918e849673dfb920e828348fbaa682b29d648706fe5d393dcb2f23ea347",
+  "part": "MC74F32",
+  "library": "Digital Logic/74fxx.lib",
+  "category": "A",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [],
+  "stage": "pairs",
+  "covers": [
+   "pair:Digital Logic/74fxx.lib|adc_bridge",
+   "pair:Digital Logic/74fxx.lib|d_or",
+   "pair:Digital Logic/74fxx.lib|dac_bridge"
+  ],
+  "deck_sha256": "4b164e8b2d8dcc6bc487c55e9a967d652298d2dd3e0c5fb980cadcfe3c306f02",
+  "inputs": [
+   "net_in1",
+   "net_in2"
+  ],
+  "outputs": [
+   "out_net"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "7493A_62328079",
+  "case_id": "case-v1-62328079577a63f0ec6a581295ce7713b0a373f280803877420316dc8c251639",
+  "part": "7493A",
+  "library": "uncategorized/spice_complete/Digdemo.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "nand",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/Digdemo.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_buffer",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_inverter",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_jkff",
+   "pair:uncategorized/spice_complete/Digdemo.lib|d_nand",
+   "pair:uncategorized/spice_complete/Digdemo.lib|dac_bridge"
+  ],
+  "deck_sha256": "93f044ae8c9f0f8c43d0bb4d02e1bca0afe147ba319ed703acd22c21ae9fe726",
+  "inputs": [
+   "net_r01",
+   "net_r02",
+   "net_cka",
+   "net_ckb"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 34
+ },
+ {
+  "id": "CD4024B_4dab0586",
+  "case_id": "case-v1-4dab0586baafbc63f1d2337c61a63ca12522c377b1758f92d149418a04be4af6",
+  "part": "CD4024B",
+  "library": "uncategorized/spice_complete/cmos.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_buffer": 8,
+   "d_inverter": 2,
+   "d_jkff": 7,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "inv",
+   "jkff",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/cmos.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/cmos.lib|d_buffer",
+   "pair:uncategorized/spice_complete/cmos.lib|d_inverter",
+   "pair:uncategorized/spice_complete/cmos.lib|d_jkff",
+   "pair:uncategorized/spice_complete/cmos.lib|dac_bridge"
+  ],
+  "deck_sha256": "3cca1777127897ecb683208ca56ccc2914329bbfc98b90f80d55f33c95baddb2",
+  "inputs": [
+   "net_clk",
+   "net_reset"
+  ],
+  "outputs": [
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q4",
+   "net_q5",
+   "net_q6",
+   "net_q7"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 1000,
+  "stop_ns": 24000,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "7483A_ae06bab9",
+  "case_id": "case-v1-ae06bab9c44151c0f2050c1ad43d767427abbd7379bf3bcf4a87e99e53fa9f75",
+  "part": "7483A",
+  "library": "uncategorized/spice_complete/dig000.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig000.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig000.lib|d_and",
+   "pair:uncategorized/spice_complete/dig000.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig000.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig000.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig000.lib|dac_bridge"
+  ],
+  "deck_sha256": "be0bdd3aa424813804940c187a41f453c7c15dd99899e87a468fc167a835c861",
+  "inputs": [
+   "net_c0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4"
+  ],
+  "outputs": [
+   "net_s1",
+   "net_s2",
+   "net_s3",
+   "net_s4",
+   "net_c4"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74S163_409fca5c",
+  "case_id": "case-v1-409fca5c75489af7d8aa1e57bce316aa4b2d8da2af61d93c54b131b78c1a9646",
+  "part": "74S163",
+  "library": "uncategorized/spice_complete/dig150.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_or": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig150.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig150.lib|d_and",
+   "pair:uncategorized/spice_complete/dig150.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig150.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig150.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig150.lib|d_or",
+   "pair:uncategorized/spice_complete/dig150.lib|dac_bridge"
+  ],
+  "deck_sha256": "8af1e389981dfac2063f499a9ed4b7c7668249adb2405af76d61dbf99fa159b4",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_clrbar",
+   "net_clk",
+   "net_enp",
+   "net_ent",
+   "net_loadbar"
+  ],
+  "outputs": [
+   "net_rco",
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 50
+ },
+ {
+  "id": "74AS168_bcc7e8c2",
+  "case_id": "case-v1-bcc7e8c2b2e76cf18795a8c0e39ec57786aaeda4ea451b598c20f571f82b8ee5",
+  "part": "74AS168",
+  "library": "uncategorized/spice_complete/dig167.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 6,
+   "d_jkff": 1,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig167.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig167.lib|d_and",
+   "pair:uncategorized/spice_complete/dig167.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig167.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig167.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig167.lib|d_or",
+   "pair:uncategorized/spice_complete/dig167.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig167.lib|dac_bridge"
+  ],
+  "deck_sha256": "3d08c0e07dac9e9766f4281fbc7b8147bca6c72c21db85755759bf901795a1ce",
+  "inputs": [
+   "net_u/dbar",
+   "net_clk",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d",
+   "net_enpbar",
+   "net_loadbar",
+   "net_entbar"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd",
+   "net_rcobar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 50,
+  "library_copy": "dig167.no_analysis.lib"
+ },
+ {
+  "id": "74LS196_b3a3ee7f",
+  "case_id": "case-v1-b3a3ee7f8f6922a51021b20c53a2d32fd54a6af11307a4231164dc09c69dbfeb",
+  "part": "74LS196",
+  "library": "uncategorized/spice_complete/dig195.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_inverter": 1,
+   "d_jkff": 4,
+   "d_nand": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "jkff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig195.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig195.lib|d_and",
+   "pair:uncategorized/spice_complete/dig195.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig195.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig195.lib|d_jkff",
+   "pair:uncategorized/spice_complete/dig195.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig195.lib|dac_bridge"
+  ],
+  "deck_sha256": "b4ea77ee1d859d6553b5c07b5fa5504f186962899f1b66695c86eb80e58331d4",
+  "inputs": [
+   "net_clk1",
+   "net_clk2",
+   "net_loadbar",
+   "net_clrbar",
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_d"
+  ],
+  "outputs": [
+   "net_qa",
+   "out_net",
+   "net_qc",
+   "net_qd"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 47
+ },
+ {
+  "id": "74F379_30642885",
+  "case_id": "case-v1-30642885feb8b390bf9c663f0317a4871858c3e1f48d4b30386f8b266e38a284",
+  "part": "74F379",
+  "library": "uncategorized/spice_complete/dig250.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 8,
+   "d_dff": 1,
+   "d_inverter": 1,
+   "d_nor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "and",
+   "constraint",
+   "dff",
+   "inv",
+   "nora",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig250.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig250.lib|d_and",
+   "pair:uncategorized/spice_complete/dig250.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig250.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig250.lib|d_inverter",
+   "pair:uncategorized/spice_complete/dig250.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig250.lib|dac_bridge"
+  ],
+  "deck_sha256": "fcac0d0255abab6653c14ad2cc96da0e232ad19a3cbf8ed51ddcd47ef80d8dcb",
+  "inputs": [
+   "net_ebar",
+   "net_cp",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3",
+   "net_q0bar",
+   "net_q1bar",
+   "net_q2bar",
+   "net_q3bar"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 41
+ },
+ {
+  "id": "74S381_a6dbb9c5",
+  "case_id": "case-v1-a6dbb9c5e7a89b1dde68f88c0e4fd741568ff088d56d3adedec6d1436fdfb259",
+  "part": "74S381",
+  "library": "uncategorized/spice_complete/dig381.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 7,
+   "d_nand": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_xnor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig381.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig381.lib|d_and",
+   "pair:uncategorized/spice_complete/dig381.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nand",
+   "pair:uncategorized/spice_complete/dig381.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig381.lib|d_or",
+   "pair:uncategorized/spice_complete/dig381.lib|d_xnor",
+   "pair:uncategorized/spice_complete/dig381.lib|dac_bridge"
+  ],
+  "deck_sha256": "7b609795dc96b638a879aed421ec4dc2b7f4b8fa9e4267b6ac7a49c5e1a62f3b",
+  "inputs": [
+   "net_s0",
+   "net_s1",
+   "net_s2",
+   "net_cn",
+   "net_a0",
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_b0",
+   "net_b1",
+   "net_b2",
+   "net_b3"
+  ],
+  "outputs": [
+   "net_gbar",
+   "net_pbar",
+   "net_f0",
+   "net_f1",
+   "net_f2",
+   "net_f3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 59
+ },
+ {
+  "id": "74HC640_0ab7a34a",
+  "case_id": "case-v1-0ab7a34a1b781807f2d490b7d6d6b9ac392041ba9c8c441a520d9e9d5cf3580e",
+  "part": "74HC640",
+  "library": "uncategorized/spice_complete/dig604.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "bidi_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_nor": 1,
+   "d_tristate": 2
+  },
+  "u_types": [
+   "inv3a",
+   "logicexp"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig604.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/dig604.lib|d_and",
+   "pair:uncategorized/spice_complete/dig604.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig604.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig604.lib|d_tristate"
+  ],
+  "deck_sha256": "75ae5813fad0df9c05745129ceb99571c91b1870a48f803d0065739ff3b0d9ce",
+  "inputs": [
+   "net_gbar",
+   "net_dir"
+  ],
+  "outputs": [
+   "net_a1",
+   "net_a2",
+   "net_a3",
+   "net_a4",
+   "net_a5",
+   "net_a6",
+   "net_a7",
+   "net_a8",
+   "net_b1",
+   "net_b2",
+   "net_b3",
+   "net_b4",
+   "net_b5",
+   "net_b6",
+   "net_b7",
+   "net_b8"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 22
+ },
+ {
+  "id": "74HC670_f412ab8c",
+  "case_id": "case-v1-f412ab8cd310f2e8544aad1e58529c8a5b8d6d5e34172b929d9c2437f306572a",
+  "part": "74HC670",
+  "library": "uncategorized/spice_complete/dig652.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 1,
+   "d_dlatch": 4,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_tristate": 4,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dltch",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig652.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig652.lib|d_and",
+   "pair:uncategorized/spice_complete/dig652.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig652.lib|d_dlatch",
+   "pair:uncategorized/spice_complete/dig652.lib|d_nor",
+   "pair:uncategorized/spice_complete/dig652.lib|d_or",
+   "pair:uncategorized/spice_complete/dig652.lib|d_tristate",
+   "pair:uncategorized/spice_complete/dig652.lib|dac_bridge"
+  ],
+  "deck_sha256": "636d22f1b4995c57f0a026a071481c4a5b621a2322a7519b29bf5d2b80cee4e6",
+  "inputs": [
+   "net_wa",
+   "net_wb",
+   "net_ra",
+   "net_rb",
+   "net_webar",
+   "net_rebar",
+   "net_d0",
+   "net_d1",
+   "net_d2",
+   "net_d3"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 50,
+  "stop_ns": 1200,
+  "unknown_models": [],
+  "input_transitions": 53
+ },
+ {
+  "id": "74HCT4518_3c2d56f4",
+  "case_id": "case-v1-3c2d56f4d0e6ea7c63ce29e7ae1bc79728ebcfc11e5e4ebf894f823a2222fb88",
+  "part": "74HCT4518",
+  "library": "uncategorized/spice_complete/dig874.lib",
+  "category": "U",
+  "code_models": {
+   "adc_bridge": 1,
+   "d_and": 1,
+   "d_buffer": 5,
+   "d_dff": 1,
+   "d_or": 1,
+   "d_xor": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "constraint",
+   "dff",
+   "logicexp",
+   "pindly"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/dig874.lib|adc_bridge",
+   "pair:uncategorized/spice_complete/dig874.lib|d_and",
+   "pair:uncategorized/spice_complete/dig874.lib|d_buffer",
+   "pair:uncategorized/spice_complete/dig874.lib|d_dff",
+   "pair:uncategorized/spice_complete/dig874.lib|d_or",
+   "pair:uncategorized/spice_complete/dig874.lib|d_xor",
+   "pair:uncategorized/spice_complete/dig874.lib|dac_bridge"
+  ],
+  "deck_sha256": "3323a621a6ae2bf598f2f196cefa11667511cd102dca166febc81aa8cebd7da2",
+  "inputs": [
+   "net_cp0",
+   "net_cp1bar",
+   "net_mr"
+  ],
+  "outputs": [
+   "net_q0",
+   "net_q1",
+   "net_q2",
+   "net_q3"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 100,
+  "stop_ns": 2400,
+  "unknown_models": [],
+  "input_transitions": 29
+ },
+ {
+  "id": "10164_3dd95193",
+  "case_id": "case-v1-3dd95193c85a4a31d0f58f1fa81eeb61b4433948a5203f08f0fba1492141bf50",
+  "part": "10164",
+  "library": "uncategorized/spice_complete/ecl.lib",
+  "category": "U",
+  "code_models": {
+   "bidi_bridge": 1,
+   "d_buffer": 1,
+   "d_nor": 1,
+   "d_or": 1,
+   "d_pulldown": 1,
+   "dac_bridge": 1
+  },
+  "u_types": [
+   "logicexp",
+   "pindly",
+   "pulldn"
+  ],
+  "stage": "pairs",
+  "covers": [
+   "pair:uncategorized/spice_complete/ecl.lib|bidi_bridge",
+   "pair:uncategorized/spice_complete/ecl.lib|d_buffer",
+   "pair:uncategorized/spice_complete/ecl.lib|d_nor",
+   "pair:uncategorized/spice_complete/ecl.lib|d_or",
+   "pair:uncategorized/spice_complete/ecl.lib|d_pulldown",
+   "pair:uncategorized/spice_complete/ecl.lib|dac_bridge"
+  ],
+  "deck_sha256": "2bdc9ddc64a39030c61fca099e10aa20604adcafeaa8877333f8a81e6f29aca4",
+  "inputs": [
+   "in_p",
+   "in_m",
+   "net_c",
+   "net_enable",
+   "net_x0",
+   "net_x1",
+   "net_x2",
+   "net_x3",
+   "net_x4",
+   "net_x5",
+   "net_x6",
+   "net_x7"
+  ],
+  "outputs": [
+   "net_z"
+  ],
+  "supplies": [],
+  "level": 5.0,
+  "unit_ns": 20,
+  "stop_ns": 480,
+  "unknown_models": [],
+  "input_transitions": 59
+ }
+]

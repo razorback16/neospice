@@ -1,0 +1,9 @@
+* Transient reference: Test subcircuit MC74F32
+.include "__KICAD_MODELS_ROOT__/Digital Logic/74fxx.lib"
+X1 net_in1 net_in2 out_net MC74F32
+VI0 net_in1 0 PULSE(0 5 20n 1n 1n 39n 80n)
+VI1 net_in2 0 PULSE(0 5 20n 1n 1n 19n 80n)
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.tran 1n 480n
+.end

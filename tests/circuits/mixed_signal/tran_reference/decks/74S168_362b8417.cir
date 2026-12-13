@@ -1,0 +1,24 @@
+* Transient reference: Test subcircuit 74S168
+.include "__DECK_DIR__/../libs/dig167.no_analysis.lib"
+X1 net_u/dbar net_clk in_p in_m net_c net_d net_enpbar net_loadbar net_entbar net_qa out_net net_qc net_qd net_rcobar 74S168
+VI0 net_u/dbar 0 PULSE(0 5 50n 1n 1n 99n 200n)
+VI1 net_clk 0 PULSE(0 5 50n 1n 1n 49n 200n)
+VI2 in_p 0 PULSE(0 5 75n 1n 1n 149n 300n)
+VI3 in_m 0 PULSE(0 5 88n 1n 1n 199n 400n)
+VI4 net_c 0 PULSE(0 5 50n 1n 1n 249n 500n)
+VI5 net_d 0 PULSE(0 5 62n 1n 1n 299n 600n)
+VI6 net_enpbar 0 PULSE(0 5 75n 1n 1n 299n 600n)
+VI7 net_loadbar 0 PULSE(0 5 88n 1n 1n 299n 600n)
+VI8 net_entbar 0 PULSE(0 5 50n 1n 1n 299n 600n)
+RL0 net_qa 0 10k
+CL0 net_qa 0 10p
+RL1 out_net 0 10k
+CL1 out_net 0 10p
+RL2 net_qc 0 10k
+CL2 net_qc 0 10p
+RL3 net_qd 0 10k
+CL3 net_qd 0 10p
+RL4 net_rcobar 0 10k
+CL4 net_rcobar 0 10p
+.tran 2n 1200n
+.end

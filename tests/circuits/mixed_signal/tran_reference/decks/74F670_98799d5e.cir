@@ -1,0 +1,23 @@
+* Transient reference: Test subcircuit 74F670
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig652.lib"
+X1 net_wa net_wb net_ra net_rb net_webar net_rebar net_d0 net_d1 net_d2 net_d3 net_q0 net_q1 net_q2 net_q3 74F670
+VI0 net_wa 0 PULSE(0 5 20n 1n 1n 39n 80n)
+VI1 net_wb 0 PULSE(0 5 20n 1n 1n 19n 80n)
+VI2 net_ra 0 PULSE(0 5 30n 1n 1n 59n 120n)
+VI3 net_rb 0 PULSE(0 5 35n 1n 1n 79n 160n)
+VI4 net_webar 0 PULSE(0 5 20n 1n 1n 99n 200n)
+VI5 net_rebar 0 PULSE(0 5 25n 1n 1n 119n 240n)
+VI6 net_d0 0 PULSE(0 5 30n 1n 1n 119n 240n)
+VI7 net_d1 0 PULSE(0 5 35n 1n 1n 119n 240n)
+VI8 net_d2 0 PULSE(0 5 20n 1n 1n 119n 240n)
+VI9 net_d3 0 PULSE(0 5 25n 1n 1n 119n 240n)
+RL0 net_q0 0 10k
+CL0 net_q0 0 10p
+RL1 net_q1 0 10k
+CL1 net_q1 0 10p
+RL2 net_q2 0 10k
+CL2 net_q2 0 10p
+RL3 net_q3 0 10k
+CL3 net_q3 0 10p
+.tran 1n 480n
+.end

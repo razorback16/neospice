@@ -1,0 +1,8 @@
+* Transient reference: Test subcircuit 54hct04
+.include "__KICAD_MODELS_ROOT__/Digital Logic/54hctxx.lib"
+X1 in_p out_net 54hct04
+VI0 in_p 0 PULSE(0 5 100n 1n 1n 199n 400n)
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.tran 5n 2400n
+.end

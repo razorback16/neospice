@@ -1,0 +1,14 @@
+* Transient reference: Test subcircuit MC74F109
+.include "__KICAD_MODELS_ROOT__/Digital Logic/74fxx.lib"
+X1 net_clk net_prebar net_clrbar net_j net_kbar out_net net_qbar MC74F109
+VI0 net_clk 0 PULSE(0 5 50n 1n 1n 99n 200n)
+VI1 net_prebar 0 PULSE(0 5 50n 1n 1n 49n 200n)
+VI2 net_clrbar 0 PULSE(0 5 75n 1n 1n 149n 300n)
+VI3 net_j 0 PULSE(0 5 88n 1n 1n 199n 400n)
+VI4 net_kbar 0 PULSE(0 5 50n 1n 1n 249n 500n)
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+RL1 net_qbar 0 10k
+CL1 net_qbar 0 10p
+.tran 2n 1200n
+.end

@@ -1,0 +1,14 @@
+* Transient reference: Test subcircuit 100135
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/ecl.lib"
+X1 net_c0 net_s0 net_cp0 net_j0 net_k0 net_q0 net_q0bar 100135
+VI0 net_c0 0 PULSE(0 5 20n 1n 1n 39n 80n)
+VI1 net_s0 0 PULSE(0 5 20n 1n 1n 19n 80n)
+VI2 net_cp0 0 PULSE(0 5 30n 1n 1n 59n 120n)
+VI3 net_j0 0 PULSE(0 5 35n 1n 1n 79n 160n)
+VI4 net_k0 0 PULSE(0 5 20n 1n 1n 99n 200n)
+RL0 net_q0 0 10k
+CL0 net_q0 0 10p
+RL1 net_q0bar 0 10k
+CL1 net_q0bar 0 10p
+.tran 1n 480n
+.end

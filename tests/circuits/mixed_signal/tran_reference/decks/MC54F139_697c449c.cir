@@ -1,0 +1,16 @@
+* Transient reference: Test subcircuit MC54F139
+.include "__KICAD_MODELS_ROOT__/Digital Logic/54fxx.lib"
+X1 in_p in_m net_gb net_y0 net_y1 net_y2 net_y3 MC54F139
+VI0 in_p 0 PULSE(0 5 50n 1n 1n 99n 200n)
+VI1 in_m 0 PULSE(0 5 50n 1n 1n 49n 200n)
+VI2 net_gb 0 PULSE(0 5 75n 1n 1n 149n 300n)
+RL0 net_y0 0 10k
+CL0 net_y0 0 10p
+RL1 net_y1 0 10k
+CL1 net_y1 0 10p
+RL2 net_y2 0 10k
+CL2 net_y2 0 10p
+RL3 net_y3 0 10k
+CL3 net_y3 0 10p
+.tran 2n 1200n
+.end

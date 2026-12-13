@@ -1,0 +1,30 @@
+* Transient reference: Test subcircuit CD4017B
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/cmos.lib"
+X1 net_clk net_clkenbar net_reset net_cout net_q0 net_q1 net_q2 net_q3 net_q4 net_q5 net_q6 net_q7 net_q8 net_q9 CD4017B
+VI0 net_clk 0 PULSE(0 5 2000n 1n 1n 3999n 8000n)
+VI1 net_clkenbar 0 PULSE(0 5 2000n 1n 1n 1999n 8000n)
+VI2 net_reset 0 PULSE(0 5 3000n 1n 1n 5999n 12000n)
+RL0 net_cout 0 10k
+CL0 net_cout 0 10p
+RL1 net_q0 0 10k
+CL1 net_q0 0 10p
+RL2 net_q1 0 10k
+CL2 net_q1 0 10p
+RL3 net_q2 0 10k
+CL3 net_q2 0 10p
+RL4 net_q3 0 10k
+CL4 net_q3 0 10p
+RL5 net_q4 0 10k
+CL5 net_q4 0 10p
+RL6 net_q5 0 10k
+CL6 net_q5 0 10p
+RL7 net_q6 0 10k
+CL7 net_q6 0 10p
+RL8 net_q7 0 10k
+CL8 net_q7 0 10p
+RL9 net_q8 0 10k
+CL9 net_q8 0 10p
+RL10 net_q9 0 10k
+CL10 net_q9 0 10p
+.tran 100n 48000n
+.end

@@ -1,0 +1,14 @@
+* Transient reference: Test subcircuit 10212
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/ecl.lib"
+X1 net_ain1 net_ain2 net_ain3 net_aout1 net_aout2 net_aout3 10212
+VI0 net_ain1 0 PULSE(0 5 20n 1n 1n 39n 80n)
+VI1 net_ain2 0 PULSE(0 5 20n 1n 1n 19n 80n)
+VI2 net_ain3 0 PULSE(0 5 30n 1n 1n 59n 120n)
+RL0 net_aout1 0 10k
+CL0 net_aout1 0 10p
+RL1 net_aout2 0 10k
+CL1 net_aout2 0 10p
+RL2 net_aout3 0 10k
+CL2 net_aout3 0 10p
+.tran 1n 480n
+.end

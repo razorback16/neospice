@@ -1,0 +1,11 @@
+* Transient reference: Test subcircuit 74H51
+.include "__KICAD_MODELS_ROOT__/uncategorized/spice_complete/dig000.lib"
+VCC vcc_net 0 5
+VEE vee_net 0 -5
+X1 in_p in_m vcc_net vee_net out_net 74H51
+VI0 in_p 0 PULSE(0 5 50n 1n 1n 99n 200n)
+VI1 in_m 0 PULSE(0 5 50n 1n 1n 49n 200n)
+RL0 out_net 0 10k
+CL0 out_net 0 10p
+.tran 2n 1200n
+.end
