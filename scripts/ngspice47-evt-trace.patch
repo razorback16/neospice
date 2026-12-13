@@ -1,7 +1,7 @@
 diff -ruN a/src/include/ngspice/evttrace.h b/src/include/ngspice/evttrace.h
 --- a/src/include/ngspice/evttrace.h
 +++ b/src/include/ngspice/evttrace.h
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,90 @@
 +#ifndef ngspice_EVTTRACE_H
 +#define ngspice_EVTTRACE_H
 +
@@ -30,6 +30,12 @@ diff -ruN a/src/include/ngspice/evttrace.h b/src/include/ngspice/evttrace.h
 +#define EVT_TRACE_ON \
 +    (evt_trace_state > 0 || (evt_trace_state == 0 && evt_trace_init()))
 +#define EVT_TRACE(call) do { if (EVT_TRACE_ON) { call; } } while (0)
++
++/* Set inside DCtran while a circuit with event instances runs its
++ * transient; the breakpoint and truncation hooks below write only then. */
++extern int evt_trace_in_tran;
++#define EVT_TRACE_TRAN(call) \
++    do { if (evt_trace_in_tran && EVT_TRACE_ON) { call; } } while (0)
 +
 +void evt_trace_analysis(CKTcircuit *ckt, const char *name);
 +void evt_trace_history(CKTcircuit *ckt, const char *name, int rc);
@@ -77,7 +83,128 @@ diff -ruN a/src/include/ngspice/evttrace.h b/src/include/ngspice/evttrace.h
 +void evt_trace_step_outcome(CKTcircuit *ckt, const char *kind,
 +                            const char *outcome, int conv, double time);
 +
++void evt_trace_set_break(CKTcircuit *ckt, double time, const char *result,
++                         int index);
++void evt_trace_clr_break(CKTcircuit *ckt, double removed);
++void evt_trace_temp_bkpt(CKTcircuit *ckt, double time, int rc,
++                         const char *reason);
++void evt_trace_perm_bkpt(CKTcircuit *ckt, double time, const char *path);
++void evt_trace_trunc(CKTcircuit *ckt, double newdelta);
++
 +#endif
+diff -ruN a/src/spicelib/analysis/cktclrbk.c b/src/spicelib/analysis/cktclrbk.c
+--- a/src/spicelib/analysis/cktclrbk.c
++++ b/src/spicelib/analysis/cktclrbk.c
+@@ -12,6 +12,9 @@
+ #include "ngspice/ngspice.h"
+ #include "ngspice/cktdefs.h"
+ #include "ngspice/sperror.h"
++#ifdef XSPICE
++#include "ngspice/evttrace.h"
++#endif
+ 
+ 
+ 
+@@ -20,6 +23,9 @@
+ {
+     double *tmp;
+     int j;
++#ifdef XSPICE
++    double removed = ckt->CKTbreaks[0];
++#endif
+ 
+     if(ckt->CKTbreakSize >2) {
+         tmp = TMALLOC(double, ckt->CKTbreakSize - 1);
+@@ -34,5 +40,8 @@
+         ckt->CKTbreaks[0] = ckt->CKTbreaks[1];
+         ckt->CKTbreaks[1] = ckt->CKTfinalTime;
+     }
++#ifdef XSPICE
++    EVT_TRACE_TRAN(evt_trace_clr_break(ckt, removed));
++#endif
+     return(OK);
+ }
+diff -ruN a/src/spicelib/analysis/cktsetbk.c b/src/spicelib/analysis/cktsetbk.c
+--- a/src/spicelib/analysis/cktsetbk.c
++++ b/src/spicelib/analysis/cktsetbk.c
+@@ -13,6 +13,9 @@
+ #include "ngspice/cktdefs.h"
+ #include "ngspice/ifsim.h"
+ #include "ngspice/sperror.h"
++#ifdef XSPICE
++#include "ngspice/evttrace.h"
++#endif
+ 
+ /* define to enable breakpoint trace code */
+ /* #define TRACE_BREAKPOINT */
+@@ -33,11 +36,17 @@
+ #ifdef TRACE_BREAKPOINT // #if (1)
+         fprintf(stderr, "Warning: Setting a new breakpoint at %e is ignored,\n    as current time is %e\n", time, ckt->CKTtime);
+ #endif
++#ifdef XSPICE
++        EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "now", -1));
++#endif
+         return (OK);
+     }
+ 
+     if(ckt->CKTtime > time) {
+         SPfrontEnd->IFerrorf (ERR_PANIC, "breakpoint in the past - HELP!");
++#ifdef XSPICE
++        EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "past", -1));
++#endif
+         return(E_INTERN);
+     }
+     for(i=0;i<ckt->CKTbreakSize;i++) {
+@@ -50,6 +59,9 @@
+ 		CKTbreakDump(ckt);
+ #endif		
+                 ckt->CKTbreaks[i] = time;
++#ifdef XSPICE
++                EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "replace", i));
++#endif
+                 return(OK);
+             }
+             if(i>0 && time-ckt->CKTbreaks[i-1] <= ckt->CKTminBreak) {
+@@ -58,6 +70,9 @@
+                 printf("[t:%e] \t %e skipped\n", ckt->CKTtime, time);
+ 		CKTbreakDump(ckt);
+ #endif			
++#ifdef XSPICE
++                EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "skip", -1));
++#endif
+                 return(OK);
+             }
+             /* fits in middle - new array & insert */
+@@ -78,6 +93,9 @@
+             ckt->CKTbreakSize++;
+             ckt->CKTbreaks=tmp;
+ 
++#ifdef XSPICE
++            EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "insert", i));
++#endif
+             return(OK);
+         }
+     }
+@@ -88,6 +106,9 @@
+                 printf("[t:%e] \t %e skipped (at the end)\n", ckt->CKTtime, time);
+                 CKTbreakDump(ckt);
+ #endif	
++#ifdef XSPICE
++        EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "skip_end", -1));
++#endif
+         return(OK);
+     }
+     /* fits at end - grow array & add on */
+@@ -98,5 +119,9 @@
+                 printf("[t:%e] \t %e added at end\n", ckt->CKTtime, time);
+ 		CKTbreakDump(ckt);
+ #endif    
++#ifdef XSPICE
++    EVT_TRACE_TRAN(evt_trace_set_break(ckt, time, "append",
++                                       ckt->CKTbreakSize - 1));
++#endif
+     return(OK);
+ }
 diff -ruN a/src/spicelib/analysis/dcop.c b/src/spicelib/analysis/dcop.c
 --- a/src/spicelib/analysis/dcop.c
 +++ b/src/spicelib/analysis/dcop.c
@@ -117,15 +244,43 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
  #endif
  
  #ifdef SHARED_MODULE
-@@ -222,6 +224,7 @@
+@@ -63,10 +65,23 @@
+ } while(0)
  
-         /* Call EVTop if event-driven instances exist */
-         if(ckt->evt->counts.num_insts != 0) {
+ 
++static int DCtran_body(CKTcircuit *ckt, int restart);
++
++/* The event-trace flag evt_trace_in_tran is set inside DCtran_body and
++   cleared here, on every return of DCtran. */
+ int
+ DCtran(CKTcircuit *ckt,
+        int restart)   /* forced restart flag */
+ {
++    int rc = DCtran_body(ckt, restart);
++    evt_trace_in_tran = 0;
++    return rc;
++}
++
++static int
++DCtran_body(CKTcircuit *ckt,
++       int restart)   /* forced restart flag */
++{
+     TRANan *job = (TRANan *) ckt->CKTcurJob;
+ 
+     int i;
+@@ -199,6 +214,11 @@
+ 
+         have_autostop = cp_getvar("autostop", CP_BOOL, NULL, 0);
+ 
++        if(ckt->evt->counts.num_insts != 0) {
 +            EVT_TRACE(evt_trace_analysis(ckt, "tran"));
-             /* use new DCOP algorithm */
-             converged = EVTop(ckt,
-                         (ckt->CKTmode & MODEUIC) | MODETRANOP | MODEINITJCT,
-@@ -265,6 +268,7 @@
++            evt_trace_in_tran = 1;
++        }
++
+ /* Add breakpoints here which have been requested by the user setting the
+    stop command as 'stop when time = xx'.
+    Get data from the global dbs data base.
+@@ -265,6 +285,7 @@
          /* return upon failure to converge during op */
          if (converged != 0) {
              SPfrontEnd->OUTendPlot(job->TRANplot);
@@ -133,7 +288,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
              return(converged);
          }
  #ifdef XSPICE
-@@ -450,6 +454,7 @@
+@@ -450,6 +471,7 @@
  
          /* Final return from tran upon success */
          ckt->CKTag[0] = ckt->CKTag[1] = 0.;
@@ -141,7 +296,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
          return(OK);
      }
      if(SPfrontEnd->IFpauseTest()) {
-@@ -603,6 +608,9 @@
+@@ -603,6 +625,9 @@
          ckt->CKTdelmin, 0, &ckt->CKTstat->STATrejected, 0);
  #endif
  
@@ -151,7 +306,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
      /* Do event solution */
      if(ckt->evt->counts.num_insts > 0) {
  
-@@ -639,6 +647,7 @@
+@@ -639,6 +664,7 @@
                      g_mif_info.breakpoint.last = ckt->CKTtime + ckt->CKTdelta;
                  }
              }
@@ -159,7 +314,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
  
          } /* end while next event time <= next analog time */
      } /* end if there are event instances */
-@@ -703,6 +712,8 @@
+@@ -703,6 +729,8 @@
          /* Set evt_step */
          if(ckt->evt->counts.num_insts > 0) {
              g_mif_info.circuit.evt_step = ckt->CKTtime;
@@ -168,7 +323,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
          }
  #endif
          /* Central solver step */
-@@ -739,6 +750,8 @@
+@@ -739,6 +767,8 @@
                  ckt->CKTmode = (ckt->CKTmode&MODEUIC) | MODETRAN | MODEINITTRAN;
              }
              ckt->CKTorder = 1;
@@ -177,7 +332,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
  
  #ifdef XSPICE
          /* Add Breakpoint stuff */
-@@ -759,6 +772,8 @@
+@@ -759,6 +789,8 @@
                  ckt->CKTmode = (ckt->CKTmode&MODEUIC)|MODETRAN | MODEINITTRAN;
              }
              ckt->CKTorder = 1;
@@ -186,7 +341,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
  #endif
  
          } else {
-@@ -783,6 +798,8 @@
+@@ -783,6 +815,8 @@
  #endif
                  firsttime = 0;
  #if !defined SHARED_MODULE
@@ -195,7 +350,23 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
                  /* no check on first time point */
                  goto nextTime; /* line 373 */
  #else
-@@ -870,6 +887,8 @@
+@@ -794,6 +828,7 @@
+             /* Scan through all devices, estimate the truncation error,
+                and reduce the time step, if necessary.*/
+             error = CKTtrunc(ckt,&newdelta);
++            EVT_TRACE_TRAN(evt_trace_trunc(ckt, newdelta));
+             if(error) {
+                 UPDATE_STATS(DOING_TRAN);
+                 return(error);
+@@ -823,6 +858,7 @@
+                     newdelta = ckt->CKTdelta;
+                     ckt->CKTorder = 2;
+                     error = CKTtrunc(ckt, &newdelta);
++                    EVT_TRACE_TRAN(evt_trace_trunc(ckt, newdelta));
+                     if (error) {
+                         UPDATE_STATS(DOING_TRAN);
+                         return(error);
+@@ -870,6 +906,8 @@
  #endif
  
  #if !defined SHARED_MODULE
@@ -204,7 +375,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
                  /* trapezoidal */
                  goto nextTime;  /* line 373 */
  #else
-@@ -891,6 +910,8 @@
+@@ -891,6 +929,8 @@
                  (void)printf(
                      "delta set to truncation error result: point rejected\n");
  #endif
@@ -213,7 +384,7 @@ diff -ruN a/src/spicelib/analysis/dctran.c b/src/spicelib/analysis/dctran.c
              }
          }
          /* Set the new delta to delmin (minimum delta allowed). However:
-@@ -902,13 +923,18 @@
+@@ -902,13 +942,18 @@
  #ifdef STEPDEBUG
                  (void)printf("delta at delmin\n");
  #endif
@@ -347,6 +518,63 @@ diff -ruN a/src/spicelib/analysis/optran.c b/src/spicelib/analysis/optran.c
                  return(E_TIMESTEP);
              }
          }
+diff -ruN a/src/xspice/cm/cm.c b/src/xspice/cm/cm.c
+--- a/src/xspice/cm/cm.c
++++ b/src/xspice/cm/cm.c
+@@ -59,6 +59,7 @@
+ #include "ngspice/enh.h"
+ #include "ngspice/mif.h"
+ #include "ngspice/cktdefs.h"
++#include "ngspice/evttrace.h"
+ #include "ngspice/cpextern.h"
+ //#include "util.h"
+ 
+@@ -428,6 +429,8 @@
+     if(time < ((ckt->CKTtime - ckt->CKTdelta) + ckt->CKTminBreak)) {
+         g_mif_info.errmsg =
+         "ERROR - cm_analog_set_temp_bkpt() - Time < last accepted timepoint\n";
++        EVT_TRACE_TRAN(evt_trace_temp_bkpt(ckt, time, MIF_ERROR,
++                                           "before_accepted"));
+         return(MIF_ERROR);
+     }
+ 
+@@ -437,12 +440,19 @@
+           fabs(time - ckt->CKTbreaks[1]) < ckt->CKTminBreak)) ||
+         fabs(time - ckt->CKTtime) < ckt->CKTminBreak) {
+         g_mif_info.errmsg = "WARNING - time is too close to existing break.";
++        EVT_TRACE_TRAN(evt_trace_temp_bkpt(ckt, time, MIF_ERROR,
++                                           "near_break"));
+         return MIF_ERROR;
+     }
+ 
+     /* If < current dynamic breakpoint, make it the current breakpoint */
+-    if( time < g_mif_info.breakpoint.current)
++    if( time < g_mif_info.breakpoint.current) {
+         g_mif_info.breakpoint.current = time;
++        EVT_TRACE_TRAN(evt_trace_temp_bkpt(ckt, time, MIF_OK, "set"));
++    } else {
++        EVT_TRACE_TRAN(evt_trace_temp_bkpt(ckt, time, MIF_OK,
++                                           "not_earlier"));
++    }
+ 
+     return(MIF_OK);
+ }
+@@ -475,10 +485,13 @@
+     ckt  = g_mif_info.ckt;
+ 
+     /* Call cm_analog_set_temp_bkpt() to force backup if less than current time */
+-    if(time < (ckt->CKTtime + ckt->CKTminBreak))
++    if(time < (ckt->CKTtime + ckt->CKTminBreak)) {
++        EVT_TRACE_TRAN(evt_trace_perm_bkpt(ckt, time, "temp"));
+         return(cm_analog_set_temp_bkpt(time));
+-    else
++    } else {
++        EVT_TRACE_TRAN(evt_trace_perm_bkpt(ckt, time, "set"));
+         CKTsetBreak(ckt,time);
++    }
+ 
+     return(MIF_OK);
+ }
 diff -ruN a/src/xspice/cm/cmevt.c b/src/xspice/cm/cmevt.c
 --- a/src/xspice/cm/cmevt.c
 +++ b/src/xspice/cm/cmevt.c
@@ -706,7 +934,7 @@ diff -ruN a/src/xspice/evt/evtqueue.c b/src/xspice/evt/evtqueue.c
 diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 --- a/src/xspice/evt/evttrace.c
 +++ b/src/xspice/evt/evttrace.c
-@@ -0,0 +1,806 @@
+@@ -0,0 +1,872 @@
 +/*
 + * Event-trace writer for the neospice reference build (see
 + * ngspice/evttrace.h).  This file is compiled as part of evtdump.c
@@ -733,6 +961,7 @@ diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 +#include "ngspice/cmtypes.h"
 +
 +int evt_trace_state = 0;
++int evt_trace_in_tran = 0;
 +
 +static int            tr_fd = -1;
 +static char           tr_buf[1 << 16];
@@ -1511,6 +1740,71 @@ diff -ruN a/src/xspice/evt/evttrace.c b/src/xspice/evt/evttrace.c
 +    tr_long("order", ckt->CKTorder);
 +    tr_dbl("bp_current", g_mif_info.breakpoint.current);
 +    tr_dbl("bp_last", g_mif_info.breakpoint.last);
++    tr_end();
++}
++
++
++/* ------------------------------------------------------------------ */
++/* Transient breakpoints and truncation (only inside DCtran)          */
++/* ------------------------------------------------------------------ */
++
++static long tr_inst_index(void)
++{
++    return g_mif_info.instance ? (long) g_mif_info.instance->inst_index : -1L;
++}
++
++void evt_trace_set_break(CKTcircuit *ckt, double time, const char *result,
++                         int index)
++{
++    tr_begin("set_break");
++    tr_dbl("time", time);
++    tr_dbl("ckt_time", ckt->CKTtime);
++    tr_str("result", result);
++    tr_long("index", index);
++    tr_dbl("brk0", ckt->CKTbreaks[0]);
++    tr_dbl("brk1", ckt->CKTbreaks[1]);
++    tr_end();
++}
++
++void evt_trace_clr_break(CKTcircuit *ckt, double removed)
++{
++    tr_begin("clr_break");
++    tr_dbl("removed", removed);
++    tr_dbl("ckt_time", ckt->CKTtime);
++    tr_dbl("brk0", ckt->CKTbreaks[0]);
++    tr_dbl("brk1", ckt->CKTbreaks[1]);
++    tr_end();
++}
++
++void evt_trace_temp_bkpt(CKTcircuit *ckt, double time, int rc,
++                         const char *reason)
++{
++    NG_IGNORE(ckt);
++    tr_begin("temp_bkpt");
++    tr_long("inst", tr_inst_index());
++    tr_dbl("time", time);
++    tr_long("rc", rc);
++    tr_str("reason", reason);
++    tr_dbl("bp_current", g_mif_info.breakpoint.current);
++    tr_end();
++}
++
++void evt_trace_perm_bkpt(CKTcircuit *ckt, double time, const char *path)
++{
++    NG_IGNORE(ckt);
++    tr_begin("perm_bkpt");
++    tr_long("inst", tr_inst_index());
++    tr_dbl("time", time);
++    tr_str("path", path);
++    tr_end();
++}
++
++void evt_trace_trunc(CKTcircuit *ckt, double newdelta)
++{
++    tr_begin("trunc");
++    tr_long("order", ckt->CKTorder);
++    tr_dbl("delta", ckt->CKTdelta);
++    tr_dbl("newdelta", newdelta);
 +    tr_end();
 +}
 diff -ruN a/src/xspice/mif/mifload.c b/src/xspice/mif/mifload.c

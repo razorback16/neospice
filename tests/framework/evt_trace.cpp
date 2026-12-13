@@ -266,4 +266,9 @@ bool same_double(const Value& a, const Value& b) {
     return std::memcmp(&x, &y, sizeof x) == 0;
 }
 
+bool is_transient_only_kind(std::string_view type) {
+    return type == "set_break" || type == "clr_break" || type == "temp_bkpt" ||
+           type == "perm_bkpt" || type == "trunc";
+}
+
 }  // namespace neospice::test::evt_trace

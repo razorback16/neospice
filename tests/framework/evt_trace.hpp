@@ -56,6 +56,10 @@ struct Record {
 // std::runtime_error when the file cannot be read or a line does not parse.
 std::vector<Record> read_trace(const std::string& path);
 
+// Record kinds written only by the transient hooks of the trace patch (set_break,
+// clr_break, temp_bkpt, perm_bkpt, trunc). Replays that do not drive breakpoints skip them.
+bool is_transient_only_kind(std::string_view type);
+
 // Exact bit comparison of two "%a" strings via their double values.
 bool same_double(const Value& a, const Value& b);
 

@@ -461,6 +461,8 @@ private:
         CallScript* last = nullptr;
         for (const et::Record& r : records_) {
             const std::string& t = r.type();
+            // Breakpoint and truncation records of the transient trace: not call content.
+            if (et::is_transient_only_kind(t)) continue;
             if (t == "inst_call") {
                 auto& q = scripts_[static_cast<int>(r["inst"].integer())];
                 q.push_back(CallScript{});
@@ -686,4 +688,30 @@ TEST(EventReplay, TransientBidiMultiDriver10107) {
              {"auto_bidi4",
               {conn("a", true, true, analog(2)), conn("d", true, true, digital({"net_ain1", "net_ain2"})),
                conn("dir", true, false, {})}}}});
+}
+
+// The transient goldens carry the breakpoint and truncation records of the trace patch;
+// the replays skip them and the reader recognizes them.
+TEST(EventReplay, TransientGoldenCarriesBreakpointRecords) {
+    EXPECT_TRUE(et::is_transient_only_kind("set_break"));
+    EXPECT_TRUE(et::is_transient_only_kind("clr_break"));
+    EXPECT_TRUE(et::is_transient_only_kind("temp_bkpt"));
+    EXPECT_TRUE(et::is_transient_only_kind("perm_bkpt"));
+    EXPECT_TRUE(et::is_transient_only_kind("trunc"));
+    EXPECT_FALSE(et::is_transient_only_kind("tran_step"));
+    const auto trace = et::read_trace(std::string(TEST_CIRCUITS_DIR) +
+        "/mixed_signal/tran_reference/goldens/MC54F04_ca0b1a69.trace.jsonl.gz");
+    long trunc = 0, clr = 0;
+    for (const auto& r : trace) {
+        if (r.type() == "trunc") {
+            ++trunc;
+            EXPECT_TRUE(r.has("order") && r.has("delta") && r.has("newdelta"));
+        }
+        if (r.type() == "clr_break") {
+            ++clr;
+            EXPECT_TRUE(r.has("removed") && r.has("ckt_time") && r.has("brk0") && r.has("brk1"));
+        }
+    }
+    EXPECT_GT(trunc, 0);
+    EXPECT_GT(clr, 0);
 }

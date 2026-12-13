@@ -80,7 +80,24 @@ integers. The record types are:
   index, outputs, partials);
 - `tran_plan`, `tran_event`, `tran_step` and the `optran_*` equivalents
   (step plan with breakpoints, event-phase cuts, attempted time and delta with
-  outcome).
+  outcome);
+- the transient-only records, written only while `DCtran` runs a circuit with
+  event instances (the flag `evt_trace_in_tran` is set before the first
+  breakpoint of `DCtran` and cleared on every return of `DCtran`):
+  - `set_break` at each return of `CKTsetBreak` (`cktsetbk.c:20-100`): `time`,
+    `ckt_time`, `result` (`now`, `past`, `replace`, `skip`, `insert`,
+    `skip_end` or `append`), `index` (the slot touched, or -1), `brk0` and
+    `brk1` (`CKTbreaks[0..1]` after the call);
+  - `clr_break` at `CKTclrBreak` (`cktclrbk.c:19-38`): `removed` (the first
+    breakpoint before the call), `ckt_time`, `brk0`, `brk1` after the call;
+  - `temp_bkpt` at each return of `cm_analog_set_temp_bkpt` (`cm.c:419-447`):
+    `inst`, `time`, `rc`, `reason` (`before_accepted`, `near_break`, `set` or
+    `not_earlier`), `bp_current` after the call;
+  - `perm_bkpt` at `cm_analog_set_perm_bkpt` (`cm.c:468-483`): `inst`, `time`,
+    `path` (`temp` or `set`); the `set_break` record of the `set` path follows
+    it;
+  - `trunc` after each `CKTtrunc` call of `DCtran` (`dctran.c:796,825`):
+    `order`, `delta` (`CKTdelta`), `newdelta`.
 
 Build it from the pinned archive with
 `NGSPICE47_ROOT=... bash scripts/build-ngspice47-trace.sh`. The script checks
@@ -95,7 +112,10 @@ payloads in column order, variable names, exit status, and stdout and stderr
 without resource statistics, timing and date lines
 (`tools/deterministic_output.py`). It stores each trace and its `history`
 records gzip-compressed. The trace goldens are checked in; CI reads them and
-never builds the trace CLI.
+never builds the trace CLI. The transient records are an extension of the
+original trace: a trace with the five transient-only kinds removed and the
+counter `n` ignored equals the trace written before the extension
+(`tools/tests/test_trace_extension.py`).
 
 ## Current verified behavior
 

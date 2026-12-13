@@ -185,6 +185,25 @@ public:
                               double /*attempt_delta*/, long /*attempt_mode*/, int /*conv*/,
                               const char* /*outcome*/, double /*new_time*/, double /*new_delta*/,
                               int /*order*/) {}
+
+    // Transient-only records (ngspice 47 patch, emitted inside DCtran of a circuit with
+    // event instances; evttrace.c evt_trace_set_break and following).
+    // CKTsetBreak (cktsetbk.c:20-100): `result` is "now", "past", "replace", "skip",
+    // "insert", "skip_end" or "append"; `index` is the slot touched or -1; `brk0`, `brk1`
+    // are CKTbreaks[0..1] after the call.
+    virtual void set_break(double /*time*/, double /*ckt_time*/, const char* /*result*/,
+                           int /*index*/, double /*brk0*/, double /*brk1*/) {}
+    // CKTclrBreak (cktclrbk.c:19-38): the removed first breakpoint and the table after.
+    virtual void clr_break(double /*removed*/, double /*ckt_time*/, double /*brk0*/,
+                           double /*brk1*/) {}
+    // cm_analog_set_temp_bkpt (cm.c:419-447): `reason` is "before_accepted", "near_break",
+    // "set" or "not_earlier"; `bp_current` is g_mif_info.breakpoint.current after the call.
+    virtual void temp_bkpt(int /*inst*/, double /*time*/, int /*rc*/, const char* /*reason*/,
+                           double /*bp_current*/) {}
+    // cm_analog_set_perm_bkpt (cm.c:468-483): `path` is "temp" or "set".
+    virtual void perm_bkpt(int /*inst*/, double /*time*/, const char* /*path*/) {}
+    // After each CKTtrunc call of DCtran (dctran.c:796, 825).
+    virtual void trunc(int /*order*/, double /*delta*/, double /*newdelta*/) {}
 };
 
 class EventKernel {

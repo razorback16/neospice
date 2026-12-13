@@ -506,6 +506,8 @@ private:
         CallScript* last = nullptr;
         for (const et::Record& r : records_) {
             const std::string& t = r.type();
+            // Breakpoint and truncation records of the transient trace: not call content.
+            if (et::is_transient_only_kind(t)) continue;
             if (t == "inst_call") {
                 if (model_inst_.count(static_cast<int>(r["inst"].integer()))) {
                     cur = nullptr;
