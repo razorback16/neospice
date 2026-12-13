@@ -1,0 +1,2 @@
+{"id": "dsrc_env_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/env/dsrc_env_tran.cir", "eprint": ["d0", "d1"]}
+{"id": "dsrc_env_op", "deck": "tests/circuits/mixed_signal/models/file_sources/env/dsrc_env_op.cir", "eprint": ["d0", "d1"]}

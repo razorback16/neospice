@@ -1,0 +1,16 @@
+real_gain DC sweep
+* Purpose: the DC branch writes ic at every point whatever the input is.
+* ngspice 47 source: xspice/icm/xtraevt/real_gain/cfunc.mod:27-30.
+* Criterion: r2 = ic = -0.5 at each point; out follows.
+vin in 0 0
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r1 dtr1
+.model dtr1 d_to_real (zero=0 one=1)
+a3 r1 r2 rg1
+.model rg1 real_gain (gain=3 ic=-0.5)
+a4 r2 out rtv1
+.model rtv1 real_to_v
+rl out 0 1k
+.dc vin 0 1 0.25
+.end

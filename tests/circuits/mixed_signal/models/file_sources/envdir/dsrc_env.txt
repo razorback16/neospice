@@ -1,0 +1,4 @@
+* found only through NGSPICE_INPUT_DIR
+0n  1s 0s
+10n 0s 1s
+20n 1s 1s

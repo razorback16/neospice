@@ -1,0 +1,41 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: d_ram in a dc sweep of the select line
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 5
+
+**** Results Data ****
+
+Time or Step
+q0
+q1
+wen
+sel
+
+
+0.000000000e+00    Uz    Uz    0r    0s
+1.000000000e+00    1s    1s    0r    1s
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  3
+Operating point load calls:                 29
+Operating point event passes:               5
+Transient analysis load calls:              0
+Transient analysis timestep backups:        0
+
+
+Note: Simulation executed from .control section 

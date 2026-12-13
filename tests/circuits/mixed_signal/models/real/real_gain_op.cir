@@ -1,0 +1,16 @@
+real_gain operating point
+* Purpose: .op of real_gain (ic=0.75, delay 1u, in_offset 0.1, gain 3, out_offset 0.2): DC outputs ic and queues itself at delay on INIT.
+* ngspice 47 source: xspice/icm/xtraevt/real_gain/cfunc.mod:27-34.
+* Criterion: real node r2 = 0.75 at the operating point; analog out = 0.75.
+vin in 0 1.0
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r1 dtr1
+.model dtr1 d_to_real (zero=0 one=1)
+a3 r1 r2 rg1
+.model rg1 real_gain (in_offset=0.1 gain=3 out_offset=0.2 delay=1u ic=0.75)
+a4 r2 out rtv1
+.model rtv1 real_to_v
+rl out 0 1k
+.op
+.end

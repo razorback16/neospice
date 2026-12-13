@@ -1,0 +1,18 @@
+d_to_real DC sweep
+* Purpose: input sweep through both thresholds; the enable is driven by a second divider that is high only for vin above 0.8 V.
+* ngspice 47 source: xspice/icm/xtraevt/d_to_real/cfunc.mod:14-36 (enable ONE gives ena 1).
+* Criterion: out = 0.5 for ZERO, 1.5 for UNKNOWN, 2.5 for ONE, each multiplied by ena (0 below 0.8 V).
+vin in 0 0
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.4 in_high=0.6)
+re in en_a 1k
+re2 en_a 0 3k
+a4 [en_a] [en] adc2
+.model adc2 adc_bridge (in_low=0.2 in_high=0.2)
+a2 d en r dtr1
+.model dtr1 d_to_real (zero=0.5 one=2.5)
+a3 r out rtv1
+.model rtv1 real_to_v
+rl out 0 1k
+.dc vin 0 1 0.1
+.end

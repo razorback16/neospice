@@ -1,0 +1,2 @@
+* a table without data rows
+* (comment lines only)

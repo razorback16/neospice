@@ -1,0 +1,13 @@
+* time wen a0 a1 d0 d1 sel
+0n  0s 0s 0s 0s 0s 1s
+10n 1s 1s 0s 0s 1s 1s
+20n 0s 1s 0s 0s 1s 1s
+30n 0s 0s 0s 0s 0s 1s
+40n 1s 0s 1s 1s 1s 1s
+50n 0s 0s 1s 1s 1s 1s
+60n 0s 0s 1s 1s 1s 0s
+70n 0s 0s 1s 1s 1s 1s
+80n 0s Us 0s 1s 1s 1s
+90n 1s Us 0s 1s 0s 1s
+100n 0s 1s 0s 1s 0s 1s
+110n 0s 0s 0s 1s 0s 1s

@@ -1,0 +1,23 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: d_state with an unknown output token
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Instance: a1   Message: 
+Error:
+    Token 9s is unknown in line
+    0 0s 9s 0 -> 1
+
+
+
+Instance: a1   Message: 
+Error:
+  D_STATE: state file was not read successfully.
+  

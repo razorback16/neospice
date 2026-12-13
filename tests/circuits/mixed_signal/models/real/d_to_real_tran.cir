@@ -1,0 +1,17 @@
+d_to_real transient: delay applies only after time zero
+* Purpose: ramped input crossing the unknown band, with an enable that falls halfway; delay 1u, real_to_v transition_time 2u.
+* ngspice 47 source: xspice/icm/xtraevt/d_to_real/cfunc.mod:34-36 (OUTPUT_DELAY only when TIME > 0).
+* Criterion: event histories of d, en, r equal; out follows r with a 2u ramp.
+vin in 0 pulse(0 1 5u 10u 10u 10u 60u)
+ven en_a 0 pulse(1 0 25u 1u 1u 100u 200u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.4 in_high=0.6)
+a4 [en_a] [en] adc2
+.model adc2 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d en r dtr1
+.model dtr1 d_to_real (zero=0.5 one=2.5 delay=1u)
+a3 r out rtv1
+.model rtv1 real_to_v (transition_time=2u)
+rl out 0 1k
+.tran 0.25u 60u
+.end

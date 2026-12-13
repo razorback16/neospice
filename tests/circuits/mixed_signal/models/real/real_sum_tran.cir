@@ -1,0 +1,17 @@
+real node with two drivers
+* Purpose: a real node resolves by summing its drivers.
+* ngspice 47 source: xspice/icm/xtraevt/real/udnfunc.c:97-113.
+* Criterion: r = sum of the two d_to_real outputs, histories equal.
+vin1 in1 0 pulse(0 1 5u 1n 1n 10u 40u)
+vin2 in2 0 pulse(0 1 8u 1n 1n 20u 50u)
+a1 [in1 in2] [d1 d2] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d1 null r dtr1
+.model dtr1 d_to_real (zero=0.5 one=2.5 delay=1u)
+a3 d2 null r dtr2
+.model dtr2 d_to_real (zero=0.25 one=1 delay=2u)
+a4 r out rtv1
+.model rtv1 real_to_v (transition_time=1u)
+rl out 0 1k
+.tran 0.25u 40u
+.end

@@ -1,0 +1,23 @@
+{"id": "d_to_real_op", "deck": "tests/circuits/mixed_signal/models/real/d_to_real_op.cir", "eprint": ["d", "r"]}
+{"id": "d_to_real_unknown_op", "deck": "tests/circuits/mixed_signal/models/real/d_to_real_unknown_op.cir", "eprint": ["d", "r"]}
+{"id": "d_to_real_dc", "deck": "tests/circuits/mixed_signal/models/real/d_to_real_dc.cir", "warm": true, "eprint": ["d", "en", "r"]}
+{"id": "d_to_real_tran", "deck": "tests/circuits/mixed_signal/models/real/d_to_real_tran.cir", "eprint": ["d", "en", "r"]}
+{"id": "d_to_real_one_zero_tran", "deck": "tests/circuits/mixed_signal/models/real/d_to_real_one_zero_tran.cir", "eprint": ["d", "r"]}
+{"id": "real_gain_op", "deck": "tests/circuits/mixed_signal/models/real/real_gain_op.cir", "eprint": ["r1", "r2"]}
+{"id": "real_gain_dc", "deck": "tests/circuits/mixed_signal/models/real/real_gain_dc.cir", "warm": true, "eprint": ["r1", "r2"]}
+{"id": "real_gain_tran", "deck": "tests/circuits/mixed_signal/models/real/real_gain_tran.cir", "eprint": ["r1", "r2"]}
+{"id": "real_delay_op", "deck": "tests/circuits/mixed_signal/models/real/real_delay_op.cir", "eprint": ["r1", "r2"]}
+{"id": "real_delay_dc", "deck": "tests/circuits/mixed_signal/models/real/real_delay_dc.cir", "warm": true, "eprint": ["r1", "r2"]}
+{"id": "real_delay_tran", "deck": "tests/circuits/mixed_signal/models/real/real_delay_tran.cir", "eprint": ["r1", "r2"]}
+{"id": "real_to_v_op", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_op.cir", "eprint": ["r"]}
+{"id": "real_to_v_dc", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_dc.cir", "warm": true, "eprint": ["d", "r"]}
+{"id": "real_to_v_tran", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_tran.cir", "eprint": ["r"]}
+{"id": "real_to_v_gain_tran", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_gain_tran.cir", "eprint": ["r"]}
+{"id": "real_to_v_ac", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_ac.cir", "eprint": ["r"]}
+{"id": "real_sum_tran", "deck": "tests/circuits/mixed_signal/models/real/real_sum_tran.cir", "eprint": ["d1", "d2", "r"]}
+{"id": "io_types_tran", "deck": "tests/circuits/mixed_signal/models/real/io_types_tran.cir", "eprint": ["enable", "clk", "real_node1", "real_node2"]}
+{"id": "user_defined_nodes_tran", "deck": "tests/circuits/mixed_signal/models/real/user_defined_nodes_tran.cir", "eprint": ["enable", "clk", "real_node1", "real_node2"]}
+{"id": "real_bridge_var", "deck": "tests/circuits/mixed_signal/models/real/real_bridge_var.cir", "eprint": ["r"], "spiceinit": "set auto_bridge_real_out=( \".model my_r2v real_to_v(gain=1)\" \"amy_r2v%d %s %s my_r2v\" )\n", "args": ["-D", "ngbehavior=psa", "-b", "in.cir", "-r", "op.raw"]}
+{"id": "real_bridge_fail", "deck": "tests/circuits/mixed_signal/models/real/real_bridge_fail.cir"}
+{"id": "real_to_v_order_tran", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_order_tran.cir", "eprint": ["d", "r", "dosc"]}
+{"id": "real_to_v_ramp_gain_tran", "deck": "tests/circuits/mixed_signal/models/real/real_to_v_ramp_gain_tran.cir", "eprint": ["d", "r"]}

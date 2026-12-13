@@ -1,0 +1,4 @@
+* no row at time 0: outputs stay Uu until the first row
+5n  1s
+10n 0s
+15n 1s

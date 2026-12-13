@@ -1,0 +1,8 @@
+* time wen a0 d0 d1 s0 s1  (two select lines, select_value=2: s0=0 s1=1)
+0n  0s 0s 0s 0s 0s 1s
+10n 1s 1s 1s 0s 0s 1s
+20n 0s 1s 1s 0s 0s 1s
+30n 0s 1s 1s 0s 1s 1s
+40n 0s 1s 1s 0s 0s 1s
+50n 1s 0s 0s 1s 0s 0s
+60n 0s 0s 0s 1s 0s 1s

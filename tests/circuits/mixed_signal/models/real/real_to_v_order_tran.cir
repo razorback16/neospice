@@ -1,0 +1,20 @@
+real_to_v load order among the hybrid and analog code models
+* Purpose: real_to_v is declared first, ahead of an adc_bridge (slot 77), a dac_bridge (78) and a d_osc (94); ngspice loads by device slot, so real_to_v (xtraevt slot 125) is called last at every iteration.
+* ngspice 47 source: DEVices[] order (spicelib/devices/dev.c), xspice/icm/xtraevt/modpath.lst.
+* Criterion: the analog_call order of the golden trace is adc_bridge, dac_bridge, d_osc, real_to_v (inst 1, 4, 3, 0); neospice has the same order.
+a0 r out rtv1
+.model rtv1 real_to_v (transition_time=1u)
+rl out 0 1k
+vin in 0 pulse(0 1 5u 1u 1u 10u 40u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=0 one=1)
+a3 cn dosc dosc1
+.model dosc1 d_osc (cntl_array=[0 1] freq_array=[1e6 2e6] duty_cycle=0.5 init_phase=0)
+vcn cn 0 0.5
+a4 [dosc] [dq] dac1
+.model dac1 dac_bridge (out_low=0 out_high=2)
+rq dq 0 1k
+.tran 0.25u 20u
+.end

@@ -1,0 +1,18 @@
+d_state in a DC sweep
+* Purpose: d_state in a DC sweep
+* ngspice 47 source: xspice/icm/digital/d_state/cfunc.mod:1658-2008
+* Criterion: TIME stays 0: the reset-state outputs at every point
+* Invocation: default (-n -D ngbehavior=psa).
+a_stim [clk up rst] stim1
+.model stim1 d_source (input_file="dstate_stim.txt")
+a1 [up] clk rst [q0 q1] st1
+.model st1 d_state (state_file="dstate_counter.in")
+a_q0 [q0] [o_q0] dac1
+r_q0 o_q0 0 1k
+a_q1 [q1] [o_q1] dac1
+r_q1 o_q1 0 1k
+.model dac1 dac_bridge (out_low=0 out_high=5 out_undef=2.5)
+vin vx 0 0
+rx vx 0 1k
+.dc vin 0 2 1
+.end

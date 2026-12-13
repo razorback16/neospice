@@ -1,0 +1,14 @@
+real_to_v transient ramp with gain 1
+* Purpose: ramp between the two stored values over transition_time 4u; new values arriving mid-ramp restart it from the interpolated value.
+* ngspice 47 source: xspice/icm/xtraevt/real_to_v/cfunc.mod:35-69.
+* Criterion: out ramps linearly; histories of r equal; analog waveform within tolerance.
+vin in 0 pulse(0 1 5u 1u 1u 3u 20u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=0 one=1 delay=0.1u)
+a3 r out rtv1
+.model rtv1 real_to_v (gain=1 transition_time=4u)
+rl out 0 1k
+.tran 0.1u 40u
+.end

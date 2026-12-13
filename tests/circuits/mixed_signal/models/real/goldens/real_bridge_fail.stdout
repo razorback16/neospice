@@ -1,0 +1,12 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: real node shared with an analog node, no bridge variable
+
+
+
+
+
+

@@ -1,0 +1,11 @@
+{
+ "args": [
+  "-D",
+  "ngbehavior=psa",
+  "-b",
+  "in.cir"
+ ],
+ "exit_status": 0,
+ "spiceinit": "set auto_bridge_real_out=( \".model my_r2v real_to_v(gain=1)\" \"amy_r2v%d %s %s my_r2v\" )\n",
+ "deck_sha256": "1fd74bc13f025cb22ecf546da697fdd66084361077e6a4b0ddc610b4877f7df9"
+}

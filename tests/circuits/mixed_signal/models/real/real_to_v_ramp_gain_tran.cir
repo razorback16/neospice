@@ -1,0 +1,14 @@
+real_to_v ramp with gain 2 after a settled step
+* Purpose: evidence for the ramp formula. Real value steps 1 -> 3 at about 20.1u; gain 2, transition_time 10u. A ramp that scaled the whole interpolated value would run 2 -> 6; ngspice 47 applies gain to the interpolation term only (cfunc.mod:47-48): v[0] + (v[1] - v[0]) * frac * gain, so the output is 1 at the start of the ramp (not 2), 5 at its end, and 6 from t[1] on.
+* ngspice 47 source: xspice/icm/xtraevt/real_to_v/cfunc.mod:41-49.
+* Criterion: neospice reproduces the reference waveform exactly (formula kept as written); see the task 6.9 report.
+vin in 0 pulse(0 1 20u 1n 1n 100u 200u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=1 one=3 delay=0.1u)
+a3 r out rtv1
+.model rtv1 real_to_v (gain=2 transition_time=10u)
+rl out 0 1k
+.tran 0.1u 40u
+.end

@@ -1,0 +1,6 @@
+* rows at the analysis boundary: tstop = 20n
+0n     0s
+10n    1s
+19.95n 0s
+20n    1s
+25n    0s

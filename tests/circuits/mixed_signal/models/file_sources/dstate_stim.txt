@@ -1,0 +1,13 @@
+* time clk up rst
+0n  0s 1s 0s
+10n 1s 1s 0s
+20n 0s 1s 0s
+30n 1s 1s 0s
+40n 0s 1s 0s
+50n 1s 0s 0s
+60n 0s 0s 0s
+70n 1s 0s 0s
+80n 0s 0s 1s
+85n 0s 0s 0s
+90n 1s 1s 0s
+100n 0s 1s 0s

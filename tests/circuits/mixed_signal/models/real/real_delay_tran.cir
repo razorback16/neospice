@@ -1,0 +1,18 @@
+real_delay transient
+* Purpose: the output takes the input on each clock rise to ONE (not on a fall) after delay 2u; data changes between clock edges.
+* ngspice 47 source: xspice/icm/xtraevt/real_delay/cfunc.mod:27-40.
+* Criterion: histories of r1, r2 equal; r2 updates at 10u+, 30u+ only.
+vclk clk_a 0 pulse(0 1 10u 0.1u 0.1u 5u 20u)
+vin in 0 pulse(0 1 4u 0.1u 0.1u 14u 40u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a5 [clk_a] [clk] adc1
+a2 d null r1 dtr1
+.model dtr1 d_to_real (zero=0.5 one=2.5 delay=0.1u)
+a3 r1 clk r2 rd1
+.model rd1 real_delay (delay=2u)
+a4 r2 out rtv1
+.model rtv1 real_to_v (transition_time=1u)
+rl out 0 1k
+.tran 0.25u 60u
+.end

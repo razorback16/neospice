@@ -1,0 +1,4 @@
+* state 0 appears again after state 1: non-contiguous
+0 0s 0s 0 -> 1
+1 1s 0s 0 -> 0
+0 0s 1s 1 -> 1

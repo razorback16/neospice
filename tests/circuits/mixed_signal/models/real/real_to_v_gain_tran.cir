@@ -1,0 +1,14 @@
+real_to_v transient ramp with gain 2
+* Purpose: the interpolation term carries gain, the end values carry gain too: v[0] + (v[1] - v[0]) * (TIME - t[0]) / (t[1] - t[0]) * gain (cfunc.mod:47-48), so the ramp does not start at v[0] * gain.
+* ngspice 47 source: xspice/icm/xtraevt/real_to_v/cfunc.mod:41-49.
+* Criterion: histories equal; analog waveform equals ngspice 47's (formula kept as written, see the task 6.9 report).
+vin in 0 pulse(0 1 5u 1u 1u 30u 80u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=1 one=3 delay=0.1u)
+a3 r out rtv1
+.model rtv1 real_to_v (gain=2 transition_time=10u)
+rl out 0 1k
+.tran 0.1u 40u
+.end

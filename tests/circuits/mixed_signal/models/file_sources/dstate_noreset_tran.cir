@@ -1,0 +1,16 @@
+d_state with the reset port unconnected
+* Purpose: d_state with the reset port unconnected
+* ngspice 47 source: xspice/icm/digital/d_state/cfunc.mod:1658-2008
+* Criterion: reset treated as ZERO (cfunc.mod:1853-1856)
+* Invocation: default (-n -D ngbehavior=psa).
+a_stim [clk up rst] stim1
+.model stim1 d_source (input_file="dstate_stim.txt")
+a1 [up] clk NULL [q0 q1] st1
+.model st1 d_state (state_file="dstate_counter.in")
+a_q0 [q0] [o_q0] dac1
+r_q0 o_q0 0 1k
+a_q1 [q1] [o_q1] dac1
+r_q1 o_q1 0 1k
+.model dac1 dac_bridge (out_low=0 out_high=5 out_undef=2.5)
+.tran 1n 120n
+.end

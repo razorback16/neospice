@@ -1,0 +1,34 @@
+{"id": "dsrc_basic_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_basic_tran.cir", "data_files": ["dsrc_basic.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_basic_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_basic_op.cir", "data_files": ["dsrc_basic.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_subdir_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_subdir_tran.cir", "data_files": ["test/dsrc_sub.txt"], "eprint": ["d0", "d1", "d2"]}
+{"id": "dsrc_subdir_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_subdir_op.cir", "data_files": ["test/dsrc_sub.txt"], "eprint": ["d0", "d1", "d2"]}
+{"id": "dsrc_missing_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_missing_tran.cir", "eprint": ["d0", "d1"]}
+{"id": "dsrc_missing_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_missing_op.cir", "eprint": ["d0", "d1"]}
+{"id": "dsrc_boundary_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_boundary_tran.cir", "data_files": ["dsrc_boundary.txt"], "eprint": ["d0"]}
+{"id": "dsrc_nodc_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_nodc_tran.cir", "data_files": ["dsrc_nodc.txt"], "eprint": ["d0"]}
+{"id": "dsrc_nodc_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_nodc_op.cir", "data_files": ["dsrc_nodc.txt"], "eprint": ["d0"]}
+{"id": "dsrc_depth0_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_depth0_tran.cir", "data_files": ["dsrc_depth0.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_depth0_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_depth0_op.cir", "data_files": ["dsrc_depth0.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_badwidth_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_badwidth_tran.cir", "data_files": ["dsrc_badwidth.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_badtime_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_badtime_tran.cir", "data_files": ["dsrc_badtime.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_badbit_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_badbit_tran.cir", "data_files": ["dsrc_badbit.txt"], "eprint": ["d0", "d1"]}
+{"id": "dsrc_dc", "deck": "tests/circuits/mixed_signal/models/file_sources/dsrc_dc.cir", "data_files": ["dsrc_basic.txt"], "warm": true, "eprint": ["d0", "dq", "dout"]}
+{"id": "dstate_counter_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_counter_tran.cir", "data_files": ["dstate_counter.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_counter_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_counter_op.cir", "data_files": ["dstate_counter.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_resetstate_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_resetstate_tran.cir", "data_files": ["dstate_counter.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_noreset_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_noreset_tran.cir", "data_files": ["dstate_counter.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_suffix_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_suffix_tran.cir", "data_files": ["dstate_suffix.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_noncontig_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_noncontig_tran.cir", "data_files": ["dstate_noncontig.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_missing_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_missing_tran.cir", "data_files": ["dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_missing_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_missing_op.cir", "data_files": ["dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_badtokens_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_badtokens_tran.cir", "data_files": ["dstate_badtokens.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_badout_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_badout_tran.cir", "data_files": ["dstate_badout.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_badin_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_badin_tran.cir", "data_files": ["dstate_badin.in", "dstate_stim.txt"], "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dstate_dc", "deck": "tests/circuits/mixed_signal/models/file_sources/dstate_dc.cir", "data_files": ["dstate_counter.in", "dstate_stim.txt"], "warm": true, "eprint": ["q0", "q1", "clk", "up"]}
+{"id": "dram_ic2_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_ic2_tran.cir", "data_files": ["dram_stim.txt"], "eprint": ["q0", "q1", "wen", "sel"]}
+{"id": "dram_ic0_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_ic0_tran.cir", "data_files": ["dram_stim.txt"], "eprint": ["q0", "q1", "wen", "sel"]}
+{"id": "dram_ic1_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_ic1_tran.cir", "data_files": ["dram_stim.txt"], "eprint": ["q0", "q1", "wen", "sel"]}
+{"id": "dram_ic1_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_ic1_op.cir", "eprint": ["q0", "q1", "wen", "sel"]}
+{"id": "dram_ic0_op", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_ic0_op.cir", "eprint": ["q0", "q1", "wen", "sel"]}
+{"id": "dram_dc", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_dc.cir", "warm": true, "eprint": ["q0", "q1", "wen", "sel"]}
+{"id": "dram_select_tran", "deck": "tests/circuits/mixed_signal/models/file_sources/dram_select_tran.cir", "data_files": ["dram_stim2.txt"], "eprint": ["q0", "q1", "wen", "s0", "s1"]}

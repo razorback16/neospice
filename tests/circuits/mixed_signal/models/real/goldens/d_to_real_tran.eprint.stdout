@@ -1,0 +1,60 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: d_to_real transient: delay applies only after time zero
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+in                                           0
+en_a                                         1
+out                                        0.5
+ven#branch                                   0
+vin#branch                                   0
+a3#branch_1_0                          -0.0005
+
+
+No. of Data Rows : 263
+
+**** Results Data ****
+
+Time or Step
+d
+en
+r
+
+
+0.000000000e+00    0s    1s       5.000000e-01
+9.126000000e-06    Us    1s       5.000000e-01
+1.012600000e-05    Us    1s       1.500000e+00
+1.112600000e-05    1s    1s       1.500000e+00
+1.212600000e-05    1s    1s       2.500000e+00
+2.562600000e-05    1s    0s       2.500000e+00
+2.662600000e-05    1s    0s       0.000000e+00
+2.912600000e-05    Us    0s       0.000000e+00
+3.112600000e-05    0s    0s       0.000000e+00
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  2
+Operating point load calls:                 12
+Operating point event passes:               3
+Transient analysis load calls:              798
+Transient analysis timestep backups:        0
+
+
+Note: Simulation executed from .control section 

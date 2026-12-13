@@ -330,6 +330,14 @@ public:
     DigitalState input_state(int c, int i = 0) { return input_digital(c, i).state; }
     DigitalStrength input_strength(int c, int i = 0) { return input_digital(c, i).strength; }
 
+    // Real and int user-defined-node ports (xtraevt real/int node types): the
+    // C models read `*(double*)INPUT(c)` / `*(int*)INPUT(c)` and write through
+    // `OUTPUT(c)` (icm/xtraevt/real_gain/cfunc.mod:14-15).
+    const double& input_real(int c, int i = 0) { return port(c, i).input_pvalue->real; }
+    const int& input_int(int c, int i = 0) { return port(c, i).input_pvalue->integer; }
+    double& output_real(int c, int i = 0) { return port(c, i).output_pvalue->real; }
+    int& output_int(int c, int i = 0) { return port(c, i).output_pvalue->integer; }
+
     double& output(int c, int i = 0) { return port(c, i).output_rvalue; }
     EventValue* output_value(int c, int i = 0) { return port(c, i).output_pvalue; }
     Digital& output_digital(int c, int i = 0) { return port(c, i).output_pvalue->digital; }

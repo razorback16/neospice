@@ -1,0 +1,16 @@
+d_ram with two select lines and select_value=2
+* Purpose: d_ram with two select lines and select_value=2
+* ngspice 47 source: xspice/icm/digital/d_ram/cfunc.mod:630-944
+* Criterion: selected only while s0=0 and s1=1 (cfunc.mod:772-781)
+* Invocation: default (-n -D ngbehavior=psa).
+a_stim [wen a0 d0 d1 s0 s1] stim1
+.model stim1 d_source (input_file="dram_stim2.txt")
+a1 [d0 d1] [q0 q1] [a0] wen [s0 s1] ram1
+.model ram1 d_ram (ic=0 select_value=2 read_delay=1n)
+a_q0 [q0] [o_q0] dac1
+r_q0 o_q0 0 1k
+a_q1 [q1] [o_q1] dac1
+r_q1 o_q1 0 1k
+.model dac1 dac_bridge (out_low=0 out_high=5 out_undef=2.5)
+.tran 1n 80n
+.end

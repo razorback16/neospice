@@ -1,0 +1,3 @@
+* q is not an input value
+0 0s 0s q -> 1
+1 1s 0s 0 -> 0

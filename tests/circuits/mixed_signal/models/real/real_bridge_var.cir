@@ -1,0 +1,12 @@
+real node shared with an analog node, bridge named by a variable
+* Purpose: node r is both a real event node and an analog node; the variable auto_bridge_real_out names the bridge that ngspice inserts.
+* ngspice 47 source: xspice/evt/evtcheck_nodes.c:602-653.
+* Criterion: runs; r (analog) follows the real node through the inserted real_to_v.
+vin in 0 pulse(0 1 5u 1n 1n 10u 30u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=-1 one=2 delay=1u)
+rl r 0 1k
+.tran 0.25u 30u
+.end

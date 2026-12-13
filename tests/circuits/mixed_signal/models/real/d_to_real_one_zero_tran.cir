@@ -1,0 +1,14 @@
+d_to_real with a high initial input and default delay
+* Purpose: input starts at ONE (output at time 0 has no delay) and falls; default delay 1n.
+* ngspice 47 source: xspice/icm/xtraevt/d_to_real/cfunc.mod:34-36.
+* Criterion: histories equal.
+vin in 0 pulse(1 0 4u 1n 1n 10u 30u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=-1 one=1)
+a3 r out rtv1
+.model rtv1 real_to_v (transition_time=1u)
+rl out 0 1k
+.tran 0.25u 20u
+.end

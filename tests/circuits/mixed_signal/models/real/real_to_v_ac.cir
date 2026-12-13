@@ -1,0 +1,16 @@
+real_to_v in AC
+* Purpose: AC of an event circuit with a real_to_v hybrid: the hybrid stamps only the voltage-output branch (no ac_gain), so out is held at its operating-point value and the analog divider shows the AC signal.
+* ngspice 47 source: xspice/mif/mifload.c:279-287,618-673; real_to_v/cfunc.mod.
+* Criterion: AC plot equal; checked at the phase gate (event AC runs after wave 4).
+vin in 0 dc 1 ac 1
+rin in x 1k
+cx x 0 1n
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=0.5 one=2.5)
+a3 r out rtv1
+.model rtv1 real_to_v (gain=2)
+rl out x 1k
+.ac dec 5 1k 1meg
+.end

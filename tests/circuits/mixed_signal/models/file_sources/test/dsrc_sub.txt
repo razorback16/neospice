@@ -1,0 +1,5 @@
+* time d0 d1 d2
+0n  1s 0s Us
+8n  0s 1s 0r
+16n 1r 1r 1z
+24n Us Uz 0u

@@ -1,0 +1,14 @@
+d_to_real operating point with a null enable
+* Purpose: .op of d_to_real (zero=0.5 one=2.5) behind an adc_bridge, read back through real_to_v (gain 2).
+* ngspice 47 source: xspice/icm/xtraevt/d_to_real/cfunc.mod:14-36, real_to_v/cfunc.mod:35-41.
+* Criterion: real node r = 2.5 (input 1 V is above in_high); analog out = 5.
+vin in 0 1.0
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.4 in_high=0.6)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=0.5 one=2.5)
+a3 r out rtv1
+.model rtv1 real_to_v (gain=2)
+rl out 0 1k
+.op
+.end

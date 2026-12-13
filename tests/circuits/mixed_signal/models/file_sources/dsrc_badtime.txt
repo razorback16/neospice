@@ -1,0 +1,4 @@
+* time values must increase
+0n  0s 1s
+10n 1s 1s
+5n  0s 0s

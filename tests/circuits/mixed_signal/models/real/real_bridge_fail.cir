@@ -1,0 +1,12 @@
+real node shared with an analog node, no bridge variable
+* Purpose: without the variable ngspice has no default real bridge: the run fails.
+* ngspice 47 source: xspice/evt/evtcheck_nodes.c:727-736.
+* Criterion: failure parity (Can not insert bridge for mixed-type node r).
+vin in 0 pulse(0 1 5u 1n 1n 10u 30u)
+a1 [in] [d] adc1
+.model adc1 adc_bridge (in_low=0.5 in_high=0.5)
+a2 d null r dtr1
+.model dtr1 d_to_real (zero=-1 one=2 delay=1u)
+rl r 0 1k
+.tran 0.25u 30u
+.end
