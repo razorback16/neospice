@@ -100,6 +100,8 @@ add_library(neospice_lib
     event/trace_writer.cpp
     event/elaborate.cpp
     event/event_result.cpp
+    event/run_files.cpp
+    event/cm_file.cpp
     event/models/digital/factory.cpp
     event/models/digital/adc_bridge.cpp
     event/models/digital/dac_bridge.cpp

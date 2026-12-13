@@ -35,6 +35,7 @@ add_executable(neospice_tests
     unit/test_event_models_osc.cpp
     unit/test_trace_writer.cpp
     unit/test_evt_trace_analysis_kinds.cpp
+    unit/test_run_files.cpp
     unit/test_tran_event_hooks.cpp
     unit/test_tran_replay.cpp
     unit/test_transient_events.cpp
