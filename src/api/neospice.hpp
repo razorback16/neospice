@@ -9,6 +9,7 @@
 #include "core/gradient.hpp"
 #include "core/pz.hpp"
 #include "core/measure.hpp"
+#include "parser/front_end_variables.hpp"
 #include <functional>
 #include <map>
 #include <memory>
@@ -141,6 +142,26 @@ public:
     /// ngspice 47 newcompat.xs: PULSE reads its eighth value as a phase.
     void set_xs_mode(std::optional<bool> v) { xs_mode_override_ = v; }
 
+    /// Typed front-end variables, the ngspice 47 `set` variables that the
+    /// front end reads (front_end_variables.hpp), e.g. the ps_* options of
+    /// the PSpice U-device translator. set_command() is a `set name=value`
+    /// line of spinit or .spiceinit (typed as cp_setparse types it);
+    /// define_variable() is the command line's `-D name=value` (always a
+    /// string, so a numeric option ignores it, as in ngspice 47). Either form
+    /// with the name `ngbehavior` also applies set_ngbehavior().
+    void set_variable(const std::string& name, const FrontEndVariable& value);
+    void set_command(const std::string& assignment);
+    void define_variable(const std::string& assignment);
+    const FrontEndVariables& variables() const { return variables_; }
+
+    /// The deck after one front-end stage, for `neospice --dump-stage`.
+    /// Translate: the translated subcircuits in the TRANS_OUT form of the
+    /// ngspice 47 text goldens (udevices.c:853-904), before the plain-gate
+    /// $d_hi correction. Expand: the expanded cards in the `listing expand`
+    /// layout (frontend/inp.c:239-290). Autobridge: not available yet.
+    enum class FrontEndStage { Translate, Expand, Autobridge };
+    std::string dump_stage(const std::string& filepath, FrontEndStage stage);
+
     void set_ngbehavior_flags(std::optional<bool> a, std::optional<bool> lt,
                               std::optional<bool> hs) {
         a_mode_override_ = a;
@@ -200,6 +221,7 @@ private:
     std::optional<bool> lt_mode_override_;
     std::optional<bool> hs_mode_override_;
     std::optional<bool> xs_mode_override_;
+    FrontEndVariables variables_;
     void configure_parser(NetlistParser& parser) const;
 };
 

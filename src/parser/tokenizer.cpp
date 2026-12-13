@@ -413,8 +413,10 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist, const TokenizeOp
     };
     auto flush = [&] {
         if (!current_is_comment && !current.tokens.empty()) {
-            change_quotes(current.tokens);
-            regroup_param_parens(current.tokens);
+            if (!options.defer_card_rewrites) {
+                change_quotes(current.tokens);
+                regroup_param_parens(current.tokens);
+            }
             result.push_back(std::move(current));
         }
         current = TokenizedLine{};
@@ -532,6 +534,14 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist, const TokenizeOp
     flush();
     if (source_files) *source_files = std::move(files);
     return result;
+}
+
+void finish_card_tokens(std::vector<TokenizedLine>& lines) {
+    for (auto& line : lines) {
+        if (line.tokens.empty()) continue;
+        change_quotes(line.tokens);
+        regroup_param_parens(line.tokens);
+    }
 }
 
 std::vector<std::string> split_card_tokens(const std::string& text) {

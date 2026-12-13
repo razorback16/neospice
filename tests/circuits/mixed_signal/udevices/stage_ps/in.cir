@@ -1,0 +1,13 @@
+ps per-file test
+.subckt topg a b y
+u1 and(2) dpwr dgnd a b y d0_gate io_std
+.ends topg
+.subckt div x y
+r1 x y 1k
+.ends
+.include outer.lib
+va a 0 1
+x1 a b wrapx
+rb b 0 1k
+.op
+.end

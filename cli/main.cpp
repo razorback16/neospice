@@ -5,18 +5,32 @@
 #include <filesystem>
 #include <chrono>
 #include <optional>
+#include <set>
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Usage: neospice <netlist.cir> [-o output.raw] [--split] "
-                     "[-D ngbehavior=<mode>]\n";
+                     "[-D name[=value]] [--set name[=value]] "
+                     "[--dump-stage translate|expand|autobridge]\n";
         return 1;
     }
 
     std::string input_path = argv[1];
     std::string output_path;
     bool split = false;
-    std::optional<std::string> ngbehavior;
+    // Front-end variables in command-line order: -D name=value is ngspice's
+    // command-line definition (a string), --set name=value a `set` line of
+    // spinit or .spiceinit (typed: number, real or string).
+    std::vector<std::pair<bool, std::string>> variables;  // (is_set, assignment)
+    std::optional<neospice::Simulator::FrontEndStage> dump_stage;
+    // The variables neospice reads: ngbehavior and the U-device translator's
+    // ps_* options (udevices.c:242-260, cp_getvar). ngspice 47 accepts any
+    // name; another name would be silently ignored here, so it is refused.
+    static const std::set<std::string> kVariables = {
+        "ngbehavior",        "ps_global_tmodels",      "ps_global_hash_table",
+        "ps_ports_and_pins", "ps_udevice_msgs",        "ps_udevice_exit",
+        "ps_scan_gates_optimize", "ps_tpz_delays",     "ps_with_inverters",
+        "ps_with_tri_inverters",  "ps_use_mntymx"};
 
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
@@ -24,15 +38,25 @@ int main(int argc, char* argv[]) {
             output_path = argv[++i];
         } else if (arg == "--split") {
             split = true;
-        } else if (arg == "-D" && i + 1 < argc) {
+        } else if ((arg == "-D" || arg == "--set") && i + 1 < argc) {
             std::string kv = argv[++i];
-            auto eq = kv.find('=');
-            if (kv.substr(0, eq) == "ngbehavior") {
-                ngbehavior = eq == std::string::npos ? "" : kv.substr(eq + 1);
-            } else {
-                // ngspice 47 sets any -D variable; neospice reads only ngbehavior.
-                std::cerr << "Error: -D " << kv.substr(0, eq)
-                          << " is not supported (only -D ngbehavior=<mode>)\n";
+            const std::string name = kv.substr(0, kv.find('='));
+            if (!kVariables.count(name)) {
+                std::cerr << "Error: " << arg << " " << name
+                          << " is not supported (only ngbehavior and the ps_* U-device "
+                             "options)\n";
+                return 1;
+            }
+            variables.emplace_back(arg == "--set", kv);
+        } else if (arg == "--dump-stage" && i + 1 < argc) {
+            const std::string stage = argv[++i];
+            using S = neospice::Simulator::FrontEndStage;
+            if (stage == "translate") dump_stage = S::Translate;
+            else if (stage == "expand") dump_stage = S::Expand;
+            else if (stage == "autobridge") dump_stage = S::Autobridge;
+            else {
+                std::cerr << "Error: --dump-stage " << stage
+                          << " (expected translate, expand or autobridge)\n";
                 return 1;
             }
         } else {
@@ -49,7 +73,14 @@ int main(int argc, char* argv[]) {
     try {
         using Clock = std::chrono::high_resolution_clock;
         neospice::Simulator sim;
-        if (ngbehavior) sim.set_ngbehavior(*ngbehavior);
+        for (const auto& [is_set, kv] : variables) {
+            if (is_set) sim.set_command(kv);
+            else sim.define_variable(kv);
+        }
+        if (dump_stage) {
+            std::cout << sim.dump_stage(input_path, *dump_stage);
+            return 0;
+        }
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
         auto t_loaded = Clock::now();
@@ -133,6 +164,9 @@ int main(int argc, char* argv[]) {
         std::cerr << "[neospice] parse=" << parse_us/1000.0 << " ms, sim="
                   << sim_us/1000.0 << " ms, write=" << write_us/1000.0
                   << " ms, total=" << total_us/1000.0 << " ms\n";
+    } catch (const neospice::ControlledExitError& e) {
+        // The front end printed ngspice's controlled_exit message already.
+        return e.status();
     } catch (const neospice::ParseError& e) {
         std::cerr << "Parse error: " << e.what() << "\n";
         return 1;

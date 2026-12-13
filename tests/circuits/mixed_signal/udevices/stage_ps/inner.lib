@@ -1,0 +1,7 @@
+* inner library
+.subckt innerg a b y
+u1 nand(2) dpwr dgnd a b y d0_gate io_std
+.ends innerg
+.subckt innerbad a b y
+u1 ram(2,2) dpwr dgnd a b y d0_gate io_std
+.ends innerbad

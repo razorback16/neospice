@@ -1967,8 +1967,20 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
         prepared.title = first_line;
     }
 
-    prepared.lines = tokenize(trimmed, TokenizeOptions{.ps_mode = ps_mode(dialect_)},
+    // The PSpice U-device translator, first among the PSpice compatibility
+    // steps as in ngspice 47 (udevice_stage.hpp explains the position). It
+    // reads the cards before the single-quote rewrite, as 47's does.
+    const bool udevice_stage = ps_mode(dialect_);
+    prepared.lines = tokenize(trimmed,
+                              TokenizeOptions{.ps_mode = ps_mode(dialect_),
+                                              .defer_card_rewrites = udevice_stage},
                               &prepared.source_files);
+    if (udevice_stage) {
+        prepared.udevice_stage = run_udevice_stage(
+            prepared.lines, prepared.source_files,
+            UdeviceStageOptions{.ps = true, .a = a_mode(), .variables = &variables_});
+        finish_card_tokens(prepared.lines);
+    }
     apply_numparam_mode(dialect_, prepared.lines);
     fix_gnd_names(prepared.lines, ps_mode(dialect_));
     split_brace_led_parameter_names(prepared.lines);
@@ -2172,6 +2184,27 @@ Circuit NetlistParser::build_circuit(
 
     ckt.finalize();
     return ckt;
+}
+
+std::vector<TokenizedLine> NetlistParser::expand_prepared(const PreparedNetlist& prepared) {
+    // The first steps of build_circuit(), up to subcircuit expansion.
+    Circuit ckt;
+    ParseState state(ckt, prepared.subcircuit_defs);
+    state.parameter_overrides = parameter_overrides_;
+    state.lines = prepared.lines;
+    state.dialect = prepared.dialect;
+    state.ps_mode = ps_mode(prepared.dialect);
+    state.xs_mode = force_xs_mode_.value_or(false);
+    apply_numparam_mode(prepared.dialect, state.lines);
+    ckt.title = prepared.title;
+    ckt.options.pspice_compat =
+        force_pspice_compat_.value_or(prepared.dialect == SpiceDialect::PSPICE);
+    resolve_scale_option(state.lines, prepared.subcircuit_defs, ckt.options);
+    frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
+    pass025_resolve_funcs_params(state);
+    pass04_collect_globals(state);
+    pass05_expand_subcircuits(state);
+    return std::move(state.lines);
 }
 
 // ---------------------------------------------------------------------------
@@ -4163,11 +4196,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     const auto& card = rit->second.tokens;
                     const std::string code_model =
                         card.size() > 2 ? card[2].substr(0, card[2].find('(')) : "";
+                    // Phase 1 of the mixed-signal work: the front end (U
+                    // translation, A cards) is present, the event engine is
+                    // not, so the deck stops where the engine would start.
                     throw UnsupportedInputError(
                         where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
                         "', code model '" + code_model +
-                        "') is not supported; neospice has no XSPICE code models and no "
-                        "event-driven simulation engine. See docs/capabilities.md.");
+                        "') is not supported: event simulation is not yet available in "
+                        "neospice (no XSPICE code models, no event-driven engine). See "
+                        "docs/capabilities.md.");
                 }
                 static const std::string comment_leaders = "=[]?()&%$\"!:,\f;#";
                 if (comment_leaders.find(elem_type) != std::string::npos)

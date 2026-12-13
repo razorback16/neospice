@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <sstream>
 
@@ -81,6 +82,74 @@ void Simulator::configure_parser(NetlistParser& parser) const {
     parser.set_force_lt_mode(lt_mode_override_);
     parser.set_force_hs_mode(hs_mode_override_);
     parser.set_force_xs_mode(xs_mode_override_);
+    parser.set_variables(variables_);
+}
+
+void Simulator::set_variable(const std::string& name, const FrontEndVariable& value) {
+    variables_[name] = value;
+    if (name == "ngbehavior" && value.type == FrontEndVariable::Type::String)
+        set_ngbehavior(value.str);
+}
+
+void Simulator::set_command(const std::string& assignment) {
+    const std::string name = apply_set_assignment(variables_, assignment);
+    const auto& v = variables_.at(name);
+    if (name == "ngbehavior" && v.type == FrontEndVariable::Type::String) set_ngbehavior(v.str);
+}
+
+void Simulator::define_variable(const std::string& assignment) {
+    const std::string name = apply_define_option(variables_, assignment);
+    const auto& v = variables_.at(name);
+    if (name == "ngbehavior" && v.type == FrontEndVariable::Type::String) set_ngbehavior(v.str);
+}
+
+std::string Simulator::dump_stage(const std::string& filepath, FrontEndStage stage) {
+    NetlistParser parser;
+    configure_parser(parser);
+    if (stage == FrontEndStage::Autobridge)
+        return "autobridge stage: not available (auto-bridge generation is not implemented yet)\n";
+    PreparedNetlist prepared = parser.prepare_file(filepath);
+    if (stage == FrontEndStage::Translate) return format_translate_stage(prepared.udevice_stage);
+    // listing expand (inp.c:239-290, com_listing at :86-131): "\t<title>\n\n",
+    // each card as "%6d : %s", then "%6d : .end" with the next index.
+    std::string out = "\t" + prepared.title + "\n\n";
+    const auto lines = parser.expand_prepared(prepared);
+    char buf[32];
+    out += "     1 : " + prepared.title + "\n";  // the title card
+    for (const auto& l : lines) {
+        if (l.tokens.empty()) continue;
+        // numparam has consumed the .param cards by listing time; they are
+        // comments there, which the listing skips (inp.c:262).
+        if (l.tokens[0] == ".param") continue;
+        std::snprintf(buf, sizeof(buf), "%6d : ", l.line_number);
+        out += buf;
+        for (std::size_t j = 0; j < l.tokens.size(); ++j) {
+            if (j) out += ' ';
+            if (j == 0 && l.designator_pos > 0 && l.designator_pos < l.tokens[0].size()) {
+                // subckt.c translate() names an expanded instance
+                // <letter>.<instance>.<name> at every level: x1.xb.q1 is
+                // q.x1.q.xb.q1.
+                const std::string& t = l.tokens[0];
+                const char letter = t[l.designator_pos];
+                std::size_t from = 0;
+                while (from < l.designator_pos) {
+                    const std::size_t dot = t.find('.', from);
+                    if (dot == std::string::npos || dot >= l.designator_pos) break;
+                    out += letter;
+                    out += '.';
+                    out += t.substr(from, dot - from + 1);
+                    from = dot + 1;
+                }
+                out += t.substr(from);
+                continue;
+            }
+            out += l.tokens[j];
+        }
+        out += '\n';
+    }
+    std::snprintf(buf, sizeof(buf), "%6d : .end\n", static_cast<int>(lines.size()) + 1);
+    out += buf;
+    return out;
 }
 
 void Simulator::set_ngbehavior(const std::string& value) {

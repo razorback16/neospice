@@ -161,4 +161,18 @@ class ParseError : public std::runtime_error {
 class UnsupportedInputError : public ParseError {
     using ParseError::ParseError;
 };
+
+/// An input error on which ngspice 47 calls controlled_exit(status)
+/// (frontend/error.c:26-43): the run ends with that exit status after
+/// "ERROR: fatal error in ngspice, exit(<status>)" on stderr, which the
+/// front end has already printed when this is thrown.
+class ControlledExitError : public ParseError {
+public:
+    ControlledExitError(const std::string& what, int status)
+        : ParseError(what), status_(status) {}
+    int status() const { return status_; }
+
+private:
+    int status_;
+};
 } // namespace neospice

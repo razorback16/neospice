@@ -41,6 +41,12 @@ definition of the function.
 - Three diode paths (RSW sidewall charge, sidewall tF1, level-3 double M):
   see [the diode investigation](diode-coolmos-investigation.md).
 - Two VBIC noise sources: see [VBIC compatibility](vbic-compatibility.md).
+- A `$D_HI` input of a PSpice plain gate or gate array: 47 copies it
+  literally, as an undriven event node that reads unknown, so
+  `NAND(3) A B $D_HI` gives 1 for A = B = 1 while the same function written
+  with a tied input or as an AOI gives 0
+  ([evidence](evidence/mixed-signal/d_hi-defect.md)). neospice connects it to
+  the high helper that 47's compound gates use (see "PSpice U devices").
 
 ### Input that 47 rejects and neospice accepts
 
@@ -83,8 +89,11 @@ with a different meaning.
 - `.sens` output in the raw file.
 - `.control` blocks: 47 runs the control script in batch mode, and
   neospice has no control-script interpreter.
-- `-D` variables other than `ngbehavior` on the command line.
-- XSPICE code models and digital primitives.
+- `-D` and `--set` variables other than `ngbehavior` and the `ps_*` options
+  of the U-device translator.
+- XSPICE code models and event-driven simulation: a deck that reaches an A
+  device (written or translated from a PSpice U device) stops with "event
+  simulation is not yet available" (see "PSpice U devices").
 
 ### Results that are not comparable
 
@@ -753,6 +762,55 @@ named, and `mc` clears every flag but `s3`. A value with none of them (`ng`,
 `NgspiceCompareTest.SinExpDefaultsFollowEachTransientLikeNgspice47`,
 `InputErrorParity.SourceWaveformsNeedTwoValues` and
 `InputErrorParity.ExternalSourceIsRejected` cover these rules.
+
+## PSpice U devices
+
+Under PSpice compatibility neospice runs 47's U-device translator
+(`u_instances`, `inpcompat.c:455-632`, ported in `src/parser/udevices/`) as the
+first step after tokenization (`src/parser/udevice_stage.hpp`), where 47 runs
+it inside `pspice_compat`:
+
+- `ngbehavior=psa`: once over the whole deck. `ngbehavior=ps`: over each file
+  read through `.include` (or `.lib`, which `ps` reads as `.inc`), with the
+  files it includes, which are therefore processed twice as in 47; the
+  top-level deck is not processed.
+- A subcircuit of only U, X, comment and timing `.model` cards becomes XSPICE A
+  cards; an X-only subcircuit is regenerated without its `optional:` section,
+  so a PSpice deck whose `optional:` header failed now runs as in 47.
+  Untranslated subcircuits keep their cards and reach the usual diagnostics
+  when used.
+- The translator reads typed variables. `--set name=value` on the CLI
+  (`Simulator::set_command`) is a `set` line of `.spiceinit`: a number is a
+  number. `-D name=value` (`Simulator::define_variable`) is a string, so
+  `-D ps_global_tmodels=1` has no effect, as in 47. With `ps_udevice_exit`
+  set, a U syntax error ends the run with 47's
+  `ERROR: fatal error in ngspice, exit(1)` and that exit status.
+- Messages go where 47 prints them: `WARNING`, `NOTE` and `TRANS_OUT` lines to
+  stdout, `ERROR` lines to stderr.
+- `neospice deck.cir --dump-stage translate` prints the translated
+  subcircuits in 47's `TRANS_OUT` form (before the `$D_HI` correction below);
+  `--dump-stage expand` prints the expanded cards in the `listing expand`
+  layout; `autobridge` is not available yet. `tools/compare_front_end.py`
+  compares the translate dump with the ngspice 47 text goldens of the digital
+  reference set (`tools/front_end_text.py` states the normalization).
+- Plain-gate `$D_HI` inputs are connected to the `hilo_drive___1` helper after
+  translation (`src/parser/udevices_dhi_correction.hpp`); see "Results differ"
+  above. `$D_LO` is kept as 47 writes it.
+
+There is no event-driven engine yet, so a deck that instantiates a translated
+subcircuit stops at its first A device; a translated A card whose timing model
+47 cannot find stops with 47's "unable to find definition of model".
+
+Known limitations:
+
+- Only decks read through `NetlistParser::prepare()` are translated. Text
+  loaded with `load_definitions()` or `Circuit::include` skips the stage, so a
+  U-device subcircuit loaded that way stays untranslated.
+- A deck in which neospice detects PSpice syntax by itself, without
+  `-D ngbehavior=...`, is translated as in `ps`, never as in `psa`.
+- With `ps_ports_and_pins` bit 2 set (a `TRANS_OUT` listing),
+  `--dump-stage translate` prints each `TRANS_OUT` line twice: once as the
+  translator's message, once as the dump.
 
 ## Input-referred noise at very small or zero gain
 

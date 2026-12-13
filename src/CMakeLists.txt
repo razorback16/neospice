@@ -91,6 +91,9 @@ add_library(neospice_lib
     event/kernel.cpp
     event/model.cpp
     parser/freq_card.cpp
+    parser/front_end_variables.cpp
+    parser/udevice_stage.cpp
+    parser/udevices_dhi_correction.cpp
     parser/udevices/context.cpp
     parser/udevices/instance.cpp
     parser/udevices/timing.cpp

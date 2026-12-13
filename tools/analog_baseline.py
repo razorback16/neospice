@@ -18,7 +18,18 @@ of the signal names of every plot, and a hash of the reference column
   check   runs every deck once and reports every difference from the baseline.
           A baseline success must be byte-identical. A baseline failure that
           now succeeds is reported as failure->success and must be listed in
-          the failure-to-success file; any other change is a difference.
+          the failure-to-success file. A log change (the io field alone) passes
+          only when the accepted-changes file (--accepted) lists the deck with
+          the frozen and the new io hash: the log must be exactly the listed
+          one, and every other field identical. Any other change is a
+          difference, and so is an accepted entry for a deck that was run and
+          did not change that way.
+
+Accepted-changes file: {"schema": ACCEPTED_SCHEMA, "entries": [...]}, each
+entry {"key", "field" ("stdout" or "stderr": the stream that changed),
+"category", "reason", "baseline_io" (the frozen io hash), "io" (the new io
+hash, which covers both streams), ...}; further keys are evidence and are not
+read.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -44,6 +55,8 @@ DECK_SUFFIXES = ('.cir', '.sp')
 TIMEOUT_SECONDS = 600
 DEFAULT_BASELINE = REPO / 'docs/evidence/mixed-signal/analog-baseline.json'
 DEFAULT_FAILURE_TO_SUCCESS = REPO / 'docs/evidence/mixed-signal/failure-to-success.md'
+DEFAULT_ACCEPTED = REPO / 'docs/evidence/mixed-signal/accepted-log-changes.json'
+ACCEPTED_SCHEMA = 'neospice-accepted-log-changes-v1'
 FIELDS = ('exit', 'raw', 'io', 'signals', 'grid')
 
 
@@ -284,11 +297,37 @@ def is_success(record):
     return record['exit'] == 0 and record['raw'] is not None
 
 
-def compare(baseline, current, listed):
+def load_accepted(path, frozen):
+    """{key: entry} from the accepted-changes file; {} when it does not exist."""
+    path = Path(path) if path else None
+    if path is None or not path.exists():
+        return {}
+    data = json.loads(path.read_text())
+    if data.get('schema') != ACCEPTED_SCHEMA:
+        raise SystemExit(f'{path}: unsupported accepted-changes schema')
+    accepted = {}
+    for entry in data['entries']:
+        key = entry['key']
+        missing = [k for k in ('field', 'category', 'reason', 'baseline_io', 'io') if not entry.get(k)]
+        if missing:
+            raise SystemExit(f'{path}: entry {key} lacks {missing}')
+        if entry['field'] not in ('stdout', 'stderr'):
+            raise SystemExit(f'{path}: entry {key}: field must be stdout or stderr')
+        if key in accepted:
+            raise SystemExit(f'{path}: entry {key} listed twice')
+        if key not in frozen:
+            raise SystemExit(f'{path}: entry {key} is not a deck of the baseline')
+        accepted[key] = entry
+    return accepted
+
+
+def compare(baseline, current, listed, accepted=None):
     """Differences between the frozen baseline and a fresh run.
 
-    `current` is {key: record}. Returns a list of (kind, key, detail).
+    `current` is {key: record}. Returns a list of (kind, key, detail); the kind
+    accepted-log-change is not a problem.
     """
+    accepted = accepted or {}
     problems = []
     frozen = baseline['decks']
     for key in sorted(frozen):
@@ -297,7 +336,19 @@ def compare(baseline, current, listed):
             continue
         old = dict(zip(FIELDS, frozen[key]))
         new = current[key]
+        entry = accepted.get(key)
         if all(old[f] == new[f] for f in FIELDS):
+            if entry:
+                problems.append(('accepted-unused', key, 'listed log change did not happen'))
+            continue
+        changed = [f for f in FIELDS if old[f] != new[f]]
+        if entry and changed == ['io']:
+            if entry['baseline_io'] == old['io'] and entry['io'] == new['io']:
+                problems.append(('accepted-log-change', key, entry['category']))
+            else:
+                problems.append(('accepted-log-mismatch', key,
+                                 f"listed {entry['baseline_io']}->{entry['io']}, "
+                                 f"found {old['io']}->{new['io']}"))
             continue
         if is_success(old):
             problems.append(('changed-success', key,
@@ -325,12 +376,23 @@ def check(args):
     text = listed_path.read_text() if listed_path.exists() else ''
     words = set(re.findall(r'[^\s`|,:;()\[\]"\'*]+', text))
     listed = {key for key in baseline['decks'] if key in words}
-    problems = compare(baseline, current, listed)
+    accepted = load_accepted(getattr(args, 'accepted', None), baseline['decks'])
+    if not args.kicad_inputs:
+        # Repository decks only (--repo-only): the KiCad decks were not run.
+        baseline = dict(baseline, decks={k: v for k, v in baseline['decks'].items()
+                                         if not k.startswith('kicad/')})
+    problems = compare(baseline, current, listed, accepted)
+    accepted_changes = [p for p in problems if p[0] == 'accepted-log-change']
+    problems = [p for p in problems if p[0] != 'accepted-log-change']
     for kind, key, detail in problems:
         print(f'{kind}\t{key}\t{detail}')
     unlisted = [p for p in problems if p[0] != 'failure->success']
+    by_category = {}
+    for _, _, category in accepted_changes:
+        by_category[category] = by_category.get(category, 0) + 1
     print(f'decks checked: {len(current)}; nondeterministic skipped: {len(skip)}; '
-          f'differences: {len(problems)}; failure->success listed: {len(problems) - len(unlisted)}')
+          f'differences: {len(problems)}; failure->success listed: {len(problems) - len(unlisted)}; '
+          f'accepted log changes: {len(accepted_changes)} {json.dumps(by_category, sort_keys=True)}')
     print('no change' if not problems else 'DIFFERENCES FOUND')
     return 1 if unlisted else 0
 
@@ -345,6 +407,8 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, default=DEFAULT_BASELINE, help='freeze: baseline file')
     parser.add_argument('--baseline', type=Path, default=DEFAULT_BASELINE, help='check: baseline file')
     parser.add_argument('--failure-to-success', type=Path, default=DEFAULT_FAILURE_TO_SUCCESS)
+    parser.add_argument('--accepted', type=Path, default=None,
+                        help='check: accepted log changes (JSON); none when omitted')
     parser.add_argument('--jobs', type=int, default=8)
     args = parser.parse_args(argv)
     if bool(args.kicad_inputs) != bool(args.kicad_corpus):

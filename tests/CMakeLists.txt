@@ -28,6 +28,8 @@ add_executable(neospice_tests
     unit/test_udevices_api.cpp
     unit/test_udevices_decks.cpp
     unit/test_udevices_golden.cpp
+    unit/test_udevice_stage.cpp
+    unit/test_udevices_dhi_correction.cpp
     unit/test_neo_solver.cpp
     unit/test_amd_lu.cpp
     unit/test_solver_select.cpp

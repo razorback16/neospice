@@ -52,6 +52,12 @@ struct TokenizeOptions {
     // line. Otherwise a '$' after a blank, tab or ',' starts an end-of-line
     // comment (inpcom.c:3625-3634).
     bool ps_mode = false;
+    // Leave the single-quote rewrite (inp_change_quotes) and the .param
+    // regrouping to finish_card_tokens(). ngspice 47 runs its PSpice
+    // U-device translator before inp_fix_for_numparam (inpcom.c:1106 versus
+    // 1124), so the translator reads `B=='1` with its quote; prepare() calls
+    // finish_card_tokens() after that stage.
+    bool defer_card_rewrites = false;
 };
 
 // Tokenize a SPICE netlist string into logical lines.
@@ -62,6 +68,11 @@ struct TokenizeOptions {
 std::vector<TokenizedLine> tokenize(const std::string& netlist,
                                     const TokenizeOptions& options = {},
                                     std::vector<SourceFile>* source_files = nullptr);
+
+// The per-card rewrites that tokenize() applies unless
+// TokenizeOptions::defer_card_rewrites: the single-quote rewrite, then the
+// .param regrouping, on every card.
+void finish_card_tokens(std::vector<TokenizedLine>& lines);
 
 // Split the text of one card into tokens: on white space, keeping each {...}
 // group whole. A ';' outside braces ends the card, and so does a first token

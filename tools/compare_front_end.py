@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Front-end gate: `neospice --dump-stage <stage>` against the ngspice 47 text
+goldens of the digital reference set
+(docs/evidence/corpus/2026-12-digital-reference/text-goldens).
+
+For every reference case (both fixture variants) that has a golden for the
+stage, the deck is rebuilt from the frozen manifest and the corpus
+(tools/digital_reference_set.py build_cases), written to a fresh directory as
+`in.cir`, and run as
+
+    neospice in.cir -D ngbehavior=psa --dump-stage <stage>
+
+(the goldens' translation mode; their `ps_ports_and_pins=2` and
+`auto_bridge=3` only print). Both texts go through tools/front_end_text.py.
+
+Translate stage, per case: the TRANS_OUT cards are grouped per translated
+subcircuit and compared block by block, in order. A case is
+  match            every block equal, same blocks in the same order;
+  mismatch         otherwise (first difference recorded);
+  error            neospice failed (exit status, timeout).
+Every block is compared, including those of subcircuits with a LOGICEXP or
+PINDLY card (frontend/logicexp.c); --skip-behavioral leaves those out of both
+sides and counts them (cases and blocks skipped).
+Expand stage: the listing cards in order (`--stage expand`); reported, not
+gated, until hierarchical A-port expansion (plan task 1.8).
+
+Usage:
+  tools/compare_front_end.py --cli build/neospice [--stage translate] \\
+      [--jobs 12] [--limit N] [--report out.json]
+"""
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import digital_reference_set as drs  # noqa: E402
+import digital_text_goldens as dtg  # noqa: E402
+import front_end_text as fet  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+GOLDENS = ROOT / 'docs/evidence/corpus/2026-12-digital-reference/text-goldens'
+MANIFEST = ROOT / 'third_party/mixed-signal-baseline/kicad-inputs/manifest.json'
+REFERENCE = ROOT / 'docs/evidence/corpus/2026-12-digital-reference/reference.jsonl'
+SCOPE = ROOT / 'docs/evidence/corpus/2026-11-04-digital-scope/scope-digital-v1.json'
+INCLUDE = re.compile(r'^\s*\.(?:include|inc|lib)\s+"?([^"\s]+)"?', re.I | re.M)
+BEHAVIORAL = re.compile(r'^\s*u\S*\s+(logicexp|pindly)\b', re.I)
+_behavioral_cache = {}
+_behavioral_lock = threading.Lock()
+
+
+def behavioral_subckts(path):
+    """Names of the .subckt definitions of a file (and the files it includes)
+    that hold a LOGICEXP or PINDLY card."""
+    with _behavioral_lock:
+        return _behavioral_subckts(str(path))
+
+
+def _behavioral_subckts(path):
+    if path in _behavioral_cache:
+        return _behavioral_cache[path]
+    _behavioral_cache[path] = set()
+    names, current = set(), None
+    try:
+        text = Path(path).read_text(errors='replace')
+    except OSError:
+        return names
+    for line in text.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        head = words[0].lower()
+        if head == '.subckt' and len(words) > 1:
+            current = words[1].lower()
+        elif head.startswith('.ends'):
+            current = None
+        elif current and BEHAVIORAL.match(line):
+            names.add(current)
+    for inc in INCLUDE.findall(text):
+        p = Path(inc)
+        if not p.is_absolute():
+            p = Path(path).parent / p
+        names |= _behavioral_subckts(str(p))
+    _behavioral_cache[path] = names
+    return names
+
+
+def run_case(case, cli, stage, timeout):
+    work = Path(tempfile.mkdtemp(prefix='fe-'))
+    try:
+        (work / 'in.cir').write_bytes(case['text'])
+        try:
+            proc = subprocess.run([str(cli), 'in.cir', '-D', 'ngbehavior=psa',
+                                   '--dump-stage', stage],
+                                  cwd=work, capture_output=True, timeout=timeout)
+            return proc.returncode, proc.stdout.decode('utf-8', 'replace'), \
+                proc.stderr.decode('utf-8', 'replace')
+        except subprocess.TimeoutExpired:
+            return None, '', 'timeout'
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def first_difference(want, got):
+    for i, (w, g) in enumerate(zip(want, got)):
+        if w != g:
+            return dict(index=i, ngspice=w, neospice=g)
+    if len(want) != len(got):
+        i = min(len(want), len(got))
+        return dict(index=i, ngspice=want[i] if i < len(want) else None,
+                    neospice=got[i] if i < len(got) else None)
+    return None
+
+
+def compare_translate(case, golden_text, rc, out, err, skip_behavioral):
+    want = fet.trans_out_blocks(fet.trans_out_cards(golden_text))
+    if rc != 0:
+        return dict(status='error', returncode=rc, stderr=err[-400:])
+    got = fet.trans_out_blocks(fet.trans_out_cards(out))
+    behavioral = set()
+    for inc in INCLUDE.findall(case['text'].decode('utf-8', 'replace')):
+        behavioral |= behavioral_subckts(inc)
+    skipped = 0
+    behavioral_blocks = sum(1 for n, _ in want if n in behavioral)
+    if skip_behavioral:
+        skipped = sum(1 for n, _ in want if n in behavioral)
+        want = [b for b in want if b[0] not in behavioral]
+        got = [b for b in got if b[0] not in behavioral]
+    res = dict(blocks=len(want), behavioral_blocks=behavioral_blocks, behavioral_skipped=skipped)
+    if [n for n, _ in want] != [n for n, _ in got]:
+        res.update(status='mismatch', kind='block order or set',
+                   difference=first_difference([n for n, _ in want], [n for n, _ in got]))
+        return res
+    for (name, w), (_, g) in zip(want, got):
+        if w != g:
+            res.update(status='mismatch', kind='block', subckt=name,
+                       difference=first_difference(w, g))
+            return res
+    res.update(status='match')
+    return res
+
+
+def compare_expand(golden_text, rc, out, err):
+    if rc != 0:
+        return dict(status='error', returncode=rc, stderr=err[-400:])
+    want, got = fet.listing_cards(golden_text), fet.listing_cards(out)
+    if want == got:
+        return dict(status='match', cards=len(want))
+    return dict(status='mismatch', difference=first_difference(want, got), cards=len(want))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--cli', type=Path, default=ROOT / 'build/neospice')
+    ap.add_argument('--stage', choices=('translate', 'expand'), default='translate')
+    ap.add_argument('--corpus', type=Path, default=Path(os.environ.get(
+        'KICAD_MODELS', ROOT.parents[2] / 'third_party/KiCad-Spice-Library/Models'
+        if (ROOT.parents[2] / 'third_party').exists() else ROOT / 'third_party/KiCad-Spice-Library/Models')))
+    ap.add_argument('--manifest', type=Path, default=MANIFEST)
+    ap.add_argument('--goldens', type=Path, default=GOLDENS)
+    ap.add_argument('--jobs', type=int, default=12)
+    ap.add_argument('--timeout', type=float, default=60.0)
+    ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--skip-behavioral', action='store_true')
+    ap.add_argument('--report', type=Path)
+    args = ap.parse_args()
+    args.cli = args.cli.resolve()
+
+    kind = 'trans_out' if args.stage == 'translate' else 'expand'
+    index = {}
+    for line in open(args.goldens / 'index.jsonl'):
+        e = json.loads(line)
+        index[(e['case_id'], e['variant'])] = e
+    # The template hash identifies the fixture; the deck hash also covers the
+    # asset directory, which differs from the reference run's.
+    templates = {}
+    for line in open(REFERENCE):
+        r = json.loads(line)
+        templates[(r['case_id'], r['variant'])] = r['netlist_sha256']
+    cases, _ = drs.build_cases(args.manifest, args.corpus, SCOPE, verify_inputs=False)
+    todo = []
+    for c in cases:
+        e = index.get((c['case_id'], c['variant']))
+        if not e or not e.get(kind):
+            continue
+        if templates.get((c['case_id'], c['variant'])) != c['netlist_sha256']:
+            raise SystemExit(f"fixture differs from the reference run's: {c['case_id']}.{c['variant']}")
+        todo.append((c, e[kind]))
+    if args.limit:
+        todo = todo[:args.limit]
+
+    blob_cache = {}
+
+    def one(item):
+        case, sha = item
+        if sha not in blob_cache:
+            blob_cache[sha] = dtg.read_blob(args.goldens, sha)
+        rc, out, err = run_case(case, args.cli, args.stage, args.timeout)
+        if args.stage == 'translate':
+            res = compare_translate(case, blob_cache[sha], rc, out, err, args.skip_behavioral)
+        else:
+            res = compare_expand(blob_cache[sha], rc, out, err)
+        res.update(case_id=case['case_id'], variant=case['variant'], category=case['category'])
+        return res
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        results = list(pool.map(one, todo))
+    counts = Counter(r['status'] for r in results)
+    skipped_cases = sum(1 for r in results if r.get('behavioral_skipped'))
+    behavioral_cases = sum(1 for r in results if r.get('behavioral_blocks'))
+    skipped_blocks = sum(r.get('behavioral_skipped', 0) for r in results)
+    compared_blocks = sum(r.get('blocks', 0) for r in results)
+    by_cat = Counter((r['category'], r['status']) for r in results)
+    summary = dict(stage=args.stage, cases=len(results), counts=dict(sorted(counts.items())),
+                   compared_blocks=compared_blocks,
+                   cases_with_behavioral_blocks=behavioral_cases,
+                   behavioral_blocks=sum(r.get('behavioral_blocks', 0) for r in results),
+                   cases_with_behavioral_blocks_skipped=skipped_cases,
+                   behavioral_blocks_skipped=skipped_blocks,
+                   by_category={f'{k[0]}/{k[1]}': v for k, v in sorted(by_cat.items())})
+    print(json.dumps(summary, indent=1))
+    for r in [r for r in results if r['status'] in ('mismatch', 'error')][:10]:
+        print(json.dumps(r)[:600])
+    if args.report:
+        args.report.write_text(json.dumps(dict(summary=summary, results=results), indent=1) + '\n')
+    return 0 if counts.get('mismatch', 0) == 0 and counts.get('error', 0) == 0 else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

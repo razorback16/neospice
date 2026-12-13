@@ -1,0 +1,8 @@
+* outer library
+.include inner.lib
+.subckt outerg a b y
+u1 nor(2) dpwr dgnd a b y d0_gate io_std
+.ends outerg
+.subckt wrapx a b optional: dpwr=vp
+x0 a b div
+.ends wrapx

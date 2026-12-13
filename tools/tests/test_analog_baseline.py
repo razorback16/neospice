@@ -147,3 +147,75 @@ def test_timeout_deck_is_listed_as_nondeterministic(decks, tmp_path, monkeypatch
     assert baseline['decks'] == {}
     assert set(baseline['nondeterministic']) == {'bad.cir', 'flaky.sp', 'ok.cir', 'other.cir'}
     assert 'wall-clock' in baseline['nondeterministic']['ok.cir']['reason']
+
+
+def accepted_file(tmp_path, entries):
+    path = tmp_path / 'accepted.json'
+    path.write_text(json.dumps(dict(schema=ab.ACCEPTED_SCHEMA, entries=entries)))
+    return path
+
+
+def io_of(stub, deck, tmp_path):
+    return ab.run_deck(stub, deck, deck.parent, [], [('<REPO>', str(deck.parent))])['io']
+
+
+def entry(key, baseline_io, io, field='stdout'):
+    return dict(key=key, field=field, category='test-category', reason='test', baseline_io=baseline_io, io=io)
+
+
+def test_listed_log_change_passes_only_with_the_listed_hashes(stub, decks, tmp_path, capsys):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen_io = json.loads(a.output.read_text())['decks']['ok.cir'][2]
+    (decks / 'ok.cir').write_text('* ok\nnoisy\n')
+    stub.write_text(stub.read_text().replace('echo "Results written',
+                                             'grep -q "^noisy" "$deck" && echo "WARNING extra"\necho "Results written'))
+    new_io = io_of(stub, decks / 'ok.cir', tmp_path)
+    assert new_io != frozen_io
+    # Unlisted: a difference.
+    assert ab.check(a) == 1
+    assert "changed-success\tok.cir\t['io']" in capsys.readouterr().out
+    # Listed with the right hashes: passes, and is counted by category.
+    a.accepted = accepted_file(tmp_path, [entry('ok.cir', frozen_io, new_io)])
+    assert ab.check(a) == 0
+    out = capsys.readouterr().out
+    assert 'no change' in out and '"test-category": 1' in out
+    # Listed with another new hash: fails.
+    a.accepted = accepted_file(tmp_path, [entry('ok.cir', frozen_io, '0' * 16)])
+    assert ab.check(a) == 1
+    assert 'accepted-log-mismatch\tok.cir' in capsys.readouterr().out
+    # Listed against another frozen hash (a stale entry): fails.
+    a.accepted = accepted_file(tmp_path, [entry('ok.cir', '1' * 16, new_io)])
+    assert ab.check(a) == 1
+    assert 'accepted-log-mismatch\tok.cir' in capsys.readouterr().out
+
+
+def test_listed_log_change_does_not_cover_other_fields(stub, decks, tmp_path, capsys):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen_io = json.loads(a.output.read_text())['decks']['ok.cir'][2]
+    (decks / 'ok.cir').write_text('change\n')
+    a.accepted = accepted_file(tmp_path, [entry('ok.cir', frozen_io, io_of(stub, decks / 'ok.cir', tmp_path))])
+    assert ab.check(a) == 1
+    assert 'changed-success\tok.cir' in capsys.readouterr().out
+
+
+def test_unused_accepted_entry_is_a_difference(stub, decks, tmp_path, capsys):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen_io = json.loads(a.output.read_text())['decks']['ok.cir'][2]
+    a.accepted = accepted_file(tmp_path, [entry('ok.cir', frozen_io, '0' * 16)])
+    assert ab.check(a) == 1
+    assert 'accepted-unused\tok.cir' in capsys.readouterr().out
+
+
+def test_accepted_file_is_validated(stub, decks, tmp_path):
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    for bad in ([entry('nope.cir', '1' * 16, '2' * 16)],
+                [entry('ok.cir', '1' * 16, '2' * 16, field='raw')],
+                [entry('ok.cir', '1' * 16, '2' * 16)] * 2,
+                [dict(key='ok.cir', field='stdout')]):
+        a.accepted = accepted_file(tmp_path, bad)
+        with pytest.raises(SystemExit):
+            ab.check(a)

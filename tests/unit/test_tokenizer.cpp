@@ -339,11 +339,20 @@ TEST(TokenizerComments, ContinuationDhiFixtureInPsMode) {
     parser.set_force_ps_mode(true);
     const auto prepared =
         parser.prepare_file(std::string(TEST_CIRCUITS_DIR) + "/mixed_signal/dc/continuation_dhi.cir");
+    // The U card is translated (psa): the `$d_hi` token from the
+    // continuation line reaches the translated card, as in ngspice 47
+    // ("au1 [ a b $d_hi ] y d_au1_nand"). The translate stage keeps it
+    // literally; the plain-gate correction then connects it to the high
+    // helper in the cards that go on (udevices_dhi_correction.hpp).
+    const auto& translated = prepared.udevice_stage.translated;
+    ASSERT_EQ(translated.size(), 1u);
+    ASSERT_GE(translated[0].lines.size(), 2u);
+    EXPECT_EQ(translated[0].lines[1].tokens,
+              (std::vector<std::string>{"au1", "[", "a", "b", "$d_hi", "]", "y", "d_au1_nand"}));
     const auto& body = prepared.subcircuit_defs.at("test").body;
-    ASSERT_EQ(body.size(), 1u);
-    EXPECT_EQ(body[0].tokens,
-              (std::vector<std::string>{"u1", "nand(3)", "dpwr", "dgnd", "a", "b", "$d_hi", "y",
-                                        "d0_gate", "io_std"}));
+    ASSERT_FALSE(body.empty());
+    EXPECT_EQ(body[0].tokens, (std::vector<std::string>{"au1", "[", "a", "b", "hilo_drive___1", "]",
+                                                        "y", "d_au1_nand"}));
 }
 
 // ngspice 47 INPfindLev (inpfindl.c) rounds LEVEL with (int)(x + 0.5) and

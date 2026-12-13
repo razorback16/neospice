@@ -59,3 +59,11 @@ A DC fixture takes its options from `goldens/<deck>.invocation.json`.
 | logicexp_tmodel | LOGICEXP with a ugate timing model: local (dxspice_dly_* models) and outside the subcircuit (no model, no message) |
 | pindly, pindly_mntymx1/2/5 | PINDLY buffers and tristates (ENABLE HI/LO, with and without `=`), DELAY estimates, unit warnings, ignored sections, a missing DELAY printed as `(null)`; `ps_use_mntymx` min/max and shorter/longer selection |
 | logicexp_errors | every LOGICEXP/PINDLY error path, including `LOGICEXP(,)` (dig381.lib 74F552) and a DEL byte after `}` (Digdemo.lib 74HC147/74HC148) |
+
+`stage_ps/` tests the translation stage of `NetlistParser::prepare()`
+(`tests/unit/test_udevice_stage.cpp`): `in.cir` includes `outer.lib`, which
+includes `inner.lib`. `in.ps.expected` and `in.psa.expected` hold ngspice 47's
+translator output for `ngbehavior=ps` (each included file, the nested file a
+second time with its includer, the top level never) and `ngbehavior=psa` (the
+whole deck once), with `ps_ports_and_pins=2` and `ps_udevice_msgs=2` set in
+`.spiceinit`; the lines are those `filtered_messages` keeps.

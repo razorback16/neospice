@@ -2,6 +2,8 @@
 #include "core/circuit.hpp"
 #include "parser/parse_state.hpp"
 #include "parser/subcircuit.hpp"
+#include "parser/front_end_variables.hpp"
+#include "parser/udevice_stage.hpp"
 #include <optional>
 #include <set>
 #include <string>
@@ -19,6 +21,10 @@ struct PreparedNetlist {
     // The files the lines come from (TokenizedLine::source_file indexes it).
     std::vector<SourceFile> source_files;
     std::unordered_map<std::string, SubcircuitDef> subcircuit_defs;
+    // The PSpice U-device translation stage (udevice_stage.hpp): outcomes,
+    // messages, the translated subcircuits before the $d_hi correction, and
+    // the corrections. Empty unless the deck is read in PSpice compatibility.
+    UdeviceStageRecord udevice_stage;
 };
 
 class NetlistParser {
@@ -32,6 +38,11 @@ public:
     PreparedNetlist prepare(const std::string& netlist);
     PreparedNetlist prepare_file(const std::string& filepath);
     Circuit parse_prepared(const PreparedNetlist& prepared);
+
+    /// The top-level cards after subcircuit expansion (the steps of
+    /// parse_prepared() up to and including expansion), for the
+    /// `--dump-stage expand` listing.
+    std::vector<TokenizedLine> expand_prepared(const PreparedNetlist& prepared);
 
     void set_parameter_overrides(const std::map<std::string, double>& values) {
         parameter_overrides_ = values;
@@ -59,6 +70,12 @@ public:
     void set_force_hs_mode(std::optional<bool> v) { force_hs_mode_ = v; }
     /// ngspice 47 newcompat.xs: PULSE reads its eighth value as a phase.
     void set_force_xs_mode(std::optional<bool> v) { force_xs_mode_ = v; }
+
+    /// The typed front-end variables (`set` / `-D`, front_end_variables.hpp)
+    /// that the front end reads, e.g. the ps_* options of the U-device
+    /// translator.
+    void set_variables(FrontEndVariables v) { variables_ = std::move(v); }
+    const FrontEndVariables& variables() const { return variables_; }
 
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs() const {
         return subcircuit_defs_;
@@ -96,6 +113,11 @@ private:
     std::optional<bool> force_lt_mode_;
     std::optional<bool> force_hs_mode_;
     std::optional<bool> force_xs_mode_;
+    FrontEndVariables variables_;
+    /// newcompat.a: the whole deck is processed by pspice_compat.
+    bool a_mode() const {
+        return force_a_mode_.value_or(force_pspice_compat_.value_or(false));
+    }
     /// Set the per-thread numparam mode for the lines about to be parsed.
     void apply_numparam_mode(SpiceDialect dialect,
                              const std::vector<TokenizedLine>& lines) const;

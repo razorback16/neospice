@@ -1,0 +1,21 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+SET ps_udevice_msgs=2
+OUT TRANS_OUT  .subckt topg a b y
+OUT TRANS_OUT  au1 [ a b ] y d_au1_and
+OUT TRANS_OUT  .model d_au1_and d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends topg
+OUT TRANS_OUT  .subckt innerg a b y
+OUT TRANS_OUT  au1 [ a b ] y d_au1_nand
+OUT TRANS_OUT  .model d_au1_nand d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends innerg
+OUT WARNING in .subckt innerbad a b y
+OUT WARNING Instance u1 type ram is not supported
+OUT u1 ram(2,2) dpwr dgnd a b y d0_gate io_std
+OUT TRANS_OUT  .subckt outerg a b y
+OUT TRANS_OUT  au1 [ a b ] y d_au1_nor
+OUT TRANS_OUT  .model d_au1_nor d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends outerg
+OUT TRANS_OUT  .subckt wrapx a b 
+OUT TRANS_OUT  x0 a b div
+OUT TRANS_OUT  .ends wrapx

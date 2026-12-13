@@ -13,6 +13,20 @@
   now succeed, each with its ngspice 47 comparison. `check` accepts no other
   change.
 - `d_hi-defect.md`: evidence for the plain-gate `$D_HI` reference defect.
+- `accepted-log-changes.json`: deck logs that may differ from the baseline.
+  Each entry names a deck, the stream that changed (`stdout` or `stderr`), a
+  category, the reason, the frozen io hash and the exact new io hash; `check
+  --accepted` passes such a deck only when its exit status, raw file, signal
+  names and grid are identical and its log has exactly the listed hash. Any
+  other change still fails, and so does an entry whose change did not happen.
+  Two categories exist. `translator-warning-ngspice47` covers decks whose
+  stdout gains ngspice 47's U-device translator lines. Every entry records the
+  ngspice 47 comparison for the same deck and invocation: either the lines
+  match 47's, or 47 stops before it translates, with the stage named.
+  `a-card-refusal-text` covers decks whose A-device refusal now says that
+  event simulation is not yet available. `tools/accepted_log_changes.py`
+  builds the file from the changed decks. It runs the frozen binary and the
+  new one, and ngspice 47 where needed.
 
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).
