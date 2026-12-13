@@ -113,6 +113,28 @@ def test_case_sets():
     assert 'trace_smoke/xspice_inv_op' not in CASES
 
 
+def test_excluded_decks_are_not_cases(tmp_path):
+    """A deck in `excluded.ndjson` keeps its deck and goldens but no set runs
+    it: the two pll examples of tran (a BSIM4v5 gap of this branch)."""
+    excluded = ctr.excluded_entries(MS / 'tran' / 'examples')
+    assert set(excluded) == {'pll-xspice-fstep_tran', 'shared-pll-xspice_tran'}
+    assert all(e['excluded'] for e in excluded.values())
+    for stem in excluded:
+        assert (MS / 'tran' / 'goldens' / f'{stem}.invocation.json').is_file()
+        assert ctr._deck_for(MS / 'tran', stem) is not None
+    ids = {c['id'] for c in ctr.discover(('tran',))}
+    assert not ids & {f'tran/{stem}' for stem in excluded}
+    assert 'tran/delta-sigma-1_tran' in ids
+    # The same rule for a set directory given with --dir.
+    d = tmp_path / 'extra'
+    (d / 'goldens').mkdir(parents=True)
+    for stem in ('kept', 'dropped'):
+        (d / f'{stem}.cir').write_text('* x\n.end\n')
+        (d / 'goldens' / f'{stem}.invocation.json').write_text('{}')
+    (d / 'excluded.ndjson').write_text(json.dumps(dict(id='dropped', excluded='why')) + '\n')
+    assert [c['id'] for c in ctr.discover_dirs([d])] == ['extra/kept']
+
+
 # ---------------------------------------------------------- perturbations
 
 def shift(trace, start_old, start_new, delay_at=None, new_delay=None):

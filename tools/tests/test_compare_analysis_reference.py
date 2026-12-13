@@ -8,6 +8,7 @@ deck reading, the runner with data files and the eprint run, and every
 committed analysis golden against its own oracle."""
 import gzip
 import hashlib
+import os
 import json
 import math
 from pathlib import Path
@@ -841,6 +842,9 @@ def test_runner_with_data_files_and_eprint(tmp_path):
 # ------------------------------------------------- committed goldens
 
 COMMITTED = car.discover(tuple(car.SET_DIRS))
+CORPUS = Path(os.environ.get('KICAD_MODELS', car.ROOT.parents[2] / 'third_party/KiCad-Spice-Library/Models'
+                             if (car.ROOT.parents[2] / 'third_party').exists()
+                             else car.ROOT / 'third_party/KiCad-Spice-Library/Models'))
 SELF_STATUSES = {'exact_match', 'reference_defect', 'excluded_interface',
                  'front_end_failure_parity', 'analysis_failure_parity'}
 
@@ -852,7 +856,9 @@ def test_committed_golden_against_its_oracle(cid):
     if cid == 'none':
         pytest.skip('no analysis goldens committed yet')
     c = next(x for x in COMMITTED if x['id'] == cid)
-    rec = car.compare_case(c, None, 30, car.ROOT, self_check=True)
+    if car.ctr.CORPUS_TOKEN.encode() in Path(c['deck']).read_bytes() and not CORPUS.is_dir():
+        pytest.skip('the deck includes the pinned KiCad corpus, which is not present')
+    rec = car.compare_case(c, None, 30, CORPUS, self_check=True)
     assert rec['status'] in SELF_STATUSES, rec.get('reason')
 
 

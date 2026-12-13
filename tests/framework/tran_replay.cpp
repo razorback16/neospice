@@ -25,6 +25,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -978,6 +979,22 @@ std::string models_dir() {
     return {};
 }
 
+// The ids of every `excluded.ndjson` (one JSON object per line) in `dirs`:
+// decks kept with their goldens that no set runs
+// (tools/compare_transient_reference.py, excluded_entries).
+static std::set<std::string> excluded_ids(const std::vector<fs::path>& dirs) {
+    std::set<std::string> out;
+    for (const fs::path& d : dirs) {
+        const fs::path p = d / "excluded.ndjson";
+        if (!fs::is_regular_file(p)) continue;
+        std::istringstream lines(read_file(p.string()));
+        for (std::string line; std::getline(lines, line);)
+            if (line.find_first_not_of(" \t\r") != std::string::npos)
+                out.insert(et::Value::parse(line)["id"].str());
+    }
+    return out;
+}
+
 std::vector<Case> discover(const std::string& circuits_dir) {
     std::vector<Case> cases;
     const fs::path ms = fs::path(circuits_dir) / "mixed_signal";
@@ -1010,6 +1027,7 @@ std::vector<Case> discover(const std::string& circuits_dir) {
             for (const std::string& stem : stems) {
                 const std::string deck = deck_for(dir, stem);
                 if (deck.empty()) continue;
+                if (excluded_ids({fs::path(deck).parent_path(), dir}).count(stem)) continue;
                 if (std::string(set) != "tran" && !has_tran_card(read_file(deck))) continue;
                 Case c;
                 c.set = set;

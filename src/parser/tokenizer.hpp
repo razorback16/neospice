@@ -42,6 +42,20 @@ struct TokenizedLine {
     int source_file = 0;
     // Set by subcircuit expansion; see ListingRef.
     std::vector<ListingRef> listing_refs;
+    // Set by subcircuit expansion on a card of a body: the positions in
+    // tokens[0] where the second and each later name group of ngspice 47's
+    // instance name starts. ngspice 47 doit() expands the calls of a .subckt
+    // defined in a body before that body is instantiated (the recursion at
+    // frontend/subckt.c:545-548) and the calls of an outer definition after
+    // it (the replacement loop, subckt.c:568-759), and every
+    // expansion puts "<letter>.<instance>." before the card's name
+    // (translate_inst_name, subckt.c:1131-1143). The name of the card is
+    // therefore one "<letter>." per group followed by the instance names of
+    // the group: x1 (s1, top level) calling x2 (s2, top level) gives
+    // a.x1.x2.a1; x2 calling a .subckt nested in s2 gives a.x1.x2.a.x3.a1.
+    // Empty for one group and for a top-level card. See
+    // event::mif_instance_name.
+    std::vector<std::uint32_t> name_groups;
 };
 
 // One entry of the table that tokenize() fills: the path that

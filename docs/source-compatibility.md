@@ -72,6 +72,11 @@ definition of the function.
   input. neospice multiplies the whole ramp value by `gain`; with `gain=1` the
   result is 47's bit for bit
   ([evidence](evidence/mixed-signal/phase6-defects/README.md), item 6).
+- The binary raw file of a transient under `.options interp`: 47 writes a
+  row of stale values for every step it does not save, so the file has more
+  rows than its `No. Points` header says and the rows after the first
+  skipped step are not the saved points. neospice writes the saved points
+  only (see "Transient output with `.options interp`").
 
 ### Input that 47 rejects and neospice accepts
 
@@ -124,6 +129,18 @@ with a different meaning.
   supported yet". `.op` and transient run.
 
 ### Results differ: neospice deviations not yet fixed
+
+- Names of devices other than XSPICE A cards in nested subcircuit calls. 47
+  groups the names as described for A cards in "Names and nodes on device
+  cards". The raw name of a branch current (`Device::branch_current_key`)
+  puts one `<letter>.` before the whole hierarchy, which is 47's name only
+  when every call is of a top-level `.subckt`: with `s2` defined inside
+  `s1`, 47 writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`. The
+  `--dump-stage expand` listing puts `<letter>.` before every level, which
+  is 47's name only when every `.subckt` after the first is defined inside
+  the one that calls it: 47 lists `v.x1.x2.v1` for top-level definitions
+  and neospice `v.x1.v.x2.v1`. Expansion records 47's groups on each card
+  (`TokenizedLine::name_groups`); both names can be built from it.
 
 - Analog OPtran step proposals: neospice clamps both truncation proposals
   to the OPtran step size (`src/core/convergence.cpp:1299,1318`), while
@@ -445,6 +462,17 @@ Instance names and node names are read as ngspice 47 reads them:
   written (`settrans` uses `gettok`). A body card that receives the actual
   `net_(analog)` reads it as `net_(analog`, so it joins the top-level node of
   that name.
+- An XSPICE A card in a subcircuit body gets the name 47's expansion gives it
+  (`doit` and `translate_inst_name`, `subckt.c`), which the event trace, the
+  `eprint` text and the raw names of its currents show. 47 expands the calls
+  of a `.subckt` defined inside a body before that body is instantiated, and
+  the calls of an outer definition after it; each expansion puts
+  `a.<call>.` before the names of the copied body, and an X card in the body
+  takes `<call>.` only. So `aand1` in `xcounter` (top-level `count10`) in
+  `xsinc` (top-level `sinc1`) is `a.xsinc.xcounter.aand1`, the same card
+  with `count10` defined inside `sinc1` is `a.xsinc.a.xcounter.aand1`, and a
+  chain that mixes both groups the names the same way
+  (`a.x1.x2.x3.a.x4.abr4`).
 
 Before the device parsers run, the 47 front end finds the model of each card by
 white-space tokens (`inp_rem_unused_models` and `get_model_name`, `inpcom.c`)
@@ -654,6 +682,40 @@ formal node becomes its actual node, a global node stays, and any other node
 takes the instance prefix (`.ic v(q)=0.5` in `X1` sets `x1.q`). A '(' with no
 ')' after it stops the run. A braced value is evaluated with the parameters of
 the instance, so `.ic v(tj)=tambient` takes the `tambient` of that subcircuit.
+
+## Transient output with `.options interp`
+
+`.options interp` makes 47 save the transient on the `tstep` grid
+(`InterpFileAdd`, `frontend/outitf.c:1497-1643`): a step past the next grid
+time saves that grid time with linearly interpolated values, the first and
+last time points are saved as they are, and any other step is not saved
+(`run->pointCount--`, `outitf.c:1539-1544`). In a binary raw file 47 writes
+each row from a row buffer that `fileAddRealValue` fills (`outitf.c:1080-1086`)
+and `fileEndPoint` writes (`outitf.c:1103-1110`). `InterpFileAdd` calls
+`fileEndPoint` for every step (`outitf.c:1626`), also for a step it does not
+save, so the file gets the previous row again for each such step. `fileEnd`
+then writes the number of saved points into the header (`outitf.c:1116-1122`).
+The minimal deck
+
+```
+* .options interp: binary raw of ngspice 47
+.options interp
+v1 a 0 pulse(0 1 0 1n 1n 0.5u 1u)
+r1 a b 1k
+c1 b 0 1n
+.tran 0.5u 2u
+.end
+```
+
+run as `ngspice -n -b in.cir -r bin.raw` gives `No. Points: 5` (and `No. of
+Data Rows : 5` on stdout), but the file holds 105 rows of 4 values: the time
+column is 0 (29 rows), 5e-07 (25 rows), 1e-06 (25 rows), 1.5e-06 (25 rows)
+and 2e-06 (1 row). A reader that takes the header's 5 rows gets five rows at
+time 0. The first row of each run of equal times holds the saved point; the
+other rows copy it. neospice writes the saved points only: here the same 5
+rows as the first row of each run in 47's file, bit for bit, with a header
+that matches. The derived example `tran/examples/delta-sigma-1_tran.cir`
+drops the `.options interp` of its original for this reason.
 
 ## AC frequency grids
 

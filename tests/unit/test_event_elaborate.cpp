@@ -512,11 +512,59 @@ TEST(EventElaborate, SingularMatrixWarningNamesTheEquation) {
     }
 }
 
-// translate_inst_name per level (subckt.c:1131-1144).
+// translate_inst_name (subckt.c:1131-1143): "a." before each name group.
 TEST(EventElaborate, MifInstanceName) {
     EXPECT_EQ(mif_instance_name("a1", 0), "a1");
     EXPECT_EQ(mif_instance_name("x1.au1", 3), "a.x1.au1");
-    EXPECT_EQ(mif_instance_name("x1.xb.a1", 6), "a.x1.a.xb.a1");
+    EXPECT_EQ(mif_instance_name("x1.xb.a1", 6), "a.x1.xb.a1");
+    EXPECT_EQ(mif_instance_name("x1.xb.a1", 6, {3}), "a.x1.a.xb.a1");
+    EXPECT_EQ(mif_instance_name("x1.x2.x3.x4.a1", 12, {9}), "a.x1.x2.x3.a.x4.a1");
+}
+
+// The MIF names of A cards in nested subcircuit calls, as ngspice 47 names
+// them (doit and translate_inst_name, frontend/subckt.c). A call of a
+// .subckt defined in the calling body is expanded before that body, a call
+// of a top-level .subckt after it, so the names group differently. Expected
+// names: ngspice 47 `listing expand` of this deck (abr4 of x6 is cut to
+// a.x6.x5.x2.x3.a.x4.ab in the device table, in full in the listing).
+TEST(EventElaborate, MifInstanceNamesOfNestedCalls) {
+    const char* deck =
+        "* A-card names: s1, s2 and b top-level, c nested in s1, e nested in b\n"
+        ".model adcb adc_bridge(in_low=0.4 in_high=0.6)\n"
+        ".subckt b a\n"
+        ".subckt e a\n"
+        "abr4 [a] [d4] adcb\n"
+        ".ends\n"
+        "x4 a e\n"
+        "abr3 [a] [d3] adcb\n"
+        ".ends\n"
+        ".subckt s1 a\n"
+        ".subckt c a\n"
+        "x3 a b\n"
+        "abrc [a] [dc] adcb\n"
+        ".ends\n"
+        "x2 a c\n"
+        "abr1 [a] [d1] adcb\n"
+        ".ends\n"
+        ".subckt s2 a\n"
+        "x5 a s1\n"
+        ".ends\n"
+        "x1 n s1\n"
+        "x6 n s2\n"
+        "v0 n 0 1\n"
+        ".op\n"
+        ".end\n";
+    Simulator sim;
+    const Circuit ckt = sim.parse(deck);
+    const EventKernel* kernel = ckt.event_kernel();
+    ASSERT_NE(kernel, nullptr);
+    std::set<std::string> names;
+    for (int i = 0; i < kernel->counts().num_insts; ++i) names.insert(kernel->instance(i).name);
+    const std::set<std::string> expected = {
+        "a.x1.abr1",          "a.x1.a.x2.abrc",          "a.x1.x2.x3.abr3",
+        "a.x1.x2.x3.a.x4.abr4", "a.x6.x5.abr1",          "a.x6.x5.a.x2.abrc",
+        "a.x6.x5.x2.x3.abr3", "a.x6.x5.x2.x3.a.x4.abr4"};
+    EXPECT_EQ(names, expected);
 }
 
 }  // namespace

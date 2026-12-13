@@ -981,6 +981,69 @@ std::vector<std::pair<std::string, std::string>> redefined_subckt_call_params(
     return raw_params;
 }
 
+/// One X call of the chain that leads to a body: where its name ends in the
+/// instance prefix, and the chain level whose body defines the .subckt it
+/// calls (0: the top-level deck, k: the body of the k-th call of the chain).
+struct ChainLevel {
+    std::uint32_t prefix_end = 0;
+    int def_level = 0;
+};
+
+/// Levels of the definitions nested in a body of the chain, by name. A name
+/// not in the map is a top-level definition (level 0).
+using DefLevels = std::unordered_map<std::string, int>;
+
+/// TokenizedLine::name_groups of a card in the body of the last call of
+/// `chain`, as ngspice 47 doit() (frontend/subckt.c) names it. A deck is the
+/// top-level deck or the body of a .subckt. doit() expands the definitions of
+/// a deck first (subckt.c:545-548), so a call whose .subckt is defined in a
+/// body is replaced inside that body before the body is copied. The deck then
+/// replaces its own calls, outer before inner, repeating until none is left
+/// (subckt.c:568-759); a call of a definition of an outer deck stays in the
+/// text until that deck replaces it. Every replacement renames the copied
+/// body's cards with the call's current name as scname: an X card becomes
+/// "<scname>.<name>", any other card "<letter>.<scname>.<name>"
+/// (translate_inst_name, subckt.c:1131-1143). A "<letter>." therefore starts
+/// a group each time the card's name grows by a replacement made while the
+/// card itself, not an enclosing X card, is in the copied text.
+std::vector<std::uint32_t> name_groups_for(const std::vector<ChainLevel>& chain) {
+    const int n = static_cast<int>(chain.size());
+    if (std::all_of(chain.begin(), chain.end(),
+                    [](const ChainLevel& c) { return c.def_level == 0; }))
+        return {};
+    // The card of the chain that deck g holds, as the chain index of its
+    // name (n + 1: the card itself), and what the replacements so far put
+    // before that name: chain indices of instance names, -1 for "<letter>.".
+    struct Text {
+        int index;
+        std::vector<int> prefix;
+    };
+    std::function<Text(int)> deck = [&](int g) {
+        Text card{g + 1, {}};
+        // The call is replaced in deck g when deck g defines its .subckt; the
+        // top-level deck replaces whatever is left.
+        while (card.index <= n && (g == 0 || chain[card.index - 1].def_level == g)) {
+            const int i = card.index;
+            Text inner = deck(i);
+            Text out{inner.index, {}};
+            if (inner.index == n + 1) out.prefix.push_back(-1);
+            out.prefix.insert(out.prefix.end(), card.prefix.begin(), card.prefix.end());
+            out.prefix.push_back(i);
+            out.prefix.insert(out.prefix.end(), inner.prefix.begin(), inner.prefix.end());
+            card = std::move(out);
+        }
+        return card;
+    };
+    const Text name = deck(0);
+    std::vector<std::uint32_t> groups;
+    for (std::size_t j = 1; j + 1 < name.prefix.size(); ++j) {
+        if (name.prefix[j] != -1) continue;
+        const int k = name.prefix[j + 1];
+        groups.push_back(k == 1 ? 0 : chain[static_cast<std::size_t>(k - 2)].prefix_end + 1);
+    }
+    return groups;
+}
+
 /// Expand a single X instance into flat element lines (internal helper).
 ///
 /// @param instance_prefix  Hierarchical name prefix (e.g., "x1" or "x1.xinv")
@@ -1006,6 +1069,9 @@ using ModelScope = std::unordered_map<std::string, std::string>;
 /// @param def_model_scopes The enclosing-model scope of every definition
 ///                         nested in an ancestor, by name. A sibling nested
 ///                         definition instantiated from a nested body uses it.
+/// @param chain            The X calls that lead to this body, this one last.
+/// @param def_levels       The chain level of every definition nested in an
+///                         ancestor, by name (see name_groups_for).
 std::vector<TokenizedLine> expand_instance(
     const std::string& instance_prefix,
     const SubcircuitDef& def,
@@ -1018,7 +1084,9 @@ std::vector<TokenizedLine> expand_instance(
     const std::unordered_set<std::string>& global_nodes,
     const std::unordered_set<std::string>& global_model_names,
     const ModelScope& scope_models,
-    const std::unordered_map<std::string, ModelScope>& def_model_scopes) {
+    const std::unordered_map<std::string, ModelScope>& def_model_scopes,
+    const std::vector<ChainLevel>& chain,
+    const DefLevels& def_levels) {
 
     if (depth > MAX_SUBCIRCUIT_DEPTH) {
         throw ParseError("Line " + std::to_string(line_number) +
@@ -1292,6 +1360,14 @@ std::vector<TokenizedLine> expand_instance(
             nested_model_scopes[name] = visible_models;
     }
     const auto& child_model_scopes = nested_defs.empty() ? def_model_scopes : nested_model_scopes;
+    DefLevels nested_def_levels;
+    if (!nested_defs.empty()) {
+        nested_def_levels = def_levels;
+        for (const auto& [name, ndef] : nested_defs)
+            nested_def_levels[name] = static_cast<int>(chain.size());
+    }
+    const auto& child_def_levels = nested_defs.empty() ? def_levels : nested_def_levels;
+    const std::vector<std::uint32_t> card_name_groups = name_groups_for(chain);
 
     // Pre-collect subcircuit-local .func definitions so that user-function
     // calls inside device VALUE/expression tokens (E/G ABM, B-sources) can be
@@ -1522,13 +1598,18 @@ std::vector<TokenizedLine> expand_instance(
             std::string sub_prefix = instance_prefix + "." + x_name;
             static const ModelScope no_enclosing_models;
             auto scope = child_model_scopes.find(subckt_name);
+            std::vector<ChainLevel> sub_chain = chain;
+            const auto level = child_def_levels.find(subckt_name);
+            sub_chain.push_back({static_cast<std::uint32_t>(sub_prefix.size()),
+                                 level == child_def_levels.end() ? 0 : level->second});
             auto expanded = expand_instance(sub_prefix, sub_def, sub_connections,
                                             sub_params, merged_defs, depth + 1,
                                             line.line_number, global_params,
                                             global_nodes, global_model_names,
                                             scope == child_model_scopes.end()
                                                 ? no_enclosing_models : scope->second,
-                                            child_model_scopes);
+                                            child_model_scopes, sub_chain,
+                                            child_def_levels);
             result.insert(result.end(), expanded.begin(), expanded.end());
 
         } else {
@@ -1657,6 +1738,7 @@ std::vector<TokenizedLine> expand_instance(
             std::string orig_name = to_lower(line.tokens[0]);
             new_line.tokens.push_back(instance_prefix + "." + orig_name);
             new_line.designator_pos = instance_prefix.size() + 1;
+            new_line.name_groups = card_name_groups;
 
             // A (XSPICE code model): ngspice 47 translate() reads the card
             // with MIFgettok (frontend/subckt.c:1258-1332). '[', ']' and '~'
@@ -2091,7 +2173,9 @@ std::vector<TokenizedLine> expand_all_instances(
                                             instance_params, all_defs, 1,
                                             line.line_number, global_params,
                                             global_nodes, global_model_names,
-                                            {}, {});
+                                            {}, {},
+                                            {ChainLevel{static_cast<std::uint32_t>(x_name.size()), 0}},
+                                            {});
             result.insert(result.end(), expanded.begin(), expanded.end());
         } else {
             result.push_back(line);

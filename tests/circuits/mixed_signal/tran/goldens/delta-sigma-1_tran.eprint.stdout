@@ -1,0 +1,416 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: * delta sigma a/d converter 9 bit
+
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+inp                                          0
+inm                                          0
+aclk                                         0
+aone                                         1
+azero                                        0
+xmod.inintn                                  0
+xmod.adffq                                  -1
+xmod.outintp                                 0
+xmod.initn                                   0
+xmod.inintp                                  0
+xmod.adffqb                                  1
+xmod.outintn                                 0
+xmod.acompout                                1
+xmod.aclk                                   -1
+xdac_latch.ain1                              0
+xdac_latch.ain2                              0
+xdac_latch.ain3                              0
+xdac_latch.ain4                              0
+xdac_latch.ain5                              0
+xdac_latch.ain6                              0
+xdac_latch.ain7                              0
+xdac_latch.ain8                              0
+xdac_latch.ain9                              0
+xdac_latch.ain10                             0
+adaclout                                     0
+xdac_counter.ain1                            0
+xdac_counter.ain2                            0
+xdac_counter.ain3                            0
+xdac_counter.ain4                            0
+xdac_counter.ain5                            0
+xdac_counter.ain6                            0
+xdac_counter.ain7                            0
+xdac_counter.ain8                            0
+xdac_counter.ain9                            0
+xdac_counter.ain10                           0
+adaccout                                     0
+acclk                                        0
+acset                                        0
+acres                                        0
+acin                                         0
+b.xdac_counter.bvout#branch                  0
+b.xdac_latch.bvout#branch                    0
+b.xmod.bcomp#branch                          0
+vzero#branch                                 0
+vone#branch                                  0
+vclk#branch                                  0
+vin#branch                                   0
+a.xmod.aint#branch_1_0                       0
+abridge22#branch_1_0                         0
+abridge22#branch_1_1                         0
+abridge22#branch_1_2                         0
+abridge22#branch_1_3                         0
+a.xdac_counter.abridge1#branch_1_0               0
+a.xdac_counter.abridge1#branch_1_1               0
+a.xdac_counter.abridge1#branch_1_2               0
+a.xdac_counter.abridge1#branch_1_3               0
+a.xdac_counter.abridge1#branch_1_4               0
+a.xdac_counter.abridge1#branch_1_5               0
+a.xdac_counter.abridge1#branch_1_6               0
+a.xdac_counter.abridge1#branch_1_7               0
+a.xdac_counter.abridge1#branch_1_8               0
+a.xdac_counter.abridge1#branch_1_9               0
+a.xdac_latch.abridge1#branch_1_0               0
+a.xdac_latch.abridge1#branch_1_1               0
+a.xdac_latch.abridge1#branch_1_2               0
+a.xdac_latch.abridge1#branch_1_3               0
+a.xdac_latch.abridge1#branch_1_4               0
+a.xdac_latch.abridge1#branch_1_5               0
+a.xdac_latch.abridge1#branch_1_6               0
+a.xdac_latch.abridge1#branch_1_7               0
+a.xdac_latch.abridge1#branch_1_8               0
+a.xdac_latch.abridge1#branch_1_9               0
+a.xmod.abridge1#branch_1_0               0.002
+a.xmod.abridge1#branch_1_1              -0.002
+a.xmod.abridge1#branch_1_2                   0
+
+
+No. of Data Rows : 4332
+
+**** Results Data ****
+
+Time or Step
+dclk
+dv
+
+
+0.000000000e+00    0s    0s
+1.023000000e-07    1s    0s
+1.043000000e-07    1s    1s
+2.043000000e-07    0s    1s
+3.067344000e-07    1s    1s
+3.087344000e-07    1s    0s
+4.043000000e-07    0s    0s
+5.023000000e-07    1s    0s
+5.043000000e-07    1s    1s
+6.043000000e-07    0s    1s
+7.023000000e-07    1s    1s
+7.043000000e-07    1s    0s
+8.043000000e-07    0s    0s
+9.023000000e-07    1s    0s
+9.043000000e-07    1s    1s
+1.004300000e-06    0s    1s
+1.102300000e-06    1s    1s
+1.104300000e-06    1s    0s
+1.204300000e-06    0s    0s
+1.306734400e-06    1s    0s
+1.308734400e-06    1s    1s
+1.404300000e-06    0s    1s
+1.502300000e-06    1s    1s
+1.504300000e-06    1s    0s
+1.604300000e-06    0s    0s
+1.706734400e-06    1s    0s
+1.708734400e-06    1s    1s
+1.804300000e-06    0s    1s
+1.902300000e-06    1s    1s
+1.904300000e-06    1s    0s
+2.004300000e-06    0s    0s
+2.102300000e-06    1s    0s
+2.104300000e-06    1s    1s
+2.204300000e-06    0s    1s
+2.302300000e-06    1s    1s
+2.304300000e-06    1s    0s
+2.404300000e-06    0s    0s
+2.502300000e-06    1s    0s
+2.504300000e-06    1s    1s
+2.604300000e-06    0s    1s
+2.702300000e-06    1s    1s
+2.704300000e-06    1s    0s
+2.804300000e-06    0s    0s
+2.902300000e-06    1s    0s
+2.904300000e-06    1s    1s
+3.004300000e-06    0s    1s
+3.102300000e-06    1s    1s
+3.104300000e-06    1s    0s
+3.204300000e-06    0s    0s
+3.302300000e-06    1s    0s
+3.304300000e-06    1s    1s
+3.404300000e-06    0s    1s
+3.502300000e-06    1s    1s
+3.504300000e-06    1s    0s
+3.604300000e-06    0s    0s
+3.702300000e-06    1s    0s
+3.704300000e-06    1s    1s
+3.804300000e-06    0s    1s
+3.902300000e-06    1s    1s
+3.904300000e-06    1s    0s
+4.004300000e-06    0s    0s
+4.102300000e-06    1s    0s
+4.104300000e-06    1s    1s
+4.204300000e-06    0s    1s
+4.302300000e-06    1s    1s
+4.304300000e-06    1s    0s
+4.404300000e-06    0s    0s
+4.502300000e-06    1s    0s
+4.504300000e-06    1s    1s
+4.604300000e-06    0s    1s
+4.706734400e-06    1s    1s
+4.708734400e-06    1s    0s
+4.804300000e-06    0s    0s
+4.906734400e-06    1s    0s
+4.908734400e-06    1s    1s
+5.004300000e-06    0s    1s
+5.102300000e-06    1s    1s
+5.104300000e-06    1s    0s
+5.204300000e-06    0s    0s
+5.302300000e-06    1s    0s
+5.304300000e-06    1s    1s
+5.404300000e-06    0s    1s
+5.506734400e-06    1s    1s
+5.508734400e-06    1s    0s
+5.604300000e-06    0s    0s
+5.702300000e-06    1s    0s
+5.704300000e-06    1s    1s
+5.804300000e-06    0s    1s
+5.902300000e-06    1s    1s
+5.904300000e-06    1s    0s
+6.004300000e-06    0s    0s
+6.106734400e-06    1s    0s
+6.108734400e-06    1s    1s
+6.204300000e-06    0s    1s
+6.306734400e-06    1s    1s
+6.308734400e-06    1s    0s
+6.404300000e-06    0s    0s
+6.502300000e-06    1s    0s
+6.504300000e-06    1s    1s
+6.604300000e-06    0s    1s
+6.702300000e-06    1s    1s
+6.704300000e-06    1s    0s
+6.804300000e-06    0s    0s
+6.902300000e-06    1s    0s
+6.904300000e-06    1s    1s
+7.004300000e-06    0s    1s
+7.102300000e-06    1s    1s
+7.104300000e-06    1s    0s
+7.204300000e-06    0s    0s
+7.302300000e-06    1s    0s
+7.304300000e-06    1s    1s
+7.404300000e-06    0s    1s
+7.502300000e-06    1s    1s
+7.504300000e-06    1s    0s
+7.604300000e-06    0s    0s
+7.702300000e-06    1s    0s
+7.704300000e-06    1s    1s
+7.804300000e-06    0s    1s
+7.902300000e-06    1s    1s
+7.904300000e-06    1s    0s
+8.004300000e-06    0s    0s
+8.106734400e-06    1s    0s
+8.108734400e-06    1s    1s
+8.204300000e-06    0s    1s
+8.302300000e-06    1s    1s
+8.304300000e-06    1s    0s
+8.404300000e-06    0s    0s
+8.502300000e-06    1s    0s
+8.504300000e-06    1s    1s
+8.604300000e-06    0s    1s
+8.702300000e-06    1s    1s
+8.704300000e-06    1s    0s
+8.804300000e-06    0s    0s
+8.902300000e-06    1s    0s
+8.904300000e-06    1s    1s
+9.004300000e-06    0s    1s
+9.102300000e-06    1s    1s
+9.104300000e-06    1s    0s
+9.204300000e-06    0s    0s
+9.306734400e-06    1s    0s
+9.308734400e-06    1s    1s
+9.404300000e-06    0s    1s
+9.506734400e-06    1s    1s
+9.508734400e-06    1s    0s
+9.604300000e-06    0s    0s
+9.702300000e-06    1s    0s
+9.704300000e-06    1s    1s
+9.804300000e-06    0s    1s
+9.902300000e-06    1s    1s
+9.904300000e-06    1s    0s
+1.000430000e-05    0s    0s
+1.010230000e-05    1s    0s
+1.010430000e-05    1s    1s
+1.020430000e-05    0s    1s
+1.030230000e-05    1s    1s
+1.030430000e-05    1s    0s
+1.040430000e-05    0s    0s
+1.050230000e-05    1s    0s
+1.050430000e-05    1s    1s
+1.060430000e-05    0s    1s
+1.070673440e-05    1s    1s
+1.070873440e-05    1s    0s
+1.080430000e-05    0s    0s
+1.090673440e-05    1s    0s
+1.090873440e-05    1s    1s
+1.100430000e-05    0s    1s
+1.110230000e-05    1s    1s
+1.110430000e-05    1s    0s
+1.120430000e-05    0s    0s
+1.130230000e-05    1s    0s
+1.130430000e-05    1s    1s
+1.140430000e-05    0s    1s
+1.150230000e-05    1s    1s
+1.150430000e-05    1s    0s
+1.160430000e-05    0s    0s
+1.170230000e-05    1s    0s
+1.170430000e-05    1s    1s
+1.180430000e-05    0s    1s
+1.190230000e-05    1s    1s
+1.190430000e-05    1s    0s
+1.200430000e-05    0s    0s
+1.210673440e-05    1s    0s
+1.210873440e-05    1s    1s
+1.220430000e-05    0s    1s
+1.230673440e-05    1s    1s
+1.230873440e-05    1s    0s
+1.240430000e-05    0s    0s
+1.250230000e-05    1s    0s
+1.250430000e-05    1s    1s
+1.260430000e-05    0s    1s
+1.270230000e-05    1s    1s
+1.270430000e-05    1s    0s
+1.280430000e-05    0s    0s
+1.290230000e-05    1s    0s
+1.290430000e-05    1s    1s
+1.300430000e-05    0s    1s
+1.310230000e-05    1s    1s
+1.310430000e-05    1s    0s
+1.320430000e-05    0s    0s
+1.330230000e-05    1s    0s
+1.330430000e-05    1s    1s
+1.340430000e-05    0s    1s
+1.350230000e-05    1s    1s
+1.350430000e-05    1s    0s
+1.360430000e-05    0s    0s
+1.370230000e-05    1s    0s
+1.370430000e-05    1s    1s
+1.380430000e-05    0s    1s
+1.390230000e-05    1s    1s
+1.390430000e-05    1s    0s
+1.400430000e-05    0s    0s
+1.410230000e-05    1s    0s
+1.410430000e-05    1s    1s
+1.420430000e-05    0s    1s
+1.430230000e-05    1s    1s
+1.430430000e-05    1s    0s
+1.440430000e-05    0s    0s
+1.450230000e-05    1s    0s
+1.450430000e-05    1s    1s
+1.460430000e-05    0s    1s
+1.470230000e-05    1s    1s
+1.480430000e-05    0s    1s
+1.490230000e-05    1s    1s
+1.490430000e-05    1s    0s
+1.500430000e-05    0s    0s
+1.510230000e-05    1s    0s
+1.520430000e-05    0s    0s
+1.530230000e-05    1s    0s
+1.530430000e-05    1s    1s
+1.540430000e-05    0s    1s
+1.550230000e-05    1s    1s
+1.560430000e-05    0s    1s
+1.570230000e-05    1s    1s
+1.570430000e-05    1s    0s
+1.580430000e-05    0s    0s
+1.590230000e-05    1s    0s
+1.590430000e-05    1s    1s
+1.600430000e-05    0s    1s
+1.610230000e-05    1s    1s
+1.610430000e-05    1s    0s
+1.620430000e-05    0s    0s
+1.630230000e-05    1s    0s
+1.630430000e-05    1s    1s
+1.640430000e-05    0s    1s
+1.650230000e-05    1s    1s
+1.650430000e-05    1s    0s
+1.660430000e-05    0s    0s
+1.670230000e-05    1s    0s
+1.670430000e-05    1s    1s
+1.680430000e-05    0s    1s
+1.690230000e-05    1s    1s
+1.690430000e-05    1s    0s
+1.700430000e-05    0s    0s
+1.710230000e-05    1s    0s
+1.710430000e-05    1s    1s
+1.720430000e-05    0s    1s
+1.730230000e-05    1s    1s
+1.730430000e-05    1s    0s
+1.740430000e-05    0s    0s
+1.750230000e-05    1s    0s
+1.750430000e-05    1s    1s
+1.760430000e-05    0s    1s
+1.770230000e-05    1s    1s
+1.770430000e-05    1s    0s
+1.780430000e-05    0s    0s
+1.790230000e-05    1s    0s
+1.790430000e-05    1s    1s
+1.800430000e-05    0s    1s
+1.810230000e-05    1s    1s
+1.810430000e-05    1s    0s
+1.820430000e-05    0s    0s
+1.830230000e-05    1s    0s
+1.830430000e-05    1s    1s
+1.840430000e-05    0s    1s
+1.850230000e-05    1s    1s
+1.850430000e-05    1s    0s
+1.860430000e-05    0s    0s
+1.870230000e-05    1s    0s
+1.870430000e-05    1s    1s
+1.880430000e-05    0s    1s
+1.890230000e-05    1s    1s
+1.890430000e-05    1s    0s
+1.900430000e-05    0s    0s
+1.910230000e-05    1s    0s
+1.910430000e-05    1s    1s
+1.920430000e-05    0s    1s
+1.930230000e-05    1s    1s
+1.930430000e-05    1s    0s
+1.940430000e-05    0s    0s
+1.950230000e-05    1s    0s
+1.950430000e-05    1s    1s
+1.960430000e-05    0s    1s
+1.970230000e-05    1s    1s
+1.970430000e-05    1s    0s
+1.980430000e-05    0s    0s
+1.990230000e-05    1s    0s
+1.990430000e-05    1s    1s
+
+
+
+**** Messages ****
+
+
+**** Statistics ****
+
+Operating point analog/event alternations:  2
+Operating point load calls:                 106
+Operating point event passes:               3
+Transient analysis load calls:              35363
+Transient analysis timestep backups:        2
+
+
+Note: Simulation executed from .control section 

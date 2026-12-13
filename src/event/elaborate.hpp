@@ -191,9 +191,14 @@ private:
 // Added to the kernel's diagnostics, so circuits with event instances only.
 void report_singular_matrix(Circuit& ckt, const std::pair<int32_t, int32_t>& where);
 
-// translate_inst_name (frontend/subckt.c:1131-1144) once per level: the
-// expanded card "x1.xb.a1" with designator at `designator_pos` is MIF name
-// "a.x1.a.xb.a1"; a top-level card keeps its name.
-std::string mif_instance_name(const std::string& token, std::size_t designator_pos);
+// The MIF name ngspice 47 gives an expanded A card: translate_inst_name
+// (frontend/subckt.c:1131-1143) puts "a." before each name group
+// (TokenizedLine::name_groups, the start of the second and later groups in
+// `token`). The card "x1.xb.a1" with designator at `designator_pos` 6 is
+// "a.x1.xb.a1" when x1 and xb call top-level definitions (one group) and
+// "a.x1.a.xb.a1" when xb calls a definition nested in x1's (groups {3}). A
+// top-level card keeps its name.
+std::string mif_instance_name(const std::string& token, std::size_t designator_pos,
+                              const std::vector<std::uint32_t>& name_groups = {});
 
 }  // namespace neospice::event

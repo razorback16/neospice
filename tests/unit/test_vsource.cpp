@@ -9,6 +9,7 @@
 #include "core/ckt_mode.hpp"
 #include "core/matrix.hpp"
 #include <algorithm>
+#include <cstdlib>
 #include <cctype>
 #include <type_traits>
 
@@ -338,6 +339,33 @@ TEST(PulseSource, AcceptedCornerScheduleRespectsSpacingAndResetsForReuse) {
     EXPECT_EQ(current.accept_pulse_breakpoint(6, 0.01, true), 7);
     EXPECT_EQ(current.accept_pulse_breakpoint(7, 0.01, true), 12);
     EXPECT_EQ(current.accept_pulse_breakpoint(12, 0.01, true), 13);
+}
+
+// A top-level PULSE value given as an expression gets the double that
+// INPevaluate reads from numparam's "% 23.15e" text: '1/clkfreq/2' is
+// "1.000000000000000e-07", which is 1e15 * pow(10, -22), one ulp above
+// 1e-07. The corner after the rise of vclk in examples/xspice
+// delta-sigma-1.cir: ngspice 47 sets this breakpoint at the accepted time
+// 0x1.b6162f9fde5fdp-24 (golden trace tran/goldens/delta-sigma-1_tran,
+// set_break record).
+TEST(PulseSource, ExpressionValueIsReadFromNumparamText) {
+    NetlistParser parser;
+    auto circuit = parser.parse("pulse expression value\n"
+        ".param clkfreq=5Meg\n"
+        "vclk aclk 0 dc 0 pulse(0 1 0.1u 2n 2n '1/clkfreq/2' '1/clkfreq')\n"
+        "r1 aclk 0 1k\n.end\n");
+    int checked = 0;
+    for (auto& device : circuit.devices()) {
+        auto* v = dynamic_cast<VSource*>(device.get());
+        if (!v) continue;
+        v->resolve_defaults(1e-7, 2e-5);
+        const double t = std::strtod("0x1.b6162f9fde5fdp-24", nullptr);
+        const auto next = v->accept_pulse_breakpoint(t, 1e-14);
+        ASSERT_TRUE(next.has_value());
+        EXPECT_EQ(*next, std::strtod("0x1.b1caaca5d4aa3p-23", nullptr));
+        ++checked;
+    }
+    EXPECT_EQ(checked, 1);
 }
 
 // ---------------------------------------------------------------------------

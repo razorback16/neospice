@@ -606,6 +606,16 @@ inline bool is_param_card(const std::string& tok) {
 //  and can be reused from subcircuit_expand.cpp — see parse_func_def near the
 //  end of the anonymous namespace block.)
 
+// The value a source card gets for an expression: numparam splices the
+// evaluated {expr} back into the card as text (xpressn.c:1222-1230,
+// double_to_string, "% 23.15e") and the source parser reads that text with
+// INPevaluate (inpeval.c:200-201, mantissa * pow(10, exponent)). The text
+// decides the double: {1/5meg/2} is "1.000000000000000e-07", which
+// INPevaluate reads as 1e15 * 1e-22, one ulp above 1e-07.
+static double spliced_numparam_value(double value) {
+    return parse_spice_number(format_numparam_value(value));
+}
+
 // Parse content between parentheses from token list starting at position idx.
 // Returns the values as doubles. Advances idx past the closing ')'.
 std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
@@ -619,7 +629,7 @@ std::vector<double> parse_paren_params(const std::vector<std::string>& tokens,
         try { return parse_spice_number(t); }
         catch (const ParseError&) {
             if (!params) throw;
-            try { return eval_expression(t, *params); }
+            try { return spliced_numparam_value(eval_expression(t, *params)); }
             catch (const ParseError& e) {
                 throw ParseError("source function argument '" + t + "': " + e.what());
             }
@@ -946,7 +956,7 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
     const auto source_value = [&](const std::string& token) {
         if (params && (token.starts_with("{") || token.starts_with("'") ||
                        params->contains(to_lower(token))))
-            return eval_expression(token, *params);
+            return spliced_numparam_value(eval_expression(token, *params));
         return parse_spice_number(token);
     };
     // A braced/quoted value or a parameter name is an expression; when it
@@ -3461,7 +3471,8 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
         // ifspec allows.
         if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
         state.ckt.add_device(XspiceAnalogModelDevice::create(
-            state.ckt, name, to_lower(event::mif_instance_name(name, line.designator_pos)), inst,
+            state.ckt, name,
+            to_lower(event::mif_instance_name(name, line.designator_pos, line.name_groups)), inst,
             model, state.elaboration,
             [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); }));
         return;
@@ -3582,7 +3593,7 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
     if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
     const std::string error = state.elaboration->add_instance(
         state.a_instances[a_index], a_index, mit->second, key,
-        to_lower(event::mif_instance_name(tokens[0], line.designator_pos)), tokens[0],
+        to_lower(event::mif_instance_name(tokens[0], line.designator_pos, line.name_groups)), tokens[0],
         [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); });
     if (!error.empty()) throw ParseError(where + ": A device '" + tokens[0] + "': " + error);
 }

@@ -1,0 +1,2 @@
+Value 0 below limit 1e-12 for parameter 'set_delay' of model 'xsinc.xlatch:flop1'.
+Value 0 below limit 1e-12 for parameter 'reset_delay' of model 'xsinc.xlatch:flop1'.

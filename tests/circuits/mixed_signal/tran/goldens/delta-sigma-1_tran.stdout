@@ -1,0 +1,102 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: * delta sigma a/d converter 9 bit
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 76  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+inp                                          0
+inm                                          0
+aclk                                         0
+aone                                         1
+azero                                        0
+xmod.inintn                                  0
+xmod.adffq                                  -1
+xmod.outintp                                 0
+xmod.initn                                   0
+xmod.inintp                                  0
+xmod.adffqb                                  1
+xmod.outintn                                 0
+xmod.acompout                                1
+xmod.aclk                                   -1
+xdac_latch.ain1                              0
+xdac_latch.ain2                              0
+xdac_latch.ain3                              0
+xdac_latch.ain4                              0
+xdac_latch.ain5                              0
+xdac_latch.ain6                              0
+xdac_latch.ain7                              0
+xdac_latch.ain8                              0
+xdac_latch.ain9                              0
+xdac_latch.ain10                             0
+adaclout                                     0
+xdac_counter.ain1                            0
+xdac_counter.ain2                            0
+xdac_counter.ain3                            0
+xdac_counter.ain4                            0
+xdac_counter.ain5                            0
+xdac_counter.ain6                            0
+xdac_counter.ain7                            0
+xdac_counter.ain8                            0
+xdac_counter.ain9                            0
+xdac_counter.ain10                           0
+adaccout                                     0
+acclk                                        0
+acset                                        0
+acres                                        0
+acin                                         0
+b.xdac_counter.bvout#branch                  0
+b.xdac_latch.bvout#branch                    0
+b.xmod.bcomp#branch                          0
+vzero#branch                                 0
+vone#branch                                  0
+vclk#branch                                  0
+vin#branch                                   0
+a.xmod.aint#branch_1_0                       0
+abridge22#branch_1_0                         0
+abridge22#branch_1_1                         0
+abridge22#branch_1_2                         0
+abridge22#branch_1_3                         0
+a.xdac_counter.abridge1#branch_1_0               0
+a.xdac_counter.abridge1#branch_1_1               0
+a.xdac_counter.abridge1#branch_1_2               0
+a.xdac_counter.abridge1#branch_1_3               0
+a.xdac_counter.abridge1#branch_1_4               0
+a.xdac_counter.abridge1#branch_1_5               0
+a.xdac_counter.abridge1#branch_1_6               0
+a.xdac_counter.abridge1#branch_1_7               0
+a.xdac_counter.abridge1#branch_1_8               0
+a.xdac_counter.abridge1#branch_1_9               0
+a.xdac_latch.abridge1#branch_1_0               0
+a.xdac_latch.abridge1#branch_1_1               0
+a.xdac_latch.abridge1#branch_1_2               0
+a.xdac_latch.abridge1#branch_1_3               0
+a.xdac_latch.abridge1#branch_1_4               0
+a.xdac_latch.abridge1#branch_1_5               0
+a.xdac_latch.abridge1#branch_1_6               0
+a.xdac_latch.abridge1#branch_1_7               0
+a.xdac_latch.abridge1#branch_1_8               0
+a.xdac_latch.abridge1#branch_1_9               0
+a.xmod.abridge1#branch_1_0               0.002
+a.xmod.abridge1#branch_1_1              -0.002
+a.xmod.abridge1#branch_1_2                   0
+
+
+No. of Data Rows : 4332
+
+
+
+
+

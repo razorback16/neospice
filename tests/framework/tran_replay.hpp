@@ -47,7 +47,8 @@ struct Case {
 
 // Every transient golden under `circuits_dir`/mixed_signal: the 150 decks of
 // tran_reference (index.json order), the trace_smoke and models decks with a
-// .tran card, and every deck of tran/ and tran/examples with a trace golden.
+// .tran card, and every deck of tran/ and tran/examples with a trace golden,
+// except a deck named in an excluded.ndjson beside it or in its set directory.
 std::vector<Case> discover(const std::string& circuits_dir);
 
 // The pinned KiCad-Spice-Library Models directory, or "" when not found:

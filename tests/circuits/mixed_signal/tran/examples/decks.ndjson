@@ -1,0 +1,10 @@
+{"id": "digital_models3", "deck": "tests/circuits/mixed_signal/tran/examples/digital_models3.deck", "eprint": ["1", "2", "3", "4", "5", "10", "11", "20", "21", "30"]}
+{"id": "digital_models4", "deck": "tests/circuits/mixed_signal/tran/examples/digital_models4.deck", "eprint": ["1", "2", "3", "4", "5", "6", "20", "21"]}
+{"id": "io_types", "deck": "tests/circuits/mixed_signal/tran/examples/io_types.deck", "eprint": ["enable", "clk", "real_node1", "real_node2"]}
+{"id": "user_defined_nodes", "deck": "tests/circuits/mixed_signal/tran/examples/user_defined_nodes.deck", "eprint": ["enable", "clk", "real_node1", "real_node2"]}
+{"id": "delta-sigma-1_tran", "deck": "tests/circuits/mixed_signal/tran/examples/delta-sigma-1_tran.cir", "data_files": ["mod1-ct.cir", "count-latch-dac.cir"], "eprint": ["dclk", "dv"]}
+{"id": "pwm-sin_tran", "deck": "tests/circuits/mixed_signal/tran/examples/pwm-sin_tran.cir", "eprint": ["dout"]}
+{"id": "mult4bit_tran", "deck": "tests/circuits/mixed_signal/tran/examples/mult4bit_tran.cir", "eprint": ["dp0", "dp7"]}
+{"id": "d_source_tran", "deck": "tests/circuits/mixed_signal/tran/examples/d_source_tran.cir", "data_files": ["d_source-stimulus.txt", "d_source-stimulus2.txt", "test/d_source-stimulus3.txt"], "eprint": ["c1", "c2", "c3", "a1", "b1"]}
+{"id": "PWMexample_tran", "deck": "tests/circuits/mixed_signal/tran/examples/PWMexample_tran.cir", "data_files": ["pwmexample_data.text"], "eprint": ["3", "4"]}
+{"id": "state-machine_tran", "deck": "tests/circuits/mixed_signal/tran/examples/state-machine_tran.cir", "data_files": ["state.in"], "eprint": ["n_one", "clk", "n_zero", "msb", "lsb"]}

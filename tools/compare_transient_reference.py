@@ -84,6 +84,10 @@ Statuses (plan decision D9, design section 5), one per case:
                             point for transient simulation failed").
   mismatch                  anything else; `reason` says what differed.
 
+A deck named in an `excluded.ndjson` beside it or in its set directory is not
+a case: its deck and goldens are kept, and the entry's `excluded` field says
+why no set runs it.
+
 Phase 6 (plan decisions D9, D10): a deck list (`decks.ndjson` or
 `decks.jsonl`) beside a deck or in its set directory may give the case
 `data_files`, copied at their relative paths beside `in.cir`, and `eprint`
@@ -169,6 +173,28 @@ def deck_entries(*directories):
     return {}
 
 
+def excluded_entries(*directories):
+    """id -> entry of every `excluded.ndjson` in the directories: decks whose
+    decks and goldens are kept but that no set runs. Each entry has the deck
+    list's fields and `excluded`, the reason."""
+    out = {}
+    for d in directories:
+        p = Path(d) / 'excluded.ndjson'
+        if p.is_file():
+            for ln in p.read_text().splitlines():
+                if ln.strip():
+                    e = json.loads(ln)
+                    out.setdefault(e['id'], e)
+    return out
+
+
+def _gated(cases, set_dir_of):
+    """The cases without an `excluded.ndjson` entry beside the deck or in the
+    set directory."""
+    return [c for c in cases
+            if c['stem'] not in excluded_entries(Path(c['deck']).parent, set_dir_of(c))]
+
+
 def _with_entries(cases, set_dir):
     """Each case with its deck-list entry (`entry`, {} without one)."""
     for c in cases:
@@ -193,6 +219,8 @@ def discover_dirs(dirs):
                 if deck is not None:
                     cases.append(dict(id=f'{d.name}/{stem}', set=d.name, stem=stem, deck=deck,
                                       goldens=gdir))
+        cases = [c for c in cases if c['set'] != d.name] + \
+            _gated([c for c in cases if c['set'] == d.name], lambda c, d=d: d)
         _with_entries([c for c in cases if c['set'] == d.name], d)
     return cases
 
@@ -224,6 +252,7 @@ def discover(sets=DEFAULT_SETS, ms=MS):
                         r'(?im)^\s*\.tran\b', deck.read_text(errors='replace')):
                     continue
                 cases.append(dict(id=f'{s}/{stem}', set=s, stem=stem, deck=deck, goldens=gdir))
+    cases = _gated(cases, lambda c: ms / c['set'])
     for c in cases:
         c['entry'] = deck_entries(Path(c['deck']).parent, ms / c['set']).get(c['stem'], {})
     return cases

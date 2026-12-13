@@ -128,27 +128,26 @@ FrontEndVariables options_card_variables(const std::vector<std::vector<std::stri
     return out;
 }
 
-std::string mif_instance_name(const std::string& t, std::size_t designator_pos) {
+std::string mif_instance_name(const std::string& t, std::size_t designator_pos,
+                              const std::vector<std::uint32_t>& name_groups) {
     if (designator_pos == 0 || designator_pos >= t.size()) return t;
-    // translate_inst_name (subckt.c:1131-1144) per level: "x1.xb.a1" is
-    // "a.x1.a.xb.a1".
-    const std::size_t prefix = designator_pos - 1;
-    const std::string name = t.substr(prefix + 1);
-    const char letter = name.empty() ? '\0' : name[0];
+    // translate_inst_name (subckt.c:1131-1143): "<letter>." before each group
+    // of instance names, then the card's own name.
+    const char letter = t[designator_pos];
+    const bool x = letter == 'x' || letter == 'X';
     std::string out;
     std::size_t from = 0;
-    while (from <= prefix) {
-        std::size_t dot = t.find('.', from);
-        if (dot == std::string::npos || dot > prefix) dot = prefix;
-        if (letter != 'x' && letter != 'X') {
+    for (std::size_t g = 0; g <= name_groups.size(); ++g) {
+        const std::size_t to = g < name_groups.size() ? name_groups[g] : designator_pos;
+        if (to < from || to > designator_pos) break;
+        if (!x) {
             out += letter;
             out += '.';
         }
-        out += t.substr(from, dot - from + 1);
-        from = dot + 1;
-        if (dot == prefix) break;
+        out.append(t, from, to - from);
+        from = to;
     }
-    return out + name;
+    return out + t.substr(from);
 }
 
 // ============================================================ auto-bridges

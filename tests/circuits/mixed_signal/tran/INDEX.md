@@ -87,6 +87,33 @@ above, same invocation.
 
 `mixed_io_size`, `mixed_ref` and `bad_io_type` also use the analog code models `summer` and `gain`. neospice builds them as MIF devices (`src/devices/xspice_analog`). `digital_models1`, `digital_models2` and the `hybrid_models1` decks use the nested-parenthesis `PWL( (t v) ... )` form.
 
+### Phase 6 examples (`examples/`, deck list `examples/decks.ndjson`)
+
+The decks that became runnable with the phase 6 models. Copied from
+`$NGSPICE47_ROOT/source/examples/xspice`; a deck with a `.control` block is not run by neospice, so
+its `_tran` variant replaces the block by the `.tran` card the block ran (the `fmcw-dosc_short_tran`
+pattern); the original is not added. Data files and included files sit beside the decks (deck-list
+`data_files`; `test/d_source-stimulus3.txt` keeps its relative path). Invocation as above; a deck
+whose run needs more than 0.25 s of CPU would print the timer-driven `Reference value :` progress
+line in ngspice's stdout and not be repeatable, so the `_tran` stop times are cut until the traced
+run is short (about 150 000 trace records at most). Each deck with event nodes has an `eprint` list.
+Goldens in `tran/goldens`. The two pll examples keep their decks and goldens but are listed in
+`examples/excluded.ndjson` instead (see "Excluded from the plan's list"):
+`tools/compare_transient_reference.py` does not run a deck named there.
+
+| Deck | Models | Analysis | Source and changes |
+|---|---|---|---|
+| digital_models3.deck | adc_bridge, d_dlatch, d_srlatch, d_fdiv | `.tran .01s 8s` | `original-examples/digital_models3.deck`, unchanged |
+| digital_models4.deck | adc_bridge, d_ram | `.tran .01s 8s` | `original-examples/digital_models4.deck`, unchanged. `d_ram` with `ic=0`, no file input (the `d_state` block is commented out in the deck) |
+| io_types.deck | adc_bridge, d_nand, d_to_real, real_gain, real_to_v, analog `gain` | `.tran 1e-6 1e-4` | `original-examples/io_types.deck`, unchanged. Real nodes `real_node1`, `real_node2` |
+| user_defined_nodes.deck | adc_bridge, d_nand, d_to_real, real_gain, real_to_v | `.tran 1e-6 1e-4` | `original-examples/user_defined_nodes.deck`, unchanged |
+| delta-sigma-1_tran.cir | adc_bridge, d_buffer, d_fdiv, d_and, d_dff, dac_bridge, analog `gain` | `.tran 0.1u 20u` | `delta-sigma/delta-sigma-1.cir`; the control block ran `tran 0.1u 2m`. Includes `mod1-ct.cir`, `count-latch-dac.cir`. `.options interp` of the original is removed (a comment line in its place): with it, ngspice 47 writes a binary raw whose rows do not match its header, a proven defect (`docs/source-compatibility.md`, "Results differ: proven ngspice 47 defects, not copied") |
+| pwm-sin_tran.cir | dac_bridge, d_pwm | `.tran 0.5u 500u uic` | `pwm-osc/pwm-sin.cir`; the control block ran `tran 0.5u 20m uic` |
+| mult4bit_tran.cir | adc_bridge, dac_bridge, d_lut, d_genlut | `.tran 50us 1625us 25us` | `d_lut/mult4bit.spi`; the control block ran `tran 50us 12825us 25us`. The shortened run covers a = 0..15 and b = 0..1 |
+| d_source_tran.cir | d_source (three instances, one with `./test/` path) | `.tran 100ps 30ns` | `d_source/d_source.cir`, control block replaced. Data: `d_source-stimulus.txt`, `d_source-stimulus2.txt`, `test/d_source-stimulus3.txt`. No analog node: the raw has the time vector only |
+| PWMexample_tran.cir | d_source, dac_bridge | `.tran 1us 5m` | `d_source/PWMexample.net`; the control block ran `tran 1us 50m`. Data: `pwmexample_data.text` |
+| state-machine_tran.cir | d_state, d_osc, d_pullup, d_pulldown, dac_bridge | `.tran 1us 10ms` | `state/state-machine.cir`, control block replaced. Data: `state.in` |
+
 ### Excluded from the plan's list
 
 | Deck | Reason |
@@ -96,6 +123,8 @@ above, same invocation.
 | pll/test_vco.cir | `tran` only inside `.control`; `.include vco_sub_new.cir` |
 | delta-sigma/count-latch-dac.cir | subcircuit definitions only; no circuit instance and no analysis |
 | delta-sigma/mod1-ct.cir | one `.subckt mod1` only; no circuit instance and no analysis |
+| pll-xspice-fstep_tran.cir (from `pll/pll-xspice-fstep.cir`) | deck and goldens kept, not gated (`examples/excluded.ndjson`): neospice stops at parse. In `ngbehavior=psa` ngspice 47 rewrites the level 8 models `n1` and `p1` as `level=14 version=4.5.0` (`frontend/inpcompat.c:757-807`), and neospice reports `model 'n1' VERSION=4.5.0 selects BSIM4v5 in ngspice 47, which neospice does not implement`. An analog model gap, fixed on `main`, not on this branch. Models: adc_bridge, d_inverter, d_osc, d_fdiv, d_and, d_dff, dac_bridge, BSIM4 transistors; `.tran 10n 0.5u 0 1n uic`, the first 0.5 us of the control block's 45 us run (two `alter`/`resume` frequency steps). Includes `vco_sub_new.cir`, `f-p-det-d-sub.cir`, `loop-filter-2.cir` |
+| shared-pll-xspice_tran.cir (from `pll/shared-pll-xspice.cir`) | the same: deck and goldens kept, not gated, same parse stop. The original has no analysis; the card is that of `pll-xspice-fstep_tran` |
 
 ### Other `examples/xspice` decks
 
@@ -109,19 +138,11 @@ transient scope.
 
 | Deck | Models | Status |
 |---|---|---|
-| original-examples/io_types.deck, mixed_mode.deck, user_defined_nodes.deck | adc_bridge, d_nand, d_dff only | translated models only; not on the plan's list, not added |
-| various/xspice_c3.cir | adc_bridge, d_dff, d_nand | has `.tran`, but also a `.control` block; not on the plan's list, not added |
-| original-examples/digital_models3.deck | adc_bridge, d_dlatch, d_srlatch, d_fdiv | excluded: `d_fdiv` |
-| original-examples/digital_models4.deck | adc_bridge, d_ram | excluded: `d_ram` (file input) |
-| pll/pll-xspice-fstep.cir, pll/shared-pll-xspice.cir | adc_bridge, d_inverter, dac_bridge, d_fdiv | excluded: `d_fdiv` |
+| original-examples/mixed_mode.deck | adc_bridge, d_nand, d_dff, d_to_real, real_gain, real_delay, real_to_v, analog `limit` | excluded: the analog code model `limit` is not supported |
+| various/xspice_c3.cir | adc_bridge, d_nand, d_dff, d_to_real, real_gain, real_delay, real_to_v, analog `limit` | excluded: `limit`; it also has a `.control` block |
 | pll/f-p-det-d-sub.cir, pll/loop-filter*.cir, pll/vco_sub*.cir | d_and, d_dff, d_osc, bridges | subcircuit/include files, no analysis |
-| delta-sigma/delta-sigma-1.cir | adc_bridge, d_buffer, dac_bridge, d_fdiv | excluded: `d_fdiv` |
 | delta-sigma/counter-test.cir, mod1-ct-test.cir | adc_bridge | control-only analysis, include the subcircuit files |
-| pwm-osc/pwm-sin.cir | dac_bridge, d_pwm | excluded: `d_pwm` |
-| d_lut/mult4bit.spi | adc_bridge, dac_bridge, d_lut, d_genlut | excluded: `d_lut`, `d_genlut` |
 | d_process/*.cir | d_osc, d_and, d_process | excluded: `d_process` (external program) |
-| d_source/PWMexample.net, d_source.cir | dac_bridge, d_source | excluded: `d_source` (file input) |
-| state/state-machine.cir | d_osc, d_pullup, d_pulldown, dac_bridge, d_state | excluded: `d_state` (file input) |
 | ghdl/, icarus_verilog/, verilator/ | d_cosim | excluded: `d_cosim` |
 | filesource/ | analog `filesource` | excluded: file input, analog only |
 | see/ | analog `seegen` model | excluded: analog code model, outside this phase |
