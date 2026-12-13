@@ -70,11 +70,19 @@ class Helpers(unittest.TestCase):
     def test_warm_deck_inserts_block_before_end(self):
         out = ctb.warm_deck(b'title\nr1 a 0 1\n.dc v1 0 1 1\n.end\n')
         self.assertEqual(out, b'title\nr1 a 0 1\n.dc v1 0 1 1\n'
-                              b'.control\ntran 1n 2n\nrun\nwrite warm.raw\n.endc\n.end\n')
+                              + ctb.WARM_BLOCK + b'.end\n')
 
     def test_block_is_appended_without_end(self):
         out = ctb.warm_deck(b'title\nr1 a 0 1')
-        self.assertTrue(out.endswith(b'\n.control\ntran 1n 2n\nrun\nwrite warm.raw\n.endc\n'))
+        self.assertTrue(out.endswith(b'\n' + ctb.WARM_BLOCK))
+
+    def test_warm_block_writes_the_deck_plots_after_the_warm_up_tran(self):
+        block = ctb.WARM_BLOCK
+        self.assertTrue(block.startswith(b'.control\ntran 1n 2n\nrun\n'))
+        self.assertTrue(block.endswith(b'.endc\n'))
+        self.assertIn(b'set appendwrite\n', block)
+        self.assertIn(b'foreach warmp $plots\n', block)
+        self.assertIn(b'write warm.raw all\n', block)
 
     def test_only_the_last_end_line_counts(self):
         out = ctb.insert_control_block(b't\n.subckt x a\n.ends\n.end\n', b'BLOCK\n')
@@ -171,6 +179,21 @@ class Runs(unittest.TestCase):
             names = [json.loads(line)['name'] for line in fh if line.startswith('{"r":"analysis"')]
         self.assertEqual(names, ['tran', 'dc'])
         self.assertIn(b'Title:', (out / 'two_gate.warm.raw').read_bytes()[:200])
+
+    def test_warm_raw_holds_every_plot_of_the_deck_in_run_order(self):
+        deck = DECK.replace(b'.end\n', b'.op\n.end\n') if b'.end\n' in DECK else DECK + b'.op\n'
+        proc, summary, _, out = self.run_case(deck=deck, data_files=['sub/models.inc'], warm=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        raw = (out / 'two_gate.warm.raw').read_bytes()
+        names = [line.split(b': ', 1)[1].strip() for line in raw.splitlines()
+                 if line.startswith(b'Plotname: ')]
+        # The warm-up tran plot is not written; the cold raw holds the same plots.
+        cold = (out / 'two_gate.raw').read_bytes()
+        cold_names = [line.split(b': ', 1)[1].strip() for line in cold.splitlines()
+                      if line.startswith(b'Plotname: ')]
+        self.assertEqual(names, cold_names)
+        self.assertNotIn(b'Transient Analysis', names)
+        self.assertGreater(len(names), 1)
 
     def test_eprint_text_is_captured(self):
         proc, summary, _, out = self.run_case(data_files=['sub/models.inc'], eprint=['d1', 'd2'])

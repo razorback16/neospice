@@ -144,9 +144,10 @@ counter `n` ignored equals the trace written before the extension
 
 A deck-list entry (or case) may carry `data_files` (paths relative to the deck,
 copied at the same relative paths beside `in.cir` in every run), `warm` (a
-second variant of the deck with `.control` / `tran 1n 2n` / `run` /
-`write warm.raw` / `.endc` inserted before `.end`, so that a transient runs
-first in the same process; stored as `<id>.warm.trace.jsonl.gz`,
+second variant of the deck with a control block inserted before `.end` that
+runs `tran 1n 2n`, then the deck's analyses, and appends every plot after the
+transient one to `warm.raw` (`set appendwrite`, `write warm.raw all` per plot),
+so that a transient runs first in the same process; stored as `<id>.warm.trace.jsonl.gz`,
 `<id>.warm.history.jsonl.gz`, `<id>.warm.raw`) and `eprint` (a list of node
 names; a variant with `.control` / `run` / `eprint <nodes>` / `.endc`, run
 without `-r` and stored as `<id>.eprint.stdout`, `.eprint.stderr`,

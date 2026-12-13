@@ -349,8 +349,8 @@ def test_truncation_in_a_later_op_uses_the_warm_op():
 
 
 def test_plot_without_a_warm_oracle_is_reported():
-    # .dc + .noise: the warm raw holds only the run's last plot (Integrated
-    # Noise); the truncated cold density plot has no oracle.
+    # .dc + .noise with a warm raw that holds only the run's last plot
+    # (Integrated Noise): the truncated cold plots before it have no oracle.
     freqs = [10.0, 100.0]
     cold = dc_section(SWEEP, [D_LOW, D_LOW, D_TRUNC, D_TRUNC, D_TRUNC], called=[2, 2, 1, 1, 1]) + \
         op_section('noise', {'d1': '1s', 'd2': '0u'}, called=1, freqs=freqs)
@@ -366,6 +366,26 @@ def test_plot_without_a_warm_oracle_is_reported():
     assert res['evidence']['hybrid_truncation']['plots_without_warm_oracle'] == [0, 1]
     assert [p['source'] for p in res['comparison']['plots']] == \
         ['cold_truncated', 'cold_truncated', 'warm']
+
+
+def test_warm_raw_with_every_plot_gives_each_truncated_plot_an_oracle():
+    # .dc + .noise: warm.raw holds all the deck's plots in run order
+    # (check_trace_build.WARM_BLOCK), so no plot lacks a warm oracle.
+    freqs = [10.0, 100.0]
+    cold = dc_section(SWEEP, [D_LOW, D_LOW, D_TRUNC, D_TRUNC, D_TRUNC], called=[2, 2, 1, 1, 1]) + \
+        op_section('noise', {'d1': '1s', 'd2': '0u'}, called=1, freqs=freqs)
+    warm = dc_section(SWEEP, GOOD) + op_section('noise', D_HIGH, freqs=freqs)
+    cold_noise = noise_plots(freqs, [2.7e-9, 2.7e-9], [1e-9, 1e-9])
+    good_noise = noise_plots(freqs, [5.4e-10, 5.4e-10], [1e-9, 1e-9])
+    cold_dc = dc_plot(SWEEP, {'v(o1)': [0, 0, 1, 1, 1], 'v(o2)': [0, 0, 0, 0, 0]})
+    g = golden(cold, [cold_dc] + cold_noise, warm_trace=warm_of(warm),
+               warm_plots=[GOOD_PLOT] + good_noise)
+    neo = neo_from(g, raw=car.write_raw([GOOD_PLOT] + good_noise))
+    res = classify(g, neo)
+    assert (res['status'], res['reason']) == ('reference_defect', 'hybrid_truncation'), res
+    assert 'plots_without_warm_oracle' not in res['evidence']['hybrid_truncation']
+    assert [p['source'] for p in res['comparison']['plots']] == ['warm'] * 3
+    assert res['comparison']['unverified_differs'] == []
 
 
 # ------------------------------------------------------------ D4 labels

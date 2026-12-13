@@ -35,9 +35,9 @@ ignored. The warm golden is *valid* when every `hybrids` record of those
 analyses (`tran` analyses excepted, where the early stop is ngspice's
 time-step rejection) has `called == num_hybrids`. With a valid warm golden the
 event histories are compared with the warm ones, and each raw plot with the
-warm raw's plot where the warm raw has it (`write warm.raw` writes the last
-plot of the run, so the warm plots are aligned with the end of the cold
-list). Every other plot is compared with the cold raw. A cold plot whose
+warm raw's plot where the warm raw has it (warm.raw holds every plot of the
+deck's own analyses in run order, check_trace_build.WARM_BLOCK; a raw with
+fewer plots is aligned with the end of the cold list). Every other plot is compared with the cold raw. A cold plot whose
 analysis has a truncated `hybrids` record has no trustworthy oracle: it is
 reported as `unverified` (and only matters when neospice differs from it).
 

@@ -10,8 +10,8 @@ Batch ngspice re-runs a deck that has an `.op` card after the `.control` section
 with `.op`: their warm traces also hold the second run's analyses
 (`analyses` list in the warm trace: tran, ac, dc, dcop, ac, dc, dcop), the
 eprint variant exits 1 with `no data saved ...` after the eprint text, and
-`warm.raw` (written inside the control block, i.e. before the re-run) holds only
-the current plot, the Operating Point. Compared spans for them: the `eprint`
+`warm.raw` (written inside the control block, i.e. before the re-run) holds
+every plot of the deck's own analyses, in run order. Compared spans for them: the `eprint`
 text span and `warm.raw`; the cold trace, raw and history are the plain run.
 `order_dc_noise` has no `.op` and no re-run.
 

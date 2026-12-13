@@ -39,10 +39,12 @@ work. A deck that already has a `.control` block is refused when it uses
   warm        true: a second variant of the deck runs with this block inserted
               before `.end`:
 
-                  .control / tran 1n 2n / run / write warm.raw / .endc
+                  .control / tran 1n 2n / run / <write each plot after
+                  const and tran1 to warm.raw, in run order> / .endc
 
               so that a transient runs first in the same process, then the
-              deck's own analysis. The arguments are the case's without
+              deck's own analyses; warm.raw holds every plot they produce
+              (not the warm-up tran plot). The arguments are the case's without
               `-r <file>`. It is stored as `<id>.warm.trace.jsonl.gz`,
               `<id>.warm.history.jsonl.gz` and `<id>.warm.raw`.
   eprint      list of node names: a third variant runs with
@@ -156,7 +158,15 @@ def first_diff_line(a, b):
 
 CONTROL_RE = re.compile(rb'^[ \t]*\.control\b', re.IGNORECASE | re.MULTILINE)
 END_RE = re.compile(rb'^[ \t]*\.end[ \t]*\r?$', re.IGNORECASE | re.MULTILINE)
-WARM_BLOCK = b'.control\ntran 1n 2n\nrun\nwrite warm.raw\n.endc\n'
+# `run` executes the deck's own analysis cards after the leading `tran`. `write`
+# (postcoms.c com_write) writes one plot, so the block walks the plots of the
+# run (`$plots`: const, tran1, then the deck's plots in run order) and appends
+# every one after the first two to warm.raw (`appendwrite`, com_write). The
+# counter lives in the const plot so that the plots written stay untouched;
+# `if` takes vector expressions, not string compares.
+WARM_BLOCK = (b'.control\ntran 1n 2n\nrun\nsetplot const\nlet warmk = 0\nset appendwrite\n'
+              b'foreach warmp $plots\n setplot const\n let warmk = warmk + 1\n if warmk > 2\n'
+              b'  setplot $warmp\n  write warm.raw all\n end\nend\n.endc\n')
 
 
 def strip_raw_args(args):
