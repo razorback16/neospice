@@ -45,12 +45,10 @@ exactly as `check` runs them, and:
    print the name. Anything else is reported and not listed.
 
 5. for utf8-syntax-check-ngspice47, the same 47 run must print the same three
-   lines, byte for byte, with the same exit status (`match`). When 47 instead
-   stops earlier in inp_read at a one-word `.lib FILE` line, which it reads as
-   `.inc FILE` in ps mode (inpcom.c:1460-1470) and cannot open, the entry gets
-   the category utf8-check-ngspice47-read-stage: neospice skips such a line, a
-   difference older than the UTF-8 check (an open issue). Anything else is
-   reported and not listed.
+   lines, byte for byte, with the same exit status (`match`). Anything else is
+   reported and not listed. A deck that 47 stops at an include file it cannot
+   read (a `.lib FILE` card is `.inc FILE` in ps mode, inpcom.c:1460-1470) is
+   no longer this category: neospice stops there too.
 
 With --merge the entries already in the output file for decks not given in
 --keys are kept, so the other categories (written by hand with their own
@@ -94,11 +92,6 @@ REASONS = {
     'utf8-micro-sign-ngspice47':
         "a message about a micro sign is gone: ngspice 47's utf8_check (inpcom.c:9686-9747) reads the "
         "micro sign as 'u', and neospice now does the same",
-    'utf8-check-ngspice47-read-stage':
-        'the deck failed before and now stops at the UTF-8 check; ngspice 47 stops earlier, in inp_read, '
-        'at a one-word `.lib FILE` line that it reads as `.inc FILE` in ps mode (inpcom.c:1460-1470) and '
-        'cannot open. neospice skips a one-word .lib line; that difference is older than the UTF-8 check '
-        'and is an open issue',
 }
 UTF8_FIRST = 'Error: UTF-8 syntax error in input deck,'
 
@@ -297,18 +290,6 @@ def ngspice_check(ng_run, neo_lines):
     return dict(result='no-translator-lines', exit=status, message=first)
 
 
-def _included_text(text):
-    """The text of the files that a fixture deck's .include/.inc lines name."""
-    out = []
-    for line in text.splitlines():
-        parts = line.strip().split(None, 1)
-        if len(parts) == 2 and parts[0].lower() in ('.include', '.inc'):
-            name = parts[1].strip().strip('"')
-            if Path(name).is_file():
-                out.append(Path(name).read_bytes().decode('latin-1'))
-    return '\n'.join(out)
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--keys', type=Path, required=True, help='deck keys, one per line (first tab field)')
@@ -339,7 +320,7 @@ def main(argv=None):
         with tempfile.TemporaryDirectory(prefix='accepted-log-') as work:
             deck = Path(work) / 'fixture.cir'
             deck.write_text(text)
-            tokens = [('<REPO>', str(ab.REPO)), ('<CORPUS>', str(corpus)), ('<ASSETS>', str(inputs / 'assets')),
+            tokens = [('<CORPUS>', str(corpus)), ('<ASSETS>', str(inputs / 'assets')),
                       ('<DECKDIR>', work)]
             o_rec, o_out, o_err = neospice_run(old, deck, work, tokens)
             n_rec, n_out, n_err = neospice_run(new, deck, work, tokens)
@@ -366,17 +347,6 @@ def main(argv=None):
                 if neo_msg == ng_msg and status == n_rec['exit']:
                     entry['ngspice47'] = dict(result='match', exit=status, message=ng_msg,
                                               stage='inp_readall: utf8_syntax_check (inpcom.c:1097)')
-                    return key, entry, None
-                read = [l.strip() for l in (ng_err + '\n' + ng_out).split('\n')
-                        if 'Could not find include file' in l]
-                if ng_msg is None and read and any(
-                        len(l.split()) == 2 and l.split()[0].lower() == '.lib'
-                        for l in (text + '\n' + _included_text(text)).splitlines()):
-                    entry['category'] = 'utf8-check-ngspice47-read-stage'
-                    entry['reason'] = REASONS[entry['category']]
-                    entry['ngspice47'] = dict(result='fails-before-utf8-check', exit=status, message=read[0],
-                                              stage='inp_read: one-word .lib read as .inc in ps mode '
-                                                    '(inpcom.c:1460-1470), file not found')
                     return key, entry, None
                 return key, None, dict(problem='ngspice 47 UTF-8 comparison', neospice=neo_msg,
                                        ngspice=ng_msg, exit=status)

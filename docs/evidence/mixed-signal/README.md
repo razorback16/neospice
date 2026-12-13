@@ -40,10 +40,6 @@
   - `utf8-syntax-check-ngspice47`: a deck that already failed now stops at
     ngspice 47's UTF-8 check (`utf8_syntax_check`, `inpcom.c:9749-9771`) with
     47's three message lines and exit status, byte for byte.
-  - `utf8-check-ngspice47-read-stage`: as above, but ngspice 47 stops earlier,
-    in `inp_read`, at a one-word `.lib FILE` line that it reads as `.inc FILE`
-    in ps mode (`inpcom.c:1460-1470`) and cannot open. neospice skips such a
-    line (an open issue older than the UTF-8 check).
   - `utf8-micro-sign-ngspice47`: a message that quoted a micro sign is gone,
     because `utf8_check` reads the sign as `u`, as in 47.
   `tools/accepted_log_changes.py` builds the translator, casefix and UTF-8

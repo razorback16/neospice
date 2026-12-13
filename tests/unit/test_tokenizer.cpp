@@ -517,3 +517,46 @@ TEST(Utf8Check, ReadErrorComesFirst) {
     check.read_error();
     EXPECT_FALSE(check.failed());
 }
+
+// ngspice 47 inp_read (inpcom.c:1460-1470): in ps (or lt) mode a card whose
+// text starts with .lib is read as .inc, with the first token after the
+// first word as the file; elsewhere a one-word .lib is a section delimiter.
+namespace {
+namespace fs = std::filesystem;
+fs::path write_lib_as_inc_deck(const char* tag, const std::string& lib_cards) {
+    const fs::path dir = fs::temp_directory_path() / (std::string("neospice_lib_as_inc_") + tag);
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "res.lib") << "R1 a b 1k\n";
+    std::ofstream(dir / "main.cir") << "title\nV1 a 0 1\nRL b 0 1k\n" << lib_cards << ".op\n.end\n";
+    return dir;
+}
+size_t device_count(const std::string& path, bool ps) {
+    NetlistParser parser;
+    if (ps) {
+        parser.set_force_pspice_compat(true);
+        parser.set_force_ps_mode(true);
+    }
+    return parser.parse_file(path).devices().size();
+}
+}  // namespace
+
+TEST(LibAsInc, OneWordLibIsIncludeInPsMode) {
+    const auto dir = write_lib_as_inc_deck("one", ".lib res.lib\n");
+    EXPECT_EQ(device_count((dir / "main.cir").string(), true), 3u);
+    EXPECT_EQ(device_count((dir / "main.cir").string(), false), 2u);
+    fs::remove_all(dir);
+}
+
+TEST(LibAsInc, TwoWordLibAndCaseAndQuotesInPsMode) {
+    const auto dir = write_lib_as_inc_deck("two", ".LIB \"res.lib\" sect\n");
+    EXPECT_EQ(device_count((dir / "main.cir").string(), true), 3u);
+    fs::remove_all(dir);
+}
+
+TEST(LibAsInc, MissingFileIsAnErrorInPsModeOnly) {
+    const auto dir = write_lib_as_inc_deck("missing", ".lib nothere.dio\n");
+    EXPECT_THROW(device_count((dir / "main.cir").string(), true), std::exception);
+    EXPECT_EQ(device_count((dir / "main.cir").string(), false), 2u);
+    fs::remove_all(dir);
+}

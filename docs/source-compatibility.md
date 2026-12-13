@@ -288,11 +288,13 @@ Quoted text is left as it is, except in `.param` cards, `.subckt` cards with
 is never changed. `Utf8Check.*` and `InpCasefix.*` in
 `tests/unit/test_tokenizer.cpp` cover these rules.
 
-Known difference: in ps mode ngspice 47 reads a one-word `.lib FILE` line as
-`.inc FILE` (`inpcom.c:1460-1470`) and stops when FILE cannot be opened.
-neospice skips such a line. In the KiCad corpus this is `.lib standard.dio`
-in `MIC4606-1.sub` and `MIC4606-2.sub`: 47 stops at the missing file, and
-neospice reads on and stops at the UTF-8 check.
+In ps and lt mode (`ngbehavior`, `inpcom.c:1460-1470`) ngspice 47 reads every
+card whose text starts with `.lib` as `.inc`: the file is the first token
+after the first word, quoted or not, and any section name is ignored. A file
+that cannot be opened stops the run with "Could not find include file". The
+same rule applies in neospice (`resolve_includes`); outside ps and lt mode a
+`.lib` card keeps its section meaning. `LibAsInc.*` in
+`tests/unit/test_tokenizer.cpp` cover it.
 
 ## Comments and continuation lines
 

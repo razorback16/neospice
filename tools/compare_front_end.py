@@ -269,11 +269,6 @@ def compare_stage(case, ref, cli, timeout, rc, out, err):
         return res
     ok = rc != 0 and neospice_matches(kind, key, err)
     res.update(status='stage_match' if ok else 'stage_mismatch', returncode=rc, stderr=err[-400:])
-    if not ok and kind == 'other' and 'Could not find include file' in str(key) \
-            and 'UTF-8 syntax error' in err:
-        res['known'] = ('one-word .lib: in ps mode ngspice 47 reads `.lib FILE` as `.inc FILE` '
-                        '(inpcom.c:1460-1470) and stops when FILE cannot be opened; neospice skips '
-                        'the line and reads on to the UTF-8 check')
     return res
 
 

@@ -71,12 +71,6 @@ signal names and grid unchanged):
 - `utf8-syntax-check-ngspice47`, 532 decks: neospice prints the UTF-8 error
   instead of its earlier message; ngspice 47 prints the same three lines for
   each, byte for byte, with the same exit status.
-- `utf8-check-ngspice47-read-stage`, 2 decks (`MIC4606-1.sub`,
-  `MIC4606-2.sub`): neospice prints the UTF-8 error while ngspice 47 stops
-  earlier, in `inp_read`: in ps mode it reads `.lib standard.dio` as `.inc
-  standard.dio` (`inpcom.c:1460-1470`), which does not exist. neospice skips a
-  one-word `.lib` line. That difference is older than the UTF-8 check and is
-  an open issue.
 - `utf8-micro-sign-ngspice47`, 1 deck
   (`kicad/case-v1-4f26ef5122fbca2cf6428e99afabef2a43c93b6e48117b61c6fa4276f8b1bfa2/primary`):
   the warning that a `.param` with a micro sign cannot be evaluated is gone;

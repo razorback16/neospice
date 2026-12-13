@@ -7167,6 +7167,17 @@ std::string NetlistParser::resolve_includes(const std::string& content,
         } else if (ci_prefix_at(line, start, ".inc") && is_word_boundary(line, start + 4)) {
             is_include = true;
             filename_start = start + 4;
+        } else if (ci_prefix_at(line, start, ".lib") && (ps_mode(dialect_) || force_lt_mode_.value_or(false))) {
+            // ngspice 47 inp_read (inpcom.c:1460-1470): in ps or lt mode no
+            // library section is defined, so every card whose text starts
+            // with ".lib" (any section name, any word count) is
+            // `.inc <file>`: .lib is replaced by .inc, and the file is the
+            // first token after the first word of the card.
+            is_include = true;
+            filename_start = start;
+            while (filename_start < line.size() &&
+                   !std::isspace(static_cast<unsigned char>(line[filename_start])))
+                ++filename_start;
         }
 
         if (is_include) {

@@ -92,7 +92,7 @@ def main(argv=None):
         with tempfile.TemporaryDirectory(prefix='accepted-outcome-') as work:
             deck = Path(work) / 'fixture.cir'
             deck.write_text(text)
-            tokens = [('<REPO>', str(ab.REPO)), ('<CORPUS>', str(corpus)), ('<ASSETS>', str(inputs / 'assets')),
+            tokens = [('<CORPUS>', str(corpus)), ('<ASSETS>', str(inputs / 'assets')),
                       ('<DECKDIR>', work)]
             base = dict(zip(ab.FIELDS, frozen[key]))
             o_rec, _, _ = alc.neospice_run(old, deck, work, tokens)
