@@ -69,3 +69,32 @@ def test_two_auto_dacs_round_trip():
     assert "auto_dac3#branch_1_0" in names and "auto_dac3#branch_1_1" in names
     assert res.dc.current("auto_dac3#branch_1_1") == next(
         c.value for c in res.dc.columns if c.name == "auto_dac3#branch_1_1")
+
+
+# --- transient (task 3.8) ---------------------------------------------------
+
+def test_analog_transient_has_no_columns_or_events():
+    sim = neospice.Simulator()
+    ckt = sim.parse("* rc\nv1 in 0 pulse(0 1 0 1n 1n 1u 2u)\nr1 in out 1k\n"
+                    "c1 out 0 1n\n.tran 10n 2u\n.end\n")
+    res = sim.run(ckt)
+    assert res.transient_events is None
+    assert res.transient.events is None
+    assert res.transient.columns is None
+    assert len(res.transient.time) > 2
+
+
+@pytest.mark.skip(reason="needs the production event transient (task 3.7); "
+                  "the C++ test TransientEventOutput.DISABLED_CliEventTransientEndToEnd "
+                  "covers the same deck through the CLI")
+def test_event_transient_columns_and_events():
+    sim = neospice.Simulator()
+    sim.define_variable("ngbehavior=psa")
+    ckt = sim.load(str(ROOT / "tests/circuits/mixed_signal/trace_smoke/xspice_inv_tran.cir"))
+    res = sim.run(ckt)
+    events = res.transient_events
+    assert events is not None and events.analysis == "tran"
+    assert res.transient.events is not None
+    labels = [c.label for c in res.transient.columns]
+    assert labels == ["v(in)", "v(out)", "i(va)", "i(a3)"]
+    assert all(len(c.values) == len(res.transient.time) for c in res.transient.columns)

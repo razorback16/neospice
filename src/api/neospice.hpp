@@ -50,6 +50,17 @@ struct SimulationResult {
 // instances. With .step, the result of one step is passed.
 const event::EventResult* operating_point_events(const SimulationResult& result);
 
+// The event-node results of a run's transient (task 3.8): the
+// TransientResult::events of the transient that ran, whether it ran last or
+// before another analysis; nullptr when the run has no transient of a circuit
+// with XSPICE event instances. With .step, the result of one step is passed.
+const event::EventResult* transient_events(const SimulationResult& result);
+
+// Every analysis' event results in run order (earlier analyses first, the
+// last analysis at the end): the .op of DCResult::events and the transient of
+// TransientResult::events. Used by `neospice --events`.
+std::vector<const event::EventResult*> analysis_events(const SimulationResult& result);
+
 struct StepResult {
     std::vector<double> step_values;
     std::string step_variable;

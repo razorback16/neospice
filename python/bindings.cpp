@@ -454,6 +454,15 @@ NB_MODULE(_core, m) {
         });
 
     // --- TransientResult ---
+    nb::class_<TransientResult::Column>(m, "TransientColumn")
+        .def_ro("name", &TransientResult::Column::name, "ngspice vector name, e.g. auto_dac3#branch_1_0")
+        .def_ro("current", &TransientResult::Column::current)
+        .def_prop_ro("values", [](const TransientResult::Column& c) {
+            return make_owned_double_array(c.values);
+        }, nb::rv_policy::move)
+        .def_prop_ro("label", [](const TransientResult::Column& c) {
+            return ngspice_raw_variable(c.name).label;
+        }, "the raw-file label, e.g. i(auto_dac3)");
     nb::class_<TransientResult>(m, "TransientResult")
         .def_prop_ro("time", [](TransientResult& self) {
             return make_owned_double_array(self.time);
@@ -478,7 +487,14 @@ NB_MODULE(_core, m) {
         })
         .def("signal_names", &TransientResult::signal_names)
         .def_ro("rejected_steps", &TransientResult::rejected_steps)
-        .def_ro("status", &TransientResult::status);
+        .def_ro("status", &TransientResult::status)
+        .def_prop_ro("columns", [](const TransientResult& self) -> nb::object {
+            if (!self.ngspice_columns) return nb::none();
+            return nb::cast(self.columns);
+        }, "ngspice-ordered vectors (circuits with event instances), else None")
+        .def_prop_ro("events", [](const TransientResult& self) -> nb::object {
+            return self.events ? nb::cast(*self.events) : nb::none();
+        });
 
     // --- ACResult ---
     nb::class_<ACResult>(m, "ACResult")
@@ -722,5 +738,9 @@ NB_MODULE(_core, m) {
         .def_prop_ro("events", [](const SimulationResult& self) -> nb::object {
             const event::EventResult* e = operating_point_events(self);
             return e ? nb::cast(*e) : nb::none();
-        }, "the operating point's event-node results, or None");
+        }, "the operating point's event-node results, or None")
+        .def_prop_ro("transient_events", [](const SimulationResult& self) -> nb::object {
+            const event::EventResult* e = transient_events(self);
+            return e ? nb::cast(*e) : nb::none();
+        }, "the transient's event-node results, or None");
 }

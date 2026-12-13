@@ -26,6 +26,29 @@ const event::EventResult* operating_point_events(const SimulationResult& result)
     return nullptr;
 }
 
+const event::EventResult* transient_events(const SimulationResult& result) {
+    auto events_of = [](const AnalysisResult& a) -> const event::EventResult* {
+        if (auto* tr = std::get_if<TransientResult>(&a); tr && tr->events) return &*tr->events;
+        return nullptr;
+    };
+    if (const event::EventResult* e = events_of(result.analysis)) return e;
+    for (const AnalysisResult& a : result.earlier_analyses)
+        if (const event::EventResult* e = events_of(a)) return e;
+    return nullptr;
+}
+
+std::vector<const event::EventResult*> analysis_events(const SimulationResult& result) {
+    std::vector<const event::EventResult*> out;
+    auto add = [&](const AnalysisResult& a) {
+        if (auto* dc = std::get_if<DCResult>(&a); dc && dc->events) out.push_back(&*dc->events);
+        else if (auto* tr = std::get_if<TransientResult>(&a); tr && tr->events)
+            out.push_back(&*tr->events);
+    };
+    for (const AnalysisResult& a : result.earlier_analyses) add(a);
+    add(result.analysis);
+    return out;
+}
+
 namespace {
 std::string lower(const std::string& s) {
     std::string r = s;

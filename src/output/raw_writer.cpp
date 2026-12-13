@@ -63,8 +63,38 @@ static void write_plot_header(FILE* fp, const std::string& title,
 // Internal helpers that write a single plot to an already-open FILE*.
 // ---------------------------------------------------------------------------
 
+// A transient with ngspice 47's vector list (circuits with event instances):
+// time, then every column in order, labelled as outitf.c labels it, so
+// repeated labels (two DAC outputs, both i(auto_dac3)) stay separate columns,
+// as write_plot_dc_columns does.
+static void write_plot_transient_columns(FILE* fp, const TransientResult& result,
+                                         const std::string& title) {
+    std::vector<RawVar> vars;
+    vars.reserve(result.columns.size() + 1);
+    vars.push_back({"time", "time"});
+    for (const auto& c : result.columns) {
+        RawVariable v = ngspice_raw_variable(c.name);
+        vars.push_back({v.label, v.type});
+    }
+    const std::size_t npoints = result.time.size();
+    write_plot_header(fp, title, "Transient Analysis", false, vars, npoints);
+    std::vector<const std::vector<double>*> col_ptrs;
+    col_ptrs.push_back(&result.time);
+    for (const auto& c : result.columns) col_ptrs.push_back(&c.values);
+    std::vector<double> row(col_ptrs.size());
+    for (std::size_t pt = 0; pt < npoints; ++pt) {
+        for (std::size_t c = 0; c < col_ptrs.size(); ++c)
+            row[c] = pt < col_ptrs[c]->size() ? (*col_ptrs[c])[pt] : 0.0;
+        std::fwrite(row.data(), sizeof(double), row.size(), fp);
+    }
+}
+
 static void write_plot_transient(FILE* fp, const TransientResult& result,
                                  const std::string& title) {
+    if (result.ngspice_columns) {
+        write_plot_transient_columns(fp, result, title);
+        return;
+    }
     std::vector<std::string> var_names;
     std::vector<int> var_types;
     var_names.push_back("time");

@@ -1,10 +1,13 @@
 #include "api/neospice.hpp"
+#include "event/event_result.hpp"
+#include "event/trace_writer.hpp"
 #include "output/raw_writer.hpp"
 #include <iostream>
 #include <string>
 #include <filesystem>
 #include <chrono>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <set>
 
@@ -12,7 +15,7 @@ int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Usage: neospice <netlist.cir> [-o output.raw] [--split] "
                      "[-D name[=value]] [--set name[=value]] "
-                     "[--dump-stage translate|expand|autobridge] [--events events.json]\n";
+                     "[--dump-stage translate|expand|autobridge] [--events events.json] [--event-trace trace.jsonl]\n";
         return 1;
     }
 
@@ -20,8 +23,12 @@ int main(int argc, char* argv[]) {
     std::string output_path;
     // --events: the event-node values of the .op (EventResult) as one JSON
     // line, in the layout of the ngspice 47 event-trace history record.
-    // Written only when the run has a .op of a circuit with event instances.
+    // One line per analysis that has event results (a .op, a transient), in
+    // run order; written only for a circuit with event instances.
     std::string events_path;
+    // --event-trace: the run's event trace (the ngspice 47 event-trace
+    // format, event/trace_writer.hpp) as JSONL. Event circuits only.
+    std::string event_trace_path;
     bool split = false;
     // Front-end variables in command-line order: -D name=value is ngspice's
     // command-line definition (a string), --set name=value a `set` line of
@@ -52,6 +59,8 @@ int main(int argc, char* argv[]) {
             output_path = argv[++i];
         } else if (arg == "--events" && i + 1 < argc) {
             events_path = argv[++i];
+        } else if (arg == "--event-trace" && i + 1 < argc) {
+            event_trace_path = argv[++i];
         } else if (arg == "--split") {
             split = true;
         } else if ((arg == "-D" || arg == "--set") && i + 1 < argc) {
@@ -88,6 +97,9 @@ int main(int argc, char* argv[]) {
 
     // A circuit with XSPICE event instances (its run warnings are printed).
     bool event_circuit = false;
+    // Declared before the circuit: the circuit's kernel holds a pointer to
+    // the writer and is destroyed first.
+    std::unique_ptr<neospice::event::EventTraceWriter> trace_writer;
     try {
         using Clock = std::chrono::high_resolution_clock;
         neospice::Simulator sim;
@@ -121,6 +133,19 @@ int main(int argc, char* argv[]) {
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
         event_circuit = ckt.has_event_instances();
+        if (!event_trace_path.empty()) {
+            if (!event_circuit || ckt.event_kernel() == nullptr) {
+                std::cerr << "Error: --event-trace needs a circuit with XSPICE event "
+                             "instances; this circuit is analog only\n";
+                return 1;
+            }
+            trace_writer = std::make_unique<neospice::event::EventTraceWriter>(event_trace_path);
+            if (!trace_writer->ok()) {
+                std::cerr << "Error: cannot write the event trace '" << event_trace_path << "'\n";
+                return 1;
+            }
+            ckt.event_kernel()->set_trace_sink(trace_writer.get());
+        }
         auto t_loaded = Clock::now();
         auto result = sim.run(ckt);
         auto t_sim = Clock::now();
@@ -195,11 +220,16 @@ int main(int argc, char* argv[]) {
         }
 
         if (!events_path.empty()) {
-            if (const neospice::event::EventResult* events =
-                    neospice::operating_point_events(result)) {
+            const auto all_events = neospice::analysis_events(result);
+            if (!all_events.empty()) {
                 std::ofstream out(events_path, std::ios::binary);
-                out << neospice::event::event_result_json(*events);
+                for (const neospice::event::EventResult* events : all_events)
+                    out << neospice::event::event_result_json(*events);
             }
+        }
+        if (trace_writer && !trace_writer->close()) {
+            std::cerr << "Error: writing the event trace '" << event_trace_path << "' failed\n";
+            return 1;
         }
 
         auto t_write = Clock::now();
