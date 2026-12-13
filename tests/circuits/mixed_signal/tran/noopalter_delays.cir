@@ -1,0 +1,17 @@
+.options noopalter with gate delays
+* Purpose: with noopalter the transient OP stops after one pass; the gate delays
+*   make the time-0 EVTiter (dctran.c:610-613) post outputs.
+* Criterion: iter_begin anal TRAN at time 0 before the first tran_event.
+vin in 0 pulse(0 3.3 5n 1n 1n 20n 50n)
+abr [in] [din] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+ai1 din d1 inv1
+ai2 d1 d2 inv1
+.model inv1 d_inverter (rise_delay=2n fall_delay=2n)
+adac [d1 d2] [o1 o2] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+r1 o1 0 10k
+r2 o2 0 10k
+.options noopalter
+.tran 0.5n 60n
+.end

@@ -1,0 +1,21 @@
+Event circuit whose analog stage drives the transient into E_TIMESTEP
+* Purpose: a 1 ps pulse of 30 V sits directly across a diode; exp() of the
+*   junction voltage overflows at every step size, Newton fails, the step is cut
+*   until it falls below the minimum and ngspice 47 aborts the analysis
+*   ("Timestep too small", spicelib/analysis/dctran.c).
+* Criterion: a too_small step outcome (after nonconv and delmin outcomes) and a
+*   nonzero exit status.
+vin x 0 pulse(0 30 5n 1p 1p 4n 10n)
+d1 x 0 dcl
+rs x y 1m
+r2 y 0 1k
+.model dcl d (is=1e-14 n=1 cjo=1p)
+abr [x] [dx] adc1
+.model adc1 adc_bridge (in_low=0.4 in_high=0.9)
+ainv dx dn inv1
+.model inv1 d_inverter (rise_delay=1p fall_delay=1p)
+adac [dn] [on] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1 t_rise=1p t_fall=1p)
+r3 on 0 1k
+.tran 100p 30n
+.end

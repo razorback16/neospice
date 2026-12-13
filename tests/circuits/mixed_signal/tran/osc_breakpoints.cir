@@ -1,0 +1,14 @@
+d_osc with a control ramp that raises the frequency quickly
+* Purpose: the control voltage steps from 0 V to 1 V over 1 ns while the
+*   oscillator waits for a slow half-cycle; the frequency rises 100x, the
+*   expected transition is missed and the model requests a temporary breakpoint
+*   (xspice/icm/digital/d_osc/cfunc.mod:158-165).
+* Criterion: temp_bkpt set and a past_breakpoint step outcome.
+vc c 0 pwl(0 0 500.5n 0 505.5n 1 900n 1)
+aosc c o1 osc1
+.model osc1 d_osc (cntl_array=[0 1] freq_array=[1e6 2e8] duty_cycle=0.5 init_phase=0)
+adac [o1] [oa] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3 t_rise=0.5n t_fall=0.5n)
+r1 oa 0 10k
+.tran 40n 900n
+.end

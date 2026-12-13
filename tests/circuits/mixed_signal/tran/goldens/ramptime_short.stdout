@@ -1,0 +1,35 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: .options ramptime short than tstop in an event circuit
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 9  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+clk                                          0
+d                                            0
+aq                                           0
+aqb                                        3.3
+vd#branch                                    0
+vclk#branch                                  0
+a3#branch_1_0                                0
+a3#branch_1_1                         -0.00033
+
+
+No. of Data Rows : 373
+
+
+
+
+

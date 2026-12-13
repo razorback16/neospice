@@ -1,0 +1,24 @@
+bidi_bridge with its direction input switching during the run
+* Purpose: a bus node is driven from the digital side while dir is 0 (DAC
+*   direction) and read back as digital while dir is 1 (ADC direction); the
+*   external analog source drives the bus through 1k during the second phase.
+* Criterion: analog_call records of the bidi_bridge instance with both
+*   directions (outputs driven while dir=0, inputs only while dir=1).
+vdir dir 0 pulse(0 3.3 50n 1n 1n 50n 100n)
+vsrc src 0 pwl(0 0 50n 0 51n 3.3 70n 3.3 71n 0 90n 0 91n 3.3 200n 3.3)
+vdat dat 0 pulse(0 3.3 5n 1n 1n 10n 20n)
+rbus src bus 1k
+rl bus 0 100k
+abrd [dir dat] [ddir ddat] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+abidi [bus] [dbus] [ddir] bidi1
+.model bidi1 bidi_bridge (out_low=0 out_high=3.3 in_low=0.8 in_high=2.0 t_rise=1n t_fall=1n)
+adrv ddat dnen dbus tri1
+.model tri1 d_tristate (delay=1n)
+ainv ddir dnen inv1
+.model inv1 d_inverter (rise_delay=1n fall_delay=1n)
+aprobe [dbus] [pbus] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3)
+rp pbus 0 10k
+.tran 1n 200n
+.end

@@ -1,0 +1,18 @@
+Inertial and plain d_buffer gates with input glitches shorter than the delay
+* Purpose: the same glitch train drives an inertial d_buffer and a plain one; the
+*   glitches (2 ns) are shorter than the delay (10 ns).
+* Criterion: a post_output later removed by the inertial gate; the plain gate
+*   keeps its post_output.
+vg in 0 pwl(0 0 20n 0 20.1n 3.3 22n 3.3 22.1n 0 60n 0 60.1n 3.3 80n 3.3 80.1n 0 120n 0)
+abr [in] [din] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+abi din dini bufi
+.model bufi d_buffer (rise_delay=10n fall_delay=10n inertial_delay=true)
+abp din dinp bufp
+.model bufp d_buffer (rise_delay=10n fall_delay=10n)
+adac [dini dinp] [oi op] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3 t_rise=1n t_fall=1n)
+r1 oi 0 10k
+r2 op 0 10k
+.tran 0.5n 140n
+.end

@@ -1,0 +1,27 @@
+Stiff analog stage with 1 ps edges beside event gates with short delays
+* Purpose: a diode clamp driven by 1 ps pulse edges forces truncation-error
+*   step rejection; the 1 ps pulse edge is timed to fall in the window of an
+*   event pass of the d_buffer/dac_bridge chain, so the rejected step has
+*   output events queued in it.  The adc_bridge ramp crossing posts events at
+*   23.45 ns and 27.1 ns; the pulse edge starts 8 ps before 27.1 ns.
+* Criterion: a trunc_reject step outcome and a backup that removes a queued
+*   output event (post_output posted later than the backup time).
+*   nonconv is not reachable here: NIiter raises the iteration limit to at least
+*   100 (maths/ni/niiter.c:38-39), see INDEX.md.
+vs s 0 pwl(0 0 20n 0 30n 3.3 60n 3.3)
+vin in 0 pulse(0 3 27.092n 1p 1p 4n 20n)
+r1 in x 10
+d1 x 0 dclamp
+d2 0 x dclamp
+r2 x y 1k
+c1 y 0 0.2p
+.model dclamp d (is=1e-14 rs=1 cjo=1p tt=1p n=1)
+abr [s] [ds] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+abuf ds dby buf1
+.model buf1 d_buffer (rise_delay=1n fall_delay=1n)
+adac [dby] [oy] dac1
+.model dac1 dac_bridge (out_low=0 out_high=1 t_rise=1p t_fall=1p)
+r3 oy 0 1k
+.tran 100p 60n
+.end

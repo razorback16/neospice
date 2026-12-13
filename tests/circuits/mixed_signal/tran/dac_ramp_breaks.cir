@@ -1,0 +1,13 @@
+dac_bridge whose input changes again during an output ramp
+* Purpose: a digital pulse train with edges closer than the dac_bridge ramp
+*   time; each new input value starts a new ramp while the earlier one runs.
+* Criterion: perm_bkpt set records at the ramp ends and a set_break replace or insert.
+vp in 0 pulse(0 3.3 10n 0.1n 0.1n 4n 12n)
+abr [in] [din] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+adac [din] [dout] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3 t_rise=8n t_fall=8n)
+r1 dout 0 10k
+c1 dout 0 1p
+.tran 0.5n 100n
+.end

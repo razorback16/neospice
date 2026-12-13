@@ -1,0 +1,34 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: event circuit whose transient operating point fails
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 8  
+
+Last Node Voltages
+------------------
+
+Node                                   Last Voltage        Previous Iter
+----                                   ------------        -------------
+y                                                -1                    1 *
+x                                              -0.5                  0.5 *
+clk                                               0                    0
+on                                                1                    1
+b1#branch                                    0.0005              -0.0005 *
+vclk#branch                                       0                    0
+adac#branch_1_0                              -0.001               -0.001
+
+
+No. of Data Rows : 0
+
+
+
+
+

@@ -1,0 +1,20 @@
+Two d_tristate drivers and a d_pullup on one digital node
+* Purpose: both drivers enabled with opposite data contend; the node resolves
+*   to unknown with strong strength; later enables release the node to the pullup.
+* Criterion: node value U with strong strength, then resolved.
+vd1 d1 0 dc 3.3
+vd2 d2 0 dc 0
+ve1 e1 0 pulse(0 3.3 10n 1n 1n 40n 100n)
+ve2 e2 0 pulse(0 3.3 30n 1n 1n 40n 100n)
+abr [d1 d2 e1 e2] [dd1 dd2 de1 de2] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+at1 dd1 de1 bus tri1
+at2 dd2 de2 bus tri1
+.model tri1 d_tristate (delay=1n)
+apu bus pu1
+.model pu1 d_pullup (load=1p)
+adac [bus] [obus] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3 t_rise=0.5n t_fall=0.5n)
+r1 obus 0 10k
+.tran 0.5n 160n
+.end

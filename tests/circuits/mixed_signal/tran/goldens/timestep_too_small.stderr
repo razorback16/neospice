@@ -1,0 +1,4 @@
+doAnalyses: TRAN:  Timestep too small; time = 5.00061e-09, timestep = 1.25e-22: trouble with dcl-instance d1
+
+
+run simulation(s) aborted

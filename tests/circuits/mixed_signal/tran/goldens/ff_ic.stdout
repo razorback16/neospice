@@ -1,0 +1,67 @@
+Note: gnd in a subcircuit is not set to 0 automatically
+
+Note: Compatibility modes selected: ps a
+
+
+Circuit: flip-flops and latches with ic=0, 1 and 2
+
+binary raw file "op.raw"
+Reducing trtol to 1 for xspice 'A' devices
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+No. of Data Columns : 41  
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+clk                                          0
+d                                          3.3
+of0                                          0
+of1                                        3.3
+of2                                       1.65
+oj0                                          0
+oj1                                        3.3
+oj2                                       1.65
+os0                                          0
+os1                                        3.3
+os2                                       1.65
+ol0                                          0
+ol1                                        3.3
+ol2                                       1.65
+ot0                                          0
+ot1                                        3.3
+ot2                                       1.65
+or0                                          0
+or1                                        3.3
+or2                                       1.65
+vd#branch                                    0
+vclk#branch                                  0
+adac#branch_1_0                              0
+adac#branch_1_1                              0
+adac#branch_1_2                              0
+adac#branch_1_3                              0
+adac#branch_1_4                              0
+adac#branch_1_5                              0
+adac#branch_1_6                              0
+adac#branch_1_7                              0
+adac#branch_1_8                              0
+adac#branch_1_9                              0
+adac#branch_1_10                             0
+adac#branch_1_11                             0
+adac#branch_1_12                             0
+adac#branch_1_13                             0
+adac#branch_1_14                             0
+adac#branch_1_15                             0
+adac#branch_1_16                             0
+adac#branch_1_17                             0
+
+
+No. of Data Rows : 238
+
+
+
+
+

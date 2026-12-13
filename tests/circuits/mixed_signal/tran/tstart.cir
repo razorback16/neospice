@@ -1,0 +1,15 @@
+Event circuit with a nonzero tstart
+* Purpose: .tran tstep tstop tstart=40n.
+* Criterion: the first raw point is at tstart; history entries before tstart are discarded.
+vclk clk 0 pulse(0 3.3 10n 1n 1n 9n 20n)
+vd d 0 pulse(0 3.3 25n 1n 1n 30n 70n)
+a1 [clk d] [dclk dd] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+a2 dd dclk NULL NULL q qb dff1
+.model dff1 d_dff (clk_delay=1n set_delay=1n reset_delay=1n ic=0)
+a3 [q qb] [aq aqb] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3 t_rise=0.5n t_fall=0.5n)
+rq aq 0 10k
+rqb aqb 0 10k
+.tran 0.2n 80n 40n
+.end

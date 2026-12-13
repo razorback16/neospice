@@ -1,0 +1,15 @@
+.tran with TMAX small relative to the event spacing
+* Purpose: tmax=0.5n, tstep=20n; events are spaced about 10 ns apart.
+* Criterion: the resume clamp after events is visible in the tran_plan delta.
+vclk clk 0 pulse(0 3.3 10n 1n 1n 9n 20n)
+vd d 0 pulse(0 3.3 25n 1n 1n 30n 70n)
+a1 [clk d] [dclk dd] adc1
+.model adc1 adc_bridge (in_low=0.8 in_high=2.0)
+a2 dd dclk NULL NULL q qb dff1
+.model dff1 d_dff (clk_delay=1n set_delay=1n reset_delay=1n ic=0)
+a3 [q qb] [aq aqb] dac1
+.model dac1 dac_bridge (out_low=0 out_high=3.3 t_rise=0.5n t_fall=0.5n)
+rq aq 0 10k
+rqb aqb 0 10k
+.tran 20n 100n 0 0.5n
+.end
