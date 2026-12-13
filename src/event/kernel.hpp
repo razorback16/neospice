@@ -33,6 +33,7 @@
 #pragma once
 
 #include "event/model.hpp"
+#include "event/run_files.hpp"
 #include "event/types.hpp"
 
 #include <deque>
@@ -554,6 +555,11 @@ public:
         diagnostics_.push_back({to_stderr, std::move(text)});
     }
 
+    // The run's file context (event/run_files.hpp, plan D9): Infile_Path and
+    // NGSPICE_INPUT_DIR, set by the parser when it builds the run.
+    const RunFiles& files() const { return files_; }
+    void set_files(RunFiles files) { files_ = std::move(files); }
+
     // ------------------------------------- services for the call context
     // EVTcreate_state is internal; these back cm_event_alloc/get_ptr.
     void event_alloc(MifInstance& here, int tag, int bytes);
@@ -652,6 +658,24 @@ private:
     bool output_free_lists_set_ = false;
 
     std::vector<Diagnostic> diagnostics_;
+    RunFiles files_;
+};
+
+// cm_cexit(code) (xspice/cm/cmutil.c:528-531) is controlled_exit(code)
+// (frontend/error.c:28-44): ngspice 47 prints
+// "\nERROR: fatal error in ngspice, exit(<code>)\n" to stderr when code is
+// nonzero and ends the process. neospice ends the run instead: the model call
+// throws RunTerminated, which leaves the analysis drivers and is converted
+// by the Simulator API into RunTerminatedError (api/neospice.hpp).
+//
+// It is deliberately not a std::exception: the drivers turn a
+// std::runtime_error from a Newton solve into a failed solve
+// (core/convergence.cpp, event/event_op.cpp) and must not swallow an exit.
+struct RunTerminated {
+    int code = 0;
+    // Every message the run's event code printed before the exit, in order
+    // (EventKernel::diagnostics), the model's own last messages included.
+    std::vector<EventKernel::Diagnostic> messages;
 };
 
 }  // namespace neospice::event

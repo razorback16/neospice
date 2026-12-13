@@ -1972,11 +1972,12 @@ Circuit NetlistParser::parse(const std::string& netlist) {
     // Keep the extracted definitions inspectable through subcircuit_defs().
     subcircuit_defs_ = std::move(prepared.subcircuit_defs);
     return build_circuit(std::move(prepared.lines), subcircuit_defs_,
-                         prepared.title, prepared.dialect);
+                         prepared.title, prepared.dialect, prepared.infile_path);
 }
 
 PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     PreparedNetlist prepared;
+    prepared.infile_path = infile_path_;
 
     // Strip leading whitespace so the tokenizer's title-line detection works
     // correctly even when the netlist starts with newlines.
@@ -2044,7 +2045,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
 
 Circuit NetlistParser::parse_prepared(const PreparedNetlist& prepared) {
     return build_circuit(prepared.lines, prepared.subcircuit_defs,
-                         prepared.title, prepared.dialect);
+                         prepared.title, prepared.dialect, prepared.infile_path);
 }
 
 // ngspice 47 frontend/parser/numparse.c ft_numparse(&s, FALSE, &v) with
@@ -2198,7 +2199,8 @@ static void resolve_scale_option(
 Circuit NetlistParser::build_circuit(
     std::vector<TokenizedLine> lines,
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
-    const std::string& title, SpiceDialect dialect) {
+    const std::string& title, SpiceDialect dialect,
+    const std::optional<std::string>& infile_path) {
     Circuit ckt;
     ParseState state(ckt, subcircuit_defs);
     state.parameter_overrides = parameter_overrides_;
@@ -2228,7 +2230,7 @@ Circuit NetlistParser::build_circuit(
     bridge_event_nodes(state);
     pass3_resolve_deferred(state);
     refuse_event_instances(state);
-    finish_event_side(state);
+    finish_event_side(state, infile_path);
     bind_hierarchy_metadata(state);
 
     ckt.finalize();
@@ -2394,10 +2396,13 @@ void NetlistParser::bridge_event_nodes(ParseState& state) {
 }
 
 // EVTinit (spiceif.c:200-207) and the setup the event side needs before
-// the analysis: MIFsetup's parameter defaults, the hybrid devices.
-void NetlistParser::finish_event_side(ParseState& state) {
+// the analysis: MIFsetup's parameter defaults, the hybrid devices, and the
+// run's file context (Infile_Path, NGSPICE_INPUT_DIR; event/run_files.hpp).
+void NetlistParser::finish_event_side(ParseState& state,
+                                      const std::optional<std::string>& infile_path) {
     if (!state.elaboration) return;
     const event::FrontEndLookup vars = event_variables(state, variables_);
+    state.elaboration->kernel.set_files(event::RunFiles::capture(infile_path));
     state.elaboration->finish(state.ckt, state.a_models, state.a_instances, vars);
     if (state.elaboration->kernel.counts().num_insts > 0)
         state.ckt.set_event_elaboration(state.elaboration);
@@ -7495,6 +7500,8 @@ SpiceDialect NetlistParser::detect_dialect(const std::string& text) const {
 
 std::string NetlistParser::read_and_resolve_includes(const std::string& filepath) {
     source_dir_ = std::filesystem::path(filepath).parent_path().string();
+    // Infile_Path = ngdirname(<deck path as given>) (main.c:1431-1434).
+    infile_path_ = event::ngdirname(filepath);
     std::ifstream ifs(filepath);
     if (!ifs.is_open()) {
         throw ParseError("Cannot open file: " + filepath);

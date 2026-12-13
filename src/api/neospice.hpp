@@ -61,6 +61,29 @@ const event::EventResult* transient_events(const SimulationResult& result);
 // TransientResult::events. Used by `neospice --events`.
 std::vector<const event::EventResult*> analysis_events(const SimulationResult& result);
 
+/// A code model ended the run with cm_cexit(code) (d_state with a missing or
+/// bad state file, plan D9). ngspice 47 calls controlled_exit(code), which
+/// prints "ERROR: fatal error in ngspice, exit(<code>)" and ends the process
+/// (frontend/error.c:28-44); neospice ends the analysis instead and reports
+/// a failed status: status().converged is false and status().warnings holds
+/// the text of every message the run's event code printed before the exit
+/// (the model's own messages last). messages() keeps each message with the
+/// stream ngspice prints it to.
+class RunTerminatedError : public SimulationError {
+public:
+    struct Message {
+        bool to_stderr = false;
+        std::string text;
+    };
+    RunTerminatedError(int exit_code, std::vector<Message> messages);
+    int exit_code() const { return exit_code_; }
+    const std::vector<Message>& messages() const { return messages_; }
+
+private:
+    int exit_code_;
+    std::vector<Message> messages_;
+};
+
 struct StepResult {
     std::vector<double> step_values;
     std::string step_variable;
@@ -134,8 +157,19 @@ public:
 
     Simulator() = default;
 
+    /// The deck path is kept as given: file-backed code models (d_source,
+    /// d_state) look for relative data files in its ngdirname, as ngspice 47
+    /// does with the path on its command line (Infile_Path).
     Circuit load(const std::string& filepath);
+    /// Text input has no deck directory, as in ngspice 47's API text path:
+    /// relative data files of file-backed code models resolve against the
+    /// process working directory only.
     Circuit parse(const std::string& netlist_text);
+    /// parse() with `input_dir` as the deck directory (plan U4): relative
+    /// data files of file-backed code models are looked for in `input_dir`,
+    /// then in NGSPICE_INPUT_DIR, then in the working directory, as for a
+    /// deck loaded from `input_dir` (event/run_files.hpp).
+    Circuit parse_with_input_dir(const std::string& netlist_text, const std::string& input_dir);
 
     /// Force PSpice/LTspice compatibility mode for subsequent load()/parse()
     /// calls, overriding netlist-dialect auto-detection. Mirrors ngspice's

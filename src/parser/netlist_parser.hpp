@@ -25,6 +25,10 @@ struct PreparedNetlist {
     // messages, the translated subcircuits before the $d_hi correction, and
     // the corrections. Empty unless the deck is read in PSpice compatibility.
     UdeviceStageRecord udevice_stage;
+    // Infile_Path of the run built from it (event/run_files.hpp): ngdirname
+    // of the deck path as given to prepare_file(), or the directory given by
+    // set_input_dir() for text; unset otherwise.
+    std::optional<std::string> infile_path;
 };
 
 /// The file a text given to NetlistParser::resolve_includes comes from, for
@@ -86,6 +90,13 @@ public:
     /// translator.
     void set_variables(FrontEndVariables v) { variables_ = std::move(v); }
     const FrontEndVariables& variables() const { return variables_; }
+
+    /// The directory that file-backed code models (d_source, d_state) of a
+    /// circuit parsed from text resolve relative data files against: the
+    /// run's Infile_Path (event/run_files.hpp, plan U4). Unset by default, as
+    /// ngspice 47's API text path has none. parse_file() and prepare_file()
+    /// replace it with ngdirname of the path they read.
+    void set_input_dir(std::optional<std::string> dir) { infile_path_ = std::move(dir); }
 
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs() const {
         return subcircuit_defs_;
@@ -150,7 +161,8 @@ private:
     Circuit build_circuit(
         std::vector<TokenizedLine> lines,
         const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
-        const std::string& title, SpiceDialect dialect);
+        const std::string& title, SpiceDialect dialect,
+        const std::optional<std::string>& infile_path);
 
     // Parser pass functions (share state via ParseState struct). Pass 0 runs
     // before a ParseState exists, so prepared definitions remain read-only.
@@ -166,10 +178,14 @@ private:
     // pass 2 (the auto-bridges and their second parse), and the finish
     // (MIFsetup defaults, EVTinit, the hybrid devices) after pass 3.
     void bridge_event_nodes(ParseState& state);
-    void finish_event_side(ParseState& state);
+    void finish_event_side(ParseState& state, const std::optional<std::string>& infile_path);
     // The directory of the file prepare_file() read ("" for text), where
     // inp_pathresolve looks for an auto-bridge .include file.
     std::string source_dir_;
+    // Infile_Path for the next prepare(): ngdirname of the deck path as
+    // given to read_and_resolve_includes() (main.c:1431-1434), or
+    // set_input_dir()'s directory.
+    std::optional<std::string> infile_path_;
 
     static void pass025_resolve_funcs_params(ParseState& state);
     static void pass04_collect_globals(ParseState& state);

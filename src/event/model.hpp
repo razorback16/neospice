@@ -47,6 +47,10 @@
 // cm_analog_set_perm_bkpt(t)           -> ctx.analog_set_perm_bkpt(t)
 // cm_message_send(msg), cm_message_printf -> ctx.message_send(msg)
 // cm_message_get_errmsg()              -> ctx.errmsg()
+// cm_get_path()                        -> ctx.get_path() (RunFiles::infile_path)
+// fopen_with_path(path, mode)          -> ctx.fopen_with_path(path, mode)
+// cm_cexit(code)                       -> ctx.cm_cexit(code) (throws RunTerminated)
+// (the run's file context)             -> ctx.files() (event/run_files.hpp)
 // cm_analog_alloc(tag, bytes)          -> ctx.analog_alloc(tag, bytes)
 // cm_analog_get_ptr(tag, timepoint)    -> ctx.analog_get_ptr(tag, timepoint)
 // cm_analog_not_converged()            -> ctx.analog_not_converged()
@@ -62,9 +66,11 @@
 // which are the indices cmpp substitutes (mod_yacc.y:446-601).
 #pragma once
 
+#include "event/run_files.hpp"
 #include "event/types.hpp"
 
 #include <complex>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -395,6 +401,19 @@ public:
     int message_send(const std::string& msg);
     // cm_message_get_errmsg (cm.c:395-398)
     const char* errmsg() const;
+
+    // ---- run file context and exit (plan D9; bodies in event/cm_file.cpp) ----
+    // The run's file context: EventKernel::files().
+    const RunFiles& files() const;
+    // cm_get_path (cm.c:710-713): Infile_Path, nullptr when the run has none.
+    const char* get_path() const;
+    // fopen_with_path (icm/dlmain.c:487-552) over files(); the caller closes
+    // the handle.
+    FILE* fopen_with_path(const char* path, const char* mode) const;
+    // cm_cexit (cmutil.c:528-531), which is controlled_exit(code)
+    // (frontend/error.c:28-44): ends the run by throwing RunTerminated with
+    // `code` and the messages the run printed so far (event/kernel.hpp).
+    [[noreturn]] void cm_cexit(int code);
 
 private:
     EventKernel& kernel_;

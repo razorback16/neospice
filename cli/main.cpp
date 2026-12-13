@@ -246,6 +246,20 @@ int main(int argc, char* argv[]) {
     } catch (const neospice::ParseError& e) {
         std::cerr << "Parse error: " << e.what() << "\n";
         return 1;
+    } catch (const neospice::RunTerminatedError& e) {
+        // A code model called cm_cexit(code) (cmutil.c:528-531): the
+        // messages the run printed, each on the stream ngspice prints it to,
+        // then controlled_exit's line for a nonzero code and the exit status
+        // (frontend/error.c:28-44).
+        for (const auto& m : e.messages()) {
+            std::ostream& os = m.to_stderr ? std::cerr : std::cout;
+            os << m.text;
+            if (m.text.empty() || m.text.back() != '\n') os << '\n';
+            os.flush();
+        }
+        if (e.exit_code() != 0)
+            std::cerr << "\nERROR: fatal error in ngspice, exit(" << e.exit_code() << ")\n";
+        return e.exit_code();
     } catch (const neospice::SimulationError& e) {
         const auto& status = e.status();
         // The warnings an event run gathered, as ngspice prints them before

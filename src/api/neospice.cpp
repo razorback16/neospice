@@ -1,6 +1,7 @@
 #include "api/neospice.hpp"
 #include <cstring>
 #include "core/fourier.hpp"
+#include "event/kernel.hpp"
 #include "output/output.hpp"
 #include "output/raw_writer.hpp"
 #include "parser/netlist_parser.hpp"
@@ -77,7 +78,28 @@ const Result* newest_result(const SimulationResult& result) {
         if (const auto* r = std::get_if<Result>(&*it)) return r;
     return nullptr;
 }
+
+// A code model's cm_cexit (an event::RunTerminated thrown from the model
+// call) becomes the API's failed status, RunTerminatedError. Each Simulator
+// entry point that runs an analysis converts it in a function-try-block.
+[[noreturn]] void throw_run_terminated(const event::RunTerminated& exit) {
+    std::vector<RunTerminatedError::Message> messages;
+    messages.reserve(exit.messages.size());
+    for (const auto& d : exit.messages) messages.push_back({d.to_stderr, d.text});
+    throw RunTerminatedError(exit.code, std::move(messages));
+}
 } // anonymous namespace
+
+RunTerminatedError::RunTerminatedError(int exit_code, std::vector<Message> messages)
+    : SimulationError("fatal error in ngspice, exit(" + std::to_string(exit_code) + ")",
+                      [&] {
+                          SimStatus status;
+                          status.converged = false;
+                          for (const Message& m : messages) status.warnings.push_back(m.text);
+                          return status;
+                      }()),
+      exit_code_(exit_code),
+      messages_(std::move(messages)) {}
 
 // ---------------------------------------------------------------------------
 // .save filtering helpers
@@ -355,104 +377,140 @@ Circuit Simulator::parse(const std::string& netlist_text) {
     return ckt;
 }
 
-DCResult Simulator::run_dc(Circuit& ckt) {
+Circuit Simulator::parse_with_input_dir(const std::string& netlist_text,
+                                        const std::string& input_dir) {
+    NetlistParser parser;
+    configure_parser(parser);
+    parser.set_input_dir(input_dir);
+    auto ckt = parser.parse(netlist_text);
+    ckt.set_source_text(netlist_text);
+    return ckt;
+}
+
+DCResult Simulator::run_dc(Circuit& ckt) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_dc(ckt);
     apply_save_filter(result, saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
-DCResult Simulator::re_solve(Circuit& ckt) {
+DCResult Simulator::re_solve(Circuit& ckt) try {
     ckt.finalize_if_needed();
     auto result = neospice::re_solve_dc(ckt);
     apply_save_filter(result,saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
-ACResult Simulator::re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double fstart, double fstop) {
+ACResult Simulator::re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double fstart, double fstop) try {
     ckt.finalize_if_needed();
     auto result = neospice::re_solve_ac(ckt,mode,npoints,fstart,fstop);
     apply_save_filter(result,saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 DCSweepResult Simulator::run_dc_sweep(Circuit& ckt,
-                                      const std::vector<DCSweepParam>& params) {
+                                      const std::vector<DCSweepParam>& params) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_dc_sweep(ckt, params);
     apply_save_filter(result, saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
-TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop) {
+TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop);
     apply_save_filter(result, saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
-                           int npoints, double fstart, double fstop) {
+                           int npoints, double fstart, double fstop) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop);
     apply_save_filter(result, saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop,
-                                         const TransientOptions& opts) {
+                                         const TransientOptions& opts) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop, opts);
     apply_save_filter(result, saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
                            int npoints, double fstart, double fstop,
-                           const ACOptions& opts) {
+                           const ACOptions& opts) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop, opts);
     apply_save_filter(result, saved_signals(ckt));
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 NoiseResult Simulator::run_noise(Circuit& ckt, const std::string& output_node,
                                  const std::string& input_src,
                                  ACMode mode,
-                                 int npoints, double fstart, double fstop) {
+                                 int npoints, double fstart, double fstop) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     return solve_noise(ckt, output_node, input_src, mode, npoints, fstart, fstop);
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 TFResult Simulator::run_tf(Circuit& ckt, const std::string& output_var,
-                           const std::string& input_src) {
+                           const std::string& input_src) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     return solve_tf(ckt, output_var, input_src);
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
-SensResult Simulator::run_sens(Circuit& ckt, const std::string& output_var) {
+SensResult Simulator::run_sens(Circuit& ckt, const std::string& output_var) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     return solve_sens(ckt, output_var);
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 GradientResult Simulator::sensitivity(Circuit& ckt, const std::vector<std::string>& outputs,
-                                      const std::vector<std::string>& parameters) {
+                                      const std::vector<std::string>& parameters) try {
     ckt.finalize_if_needed();
     return solve_gradient(ckt, outputs, parameters);
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 ACGradientResult Simulator::sensitivity_ac(Circuit& ckt, const std::vector<std::string>& outputs,
-    const std::vector<std::string>& parameters, const std::vector<double>& frequencies) {
+    const std::vector<std::string>& parameters, const std::vector<double>& frequencies) try {
     ckt.finalize_if_needed();
     return solve_ac_gradient(ckt, outputs, parameters, frequencies);
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 // ngspice 47 CKTdoJob (cktdojob.c:177-205) runs the jobs of the task by
@@ -484,7 +542,7 @@ static std::vector<std::size_t> ngspice47_job_order(const std::vector<AnalysisCo
     return order;
 }
 
-SimulationResult Simulator::run(Circuit& ckt) {
+SimulationResult Simulator::run(Circuit& ckt) try {
     ckt.finalize_if_needed();
     JobGmin job_gmin{ckt.options};
     if (!ckt.step_commands.empty()) {
@@ -595,9 +653,11 @@ SimulationResult Simulator::run(Circuit& ckt) {
     }
 
     return result;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
-SimulationResult Simulator::run_step_sweep(Circuit& ckt) {
+SimulationResult Simulator::run_step_sweep(Circuit& ckt) try {
     SimulationResult outer;
     const auto& sc = ckt.step_commands[0];
 
@@ -680,6 +740,9 @@ SimulationResult Simulator::run_step_sweep(Circuit& ckt) {
                     }
                 }
                 Circuit new_ckt = parse(modified);
+                // The re-parsed text keeps the deck's file context.
+                if (ckt.event_kernel() && new_ckt.event_kernel())
+                    new_ckt.event_kernel()->set_files(ckt.event_kernel()->files());
                 new_ckt.step_commands.clear();
                 auto inner = run(new_ckt);
                 step_result.results.push_back(std::move(inner));
@@ -702,6 +765,8 @@ SimulationResult Simulator::run_step_sweep(Circuit& ckt) {
 
     outer.step = std::make_unique<StepResult>(std::move(step_result));
     return outer;
+} catch (const event::RunTerminated& exit) {
+    throw_run_terminated(exit);
 }
 
 void Simulator::register_device(std::string_view prefix, ModelMatcher matcher,
