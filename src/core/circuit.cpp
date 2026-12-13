@@ -15,6 +15,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/ckt_mode.hpp"
 #include <cmath>
 #include "core/circuit_defs.hpp"  // DefinitionStore must be complete for defaulted dtor/move
+#include "event/kernel.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -34,6 +35,10 @@ Circuit::Circuit() = default;
 Circuit::~Circuit() = default;
 Circuit::Circuit(Circuit&&) noexcept = default;
 Circuit& Circuit::operator=(Circuit&&) noexcept = default;
+
+bool Circuit::has_event_instances() const {
+    return event_kernel_ != nullptr && event_kernel_->counts().num_insts != 0;
+}
 
 // Position of a device type in the ngspice 47 DEVices[] array, which
 // CKTsetup (cktsetup.c) and CKTload (cktload.c) walk in index order. The

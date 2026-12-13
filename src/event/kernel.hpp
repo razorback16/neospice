@@ -62,6 +62,7 @@ constexpr long kUic = 0x10000;
 // SPICE return codes used by the event code (include/ngspice/sperror.h).
 constexpr int kOk = 0;
 constexpr int kErrIterLim = 103;  // E_ITERLIM
+constexpr int kErrTimestep = 106;  // E_TIMESTEP
 
 // g_mif_info.circuit (mif.h:49-55).
 struct MifCircuitInfo {
@@ -154,6 +155,36 @@ public:
     // auto-partial call and -2 for the final nominal call. `mode` is CKTmode.
     virtual void analog_call(const EventKernel&, const MifInstance&, const MifCircuitData&,
                              long /*mode*/, int /*pert*/) {}
+
+    // Driver records (EventOp and the OPtran hooks, event/event_op.hpp).
+    // EVTop entry (evt_trace_op_begin): the alternation count and to_call
+    // count are read from the kernel.
+    virtual void op_begin(const EventKernel&, long /*firstmode*/, long /*continuemode*/,
+                          bool /*first_call*/) {}
+    // After each analog solve of EVTop: `kind` is "CKTop", "NIiter" or
+    // "CKTop_fallback"; `mode` is CKTmode after the solve.
+    virtual void op_solve(const EventKernel&, const char* /*kind*/, int /*rc*/, long /*mode*/) {}
+    // Each EVTop exit and continuation: `exit` is "evtiter_fail",
+    // "solve_fail", "noopalter", "nochange", "maxopalter" or "continue".
+    virtual void op_alter(const EventKernel&, const char* /*exit*/, int /*rc*/) {}
+    // evt_trace_marker: "optran_begin" (rc: CKTop's result before OPtran)
+    // and "optran_end".
+    virtual void marker(const EventKernel&, const char* /*what*/, int /*rc*/) {}
+    // OPtran time-point plan before its event phase (evt_trace_step_plan).
+    virtual void step_plan(const EventKernel&, const char* /*kind*/, double /*time*/,
+                           double /*delta*/, int /*order*/, double /*brk0*/, double /*brk1*/,
+                           double /*save_delta*/, int /*brk*/) {}
+    // After each dequeue/iterate pass of OPtran's event phase
+    // (evt_trace_step_event).
+    virtual void step_event(const EventKernel&, const char* /*kind*/, double /*time*/,
+                            double /*delta*/) {}
+    // Outcome of one OPtran attempt (evt_trace_step_outcome): the attempt's
+    // time, delta and mode, NIiter's result, the outcome name and the time,
+    // delta and order after it.
+    virtual void step_outcome(const EventKernel&, const char* /*kind*/, double /*attempt_time*/,
+                              double /*attempt_delta*/, long /*attempt_mode*/, int /*conv*/,
+                              const char* /*outcome*/, double /*new_time*/, double /*new_delta*/,
+                              int /*order*/) {}
 };
 
 class EventKernel {

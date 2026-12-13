@@ -11,6 +11,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/transient.hpp"
+#include "event/event_op.hpp"
 #include "core/newton.hpp"
 #include "core/convergence.hpp"
 #include "core/dc.hpp"
@@ -467,6 +468,7 @@ double transient_max_step(double tstep, double tstop, double tstart, double tmax
 
 TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                                 bool uic, double tstart, double tmax) {
+    event::refuse_event_analysis(ckt, "Transient analysis");
     auto t_start = std::chrono::steady_clock::now();
     int total_newton_iters = 0;
     const int32_t n = ckt.num_vars();

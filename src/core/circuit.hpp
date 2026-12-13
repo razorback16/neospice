@@ -13,6 +13,10 @@
 #include <variant>
 #include <vector>
 
+namespace neospice::event {
+class EventKernel;
+}
+
 namespace neospice {
 
 // Forward declaration for DefinitionSet (defined in parser/parse_state.hpp)
@@ -404,6 +408,15 @@ public:
 
     IntegratorCtx integrator_ctx;
 
+    /// The XSPICE event kernel of the run (ckt->evt), not owned; null for a
+    /// circuit without event instances. Its owner keeps it alive while the
+    /// circuit runs analyses.
+    void set_event_kernel(event::EventKernel* kernel) { event_kernel_ = kernel; }
+    event::EventKernel* event_kernel() const { return event_kernel_; }
+    /// ckt->evt->counts.num_insts != 0: the circuit has event instances, so
+    /// the analysis drivers make the XSPICE event calls.
+    bool has_event_instances() const;
+
     // Default construct / destruct / move defined in .cpp so that
     // ModelCardHolder's vtable is emitted in a single TU.
     Circuit();
@@ -490,6 +503,7 @@ private:
     bool finalized_ = false;
     std::string source_text_;
     std::string source_path_;
+    event::EventKernel* event_kernel_ = nullptr;
 
     // Opaque store for definitions loaded via include().
     // Defined in circuit_include.cpp where DefinitionSet is complete.

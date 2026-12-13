@@ -39,6 +39,11 @@ struct SimStatus {
     double elapsed_seconds = 0.0;
     std::optional<double> min_timestep; // transient only
     std::vector<std::string> warnings;
+    // The operating point came from a neospice-only convergence aid that
+    // runs after the whole ngspice 47 CKTop cascade failed (core/dc.cpp
+    // ckt_op). EventOp reports such a result apart from a
+    // reference-compatible success (event/event_op.hpp).
+    bool neospice_only_aid = false;
 };
 
 class SimulationError : public std::runtime_error {

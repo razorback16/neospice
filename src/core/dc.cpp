@@ -11,6 +11,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/dc.hpp"
+#include "event/event_op.hpp"
 #include "core/analysis_cache.hpp"
 #include <cstdlib>
 #include "core/newton.hpp"
@@ -174,7 +175,11 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     std::unique_ptr<NeoSolver> solver_before_optran;
     if (neo_solver && o.optran) solver_before_optran = neo_solver->clone();
     if (attempt("op-transient (OPtran)", [&] {
-            return transient_operating_point(ckt, solver, solution, ckt.options);
+            // CKTop's `converged` before OPtran: 1 when no stage ran
+            // (cktop.c:47), else the failed stage's error.
+            const bool no_stage = o.noopiter && o.gminsteps < 1 && o.srcsteps < 1;
+            return transient_operating_point(ckt, solver, solution, ckt.options,
+                                             no_stage ? 1 : 103 /* E_ITERLIM */);
         })) {
         record(ConvergenceMethod::OP_TRANSIENT, "op-transient (OPtran) used");
         return result;
@@ -362,6 +367,8 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
             sim_status.warnings.push_back("matrix equilibration used");
         }
     }
+    // Every reference stage returned above when it converged.
+    sim_status.neospice_only_aid = result.converged;
     if (!result.converged) {
         sim_status.converged = false;
         sim_status.iterations = result.iterations;
@@ -371,7 +378,9 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
     return result;
 }
 
-static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
+// `event_op`: the analysis is .op (DCop), which runs EVTop for a circuit
+// with event instances. .sens calls CKTop directly (cktsens.c:174).
+static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op = true) {
     auto t_start = std::chrono::steady_clock::now();
     ckt.clear_operating_point();
     // Invalid model expressions are input errors, not Newton nonconvergence.
@@ -432,12 +441,33 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
     // dcop.c:77 passes CKTmode's MODEUIC on, which a uic transient earlier
     // in the job leaves set.
     const int uic_bit = ckt.job_uic_bit();
-    NewtonResult result = ckt_op(ckt, *solver, solution, uic_bit | MODEDCOP_BIT | MODEINITJCT_BIT,
-                                 uic_bit | MODEDCOP_BIT | MODEINITFLOAT_BIT, sim_status,
-                                 reuse ? reuse->dc_workspace.get() : nullptr, first_iter_mode);
-    ckt.set_job_rhs_old(solution);
-    if (!result.converged && !ckt.options.no_throw)
-        throw SimulationError("DC operating point failed to converge", sim_status);
+    NewtonResult result;
+    if (event_op && ckt.has_event_instances()) {
+        // CKTdoJob runs EVTsetup before the analysis (cktdojob.c:188-205),
+        // then DCop's XSPICE branch (dcop.c:60-124).
+        event::EventKernel& kernel = *ckt.event_kernel();
+        kernel.setup("op");
+        const event::EventOpResult evt = event::event_dcop(
+            ckt, *solver, solution, uic_bit, sim_status,
+            reuse ? reuse->dc_workspace.get() : nullptr);
+        result = evt.analog;
+        result.converged = evt.rc == event::kOk;
+        ckt.set_job_rhs_old(solution);
+        if (!result.converged && !ckt.options.no_throw) {
+            // doAnalyses reports E_ITERLIM as "iteration limit reached".
+            throw SimulationError(evt.rc == event::kErrIterLim
+                                      ? "DC operating point failed: iteration limit reached"
+                                      : "DC operating point failed to converge",
+                                  sim_status);
+        }
+    } else {
+        result = ckt_op(ckt, *solver, solution, uic_bit | MODEDCOP_BIT | MODEINITJCT_BIT,
+                        uic_bit | MODEDCOP_BIT | MODEINITFLOAT_BIT, sim_status,
+                        reuse ? reuse->dc_workspace.get() : nullptr, first_iter_mode);
+        ckt.set_job_rhs_old(solution);
+        if (!result.converged && !ckt.options.no_throw)
+            throw SimulationError("DC operating point failed to converge", sim_status);
+    }
 
     // A partial failed solution is useful diagnostic output, but cannot be
     // reused as a valid small-signal bias by AC or another analysis.
@@ -493,6 +523,8 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse) {
 }
 
 DCResult solve_dc(Circuit& ckt) { return solve_dc_impl(ckt,nullptr); }
+
+DCResult solve_dc_without_event_op(Circuit& ckt) { return solve_dc_impl(ckt, nullptr, false); }
 
 DCResult re_solve_dc(Circuit& ckt) {
     auto& cache=ckt.analysis_cache();
@@ -562,6 +594,7 @@ void validate_sweep_range(const DCSweepParam& p) {
 } // namespace
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params) {
+    event::refuse_event_analysis(ckt, "DC sweep analysis");
     auto t_start = std::chrono::steady_clock::now();
     if (params.empty() || params.size() > 2) {
         throw std::invalid_argument("DC sweep requires one or two sweep parameters");

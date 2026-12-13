@@ -98,7 +98,7 @@ SensResult solve_sens(Circuit& ckt, const std::string& output_var) {
     const auto solve_point = [&](const std::string& context) -> std::optional<DCResult> {
         DCResult dc;
         try {
-            dc = solve_dc(ckt);
+            dc = solve_dc_without_event_op(ckt);  // cktsens.c:174 calls CKTop
         } catch (const SimulationError& error) {
             total_iterations += error.status().iterations;
             fail(error.status(), context + ": " + error.what());

@@ -20,6 +20,8 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/ltra.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include "core/ckt_mode.hpp"
+#include "core/timestep.hpp"
+#include "event/kernel.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -833,12 +835,323 @@ NewtonResult variable_gain_homotopy(Circuit& ckt, ISolver& solver,
     return result;
 }
 
+namespace {
+
+// OPtran for a circuit with XSPICE event instances: optran.c:320-830 with
+// its XSPICE blocks. The control flow follows optran.c's labels (nextTime,
+// resume and the retry loop) so that every event call happens at its site:
+// EVTaccept after each accepted point (optran.c:472-477), the time-0
+// EVTiter under noopalter and the dequeue loop with breakpoint cutting
+// (596-631), evt_step and the hybrids after each NIiter, before its result
+// is examined (695-727), and EVTbackup before every retry (826-827). The
+// analog work of each step (device setup, NIiter, truncation, accept and
+// state history) is that of transient_operating_point below; its
+// simplifications that hold only without event breakpoints (the final time
+// as the only breakpoint, `time < op_final - 1e-18` as the end test) are
+// replaced by optran.c's breakpoint table and AlmostEqualUlps tests.
+//
+// OPtran inherits the analysis type (DC under .op) and keeps its time in a
+// local; CKTtime, and so the models' TIME, stays as CKTop found it. On
+// success CKTmode is left as optran.c leaves it (MODETRAN|MODEINITPRED);
+// EVTop's trace reads it.
+NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
+                                              std::vector<double>& solution,
+                                              const SimOptions& opts, int old_converged) {
+    event::EventKernel& evt = *ckt.event_kernel();
+    event::MifInfo& mif = evt.mif();
+    event::HostState& host = evt.host();
+    event::EventTraceSink* trace = evt.trace_sink();
+    if (trace) trace->marker(evt, "optran_begin", old_converged);
+
+    const std::vector<double> entry_solution = solution;
+    const StateCheckpoint entry_state = save_state(ckt);
+    const int saved_mode = ckt.integrator_ctx.mode;
+    const double saved_time = ckt.integrator_ctx.current_time;
+    const double saved_host_step = host.step;
+    const double saved_host_delta = host.delta;
+
+    const double op_step = opts.optran_step;
+    const double op_final = opts.optran_final;
+    const int method = (opts.method == "gear") ? 1 : 0;
+    // optran.c:363: CKTmaxStep = CKTstep = opstepsize.
+    const double max_step = op_step;
+    const double delmin = ckt.integrator_ctx.delmin;
+    const double min_break = opts.minbreak != 0.0 ? opts.minbreak : 10.0 * delmin;
+    host.step = op_step;
+    host.min_break = min_break;
+    host.time = saved_time;
+
+    // optran.c:384-421
+    std::vector<double> opbreaks = {0.0, op_final};
+    auto clr_break = [&] {  // OPclrBreak (optran.c:195-219)
+        if (opbreaks.size() > 2) {
+            opbreaks.erase(opbreaks.begin());
+        } else {
+            opbreaks[0] = opbreaks[1];
+            opbreaks[1] = op_final;
+        }
+    };
+    bool firsttime = true;
+    mif.breakpoint.current = 1.0e30;
+    mif.breakpoint.last = 1.0e30;
+    int order = 1;
+    // CKTdeltaOld[1] and [2] of the next attempt; optran.c seeds them with
+    // CKTmaxStep.
+    double prev_dt = max_step;
+    double prev_prev_dt = max_step;
+    double delta = std::min(op_final / 100.0, op_step) / 10.0;
+    double save_delta = op_final / 50.0;
+
+    ckt.integrator_ctx.options = &ckt.options;
+    ckt.integrator_ctx.integrate_method = method;
+    enable_optran_devices(ckt, delta, method);
+    init_optran_device_state(ckt, solution);
+    const int32_t ns = ckt.num_states();
+    if (ns > 0) {
+        std::copy_n(ckt.state0(), ns, ckt.state1());
+        std::copy_n(ckt.state0(), ns, ckt.state2());
+    }
+    // The mode of the first attempt (MODETRAN|MODEINITTRAN, optran.c:415)
+    // is set by fill_optran_integrator_context.
+
+    NewtonWorkspace workspace(ckt.pattern());
+    SimOptions step_opts = opts;
+    step_opts.max_iter = std::max(opts.itl4, 100);
+    step_opts.diag_gmin = std::max(opts.diag_gmin, 0.0);
+
+    double optime = 0.0;
+    int total_iterations = 0;
+    NewtonResult last_result;
+
+    auto finish = [&](bool ok, int rc) {
+        cleanup_optran_devices(ckt);
+        ckt.integrator_ctx.current_time = saved_time;
+        host.step = saved_host_step;
+        if (trace) trace->marker(evt, "optran_end", rc);
+        if (ok) {
+            // optran.c:483-487; CKTmode stays MODETRAN|MODEINITPRED.
+            ckt.integrator_ctx.ag[0] = ckt.integrator_ctx.ag[1] = 0.0;
+            return NewtonResult{true, total_iterations, last_result.residual,
+                                last_result.worst_node_idx};
+        }
+        host.delta = saved_host_delta;
+        ckt.integrator_ctx.mode = saved_mode;
+        solution = entry_solution;
+        restore_state(ckt, entry_state);
+        return NewtonResult{false, total_iterations + last_result.iterations,
+                            last_result.residual, last_result.worst_node_idx};
+    };
+
+    for (;;) {
+        // nextTime (optran.c:432-489). CKTaccept of the analog devices ran
+        // when the point was accepted (see the retry loop); the initial
+        // state is not re-accepted, as in transient_operating_point.
+        if (optime > opbreaks[0]) clr_break();
+        int brk = 0;  // CKTbreak
+        host.mode = ckt.integrator_ctx.mode;
+        evt.accept(optime);
+        if (almost_equal_ulps(optime, op_final, 100)) return finish(true, event::kOk);
+
+        // resume (optran.c:497-600)
+        delta = std::min(delta, max_step);
+        if (almost_equal_ulps(optime, mif.breakpoint.last, 100)) order = 1;
+        if (almost_equal_ulps(optime, opbreaks[0], 100) || opbreaks[0] - optime <= delmin) {
+            order = 1;
+            delta = std::min(delta, .1 * std::min(save_delta, opbreaks[1] - opbreaks[0]));
+            // The MODEUIC breakpoint of optran.c:526-527 is not reached:
+            // OPtran runs only inside CKTop, without UIC.
+            if (firsttime) delta /= 10;
+        }
+        // optran.c:550-560: the temporary (event) breakpoint.
+        if (optime + delta >= mif.breakpoint.current) {
+            save_delta = delta;
+            delta = mif.breakpoint.current - optime;
+            mif.breakpoint.last = optime + delta;
+        } else {
+            mif.breakpoint.last = 1.0e30;
+        }
+        // optran.c:564-585: drop permanent breakpoints at or before now,
+        // then stop at the next one.
+        for (;;) {
+            if (almost_equal_ulps(opbreaks[0], optime, 100) ||
+                opbreaks[0] <= optime + min_break)
+                clr_break();
+            else
+                break;
+        }
+        if (optime + delta > opbreaks[0]) {
+            brk = 1;
+            save_delta = delta;
+            delta = opbreaks[0] - optime;
+        }
+        if (trace)
+            trace->step_plan(evt, "optran", optime, delta, order, opbreaks[0], opbreaks[1],
+                             save_delta, brk);
+
+        // optran.c:603-636: the event solution up to the next analog time.
+        host.mode = ckt.integrator_ctx.mode;
+        host.delta = delta;
+        if ((optime == 0.0) && (!evt.options().op_alternate)) evt.iterate();
+        while ((mif.circuit.evt_step = evt.next_time()) <= (optime + delta)) {
+            mif.breakpoint.current = 1e30;
+            evt.dequeue(mif.circuit.evt_step);
+            evt.iterate();
+            if (opbreaks[0] < mif.breakpoint.current)
+                if (opbreaks[0] > optime + min_break) mif.breakpoint.current = opbreaks[0];
+            if (mif.breakpoint.current < optime + delta) {
+                if (mif.breakpoint.current > optime + min_break &&
+                    mif.breakpoint.current >= mif.circuit.evt_step) {
+                    save_delta = delta;
+                    delta = mif.breakpoint.current - optime;
+                    mif.breakpoint.last = optime + delta;
+                }
+            }
+            host.delta = delta;
+            if (trace) trace->step_event(evt, "optran", optime, delta);
+        }
+
+        // The retry loop (optran.c:672-830).
+        for (;;) {
+            const double olddelta = delta;
+            optime += delta;
+            const double attempt_time = optime;
+            update_optran_device_timestep(ckt, delta, order);
+            update_optran_source_time(ckt, saved_time);
+            fill_optran_integrator_context(ckt, saved_time, delta, prev_dt, prev_prev_dt,
+                                           order, firsttime, method);
+            mif.breakpoint.current = 1.0e30;
+            mif.circuit.evt_step = optime;
+            host.delta = delta;
+            const long attempt_mode = ckt.integrator_ctx.mode;
+
+            try {
+                last_result = newton_solve(ckt, solver, solution, step_opts, workspace);
+            } catch (const std::runtime_error&) {
+                last_result.converged = false;
+            }
+            // optran.c:719-723: the hybrids see the solve before its result
+            // is examined.
+            mif.circuit.evt_step = optime;
+            host.mode = ckt.integrator_ctx.mode;
+            evt.call_hybrids();
+            const int conv = last_result.converged ? 0 : event::kErrIterLim;
+
+            if (opts.verbose) {
+                std::cerr << "[optran-evt] time=" << optime << " dt=" << delta
+                          << " order=" << order << " converged=" << last_result.converged
+                          << " iters=" << last_result.iterations << "\n";
+            }
+
+            const char* outcome = nullptr;
+            if (!last_result.converged) {
+                // optran.c:737-751: retry from the failed iterate with an
+                // eighth of the delta.
+                optime = optime - delta;
+                delta = delta / 8;
+                order = 1;
+                outcome = "nonconv";
+            } else if (mif.breakpoint.current < optime) {
+                // optran.c:756-769: a hybrid asked for an earlier time.
+                total_iterations += last_result.iterations;
+                save_delta = delta;
+                optime -= delta;
+                delta = mif.breakpoint.current - optime;
+                mif.breakpoint.last = optime + delta;
+                order = 1;
+                outcome = "past_breakpoint";
+            } else {
+                total_iterations += last_result.iterations;
+                bool accept = false;
+                double proposed = delta;
+                if (firsttime) {
+                    // optran.c:772-780: no truncation test on the first point.
+                    firsttime = false;
+                    if (ns > 0) {
+                        std::copy_n(ckt.state1(), ns, ckt.state2());
+                        std::copy_n(ckt.state1(), ns, ckt.state3());
+                    }
+                    accept = true;
+                    outcome = "first";
+                } else {
+                    // CKTtrunc (ckttrunc.c:53, 223) bounds the proposal by
+                    // 2 * delta only; CKTmaxStep is applied at resume.
+                    proposed = 2.0 * delta;
+                    for (const auto& dev : ckt.devices())
+                        proposed = std::min(proposed, dev->compute_trunc(ckt.integrator_ctx, opts));
+                    if (proposed > .9 * delta) {
+                        if (order == 1 && opts.maxord > 1) {
+                            const int saved_order = ckt.integrator_ctx.order;
+                            ckt.integrator_ctx.order = 2;
+                            double order2_dt = 2.0 * delta;
+                            for (const auto& dev : ckt.devices())
+                                order2_dt = std::min(order2_dt,
+                                                     dev->compute_trunc(ckt.integrator_ctx, opts));
+                            proposed = order2_dt;
+                            order = 2;
+                            if (order2_dt <= 1.05 * delta) order = 1;
+                            ckt.integrator_ctx.order = saved_order;
+                        }
+                        accept = true;
+                        outcome = "accept";
+                    } else {
+                        // optran.c:819-830
+                        optime = optime - delta;
+                        delta = proposed;
+                        outcome = "trunc_reject";
+                    }
+                }
+                if (accept) {
+                    accept_optran_step(ckt, optime, saved_time, min_break, solution);
+                    ckt.rotate_state();
+                    prev_prev_dt = prev_dt;
+                    prev_dt = delta;
+                    delta = proposed;
+                    ckt.integrator_ctx.mode = MODETRAN_BIT | MODEINITPRED_BIT;
+                    if (trace)
+                        trace->step_outcome(evt, "optran", attempt_time, olddelta, attempt_mode,
+                                            conv, outcome, optime, delta, order);
+                    break;  // goto nextTime
+                }
+            }
+            // optran.c:731, 743-745, 762-764: a retry of the first point
+            // starts again in MODEINITTRAN.
+            ckt.integrator_ctx.mode =
+                MODETRAN_BIT | (firsttime ? MODEINITTRAN_BIT : MODEINITPRED_BIT);
+            if (trace)
+                trace->step_outcome(evt, "optran", attempt_time, olddelta, attempt_mode, conv,
+                                    outcome, optime, delta, order);
+            // optran.c:833-843
+            if (delta <= delmin) {
+                if (olddelta > delmin) {
+                    delta = delmin;
+                    if (trace)
+                        trace->step_outcome(evt, "optran", attempt_time, olddelta, attempt_mode,
+                                            conv, "delmin", optime, delta, order);
+                } else {
+                    if (trace)
+                        trace->step_outcome(evt, "optran", attempt_time, olddelta, attempt_mode,
+                                            conv, "too_small", optime, delta, order);
+                    return finish(false, event::kErrTimestep);
+                }
+            }
+            // optran.c:847-848
+            host.mode = ckt.integrator_ctx.mode;
+            host.delta = delta;
+            evt.backup(optime + delta);
+        }
+    }
+}
+
+} // namespace
+
 NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
                                         std::vector<double>& solution,
-                                        const SimOptions& opts) {
+                                        const SimOptions& opts, int old_converged) {
     // optran.c:320: with OPtran deselected ('optran' with step size 0)
     // CKTop's earlier failure stands and nothing is changed.
     if (!opts.optran) return {false, 0, 0.0, -1};
+    if (ckt.has_event_instances())
+        return transient_operating_point_events(ckt, solver, solution, opts, old_converged);
 
     const std::vector<double> entry_solution = solution;
     const StateCheckpoint entry_state = save_state(ckt);

@@ -10,6 +10,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/noise.hpp"
+#include "event/event_op.hpp"
 #include "core/ac.hpp"
 #include "core/freq_utils.hpp"
 #include "core/dc.hpp"
@@ -67,6 +68,7 @@ NoiseResult solve_noise(Circuit& ckt,
                         int npoints, double fstart, double fstop,
                         int pts_per_summary,
                         const std::string& output_ref) {
+    event::refuse_event_analysis(ckt, "Noise analysis");
     require_no_hertz_expressions(ckt, "Noise analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();

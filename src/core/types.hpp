@@ -92,6 +92,19 @@ struct SimOptions {
     // dialect (PSpice constructs) by the parser.
     bool pspice_compat = false;
 
+    // XSPICE event options (cktsopt.c:210-242), with the CKTinit defaults
+    // (cktinit.c:116-133). They are read only for circuits with event
+    // instances (event/event_op.hpp). An unset maxopalter / maxevtiter
+    // keeps the EVTinit_limits value (evtinit.c:350-370).
+    std::optional<int> maxopalter;   // OPT_EVT_MAX_OP_ALTER
+    std::optional<int> maxevtiter;   // OPT_EVT_MAX_EVT_PASSES
+    bool noopalter = false;          // OPT_ENH_NOOPALTER: op_alternate = FALSE
+    double ramptime = 0.0;           // OPT_ENH_RAMPTIME (enh->ramp.ramptime)
+    bool convlimit = true;           // enh->conv_limit.enabled
+    double convstep = 0.25;          // enh->conv_limit.step
+    double convabsstep = 0.1;        // enh->conv_limit.abs_step
+    bool autopartial = false;        // OPT_MIF_AUTO_PARTIAL (g_mif_info.auto_partial.global)
+
     // Pseudo-transient continuation: backward Euler companion model.
     // When ptc_g > 0, newton_solve injects ptc_g * ptc_prev[i] into rhs[i]
     // for each node (in addition to diag_gmin adding ptc_g to the diagonal).

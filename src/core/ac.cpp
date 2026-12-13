@@ -10,6 +10,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/ac.hpp"
+#include "event/event_op.hpp"
 #include "core/analysis_cache.hpp"
 #include "core/dc.hpp"
 #include "core/freq_utils.hpp"
@@ -61,6 +62,7 @@ void require_no_hertz_expressions(const Circuit& ckt, const char* analysis) {
 
 static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
                   int npoints, double fstart, double fstop, AnalysisCache* reuse) {
+    event::refuse_event_analysis(ckt, "AC analysis");
     require_no_hertz_expressions(ckt, "AC analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();

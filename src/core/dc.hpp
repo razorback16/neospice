@@ -133,6 +133,11 @@ struct DCSweepResult {
 
 DCResult solve_dc(Circuit& ckt);
 DCResult re_solve_dc(Circuit& ckt);
+/// solve_dc without the XSPICE event alternation (EVTop): the operating
+/// point of an analysis that calls CKTop directly, such as .sens
+/// (cktsens.c:174). Identical to solve_dc for circuits without event
+/// instances.
+DCResult solve_dc_without_event_op(Circuit& ckt);
 
 class ISolver;
 
