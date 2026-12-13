@@ -1,8 +1,14 @@
 # `eprint` fixtures (task 6.4)
 
 Each case runs the deck with `.control` / `run` / `eprint <nodes>` / `.endc`
-(no `-r`; D10). `decks.ndjson` has no `warm` field; the main-run goldens are the
-deck's plain run. The compared span is the stdout text from `**** Results Data
+(no `-r`; D10); the main-run goldens are the deck's plain run. The `.dc` cases
+(the `analyses/dc/` decks) carry `warm`: their goldens add the warm run and the
+warm eprint text (`.control` / `tran 1n 2n` / `run` / `eprint <nodes>` /
+`.endc`, `<id>.warm.eprint.stdout`), the defect-free oracle of D3. The cold
+`.dc` text counts fewer `Operating point load calls`, because the cold sweep
+calls only the first hybrid at most points (`evt/evtcall_hybrids.c:79-83`) and
+each skipped call is a missing EVTload (`evt/evtload.c:315-316`); its rows are
+the same as the warm text's. The compared span is the stdout text from `**** Results Data
 ****` through the statistics, byte for byte; error cases compare stderr. The
 decks `dc/`, `ac/`, `noise/` and `order/` carry their own `eprint` variant of
 the event nodes; the cases here are the other node lists.

@@ -265,7 +265,9 @@ def load_golden(case):
                 warm_trace=trace(f'{stem}.warm.trace.jsonl.gz'),
                 warm_raw=ctr._read_bytes(g / f'{stem}.warm.raw'),
                 eprint_stdout=_text(g / f'{stem}.eprint.stdout'),
-                eprint_stderr=_text(g / f'{stem}.eprint.stderr'))
+                eprint_stderr=_text(g / f'{stem}.eprint.stderr'),
+                warm_eprint_stdout=_text(g / f'{stem}.warm.eprint.stdout'),
+                warm_eprint_stderr=_text(g / f'{stem}.warm.eprint.stderr'))
 
 
 # ----------------------------------------------------------------------- raw
@@ -521,6 +523,20 @@ def compare_plot(ref, act, by_name=False):
 
 eprint_span = cdr.eprint_span
 compare_eprint = cdr.compare_eprint
+
+
+def eprint_golden(golden, cold=None):
+    """The eprint text a case is compared with (decisions D3, D10): the warm
+    eprint (`<stem>.warm.eprint.*`, check_trace_build.py: `tran 1n 2n`, `run`,
+    `eprint`) when the case has one and its warm run is a valid oracle (every
+    hybrid called in the compared analyses), else the cold eprint. Returns
+    (stdout, stderr, 'warm' | 'cold'), stdout None without an eprint golden."""
+    if golden.get('warm_eprint_stdout') is not None:
+        cold = eh.sections(golden['trace']) if cold is None else cold
+        warm, _ = warm_cut(golden, [s['name'] for s in cold])
+        if warm is not None and not any(eh.truncated_hybrids(s) for s in nontran(warm)):
+            return golden['warm_eprint_stdout'], golden.get('warm_eprint_stderr'), 'warm'
+    return golden.get('eprint_stdout'), golden.get('eprint_stderr'), 'cold'
 
 
 # --------------------------------------------------------------- deck reading
@@ -961,13 +977,19 @@ def classify(golden, neo, deck=b''):
         out.update(status='mismatch', reason='not_run')
         return out
     eprint = None
-    if golden.get('eprint_stdout') is not None:
+    ep_out, ep_err, ep_oracle = eprint_golden(golden, cold)
+    if ep_out is not None:
         e = neo.get('eprint') or dict(stdout='', stderr='')
-        eprint = compare_eprint(golden['eprint_stdout'], golden.get('eprint_stderr'),
-                                e['stdout'], e['stderr'])
+        eprint = compare_eprint(ep_out, ep_err, e['stdout'], e['stderr'])
+        eprint['oracle'] = ep_oracle
         out['eprint'] = eprint
     status, reason = _classify(golden, neo, deck, cold, outcome, out)
-    status, reason = cdr.gate_eprint(status, reason, eprint)
+    if eprint is not None and ep_oracle == 'warm' and not eprint['ok']:
+        # The warm text is defect-free: its difference is gated in every case.
+        status, reason = cdr.gate_eprint('mismatch' if status == 'reference_defect' else status,
+                                         reason, eprint)
+    else:
+        status, reason = cdr.gate_eprint(status, reason, eprint)
     out.update(status=status, reason=reason)
     return out
 
@@ -1088,8 +1110,8 @@ def oracle_neospice(golden, deck=b''):
     U3 case becomes a failure with neospice's message."""
     cold = eh.sections(golden['trace'])
     u3 = rule_unchecked_small_signal_op(golden, cold)
-    eprint = (dict(stdout=golden['eprint_stdout'], stderr=golden.get('eprint_stderr') or '')
-              if golden.get('eprint_stdout') is not None else None)
+    ep_out, ep_err, _ = eprint_golden(golden, cold)
+    eprint = dict(stdout=ep_out, stderr=ep_err or '') if ep_out is not None else None
     if u3 is not None:
         return dict(returncode=1, timed_out=False, stdout='',
                     stderr=f'Error: {SMALL_SIGNAL_FAILURE[u3[0]]} -\n', raw=None, events=[],

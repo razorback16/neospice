@@ -9,6 +9,7 @@
 #include "core/gradient.hpp"
 #include "core/pz.hpp"
 #include "core/measure.hpp"
+#include "event/eprint.hpp"
 #include "parser/front_end_variables.hpp"
 #include <functional>
 #include <map>
@@ -57,9 +58,17 @@ const event::EventResult* operating_point_events(const SimulationResult& result)
 const event::EventResult* transient_events(const SimulationResult& result);
 
 // Every analysis' event results in run order (earlier analyses first, the
-// last analysis at the end): the .op of DCResult::events and the transient of
-// TransientResult::events. Used by `neospice --events`.
+// last analysis at the end): the `events` of a .op (DCResult), .dc
+// (DCSweepResult), .ac (ACResult), .noise (NoiseResult) and transient
+// (TransientResult). Used by `neospice --events` (one line each). With .step,
+// the result of one step is passed.
 std::vector<const event::EventResult*> analysis_events(const SimulationResult& result);
+
+// The event results `eprint` prints (plan D10): those of the last analysis
+// with event results in run order, as ngspice prints only the latest job's
+// data (evtprint.c:84; EVTsetup starts a job per analysis, cktdojob.c:188-205).
+// With .step, the last step's. nullptr when no analysis has event results.
+const event::EventResult* eprint_events(const SimulationResult& result);
 
 /// A code model ended the run with cm_cexit(code) (d_state with a missing or
 /// bad state file, plan D9). ngspice 47 calls controlled_exit(code), which
@@ -204,6 +213,23 @@ public:
     void set_command(const std::string& assignment);
     void define_variable(const std::string& assignment);
     const FrontEndVariables& variables() const { return variables_; }
+
+    /// The ngspice 47 `eprint <nodes>` command (plan D10, U1): the text
+    /// EVTprint prints for the event results of the run's last analysis with
+    /// event results (eprint_events). Without such results (an analog
+    /// circuit) every node is "not an event node", as in ngspice. The
+    /// precision is cp_numdgt: `set numdgt=N` (set_command), else 9.
+    event::EprintText eprint(const SimulationResult& result,
+                             const std::vector<std::string>& nodes) const;
+    /// eprint on the circuit's current event job, as ngspice reads
+    /// ckt->evt->data after a run: also after an analysis that failed (its
+    /// partial history, e.g. a .dc stopped by maxopalter). Before any
+    /// analysis: "ERROR - No node data: simulation not yet run?".
+    event::EprintText eprint(const Circuit& ckt, const std::vector<std::string>& nodes) const;
+    /// cp_numdgt as `set numdgt` leaves it (frontend/options.c:355-363): a
+    /// CP_NUM value as is, a CP_REAL one rounded (floor(x + 0.5)); -1 when
+    /// unset or of another type.
+    int numdgt() const;
 
     /// The deck after one front-end stage, for `neospice --dump-stage`.
     /// Translate: the translated subcircuits in the TRANS_OUT form of the

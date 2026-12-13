@@ -109,12 +109,32 @@ class Helpers(unittest.TestCase):
                                                                 '-b', 'in.cir'])
         case = dict(id='x', deck='x.cir', warm=True, eprint=['a'])
         variants = ctb.case_variants(case, b't\n.end\n', ctb.DEFAULT_ARGS)
-        self.assertEqual([v['name'] for v in variants], ['cold', 'warm', 'eprint'])
+        self.assertEqual([v['name'] for v in variants], ['cold', 'warm', 'eprint', 'warm_eprint'])
         self.assertEqual(variants[0]['args'], ctb.DEFAULT_ARGS)
-        self.assertNotIn('-r', variants[1]['args'])
-        self.assertNotIn('-r', variants[2]['args'])
+        for v in variants[1:]:
+            self.assertNotIn('-r', v['args'])
         self.assertEqual([v['name'] for v in ctb.case_variants(dict(id='x'), b't', ['-b'])],
                          ['cold'])
+        # eprint alone has no warm eprint; warm alone neither.
+        self.assertEqual([v['name'] for v in ctb.case_variants(dict(id='x', eprint=['a']),
+                                                                b't', ['-b'])],
+                         ['cold', 'eprint'])
+        self.assertEqual([v['name'] for v in ctb.case_variants(dict(id='x', warm=True),
+                                                                b't', ['-b'])],
+                         ['cold', 'warm'])
+
+    def test_warm_eprint_deck(self):
+        # Phase 6 plan D3: the warm-up transient first, then the deck's
+        # analyses (`run`), then eprint of the last one.
+        out = ctb.warm_eprint_deck(b't\n.dc v1 0 1 1\n.end\n', ['d1', 'd2'])
+        self.assertEqual(out, b't\n.dc v1 0 1 1\n.control\ntran 1n 2n\nrun\neprint d1 d2\n'
+                              b'.endc\n.end\n')
+        with self.assertRaises(ValueError):
+            ctb.warm_eprint_deck(b't\n.end\n', [])
+        variant = ctb.case_variants(dict(id='x', warm=True, eprint=['a']), b't\n.end\n',
+                                    ctb.DEFAULT_ARGS)[-1]
+        self.assertEqual((variant['stem'], variant['raw_name'], variant['trace']),
+                         ('.warm.eprint', None, False))
 
     def test_data_files_are_relative_to_the_deck(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -206,6 +226,28 @@ class Runs(unittest.TestCase):
         self.assertTrue((out / 'two_gate.eprint.stderr').exists())
         # The main run's goldens are unchanged by the extra variant.
         self.assertTrue((out / 'two_gate.raw').exists())
+
+    def test_warm_eprint_text_is_captured(self):
+        # Both adc_bridge hybrids are called at every point of the warm run, so
+        # its eprint counts more operating-point load calls than the cold one
+        # (evt/evtcall_hybrids.c:79-83, evt/evtload.c:315-316).
+        proc, summary, _, out = self.run_case(data_files=['sub/models.inc'], warm=True,
+                                              eprint=['d1', 'd2'])
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(summary['results'][0]['warm_eprint']['pass'])
+        cold = (out / 'two_gate.eprint.stdout').read_text()
+        warm = (out / 'two_gate.warm.eprint.stdout').read_text()
+        self.assertIn('\n**** Results Data ****\n\nTime or Step\nd1\nd2\n\n\n', warm)
+        invocation = json.loads((out / 'two_gate.warm.eprint.invocation.json').read_text())
+        self.assertNotIn('-r', invocation['args'])
+        self.assertTrue((out / 'two_gate.warm.eprint.stderr').exists())
+
+        def load_calls(text):
+            line = next(ln for ln in text.splitlines() if ln.startswith('Operating point load calls:'))
+            return int(line.split(':')[1])
+        self.assertGreater(load_calls(warm), load_calls(cold))
+        # The transient's results are not printed: the last job is the sweep.
+        self.assertIn('Transient analysis load calls:              0\n', warm)
 
     def test_deck_with_control_block_is_refused_for_warm_and_eprint(self):
         for fields in (dict(warm=True), dict(eprint=['a'])):

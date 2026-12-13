@@ -11,9 +11,11 @@
 #include <unordered_set>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include <type_traits>
 
 namespace neospice {
 
@@ -42,13 +44,25 @@ const event::EventResult* transient_events(const SimulationResult& result) {
 std::vector<const event::EventResult*> analysis_events(const SimulationResult& result) {
     std::vector<const event::EventResult*> out;
     auto add = [&](const AnalysisResult& a) {
-        if (auto* dc = std::get_if<DCResult>(&a); dc && dc->events) out.push_back(&*dc->events);
-        else if (auto* tr = std::get_if<TransientResult>(&a); tr && tr->events)
-            out.push_back(&*tr->events);
+        std::visit([&](const auto& r) {
+            using T = std::decay_t<decltype(r)>;
+            if constexpr (std::is_same_v<T, DCResult> || std::is_same_v<T, DCSweepResult> ||
+                          std::is_same_v<T, ACResult> || std::is_same_v<T, NoiseResult> ||
+                          std::is_same_v<T, TransientResult>) {
+                if (r.events) out.push_back(&*r.events);
+            }
+        }, a);
     };
     for (const AnalysisResult& a : result.earlier_analyses) add(a);
     add(result.analysis);
     return out;
+}
+
+const event::EventResult* eprint_events(const SimulationResult& result) {
+    if (result.step && !result.step->results.empty())
+        return eprint_events(result.step->results.back());
+    const auto all = analysis_events(result);
+    return all.empty() ? nullptr : all.back();
 }
 
 namespace {
@@ -375,6 +389,30 @@ Circuit Simulator::parse(const std::string& netlist_text) {
     auto ckt = parser.parse(netlist_text);
     ckt.set_source_text(netlist_text);
     return ckt;
+}
+
+int Simulator::numdgt() const {
+    auto it = variables_.find("numdgt");
+    if (it == variables_.end()) return -1;
+    const FrontEndVariable& v = it->second;
+    if (v.type == FrontEndVariable::Type::Real) return static_cast<int>(std::floor(v.real + 0.5));
+    if (v.type == FrontEndVariable::Type::Num) return v.num;
+    return -1;
+}
+
+event::EprintText Simulator::eprint(const SimulationResult& result,
+                                    const std::vector<std::string>& nodes) const {
+    if (const event::EventResult* events = eprint_events(result))
+        return event::format_eprint(*events, nodes, numdgt());
+    return event::format_eprint(event::EventResult{}, nodes, numdgt());
+}
+
+event::EprintText Simulator::eprint(const Circuit& ckt, const std::vector<std::string>& nodes) const {
+    const event::EventKernel* kernel = ckt.event_kernel();
+    if (kernel == nullptr || !ckt.has_event_instances())
+        return event::format_eprint(event::EventResult{}, nodes, numdgt());
+    return event::format_eprint(event::make_event_result(*kernel, ""), nodes, numdgt(),
+                                kernel->num_jobs() > 0);
 }
 
 Circuit Simulator::parse_with_input_dir(const std::string& netlist_text,

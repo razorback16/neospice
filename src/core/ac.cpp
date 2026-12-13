@@ -10,7 +10,9 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/ac.hpp"
+#include "core/ac_events.hpp"
 #include "event/event_op.hpp"
+#include "event/event_result.hpp"
 #include "core/analysis_cache.hpp"
 #include "core/dc.hpp"
 #include "core/freq_utils.hpp"
@@ -24,6 +26,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
 #include <chrono>
+#include <optional>
 #include <stdexcept>
 
 namespace neospice {
@@ -64,7 +67,12 @@ void require_no_hertz_expressions(const Circuit& ckt, const char* analysis) {
 
 static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
                   int npoints, double fstart, double fstop, AnalysisCache* reuse) {
-    event::refuse_event_analysis(ckt, "AC analysis");
+    // re_solve_ac reuses the analog operating point and solvers; the event
+    // path always re-runs EVTop (plan decision D5), so it is not offered.
+    if (reuse) event::refuse_event_analysis(ckt, "AC analysis");
+    // With a hertz-dependent parameter ngspice 47 re-runs the operating
+    // point at every frequency (acan.c:239-276), for event circuits with
+    // the AC analysis type still set (D5): refused for both kinds.
     require_no_hertz_expressions(ckt, "AC analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
@@ -79,7 +87,29 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     // 1. DC operating point.  If a same-circuit .op just ran, reuse its full
     // MNA vector and only do the small-signal initialization below.
     std::vector<double> dc_solution;
-    if (ckt.options.noopac && ckt.options.deck_is_linear) {
+    const bool event_circuit = ckt.has_event_instances();
+    std::optional<event::EventResult> events;
+    if (event_circuit) {
+        // The XSPICE block of ACan (acan.c:118-148, 208-216): EVTop,
+        // EVTop_save and the MODEINITSMSIG CKTload, then the AC analysis
+        // type. It replaces the analog operating point and the small-signal
+        // pass below; the matrices and the frequency loop are shared. An
+        // A card makes the circuit nonlinear, so noopac never applies
+        // (frontend/inp.c:2022-2052, cktdojob.c:109).
+        auto op_solver = make_solver(n, ckt.is_linear());
+        op_solver->symbolic(ckt.pattern());
+        SimStatus op_status;
+        const int op_rc =
+            event_small_signal_op(ckt, *op_solver, dc_solution, "ac", op_status);
+        events = event::make_event_result(*ckt.event_kernel(), "ac");
+        events->rc = op_rc;
+        if (!op_status.converged) {
+            ACResult fail_result;
+            fail_result.status = op_status;
+            fail_result.events = std::move(events);
+            return fail_result;
+        }
+    } else if (ckt.options.noopac && ckt.options.deck_is_linear) {
         // cktdojob.c CKTnoopac: acan.c skips CKTop for a linear deck; the
         // small-signal load runs on the zeroed solution vector.
         dc_solution.assign(n, 0.0);
@@ -104,7 +134,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     //    transconductances) at the DC operating point.  ngspice runs this
     //    extra evaluation after DC convergence so the state vectors contain
     //    the small-signal values that ac_stamp() reads.
-    {
+    if (!event_circuit) {
         ckt.integrator_ctx.mode = MODEAC_BIT | MODEINITSMSIG_BIT;
 
         NumericMatrix smsig_mat(ckt.pattern());
@@ -127,8 +157,14 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     G.clear();
     C.clear();
 
-    for (auto& dev : ckt.devices()) {
-        dev->ac_stamp(dc_solution, G, C);
+    if (event_circuit) {
+        // CKTacLoad's order, by device type (cktacld.c): the hybrids'
+        // MIFload calls come in the order ngspice 47 makes them.
+        for (Device* dev : ckt.device_load_order()) dev->ac_stamp(dc_solution, G, C);
+    } else {
+        for (auto& dev : ckt.devices()) {
+            dev->ac_stamp(dc_solution, G, C);
+        }
     }
 
     // 4. Build AC excitation vector (complex RHS)
@@ -307,6 +343,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
 
     auto t_end = std::chrono::steady_clock::now();
     ac_result.status.converged = true;
+    if (event_circuit) ac_result.events = std::move(events);
     ac_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
 
     return ac_result;

@@ -10,7 +10,9 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/noise.hpp"
+#include "core/ac_events.hpp"
 #include "event/event_op.hpp"
+#include "event/event_result.hpp"
 #include "core/ac.hpp"
 #include "core/freq_utils.hpp"
 #include "core/dc.hpp"
@@ -23,6 +25,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <optional>
 #include <stdexcept>
 
 namespace neospice {
@@ -68,7 +71,9 @@ NoiseResult solve_noise(Circuit& ckt,
                         int npoints, double fstart, double fstop,
                         int pts_per_summary,
                         const std::string& output_ref) {
-    event::refuse_event_analysis(ckt, "Noise analysis");
+    // With a hertz-dependent parameter ngspice 47 re-runs the operating
+    // point at every frequency (noisean.c:373-413), for event circuits with
+    // the AC analysis type still set (plan decision D5): refused for both.
     require_no_hertz_expressions(ckt, "Noise analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
@@ -138,7 +143,29 @@ NoiseResult solve_noise(Circuit& ckt,
     // reference-order true-gmin and transient continuation. A separate reduced
     // fallback chain can reject a bias point that .op successfully finds.
     std::vector<double> dc_solution;
-    if (ckt.options.noopac && ckt.options.deck_is_linear) {
+    const bool event_circuit = ckt.has_event_instances();
+    std::optional<event::EventResult> events;
+    if (event_circuit) {
+        // The XSPICE block of NOISEan (noisean.c:171-218, 333-343): EVTop,
+        // EVTop_save and the MODEINITSMSIG CKTload, then the AC analysis
+        // type. It replaces the analog operating point and the small-signal
+        // pass below; the matrices and the frequency loop are shared. No
+        // in-scope code model declares noise parameters (mif/mifnoise.c:
+        // 461-715, D6), so the event instances add no noise source.
+        auto op_solver = make_solver(n, ckt.is_linear());
+        op_solver->symbolic(ckt.pattern());
+        SimStatus op_status;
+        const int op_rc =
+            event_small_signal_op(ckt, *op_solver, dc_solution, "noise", op_status);
+        events = event::make_event_result(*ckt.event_kernel(), "noise");
+        events->rc = op_rc;
+        if (!op_status.converged) {
+            NoiseResult fail_result;
+            fail_result.status = op_status;
+            fail_result.events = std::move(events);
+            return fail_result;
+        }
+    } else if (ckt.options.noopac && ckt.options.deck_is_linear) {
         // noisean.c skips CKTop for a linear deck under noopac.
         dc_solution.assign(n, 0.0);
     } else {
@@ -157,7 +184,7 @@ NoiseResult solve_noise(Circuit& ckt,
     // ---------------------------------------------------------------
     // 4. MODEINITSMSIG pass — compute small-signal parameters
     // ---------------------------------------------------------------
-    {
+    if (!event_circuit) {
         ckt.integrator_ctx.mode = MODEAC_BIT | MODEINITSMSIG_BIT;
 
         NumericMatrix smsig_mat(ckt.pattern());
@@ -182,8 +209,14 @@ NoiseResult solve_noise(Circuit& ckt,
     G.clear();
     C.clear();
 
-    for (auto& dev : ckt.devices()) {
-        dev->ac_stamp(dc_solution, G, C);
+    if (event_circuit) {
+        // CKTacLoad's order, by device type (cktacld.c): the hybrids'
+        // MIFload calls come in the order ngspice 47 makes them.
+        for (Device* dev : ckt.device_load_order()) dev->ac_stamp(dc_solution, G, C);
+    } else {
+        for (auto& dev : ckt.devices()) {
+            dev->ac_stamp(dc_solution, G, C);
+        }
     }
 
     // ---------------------------------------------------------------
@@ -446,6 +479,7 @@ NoiseResult solve_noise(Circuit& ckt,
 
     auto t_end = std::chrono::steady_clock::now();
     noise_result.status.converged = true;
+    if (event_circuit) noise_result.events = std::move(events);
     noise_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
     return noise_result;
 }

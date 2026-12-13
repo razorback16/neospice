@@ -151,7 +151,11 @@ so that a transient runs first in the same process; stored as `<id>.warm.trace.j
 `<id>.warm.history.jsonl.gz`, `<id>.warm.raw`) and `eprint` (a list of node
 names; a variant with `.control` / `run` / `eprint <nodes>` / `.endc`, run
 without `-r` and stored as `<id>.eprint.stdout`, `.eprint.stderr`,
-`.eprint.invocation.json`). Each variant goes through the same repeat and
+`.eprint.invocation.json`). A case with both `warm` and `eprint` adds the warm
+eprint variant (`.control` / `tran 1n 2n` / `run` / `eprint <nodes>` / `.endc`,
+stored as `<id>.warm.eprint.stdout`, `.warm.eprint.stderr`,
+`.warm.eprint.invocation.json`): the eprint text without the hybrid truncation
+of a cold `.dc` (phase 6 plan D3). Each variant goes through the same repeat and
 identity checks. A deck that already has a `.control` block is refused for
 `warm` and `eprint`. `tools/tests/test_check_trace_build.py` covers the fields.
 

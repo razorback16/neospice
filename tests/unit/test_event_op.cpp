@@ -1096,10 +1096,10 @@ std::string unsupported_message(Fn&& fn) {
 
 }  // namespace
 
-// DC sweep, AC and noise analyses still refuse a circuit with event instances
-// (core/dc.cpp, core/ac.cpp, core/noise.cpp through refuse_event_analysis);
-// the transient runs it (core/transient_events.cpp), but refuses an instance
-// with no code model, which it cannot call.
+// The DC sweep still refuses a circuit with event instances (core/dc.cpp
+// through refuse_event_analysis). AC (core/ac_events.cpp) and the transient
+// (core/transient_events.cpp) run it, but refuse an instance with no code
+// model, which they cannot call.
 TEST(EventOp, OtherAnalysesRefuseEventCircuits) {
     NodeTypeRegistry types;
     EventKernel kernel(types);
@@ -1132,10 +1132,7 @@ TEST(EventOp, OtherAnalysesRefuseEventCircuits) {
                   [&] { solve_dc_sweep(ckt, {DCSweepParam{"v1", 0.0, 1.0, 0.5}}); }),
               "DC sweep analysis" + refused);
     EXPECT_EQ(unsupported_message([&] { solve_ac(ckt, ACMode::DEC, 10, 1.0, 1e3); }),
-              "AC analysis" + refused);
-    EXPECT_EQ(unsupported_message(
-                  [&] { solve_noise(ckt, "a", "v1", ACMode::DEC, 10, 1.0, 1e3); }),
-              "Noise analysis" + refused);
+              "AC analysis of XSPICE instance a1: it has no code model");
     EXPECT_EQ(unsupported_message([&] { solve_transient(ckt, 1e-9, 1e-8); }),
               "Transient analysis of XSPICE instance a1: it has no code model");
 }

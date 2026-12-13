@@ -629,6 +629,39 @@ def test_eprint_error_text():
     assert res['eprint']['reason'] == 'neospice printed results'
 
 
+def test_warm_eprint_is_the_oracle_when_the_warm_run_is_valid():
+    # Phase 6 plan D3: the cold eprint of a truncated sweep counts fewer load
+    # calls; the warm eprint (check_trace_build.py `.warm.eprint.*`) is the
+    # text neospice must print, and its difference is gated even in a
+    # reference-defect case.
+    cold, warm, cold_plot = truncated_case()
+    warm_text = EPRINT.replace('load calls:                 9', 'load calls:                 12')
+    g = golden(cold, [cold_plot], warm_trace=warm_of(warm), warm_plots=[GOOD_PLOT],
+               eprint=(EPRINT, ''))
+    g.update(warm_eprint_stdout=warm_text, warm_eprint_stderr='')
+    assert car.eprint_golden(g)[2] == 'warm'
+    good = dict(stdout=car.eprint_span(warm_text), stderr='')
+    res = classify(g, neo_from(g, raw=car.write_raw([GOOD_PLOT]), eprint=good))
+    assert (res['status'], res['reason']) == ('reference_defect', 'hybrid_truncation'), res
+    assert res['eprint']['ok'] and res['eprint']['oracle'] == 'warm'
+    cold_text = dict(stdout=EPRINT, stderr='')
+    res = classify(g, neo_from(g, raw=car.write_raw([GOOD_PLOT]), eprint=cold_text))
+    assert (res['status'], res['reason']) == ('mismatch', 'hybrid_truncation+eprint'), res
+    # The self-check oracle prints the warm text.
+    assert car.oracle_neospice(g)['eprint']['stdout'] == warm_text
+
+
+def test_cold_eprint_without_a_valid_warm_run():
+    g = golden(dc_section(SWEEP, GOOD), [GOOD_PLOT], eprint=(EPRINT, ''))
+    assert car.eprint_golden(g)[2] == 'cold'
+    # A warm run whose compared analyses are truncated is not an oracle.
+    bad_warm = dc_section(SWEEP, GOOD, called=[2, 2, 1, 1, 1])
+    g = golden(dc_section(SWEEP, GOOD), [GOOD_PLOT], warm_trace=warm_of(bad_warm),
+               warm_plots=[GOOD_PLOT], eprint=(EPRINT, ''))
+    g.update(warm_eprint_stdout='other', warm_eprint_stderr='')
+    assert car.eprint_golden(g)[0] == EPRINT
+
+
 def test_real_to_v_gain_is_a_reference_defect():
     """The defects deck rtv_gain_const (constant real input 1.0, real_to_v
     with gain 2 and gain 0): a neospice side whose a3/a6 outputs are
@@ -844,6 +877,11 @@ def test_shared_data_file_and_eprint_helpers(tmp_path):
     assert cdr.gate_eprint('mismatch', 'events', bad) == ('mismatch', 'events+eprint')
     assert cdr.gate_eprint('reference_defect', 'plain_gate_dhi', bad) == \
         ('reference_defect', 'plain_gate_dhi') and 'not gated' in bad['note']
+    excluded = dict(ok=False)
+    assert cdr.gate_eprint('excluded_interface', 'hertz_operating_point', excluded) == \
+        ('excluded_interface', 'hertz_operating_point') and 'not gated' in excluded['note']
+    assert cdr.gate_eprint('analysis_failure_parity', None, dict(ok=False)) == \
+        ('mismatch', 'eprint')
     assert cdr.gate_eprint('exact_match', None, dict(ok=True)) == ('exact_match', None)
     assert cdr.gate_eprint('exact_match', None, None) == ('exact_match', None)
 

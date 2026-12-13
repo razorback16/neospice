@@ -52,6 +52,19 @@ work. A deck that already has a `.control` block is refused when it uses
               `-r`; its normalized output is stored as `<id>.eprint.stdout`,
               `<id>.eprint.stderr` and `<id>.eprint.invocation.json`.
 
+A case with both `warm` and `eprint` runs a fourth variant, the warm eprint:
+
+                  .control / tran 1n 2n / run / eprint <nodes> / .endc
+
+without `-r`, stored as `<id>.warm.eprint.stdout`, `<id>.warm.eprint.stderr`
+and `<id>.warm.eprint.invocation.json`. It is the eprint text of the
+defect-free run (phase 6 plan D3): the cold run's `.dc` and the analyses after
+it call only the first hybrid at most points (evt/evtcall_hybrids.c:79-83),
+and every skipped EVTload is missing from the printed `Operating point load
+calls` (evt/evtload.c:315-316); after the warm-up transient every hybrid is
+called. `run` starts a new job, so eprint prints the deck's last analysis, not
+the warm-up transient (evtsetup.c, cktdojob.c:188-205).
+
 Every variant gets the same checks as the main run (two unpatched runs
 identical, the trace CLI's output identical to the unpatched run).
 """
@@ -200,11 +213,20 @@ def warm_deck(deck_text):
     return insert_control_block(deck_text, WARM_BLOCK)
 
 
-def eprint_deck(deck_text, nodes):
+def _eprint_line(nodes):
     if not nodes or not all(isinstance(n, str) and n.split() == [n] for n in nodes):
         raise ValueError('eprint takes a list of node names')
-    return insert_control_block(deck_text, b'.control\nrun\neprint ' + ' '.join(nodes).encode() +
-                                b'\n.endc\n')
+    return b'eprint ' + ' '.join(nodes).encode() + b'\n'
+
+
+def eprint_deck(deck_text, nodes):
+    return insert_control_block(deck_text, b'.control\nrun\n' + _eprint_line(nodes) + b'.endc\n')
+
+
+def warm_eprint_deck(deck_text, nodes):
+    """The eprint deck of the warm run: the warm-up transient first (D3)."""
+    return insert_control_block(deck_text, b'.control\ntran 1n 2n\nrun\n' + _eprint_line(nodes) +
+                                b'.endc\n')
 
 
 def case_variants(case, deck_text, args):
@@ -217,6 +239,10 @@ def case_variants(case, deck_text, args):
     if case.get('eprint'):
         variants.append(dict(name='eprint', prefix='eprint_', stem='.eprint',
                              deck=eprint_deck(deck_text, case['eprint']),
+                             args=strip_raw_args(args), raw_name=None, trace=False))
+    if case.get('warm') and case.get('eprint'):
+        variants.append(dict(name='warm_eprint', prefix='warm_eprint_', stem='.warm.eprint',
+                             deck=warm_eprint_deck(deck_text, case['eprint']),
                              args=strip_raw_args(args), raw_name=None, trace=False))
     return variants
 

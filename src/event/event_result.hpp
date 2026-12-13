@@ -45,6 +45,10 @@ struct EventPoint {
     // The per-driver values (Evt_Node_t.output_value), printed, in output
     // subindex order; only for a node with more than one output.
     std::vector<std::string> drivers;
+    // The same per-driver values, typed (EventValue), for event_result_json:
+    // the trace patch writes a real or int driver as a number, not as its
+    // printed text. Empty when the node has one output.
+    std::vector<EventValue> driver_values;
     // For a .dc result: the index of the sweep point whose op_save appended
     // this entry (nested sweeps repeat step labels); -1 elsewhere. A
     // neospice field: event_result_json does not write it.
@@ -72,25 +76,32 @@ struct EventStatistics {
     int tran_time_backups = 0;
 };
 
-// One retained message of Evt_Msg_Data (evt.h:264-270), resolved to names.
+// One retained message of Evt_Msg_Data (evt.h:256-273), with the port it
+// was written on resolved through the port table (Evt_Port_Info_t,
+// evt.h:65-73), as eprint prints it (evtprint.c:251-281).
 struct EventMessage {
-    std::string node;        // the event node of the output port
-    std::string instance;    // the instance that wrote the message
-    std::string connection;  // the connection name of the port
-    int port = 0;            // Evt_Msg_t.port_index
+    int port_index = 0;      // Evt_Msg_t.port_index: the port table index
+    std::string node;        // Evt_Port_Info_t.node_name
+    std::string instance;    // Evt_Port_Info_t.inst_name
+    std::string connection;  // Evt_Port_Info_t.conn_name
+    int port = 0;            // Evt_Port_Info_t.port_num
     double step = 0.0;       // Evt_Msg_t.step
     bool op = false;         // Evt_Msg_t.op
     std::string text;        // Evt_Msg_t.text
 };
 
 struct EventResult {
-    // "dcop" for .op (EVTop_save with op = TRUE).
+    // The analysis whose job holds the values: "dcop" (.op), "dc" (.dc),
+    // "ac", "noise" or "tran".
     std::string analysis;
     // The analysis return code (EVTop's), 0 on success.
     int rc = 0;
     std::vector<EventNodeResult> nodes;  // EVT node order
     // Inputs of eprint; event_result_json does not write them.
+    // ckt->evt->data.statistics of the job (evt.h:263-269).
     EventStatistics statistics;
+    // Every port's messages of the job, in port table order, each port's
+    // list oldest first (ckt->evt->data.msg->head[i], evtprint.c:256-279).
     std::vector<EventMessage> messages;
 
     // Exact name match, or nullptr.
@@ -98,7 +109,8 @@ struct EventResult {
 };
 
 // The retained values of every event node of the kernel's current job (the
-// job EVTsetup created last); nodes have no points before the first job.
+// job EVTsetup created last), with the job's statistics and messages; nodes
+// have no points and there are no messages before the first job.
 EventResult make_event_result(const EventKernel& kernel, std::string analysis);
 
 // cmtypes.h enum names: "ZERO", "ONE", "UNKNOWN" and "STRONG", "RESISTIVE",
@@ -112,7 +124,10 @@ const char* digital_strength_name(DigitalStrength s);
 // "nodes":[{"node":i,"name":...,"type":"d","entries":[{"step":"<%a>",
 // "op":true,"val":"0s"[,"drv":[...]]},...]},...]}. Steps are C99 hex floats
 // (printf %a) so they round-trip exactly; strings are escaped as the patch's
-// tr_str_raw does.
+// tr_str_raw does. Values are written as the patch's tr_value_raw writes
+// them: a digital value as its two-character string ("0s"), a real value as
+// a hex-float string ("0x1.8p+0"), an int value as a JSON integer, any other
+// type as {"udn":"<type>"}.
 std::string event_result_json(const EventResult& result);
 
 }  // namespace neospice::event

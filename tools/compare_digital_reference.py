@@ -551,8 +551,12 @@ def eprint_command(command, nodes):
 def gate_eprint(status, reason, eprint):
     """The case status after its eprint comparison: an eprint difference makes
     a mismatch, except in a reference-defect case, whose eprint golden comes
-    from the defective run (the difference is then reported only)."""
+    from the defective run, and in an excluded-interface case, which is out of
+    the comparison (the difference is then reported only)."""
     if eprint is None or eprint['ok']:
+        return status, reason
+    if status == 'excluded_interface':
+        eprint['note'] = 'the case is outside the comparison; reported, not gated'
         return status, reason
     if status == 'reference_defect':
         eprint['note'] = ('the eprint golden comes from the run that shows the reference '

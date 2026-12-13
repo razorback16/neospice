@@ -10,22 +10,32 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <sstream>
+#include <vector>
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Usage: neospice <netlist.cir> [-o output.raw] [--split] "
                      "[-D name[=value]] [--set name[=value]] "
-                     "[--dump-stage translate|expand|autobridge] [--events events.json] [--event-trace trace.jsonl]\n";
+                     "[--dump-stage translate|expand|autobridge] [--events events.json] [--event-trace trace.jsonl] "
+                     "[--eprint node[,node...]]\n";
         return 1;
     }
 
     std::string input_path = argv[1];
     std::string output_path;
-    // --events: the event-node values of the .op (EventResult) as one JSON
-    // line, in the layout of the ngspice 47 event-trace history record.
-    // One line per analysis that has event results (a .op, a transient), in
-    // run order; written only for a circuit with event instances.
+    // --events: the event-node values of each analysis (EventResult) as one
+    // JSON line, in the layout of the ngspice 47 event-trace history record.
+    // One line per analysis that has event results (.op, .dc, .ac, .noise,
+    // transient), in run order; written only for a circuit with event
+    // instances.
     std::string events_path;
+    // --eprint NODE[,NODE...]: after the run, the text of ngspice 47's
+    // `eprint NODE ...` (plan D10, U1) for the last analysis with event
+    // results: stdout text to stdout, error text to stderr. After a failed
+    // analysis, the partial history of that analysis (ngspice prints the
+    // circuit's current job data). The exit status is the run's.
+    std::optional<std::vector<std::string>> eprint_nodes;
     // --event-trace: the run's event trace (the ngspice 47 event-trace
     // format, event/trace_writer.hpp) as JSONL. Event circuits only.
     std::string event_trace_path;
@@ -47,7 +57,9 @@ int main(int argc, char* argv[]) {
         // (evtcheck_nodes.c), the gate delay type (dlmain.c), xtrtol
         // (cktdojob.c) and noisyxspice (evtload.c).
         "auto_bridge", "no_auto_bridge_family", "digital_delay_type", "xtrtol",
-        "noisyxspice"};
+        "noisyxspice",
+        // cp_numdgt, the precision of --eprint (evtprint.c:379-383).
+        "numdgt"};
     // auto_bridge_<...> (evtcheck_nodes.c:448-678) and family vcc names.
     const auto known_variable = [&](const std::string& name) {
         return kVariables.count(name) != 0 || name.rfind("auto_bridge_", 0) == 0;
@@ -59,6 +71,14 @@ int main(int argc, char* argv[]) {
             output_path = argv[++i];
         } else if (arg == "--events" && i + 1 < argc) {
             events_path = argv[++i];
+        } else if (arg == "--eprint" && i + 1 < argc) {
+            // Node names separated by commas; an empty list is eprint
+            // without arguments (its usage line).
+            std::vector<std::string> nodes;
+            std::istringstream list(argv[++i]);
+            for (std::string name; std::getline(list, name, ',');)
+                if (!name.empty()) nodes.push_back(name);
+            eprint_nodes = std::move(nodes);
         } else if (arg == "--event-trace" && i + 1 < argc) {
             event_trace_path = argv[++i];
         } else if (arg == "--split") {
@@ -97,6 +117,13 @@ int main(int argc, char* argv[]) {
 
     // A circuit with XSPICE event instances (its run warnings are printed).
     bool event_circuit = false;
+    // The --eprint text of a run whose analysis failed, printed after the
+    // error.
+    std::optional<neospice::event::EprintText> failed_eprint;
+    const auto print_eprint = [](const neospice::event::EprintText& text) {
+        std::cout << text.out << std::flush;
+        std::cerr << text.err << std::flush;
+    };
     // Declared before the circuit: the circuit's kernel holds a pointer to
     // the writer and is destroyed first.
     std::unique_ptr<neospice::event::EventTraceWriter> trace_writer;
@@ -147,7 +174,17 @@ int main(int argc, char* argv[]) {
             ckt.event_kernel()->set_trace_sink(trace_writer.get());
         }
         auto t_loaded = Clock::now();
-        auto result = sim.run(ckt);
+        neospice::SimulationResult result;
+        try {
+            result = sim.run(ckt);
+        } catch (const neospice::RunTerminatedError&) {
+            throw;  // controlled_exit: ngspice ends the process, no eprint
+        } catch (const neospice::SimulationError&) {
+            // eprint after a failed analysis reads the circuit's current
+            // event job, as ngspice's does (evtprint.c:160-178).
+            if (eprint_nodes) failed_eprint = sim.eprint(ckt, *eprint_nodes);
+            throw;
+        }
         auto t_sim = Clock::now();
 
         if (std::holds_alternative<std::monostate>(result.analysis) && !result.step) {
@@ -219,6 +256,8 @@ int main(int argc, char* argv[]) {
             std::cout << "Results written to " << output_path << "\n";
         }
 
+        if (eprint_nodes) print_eprint(sim.eprint(result, *eprint_nodes));
+
         if (!events_path.empty()) {
             const auto all_events = neospice::analysis_events(result);
             if (!all_events.empty()) {
@@ -274,6 +313,7 @@ int main(int argc, char* argv[]) {
         std::cerr << "  worst_node_idx: " << status.worst_node_idx << "\n";
         std::cerr << "  method: "
                   << neospice::convergence_method_name(status.convergence_method) << "\n";
+        if (failed_eprint) print_eprint(*failed_eprint);
         return 1;
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << "\n";

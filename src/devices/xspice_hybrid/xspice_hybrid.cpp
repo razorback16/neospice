@@ -6,6 +6,7 @@
 
 #include <cctype>
 #include <cmath>
+#include <complex>
 #include <string>
 
 namespace neospice {
@@ -134,15 +135,42 @@ void XspiceHybridDevice::evaluate(const std::vector<double>& voltages, NumericMa
 }
 
 // MIFload with the AC analysis type stamps the AC gains and the +-1 KCL/KVL
-// entries; it runs only when the driver has set the AC analysis type in the
-// kernel. Small-signal analyses of event circuits are refused until phase 6,
-// so the imaginary parts are not used.
+// entries (mifload.c:279-287, 528-538, 618-673); it runs only when the event
+// small-signal operating point (core/ac_events.cpp) has set the AC analysis
+// type in the kernel. ngspice 47 calls MIFload at every frequency; neospice
+// stamps once, outside the frequency loop, into the real matrix G (plan
+// decision D5). That is the same result only for frequency-independent real
+// gains, so an imaginary ac_gain is refused. The drivers build G after the
+// event path has published the small-signal CKTmode (MODEAC, with
+// MODEACNOISE for noise) and CKTtemp in the kernel's host state; no
+// integrator context is active then.
 void XspiceHybridDevice::ac_stamp(const std::vector<double>& voltages, NumericMatrix& G,
                                   NumericMatrix& /*C*/) {
     if (adapter_.kernel().mif().circuit.anal_type != event::Analysis::Ac) return;
+    event::MifAnalogLoad::LoadInputs in = load_inputs();
+    if (tls_integrator_ctx == nullptr) {
+        const event::HostState& host = adapter_.kernel().host();
+        in.mode = host.mode;
+        in.temp = host.temp;
+    }
     std::vector<double> rhs(voltages.size(), 0.0);
-    adapter_.load(load_inputs(), std::span<const double>(voltages.data(), voltages.size()), G,
+    adapter_.load(in, std::span<const double>(voltages.data(), voltages.size()), G,
                   std::span<double>(rhs.data(), rhs.size()));
+    const event::MifInstance& inst = adapter_.instance();
+    for (const event::MifConnData& conn : inst.conn) {
+        if (conn.is_null || !conn.is_output) continue;
+        for (const event::MifPortData& port : conn.port) {
+            if (port.is_null) continue;
+            for (const auto& row : port.ac_gain)
+                for (const std::complex<double>& gain : row)
+                    if (gain.imag() != 0.0)
+                        throw UnsupportedInputError(
+                            "AC analysis: XSPICE instance '" + inst.name +
+                            "' sets an imaginary AC gain; neospice stamps the small-signal "
+                            "gains of event-driven instances once as real values (ngspice 47 "
+                            "calls MIFload at every frequency)");
+        }
+    }
 }
 
 }  // namespace neospice

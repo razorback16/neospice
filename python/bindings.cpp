@@ -334,7 +334,14 @@ NB_MODULE(_core, m) {
     nb::class_<Simulator>(m, "Simulator")
         .def(nb::init<>())
         .def("load", &Simulator::load)
-        .def("parse", &Simulator::parse)
+        // Text input; `input_dir` is the deck directory for the relative
+        // data files of file-backed code models (plan U4,
+        // Simulator::parse_with_input_dir). None: no deck directory, as in
+        // ngspice 47's API text path.
+        .def("parse", [](Simulator& self, const std::string& text,
+                         std::optional<std::string> input_dir) {
+            return input_dir ? self.parse_with_input_dir(text, *input_dir) : self.parse(text);
+        }, nb::arg("text"), nb::arg("input_dir") = nb::none())
         // ngspice 47's -D name=value and `set name=value` (the reference set
         // runs its decks with -D ngbehavior=psa).
         .def("set_ngbehavior", &Simulator::set_ngbehavior)
@@ -363,6 +370,12 @@ NB_MODULE(_core, m) {
         .def("sensitivity_ac", &Simulator::sensitivity_ac, nb::arg("circuit"), nb::arg("outputs"),
              nb::arg("parameters"), nb::arg("frequencies"))
         .def("run", &Simulator::run)
+        // ngspice 47's `eprint <nodes>` (plan D10, U1) on the run's last
+        // analysis with event results; returns EprintText (out, err, rc).
+        .def("eprint", [](const Simulator& self, const SimulationResult& result,
+                          const std::vector<std::string>& nodes) {
+            return self.eprint(result, nodes);
+        }, nb::arg("result"), nb::arg("nodes"))
         .def("run_step_sweep", &Simulator::run_step_sweep)
         .def("run_sweep", &Simulator::run_sweep, nb::arg("netlist"), nb::arg("points"),
              nb::arg("options") = SweepOptions{}, nb::arg("from_file") = false,
@@ -397,10 +410,36 @@ NB_MODULE(_core, m) {
             const event::EventPoint* p = n.final_point();
             return p ? nb::cast(p->text) : nb::none();
         }, "the last retained value, printed");
+    nb::class_<event::EventStatistics>(m, "EventStatistics")
+        .def_ro("op_alternations", &event::EventStatistics::op_alternations)
+        .def_ro("op_load_calls", &event::EventStatistics::op_load_calls)
+        .def_ro("op_event_passes", &event::EventStatistics::op_event_passes)
+        .def_ro("tran_load_calls", &event::EventStatistics::tran_load_calls)
+        .def_ro("tran_time_backups", &event::EventStatistics::tran_time_backups);
+    nb::class_<event::EventMessage>(m, "EventMessage")
+        .def_ro("port_index", &event::EventMessage::port_index)
+        .def_ro("node", &event::EventMessage::node)
+        .def_ro("instance", &event::EventMessage::instance)
+        .def_ro("connection", &event::EventMessage::connection)
+        .def_ro("port", &event::EventMessage::port)
+        .def_ro("step", &event::EventMessage::step)
+        .def_ro("op", &event::EventMessage::op)
+        .def_ro("text", &event::EventMessage::text);
+    nb::class_<event::EprintText>(m, "EprintText")
+        .def_ro("out", &event::EprintText::out, "the stdout text of eprint")
+        .def_ro("err", &event::EprintText::err, "the stderr text of eprint")
+        .def_ro("rc", &event::EprintText::rc, "0 when the results were printed")
+        .def("__str__", [](const event::EprintText& t) { return t.out; });
     nb::class_<event::EventResult>(m, "EventResult")
         .def_ro("analysis", &event::EventResult::analysis)
         .def_ro("rc", &event::EventResult::rc)
         .def_ro("nodes", &event::EventResult::nodes)
+        .def_ro("statistics", &event::EventResult::statistics)
+        .def_ro("messages", &event::EventResult::messages)
+        .def("eprint", [](const event::EventResult& r, const std::vector<std::string>& nodes,
+                          int numdgt) { return event::format_eprint(r, nodes, numdgt); },
+             nb::arg("nodes"), nb::arg("numdgt") = -1,
+             "the text of ngspice's eprint for these results")
         .def("node", [](const event::EventResult& r, const std::string& name) {
             const event::EventNodeResult* n = r.find(name);
             if (!n) throw nb::key_error(name.c_str());
@@ -549,7 +588,10 @@ NB_MODULE(_core, m) {
             catch (const std::out_of_range&) { throw nb::key_error(dev.c_str()); }
         })
         .def("signal_names", &ACResult::signal_names)
-        .def_ro("status", &ACResult::status);
+        .def_ro("status", &ACResult::status)
+        .def_prop_ro("events", [](const ACResult& self) -> nb::object {
+            return self.events ? nb::cast(*self.events) : nb::none();
+        }, "the AC operating point's event-node results, or None");
 
     // --- DCSweepResult ---
     nb::class_<DCSweepResult>(m, "DCSweepResult")
@@ -575,7 +617,10 @@ NB_MODULE(_core, m) {
             catch (const std::out_of_range& e) { throw nb::key_error(e.what()); }
         })
         .def("signal_names", &DCSweepResult::signal_names)
-        .def_ro("status", &DCSweepResult::status);
+        .def_ro("status", &DCSweepResult::status)
+        .def_prop_ro("events", [](const DCSweepResult& self) -> nb::object {
+            return self.events ? nb::cast(*self.events) : nb::none();
+        }, "the sweep's event-node results, or None");
 
     // --- NoiseResult ---
     nb::class_<NoiseResult>(m, "NoiseResult")
@@ -604,7 +649,10 @@ NB_MODULE(_core, m) {
             }
         })
         .def("signal_names", &NoiseResult::signal_names)
-        .def_ro("status", &NoiseResult::status);
+        .def_ro("status", &NoiseResult::status)
+        .def_prop_ro("events", [](const NoiseResult& self) -> nb::object {
+            return self.events ? nb::cast(*self.events) : nb::none();
+        }, "the noise operating point's event-node results, or None");
 
     // --- TFResult ---
     nb::class_<TFResult>(m, "TFResult")
@@ -742,5 +790,10 @@ NB_MODULE(_core, m) {
         .def_prop_ro("transient_events", [](const SimulationResult& self) -> nb::object {
             const event::EventResult* e = transient_events(self);
             return e ? nb::cast(*e) : nb::none();
-        }, "the transient's event-node results, or None");
+        }, "the transient's event-node results, or None")
+        .def_prop_ro("analysis_events", [](const SimulationResult& self) {
+            std::vector<event::EventResult> out;
+            for (const event::EventResult* e : analysis_events(self)) out.push_back(*e);
+            return out;
+        }, "every analysis' event-node results in run order");
 }
