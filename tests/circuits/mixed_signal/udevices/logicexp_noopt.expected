@@ -1,0 +1,21 @@
+SET ngbehavior=psa
+SET ps_scan_gates_optimize=0
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt lx1 a b c d y1 y2
+OUT TRANS_OUT  a_1 [ a b ] tmp__1 d__and__1
+OUT TRANS_OUT  a_2 [ tmp__1 c ] tmp__2 d__and__1
+OUT TRANS_OUT  a_3 [ tmp__2 d ] y1 d__and__1
+OUT TRANS_OUT  a_4 [ a b ] tmp__4 d__or__1
+OUT TRANS_OUT  a_5 tmp__4 tmp__5 d__inverter__1
+OUT TRANS_OUT  a_6 [ tmp__5 c ] y2 d__xor__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends lx1
+EXIT 0

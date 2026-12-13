@@ -1,0 +1,20 @@
+logicexp $ inputs
+* Tests: a LOGICEXP input that starts with '$' is not an identifier
+* (logicexp.c:325-331) and fails the input list (logicexp.c:1308-1313); the
+* subcircuit is left untranslated. A $ name inside an expression is an
+* unexpected token. The next subcircuit is still translated.
+.subckt dl1 a y
+u1 logicexp(2,1) dpwr dgnd a $d_hi y d0_gate io_std
++ logic: y = {a & $d_hi}
+.ends dl1
+.subckt dl2 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & $d_lo}
+.ends dl2
+.subckt dl3 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a | b}
+.ends dl3
+v1 1 0 1
+r1 1 0 1k
+.end

@@ -35,7 +35,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-OUT_PREFIXES = ('TRANS_OUT', 'TRANS_IN', 'WARNING', 'NOTE using', '* port:', '.subckt', 'u')
+# Translator stdout lines: udevices.c, and logicexp.c, whose parser errors go
+# to stdout (ERROR in bstmt_postfix ..., expect = ..., amatch: / bstmt_postfix:
+# syntax error [...]).
+OUT_PREFIXES = ('TRANS_OUT', 'TRANS_IN', 'WARNING', 'NOTE using', '* port:', '.subckt', 'u',
+                'ERROR', 'expect = ', 'bstmt_postfix:', 'amatch:')
 PROMPT = re.compile(r'^ngspice \d+ -> ')
 
 

@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <set>
 
 namespace {
 
@@ -43,24 +42,6 @@ std::vector<DeckCase> deck_cases() {
     return cases;
 }
 
-// Names of subcircuits that hold a LOGICEXP or PINDLY card.
-std::set<std::string> behavioral_subckts(const std::vector<neospice::TokenizedLine>& cards) {
-    std::set<std::string> names;
-    std::string sub;
-    for (const auto& c : cards) {
-        const auto& t = c.tokens;
-        if (t[0] == ".subckt" && t.size() > 1) {
-            sub = t[1];
-        } else if (t[0].rfind(".ends", 0) == 0) {
-            sub.clear();
-        } else if (!sub.empty() && t[0][0] == 'u' && t.size() > 1) {
-            const std::string type = t[1].substr(0, t[1].find('('));
-            if (type == "logicexp" || type == "pindly") names.insert(sub);
-        }
-    }
-    return names;
-}
-
 void expect_same_lines(const std::vector<std::string>& want, const std::vector<std::string>& got,
                        const std::string& what) {
     ASSERT_EQ(want.size(), got.size()) << what;
@@ -77,15 +58,11 @@ TEST_P(UdevicesDeck, MatchesNgspice47) {
     const auto cards = psa_cards(read_text_file(c.deck), /*has_title=*/true);
     const ud::DeckTranslation result = ud::translate_deck(cards, exp.variables);
 
-    // TRANS_OUT, without the blocks of subcircuits whose LOGICEXP/PINDLY
-    // translation is not ported yet.
-    const auto behavioral = behavioral_subckts(cards);
+    // TRANS_OUT, block by block.
     std::vector<std::string> want_trans;
     for (const auto& l : exp.out)
         if (l.rfind("TRANS_OUT", 0) == 0) want_trans.push_back(l.substr(11));
-    std::vector<Block> want_blocks;
-    for (auto& b : split_blocks(want_trans))
-        if (!behavioral.count(b.name)) want_blocks.push_back(b);
+    const std::vector<Block> want_blocks = split_blocks(want_trans);
     const auto got_blocks = split_blocks(ud::trans_out_lines(result.messages));
     ASSERT_EQ(want_blocks.size(), got_blocks.size());
     for (std::size_t i = 0; i < want_blocks.size(); ++i) {
@@ -108,9 +85,7 @@ TEST_P(UdevicesDeck, MatchesNgspice47) {
         }
     }
 
-    // Messages. A deck with LOGICEXP/PINDLY prints that translator's output
-    // too; only its TRANS_OUT blocks are compared.
-    if (!behavioral.empty()) return;
+    // Messages.
     std::vector<std::string> got_out, got_err;
     filtered_messages(result.messages, got_out, got_err);
     expect_same_lines(exp.out, got_out, "stdout");

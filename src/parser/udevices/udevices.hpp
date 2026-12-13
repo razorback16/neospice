@@ -23,8 +23,8 @@
 //    stream and exact text. controlled_exit (ps_udevice_exit) becomes the
 //    fatal outcome of DeckTranslation; the caller decides what to do.
 //  - LOGICEXP and PINDLY (frontend/logicexp.c) go through the
-//    BehavioralTranslator interface. The default answers "not translated",
-//    which leaves that subcircuit untranslated.
+//    BehavioralTranslator interface; LogicexpTranslator (logicexp.hpp) is the
+//    port of logicexp.c and the default.
 //  - Numeric ps_* options come from typed variables only (cp_getvar CP_NUM):
 //    a `-D name=value` string never sets them.
 //  - Besides the translation, the module keeps the passive IoMetadata record
@@ -35,7 +35,8 @@
 // udevices.c:242-1255), instance.cpp (instance parsing, udevices.c:1256-1803,
 // 3491-4133), timing.cpp (timing models and delays, udevices.c:1829-1869,
 // 2822-3489), translate.cpp (generation and the per-instance entry points,
-// udevices.c:1805-1827, 1872-2820, 4134-4620), driver.cpp (u_instances).
+// udevices.c:1805-1827, 1872-2820, 4134-4620), driver.cpp (u_instances),
+// logicexp.cpp (frontend/logicexp.c).
 
 #include "parser/tokenizer.hpp"
 #include "parser/udevices/context.hpp"
@@ -67,7 +68,10 @@ std::string card_text(const TokenizedLine& line);
 // u_instances (inpcompat.c:455-632) over one deck section: the whole deck in
 // ngbehavior=psa, one included file in ngbehavior=ps. `variables` are the
 // typed front-end variables. `behavioral` handles LOGICEXP and PINDLY; null
-// means PendingBehavioralTranslator.
+// means a LogicexpTranslator that lives for this call. Its a_N and tmp__N
+// counters are process-wide in ngspice 47, so a caller that translates one
+// run in several calls (ngbehavior=ps, one call per included file) passes the
+// same LogicexpTranslator to every call.
 DeckTranslation translate_deck(const std::vector<TokenizedLine>& deck,
                                const VariableTable& variables,
                                BehavioralTranslator* behavioral = nullptr);

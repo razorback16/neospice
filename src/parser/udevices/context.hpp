@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -206,7 +207,10 @@ public:
     virtual BehavioralResult pindly(TranslationContext& ctx, const std::string& line) = 0;
 };
 
-// The default: LOGICEXP and PINDLY are not translated yet.
+// A translator that answers "not translated": the subcircuit is left
+// untranslated (UntranslatedReason::BehavioralNotTranslated). Not ngspice
+// behaviour; the production translator is LogicexpTranslator (logicexp.hpp),
+// which a TranslationContext creates when it is given none.
 class PendingBehavioralTranslator final : public BehavioralTranslator {
 public:
     BehavioralResult logicexp(TranslationContext&, const std::string&, int) override {
@@ -282,6 +286,8 @@ struct UdeviceExit {};
 // exactly as in a fresh ngspice process.
 class TranslationContext {
 public:
+    // `behavioral` translates LOGICEXP and PINDLY cards; null makes the
+    // context own a LogicexpTranslator (logicexp.hpp) for its lifetime.
     explicit TranslationContext(VariableTable variables,
                                 BehavioralTranslator* behavioral = nullptr);
 
@@ -410,7 +416,8 @@ private:
 
     VariableTable variables_;
     BehavioralTranslator* behavioral_;
-    PendingBehavioralTranslator pending_behavioral_;
+    // The LogicexpTranslator made when the constructor is given none.
+    std::unique_ptr<BehavioralTranslator> owned_behavioral_;
 
     // udevices.c:302-316, initial values of the statics.
     int ps_global_tmodels_ = 0;

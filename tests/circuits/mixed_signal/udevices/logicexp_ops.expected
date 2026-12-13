@@ -1,0 +1,72 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt lx1 a b c d y1 y2 y3 y4 y5 y6
+OUT TRANS_OUT  a_1 [ a b c d ] y1 d__and__1
+OUT TRANS_OUT  a_2 [ b c ] tmp__4 d__and__1
+OUT TRANS_OUT  a_3 [ a tmp__4 ] y2 d__or__1
+OUT TRANS_OUT  a_4 [ a b ] tmp__6 d__or__1
+OUT TRANS_OUT  a_5 [ tmp__6 ~c ] y3 d__and__1
+OUT TRANS_OUT  a_6 [ a b ] tmp__9 d__xnor__1
+OUT TRANS_OUT  a_7 [ c d ] tmp__11 d__nand__1
+OUT TRANS_OUT  a_8 [ tmp__9 tmp__11 ] y4 d__or__1
+OUT TRANS_OUT  a_9 ~a y5 d__buffer__1
+OUT TRANS_OUT  a_10 [ a b c ] tmp__15 d__xor__1
+OUT TRANS_OUT  a_11 [ a b c ] tmp__18 d__nor__1
+OUT TRANS_OUT  a_12 [ d tmp__18 ] tmp__19 d__and__1
+OUT TRANS_OUT  a_13 [ tmp__15 tmp__19 ] y6 d__or__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends lx1
+OUT WARNING potential name collision tmp__x in logicexp
+OUT WARNING potential name collision tmp__x in logicexp
+OUT TRANS_OUT  .subckt lx2 a b y1 y2 y3
+OUT TRANS_OUT  a_14 [ a b ] t1 d__and__1
+OUT TRANS_OUT  a_15 [ t1 a ] tmp__x d__or__1
+OUT TRANS_OUT  a_16 tmp__x y1 d__buffer__1
+OUT TRANS_OUT  a_17 ~a y2 d__inverter__1
+OUT TRANS_OUT  a_18 [ a b ] y3 d__and__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends lx2
+OUT TRANS_OUT  .subckt lx3 a-1 b/2 _c y
+OUT TRANS_OUT  a_19 [ ~a-1 b/2 ] tmp__26 d__and__1
+OUT TRANS_OUT  a_20 [ tmp__26 _c ] y d__xor__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends lx3
+OUT TRANS_OUT  .subckt lx4 a b y
+OUT TRANS_OUT  a_21 [ a b ] y d__and__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  au2  y yb d_au2_inv
+OUT TRANS_OUT  .model d_au2_inv d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends lx4
+EXIT 0

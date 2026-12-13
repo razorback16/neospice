@@ -1,0 +1,179 @@
+logicexp and pindly error paths
+* Tests: the LOGICEXP and PINDLY error messages (logicexp.c:725-985,
+* 1069-1156,1231-1365,1810-2078); each subcircuit has one fault and is left
+* untranslated, except where noted. The a_N and tmp__N counters keep
+* counting through failed translations.
+* e01: empty counts (loc 4), as dig381.lib 74F552
+.subckt e01 a b y
+u1 logicexp(,) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
+.ends e01
+* e02: input count not an integer
+.subckt e02 a b y
+u1 logicexp(x,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
+.ends e02
+* e03: output count not an integer
+.subckt e03 a b y
+u1 logicexp(2,y) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
+.ends e03
+* e04: missing ')' (loc 7)
+.subckt e04 a b y
+u1 logicexp(2,1 dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
+.ends e04
+* e05: too few pins: the timing model is read from 'logic'
+.subckt e05 a b y
+u1 logicexp(2,1) dpwr dgnd a b
++ logic: y = {a & b}
+.ends e05
+* e06: a DEL byte after '}', as Digdemo.lib 74HC147
+.subckt e06 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
++ z = {a}
+.ends e06
+* e07: '{' expected
+.subckt e07 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = a & b
+.ends e07
+* e08: '}' not found
+.subckt e08 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b
+.ends e08
+* e09: '=' expected (amatch)
+.subckt e09 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y {a & b}
+.ends e09
+* e10: statement without a left-hand side
+.subckt e10 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: {a & b}
+.ends e10
+* e11: (1) invalid starting token
+.subckt e11 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {& a}
+.ends e11
+* e12: (2) incorrect token after ID
+.subckt e12 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a b}
+.ends e12
+* e13: (3) incorrect token after gate op
+.subckt e13 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & | b}
+.ends e13
+* e14: (4) incorrect token after ~
+.subckt e14 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & ~ & b}
+.ends e14
+* e15: (5) incorrect token after lparen
+.subckt e15 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {(& a)}
+.ends e15
+* e16: (6) incorrect token after rparen
+.subckt e16 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {(a) b}
+.ends e16
+* e17: '.' after an ID
+.subckt e17 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b.c}
+.ends e17
+* e18: (8) incomplete infix expression
+.subckt e18 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a &}
+.ends e18
+* e19: (9) mismatched parentheses
+.subckt e19 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {(a & b}
+.ends e19
+* e20: (9a) mismatched rparen
+.subckt e20 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b)}
+.ends e20
+* e21: '*' after '~' (error (7) is unreachable: every token that passes the follower checks is handled)
+.subckt e21 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {~* a}
+.ends e21
+* e22: empty expression: no gate
+.subckt e22 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {}
+.ends e22
+* e23: a lone '_' (logicexp.c:375-378)
+.subckt e23 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & _}
+.ends e23
+* p01: no PINDLY: section (no output gets a delay)
+.subckt p01 a y
+u1 pindly(1,0,0) dpwr dgnd a y io_std
+.ends p01
+* p02: io count not an integer
+.subckt p02 a y
+u1 pindly(x,0,0) dpwr dgnd a y io_std
++ pindly: y = {delay(-1,1ns,-1)}
+.ends p02
+* p03: unknown output name
+.subckt p03 a y
+u1 pindly(1,0,0) dpwr dgnd a y io_std
++ pindly: z = {delay(-1,1ns,-1)}
+.ends p03
+* p04: no usable delay
+.subckt p04 a y
+u1 pindly(1,0,0) dpwr dgnd a y io_std
++ pindly: y = {delay(-1,-1,-1)}
+.ends p04
+* p05: tristate without an enable
+.subckt p05 a y
+u1 pindly(1,0,0) dpwr dgnd a y io_std
++ tristate: y = {delay(-1,1ns,-1)}
+.ends p05
+* p06: no outputs
+.subckt p06 a y
+u1 pindly(0,0,0) dpwr dgnd io_std
++ pindly: y = {delay(-1,1ns,-1)}
+.ends p06
+* p07: section keyword without ':'
+.subckt p07 a y
+u1 pindly(1,0,0) dpwr dgnd a y io_std
++ pindly y = {delay(-1,1ns,-1)}
+.ends p07
+* p08: '=' missing after the outputs
+.subckt p08 a y
+u1 pindly(1,0,0) dpwr dgnd a y io_std
++ pindly: y {delay(-1,1ns,-1)}
+.ends p08
+* p09: an output in both sections
+.subckt p09 a b y
+u1 pindly(1,1,0) dpwr dgnd a b y io_std
++ tristate: enable hi = b y = {delay(-1,1ns,-1)}
++ pindly: y = {delay(-1,2ns,-1)}
+.ends p09
+* e24: '~~' is rejected
+.subckt e24 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {~~a}
+.ends e24
+* ok1: a good subcircuit after the errors
+.subckt ok1 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a ^ b}
+.ends ok1
+v1 1 0 1
+r1 1 0 1k
+.end

@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include "udevices_test_support.hpp"
+#include "parser/udevices/logicexp.hpp"
 
 #include <filesystem>
 
@@ -29,10 +30,11 @@ ud::DeckTranslation translate_text(const std::string& deck,
 }
 
 ud::DeckTranslation translate_file(const std::string& name,
-                                   const ud::VariableTable& vars = psa_vars()) {
+                                   const ud::VariableTable& vars = psa_vars(),
+                                   ud::BehavioralTranslator* hook = nullptr) {
     const std::string path =
         std::string(TEST_CIRCUITS_DIR) + "/mixed_signal/udevices/" + name;
-    return translate_text(read_text_file(path), vars);
+    return translate_text(read_text_file(path), vars, hook);
 }
 
 const ud::SubcktOutcome* find_subckt(const ud::DeckTranslation& r, const std::string& name) {
@@ -148,11 +150,51 @@ TEST(UdevicesOutcomes, UdeviceExitIsFatal) {
               "ERROR at line  \"u1 nand(3) dpwr dgnd a b\"\n");
 }
 
-TEST(UdevicesOutcomes, LogicexpIsLeftForTheBehavioralTranslator) {
-    const auto r = translate_file("driver_logicexp.cir");
+TEST(UdevicesOutcomes, PendingTranslatorLeavesLogicexpUntranslated) {
+    ud::PendingBehavioralTranslator pending;
+    const auto r = translate_file("driver_logicexp.cir", psa_vars(), &pending);
     EXPECT_EQ(find_subckt(r, "lx")->reason, ud::UntranslatedReason::BehavioralNotTranslated);
     EXPECT_EQ(find_subckt(r, "nx")->status, ud::SubcktStatus::Translated);
     EXPECT_TRUE(ud::stream_text(r.messages, ud::Stream::Stderr).empty());
+}
+
+TEST(UdevicesOutcomes, LogicexpIsTranslatedByDefault) {
+    const auto r = translate_file("driver_logicexp.cir");
+    const auto* lx = find_subckt(r, "lx");
+    ASSERT_EQ(lx->status, ud::SubcktStatus::Translated);
+    ASSERT_EQ(lx->body_text.size(), 10u);  // one gate and gen_models' nine models
+    EXPECT_EQ(lx->body_text[0], "a_1 [ a b ] y d__and__1");
+    EXPECT_EQ(find_instance(r, "lx", "u1")->status, ud::InstanceStatus::Translated);
+    EXPECT_EQ(find_subckt(r, "nx")->status, ud::SubcktStatus::Translated);
+}
+
+// The a_N and tmp__N counters of logicexp.c are process-wide statics
+// (logicexp.c:894,1010): one LogicexpTranslator keeps counting across
+// translate_deck calls, and a fresh translation starts again at a_1.
+TEST(UdevicesLogicexp, CountersBelongToOneTranslator) {
+    const char* deck =
+        "t\n"
+        ".subckt lx a b y\n"
+        "u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std\n"
+        "+ logic: t = {a & b} y = {~t | ~(a ^ b)}\n"
+        ".ends lx\n";
+    ud::LogicexpTranslator shared;
+    const auto r1 = translate_text(deck, psa_vars(), &shared);
+    const auto r2 = translate_text(deck, psa_vars(), &shared);
+    const auto r3 = translate_text(deck);
+    ASSERT_EQ(find_subckt(r1, "lx")->status, ud::SubcktStatus::Translated);
+    const std::vector<std::string> first = {"a_1 [ a b ] t d__and__1",
+                                            "a_2 [ a b ] tmp__3 d__xnor__1",
+                                            "a_3 [ ~t tmp__3 ] y d__or__1"};
+    const std::vector<std::string> second = {"a_4 [ a b ] t d__and__1",
+                                             "a_5 [ a b ] tmp__7 d__xnor__1",
+                                             "a_6 [ ~t tmp__7 ] y d__or__1"};
+    const auto& b1 = find_subckt(r1, "lx")->body_text;
+    const auto& b2 = find_subckt(r2, "lx")->body_text;
+    const auto& b3 = find_subckt(r3, "lx")->body_text;
+    EXPECT_EQ(std::vector<std::string>(b1.begin(), b1.begin() + 3), first);
+    EXPECT_EQ(std::vector<std::string>(b2.begin(), b2.begin() + 3), second);
+    EXPECT_EQ(std::vector<std::string>(b3.begin(), b3.begin() + 3), first);
 }
 
 // A hook that translates LOGICEXP like a one-gate translator would, through

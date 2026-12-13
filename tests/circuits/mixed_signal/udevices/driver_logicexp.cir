@@ -1,5 +1,5 @@
-logicexp is not translated yet
-* Tests: a LOGICEXP subcircuit is left untranslated by the pending hook; the next subcircuit is still translated.
+logicexp next to a plain gate
+* Tests: a LOGICEXP subcircuit and a plain-gate subcircuit after it (the test API also runs this deck with the pending hook, which leaves lx untranslated).
 .subckt lx a b y
 u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
 + logic: y = {a & b}

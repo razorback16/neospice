@@ -1,0 +1,56 @@
+SET ngbehavior=psa
+SET ps_use_mntymx=2
+SET ps_ports_and_pins=2
+OUT TRANS_OUT  .subckt pd1 a b c en y1 y2 y3
+OUT TRANS_OUT  a_1 [ a b ] t d__and__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  a_2 t y1 d_pindly_buf_a_2
+OUT TRANS_OUT  .model d_pindly_buf_a_2 d_buffer(inertial_delay=true rise_delay=4.5ns fall_delay=4.5ns)
+OUT TRANS_OUT  a_3 b y2 d_pindly_buf_a_3
+OUT TRANS_OUT  .model d_pindly_buf_a_3 d_buffer(inertial_delay=true rise_delay=4.5ns fall_delay=4.5ns)
+OUT TRANS_OUT  a_4 c y3 d_pindly_buf_a_4
+OUT TRANS_OUT  .model d_pindly_buf_a_4 d_buffer(inertial_delay=true rise_delay=5ns fall_delay=5ns)
+OUT TRANS_OUT  .ends pd1
+OUT TRANS_OUT  .subckt pd2 a b c d en1 en2 y1 y2 y3 y4
+OUT TRANS_OUT  a_5 a en1 y1 d_tristate_buf_a_5
+OUT TRANS_OUT  .model d_tristate_buf_a_5 d_tristate(inertial_delay=true delay=7ns)
+OUT TRANS_OUT  a_6 b en1 y2 d_tristate_buf_a_6
+OUT TRANS_OUT  .model d_tristate_buf_a_6 d_tristate(inertial_delay=true delay=7ns)
+OUT TRANS_OUT  a_7 c ~en2 y3 d_tristate_buf_a_7
+OUT TRANS_OUT  .model d_tristate_buf_a_7 d_tristate(inertial_delay=true delay=1ns)
+OUT TRANS_OUT  a_8 d ~en2 y4 d_tristate_buf_a_8
+OUT TRANS_OUT  .model d_tristate_buf_a_8 d_tristate(inertial_delay=true delay=9ns)
+OUT TRANS_OUT  .ends pd2
+OUT TRANS_OUT  .subckt pd3 a b en y1 y2
+OUT TRANS_OUT  a_9 a y1 d_pindly_buf_a_9
+OUT TRANS_OUT  .model d_pindly_buf_a_9 d_buffer(inertial_delay=true rise_delay=3ns fall_delay=3ns)
+OUT TRANS_OUT  a_10 b en y2 d_tristate_buf_a_10
+OUT TRANS_OUT  .model d_tristate_buf_a_10 d_tristate(inertial_delay=true delay=6ns)
+OUT TRANS_OUT  .ends pd3
+OUT TRANS_OUT  .subckt pd4 a b y1 y2
+OUT TRANS_OUT  a_11 a y1 d_pindly_buf_a_11
+OUT TRANS_OUT  .model d_pindly_buf_a_11 d_buffer(inertial_delay=true rise_delay=2ns fall_delay=2ns)
+OUT TRANS_OUT  a_12 b y2 d_pindly_buf_a_12
+OUT TRANS_OUT  .model d_pindly_buf_a_12 d_buffer(inertial_delay=true rise_delay=800ps fall_delay=800ps)
+OUT TRANS_OUT  .ends pd4
+OUT TRANS_OUT  .subckt pd5 a b y1 y2
+OUT TRANS_OUT  a_13 a y1 d_pindly_buf_a_13
+OUT TRANS_OUT  .model d_pindly_buf_a_13 d_buffer(inertial_delay=true rise_delay=3us fall_delay=3us)
+OUT TRANS_OUT  a_14 b y2 d_pindly_buf_a_14
+OUT TRANS_OUT  .model d_pindly_buf_a_14 d_buffer(inertial_delay=true rise_delay=4ns fall_delay=4ns)
+OUT TRANS_OUT  .ends pd5
+OUT TRANS_OUT  .subckt pd6 a b y1 y2
+OUT TRANS_OUT  a_15 a y1 d_pindly_buf_a_15
+OUT TRANS_OUT  .model d_pindly_buf_a_15 d_buffer(inertial_delay=true rise_delay=2ns fall_delay=2ns)
+OUT TRANS_OUT  a_16 b y2 d_pindly_buf_a_16
+OUT TRANS_OUT  .model d_pindly_buf_a_16 d_buffer(null)
+OUT TRANS_OUT  .ends pd6
+EXIT 0

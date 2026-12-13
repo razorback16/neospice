@@ -93,6 +93,7 @@ add_library(neospice_lib
     parser/udevices/timing.cpp
     parser/udevices/translate.cpp
     parser/udevices/driver.cpp
+    parser/udevices/logicexp.cpp
     api/neospice.cpp
     api/sweep.cpp
     api/circuit_typed.cpp

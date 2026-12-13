@@ -200,8 +200,9 @@ inline Expected read_expected(const std::string& path) {
 // ngspice's output.
 inline void filtered_messages(const std::vector<ud::Message>& messages, std::vector<std::string>& out,
                               std::vector<std::string>& err) {
-    static const char* const kOut[] = {"TRANS_OUT", "TRANS_IN", "WARNING", "NOTE using",
-                                       "* port:",   ".subckt",  "u"};
+    static const char* const kOut[] = {"TRANS_OUT", "TRANS_IN",       "WARNING", "NOTE using",
+                                       "* port:",   ".subckt",        "u",       "ERROR",
+                                       "expect = ", "bstmt_postfix:", "amatch:"};
     std::istringstream so(ud::stream_text(messages, ud::Stream::Stdout));
     std::string l;
     while (std::getline(so, l)) {

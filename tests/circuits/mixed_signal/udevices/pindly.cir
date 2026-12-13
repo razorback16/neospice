@@ -1,0 +1,62 @@
+pindly delays and enables
+* Tests: PINDLY buffers (no enable) and tristate buffers (TRISTATE: with
+* ENABLE HI/LO, with and without '='), DELAY(min,typ,max) estimates, the
+* longest DELAY of a CASE, sections that are ignored (SETUP_HOLD:, WIDTH:),
+* comma-separated outputs, and the a_N numbering shared with LOGICEXP
+* (logicexp.c:1525-1555,1557-1943).
+.subckt pd1 a b c en y1 y2 y3
+u1 logicexp(2,1) dpwr dgnd a b t d0_gate io_std
++ logic: t = {a & b}
+u2 pindly(3,1,1) dpwr dgnd t b c en a y1 y2 y3 io_std
++ pindly:
++   y1, y2 = {
++     case(
++       trn_lh, delay(1ns,2ns,3ns),
++       trn_hl, delay(-1,4.5ns,-1),
++       delay(-1,1ns,-1))}
++   y3 = { delay(2ns,-1,5ns) }
++ setup_hold:
++   clock lh = en
++   data(1) = a
++   setuptime = 5ns
++ width:
++   node = en
++   min_lo = 10ns
+.ends pd1
+.subckt pd2 a b c d en1 en2 y1 y2 y3 y4
+u1 pindly(4,2,0) dpwr dgnd a b c d en1 en2 y1 y2 y3 y4 io_std
++ tristate:
++   enable hi = en1
++   y1 y2 = { delay(-1,7ns,-1) }
++   enable lo en2
++   y3 = { delay(1ns,-1,-1) }
++   y4 = { delay(-1,-1,9ns) }
+.ends pd2
+.subckt pd3 a b en y1 y2
+u1 pindly(2,1,0) dpwr dgnd a b en y1 y2 io_std
++ pindly:
++   y1 = { delay(-1,3ns,-1) }
++ tristate:
++   enable hi en
++   y2 = { delay(-1,6ns,-1) }
+.ends pd3
+.subckt pd4 a b y1 y2
+u1 pindly(2,0,0) dpwr dgnd a b y1 y2 io_std
++ pindly:
++   y1 = { delay(500ps,-1,2ns) }
++   y2 = { delay(1ns,-1,800ps) }
+.ends pd4
+.subckt pd5 a b y1 y2
+u1 pindly(2,0,0) dpwr dgnd a b y1 y2 io_std
++ pindly:
++   y1 = { delay(1ns,-1,3us) }
++   y2 = { delay(2ns,-1,4ns) delay(0,-1,0) }
+.ends pd5
+.subckt pd6 a b y1 y2
+u1 pindly(2,0,0) dpwr dgnd a b y1 y2 io_std
++ pindly:
++   y1 = { delay(-1,2ns,-1) }
+.ends pd6
+v1 1 0 1
+r1 1 0 1k
+.end

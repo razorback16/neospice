@@ -10,8 +10,10 @@ ngspice 47 printed for the same deck in `ngbehavior=psa`:
 - its `ERROR` stderr lines;
 - the fatal outcome under `ps_udevice_exit`.
 
-For a deck with a LOGICEXP or PINDLY card, only the blocks of the other
-subcircuits are compared. The translation of those cards is not ported yet.
+The stdout lines kept are the translator's: `TRANS_OUT`, `TRANS_IN`,
+`WARNING`, `NOTE using`, `* port:`, `.subckt`, `u...`, and the LOGICEXP
+parser messages that logicexp.c prints to stdout (`ERROR in bstmt_postfix`,
+`expect = ...`, `amatch:` / `bstmt_postfix: syntax error [...]`).
 
 `<deck>.expected` holds ngspice 47's output for a deck in this directory.
 `dc_expected/<deck>.expected` holds it for a DC fixture. Both are written by:
@@ -50,4 +52,10 @@ A DC fixture takes its options from `goldens/<deck>.invocation.json`.
 | driver_ports | `ps_ports_and_pins=7`: port directions, TRANS_IN |
 | driver_inverters | `ps_with_inverters`, `ps_with_tri_inverters` |
 | driver_exit | `ps_udevice_exit` fatal outcome |
-| driver_logicexp | LOGICEXP left for the behavioral translator |
+| driver_logicexp | a LOGICEXP subcircuit next to a plain one |
+| logicexp_ops | LOGICEXP operators and precedence, gate merging, `~id` inputs, `tmp__` collision warning, a_N/tmp__N numbering across subcircuits |
+| logicexp_noopt | `ps_scan_gates_optimize=0`: no gate merging |
+| logicexp_dollar | `$`-prefixed LOGICEXP inputs rejected (logicexp.c:325-331,1308-1313) |
+| logicexp_tmodel | LOGICEXP with a ugate timing model: local (dxspice_dly_* models) and outside the subcircuit (no model, no message) |
+| pindly, pindly_mntymx1/2/5 | PINDLY buffers and tristates (ENABLE HI/LO, with and without `=`), DELAY estimates, unit warnings, ignored sections, a missing DELAY printed as `(null)`; `ps_use_mntymx` min/max and shorter/longer selection |
+| logicexp_errors | every LOGICEXP/PINDLY error path, including `LOGICEXP(,)` (dig381.lib 74F552) and a DEL byte after `}` (Digdemo.lib 74HC147/74HC148) |

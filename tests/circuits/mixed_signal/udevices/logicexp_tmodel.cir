@@ -1,0 +1,22 @@
+logicexp timing models
+* Tests: a LOGICEXP whose timing model is not d0_gate. A local ugate model
+* gives the eight dxspice_dly_* models, and gates that drive a declared
+* output use them (logicexp.c:1158-1183,1326-1346). A model defined outside
+* the subcircuit is not found: no .model card and no message, the outputs
+* still name dxspice_dly_*.
+.subckt lt1 a b c y z
+u1 logicexp(3,2) dpwr dgnd a b c y z dly_lt1 io_std
++ logic:
++   n1 = {a & b}
++   y = {~(n1 | c)}
++   z = {a ^ c}
+.model dly_lt1 ugate (tplhty=5ns tphlty=7ns)
+.ends lt1
+.subckt lt2 a b y
+u1 logicexp(2,1) dpwr dgnd a b y dly_outside io_std
++ logic: y = {~a & b}
+.ends lt2
+.model dly_outside ugate (tplhty=3ns tphlty=4ns)
+v1 1 0 1
+r1 1 0 1k
+.end

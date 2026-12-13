@@ -1,0 +1,36 @@
+logicexp operators and precedence
+* Tests: LOGICEXP operators (~ & ^ |), precedence (~ > & > ^ > |), parentheses,
+* gate merging by scan_gates (ps_scan_gates_optimize=1), ~id inputs, a single
+* identifier as a buffer, the tmp__ name-collision warning, and a_N / tmp__N
+* numbering that continues from one subcircuit to the next (logicexp.c:894,1010).
+.subckt lx1 a b c d y1 y2 y3 y4 y5 y6
+u1 logicexp(4,6) dpwr dgnd a b c d y1 y2 y3 y4 y5 y6 d0_gate io_std
++ logic:
++   y1 = {a & b & c & d}
++   y2 = {a | b & c}
++   y3 = {(a | b) & ~c}
++   y4 = {~(a ^ b) | ~(c & d)}
++   y5 = {~a}
++   y6 = {a ^ b ^ c | d & ~(a | b | c)}
+.ends lx1
+.subckt lx2 a b y1 y2 y3
+u1 logicexp(2,3) dpwr dgnd a b y1 y2 y3 d0_gate io_std
++ logic:
++   t1 = { a&b }
++   tmp__x = {t1|a}
++   y1 = {tmp__x}
++   y2 = {~(~a)}
++   y3 = {((a))&(b)}
+.ends lx2
+.subckt lx3 a-1 b/2 _c y
+u1 logicexp(3,1) dpwr dgnd a-1 b/2 _c y d0_gate io_std
++ logic: y = {~a-1 & b/2 ^ _c}
+.ends lx3
+.subckt lx4 a b y
+u1 logicexp(2,1) dpwr dgnd a b y d0_gate io_std
++ logic: y = {a & b}
+u2 inv dpwr dgnd y yb d0_gate io_std
+.ends lx4
+v1 1 0 1
+r1 1 0 1k
+.end

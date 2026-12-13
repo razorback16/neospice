@@ -2,6 +2,7 @@
 // Port of ngspice 47 frontend/udevices.c:242-1255.
 
 #include "parser/udevices/internal.hpp"
+#include "parser/udevices/logicexp.hpp"
 
 #include <cctype>
 #include <cstdio>
@@ -236,7 +237,10 @@ const XlateData* find_tmodel_in_xlator(const XlateData& x, const Xlator& xlp) {
 
 TranslationContext::TranslationContext(VariableTable variables, BehavioralTranslator* behavioral)
     : variables_(std::move(variables)), behavioral_(behavioral) {
-    if (!behavioral_) behavioral_ = &pending_behavioral_;
+    if (!behavioral_) {
+        owned_behavioral_ = make_default_behavioral_translator();
+        behavioral_ = owned_behavioral_.get();
+    }
 }
 
 bool TranslationContext::get_num(const char* name, int& out) const {

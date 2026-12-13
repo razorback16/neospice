@@ -1,0 +1,13 @@
+logicexp without gate merging
+* spiceinit: set ps_scan_gates_optimize=0
+* Tests: ps_scan_gates_optimize=0 keeps every two-input gate and its tmp__ net
+* (logicexp.c:577-586).
+.subckt lx1 a b c d y1 y2
+u1 logicexp(4,2) dpwr dgnd a b c d y1 y2 d0_gate io_std
++ logic:
++   y1 = {a & b & c & d}
++   y2 = {~(a | b) ^ c}
+.ends lx1
+v1 1 0 1
+r1 1 0 1k
+.end

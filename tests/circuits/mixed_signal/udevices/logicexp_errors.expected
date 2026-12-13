@@ -1,0 +1,152 @@
+SET ngbehavior=psa
+SET ps_ports_and_pins=2
+OUT bstmt_postfix: syntax error [  z = {a}]
+OUT ERROR in bstmt_postfix '{' was expected
+OUT bstmt_postfix: syntax error [ & b]
+OUT ERROR in bstmt_postfix '}' was not found
+OUT bstmt_postfix: syntax error [a & b]
+OUT expect = 61 lookahead = 123 lexer_buf ""
+OUT amatch: syntax error [a & b}]
+OUT bstmt_postfix: syntax error [a & b}]
+OUT TRANS_OUT  .subckt e22 a b y
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends e22
+OUT TRANS_OUT  .subckt p01 a y
+OUT TRANS_OUT  a_2 a y d_pindly_buf_a_2
+OUT TRANS_OUT  .model d_pindly_buf_a_2 d_buffer(null)
+OUT TRANS_OUT  .ends p01
+OUT TRANS_OUT  .subckt p09 a b y
+OUT TRANS_OUT  a_3 a b y d_tristate_buf_a_3
+OUT TRANS_OUT  .model d_tristate_buf_a_3 d_tristate(inertial_delay=true rise_delay=2ns fall_delay=2ns)
+OUT TRANS_OUT  .ends p09
+OUT TRANS_OUT  .subckt ok1 a b y
+OUT TRANS_OUT  a_4 [ a b ] y d__xor__1
+OUT TRANS_OUT  .model d_inv_zero_delay d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__inverter__1 d_inverter(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__buffer__1 d_buffer(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nand__1 d_nand(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__and__1 d_and(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xnor__1 d_xnor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__xor__1 d_xor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__nor__1 d_nor(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .model d__or__1 d_or(inertial_delay=true rise_delay=1.0e-12 fall_delay=1.0e-12)
+OUT TRANS_OUT  .ends ok1
+ERR ERROR expect_token failed tok 44 expected_tok 256 loc 4
+ERR ERROR in .subckt e01 a b y
+ERR ERROR logicexp input count is not an integer
+ERR ERROR in .subckt e02 a b y
+ERR ERROR logicexp output count is not an integer
+ERR ERROR in .subckt e03 a b y
+ERR ERROR expect_token failed tok 256 expected_tok 41 loc 7
+ERR ERROR in .subckt e04 a b y
+ERR ERROR expect_token failed tok 58 expected_tok 256 loc 12
+ERR ERROR in .subckt e05 a b y
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e06 a b y
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e07 a b y
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e08 a b y
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e09 a b y
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e10 a b y
+ERR ERROR (1) invalid starting token
+ERR ERROR invalid infix expression: & a
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e11 a b y
+ERR ERROR (2) incorrect token after ID
+ERR ERROR invalid infix expression: a b
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e12 a b y
+ERR ERROR (3) incorrect token after gate op
+ERR ERROR invalid infix expression: a & | b
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e13 a b y
+ERR ERROR (4) incorrect token after '~'
+ERR ERROR invalid infix expression: a & ~ & b
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e14 a b y
+ERR ERROR (5) incorrect token after lparen
+ERR ERROR invalid infix expression: (& a)
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e15 a b y
+ERR ERROR (6) incorrect token after rparen
+ERR ERROR invalid infix expression: (a) b
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e16 a b y
+ERR ERROR (2) incorrect token after ID
+ERR ERROR invalid infix expression: a & b.c
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e17 a b y
+ERR ERROR (8) incomplete infix expression
+ERR ERROR invalid infix expression: a &
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e18 a b y
+ERR ERROR (9) mismatched parentheses
+ERR ERROR invalid infix expression: (a & b
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e19 a b y
+ERR ERROR (9a) mismatched rparen
+ERR ERROR invalid infix expression: a & b)
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e20 a b y
+ERR ERROR (4) incorrect token after '~'
+ERR ERROR invalid infix expression: ~* a
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e21 a b y
+ERR ERROR (3) incorrect token after gate op
+ERR ERROR invalid infix expression: a & _
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e23 a b y
+ERR ERROR pindly io count is not an integer
+ERR ERROR in .subckt p02 a y
+ERR ERROR generating models for pindly
+ERR ERROR in instance u1
+ERR ERROR in .subckt p03 a y
+ERR ERROR generating models for pindly
+ERR ERROR in instance u1
+ERR ERROR in .subckt p04 a y
+ERR ERROR generating models for pindly
+ERR ERROR in instance u1
+ERR ERROR in .subckt p05 a y
+ERR ERROR generating models for pindly
+ERR ERROR in instance u1
+ERR ERROR in .subckt p06 a y
+ERR ERROR generating models for pindly
+ERR ERROR in instance u1
+ERR ERROR in .subckt p07 a y
+ERR ERROR generating models for pindly
+ERR ERROR in instance u1
+ERR ERROR in .subckt p08 a y
+ERR ERROR (4) incorrect token after '~'
+ERR ERROR invalid infix expression: ~~a
+ERR ERROR parsing logicexp
+ERR ERROR in instance u1
+ERR ERROR in .subckt e24 a b y
+EXIT 0
