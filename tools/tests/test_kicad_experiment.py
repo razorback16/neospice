@@ -141,3 +141,100 @@ def test_source_lines_count_newlines_not_vendor_form_feeds(tmp_path):
     assert len(manifest['cases']) == 1
     assert manifest['cases'][0]['source_line'] == 4
     assert manifest['cases'][0]['identity']['name'] == 's'
+
+
+def subckt_rows(tmp_path, text):
+    path = tmp_path / 'header.lib'
+    path.write_text(text)
+    return {row[0]: row for row in extract_subcircuits(path)}
+
+
+def x1_nodes(row):
+    """Node count of the fixture's X1 card (the tokens between X1 and the name)."""
+    card = next(l for l in make_subcircuit_test(*row).split('\n') if l.startswith('X1 '))
+    tokens = card.split()
+    return tokens.index(row[0]) - 1
+
+
+def test_one_line_subckt_header(tmp_path):
+    rows = subckt_rows(tmp_path, '.subckt S a b c PARAMS: gain=2 ; comment\nR1 a b 1k\n.ends\n'
+                                 '.subckt T x y z=1\nR1 x y 1k\n.ends\n')
+    assert rows['S'][1] == ['a', 'b', 'c'] and rows['S'][4] == {'gain': '2'}
+    assert rows['T'][1] == ['x', 'y'] and rows['T'][4] == {'z': '1'}
+    assert x1_nodes(rows['S']) == 3
+    assert make_subcircuit_test(*rows['S']).split('\n')[2].endswith(' S PARAMS: gain=2')
+
+
+def test_subckt_pins_continue_on_plus_lines(tmp_path):
+    # PSpice form: pins continue on '+' lines, then OPTIONAL: and PARAMS:.
+    rows = subckt_rows(tmp_path, '''.SUBCKT 74F673A Q0 Q1
++ CSBAR R/WBAR SI/O ; pin comment
++ OPTIONAL: DPWR=$G_DPWR DGND=$G_DGND
++ PARAMS: MNTYMXDLY=0 IO_LEVEL=0
+U1 inv DPWR DGND Q0 Q1 D0_GATE IO_STD
+.ENDS
+''')
+    name, ports, _, _, params = rows['74F673A']
+    assert ports == ['Q0', 'Q1', 'CSBAR', 'R/WBAR', 'SI/O']
+    # Default parameters come from the first line only; OPTIONAL: nodes are not wired.
+    assert params == {}
+    assert x1_nodes(rows[name]) == 5
+
+
+def test_subckt_pins_only_on_plus_lines(tmp_path):
+    # Every pin on '+' lines: '+' is not a pin and the first '+' line is not the only one.
+    rows = subckt_rows(tmp_path, '''.SUBCKT 74HCT283
++ A0 A1 B0
++ B1 CO
++ VCC VGND
++ PARAMS: vcc1={vcc}
+R1 A0 B0 1k
+.ENDS
+''')
+    assert rows['74HCT283'][1] == ['A0', 'A1', 'B0', 'B1', 'CO', 'VCC', 'VGND']
+
+
+def test_subckt_header_comments_as_ngspice47_stitches_them(tmp_path):
+    # inpcom.c:674-758 skips blank, '*', '#' and '$' lines between continuation
+    # lines; a line that starts with ';' (after leading blanks, readline drops
+    # them) ends the card. Checked with the ngspice 47 CLI: X1 with three nodes
+    # expands for J and fails "Too many parameters" for K.
+    rows = subckt_rows(tmp_path, '''.subckt J a b
+* comment
+
+  * indented comment
+# hash comment
+$ dollar comment
++ c
+.ends
+.subckt K a b
+   ; semicolon comment
++ c
+.ends
+''')
+    assert rows['J'][1] == ['a', 'b', 'c']
+    assert rows['K'][1] == ['a', 'b']
+
+
+def test_subckt_without_pins_has_no_fixture(tmp_path):
+    # The element line after a pinless header is not read as its pins.
+    rows = subckt_rows(tmp_path, '.SUBCKT Z\nD1 Hin Vcc Dd\n.ENDS\n')
+    assert rows['Z'][1] == []
+    assert make_subcircuit_test(*rows['Z']) is None
+
+
+def test_repeated_pins_are_tied_once(tmp_path):
+    # The Digital Logic A libraries list the family pins more than once
+    # (+ TTLin TTLout TTLin ...). Every declared pin gets an X1 node, and each
+    # distinct net gets one tie resistor: ngspice 47 stops at a second
+    # instance of the same name ("device already exists, bail out").
+    rows = subckt_rows(tmp_path, '''.subckt R a b
+* FAMILY
++ TTLin TTLout TTLin ttlin
+R1 a b 1k
+.ends
+''')
+    netlist = make_subcircuit_test(*rows['R'])
+    assert x1_nodes(rows['R']) == 6
+    ties = [l.split()[0].lower() for l in netlist.split('\n') if l.upper().startswith('R_')]
+    assert ties == ['r_ttlin', 'r_ttlout']

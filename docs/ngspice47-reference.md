@@ -221,7 +221,7 @@ These are tested behaviors, not a claim that every ngspice feature is supported.
 
 ## Remaining compatibility work
 
-The frozen corpus contains 67,359 fixture runs over 34,908 declaration cases.
+The frozen corpus contains 67,357 fixture runs over 34,907 declaration cases.
 Remaining mismatches, model binding, option coverage and evaluation grouping
 require investigation. See the [progress tracker](joss-progress.md) for evidence
 and unresolved findings, [VDMOS scope](vdmos-compatibility.md) for supported

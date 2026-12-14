@@ -1535,8 +1535,11 @@ std::vector<TokenizedLine> expand_instance(
             // called subcircuit (frontend/subckt.c:1672-1700, 1430-1470).
             // When the card has fewer nodes than that, the subcircuit name
             // itself is renamed, and the call fails as an unknown subcircuit
-            // (doit, "unknown subckt"). An untranslated digital body counts
-            // its OPTIONAL: keyword as a formal (see expand_instance).
+            // (doit, "unknown subckt"). When the card has fewer tokens after
+            // its name than that, gettok_node() runs out first and translate()
+            // stops with "Error: too few nodes: <card>" (subckt.c:1455-1463).
+            // An untranslated digital body counts its OPTIONAL: keyword as a
+            // formal (see expand_instance).
             {
                 const bool sub_digital = std::any_of(
                     sub_def.body.begin(), sub_def.body.end(),
@@ -1544,6 +1547,23 @@ std::vector<TokenizedLine> expand_instance(
                 const std::size_t sub_formals =
                     sub_def.ports.size() +
                     (!sub_def.optional_nodes.empty() && sub_digital ? 1 : 0);
+                std::string card = to_lower(line.tokens[0]);
+                std::size_t node_tokens = 0;  // gettok_node() tokens after the name
+                for (size_t i = 1; i < line.tokens.size(); ++i) {
+                    const std::string lower = to_lower(line.tokens[i]);
+                    card += ' ';
+                    card += lower;
+                    bool in_token = false;
+                    for (const char c : lower) {
+                        const bool sep = std::isspace(static_cast<unsigned char>(c)) ||
+                                         c == '(' || c == ')' || c == ',';
+                        if (!sep && !in_token) ++node_tokens;
+                        in_token = !sep;
+                    }
+                }
+                if (node_tokens < sub_formals)
+                    throw ParseError("Line " + std::to_string(line.line_number) +
+                                     ": Error: too few nodes: " + card);
                 if (subckt_pos - 1 < sub_formals) {
                     std::string text = instance_prefix + "." + x_name;
                     for (size_t i = 1; i < line.tokens.size(); ++i) {

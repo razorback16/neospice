@@ -1,0 +1,1463 @@
+{
+ "base_manifest": {
+  "cases": 34907,
+  "fixtures": 67357,
+  "schema": "neospice-kicad-inputs-v1",
+  "sha256": "c9ed03200a0f4fcfd4eb03a5f34281062e19ad9495b0a28ef759b3a00b4f033e"
+ },
+ "diagnostics": {
+  "in_scope_fixtures_with_xspice_digital_code_models": {
+   "isolated_driven": 153,
+   "primary": 153
+  },
+  "note": "XSPICE A devices with digital code models are not excluded by this criterion; they remain in the comparison accounting."
+ },
+ "exclusions": [
+  {
+   "case_ids": [
+    "case-v1-016b67d55c396e38159156cd3fafd3fc315422c955cc4711e4546876a62ea3bf",
+    "case-v1-02f14b70272b6258b74fc35a7a55392190246051e44c2c607c55767c5b7d96b4",
+    "case-v1-0306b0f4851664718cd1483a7aa6b523824a7b74d327f131c9ffe31a81537710",
+    "case-v1-030e32bce444aac366c64f32ae102ada0d08b0b59a23a7c3f78248fc590185a5",
+    "case-v1-0484399774ff8de83b1e578b56ac083900bf81732a82e083e5a1e9fe72d90b41",
+    "case-v1-0ab86bd6a18269a72274034bcac793364d122610135a40e03dd0d0cfd56856fa",
+    "case-v1-0d19802c5b0f78e0237e87162c910bf04a7b440bca693cc94298343b22e318f8",
+    "case-v1-0dabd157bcd71af2fcb48d9f91807b05a0258e35ecf079426006a4f5bda5eeac",
+    "case-v1-1137b9dc67f818b35a82e41613a3daf83edd4a94281cfb0219ad2bfd61e197bb",
+    "case-v1-1940a4f2bc2a20cab2bc12309fe9a8be2d65b0be498abc327e5fce2ebc96ede7",
+    "case-v1-1ba3421a15275abad81ede3f83f1a70c58375d817b8108d86b888ff5273350fe",
+    "case-v1-1f5bfa69130f5b8dfbb89714fb9382642f062b9c777c5b1da2a525ecff92b385",
+    "case-v1-20b0c216225ba72d396b2a2ce2f6916bdc5f7c61ad61791ab2698a3a2ac216ee",
+    "case-v1-2123c32da36571a2eeed46ee20342d6dd98f379db73aabf84a8c0333402d275d",
+    "case-v1-23a9460bfabf94a4cdc601f4404c6c276d17cb62f4349ac3193ee77fce9f22a0",
+    "case-v1-23bab7059c570bbceebda91c0c752d117554f890c1438b5d59c9c72807f3c1dc",
+    "case-v1-27434c964fce1921e669600d7e497eb744e8f66c5e92a5af233a8a8ba6cf9513",
+    "case-v1-29d20208557338ded4b480f1cce2f0e54776a22eac2286a30dd0f7ad5893e2ee",
+    "case-v1-33b241f99132fca47a95601196fdac544c670d895e21ff33be62f176bc144189",
+    "case-v1-33b297e54f5aa04e9cd2cce14c1c493a90224f81905bca749e30129db5809bb2",
+    "case-v1-3ac77e199644f42a24298fcfc9968c763c1ad9d470f0830e7d298eaf5426b7f4",
+    "case-v1-454e4c66d9c6bc60fc4f8536b5eb475931a2e32cbec9aae6789c435f9469adc9",
+    "case-v1-47939b983da48920a229080c6b394bc3488afe87695ca27ea6b8f62e119fd8ff",
+    "case-v1-4aaadb756e7701d0c2f86ed99d3b5929bfeb72775f25f60433d046d8d01a4e9a",
+    "case-v1-4b4d9c243537713897befeacccd4dbdf4cdbbc9c420c5db5a83831519142a41b",
+    "case-v1-53b18070d63fcd3c28c7259389fb52efe7e27f7a8e9b35ee3d808ba98d1de460",
+    "case-v1-56bcb867d36945d3aad909480ce46fd535579fe71f533e60298a21a293a6109c",
+    "case-v1-5bad0a87e79bf963a4db1ec1329c550299c3b1b7686c1abfb2d88db75386e38b",
+    "case-v1-5cf5efa009abdfe2f7e3d602b13ca6a4659e6163d37a564c77f5cc60fb338f2d",
+    "case-v1-5f8aa06afe79c74b6cbe2be9ec190c1ffabe4646d8e64233a472e535063c1bb7",
+    "case-v1-61117f5e9ad108d9fca1c61e52a901521bea215bbaeac45b32d5243a8ab3623c",
+    "case-v1-63625af9ba7b6f20acb3de91ef09ad91759e9b4bbf11ed249441fc9217734a4a",
+    "case-v1-68cd0c7d642a29767a6e0b9623afa3a31a0359b9d2641a11aab844827d8e8329",
+    "case-v1-6998a03f758ee63a5bccc9459d65c61f5a3d9e5e7d5d71c77428b7d0a4e3878d",
+    "case-v1-6b3fd041fe9844b3e394036d59a1c1b648447abf8613df7574f169697db974d1",
+    "case-v1-6c9815a0e27e885f82921e24ed6f7a543efcde8394ac5b52deafc191aceb1d1d",
+    "case-v1-6d403cde5933f931e3e6718b2e177dcb83f6a466ff4bcb0562c9fe1103e00df3",
+    "case-v1-7144ed67fc27bbf5b9be8f8c48a6f7996812a8384484fbdb06d9855316f6ca8b",
+    "case-v1-75ab50416f64ebde47465e87c84a6e06f6f990518685eca0a592aade2e403b17",
+    "case-v1-77c73412b50f90efdf972d4ec7be326a6e7c0f0004ddc0000deaa56bd04e0557",
+    "case-v1-7bb1b2cf8a66cabb21716601481184f52a7ee1d0d3143a0019e2c9c3ddf57821",
+    "case-v1-7c3c5ab60aacc251d2026e412306b6a0236ceb26bc55126b9be2cd406b5ad7d9",
+    "case-v1-7d1519f58c039a15f43c16b2deca4fd42201e91827e52a3e8592858ef1116644",
+    "case-v1-7ef266d950cfac2713a6d1105e4ffe32f8397adb8b9407edc2e16ce1174f7fe3",
+    "case-v1-7fa0d7e7c6b0537775395b4e0325f6622e6521071c52934563b85fa4600f0d4b",
+    "case-v1-8084426890f60e766c5169d319ab7ead33a1dbea0c116a82e795d4fdfce3385e",
+    "case-v1-83779222ecfa5e2dce4e1cec9b7187309a3c5e84d06a41e95386719c1d852a0b",
+    "case-v1-84d02a0e9a21154c1d19ca7b46038c0e313297f0c74f3855cb106179e5a19ed1",
+    "case-v1-86793d8a7acede141cc9035a8fcd437e3793ddd8a6935d97f9a972118807a013",
+    "case-v1-86e03238206443521e5503d17dd9a3fe69fd9013b27f4ccfcfbfb7c27977b4a8",
+    "case-v1-8811a63e69cdd94d9ab56a86e855fb9b281777e8cbb54678794d8022da29a1f3",
+    "case-v1-8fd7d582535bb97ad0a9ce83670f56aa32acd0002ce574a4b5c66245f484a990",
+    "case-v1-91af6430e764f96605dbd34533985d0ebe1df72c33b6ad92cf86608c4ccadaa5",
+    "case-v1-931169da34d4cc37b2c3dd548e76c25cb7cc47d7985d5d968b856dd9da6c0ddb",
+    "case-v1-9552a0f26f1499aa3cb350de5974e65b8656785c58a91a65f0e017b1df873c9f",
+    "case-v1-9663060e4e0c5db7f7ed2f545981cbb21bcc4200c5af8b3c9cf8910b8a822eb1",
+    "case-v1-97e77712808199e0cda8b8551157ba9fb4aae95dc406d4c5d4c6b80ad86f8002",
+    "case-v1-9978525120c426cbde5d8335ee51e45f8567cf9bf8f5b3833006f5130aa0575f",
+    "case-v1-9cf18e83d1a66242f4d123d2aee7bb561013784a72aa80f385ce01a31fcb8804",
+    "case-v1-9fe38618e8ae520c7bdcf25e6fbed213d3fd792fc1f55c44e68957b77270c6d4",
+    "case-v1-a526e3c5b82051d6257b54ae2bec50de28c5a70234c022a0d199db59bb415a0d",
+    "case-v1-abea9d9c0015801fa308f718621f77f6c9b4204a4270ab8da696245bf13439c2",
+    "case-v1-acf91b410d346d20e43d36f48e59c1609e83b49dc3604ce20cf6c3ff62c58fc2",
+    "case-v1-b1cd29473ed705232676dfe5b88ee9fc551d3244f044b1bc1b8085b8f2e7c5f7",
+    "case-v1-b9144acee966a7901ea4fa79a149879d5ae353e79b63b68f070c96aa34dd3523",
+    "case-v1-bbd9ec6e070dc5791e95e8dad40758e8470e0aed46b00f00947c5c4efd3229ed",
+    "case-v1-c064ea65857f294cf52840a504697f6d96c4276349afda85e5eb13f53cae3f44",
+    "case-v1-c483ef12f65aee48f6228269eba4b345251316ee2d29a32f5f12efcd85a40468",
+    "case-v1-c6480d144cbf63701bac1a1f0a66eccdbcc3f6beefb7bfc105529b591b5a7a70",
+    "case-v1-c6ac3a35167090717225eaa0e5aea36b08ec6013346557652b1f2d2d29d0bcc6",
+    "case-v1-c895ce76815938ceb1e1df30c8e4df57d6c9be00b84e739d25036d56274ee485",
+    "case-v1-cc1e9fab401b90bbf7de706949ee7db7bf3bbd5773a3f930011d55f2e3ad075f",
+    "case-v1-ccc6d3e052787b2978900ec94f9d66c45bec3d752eea14594e295dd9f801e2af",
+    "case-v1-cd3929bd46e2b71cd0bccf4bcec7bec11429d5ff48b4c9d7a25f4f73cd79a5e4",
+    "case-v1-cf0edcfd095e854c82c78f8a41d656a23009bdcb0ddd2418b5d4333ed0098d72",
+    "case-v1-da2f6db01b14fde52a751828ebcad11d8f8e9ceb25f53f68e7f08034b5091018",
+    "case-v1-db20d91e99857b6cde32c7e1bc9b686586ae47fa2475674a260987e878761963",
+    "case-v1-db2442a16f85c803ce13813508a29aeb8a3580951ee464119d74942f20f74559",
+    "case-v1-deb6d7ccdce3af9ec3087d09f1a2dee396910f61af91eb4143fbfcdae3c5e34f",
+    "case-v1-df0a66b5a47de4ddaf7f004da2ae92e7030dceeb8a4d94cd7e8f4ea59e7f7f68",
+    "case-v1-df694373fbe7ff5aae6044a6bd78d384102edbe0dd3c3b207f4419d9bacf9c81",
+    "case-v1-e330e0069d1d2f9762f1a90011fe498179b688112929d59a1b8ab7d9d2082c1f",
+    "case-v1-e3d61df92d267181f9ce8b196d8a8bc78698636332446e54a7dd0665a2d59498",
+    "case-v1-eb665bb15bbb7639429ff5b04856555bbaa0b52784a95382661d45332be9b8cc",
+    "case-v1-f0c89db1f7ba89a4e127af41a1e80f60d9db04bdb3c3867f25ed8311abe83a87",
+    "case-v1-f26189314b9781f074d72af62fbe5f74c4e2afc35f200ce1f627d317c03648d8",
+    "case-v1-f2fb933757aa6e4f9bec3e17730095e5bf607111c9460447bd2485e9a30507e8",
+    "case-v1-f312f411bc0fdfbf06db88c2e2fe88480376bb1a81a6e428336c85abc214d4d7",
+    "case-v1-f4778e81448030402986f26bf8e943f65068dcd4e4a4294dfebecd9998c1ba23"
+   ],
+   "cases": [
+    {
+     "case_id": "case-v1-016b67d55c396e38159156cd3fafd3fc315422c955cc4711e4546876a62ea3bf",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1563,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_hc"
+    },
+    {
+     "case_id": "case-v1-02f14b70272b6258b74fc35a7a55392190246051e44c2c607c55767c5b7d96b4",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1947,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_s_st"
+    },
+    {
+     "case_id": "case-v1-0306b0f4851664718cd1483a7aa6b523824a7b74d327f131c9ffe31a81537710",
+     "evidence": {
+      "card": "N1 AIN VEE",
+      "kind": "interface",
+      "line": 2487,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_100kz"
+    },
+    {
+     "case_id": "case-v1-030e32bce444aac366c64f32ae102ada0d08b0b59a23a7c3f78248fc590185a5",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1796,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_ls_nx"
+    },
+    {
+     "case_id": "case-v1-0484399774ff8de83b1e578b56ac083900bf81732a82e083e5a1e9fe72d90b41",
+     "evidence": {
+      "card": "O1 AN DGND",
+      "kind": "interface",
+      "line": 1540,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_hc_nx"
+    },
+    {
+     "case_id": "case-v1-0ab86bd6a18269a72274034bcac793364d122610135a40e03dd0d0cfd56856fa",
+     "evidence": {
+      "card": "O0 A DGND",
+      "kind": "interface",
+      "line": 21805,
+      "source": "corpus:uncategorized/spice_complete/anlg_dev.lib"
+     },
+     "file": "uncategorized/spice_complete/anlg_dev.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std_ad8170anad"
+    },
+    {
+     "case_id": "case-v1-0d19802c5b0f78e0237e87162c910bf04a7b440bca693cc94298343b22e318f8",
+     "evidence": {
+      "card": "O1 AIN 0",
+      "kind": "interface",
+      "line": 2091,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_4000b_st"
+    },
+    {
+     "case_id": "case-v1-0dabd157bcd71af2fcb48d9f91807b05a0258e35ecf079426006a4f5bda5eeac",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 330,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_std_oc"
+    },
+    {
+     "case_id": "case-v1-1137b9dc67f818b35a82e41613a3daf83edd4a94281cfb0219ad2bfd61e197bb",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 972,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_as00_st"
+    },
+    {
+     "case_id": "case-v1-1940a4f2bc2a20cab2bc12309fe9a8be2d65b0be498abc327e5fce2ebc96ede7",
+     "evidence": {
+      "card": "O0 A DGND",
+      "kind": "interface",
+      "line": 71670,
+      "source": "corpus:uncategorized/spice_complete/analog.lib"
+     },
+     "file": "uncategorized/spice_complete/analog.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std_ad"
+    },
+    {
+     "case_id": "case-v1-1ba3421a15275abad81ede3f83f1a70c58375d817b8108d86b888ff5273350fe",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1272,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_f"
+    },
+    {
+     "case_id": "case-v1-1f5bfa69130f5b8dfbb89714fb9382642f062b9c777c5b1da2a525ecff92b385",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 857,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_als000_oc"
+    },
+    {
+     "case_id": "case-v1-20b0c216225ba72d396b2a2ce2f6916bdc5f7c61ad61791ab2698a3a2ac216ee",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1679,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_hct"
+    },
+    {
+     "case_id": "case-v1-2123c32da36571a2eeed46ee20342d6dd98f379db73aabf84a8c0333402d275d",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 21831,
+      "source": "corpus:uncategorized/spice_complete/anlg_dev.lib"
+     },
+     "file": "uncategorized/spice_complete/anlg_dev.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_std_ad8170anad"
+    },
+    {
+     "case_id": "case-v1-23a9460bfabf94a4cdc601f4404c6c276d17cb62f4349ac3193ee77fce9f22a0",
+     "evidence": {
+      "card": "N1 A VSSRES",
+      "kind": "interface",
+      "line": 2601,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_555"
+    },
+    {
+     "case_id": "case-v1-23bab7059c570bbceebda91c0c752d117554f890c1438b5d59c9c72807f3c1dc",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1923,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_s"
+    },
+    {
+     "case_id": "case-v1-27434c964fce1921e669600d7e497eb744e8f66c5e92a5af233a8a8ba6cf9513",
+     "evidence": {
+      "card": "O1 AIN 0",
+      "kind": "interface",
+      "line": 2225,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_4000ub"
+    },
+    {
+     "case_id": "case-v1-29d20208557338ded4b480f1cce2f0e54776a22eac2286a30dd0f7ad5893e2ee",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 147,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoadefault_oc"
+    },
+    {
+     "case_id": "case-v1-33b241f99132fca47a95601196fdac544c670d895e21ff33be62f176bc144189",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 324,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_std"
+    },
+    {
+     "case_id": "case-v1-33b297e54f5aa04e9cd2cce14c1c493a90224f81905bca749e30129db5809bb2",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 312,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std_st"
+    },
+    {
+     "case_id": "case-v1-3ac77e199644f42a24298fcfc9968c763c1ad9d470f0830e7d298eaf5426b7f4",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1245,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_f_nx"
+    },
+    {
+     "case_id": "case-v1-454e4c66d9c6bc60fc4f8536b5eb475931a2e32cbec9aae6789c435f9469adc9",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 736,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_als00_oc"
+    },
+    {
+     "case_id": "case-v1-47939b983da48920a229080c6b394bc3488afe87695ca27ea6b8f62e119fd8ff",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 128,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atoddefault"
+    },
+    {
+     "case_id": "case-v1-4aaadb756e7701d0c2f86ed99d3b5929bfeb72775f25f60433d046d8d01a4e9a",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 703,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_als00_nx"
+    },
+    {
+     "case_id": "case-v1-4b4d9c243537713897befeacccd4dbdf4cdbbc9c420c5db5a83831519142a41b",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 464,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_ac"
+    },
+    {
+     "case_id": "case-v1-53b18070d63fcd3c28c7259389fb52efe7e27f7a8e9b35ee3d808ba98d1de460",
+     "evidence": {
+      "card": "N1 A VSSRES",
+      "kind": "interface",
+      "line": 2281,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_4000ub_oc"
+    },
+    {
+     "case_id": "case-v1-56bcb867d36945d3aad909480ce46fd535579fe71f533e60298a21a293a6109c",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1689,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_hct_nx"
+    },
+    {
+     "case_id": "case-v1-5bad0a87e79bf963a4db1ec1329c550299c3b1b7686c1abfb2d88db75386e38b",
+     "evidence": {
+      "card": "N1 AIN VEE",
+      "kind": "interface",
+      "line": 2477,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_100k"
+    },
+    {
+     "case_id": "case-v1-5cf5efa009abdfe2f7e3d602b13ca6a4659e6163d37a564c77f5cc60fb338f2d",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 575,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_act"
+    },
+    {
+     "case_id": "case-v1-5f8aa06afe79c74b6cbe2be9ec190c1ffabe4646d8e64233a472e535063c1bb7",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 946,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_as00"
+    },
+    {
+     "case_id": "case-v1-61117f5e9ad108d9fca1c61e52a901521bea215bbaeac45b32d5243a8ab3623c",
+     "evidence": {
+      "card": "O1 AIN 0",
+      "kind": "interface",
+      "line": 2069,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_4000b"
+    },
+    {
+     "case_id": "case-v1-63625af9ba7b6f20acb3de91ef09ad91759e9b4bbf11ed249441fc9217734a4a",
+     "evidence": {
+      "card": "N1 AIN VEE",
+      "kind": "interface",
+      "line": 2377,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_10k"
+    },
+    {
+     "case_id": "case-v1-68cd0c7d642a29767a6e0b9623afa3a31a0359b9d2641a11aab844827d8e8329",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1278,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_f_oc"
+    },
+    {
+     "case_id": "case-v1-6998a03f758ee63a5bccc9459d65c61f5a3d9e5e7d5d71c77428b7d0a4e3878d",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 595,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_act_st"
+    },
+    {
+     "case_id": "case-v1-6b3fd041fe9844b3e394036d59a1c1b648447abf8613df7574f169697db974d1",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 730,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_als00"
+    },
+    {
+     "case_id": "case-v1-6c9815a0e27e885f82921e24ed6f7a543efcde8394ac5b52deafc191aceb1d1d",
+     "evidence": {
+      "card": "O1 AN DGND",
+      "kind": "interface",
+      "line": 1529,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_hc"
+    },
+    {
+     "case_id": "case-v1-6d403cde5933f931e3e6718b2e177dcb83f6a466ff4bcb0562c9fe1103e00df3",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1966,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_s_oc"
+    },
+    {
+     "case_id": "case-v1-7144ed67fc27bbf5b9be8f8c48a6f7996812a8384484fbdb06d9855316f6ca8b",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 71694,
+      "source": "corpus:uncategorized/spice_complete/analog.lib"
+     },
+     "file": "uncategorized/spice_complete/analog.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_std_ad"
+    },
+    {
+     "case_id": "case-v1-75ab50416f64ebde47465e87c84a6e06f6f990518685eca0a592aade2e403b17",
+     "evidence": {
+      "card": "O0 A DGND",
+      "kind": "interface",
+      "line": 71670,
+      "source": "corpus:uncategorized/spice_complete/analog.lib"
+     },
+     "file": "uncategorized/spice_complete/analog.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std_ad"
+    },
+    {
+     "case_id": "case-v1-77c73412b50f90efdf972d4ec7be326a6e7c0f0004ddc0000deaa56bd04e0557",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1419,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_h_oc"
+    },
+    {
+     "case_id": "case-v1-7bb1b2cf8a66cabb21716601481184f52a7ee1d0d3143a0019e2c9c3ddf57821",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 209,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_stm_oc"
+    },
+    {
+     "case_id": "case-v1-7c3c5ab60aacc251d2026e412306b6a0236ceb26bc55126b9be2cd406b5ad7d9",
+     "evidence": {
+      "card": "O1 A VCC1",
+      "kind": "interface",
+      "line": 2461,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_100k"
+    },
+    {
+     "case_id": "case-v1-7d1519f58c039a15f43c16b2deca4fd42201e91827e52a3e8592858ef1116644",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1232,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_f"
+    },
+    {
+     "case_id": "case-v1-7ef266d950cfac2713a6d1105e4ffe32f8397adb8b9407edc2e16ce1174f7fe3",
+     "evidence": {
+      "card": "O1 A VCC1",
+      "kind": "interface",
+      "line": 2468,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_100k_nx"
+    },
+    {
+     "case_id": "case-v1-7fa0d7e7c6b0537775395b4e0325f6622e6521071c52934563b85fa4600f0d4b",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1935,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_s_nx"
+    },
+    {
+     "case_id": "case-v1-8084426890f60e766c5169d319ab7ead33a1dbea0c116a82e795d4fdfce3385e",
+     "evidence": {
+      "card": "O1 AIN 0",
+      "kind": "interface",
+      "line": 2236,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_4000ub_nx"
+    },
+    {
+     "case_id": "case-v1-83779222ecfa5e2dce4e1cec9b7187309a3c5e84d06a41e95386719c1d852a0b",
+     "evidence": {
+      "card": "O1 AIN 0",
+      "kind": "interface",
+      "line": 2080,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_4000b_nx"
+    },
+    {
+     "case_id": "case-v1-84d02a0e9a21154c1d19ca7b46038c0e313297f0c74f3855cb106179e5a19ed1",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1785,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_ls"
+    },
+    {
+     "case_id": "case-v1-86793d8a7acede141cc9035a8fcd437e3793ddd8a6935d97f9a972118807a013",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1699,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_hct_st"
+    },
+    {
+     "case_id": "case-v1-86e03238206443521e5503d17dd9a3fe69fd9013b27f4ccfcfbfb7c27977b4a8",
+     "evidence": {
+      "card": "N1 A VSSRES",
+      "kind": "interface",
+      "line": 2269,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_4000ub"
+    },
+    {
+     "case_id": "case-v1-8811a63e69cdd94d9ab56a86e855fb9b281777e8cbb54678794d8022da29a1f3",
+     "evidence": {
+      "card": "N1 A VSSRES",
+      "kind": "interface",
+      "line": 2123,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_4000b_oc"
+    },
+    {
+     "case_id": "case-v1-8fd7d582535bb97ad0a9ce83670f56aa32acd0002ce574a4b5c66245f484a990",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 470,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_ac_oc"
+    },
+    {
+     "case_id": "case-v1-91af6430e764f96605dbd34533985d0ebe1df72c33b6ad92cf86608c4ccadaa5",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 585,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_act_nx"
+    },
+    {
+     "case_id": "case-v1-931169da34d4cc37b2c3dd548e76c25cb7cc47d7985d5d968b856dd9da6c0ddb",
+     "evidence": {
+      "card": "O1 AIN VSS",
+      "kind": "interface",
+      "line": 2584,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_555_nx"
+    },
+    {
+     "case_id": "case-v1-9552a0f26f1499aa3cb350de5974e65b8656785c58a91a65f0e017b1df873c9f",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1569,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_hc_oc"
+    },
+    {
+     "case_id": "case-v1-9663060e4e0c5db7f7ed2f545981cbb21bcc4200c5af8b3c9cf8910b8a822eb1",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 141,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoadefault"
+    },
+    {
+     "case_id": "case-v1-97e77712808199e0cda8b8551157ba9fb4aae95dc406d4c5d4c6b80ad86f8002",
+     "evidence": {
+      "card": "O1 A VCC1",
+      "kind": "interface",
+      "line": 2361,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_10k"
+    },
+    {
+     "case_id": "case-v1-9978525120c426cbde5d8335ee51e45f8567cf9bf8f5b3833006f5130aa0575f",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1114,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_as000_oc"
+    },
+    {
+     "case_id": "case-v1-9cf18e83d1a66242f4d123d2aee7bb561013784a72aa80f385ce01a31fcb8804",
+     "evidence": {
+      "card": "N1 A VSSRES",
+      "kind": "interface",
+      "line": 2111,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_4000b"
+    },
+    {
+     "case_id": "case-v1-9fe38618e8ae520c7bdcf25e6fbed213d3fd792fc1f55c44e68957b77270c6d4",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 290,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std"
+    },
+    {
+     "case_id": "case-v1-a526e3c5b82051d6257b54ae2bec50de28c5a70234c022a0d199db59bb415a0d",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1390,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_h_nx"
+    },
+    {
+     "case_id": "case-v1-abea9d9c0015801fa308f718621f77f6c9b4204a4270ab8da696245bf13439c2",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 716,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_als00_st"
+    },
+    {
+     "case_id": "case-v1-acf91b410d346d20e43d36f48e59c1609e83b49dc3604ce20cf6c3ff62c58fc2",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 433,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_ac"
+    },
+    {
+     "case_id": "case-v1-b1cd29473ed705232676dfe5b88ee9fc551d3244f044b1bc1b8085b8f2e7c5f7",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 24690,
+      "source": "corpus:uncategorized/spice_complete/anlg_dev.lib"
+     },
+     "file": "uncategorized/spice_complete/anlg_dev.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_std_ad8320anad"
+    },
+    {
+     "case_id": "case-v1-b9144acee966a7901ea4fa79a149879d5ae353e79b63b68f070c96aa34dd3523",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 71694,
+      "source": "corpus:uncategorized/spice_complete/analog.lib"
+     },
+     "file": "uncategorized/spice_complete/analog.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_std_ad"
+    },
+    {
+     "case_id": "case-v1-bbd9ec6e070dc5791e95e8dad40758e8470e0aed46b00f00947c5c4efd3229ed",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 443,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_ac_nx"
+    },
+    {
+     "case_id": "case-v1-c064ea65857f294cf52840a504697f6d96c4276349afda85e5eb13f53cae3f44",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 203,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_stm"
+    },
+    {
+     "case_id": "case-v1-c483ef12f65aee48f6228269eba4b345251316ee2d29a32f5f12efcd85a40468",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1807,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_ls_st"
+    },
+    {
+     "case_id": "case-v1-c6480d144cbf63701bac1a1f0a66eccdbcc3f6beefb7bfc105529b591b5a7a70",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 690,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_als00"
+    },
+    {
+     "case_id": "case-v1-c6ac3a35167090717225eaa0e5aea36b08ec6013346557652b1f2d2d29d0bcc6",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 851,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_als000"
+    },
+    {
+     "case_id": "case-v1-c895ce76815938ceb1e1df30c8e4df57d6c9be00b84e739d25036d56274ee485",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 134,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atoddefault_nx"
+    },
+    {
+     "case_id": "case-v1-cc1e9fab401b90bbf7de706949ee7db7bf3bbd5773a3f930011d55f2e3ad075f",
+     "evidence": {
+      "card": "O1 AIN 0",
+      "kind": "interface",
+      "line": 2249,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_4000ub_st"
+    },
+    {
+     "case_id": "case-v1-ccc6d3e052787b2978900ec94f9d66c45bec3d752eea14594e295dd9f801e2af",
+     "evidence": {
+      "card": "O0 A DGND",
+      "kind": "interface",
+      "line": 24664,
+      "source": "corpus:uncategorized/spice_complete/anlg_dev.lib"
+     },
+     "file": "uncategorized/spice_complete/anlg_dev.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std_ad8320anad"
+    },
+    {
+     "case_id": "case-v1-cd3929bd46e2b71cd0bccf4bcec7bec11429d5ff48b4c9d7a25f4f73cd79a5e4",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1825,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_ls_oc"
+    },
+    {
+     "case_id": "case-v1-cf0edcfd095e854c82c78f8a41d656a23009bdcb0ddd2418b5d4333ed0098d72",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1413,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_h"
+    },
+    {
+     "case_id": "case-v1-da2f6db01b14fde52a751828ebcad11d8f8e9ceb25f53f68e7f08034b5091018",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1108,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_as000"
+    },
+    {
+     "case_id": "case-v1-db20d91e99857b6cde32c7e1bc9b686586ae47fa2475674a260987e878761963",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 986,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_as00"
+    },
+    {
+     "case_id": "case-v1-db2442a16f85c803ce13813508a29aeb8a3580951ee464119d74942f20f74559",
+     "evidence": {
+      "card": "O1 AN DGND",
+      "kind": "interface",
+      "line": 1551,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_hc_st"
+    },
+    {
+     "case_id": "case-v1-deb6d7ccdce3af9ec3087d09f1a2dee396910f61af91eb4143fbfcdae3c5e34f",
+     "evidence": {
+      "card": "O1 A VCC1",
+      "kind": "interface",
+      "line": 2368,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_10k_nx"
+    },
+    {
+     "case_id": "case-v1-df0a66b5a47de4ddaf7f004da2ae92e7030dceeb8a4d94cd7e8f4ea59e7f7f68",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 992,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_as00_oc"
+    },
+    {
+     "case_id": "case-v1-df694373fbe7ff5aae6044a6bd78d384102edbe0dd3c3b207f4419d9bacf9c81",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1379,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_h"
+    },
+    {
+     "case_id": "case-v1-e330e0069d1d2f9762f1a90011fe498179b688112929d59a1b8ab7d9d2082c1f",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 301,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_std_nx"
+    },
+    {
+     "case_id": "case-v1-e3d61df92d267181f9ce8b196d8a8bc78698636332446e54a7dd0665a2d59498",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1819,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_ls"
+    },
+    {
+     "case_id": "case-v1-eb665bb15bbb7639429ff5b04856555bbaa0b52784a95382661d45332be9b8cc",
+     "evidence": {
+      "card": "N1 A DGND",
+      "kind": "interface",
+      "line": 1960,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "dtoa_s"
+    },
+    {
+     "case_id": "case-v1-f0c89db1f7ba89a4e127af41a1e80f60d9db04bdb3c3867f25ed8311abe83a87",
+     "evidence": {
+      "card": "O1 AIN VSS",
+      "kind": "interface",
+      "line": 2573,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_555"
+    },
+    {
+     "case_id": "case-v1-f26189314b9781f074d72af62fbe5f74c4e2afc35f200ce1f627d317c03648d8",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 453,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_ac_st"
+    },
+    {
+     "case_id": "case-v1-f2fb933757aa6e4f9bec3e17730095e5bf607111c9460447bd2485e9a30507e8",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1258,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_f_st"
+    },
+    {
+     "case_id": "case-v1-f312f411bc0fdfbf06db88c2e2fe88480376bb1a81a6e428336c85abc214d4d7",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 959,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_as00_nx"
+    },
+    {
+     "case_id": "case-v1-f4778e81448030402986f26bf8e943f65068dcd4e4a4294dfebecd9998c1ba23",
+     "evidence": {
+      "card": "O1 A DGND",
+      "kind": "interface",
+      "line": 1401,
+      "source": "corpus:uncategorized/spice_complete/Digio.lib"
+     },
+     "file": "uncategorized/spice_complete/Digio.lib",
+     "flagged_variants": [
+      "isolated_driven",
+      "primary"
+     ],
+     "name": "atod_h_st"
+    }
+   ],
+   "cases_with_variant_disagreement": 0,
+   "category": "digital_interface",
+   "criterion": "A fixture is out of scope when its expanded subcircuit hierarchy (the deck, the files it includes, and every subcircuit body reachable through X instances) contains a PSpice digital interface device (an N or O instance with a DGTLNET= attribute). PSpice digital primitives (U instances) are compared and are not part of the criterion. A case is out of scope when any of its planned fixtures is. The test reads only the input netlist and library text; no simulator outcome is used.",
+   "criterion_id": "pspice-digital-interface-v2",
+   "excluded_cases": 89,
+   "excluded_fixtures_by_variant": {
+    "isolated_driven": 89,
+    "primary": 89
+   },
+   "implementation": {
+    "path": "tools/digital_scope.py",
+    "sha256": "0dc148453b6bfa9fb6b17cab84b21e553d550475e05ebc6d41efb0b646cbe54d"
+   },
+   "label": "out of scope: digital interface devices"
+  }
+ ],
+ "note": "Overlay on the frozen manifest named by base_manifest.sha256, which is unchanged. Excluded cases are reported as out of scope, never as a comparison status.",
+ "schema": "neospice-kicad-scope-v1"
+}

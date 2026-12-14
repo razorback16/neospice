@@ -15,6 +15,9 @@ of the signal names of every plot, and a hash of the reference column
 
   freeze  runs every deck twice. A deck whose two records differ is listed
           under "nondeterministic" with the differing fields and is not hashed.
+  refreeze  runs the KiCad decks of the listed cases twice with the binary that
+          froze the baseline (checked by SHA-256) and replaces their records,
+          after a regeneration of the KiCad inputs changed those fixtures only.
   check   runs every deck once and reports every difference from the baseline.
           A baseline success must be byte-identical. A baseline failure that
           now succeeds is reported as failure->success and must be listed in
@@ -35,12 +38,16 @@ Accepted outcome changes (--accepted-outcomes): {"schema": OUTCOME_SCHEMA,
 "entries": [...]}, each entry {"key", "kind", "category", "reason",
 "baseline_record" (record_hash of the frozen record), "record" (the exact new
 record, every field), "record_hash" (its record_hash), "ngspice47" (the
-ngspice 47 evidence: "exit", and "message" for a success-to-failure entry,
-"values" for a raw-change entry)}. Kinds:
+ngspice 47 evidence: "exit", and "message" for a success-to-failure or
+raw-change-ngspice47-fails entry, "values" for a raw-change entry)}. Kinds:
   success-to-failure  a frozen success whose new record is a failure (no raw
                       file), as ngspice 47 fails on the same deck;
   raw-change          a frozen success that still succeeds with another raw
-                      file, whose values are ngspice 47's.
+                      file, whose values are ngspice 47's;
+  raw-change-ngspice47-fails
+                      a frozen success that still succeeds with another raw
+                      file, on a deck that ngspice 47 fails (a nonzero integer
+                      exit status and its message).
 `check` passes such a deck only when the frozen record has the listed hash and
 the new record is exactly the listed one. Any other change of a success still
 fails, and so does an entry whose change did not happen. A deck is listed in
@@ -74,7 +81,7 @@ DEFAULT_ACCEPTED = REPO / 'docs/evidence/mixed-signal/accepted-log-changes.json'
 ACCEPTED_SCHEMA = 'neospice-accepted-log-changes-v1'
 DEFAULT_OUTCOMES = REPO / 'docs/evidence/mixed-signal/accepted-outcome-changes.json'
 OUTCOME_SCHEMA = 'neospice-accepted-outcome-changes-v1'
-OUTCOME_KINDS = ('success-to-failure', 'raw-change')
+OUTCOME_KINDS = ('success-to-failure', 'raw-change', 'raw-change-ngspice47-fails')
 FIELDS = ('exit', 'raw', 'io', 'signals', 'grid')
 
 
@@ -188,8 +195,16 @@ def repo_decks():
     return [REPO / n for n in names if (REPO / n).is_file()]
 
 
-def build_jobs(args):
-    """{key: callable(neospice) -> record} for the whole population."""
+def build_jobs(args, population=None):
+    """{key: callable(neospice) -> record} for the whole population.
+
+    A scope overlay names the manifest it was built on. When the KiCad inputs
+    are another manifest whose case or fixture count differs from the scope's
+    (a regenerated manifest that dropped a case), the scope is accepted only
+    when `population` accepts the set of KiCad deck keys it gives: `check`
+    requires exactly the frozen KiCad decks, `refreeze` the frozen decks
+    outside the re-frozen cases.
+    """
     jobs = {}
     tokens = [('<REPO>', str(REPO))]
     for deck in repo_decks():
@@ -198,7 +213,7 @@ def build_jobs(args):
     if args.kicad_inputs:
         inputs, corpus = Path(args.kicad_inputs).resolve(), Path(args.kicad_corpus).resolve()
         manifest = json.loads((inputs / 'manifest.json').read_text())
-        excluded = set()
+        excluded, counts_differ = set(), False
         if args.kicad_scope:
             scope = json.loads(Path(args.kicad_scope).read_text())
             manifest_sha = hashlib.sha256((inputs / 'manifest.json').read_bytes()).hexdigest()
@@ -208,11 +223,13 @@ def build_jobs(args):
                 # The manifest embeds the SHA-256 of the generator sources, so it
                 # differs whenever tools/compare_kicad_models.py or its siblings
                 # changed. Case IDs do not depend on them: accept the scope when
-                # the case and fixture counts agree and every excluded ID exists.
+                # every excluded ID exists and the case and fixture counts agree
+                # (or, after a case left the manifest, the population check below).
                 ids = {c['case_id'] for c in manifest['cases']}
                 fixtures = sum(len(c['fixtures']) for c in manifest['cases'])
-                if (base['cases'], base['fixtures']) != (len(ids), fixtures) or not excluded <= ids:
+                if not excluded <= ids:
                     raise SystemExit('scope names a different input manifest')
+                counts_differ = (base['cases'], base['fixtures']) != (len(ids), fixtures)
         ktokens = [('<CORPUS>', str(corpus)), ('<ASSETS>', str(inputs / 'assets'))]
         for case in manifest['cases']:
             if case['case_id'] in excluded:
@@ -221,6 +238,9 @@ def build_jobs(args):
                 key = f"kicad/{case['case_id']}/{item['variant']}"
                 template = inputs / item['assets']['netlist']['path']
                 jobs[key] = (lambda n, t=template: run_kicad(n, t, corpus, inputs, ktokens))
+        if counts_differ and (population is None or
+                              not population({k for k in jobs if k.startswith('kicad/')})):
+            raise SystemExit('scope names a different input manifest')
     return jobs
 
 
@@ -261,6 +281,42 @@ def freeze(args):
     neospice = Path(args.neospice).resolve()
     jobs = build_jobs(args)
     runs = run_all(jobs, neospice, args.jobs, 2)
+    decks, nondeterministic = classify_runs(runs)
+    counts = deck_counts(decks, nondeterministic)
+    baseline = dict(
+        schema=SCHEMA, **source_state(),
+        neospice_sha256=file_sha(neospice),
+        command='neospice DECK [-D ngbehavior=psa for kicad/ keys] -o RAW',
+        timeout_seconds=TIMEOUT_SECONDS,
+        kicad=dict(manifest_sha256=file_sha(Path(args.kicad_inputs) / 'manifest.json'),
+                   scope_sha256=file_sha(args.kicad_scope) if args.kicad_scope else None)
+        if args.kicad_inputs else None,
+        fields=list(FIELDS), counts=counts,
+        nondeterministic=nondeterministic, decks=decks)
+    write_baseline(args.output, baseline)
+    print(json.dumps(counts, indent=2))
+    print(f'nondeterministic: {len(nondeterministic)}')
+    return 0
+
+
+def deck_counts(decks, nondeterministic):
+    """{'kicad'|'repo': {total, success, failure, nondeterministic}}."""
+    counts = {}
+    for key, value in list(decks.items()) + [(k, None) for k in nondeterministic]:
+        source = 'kicad' if key.startswith('kicad/') else 'repo'
+        c = counts.setdefault(source, dict(total=0, success=0, failure=0, nondeterministic=0))
+        c['total'] += 1
+        if value is None:
+            c['nondeterministic'] += 1
+        elif value[0] == 0 and value[1] is not None:
+            c['success'] += 1
+        else:
+            c['failure'] += 1
+    return counts
+
+
+def classify_runs(runs):
+    """(decks, nondeterministic) from {key: [first, second]} records."""
     decks, nondeterministic = {}, {}
     for key in sorted(runs):
         first, second = runs[key]
@@ -274,40 +330,80 @@ def freeze(args):
             nondeterministic[key] = dict(
                 differing=[f for f in FIELDS if first[f] != second[f]],
                 reason='two runs of the same binary on the same deck differ')
-    counts = {}
-    for key, value in list(decks.items()) + [(k, None) for k in nondeterministic]:
-        source = 'kicad' if key.startswith('kicad/') else 'repo'
-        c = counts.setdefault(source, dict(total=0, success=0, failure=0, nondeterministic=0))
-        c['total'] += 1
-        if value is None:
-            c['nondeterministic'] += 1
-        elif value[0] == 0 and value[1] is not None:
-            c['success'] += 1
-        else:
-            c['failure'] += 1
-    baseline = dict(
-        schema=SCHEMA, **source_state(),
-        neospice_sha256=file_sha(neospice),
-        command='neospice DECK [-D ngbehavior=psa for kicad/ keys] -o RAW',
-        timeout_seconds=TIMEOUT_SECONDS,
-        kicad=dict(manifest_sha256=file_sha(Path(args.kicad_inputs) / 'manifest.json'),
-                   scope_sha256=file_sha(args.kicad_scope) if args.kicad_scope else None)
-        if args.kicad_inputs else None,
-        fields=list(FIELDS), counts=counts,
-        nondeterministic=nondeterministic, decks=decks)
-    out = Path(args.output)
+    return decks, nondeterministic
+
+
+HEADER = ('schema', 'commit', 'branch', 'neospice_sha256', 'command', 'timeout_seconds',
+          'kicad', 'refrozen', 'fields', 'counts', 'nondeterministic')
+
+
+def write_baseline(path, baseline):
+    """One header field per line, then one deck per line, in key order."""
+    out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open('w') as fh:
         fh.write('{\n')
-        for name in ('schema', 'commit', 'branch', 'neospice_sha256', 'command', 'timeout_seconds',
-                     'kicad', 'fields', 'counts', 'nondeterministic'):
-            fh.write(f'{json.dumps(name)}: {json.dumps(baseline[name], sort_keys=True)},\n')
+        for name in HEADER:
+            if name in baseline:
+                fh.write(f'{json.dumps(name)}: {json.dumps(baseline[name], sort_keys=True)},\n')
         fh.write('"decks": {\n')
         fh.write(',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}'
-                            for k, v in sorted(decks.items())))
+                            for k, v in sorted(baseline['decks'].items())))
         fh.write('\n}\n}\n')
-    print(json.dumps(counts, indent=2))
-    print(f'nondeterministic: {len(nondeterministic)}')
+
+
+def refreeze(args):
+    """Re-freeze the KiCad decks of the listed cases with the binary that froze the baseline.
+
+    For regenerated KiCad inputs whose fixtures changed for the listed cases
+    only. The binary must be the frozen one (same SHA-256), so a re-frozen
+    record still means "the result before the mixed-signal work". Every deck of
+    a listed case is run twice, as `freeze` does; a listed case that no longer
+    has a fixture loses its decks. Outside the listed cases the KiCad
+    population must be unchanged. The baseline records each re-freeze under
+    "refrozen".
+    """
+    path = Path(args.baseline)
+    baseline = json.loads(path.read_text())
+    if baseline.get('schema') != SCHEMA:
+        raise SystemExit('unsupported baseline schema')
+    neospice = Path(args.neospice).resolve()
+    if file_sha(neospice) != baseline['neospice_sha256']:
+        raise SystemExit(f'{neospice} is not the binary that froze the baseline '
+                         f"(SHA-256 {baseline['neospice_sha256']})")
+    if not args.kicad_inputs:
+        raise SystemExit('refreeze needs --kicad-inputs and --kicad-corpus')
+    listed = set(json.loads(Path(args.cases).read_text()))
+
+    def outside(keys):
+        return {k for k in keys if k.startswith('kicad/') and k.split('/')[1] not in listed}
+    frozen_keys = set(baseline['decks']) | set(baseline['nondeterministic'])
+
+    def population(keys):
+        return outside(keys) == outside(frozen_keys)
+    jobs = build_jobs(args, population)
+    if not population(set(jobs)):
+        raise SystemExit('the KiCad population outside the listed cases changed')
+    rerun = {k: v for k, v in jobs.items() if k.startswith('kicad/') and k.split('/')[1] in listed}
+    runs = run_all(rerun, neospice, args.jobs, 2)
+    decks, nondeterministic = classify_runs(runs)
+    stale = sorted(k for k in frozen_keys if k.startswith('kicad/') and k.split('/')[1] in listed)
+    removed = sorted(set(stale) - set(rerun))
+    for key in stale:
+        baseline['decks'].pop(key, None)
+        baseline['nondeterministic'].pop(key, None)
+    baseline['decks'].update(decks)
+    baseline['nondeterministic'].update(nondeterministic)
+    baseline['nondeterministic'] = dict(sorted(baseline['nondeterministic'].items()))
+    baseline['counts'] = deck_counts(baseline['decks'], baseline['nondeterministic'])
+    manifest_sha = file_sha(Path(args.kicad_inputs) / 'manifest.json')
+    baseline['kicad'] = dict(baseline['kicad'], manifest_sha256=manifest_sha)
+    baseline.setdefault('refrozen', []).append(dict(
+        manifest_sha256=manifest_sha, reason=args.reason, cases=len(listed),
+        decks_rerun=len(rerun), nondeterministic=sorted(nondeterministic), decks_removed=removed))
+    write_baseline(args.output, baseline)
+    print(json.dumps(dict(decks_rerun=len(rerun), decks_removed=removed,
+                          nondeterministic=sorted(nondeterministic), counts=baseline['counts']), indent=2))
     return 0
 
 
@@ -381,6 +477,13 @@ def load_outcomes(path, frozen, accepted):
             if not is_success(old) or is_success(record) or record['raw'] is not None \
                     or not evidence.get('message'):
                 raise SystemExit(f'{path}: entry {key}: not a success-to-failure entry with evidence')
+        elif entry['kind'] == 'raw-change-ngspice47-fails':
+            exit_status = evidence['exit']
+            if not is_success(old) or not is_success(record) or record['raw'] == old['raw'] \
+                    or not isinstance(exit_status, int) or isinstance(exit_status, bool) \
+                    or exit_status == 0 or not evidence.get('message'):
+                raise SystemExit(f'{path}: entry {key}: not a raw change on a deck that '
+                                 'ngspice 47 fails, with its exit status and message')
         else:
             if not is_success(old) or not is_success(record) or record['raw'] == old['raw'] \
                     or not evidence.get('values'):
@@ -449,7 +552,8 @@ def check(args):
     if baseline.get('schema') != SCHEMA:
         raise SystemExit('unsupported baseline schema')
     neospice = Path(args.neospice).resolve()
-    jobs = build_jobs(args)
+    frozen_kicad = {k for k in [*baseline['decks'], *baseline['nondeterministic']] if k.startswith('kicad/')}
+    jobs = build_jobs(args, lambda keys: keys == frozen_kicad)
     skip = set(baseline['nondeterministic'])
     runs = run_all({k: v for k, v in jobs.items() if k not in skip}, neospice, args.jobs, 1)
     current = {k: v[0] for k, v in runs.items()}
@@ -486,7 +590,7 @@ def check(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('action', choices=('freeze', 'check'))
+    parser.add_argument('action', choices=('freeze', 'check', 'refreeze'))
     parser.add_argument('--neospice', type=Path, default=REPO / 'build/neospice')
     parser.add_argument('--kicad-inputs', type=Path, help='frozen inputs from kicad_experiment.py freeze')
     parser.add_argument('--kicad-corpus', type=Path, help='KiCad Models directory of the pinned revision')
@@ -498,12 +602,21 @@ def main(argv=None):
                         help='check: accepted log changes (JSON); none when omitted')
     parser.add_argument('--accepted-outcomes', type=Path, default=None,
                         help='check: accepted outcome changes (JSON); none when omitted')
+    parser.add_argument('--cases', type=Path,
+                        help='refreeze: JSON list of the KiCad case IDs whose fixtures changed')
+    parser.add_argument('--reason', help='refreeze: why the listed fixtures changed')
     parser.add_argument('--jobs', type=int, default=8)
     args = parser.parse_args(argv)
     if bool(args.kicad_inputs) != bool(args.kicad_corpus):
         parser.error('--kicad-inputs and --kicad-corpus go together')
     if not 1 <= args.jobs <= 16:
         parser.error('--jobs must be 1..16')
+    if args.action == 'refreeze':
+        if not (args.cases and args.reason):
+            parser.error('refreeze needs --cases and --reason')
+        if args.output == DEFAULT_BASELINE and args.baseline != DEFAULT_BASELINE:
+            args.output = args.baseline
+        return refreeze(args)
     return freeze(args) if args.action == 'freeze' else check(args)
 
 

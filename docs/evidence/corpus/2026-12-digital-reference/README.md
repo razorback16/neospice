@@ -18,20 +18,20 @@ instrumented CLI with its traces. Design: section 5 of
 The 2,231 exclusions are the case IDs of
 `../2026-11-04-digital-scope/scope-digital-v1.json`.
 
-Input provenance. The archived asset manifest (`c2c94732...`, 99 MB) is not in the
-repository, so the manifest was regenerated with the frozen generator
-(`tools/kicad_experiment.py freeze`, corpus revision `a8688952...`,
-generator file hashes recorded in `summary.json`, equal to the manifest's).
-The regenerated manifest has `sha256 7c205dd8...e1cf`; it has the same 34,908 cases
-and 67,359 fixtures as the scope's `base_manifest`, and contains all 2,231
-scope case IDs. Its hash differs from `c2c94732...`; the generator hashes recorded in the manifest
-include `compare_kicad_models.py` and `kicad_experiment.py`, which changed after
-the archived manifest was written (the earlier diff in
-`../2026-11-04-ngonly-investigation/data/manifest-diff.json` shows a hash change
-of the same kind with unchanged fixture IDs). Fixture equality with the archived
-manifest cannot be shown, because that manifest is missing. Every record carries `fixture_id` (the manifest's hash of the
-fixture assets), `netlist_sha256` (of the template) and `deck_sha256` (of the deck
-written to `in.cir`, with the corpus and asset paths filled in).
+Input provenance. The fixtures are those of the frozen KiCad inputs
+`third_party/mixed-signal-baseline/kicad-inputs` (manifest `c9ed0320...0f4b033e`,
+`tools/kicad_experiment.py freeze`, corpus revision `a8688952...`; generator file
+hashes recorded in `summary.json`, equal to the manifest's). The 2,231 scope
+case IDs are all cases of the manifest. 825 of the 2,384 cases (750 `U`, 75 `A`)
+have the fixtures with the full subcircuit pin list, with one tie resistor per
+distinct pin name (`../2026-12-14-subckt-pins/`); their records, goldens and
+traces were made again, and every record, text-golden index entry and trace of
+the other 1,559 cases is byte for byte the one made from the previous fixtures
+(apart from the 91 `dig167.lib` traces below). Every record
+carries `fixture_id` (the manifest's hash of the fixture assets), `netlist_sha256`
+(of the template) and `deck_sha256` (of the deck written to `in.cir`, with the
+corpus and asset paths filled in; the inputs were at
+`/tmp/claude-1000/s/179245163916/scratchpad/p0-baseline/inputs`).
 
 Regenerate (the tools verify the corpus and every asset hash):
 
@@ -78,49 +78,58 @@ the stream it appeared on (stderr) and the stage in which the golden run stopped
 
 | Category | Variant | Cases | completed_op | of which duplicate labels | too few ports | too many ports | other failure |
 |---|---|---:|---:|---:|---:|---:|---:|
-| U | primary | 2,142 | 1,340 | 742 | 542 | 227 | 33 |
-| U | isolated_driven | 2,142 | 1,340 | 742 | 545 | 227 | 30 |
+| U | primary | 2,142 | 2,071 | 1,296 | 25 | 0 | 46 |
+| U | isolated_driven | 2,142 | 2,071 | 1,296 | 26 | 0 | 45 |
 | N/O | primary | 89 | 0 | 0 | 0 | 0 | 89 |
 | N/O | isolated_driven | 89 | 0 | 0 | 0 | 0 | 89 |
-| U+N/O | primary | 2,231 | 1,340 | 742 | 542 | 227 | 122 |
-| U+N/O | isolated_driven | 2,231 | 1,340 | 742 | 545 | 227 | 119 |
-| A | primary | 153 | 77 | 17 | 75 | 0 | 1 |
-| A | isolated_driven | 153 | 77 | 17 | 75 | 0 | 1 |
+| U+N/O | primary | 2,231 | 2,071 | 1,296 | 25 | 0 | 135 |
+| U+N/O | isolated_driven | 2,231 | 2,071 | 1,296 | 26 | 0 | 134 |
+| A | primary | 153 | 144 | 63 | 0 | 0 | 9 |
+| A | isolated_driven | 153 | 144 | 63 | 0 | 0 | 9 |
 
-### Comparison with the design's table
+328 primary runs complete with a rejected-by-default definition message
+(`suppressed_failure_class = reported_error`: `dig381.lib` 215, `Digdemo.lib`
+113); 116 primary completed runs also wrote a transient plot (`dig167.lib`), kept
+in `extra_analyses` and never mixed into the OP columns; the 89 `N/O` cases all
+fail (excluded interface). Exit codes over the 4,768 runs: 4,430 exit 0, 268
+exit 1, 70 exit -11. There is no timeout.
 
-| Design (per variant) | Completed | Duplicate DAC labels | Too few | Too many | Measured |
-|---|---:|---:|---:|---:|---|
-| 2,231 excluded, primary | 1,340 | 742 | 542 | 227 | identical |
-| 2,231 excluded, driven | 1,340 | 742 | 545 | 227 | identical |
-| 153 `A`, primary | 77 | 17 | 75 | 0 | identical |
-| 153 `A`, driven | 77 | 17 | 75 | 0 | identical |
-
-No difference. Further numbers that the design states: 187 primary runs complete
-with a rejected-by-default definition message (`suppressed_failure_class =
-reported_error`: `Digdemo.lib`, `dig381.lib`); 91 primary completed runs also wrote a
-transient plot (`dig167.lib`), kept in `extra_analyses` and never mixed into the OP
-columns; the 89 `N/O` cases all fail (excluded interface). Exit codes over the 4,768
-runs: 2,834 exit 0, 240 exit 1, 1,694 exit -11. There is no timeout.
-
-The 'other failure' runs (122 + 119 for U and N/O, 1 + 1 for A) by golden stage:
-`N/O` 174 in expansion and 4 in reading; `U` 40 in the analysis (singular matrix at
-`auto_dac*#branch`, convergence, a `bstmt_postfix` syntax error), 12 in binding (`unable
-to find tmodel`), 8 in reading (UTF-8 syntax error in the deck), 3 in expansion
-(exit -11, `can't find model`, a redefined `.subckt`); `A` 2 in expansion: `54hc393`
-(`Cannot compute substitute` at the `d_state` model `ls_count16`, `.model` line 1081 of
-`54hcxx.lib`), which is the design's `d_state` case that fails before reaching the
-model.
+The 'other failure' runs (135 + 134 for U and N/O, 9 + 9 for A) by golden
+stage:
+- `N/O`: 174 in expansion and 4 in reading.
+- `U`: 62 in the analysis (singular matrix at `auto_dac*#branch`, "Timestep
+  too small" or "iteration limit reached" in the `.op`, a `bstmt_postfix`
+  syntax error), 12 in binding (`unable to find tmodel`), 8 in reading (UTF-8
+  syntax error in the deck), 9 in expansion (exit -11: `can't find model`,
+  `unknown subckt` for the `nand_ad` and `nand_ad8320anad` calls of the
+  `analog.lib` and `anlg_dev.lib` multiplexers, a redefined `.subckt`).
+- `A`: 4 in binding (`54hc259`, `54ALS259`): the line `FAMILY TTLin ...`
+  without `*` after the pin list is an F card, which ngspice 47 turns into a
+  POLY source whose coefficients are the family names, `MIF-ERROR - model:
+  a$poly$f.x1.family - Bad real value`. 14 in expansion: the `251` multiplexers (`54ALS251`, `54act251`,
+  `54hc251`, `MC54F251`, `MC74F251`) fail "too few nodes" at their internal
+  `xmux` call of the `151` subcircuit (exit -11), and `54hc164` and `54hc393`
+  stop with `Cannot compute substitute` at their `d_state` models (`54hc393`
+  at `ls_count16`, `.model` line 1081 of `54hcxx.lib`: the design's `d_state`
+  case that fails before reaching the model).
 
 ### Port-count failures and the segfault
 
-All 1,691 port-count runs (`U`: 769 primary + 772 driven; `A`: 75 + 75) print the message on stderr, are in stage `expand` (the
-`Circuit:` line is printed, `TRANS_OUT` is printed where the library has translated
-subcircuits, no expanded listing and no auto-bridge deck exist) and end with
-**exit -11** (SIGSEGV after the message, in the `-n -b` comparison run). The text
-golden run (pipe mode) survives the same error and prints `Error: no circuit
-loaded.`. The classification used the message, stream and stage; the segfault is
-recorded as the exit status and was not used to classify.
+All 51 port-count runs are `U` runs (25 primary + 26 driven), all "Too few
+parameters": `digpld.lib` PALs, `74HC147`/`74HC148` (`Digdemo.lib`),
+`74LS589`/`74F552` (`dig381.lib`), `10136`/`10137` (`ecl.lib`), `nand_AD`
+(`analog.lib`) and, in the driven variant, `nand_ad8320anad` (`anlg_dev.lib`;
+its primary variant stops earlier on a UTF-8 error). Their `.subckt` cards
+declare `OPTIONAL:` nodes and ngspice 47 does not translate the subcircuit (a primitive or an analog element that it
+does not convert), so the `optional:` section stays and its nodes count as
+pins; the fixtures do not wire `OPTIONAL:` nodes. Every port-count run prints
+the message on stderr, is in stage `expand` (the `Circuit:` line is printed,
+`TRANS_OUT` is printed where the library has translated subcircuits, no
+expanded listing and no auto-bridge deck exist) and ends with **exit -11**
+(SIGSEGV after the message, in the `-n -b` comparison run). The text golden
+run (pipe mode) survives the same error and prints `Error: no circuit
+loaded.`. The classification used the message, stream and stage; the segfault
+is recorded as the exit status and was not used to classify.
 
 ## Text goldens (task 0.6)
 
@@ -156,21 +165,23 @@ Per case and variant the index (`text-goldens/index.jsonl`) lists the blobs of
 expand` output), `last_stage` and the harness's. A blob exists exactly for the stages
 the run printed, so a case that stops earlier has no later-stage golden. Texts are
 stored once per distinct content (`blobs/<sha256>.txt.gz`, because the
-whole-library includes make most cases share them: 5,199 blobs for 4,768 cases,
-24 MB). `python3 tools/digital_text_goldens.py materialize --out text-goldens --case
+whole-library includes make most cases share them: 7,259 blobs for 4,768 cases,
+4.8 MB compressed). `python3 tools/digital_text_goldens.py materialize --out text-goldens --case
 <case_id>.<variant> --dest DIR` writes the per-case `trans_out.txt`, `autobridge.txt`,
 `expand.txt`. Corpus, asset and run directories are replaced by `<corpus>`,
 `<assets>` and `<run>`.
 
 `golden_last_stage`: `Circuit:` printed means reading and translation finished; a
 `listing expand` output means expansion finished; a complete OP plot means `op`.
-Counts: `op` 2,874 (completed 2,834 + 40 analysis failures), `expand` 1,870
-(port-count 1,691, `N/O` 174, 3 others, 2 `A`), `bind` 12, `read` 12. The harness's
-message-based `last_stage` calls those 12 reads `expand` (`infer_last_stage` is
-only a text heuristic); the evidence-based value is `golden_last_stage`. No case
-stopped in `translate` or `bridge` by this evidence (the bridge step is observable only as the
-auto-bridge deck, which exists in all 2,874 `op` runs).
-Goldens present: `trans_out` 4,382, `expand` 2,886, `autobridge` 2,874.
+Counts: `op` 4,492 (completed 4,430 + 62 analysis failures), `expand` 248
+(port-count 51, `N/O` 174, 9 other `U`, 14 `A`), `bind` 16 (12 `U`, 4 `A`),
+`read` 12. The harness's message-based `last_stage` calls those 12 reads
+`expand`, the 4 `A` binds `expand` and 10 expansions `unknown`
+(`infer_last_stage` is only a text heuristic); the evidence-based value is
+`golden_last_stage`. No case stopped in `translate` or `bridge` by this
+evidence (the bridge step is observable only as the auto-bridge deck, which
+exists in all 4,492 `op` runs and in the 4 `A` binding failures).
+Goldens present: `trans_out` 4,382, `expand` 4,508, `autobridge` 4,496.
 
 Repeatability: two full runs produced identical directories (`diff -r`).
 
@@ -182,15 +193,22 @@ once with `NGSPICE_EVT_TRACE` set (normalized raw payload in column order, names
 exit status, stdout and stderr equal to the first unpatched run).
 
 **4,768 of 4,768 pass; 0 not repeatable; 0 trace-build differences** (including the
-1,694 exit -11 runs, whose status and diagnostics are equal in all three runs).
+70 exit -11 runs, whose status and diagnostics are equal in all three runs).
 `gate-summary.json` has each deck's hash, normalized raw SHA-256, trace SHA-256
 and record counts.
 
-Storage: the compressed traces total 28 MB, below the 150 MB limit, so they are in
+Storage: the compressed traces total 19 MB, below the 150 MB limit, so they are in
 `traces/` (`<case>.<variant>.trace.jsonl.gz` and `.history.jsonl.gz`, reproducible gzip
-without name or time stamp). 2,874 cases write a trace (the runs that reach the
-analysis: 2,834 completed + 40 analysis failures); the others stop earlier and
+without name or time stamp). 4,492 cases write a trace (the runs that reach the
+analysis: 4,430 completed + 62 analysis failures); the others stop earlier and
 write none.
+
+The traces are from the trace build of `third_party/ngspice47-trace` that also
+writes the transient records (`docs/ngspice47-reference.md`). The 116
+`dig167.lib` primary runs that run the library's transient after the `.op` have
+its `clr_break` records. For the 91 of them whose fixtures did not change, these
+records and the record numbers `n` are the only difference from the traces and
+histories of the earlier trace build.
 
 ## Comparison with neospice (task 2.11)
 

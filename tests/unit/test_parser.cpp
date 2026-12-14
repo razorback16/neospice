@@ -769,3 +769,63 @@ TEST(Parser, OutOfRangeIntegerModelParameterIsRejected) {
                               ".model NMOD NMOS LEVEL=14 MOBMOD=1e12\n.op\n.end\n"),
                  ParseError);
 }
+
+namespace {
+std::string parse_error_of(const std::string& deck) {
+    NetlistParser parser;
+    try {
+        parser.parse(deck);
+    } catch (const ParseError& e) {
+        return e.what();
+    }
+    return {};
+}
+}  // namespace
+
+// ngspice 47 CKTcrtElt (spicelib/devices/cktcrte.c:30-36) looks every new
+// instance name up in the circuit's one name table and stops the run with
+// E_EXISTS_BAD, "device already exists, bail out", at the second card; the
+// deck is lower case by then, so R_x and R_X are one name. Checked with the
+// ngspice 47 CLI: "Error on line 3 or its substitute: ... device already
+// exists, bail out", exit 1.
+TEST(Parser, DuplicateInstanceNameStopsAsNgspice47Does) {
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nR_x a 0 1k\nR_X a 0 2k\n.op\n.end\n"),
+              "Line 4: r_x: device already exists, bail out");
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nV1 a 0 2\nR1 a 0 1k\n.op\n.end\n"),
+              "Line 3: v1: device already exists, bail out");
+    // Inside a subcircuit body the expanded names collide.
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nX1 a s\n.subckt s n\nR1 n 0 1k\nr1 n 0 2k\n.ends\n"
+                             ".op\n.end\n"),
+              "Line 6: x1.r1: device already exists, bail out");
+    // One name per card: the same body in two instances, and K, are fine
+    // until a name repeats.
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nX1 a s\nX2 a s\n.subckt s n\nR1 n 0 1k\n.ends\n"
+                             ".op\n.end\n"),
+              "");
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nL1 a 0 1m\nL2 b 0 1m\nR1 b 0 1k\nK1 L1 L2 0.5\n"
+                             "K1 L1 L2 0.4\n.op\n.end\n"),
+              "Line 7: k1: device already exists, bail out");
+}
+
+// ngspice 47 translate() (frontend/subckt.c:1455-1463): a body X card with
+// fewer tokens after its name than the called subcircuit has formals runs
+// out of nodes before it reaches the subcircuit name.
+TEST(Parser, BodyCallWithTooFewTokensStopsAsNgspice47Does) {
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nX1 a s\n.subckt s n\nxin n inner\n.ends\n"
+                             ".subckt inner p q r\nR1 p q 1k\nR2 q r 1k\n.ends\n.op\n.end\n"),
+              "Line 5: Error: too few nodes: xin n inner");
+}
+
+// ngspice 47 ENHtranslate_poly writes a POLY F card as an spice2poly model
+// whose coef array holds every token after the controls; MIFgetMod stops at
+// one that is not a real number (mifgetvalue.c:336-348). The PSpice
+// 2G6 form of the Digital Logic libraries ("FAMILY TTLin TTLin ..." read as
+// an F card) is the corpus case.
+TEST(Parser, PolyCoefficientThatIsNotANumberStopsAsNgspice47Does) {
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nVs a b 0\nR1 b 0 1k\n"
+                             "F1 c 0 POLY(1) Vs 0 1 ttl\nR2 c 0 1k\n.op\n.end\n"),
+              "Line 5: MIF-ERROR - model: a$poly$f1 - Bad real value");
+    EXPECT_EQ(parse_error_of("t\nV1 a 0 1\nVs a b 0\nR1 b 0 1k\n"
+                             "F1 c 0 POLY(1) Vs 0 1 2m\nR2 c 0 1k\n.op\n.end\n"),
+              "");
+}

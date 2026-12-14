@@ -102,8 +102,8 @@ all later revisions:
 
 - [Checkpoint 39 triage and sanitizer record](evidence/joss/2026-09-17-checkpoint39-milestone3.json)
 - [Checkpoint 38 validation](evidence/joss/2026-09-17-checkpoint38-milestone2.json)
-- [Frozen experiment](kicad-experiment.md): 67,359 runs over 34,908 declaration
-  cases, including 32,451 separately driven variants.
+- [Frozen experiment](kicad-experiment.md): 67,357 runs over 34,907 declaration
+  cases, including 32,450 separately driven variants.
 - [Release benchmark at `368e4eb`](evidence/performance/2026-10-15-release-2/README.md):
   the citable performance record.
 - [Development performance results](performance-analysis.md)

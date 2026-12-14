@@ -274,6 +274,41 @@ def test_listed_raw_change_needs_the_exact_raw(stub, decks, tmp_path, capsys):
     assert 'accepted-outcome-mismatch\tok.cir' in capsys.readouterr().out
 
 
+def test_listed_raw_change_where_ngspice_47_fails_needs_the_exact_record(stub, decks, tmp_path, capsys):
+    # A success whose values change while ngspice 47 fails the deck: listed per
+    # deck with the frozen and the new record (io and raw hashes), never by rule.
+    a = args(stub, tmp_path)
+    ab.freeze(a)
+    frozen = json.loads(a.output.read_text())['decks']['ok.cir']
+    (decks / 'ok.cir').write_text('change\n')
+    new = record_of(stub, decks / 'ok.cir')
+    kind = 'raw-change-ngspice47-fails'
+    evidence = dict(exit=1, message='device already exists, bail out')
+    assert ab.check(a) == 1
+    assert 'changed-success\tok.cir' in capsys.readouterr().out
+    a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, new, kind=kind, **evidence)])
+    assert ab.check(a) == 0
+    assert '"test-outcome": 1' in capsys.readouterr().out
+    for record in (dict(new, raw='f' * 64), dict(new, io='0' * 16)):
+        a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, record, kind=kind,
+                                                               **evidence)])
+        assert ab.check(a) == 1
+        assert 'accepted-outcome-mismatch\tok.cir' in capsys.readouterr().out
+    # The evidence must be an ngspice 47 failure with its message.
+    for bad in (dict(exit=0, message='x'), dict(exit=1), dict(exit='timeout', message='x')):
+        a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, new, kind=kind, **bad)])
+        with pytest.raises(SystemExit):
+            ab.check(a)
+    # Both records must be successes with different raw files.
+    success = dict(zip(ab.FIELDS, frozen))
+    failed = dict(exit=1, raw=None, io='0' * 16, signals=None, grid=None)
+    for record in (success, failed):
+        a.accepted_outcomes = outcomes_file(tmp_path, [outcome('ok.cir', frozen, record, kind=kind,
+                                                               **evidence)])
+        with pytest.raises(SystemExit):
+            ab.check(a)
+
+
 def test_unused_outcome_entry_is_a_difference(stub, decks, tmp_path, capsys):
     a = args(stub, tmp_path)
     ab.freeze(a)
@@ -313,3 +348,77 @@ def test_outcome_file_is_validated(stub, decks, tmp_path):
     a.accepted = accepted_file(tmp_path, [entry('ok.cir', frozen[2], '0' * 16)])
     with pytest.raises(SystemExit):
         ab.check(a)
+
+
+def kicad_inputs(root, cases):
+    """A frozen-inputs directory: {case_id: deck text}, one primary fixture each."""
+    (root / 'assets').mkdir(parents=True, exist_ok=True)
+    rows = []
+    for case_id, text in cases.items():
+        name = f'{case_id}.txt'
+        (root / 'assets' / name).write_text(text)
+        rows.append(dict(case_id=case_id, fixtures=[dict(variant='primary', assets=dict(
+            netlist=dict(path=f'assets/{name}')))]))
+    (root / 'manifest.json').write_text(json.dumps(dict(cases=rows)))
+    return root
+
+
+def kicad_scope(path, inputs, excluded):
+    manifest = json.loads((inputs / 'manifest.json').read_text())
+    path.write_text(json.dumps(dict(
+        base_manifest=dict(sha256=ab.file_sha(inputs / 'manifest.json'), cases=len(manifest['cases']),
+                           fixtures=sum(len(c['fixtures']) for c in manifest['cases'])),
+        exclusions=[dict(case_ids=sorted(excluded))])))
+    return path
+
+
+@pytest.fixture
+def kicad(stub, decks, tmp_path):
+    """A baseline frozen on cases a (ok), b (fail), d (ok) and c (excluded), then
+    inputs regenerated so that b's fixture changed and d has none."""
+    frozen = kicad_inputs(tmp_path / 'inputs', {'a': '* ok\n', 'b': 'fail\n', 'c': '* x\n', 'd': '* ok\n'})
+    scope = kicad_scope(tmp_path / 'scope.json', frozen, {'c'})
+    a = args(stub, tmp_path, kicad_inputs=frozen, kicad_corpus=tmp_path, kicad_scope=scope)
+    assert ab.freeze(a) == 0
+    (tmp_path / 'inputs').rename(tmp_path / 'inputs-old')
+    kicad_inputs(tmp_path / 'inputs', {'a': '* ok\n', 'b': '* fixed\n', 'c': '* x\n'})
+    (tmp_path / 'cases.json').write_text(json.dumps(['b', 'd']))
+    return args(stub, tmp_path, kicad_inputs=tmp_path / 'inputs', kicad_corpus=tmp_path,
+                kicad_scope=scope, cases=tmp_path / 'cases.json', reason='pin parsing')
+
+
+def test_check_rejects_a_scope_whose_manifest_lost_a_frozen_case(kicad):
+    with pytest.raises(SystemExit, match='different input manifest'):
+        ab.check(kicad)
+
+
+def test_refreeze_reruns_listed_cases_and_drops_vanished_ones(kicad, capsys):
+    before = json.loads(kicad.baseline.read_text())
+    assert ab.refreeze(kicad) == 0
+    after = json.loads(kicad.baseline.read_text())
+    assert after['decks']['kicad/b/primary'][0] == 0 and after['decks']['kicad/b/primary'][1]
+    assert 'kicad/d/primary' not in after['decks']
+    assert after['decks']['kicad/a/primary'] == before['decks']['kicad/a/primary']
+    assert after['counts']['kicad'] == dict(total=2, success=2, failure=0, nondeterministic=0)
+    assert after['kicad']['manifest_sha256'] == ab.file_sha(kicad.kicad_inputs / 'manifest.json')
+    (record,) = after['refrozen']
+    assert record['decks_rerun'] == 1 and record['decks_removed'] == ['kicad/d/primary']
+    assert record['reason'] == 'pin parsing'
+    capsys.readouterr()
+    assert ab.check(kicad) == 0
+    assert 'no change' in capsys.readouterr().out
+
+
+def test_refreeze_needs_the_frozen_binary(kicad, tmp_path):
+    other = tmp_path / 'other-neospice'
+    other.write_text(kicad.neospice.read_text() + '# another build\n')
+    other.chmod(other.stat().st_mode | stat.S_IEXEC)
+    kicad.neospice = other
+    with pytest.raises(SystemExit, match='not the binary'):
+        ab.refreeze(kicad)
+
+
+def test_refreeze_rejects_population_changes_outside_the_listed_cases(kicad):
+    kicad.cases.write_text(json.dumps(['b']))
+    with pytest.raises(SystemExit, match='different input manifest'):
+        ab.refreeze(kicad)

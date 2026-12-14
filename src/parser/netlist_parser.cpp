@@ -1834,6 +1834,53 @@ static std::string join_tokens(const std::vector<std::string>& tokens) {
     return joined;
 }
 
+// ngspice 47 ENHtranslate_poly (xspice/enh/enhtrans.c:86-145) turns a POLY
+// E, F, G or H card into an spice2poly A instance and the model card
+// ".model a$poly$<name> spice2poly coef = [ <coefficients> ]"
+// (two2three_translate, enhtrans.c:300-520): the card without " m=<value>",
+// read with MIFgettok, minus the name, the two outputs, POLY, the dimension
+// and the controls, is the coefficient list. INPpas2 reads that model when
+// it builds the instance (MIFgetMod), so a coefficient that is not a real
+// number stops the run there: "MIF-ERROR - model: a$poly$<name> - Bad real
+// value" (MIFget_real, mifgetvalue.c:336-348). neospice reads the
+// coefficients itself (parse_poly_coeffs); this check gives the card 47's
+// error.
+static void check_poly_coefs_ngspice47(const TokenizedLine& line, int dim, char type) {
+    if (dim < 1 || line.tokens.empty()) return;
+    std::string card = to_lower(join_tokens(line.tokens));
+    if (const auto mb = card.find(" m="); mb != std::string::npos) {
+        std::size_t e = mb + 3;
+        while (e < card.size() && card[e] == ' ') ++e;
+        while (e < card.size() && card[e] != ' ') ++e;
+        std::fill(card.begin() + static_cast<std::ptrdiff_t>(mb),
+                  card.begin() + static_cast<std::ptrdiff_t>(e), ' ');
+    }
+    const auto toks = xspice::mif_tokens(card);
+    const std::size_t conns = (type == 'e' || type == 'g') ? 2u * static_cast<std::size_t>(dim)
+                                                           : static_cast<std::size_t>(dim);
+    const std::size_t first = 5 + conns;
+    if (toks.size() <= first) return;
+    const xspice::CodeModelSpec* spec = xspice::find_lowered_code_model("spice2poly");
+    if (!spec) return;
+    const std::string model =
+        "a$poly$" + to_lower(event::mif_instance_name(line.tokens[0], line.designator_pos,
+                                                      line.name_groups));
+    std::string text = ".model " + model + " spice2poly coef = [";
+    for (std::size_t i = first; i < toks.size(); ++i) text += ' ' + toks[i];
+    text += " ]";
+    try {
+        (void)xspice::read_a_model(text, model, *spec);
+    } catch (const xspice::ACardError& e) {
+        // Only a coefficient that is not a number stops the card here. 47
+        // also rejects a single coefficient (spice2poly ifspec.ifs, coef
+        // Vector_Bounds [2 -]: "Too few values for parameter 'coef'"); that
+        // bound is not applied here, a one-coefficient POLY keeps its
+        // existing reading.
+        if (std::string_view(e.what()).find("Bad real value") != std::string_view::npos)
+            card_error("Line %d: %s", line.line_number, e.what());
+    }
+}
+
 // The FREQ card of an E or G line, read from its designator on (a subcircuit
 // instance prefixes the name, replace_freq sees the name as written).
 static std::optional<FreqCard> freq_card_of(const TokenizedLine& line) {
@@ -4009,11 +4056,29 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     // included file that cannot be built is taken back and ignored (see
     // unused_library_card). The body keeps its indentation.
     CardCheckpoint checkpoint;
+    // Instance names of the cards built so far. ngspice 47 INPpas2 hands every
+    // element card to CKTcrtElt (spicelib/devices/cktcrte.c:30-36), which
+    // looks the name up in the one name table of the circuit (DEVnameHash,
+    // all device types; the deck is lower case after inp_casefix) and
+    // returns E_EXISTS_BAD for a name that is already there: "device already
+    // exists, bail out" (spicelib/parser/sperror.c:32-33). inp.c then reports
+    // the first card with an error and stops.
+    std::unordered_set<std::string> instance_names;
+    std::string card_instance_name;
     for (const auto& line : state.lines) try {
+        card_instance_name.clear();
         if (line.tokens.empty()) continue;
         const auto& tokens = line.tokens;
         std::string first = to_lower(tokens[0]);
         if (unused_library_card(line) && first[0] != '.') checkpoint = card_checkpoint(state);
+        if (line.designator_pos < first.size() &&
+            std::isalpha(static_cast<unsigned char>(first[line.designator_pos])) &&
+            first[line.designator_pos] != 'x') {
+            if (!instance_names.insert(first).second)
+                card_error("Line %d: %s: device already exists, bail out", line.line_number,
+                           first.c_str());
+            card_instance_name = first;
+        }
 
         // Dot commands
         if (first[0] == '.') {
@@ -5190,6 +5255,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (!poly_ok) continue;
                 // Remaining tokens are polynomial coefficients
                 std::vector<double> coeffs;
+                check_poly_coefs_ngspice47(line, poly_dim, 'e');
                 parse_poly_coeffs(tokens, idx, coeffs);
                 {
                     auto poly = std::make_unique<NonlinearVCVS>(
@@ -5492,6 +5558,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 size_t idx = psc.resume_token_index();
                 if (!poly_ok) continue;
                 std::vector<double> coeffs;
+                check_poly_coefs_ngspice47(line, poly_dim, 'g');
                 parse_poly_coeffs(tokens, idx, coeffs);
                 {
                     auto poly = std::make_unique<NonlinearVCCS>(
@@ -5745,6 +5812,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 size_t idx = vsc.resume_token_index();
                 if ((int)vsense_names.size() < poly_dim) continue;
                 std::vector<double> coeffs;
+                check_poly_coefs_ngspice47(line, poly_dim, 'h');
                 parse_poly_coeffs(tokens, idx, coeffs);
                 DeferredPolyCCVS hpd;
                 hpd.name = tokens[0];
@@ -5815,6 +5883,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 size_t idx = vsc.resume_token_index();
                 if ((int)vsense_names.size() < poly_dim) continue;
                 std::vector<double> coeffs;
+                check_poly_coefs_ngspice47(line, poly_dim, 'f');
                 parse_poly_coeffs(tokens, idx, coeffs);
                 DeferredPolyCCCS fpd;
                 fpd.name = tokens[0];
@@ -6407,6 +6476,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         if (!unused_library_card(line) || line.tokens.empty() || line.tokens[0][0] == '.' ||
             !restore_card_checkpoint(state, checkpoint))
             throw;
+        if (!card_instance_name.empty()) instance_names.erase(card_instance_name);
         warn_unused_library_card(e.what());
     }
 }

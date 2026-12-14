@@ -9,7 +9,7 @@ check fixes. Use the [pinned reference build](ngspice47-reference.md).
 | Level | Checks | Entry point |
 |---|---|---|
 | Devices and circuits | Operating points, DC sweeps, AC, transient waveforms, and noise | [Reference runner](../tests/framework/ngspice_runner.hpp), [comparators](../tests/framework/comparator.hpp) |
-| KiCad libraries | 34,908 generated declaration cases, plus separate driven variants | [Corpus runner](../tools/compare_kicad_models.py), [frozen experiment](kicad-experiment.md) |
+| KiCad libraries | 34,907 generated declaration cases, plus separate driven variants | [Corpus runner](../tools/compare_kicad_models.py), [frozen experiment](kicad-experiment.md) |
 | Browser | Circuit Lab examples at their default settings | [Gallery checks](../web/scripts/check-gallery.ts), [reference bridge](../tests/wasm/gallery_reference.cpp) |
 | Performance | Numerical checks for every validation, warmup, and measured pair | [Paired harness](../tests/bench/paired_benchmark.hpp), [benchmark methods](benchmark-methods.md) |
 

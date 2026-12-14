@@ -1,11 +1,13 @@
 {
  "cases": 4768,
- "distinct_blobs": 5199,
+ "distinct_blobs": 7259,
  "harness_vs_golden_stage": {
   "bind|bind": 12,
-  "expand|expand": 1870,
+  "expand|bind": 4,
+  "expand|expand": 238,
   "expand|read": 12,
-  "op|op": 2874
+  "op|op": 4492,
+  "unknown|expand": 10
  },
  "invocation": {
   "args": [
@@ -22,7 +24,7 @@
  "port_count_matches_reference": {
   "true": 4768
  },
- "with_autobridge": 2874,
- "with_expand": 2886,
+ "with_autobridge": 4496,
+ "with_expand": 4508,
  "with_trans_out": 4382
 }

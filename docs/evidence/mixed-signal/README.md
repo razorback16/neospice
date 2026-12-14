@@ -2,13 +2,21 @@
 
 - `phase0/ctest-baseline.txt`: the full test suite at the branch point (1,931
   passed, 1 self-skipped).
-- `analog-baseline.json`: the frozen analog invariant (design section 5). 63,374
+- `analog-baseline.json`: the frozen analog invariant (design section 5). 63,372
   decks: 477 repository decks under `tests/circuits` and `tests/regression`
-  (excluding `tests/circuits/mixed_signal/`) and 62,897 in-scope KiCad
+  (excluding `tests/circuits/mixed_signal/`) and 62,895 in-scope KiCad
   fixtures in both variants. Per deck: exit status and hashes of the normalized
   raw file, normalized stdout/stderr, signal names and time grid
   (`tools/deterministic_output.py`). Every deck was run twice at freeze; none was
-  nondeterministic.
+  nondeterministic. Every record is the result of the binary built at the
+  branch point (`neospice_sha256`). The KiCad decks of the 96 cases whose
+  fixtures the subcircuit pin parsing changed
+  (`../corpus/2026-12-14-subckt-pins/`) were frozen again with that binary
+  (`tools/analog_baseline.py refreeze`, recorded under `refrozen`): 190 decks
+  run twice, none nondeterministic, and the two decks of `IR21064A`, which no
+  longer has a fixture, removed. The 76 cases whose fixtures then lost a
+  repeated tie resistor were frozen again the same way (152 decks, none
+  nondeterministic; the records of the two `NTJD1155L` decks changed).
 - `failure-to-success.md` (when present): decks that failed in the baseline and
   now succeed, each with its ngspice 47 comparison. `check` accepts no other
   change.
@@ -42,15 +50,36 @@
     47's three message lines and exit status, byte for byte.
   - `utf8-micro-sign-ngspice47`: a message that quoted a micro sign is gone,
     because `utf8_check` reads the sign as `u`, as in 47.
+  - `a-card-numparam-substitute-ngspice47`, `a-card-too-few-nodes-ngspice47`,
+    `a-card-poly-coef-mif-ngspice47`: an `A` deck that stopped at the A-device
+    refusal now stops where 47 stops, with 47's message (`Cannot compute
+    substitute`, `too few nodes`, the POLY `MIF-ERROR`).
+  - `duplicate-instance-ngspice47`, `poly-coef-mif-ngspice47`: a deck that
+    already failed now stops at a repeated instance name ("device already
+    exists, bail out") or at a POLY coefficient that is not a number
+    (`MIF-ERROR ... Bad real value`), as 47 does
+    (`../corpus/2026-12-14-subckt-pins/`). 47 fails every one of these decks;
+    the evidence says whether it stops with the same message or earlier.
+    One `fairchild_NMOS.lib` deck never finishes in 47 (an endless loop in
+    `get_number_terminals`, recorded in its entry).
+  - `library-duplicate-ignored`: a deck that already failed gains the warning
+    for a repeated instance name at the top level of an included library,
+    whose second card neospice ignores (library-text policy).
   `tools/accepted_log_changes.py` builds the translator, casefix and UTF-8
   entries from the changed decks. It runs the frozen binary and the new one,
   and ngspice 47 where needed; `--merge` keeps the other entries.
 - `accepted-outcome-changes.json`: frozen successes whose outcome may differ
-  from the baseline. Each entry names a deck, a kind (`success-to-failure` or
-  `raw-change`), a category, the reason, the hash of the frozen record, the
-  exact new record (every field) and its hash, and the ngspice 47 evidence
-  (exit status and message lines for a failure; the frozen, new and 47 values
-  of every changed signal for a raw change). `check --accepted-outcomes`
+  from the baseline. Each entry names a deck, a kind (`success-to-failure`,
+  `raw-change` or `raw-change-ngspice47-fails`), a category, the reason, the
+  hash of the frozen record, the exact new record (every field) and its hash,
+  and the ngspice 47 evidence (exit status and message lines for a failure;
+  the frozen, new and 47 values of every changed signal for a raw change; for
+  `raw-change-ngspice47-fails`, a success whose values change on a deck that
+  47 fails, 47's nonzero exit status and message). The categories besides the
+  UTF-8 ones: `duplicate-instance-ngspice47` and `poly-coef-mif-ngspice47`
+  (successes that now stop as 47 does) and `library-duplicate-ignored` (the
+  44 `NECbjt.lib` decks whose library repeats top-level cards; 47 stops at
+  line 986, neospice ignores the second cards). `check --accepted-outcomes`
   passes such a deck only when both hashes agree. Any other change of a
   success still fails, and so does an entry whose change did not happen. A deck
   is listed in one of the two files at most. `tools/accepted_outcome_changes.py`
@@ -66,15 +95,17 @@
   tolerances before and after, or no 47 values). The analog path keeps the
   literals on this branch; see "Results differ: neospice deviations not yet
   fixed" in `docs/source-compatibility.md`.
-- `phase2-gate/`: the phase 2 gate (plan task 2.11) for the tree with the
-  casefix and UTF-8 ports. `digital-reference.jsonl.gz` and
+- `phase2-gate/`: the phase 2 gate (plan task 2.11) on the reference set of
+  the fixtures with the full subcircuit pin list
+  (`../corpus/2026-12-14-subckt-pins/`). `digital-reference.jsonl.gz` and
   `digital-reference-summary.json` are the output of
-  `tools/compare_digital_reference.py --cli build/neospice -j 12` (4,768 case
-  fixtures: 2,834 exact match, 1,716 front-end failure parity, 40 analysis
-  failure parity, 178 excluded interface, 0 mismatch).
+  `tools/compare_digital_reference.py --cli build/neospice -j 8` (4,768 case
+  fixtures: 4,430 exact match, 98 front-end failure parity, 62 analysis
+  failure parity, 178 excluded interface, 0 mismatch; per variant `U` 2,071
+  exact, 40 front end, 31 analysis and `A` 144 exact, 9 front end).
   `front-end-expand.json.gz` and `front-end-expand-summary.json` are the
-  output of `tools/compare_front_end.py --stage expand` (2,783 match, 1,894
-  stage match, 91 mismatches, all the known difference for analysis cards of
+  output of `tools/compare_front_end.py --stage expand` (4,376 match, 276
+  stage match, 116 mismatches, all the known difference for analysis cards of
   included files).
 - `phase3-gate/`: the phase 3 gate (plan task 3.11) for the tree with the
   transient event engine. `transient-reference.jsonl.gz`,
@@ -86,10 +117,9 @@
   of 35 `tran`, 4 of 4 `trace_smoke`, 12 of 12 `models`).
   `digital-reference-rerun.jsonl.gz` and `digital-reference-rerun-summary.json`
   are the phase 2 `.op` gate (`tools/compare_digital_reference.py`) run again
-  on this tree: its summary is identical to
-  `phase2-gate/digital-reference-summary.json` (2,834 exact match, 1,716
-  front-end failure parity, 40 analysis failure parity, 178 excluded interface,
-  0 mismatch). `baseline-check.txt` is the output of
+  on this tree, with the fixtures of that time (manifest `7c205dd8...46e1cf`):
+  2,834 exact match, 1,716 front-end failure parity, 40 analysis failure
+  parity, 178 excluded interface, 0 mismatch. `baseline-check.txt` is the output of
   `scripts/analog-baseline-check.sh`. The opt-in ctest `digital_transient_subset`
   (`-DNEOSPICE_DIGITAL_REFERENCE_GATE=ON`, `ctest -L digital_reference`) runs the
   comparison on `tests/regression/digital_transient_subset.txt`.
@@ -143,8 +173,8 @@
     shows (the AC frequency's imaginary part, `.options interp` raw rows).
   - `digital-reference-rerun.jsonl.gz` and
     `digital-reference-rerun-summary.json`: the phase 2 `.op` gate
-    (`tools/compare_digital_reference.py -j 6`) on this tree; the summary is
-    identical to `phase2-gate/digital-reference-summary.json`.
+    (`tools/compare_digital_reference.py -j 6`) on this tree, with the
+    fixtures of that time: the same counts as at the phase 3 gate.
   - `baseline-check.txt`: the output of `scripts/analog-baseline-check.sh`
     (`JOBS=6`): 63,374 decks, the 154 failure->success decks listed in
     `failure-to-success.md` (the same as at the phase 3 gate) and no other
@@ -157,8 +187,8 @@
 Run the check with `scripts/analog-baseline-check.sh` after rebuilding
 `build/neospice` (`--repo-only` checks only the repository decks, in seconds).
 The frozen KiCad inputs live in `third_party/mixed-signal-baseline/kicad-inputs`
-(gitignored, 480 MB); regenerate them with `tools/kicad_experiment.py freeze`.
-The regenerated manifest's SHA-256 differs from the archived scope manifest
-because the manifest embeds the hash of `tools/compare_kicad_models.py`; the
-case count, fixture count and excluded case IDs match, which `analog_baseline.py`
-checks.
+(gitignored, 480 MB, manifest `c9ed0320...0f4b033e`); regenerate them with
+`tools/kicad_experiment.py freeze`. The check names the v1 scope overlay, whose
+manifest is an earlier freeze: `analog_baseline.py` accepts it when every
+excluded case ID is a case of the inputs and the in-scope KiCad decks are
+exactly the decks of the baseline.

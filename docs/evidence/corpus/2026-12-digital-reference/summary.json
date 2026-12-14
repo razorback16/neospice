@@ -6,17 +6,15 @@
  "counts": {
   "A/isolated_driven": {
    "cases": 153,
-   "completed_duplicate_labels": 17,
-   "completed_op": 77,
-   "other_failure": 1,
-   "too_few": 75
+   "completed_duplicate_labels": 63,
+   "completed_op": 144,
+   "other_failure": 9
   },
   "A/primary": {
    "cases": 153,
-   "completed_duplicate_labels": 17,
-   "completed_op": 77,
-   "other_failure": 1,
-   "too_few": 75
+   "completed_duplicate_labels": 63,
+   "completed_op": 144,
+   "other_failure": 9
   },
   "N/O/isolated_driven": {
    "cases": 89,
@@ -28,63 +26,57 @@
   },
   "U+N/O/isolated_driven": {
    "cases": 2231,
-   "completed_duplicate_labels": 742,
-   "completed_op": 1340,
-   "other_failure": 119,
-   "too_few": 545,
-   "too_many": 227
+   "completed_duplicate_labels": 1296,
+   "completed_op": 2071,
+   "other_failure": 134,
+   "too_few": 26
   },
   "U+N/O/primary": {
    "cases": 2231,
-   "completed_duplicate_labels": 742,
-   "completed_op": 1340,
-   "other_failure": 122,
-   "too_few": 542,
-   "too_many": 227
+   "completed_duplicate_labels": 1296,
+   "completed_op": 2071,
+   "other_failure": 135,
+   "too_few": 25
   },
   "U/isolated_driven": {
    "cases": 2142,
-   "completed_duplicate_labels": 742,
-   "completed_op": 1340,
-   "other_failure": 30,
-   "too_few": 545,
-   "too_many": 227
+   "completed_duplicate_labels": 1296,
+   "completed_op": 2071,
+   "other_failure": 45,
+   "too_few": 26
   },
   "U/primary": {
    "cases": 2142,
-   "completed_duplicate_labels": 742,
-   "completed_op": 1340,
-   "other_failure": 33,
-   "too_few": 542,
-   "too_many": 227
+   "completed_duplicate_labels": 1296,
+   "completed_op": 2071,
+   "other_failure": 46,
+   "too_few": 25
   },
   "all/isolated_driven": {
    "cases": 2384,
-   "completed_duplicate_labels": 759,
-   "completed_op": 1417,
-   "other_failure": 120,
-   "too_few": 620,
-   "too_many": 227
+   "completed_duplicate_labels": 1359,
+   "completed_op": 2215,
+   "other_failure": 143,
+   "too_few": 26
   },
   "all/primary": {
    "cases": 2384,
-   "completed_duplicate_labels": 759,
-   "completed_op": 1417,
-   "other_failure": 123,
-   "too_few": 617,
-   "too_many": 227
+   "completed_duplicate_labels": 1359,
+   "completed_op": 2215,
+   "other_failure": 144,
+   "too_few": 25
   }
  },
  "current_generator_sha256": {
-  "compare_kicad_models.py": "6dd8e8945f650783c32c4c407043dfc3bbbca20a09dbf2d41d205b903084311e",
-  "kicad_experiment.py": "ca877ea10c5db7f731c3a7cead1597c63188a3f08ce3c657f725c8beac4950d2",
-  "test_kicad_models.py": "167db92c3ab3989eb5125dc0f95c340da386ec563cf8c4a739d41cc99a55d654"
+  "compare_kicad_models.py": "6540528968633359ceb75356cf19e98347adfef1aa6b1c82ec34166bbf68de4d",
+  "kicad_experiment.py": "b84511469f3649349dbdd560979891783eb7b32b9856230522cf441a8840e238",
+  "test_kicad_models.py": "34e6cb6003390ae4e771dc590501e42451b515716ce6d21f8857129da5e9a979"
  },
  "excluded_cases": 2231,
  "exit_returncodes": {
-  "-11": 1694,
-  "0": 2834,
-  "1": 240
+  "-11": 70,
+  "0": 4430,
+  "1": 268
  },
  "generator_matches_manifest": true,
  "invocation": [
@@ -98,15 +90,16 @@
  ],
  "last_stage": {
   "bind": 12,
-  "expand": 1882,
-  "op": 2874
+  "expand": 254,
+  "op": 4492,
+  "unknown": 10
  },
  "manifest_generator_sha256": {
-  "compare_kicad_models.py": "6dd8e8945f650783c32c4c407043dfc3bbbca20a09dbf2d41d205b903084311e",
-  "kicad_experiment.py": "ca877ea10c5db7f731c3a7cead1597c63188a3f08ce3c657f725c8beac4950d2",
-  "test_kicad_models.py": "167db92c3ab3989eb5125dc0f95c340da386ec563cf8c4a739d41cc99a55d654"
+  "compare_kicad_models.py": "6540528968633359ceb75356cf19e98347adfef1aa6b1c82ec34166bbf68de4d",
+  "kicad_experiment.py": "b84511469f3649349dbdd560979891783eb7b32b9856230522cf441a8840e238",
+  "test_kicad_models.py": "34e6cb6003390ae4e771dc590501e42451b515716ce6d21f8857129da5e9a979"
  },
- "manifest_sha256": "7c205dd817fabb654d8f57203abb6d93d5e3ab4f6315bd300471e795c046e1cf",
+ "manifest_sha256": "c9ed03200a0f4fcfd4eb03a5f34281062e19ad9495b0a28ef759b3a00b4f033e",
  "scope_manifest_sha256": "c2c947323373b3c61604f8bdef1931cb0baff0f04e88b1c35d58a65a1b2ea542",
  "scope_sha256": "ff8e9637c22163365d62c07525ec1219baf91f96d4aeee2e640285686dcf75f8"
 }

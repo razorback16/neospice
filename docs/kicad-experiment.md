@@ -58,11 +58,24 @@ recorded scopes are deeply nested and must be audited before making binding
 or per-definition coverage claims.
 
 The existing generator's population is retained, including repeated declarations
-and its parsing/fixture limitations. Adding source provenance does not change
-the generator's existing tuple interface or generated circuits. Declarations for
-which it produces no fixture are listed separately with a reason. Any later
-parser or population correction requires a new freeze and explicit reconciliation
-with this population, rather than overwriting the old experiment.
+and its fixture limitations. Adding source provenance does not change the
+generator's existing tuple interface. Declarations for which it produces no
+fixture are listed separately with a reason. Any parser or population
+correction requires a new freeze and explicit reconciliation with the previous
+population: the changed case and fixture IDs are recorded, and case IDs do not
+change.
+
+The generator reads a `.subckt` card as ngspice 47 stitches it
+(`inp_stitch_continuation_lines`, `frontend/inpcom.c:674-758`): the following
+`+` lines belong to the card, blank lines and `*`, `#` and `$` comment lines
+between them are skipped, and any other line ends it. Pins end at `OPTIONAL:`,
+`PARAMS:`, `TEXT:` or the first `key=value`; `OPTIONAL:` nodes are not wired.
+A pin name the card repeats gets one `X1` node per declared pin and one tie
+resistor per distinct name, because ngspice 47 rejects a second instance of a name
+("device already exists, bail out"). The default parameters passed on the
+fixture's `X1` card come from the card's first line. The reconciliation of
+these rules with the previous inputs is in
+[`2026-12-14-subckt-pins`](evidence/corpus/2026-12-14-subckt-pins/README.md).
 
 A generated case includes the whole library and instantiates a name. Its origin
 at a specific declaration does **not** prove that the simulator resolves that
@@ -114,33 +127,37 @@ fixtures execute. The stock startup requests eight simulator threads. Preserve
 this runtime setting in the manifest. Concurrent corpus timings are not
 controlled performance measurements.
 
-## First full freeze, September 10, 2026
+## Frozen inputs
 
-The first verified manifest preserves the historical cohort exactly as a multiset
-of file/kind/name/info: **34,908 cases**, with no additions or omissions relative
-to the audited JSON. It records **34,908 primary** and **32,451 isolated/driven**
-fixtures. Six subcircuits could not be isolated by the existing helper.
+The current manifest (`c9ed0320...0f4b033e`, in
+`third_party/mixed-signal-baseline/kicad-inputs`) has **34,907 cases**, with
+**34,907 primary** and **32,450 isolated/driven** fixtures. Six subcircuits
+could not be isolated by the existing helper. It is the historical cohort
+(checkpoint 11 evidence) with the subcircuit pin lists read from the whole
+`.subckt` card and one tie resistor per distinct pin name: 849 cases have new
+fixtures and one (`IR21064A`, a `.SUBCKT` line without pins) has none
+([reconciliation](evidence/corpus/2026-12-14-subckt-pins/README.md)).
 
-There are **34,764 distinct primary fixture byte sequences**, **169 excess
-occurrences under the old file/name key**, and **652 cases with a recorded lexical
-scope**. The source inventory covers 2,073 files. Another 61,286 recorded
-declarations have no generated fixture: 57,520 are not selected by the historical
-extractors and 3,766 are extracted but receive no fixture from the generator.
-These are generator/lexical inventory counts, not simulator outcome categories.
+There are **34,763 distinct primary fixture byte sequences**, **169 excess
+occurrences under the old file/name key**, and **652 cases with a recorded
+lexical scope**. The source inventory covers 2,073 files.
+Another 61,287 recorded declarations have no generated fixture: 57,520 are not
+selected by the historical extractors and 3,767 are extracted but receive no
+fixture from the generator. These are generator/lexical inventory counts, not
+simulator outcome categories.
 
-The compressed manifest is retained in checkpoint 11 evidence. The local complete
-input package is `/tmp/neospice-joss-corpus-freeze-11-final`. All current cases
-were already exposed through the historical experiment. Freezing them now does
-not make them untouched hold-outs. A later evaluation split must disclose that
-history and identify any newly designed, previously untested validation inputs.
+All current cases were already exposed through the historical experiment.
+Freezing them now does not make them untouched hold-outs. A later evaluation
+split must disclose that history and identify any newly designed, previously
+untested validation inputs.
 
 
 ## Declared scope: PSpice digital interface devices
 
-**89 of the 34,908 cases use PSpice digital interface devices. They are out
+**89 of the 34,907 cases use PSpice digital interface devices. They are out
 of scope and excluded: 89 primary and 89 isolated driven fixtures.** The
-in-scope experiment has 34,819 cases and 67,181 fixture runs: 34,819 primary
-and 32,362 driven.
+in-scope experiment has 34,818 cases and 67,179 fixture runs: 34,818 primary
+and 32,361 driven.
 
 The criterion is `pspice-digital-interface-v2`, implemented in
 `tools/digital_scope.py`. A fixture is out of scope when its expanded
@@ -155,9 +172,11 @@ runs the `.op` in its event engine
 ([capabilities](capabilities.md)). The 2,142 cases that
 reach one are in scope; the digital reference comparison
 (`tools/compare_digital_reference.py`, the analog columns within the DC
-tolerances and every event value exact) gives them, per variant, 1,340 exact
-matches, 782 front-end failure parities and 20 analysis failure parities, with
-no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The
+tolerances and every event value exact) gives them, per variant, 2,071 exact
+matches, 40 front-end failure parities and 31 analysis failure parities, with
+no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The 153
+in-scope cases with XSPICE digital `A` devices give, per variant, 144 exact
+matches and 9 front-end failure parities. The
 transient comparison (`tools/compare_transient_reference.py`) runs the 150
 transient reference cases (PULSE-driven corpus parts with a `.tran`,
 `tests/circuits/mixed_signal/tran_reference`) and the dedicated transient fixtures: 150 of 150 reference cases are exact matches
@@ -184,9 +203,8 @@ python tools/kicad_experiment.py verify-scope --corpus ... --output /path/to/exp
 
 The overlay names the input manifest by SHA-256. It records the criterion,
 the implementation hash and the excluded case IDs. The current overlay is
-[`scope-digital-v2.json`](evidence/corpus/2026-12-12-digital-scope-v2/scope-digital-v2.json),
-on manifest `7c205dd8...46e1cf`, which has the same case and fixture IDs as
-the archived manifest `c2c94732...2ea542`.
+[`scope-digital-v2.json`](evidence/corpus/2026-12-14-subckt-pins/scope-digital-v2.json),
+on manifest `c9ed0320...0f4b033e`.
 
 `run_kicad_experiment.py` evaluates the criterion before preflight. It does
 not execute excluded fixtures. It records them in `run.json` as
@@ -252,8 +270,8 @@ The OSDI branch is not certified by these probes. Full build provenance and any
 additional runtime dependency audit still belong in the final release evidence.
 
 The runner derives required public nodes and voltage-source currents from the
-limited generated-fixture grammar before execution. All 67,359 frozen fixture
-runs (34,908 declaration cases: 34,908 primary runs plus 32,451 isolated driven
+limited generated-fixture grammar before execution. All 67,357 frozen fixture
+runs (34,907 declaration cases: 34,907 primary runs plus 32,450 isolated driven
 variants) pass this grammar check. A required node is named as ngspice 47
 `INPgetNetTok` reads the token, so `net_(analog)` requires `v(net_(analog)`.
 Matching requires these signals in both

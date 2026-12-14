@@ -311,9 +311,9 @@ cases are reported as a separate count, never as a comparison outcome. The
 devices are compared with frozen ngspice 47 results
 (`tools/compare_digital_reference.py`: the analog columns within the DC
 tolerances, every event node, value, strength and step exact). Per variant,
-1,417 are exact matches, 858 stop in the front end where 47 stops with the
-same message, 20 fail the analysis as 47 does, and none differ. See the
-[scope evidence](evidence/corpus/2026-12-12-digital-scope-v2/README.md), the
+2,215 are exact matches, 49 stop in the front end where 47 stops with the
+same message, 31 fail the analysis as 47 does, and none differ. See the
+[scope evidence](evidence/corpus/2026-12-14-subckt-pins/README.md), the
 [comparison](evidence/mixed-signal/phase2-gate/) and the
 [corpus triage](corpus-mismatch-triage.md).
 

@@ -307,6 +307,107 @@ def detect_file_convention(lines):
     return None
 
 
+def strip_eol_comment(line):
+    """One netlist line without its end-of-line comment, as ngspice 47 reads it.
+
+    ngspice 47 `readline` drops leading blanks and every carriage return
+    (inpcom.c:2304-2344); `inp_stripcomments_line` (inpcom.c:3581-3672, PSpice
+    mode, where '$' inside a line is not a comment) then cuts the line at a ';'
+    or '//' outside quotes and drops the blanks before it. A ';' in the first
+    column is not a delimiter, because the check looks at the character after
+    the current one (inpcom.c:3621). A line that holds only a comment becomes a
+    '*' comment line.
+    """
+    s = line.replace('\r', '').lstrip(' \t')
+    if not s or s[0] == '*':
+        return s
+    if s[0] == '#':
+        return '*' + s[1:]
+    n, d = len(s), 0
+    while d < n:
+        c = s[d]
+        d += 1
+        if c in '"\'':
+            while d < n and (s[d] != c or s[d - 1] == '\\'):
+                d += 1
+            if d < n:
+                d += 1
+            continue
+        if d < n and s[d] == ';':
+            break
+        if c == '/' and d < n and s[d] == '/':
+            d -= 1
+            break
+    if d == 0:
+        return '*' + s[1:]
+    d -= 1
+    while d >= 0 and s[d] in ' \t':
+        d -= 1
+    d += 1
+    if d <= 0:
+        return '*' + s[1:]
+    return s[:d]
+
+
+def subckt_header_tokens(lines, index):
+    """Tokens of the `.subckt` card at lines[index], with its continuation lines.
+
+    ngspice 47 `inp_stitch_continuation_lines` (inpcom.c:674-758) appends every
+    following '+' line to the card. Blank lines and lines whose first character
+    is '*', '#' or '$' between them are skipped; any other line ends the card
+    (a line that starts with ';' is not yet a comment at that point and ends it
+    too). Returns (tokens of the first line, tokens of the whole card).
+    """
+    first = strip_eol_comment(lines[index]).split()
+    tokens = list(first)
+    for number in range(index + 1, len(lines)):
+        s = strip_eol_comment(lines[number])
+        k = 0
+        while k < len(s) and s[k] <= ' ':
+            k += 1
+        s = s[k:]
+        if not s or s[0] in '#$*':
+            continue
+        if s[0] != '+':
+            break
+        tokens += s[1:].split()
+    return first, tokens
+
+
+def subckt_ports(tokens):
+    """Port names of a `.subckt` card from its tokens after the name.
+
+    Ports end at OPTIONAL:, PARAMS: or TEXT: (the PSpice sections; ngspice 47
+    removes OPTIONAL: nodes when it translates the subcircuit, udevices.c and
+    inpcompat.c:520-552) or at the first key=value.
+    """
+    ports = []
+    for tok in tokens:
+        if tok.upper() in ('OPTIONAL:', 'PARAMS:', 'TEXT:') or '=' in tok:
+            break
+        ports.append(tok)
+    return ports
+
+
+def subckt_default_params(tokens):
+    """key=value defaults on the first line of a `.subckt` card.
+
+    Only the first physical line is read, as the generator always did, so a
+    fixture passes the same PARAMS: as before; key=value nodes of an
+    OPTIONAL: section are interface nodes, not parameters.
+    """
+    params, section = {}, None
+    for tok in tokens:
+        upper = tok.upper()
+        if upper in ('OPTIONAL:', 'PARAMS:', 'TEXT:'):
+            section = upper
+            continue
+        if '=' in tok and section != 'OPTIONAL:':
+            k, v = tok.split('=', 1)
+            params[k.strip()] = v.strip()
+    return params
+
+
 def extract_subcircuits(filepath, *, with_source=False):
     """Extract top-level .subckt definitions from a SPICE file.
 
@@ -343,6 +444,7 @@ def extract_subcircuits(filepath, *, with_source=False):
         elif depth > 0:
             inside_subckt.add(lineno)
 
+    physical = text.split('\n')
     for m in re.finditer(
         r'^\s*\.subckt\s+(\S+)\s+(.*?)$',
         text, re.IGNORECASE | re.MULTILINE
@@ -351,25 +453,13 @@ def extract_subcircuits(filepath, *, with_source=False):
         if match_lineno in inside_subckt:
             continue  # skip nested subcircuits
         name = m.group(1)
-        ports_line = m.group(2).strip()
-        # Strip inline comments (;...) before parsing
-        if ';' in ports_line:
-            ports_line = ports_line[:ports_line.index(';')].strip()
-        # Ports are space-separated until we hit params: or key=val
-        ports = []
-        params = {}  # key=val default parameters
-        in_params = False
-        for tok in ports_line.split():
-            if tok.upper() == 'PARAMS:':
-                in_params = True
-                continue
-            if '=' in tok:
-                in_params = True
-                k, v = tok.split('=', 1)
-                params[k.strip()] = v.strip()
-                continue
-            if not in_params:
-                ports.append(tok)
+        # The card starts on the line of the `.subckt` keyword (the match may
+        # begin on a blank line before it) and continues on '+' lines, which
+        # the pattern above does not read.
+        keyword = m.start() + len(m.group(0)) - len(m.group(0).lstrip())
+        first, card = subckt_header_tokens(physical, text.count('\n', 0, keyword))
+        ports = subckt_ports(card[2:])
+        params = subckt_default_params(first[2:])  # key=val default parameters
 
         # Try to determine pin roles from comments
         subckt_line_idx = match_lineno - 1  # 0-based index into lines list
@@ -584,12 +674,19 @@ def make_subcircuit_test(name, ports, filepath, roles=None, params=None):
     if 'out_net' in inst_ports:
         lines.append("RLOAD out_net 0 10k")
 
-    # Tie any undriven generic nets to ground through resistors
+    # Tie each undriven generic net to ground through one resistor. A pin
+    # name the header repeats (the TTLin/TTLout family pins of the Digital
+    # Logic libraries) is one net and gets one resistor: ngspice 47 stops at
+    # a second instance of the same name (CKTcrtElt, cktcrte.c:30-36).
+    tied = set()
     for p in ports:
         net = f"net_{p.lower()}"
+        if net in tied:
+            continue
         if net in inst_ports and net not in ('in_p', 'in_m', 'out_net',
                                               'vcc_net', 'vee_net', '0'):
             lines.append(f"R_{p.lower()} {net} 0 100k")
+            tied.add(net)
 
     lines.append(".op")
     lines.append(".end")

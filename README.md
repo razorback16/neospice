@@ -85,7 +85,7 @@ Our verification harness compares neospice with **ngspice 47** at several levels
 
 - **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise, for
   the cells marked `V` in the [support matrix](docs/support-matrix.md) (94 of 207).
-- **Model libraries:** 34,908 generated KiCad cases, with results and diagnostics for each case. The 89 cases that use PSpice digital interface devices are declared out of scope and reported separately; the cases with digital primitives are compared.
+- **Model libraries:** 34,907 generated KiCad cases, with results and diagnostics for each case. The 89 cases that use PSpice digital interface devices are declared out of scope and reported separately; the cases with digital primitives are compared.
 - **Browser:** Circuit Lab examples at their default settings and current probes.
 - **Performance:** numerical checks for every measured pair.
 

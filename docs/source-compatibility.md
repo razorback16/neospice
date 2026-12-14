@@ -131,6 +131,16 @@ with a different meaning.
 
 ### Results differ: neospice deviations not yet fixed
 
+- A POLY E, F, G or H card with a single coefficient (`G1 out 0 POLY(1) in
+  0 0.001`): neospice runs it, with the coefficient as the constant term.
+  47 rejects it. Its `spice2poly` model needs at least two coefficients
+  (`coef`, `Vector_Bounds: [2 -]`,
+  `xspice/icm/spice2poly/icm_spice2poly/ifspec.ifs:62-68`). `MIFmParam`
+  prints "Too few values for parameter 'coef' of model 'a$poly$<name>':
+  fatal." and returns `E_BADPARM` (`xspice/mif/mifmpara.c:154-161`), so the
+  run stops with "no such parameter on this device or parameter is
+  missing".
+
 - Names of devices other than XSPICE A cards in nested subcircuit calls. 47
   groups the names as described for A cards in "Names and nodes on device
   cards". The raw name of a branch current (`Device::branch_current_key`)
@@ -455,6 +465,22 @@ Instance names and node names are read as ngspice 47 reads them:
   `MIFgettok`, where '(' also separates names. A linear card is a POLY card when
   `inp_poly_2g6_compat` adds `poly(1)` to it, e.g. `E2 e2 0 p(q) 0 1` at the top
   level, which reads its control nodes as `p` and `q`.
+- The coefficients of a POLY card are every `MIFgettok` field after the
+  controls (without ` m=<value>`), as 47 writes them into the `spice2poly`
+  model (`two2three_translate`, `enhtrans.c`). A field that is not a real
+  number stops the run with `MIF-ERROR - model: a$poly$<name> - Bad real
+  value` (`MIFget_real`, `mifgetvalue.c:336-348`), e.g. the line `FAMILY
+  TTLin ...` of a Digital Logic part, which 47 reads as an F card. For a
+  card with one coefficient see "Results differ: neospice deviations not
+  yet fixed".
+- A body X card with fewer node tokens after its name than the called
+  subcircuit has pins stops the run with `Line N: Error: too few nodes:
+  <card>`, the card in lower case, as 47's `translate`
+  (`frontend/subckt.c:1455-1463`, nodes counted by `numnodes`, `:1673-1695`,
+  and read with `gettok_node`, where '(' ')' ',' also separate tokens). The
+  `251` multiplexers of the Digital Logic libraries stop there: their
+  `xmux` call passes 14 nodes to the `151` subcircuit, whose `.subckt` card
+  continues with the `TTLin`/`TTLout` family pins.
 - In a subcircuit body, `translate()` (`subckt.c`) reads the nodes with
   `gettok_node`, where '(' ')' ',' all separate names, so `(a)` is the local
   node `a`. It reads the name of an ordinary card with `gettok_node` too, so
@@ -1139,6 +1165,16 @@ defective text. neospice does not.
   defective real element at the top level of an included file too. That
   card is dropped with a warning, not reported as an error. Put circuit
   elements in the deck or in a subcircuit to get the error.
+- A card whose instance name an earlier card already has stops the run with
+  `Line N: <name>: device already exists, bail out`, as in ngspice 47
+  (`CKTcrtElt`, `spicelib/devices/cktcrte.c:30-36`, `E_EXISTS_BAD`,
+  `spicelib/parser/sperror.c:32-33`). The names of all device types share
+  one table, the compare ignores case (`R_x` and `R_X` are one name), and
+  the names of expanded subcircuit cards (`x1.r1`) are compared too; X cards
+  are not instances. At the top level of an included file, the second card
+  is library text like any other card that cannot be built: neospice prints
+  the error as a warning, ignores the card and keeps the first one. 47
+  stops the run there too.
 - A library line made of binary bytes never reaches this rule: the UTF-8
   check (see "Input bytes") stops the run first, as in ngspice 47. In the
   KiCad corpus this is `transil_ST.lib`.

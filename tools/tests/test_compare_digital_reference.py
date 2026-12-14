@@ -250,6 +250,25 @@ def test_front_end_failure_parity():
     assert done['status'] == 'mismatch' and done['reason'] == 'neospice_completed'
 
 
+@pytest.mark.parametrize('diagnostics,ours,kind', [
+    # subckt.c translate(): a body X card with fewer tokens than the formals.
+    (['Error: too few nodes: xmux gb a b c d0 y w 54als151', 'Simulation interrupted due to error!'],
+     'Parse error: Line 823: Error: too few nodes: xmux gb a b c d0 y w 54als151', 'too_few_nodes'),
+    # MIFgetMod: a spice2poly coefficient that is not a real number.
+    (['Error on line:', 'MIF-ERROR - model: a$poly$f.x1.family - Bad real value',
+      'Simulation interrupted due to error!', 'Error: circuit not parsed.'],
+     'Parse error: Line 878: MIF-ERROR - model: a$poly$f.x1.family - Bad real value', 'mif_model'),
+])
+def test_front_end_parity_by_the_message_ngspice_47_prints(diagnostics, ours, kind):
+    r = ref(completed=False, stage='expand', diagnostics=diagnostics, status='other_failure')
+    ok = cdr.classify(r, neo(completed=False, rc=1, stderr=ours), None, None)
+    assert ok['status'] == 'front_end_failure_parity' and ok['ngspice_failure'] == kind
+    for other in (ours.replace('54als151', '54als152').replace('family', 'famil'),
+                  'Parse error: Line 1: Error: unknown subckt: x1.xmux'):
+        bad = cdr.classify(r, neo(completed=False, rc=1, stderr=other), None, None)
+        assert bad['status'] == 'mismatch' and bad['reason'] == 'front_end_message_differs'
+
+
 def test_analysis_failure_parity_needs_every_key_message():
     lines = ['Warning: singular matrix:  check node auto_dac3#branch_1_0'] * 3 + [
         'doAnalyses: iteration limit reached', 'run simulation(s) aborted']

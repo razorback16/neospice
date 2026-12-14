@@ -211,6 +211,11 @@ PORT_NG = re.compile(r'(Too few|Too many) parameters for subcircuit type "([^"]*
 PORT_NEO = re.compile(r'(Too few|Too many) parameters for subcircuit type "([^"]*)" \(instance: ([^)]*)\)')
 BIND_NG = re.compile(r'MIF-ERROR - unable to find definition of model (\S+)')
 BIND_NEO = re.compile(r"unable to find definition of model '([^']*)'")
+# frontend/subckt.c translate(): a body card with fewer tokens than its nodes
+# (subckt.c:1366-1374, 1455-1463).
+TOO_FEW_NODES_NG = re.compile(r'Error: too few nodes: (.*)$', re.M)
+# MIFgetMod (xspice/mif/mifgetmod.c): a model parameter that does not read.
+MIF_MODEL_NG = re.compile(r'MIF-ERROR - model: \S+ - .+$')
 
 
 NOT_PARSED = 'Error: circuit not parsed.'
@@ -261,6 +266,12 @@ def ngspice_failure(ref):
             return 'utf8', lines[i + 1].strip() if i + 1 < len(lines) else None
         if 'unknown subckt:' in ln:
             return 'unknown_subckt', ln.split('unknown subckt:', 1)[1].strip()
+        m = TOO_FEW_NODES_NG.search(ln)
+        if m:
+            return 'too_few_nodes', ' '.join(m.group(1).split())
+        m = MIF_MODEL_NG.search(ln)
+        if m:
+            return 'mif_model', m.group(0).strip()
     if lines and lines[-1] == NOT_PARSED and ref.get('streams'):
         stream = ref['diagnostics']['lines'][-1].get('stream')
         key = not_parsed_key(ref['streams'].get(stream, ''))
@@ -282,6 +293,11 @@ def neospice_matches(kind, key, err):
         return 'Cannot compute substitute' in err or 'undefined parameter' in err.lower()
     if kind == 'utf8':
         return 'UTF-8 syntax error' in err and (key is None or key in err)
+    if kind == 'too_few_nodes':
+        # The card text after the message, as translate() prints it.
+        return any(' '.join(m.group(1).split()) == key for m in TOO_FEW_NODES_NG.finditer(err))
+    if kind == 'mif_model':
+        return key in err
     if kind == 'unknown_subckt':
         return 'unknown subckt' in err.lower() or 'unknown subcircuit' in err.lower()
     return False
