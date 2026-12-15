@@ -315,7 +315,11 @@ tolerances, every event node, value, strength and step exact). Per variant,
 same message, 31 fail the analysis as 47 does, and none differ. See the
 [scope evidence](evidence/corpus/2026-12-14-subckt-pins/README.md), the
 [comparison](evidence/mixed-signal/phase2-gate/) and the
-[corpus triage](corpus-mismatch-triage.md).
+[corpus triage](corpus-mismatch-triage.md). The
+[full corpus run under the v2 scope](evidence/corpus/2026-12-14-full-run-v2/README.md)
+runs these cases against live ngspice 47 with the rest of the corpus: no
+digital fixture is a MISMATCH or NG_ONLY, and 3,814 fixtures that the v1
+scope excluded match.
 
 The parser reads every XSPICE `A` card with the ngspice 47 MIF grammar
 (`mif_inp2.c`: port lists, `[ ]` vectors, `~`, `%` port types, `null`) and

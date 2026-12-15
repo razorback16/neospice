@@ -472,7 +472,12 @@ The [digital scope recomputation](evidence/corpus/2026-11-04-digital-scope/READM
 applies the v1 scope (`pspice-digital-primitives-v1`, which also excluded
 every case with PSpice digital primitives) to checkpoint 36 and to the
 2026-10-28 run without new simulation. In both runs, 2,231 cases are out of
-scope and excluded. No full corpus run uses the v2 scope yet.
+scope and excluded.
+
+The [v2 corpus run](evidence/corpus/2026-12-14-full-run-v2/README.md)
+(2026-12-14, branch `mixed-signal`) runs every case under the v2 scope: 89
+cases per variant are out of scope. Its comparison with the run at the
+evidence tag, per fixture, is in that README.
 
 | Run | Variant | MATCH | MISMATCH | NEO_ONLY | NEO_TRIVIAL | NG_ONLY | BOTH_FAIL | In scope | Out of scope |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -480,6 +485,8 @@ scope and excluded. No full corpus run uses the v2 scope yet.
 | checkpoint 36 | driven | 22,340 | 781 | 5,324 | 0 | 493 | 1,282 | 30,220 | 2,231 |
 | 2026-10-28 | primary | 20,117 | 864 | 3,856 | 4,052 | 30 | 3,758 | 32,677 | 2,231 |
 | 2026-10-28 | driven | 22,773 | 779 | 5,339 | 0 | 59 | 1,270 | 30,220 | 2,231 |
+| 2026-12-14 (v2) | primary | 22,843 | 3 | 2,937 | 1,142 | 0 | 7,893 | 34,818 | 89 |
+| 2026-12-14 (v2) | driven | 25,755 | 23 | 1,994 | 0 | 1 | 4,588 | 32,361 | 89 |
 
 The 2026-10-28 run used a 10 s timeout on a loaded host and is
 development-only. [JOSS progress](joss-progress.md) tracks final-candidate

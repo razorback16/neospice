@@ -92,6 +92,9 @@ in the design proposals below.
     second `DEVsetup` (`cktsens.c:493-498`); neospice applies that refusal
     only to circuits with event instances;
   - `.disto`, which neospice ignores;
+  - `mc1496` (`MC1496.lib`), driven fixture of the KiCad corpus: pin 14,
+    loaded only by 100 kΩ, is 1.82 µV in neospice and 3.9 nV in 47
+    (`docs/evidence/corpus/2026-12-14-full-run-v2/`);
   - the analog OPtran's default step and final time, 1 ulp off 47's
     `100 * 1e-9` and `10 * 1e-6`
     (`docs/evidence/mixed-signal/optran-constants-analog-impact.json`).

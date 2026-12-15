@@ -1,0 +1,87 @@
+{
+ "comparison": {
+  "abstol": 1e-09,
+  "formula": "abs(neo-ng) <= reltol*max(abs(neo),abs(ng))+absolute_tolerance",
+  "reltol": 0.001,
+  "signals": "required generated public nodes/source currents plus all non-internal reference outputs",
+  "vntol": 1e-06
+ },
+ "complete": true,
+ "completed_fixtures": 67179,
+ "counts_by_variant": {
+  "isolated_driven": {
+   "BOTH_FAIL": 4588,
+   "MATCH": 25755,
+   "MISMATCH": 23,
+   "NEO_ONLY": 1994,
+   "NG_ONLY": 1
+  },
+  "primary": {
+   "BOTH_FAIL": 7893,
+   "MATCH": 22843,
+   "MISMATCH": 3,
+   "NEO_ONLY": 2937,
+   "NEO_TRIVIAL": 1142
+  }
+ },
+ "input_manifest": {
+  "bytes": 99125913,
+  "path": "/home/subhagato/Codes/neospice/.claude/worktrees/mixed-signal/third_party/mixed-signal-baseline/kicad-inputs/manifest.json",
+  "sha256": "c9ed03200a0f4fcfd4eb03a5f34281062e19ad9495b0a28ef759b3a00b4f033e"
+ },
+ "jobs": 8,
+ "out_of_scope_by_variant": {
+  "isolated_driven": {
+   "digital_interface": 89
+  },
+  "primary": {
+   "digital_interface": 89
+  }
+ },
+ "run_directory": "/home/subhagato/Codes/corpus/run-ms-ce10c220",
+ "scope": {
+  "category": "digital_interface",
+  "criterion": "A fixture is out of scope when its expanded subcircuit hierarchy (the deck, the files it includes, and every subcircuit body reachable through X instances) contains a PSpice digital interface device (an N or O instance with a DGTLNET= attribute). PSpice digital primitives (U instances) are compared and are not part of the criterion. A case is out of scope when any of its planned fixtures is. The test reads only the input netlist and library text; no simulator outcome is used.",
+  "criterion_id": "pspice-digital-interface-v2",
+  "implementation_sha256": "0dc148453b6bfa9fb6b17cab84b21e553d550475e05ebc6d41efb0b646cbe54d",
+  "label": "out of scope: digital interface devices",
+  "schema": "neospice-kicad-scope-v1",
+  "scope_file": {
+   "bytes": 46844,
+   "path": "/home/subhagato/Codes/neospice/.claude/worktrees/mixed-signal/docs/evidence/corpus/2026-12-14-subckt-pins/scope-digital-v2.json",
+   "sha256": "faf6a4fabeb0f5cba60a9c33d2aacb75285e76a8fb1a078dbae266435c9c6b1f"
+  }
+ },
+ "source_revisions": {
+  "neospice": {
+   "clean": true,
+   "commit": "ce10c220a35110ba463ccc1e51836ce5c48f30d6",
+   "describe": "ieee-access-evidence-2026-11-11-77-gce10c220a351",
+   "inferred": false,
+   "kind": "git",
+   "path": "/home/subhagato/Codes/neospice/.claude/worktrees/mixed-signal",
+   "toplevel": "/home/subhagato/Codes/neospice/.claude/worktrees/mixed-signal",
+   "tracked_changes": 0,
+   "untracked_files": 0
+  },
+  "reference": {
+   "bytes": 13105136,
+   "inferred": false,
+   "kind": "file",
+   "path": "/home/subhagato/Codes/neospice/third_party/ngspice47-reference/ngspice-47.tar.gz",
+   "sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f"
+  }
+ },
+ "source_revisions_unchanged": true,
+ "timeout_seconds": 120.0,
+ "timeouts": {
+  "isolated_driven/neospice/BOTH_FAIL": 2,
+  "isolated_driven/reference/BOTH_FAIL": 11,
+  "isolated_driven/reference/NEO_ONLY": 2,
+  "primary/reference/BOTH_FAIL": 30,
+  "primary/reference/NEO_ONLY": 57,
+  "primary/reference/NEO_TRIVIAL": 226
+ },
+ "timing_scope": "subprocess wall time, startup included; concurrent throughput run, not performance evidence",
+ "tolerate_definition_messages": false
+}

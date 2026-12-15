@@ -1,0 +1,26 @@
+# case(12) variant pre-branch-vs-branch return-codes(pre-branch branch)
+# pre-branch binary sha256 6cfe1014...b846 (froze the analog baseline); branch binary built at ce10c220
+# SAME = every value in the raw file is identical
+99806af3bc8c isolated_driven SAME rc 0 0
+d14ee4cdd6c2 isolated_driven SAME rc 0 0
+1691cbad4338 isolated_driven SAME rc 0 0
+49c45e443850 isolated_driven SAME rc 0 0
+a52e0a4c9fec isolated_driven SAME rc 0 0
+5eb7abd70e45 isolated_driven SAME rc 0 0
+ec8c047a7ab8 isolated_driven SAME rc 0 0
+b99c566a587f isolated_driven SAME rc 0 0
+845940ed33e7 isolated_driven SAME rc 0 0
+cdd5948f03f4 isolated_driven SAME rc 0 0
+7c05a59bcd3b isolated_driven SAME rc 0 0
+118404a78b64 isolated_driven SAME rc 0 0
+ac1e89a0bfbd primary SAME rc 0 0
+8eeedbb06796 primary SAME rc 0 0
+9836fd0e8232 primary SAME rc 0 0
+aea1b0e22282 primary SAME rc 0 0
+bfbe8466aafb primary SAME rc 0 0
+7985ffe1dc14 primary SAME rc 0 0
+fd737851cb3d primary SAME rc 0 0
+94ca8e19d4b6 primary SAME rc 0 0
+b4f259b45f9d primary SAME rc 0 0
+5b5969b708a8 primary SAME rc 1 1
+bd99c2287462 primary SAME rc 1 1
