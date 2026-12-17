@@ -38,11 +38,9 @@ device models, and interactive design tools.
   models. Only the `V` cells of the generated
   [support matrix](docs/support-matrix.md) (94 of 207 device/analysis cells) are
   reference-verified against ngspice 47.
-- **Digital and mixed-signal:** XSPICE digital and real-valued code models,
-  analog/digital bridges and PSpice `U` primitives run in `.op`, `.dc`, AC,
-  noise, transient, `.tf` and `.sens` with ngspice 47's event semantics, with
-  `eprint` output. `.control` blocks and `.pz` of circuits with event
-  instances are not supported.
+- **Digital and mixed-signal:** XSPICE digital code models, analog/digital
+  bridges and PSpice `U` primitives with ngspice 47's event semantics
+  ([details](docs/capabilities.md#digital-and-mixed-signal-simulation)).
 - **Netlists:** parameters, expressions, functions, subcircuits, model libraries,
   waveforms, `.step`, `.measure`, and SPICE raw output.
 - **Automation:** parallel sweeps, seeded Monte Carlo, DC adjoint gradients,
@@ -85,7 +83,9 @@ Our verification harness compares neospice with **ngspice 47** at several levels
 
 - **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise, for
   the cells marked `V` in the [support matrix](docs/support-matrix.md) (94 of 207).
-- **Model libraries:** 34,907 generated KiCad cases, with results and diagnostics for each case. The 89 cases that use PSpice digital interface devices are declared out of scope and reported separately; the cases with digital primitives are compared.
+- **Model libraries:** 34,907 generated KiCad cases, digital parts included,
+  with results and diagnostics for each case. The 89 cases that use PSpice
+  digital interface devices are out of scope and reported separately.
 - **Browser:** Circuit Lab examples at their default settings and current probes.
 - **Performance:** numerical checks for every measured pair.
 
@@ -121,7 +121,7 @@ or the [C++ and CLI build guide](docs/building.md).
 
 Near-term work expands model coverage, improves speed, and develops the APIs
 and Circuit Lab. The path toward a unified simulator adds piecewise-linear
-simulation, digital events, mixed-signal coordination, and Verilog-A models.
+simulation, multi-domain coordination, and Verilog-A models.
 Further plans include streaming results, GPU support, and learned convergence
 hints. See the [roadmap](docs/ROADMAP.md).
 

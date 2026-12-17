@@ -10,7 +10,7 @@
 // `state_file` (cfunc.mod:1688-1790; every analysis re-reads it). A file that
 // cannot be opened or read ends the run through cm_cexit(1)
 // (cfunc.mod:1701-1705, 1760-1783; xspice/cm/cmutil.c:528-531), which throws
-// RunTerminated from CallContext::cm_cexit (plan D9).
+// RunTerminated from CallContext::cm_cexit.
 //
 // The table lives in the instance's MifInstVarData::storage and is freed with
 // it, which replaces the MIF_CB_DESTROY callback (cfunc.mod:1585-1605).

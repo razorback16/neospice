@@ -1,4 +1,4 @@
-// The ngspice 47 `eprint` command (phase 6 plan D10): EVTprint and its
+// The ngspice 47 `eprint` command: EVTprint and its
 // print_data (xspice/evt/evtprint.c:101-310, 365-394) translated to work on an
 // EventResult instead of the circuit's current job data.
 //

@@ -396,7 +396,7 @@ public:
             (void)ctx.event_get_ptr(2, 1);
         }
 
-        // all_timepoints[row], with the depth tested before the read (plan D9):
+        // all_timepoints[row], with the depth tested before the read:
         // a row outside the table reads as 0.0.
         auto timepoint_at = [loc](int row) -> double {
             if (row < 0 || row >= loc->depth) return 0.0;

@@ -1,12 +1,29 @@
-# Frozen KiCad experiment inputs
+# KiCad corpus experiment
 
-The JOSS compatibility experiment is in preparation. Input freezing, runtime
-preflight and execution with separate fixture outcomes are implemented. The full
-checksum-pinned ngspice47 runs are complete. This is the sole reference target.
-Binding/dependency audits, honest evaluation grouping and
-final reporting remain required. The old
-operating-point percentages are historical measurements, not validation of the
-current simulator or the new experiment.
+The experiment runs neospice and ngspice 47 on fixtures generated from the
+KiCad Spice Library and compares their `.op` results.
+
+1. **Freeze** the inputs: [Freeze before simulation](#freeze-before-simulation).
+2. **Run** both simulators on every in-scope fixture:
+   [Execute with retained outcomes](#execute-with-retained-outcomes).
+3. **Report** parity: [Parity accounting after a run](#parity-accounting-after-a-run).
+
+Latest results: [Recorded experiments](#recorded-experiments).
+
+Outcome categories per fixture:
+
+| Category | Meaning |
+| --- | --- |
+| MATCH | Both converge and all compared values agree |
+| MISMATCH | Both converge and values differ beyond tolerance |
+| NEO_ONLY | neospice converges, ngspice 47 fails |
+| NEO_TRIVIAL | As NEO_ONLY, but neospice's solution is unexcited (about 0) |
+| NG_ONLY | ngspice 47 converges, neospice fails |
+| BOTH_FAIL | Neither converges |
+
+A MATCH is not independent physical-model validation. Minimal `.op` fixtures
+do not certify transient, AC or noise behavior. The reference is ngspice 47
+only ([reference build](ngspice47-reference.md)).
 
 ## Freeze before simulation
 
@@ -92,40 +109,35 @@ instead of silently overwriting rows. Historical JSON remains unchanged.
 
 ## Primary and rescue fixtures
 
-Every generated case has one `primary` fixture. For every subcircuit, the freeze
-also attempts the existing isolation/driving transformation before any outcome
-is known. Successful generation produces an `isolated_driven` variant. Failed
-extraction is recorded. Dependency block ordering is deterministic across Python
-hash seeds. Selection cannot depend on neospice succeeding.
+Every generated case has one `primary` fixture. For every subcircuit, the
+freeze also attempts the isolation/driving transformation before any outcome is
+known. Success gives an `isolated_driven` variant; failed extraction is
+recorded. Dependency block ordering is deterministic across Python hash seeds.
+Selection never depends on neospice succeeding.
 
-The isolation helper remains heuristic: its dependency and lexical-scope handling
-need further audit. A generated rescue is neither proof of equivalent circuitry
-nor proof that a simulation will succeed. The runner retains both outcomes, including failed rescues. It never replaces a
-primary failure with a successful rescue or uses an outcome to select a variant.
+The isolation helper is heuristic. A generated rescue is neither proof of
+equivalent circuitry nor proof that a simulation will succeed. The runner
+retains both outcomes, including failed rescues. It never replaces a primary
+failure with a successful rescue or uses an outcome to select a variant.
 
-`compare_kicad_models.py` retains its historical adaptive rescue workflow for
-older diagnostic work. It is not the execution path for the paper experiment.
-No new paper compatibility percentage or performance claim is supported by
-freezing alone. Timings collected during concurrent builds/corpus preparation
-are not benchmark evidence.
+`compare_kicad_models.py` keeps an adaptive rescue workflow for diagnostic
+work. It is not the execution path of the experiment.
 
 ## Reproduction and redistribution
 
-The local freeze contains source-derived isolated libraries. It is not published
-or committed as a redistributable vendor-model archive. Preserve upstream notices
-and resolve the actual vendor redistribution terms before preparing an archive.
-The compact checkpoint evidence records hashes and generation results. A reviewer
-will still need the pinned source checkout or a suitably licensed input archive.
-Runtime provenance, current ngspice baseline, full outcome retention, evaluation
-splits and clean-checkout reproduction remain part of the active JOSS goal.
+The local freeze contains source-derived isolated libraries. It is not
+published or committed as a redistributable vendor-model archive. Preserve
+upstream notices and resolve the vendor redistribution terms before preparing
+an archive. The evidence records hashes and generation results. A reviewer
+needs the pinned source checkout or a suitably licensed input archive.
 
 ## Required reference
 
-Use the checksum-pinned ngspice47 CLI and its stock startup file from the
+Use the checksum-pinned ngspice 47 CLI and its stock startup file from the
 [reference build](building.md). Preflight rejects other versions before corpus
-fixtures execute. The stock startup requests eight simulator threads. Preserve
-this runtime setting in the manifest. Concurrent corpus timings are not
-controlled performance measurements.
+fixtures execute. The stock startup requests eight simulator threads; the
+manifest preserves this. Concurrent corpus timings are not performance
+measurements.
 
 ## Frozen inputs
 
@@ -154,43 +166,39 @@ untested validation inputs.
 
 ## Declared scope: PSpice digital interface devices
 
-**89 of the 34,907 cases use PSpice digital interface devices. They are out
-of scope and excluded: 89 primary and 89 isolated driven fixtures.** The
-in-scope experiment has 34,818 cases and 67,179 fixture runs: 34,818 primary
-and 32,361 driven.
+**89 of the 34,907 cases use PSpice digital interface devices and are out of
+scope: 89 primary and 89 isolated driven fixtures.** The in-scope experiment
+has 34,818 cases and 67,179 fixture runs (34,818 primary, 32,361 driven).
 
-The criterion is `pspice-digital-interface-v2`, implemented in
-`tools/digital_scope.py`. A fixture is out of scope when its expanded
-subcircuit hierarchy contains an `N` or `O` instance with `DGTLNET=`. The
-hierarchy is the deck, its includes and every subcircuit body reachable
-through `X` cards. A case is out of scope when any of its fixtures is. The
-test reads only netlist and library text and uses no simulator outcome.
+The criterion is `pspice-digital-interface-v2` (`tools/digital_scope.py`). A
+fixture is out of scope when its expanded subcircuit hierarchy contains an `N`
+or `O` instance with `DGTLNET=`. The hierarchy is the deck, its includes and
+every subcircuit body reachable through `X` cards. A case is out of scope when
+any of its fixtures is. The test reads only netlist and library text and uses
+no simulator outcome.
 
-PSpice digital primitives (`U` cards) are compared. In PSpice compatibility
-mode neospice translates them to XSPICE code models as ngspice 47 does and
-runs the `.op` in its event engine
-([capabilities](capabilities.md)). The 2,142 cases that
-reach one are in scope; the digital reference comparison
-(`tools/compare_digital_reference.py`, the analog columns within the DC
-tolerances and every event value exact) gives them, per variant, 2,071 exact
-matches, 40 front-end failure parities and 31 analysis failure parities, with
-no mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)). The 153
-in-scope cases with XSPICE digital `A` devices give, per variant, 144 exact
-matches and 9 front-end failure parities. The
-transient comparison (`tools/compare_transient_reference.py`) runs the 150
-transient reference cases (PULSE-driven corpus parts with a `.tran`,
-`tests/circuits/mixed_signal/tran_reference`) and the dedicated transient fixtures: 150 of 150 reference cases are exact matches
-and the 45 fixtures and examples give 42 exact matches, 1 front-end failure
-parity and 2 analysis failure parities, with no mismatch
-([phase 6 gate](evidence/mixed-signal/phase6-gate/)). From the same 150 parts,
-`tools/digital_analysis_set.py` derives 124 `.dc`, 50 AC and 20 noise
-reference cases, which `tools/compare_analysis_reference.py` compares: no
-mismatch (2 exact `.dc` matches and 122 reference defects of ngspice 47's
-hybrid calls outside transient, 50 and 20 exact AC and noise matches). No
-corpus case loads a code model added after the `.op` and transient phases, so
-the corpus counts above do not change. The scanner
-reports them as `pspice_digital`. XSPICE `A` devices with digital code models
-reach 153 in-scope cases; the scanner reports them as `xspice_digital`.
+Digital parts that are in scope:
+
+- PSpice digital primitives (`U` cards): neospice translates them to XSPICE
+  code models as ngspice 47 does and runs them in its event engine
+  ([capabilities](capabilities.md)). The scanner reports them as
+  `pspice_digital`; 2,142 cases reach one.
+- XSPICE digital `A` devices: 153 cases. The scanner reports them as
+  `xspice_digital`.
+
+Digital reference comparisons (neospice against ngspice 47; analog columns
+within the DC tolerances, every event value exact):
+
+| Comparison | Tool | Result | Evidence |
+| --- | --- | --- | --- |
+| `.op` of `U` cases, per variant | `tools/compare_digital_reference.py` | 2,071 exact, 40 front-end failure parities, 31 analysis failure parities, 0 mismatch | [phase2-gate](evidence/mixed-signal/phase2-gate/) |
+| `.op` of `A` cases, per variant | same | 144 exact, 9 front-end failure parities | same |
+| Transient, 150 PULSE-driven corpus parts (`tests/circuits/mixed_signal/tran_reference`) | `tools/compare_transient_reference.py` | 150 of 150 exact | [phase6-gate](evidence/mixed-signal/phase6-gate/) |
+| Transient, 45 dedicated fixtures and examples | same | 42 exact, 1 front-end failure parity, 2 analysis failure parities, 0 mismatch | same |
+| `.dc`, AC, noise derived from the 150 parts (`tools/digital_analysis_set.py`) | `tools/compare_analysis_reference.py` | 0 mismatch: `.dc` 2 exact and 122 reference defects (ngspice 47's hybrid calls outside transient); AC 50 exact; noise 20 exact | same |
+
+No corpus case loads a code model added for the `.dc`, AC and noise work, so
+the corpus counts above do not change.
 
 The scope is a versioned overlay. It does not edit the frozen manifest:
 
@@ -201,19 +209,19 @@ python tools/kicad_experiment.py verify-scope --corpus ... --output /path/to/exp
   --scope scope.json          # rescans; rejects a stale or edited list
 ```
 
-The overlay names the input manifest by SHA-256. It records the criterion,
-the implementation hash and the excluded case IDs. The current overlay is
+The overlay names the input manifest by SHA-256. It records the criterion, the
+implementation hash and the excluded case IDs. The current overlay is
 [`scope-digital-v2.json`](evidence/corpus/2026-12-14-subckt-pins/scope-digital-v2.json),
 on manifest `c9ed0320...0f4b033e`.
 
-`run_kicad_experiment.py` evaluates the criterion before preflight. It does
+`run_kicad_experiment.py` evaluates the criterion before preflight and does
 not execute excluded fixtures. It records them in `run.json` as
 `out_of_scope_fixtures` and `out_of_scope_by_variant` (category
 `digital_interface`), never in `counts_by_variant`. With `--scope FILE`, the
-file must reproduce for the selected cases. `compare_kicad_models.py`
-reports the same fixtures on a separate `OUT_OF_SCOPE` line and in the saved
-`out_of_scope` block. Every corpus summary must state the excluded count
-next to the scoped counts.
+file must reproduce for the selected cases. `compare_kicad_models.py` reports
+the same fixtures on a separate `OUT_OF_SCOPE` line and in the saved
+`out_of_scope` block. Every corpus summary states the excluded count next to
+the scoped counts.
 
 ## Execute with retained outcomes
 
@@ -463,32 +471,28 @@ Reference acquisition and source hashes are documented in the
 
 ## Recorded experiments
 
-[Checkpoint 29 summary](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-summary.json)
-and its [ledger](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-records.json.gz)
-retain the dated run. The [corpus triage](corpus-mismatch-triage.md) classifies
-checkpoint 36 mismatches.
-
-The [digital scope recomputation](evidence/corpus/2026-11-04-digital-scope/README.md)
-applies the v1 scope (`pspice-digital-primitives-v1`, which also excluded
-every case with PSpice digital primitives) to checkpoint 36 and to the
-2026-10-28 run without new simulation. In both runs, 2,231 cases are out of
-scope and excluded.
-
-The [v2 corpus run](evidence/corpus/2026-12-14-full-run-v2/README.md)
-(2026-12-14, branch `mixed-signal`) runs every case under the v2 scope: 89
-cases per variant are out of scope. Its comparison with the run at the
-evidence tag, per fixture, is in that README.
+Primary and driven outcomes are never pooled into one percentage.
 
 | Run | Variant | MATCH | MISMATCH | NEO_ONLY | NEO_TRIVIAL | NG_ONLY | BOTH_FAIL | In scope | Out of scope |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| checkpoint 36 | primary | 19,923 | 866 | 3,852 | 3,809 | 224 | 4,003 | 32,677 | 2,231 |
-| checkpoint 36 | driven | 22,340 | 781 | 5,324 | 0 | 493 | 1,282 | 30,220 | 2,231 |
-| 2026-10-28 | primary | 20,117 | 864 | 3,856 | 4,052 | 30 | 3,758 | 32,677 | 2,231 |
-| 2026-10-28 | driven | 22,773 | 779 | 5,339 | 0 | 59 | 1,270 | 30,220 | 2,231 |
 | 2026-12-14 (v2) | primary | 22,843 | 3 | 2,937 | 1,142 | 0 | 7,893 | 34,818 | 89 |
 | 2026-12-14 (v2) | driven | 25,755 | 23 | 1,994 | 0 | 1 | 4,588 | 32,361 | 89 |
+| 2026-10-28 | primary | 20,117 | 864 | 3,856 | 4,052 | 30 | 3,758 | 32,677 | 2,231 |
+| 2026-10-28 | driven | 22,773 | 779 | 5,339 | 0 | 59 | 1,270 | 30,220 | 2,231 |
+| checkpoint 36 | primary | 19,923 | 866 | 3,852 | 3,809 | 224 | 4,003 | 32,677 | 2,231 |
+| checkpoint 36 | driven | 22,340 | 781 | 5,324 | 0 | 493 | 1,282 | 30,220 | 2,231 |
 
-The 2026-10-28 run used a 10 s timeout on a loaded host and is
-development-only. [JOSS progress](joss-progress.md) tracks final-candidate
-validation. Do not pool primary and driven outcomes into one matched-model
-percentage. Minimal OP fixtures do not certify transient, AC or noise behavior.
+- **2026-12-14 (v2)**: latest. Every case under the v2 scope. The
+  [run record](evidence/corpus/2026-12-14-full-run-v2/README.md) compares it
+  with the run at the evidence tag, per fixture.
+- **2026-10-28**: 10 s timeout on a loaded host; development-only.
+- **Checkpoint 36**: the [corpus triage](corpus-mismatch-triage.md) classifies
+  its mismatches.
+- **Checkpoint 29**: [summary](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-summary.json)
+  of the dated run.
+- The two older rows use the v1 scope (`pspice-digital-primitives-v1`), which
+  excluded every case with PSpice digital primitives. The
+  [recomputation](evidence/corpus/2026-11-04-digital-scope/README.md) applies
+  it to both runs without new simulation: 2,231 cases out of scope.
+
+[JOSS progress](joss-progress.md) tracks final-candidate validation.

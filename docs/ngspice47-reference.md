@@ -50,128 +50,117 @@ appear in negative tests only to check rejection, and in archived evidence.
 
 ## Event-trace build
 
-The mixed-signal work uses a second, instrumented ngspice 47 CLI as its event
-oracle. [`scripts/ngspice47-evt-trace.patch`](../scripts/ngspice47-evt-trace.patch)
-adds read-only hooks to the XSPICE event code (`src/xspice/evt/*.c`,
-`mif/mifload.c`, `cm/cmevt.c`) and to `dcop.c`, `dctran.c` and `optran.c`.
-The writer is `src/xspice/evt/evttrace.c`, compiled by an `#include` at the end
-of `evtdump.c`, so no build file changes and no autoreconf runs. When the
+The digital and mixed-signal work uses a second, instrumented ngspice 47 CLI as
+its event oracle. Its traces and the goldens made from them are checked in; CI
+reads them and never builds this CLI.
+
+[`scripts/ngspice47-evt-trace.patch`](../scripts/ngspice47-evt-trace.patch) adds
+read-only hooks to the XSPICE event code (`src/xspice/evt/*.c`,
+`mif/mifload.c`, `cm/cmevt.c`) and to `dcop.c`, `dctran.c` and `optran.c`. The
+writer is `src/xspice/evt/evttrace.c`, compiled by an `#include` at the end of
+`evtdump.c`, so no build file changes and no autoreconf runs. When the
 environment variable `NGSPICE_EVT_TRACE` names a file, the CLI writes one JSON
-object per line to it. When the variable is unset, nothing is written. The
-hooks never write simulator data, never change the order of floating-point
-operations, never allocate from the heap and never print.
+object per line to it. When it is unset, nothing is written. The hooks never
+write simulator data, change the order of floating-point operations, allocate
+from the heap or print.
+
+Build it from the pinned archive:
+
+```sh
+NGSPICE47_ROOT=... bash scripts/build-ngspice47-trace.sh
+```
+
+The script checks the archive checksum, extracts it fresh, applies the patch
+and builds the CLI with the reference configure flags and CFLAGS into
+`third_party/ngspice47-trace/cli`.
+
+### Trace format
 
 Each record has `r` (type) and `n` (sequence number). Doubles are C99 `%a`
 hex-float strings. A digital value is state `0`/`1`/`U` followed by strength
 `s`/`r`/`z`/`u` (`"0u"`); `real` values are hex floats and `int` values are
-integers. The record types are:
+integers.
 
-- `analysis` with `node`, `inst` and `output` table records (start of `.op`
-  and `.tran` with event instances), and `history` (the retained entries of
-  every event node, at the end of that analysis);
-- `op_begin`, `op_solve`, `op_alter` (EVTop alternation and exit reason);
-- `iter_begin`, `iter_pass`, `node_eval`, `iter_end` (EVTiter, nodes in
-  evaluation order);
-- `inst_call` (EVTload: instance, call type, INIT, STEP_PENDING, `TIME`,
-  `T(0)`, `T(1)`), `dc_output`, `post_output`, `post_inst` (queued,
-  duplicate or rejected wake-up), `dequeue`, `deq_output`, `deq_inst`,
-  `backup`, `accept`, `hybrids` (with the rejecting instance);
-- `analog_call` (MIFload: mode bits, analysis type, inputs, perturbation
-  index, outputs, partials);
-- `tran_plan`, `tran_event`, `tran_step` and the `optran_*` equivalents
-  (step plan with breakpoints, event-phase cuts, attempted time and delta with
-  outcome);
-- the transient-only records, written only while `DCtran` runs a circuit with
-  event instances (the flag `evt_trace_in_tran` is set before the first
-  breakpoint of `DCtran` and cleared on every return of `DCtran`):
-  - `set_break` at each return of `CKTsetBreak` (`cktsetbk.c:20-100`): `time`,
-    `ckt_time`, `result` (`now`, `past`, `replace`, `skip`, `insert`,
-    `skip_end` or `append`), `index` (the slot touched, or -1), `brk0` and
-    `brk1` (`CKTbreaks[0..1]` after the call);
-  - `clr_break` at `CKTclrBreak` (`cktclrbk.c:19-38`): `removed` (the first
-    breakpoint before the call), `ckt_time`, `brk0`, `brk1` after the call;
-  - `temp_bkpt` at each return of `cm_analog_set_temp_bkpt` (`cm.c:419-447`):
-    `inst`, `time`, `rc`, `reason` (`before_accepted`, `near_break`, `set` or
-    `not_earlier`), `bp_current` after the call;
-  - `perm_bkpt` at `cm_analog_set_perm_bkpt` (`cm.c:468-483`): `inst`, `time`,
-    `path` (`temp` or `set`); the `set_break` record of the `set` path follows
-    it;
-  - `trunc` after each `CKTtrunc` call of `DCtran` (`dctran.c:796,825`):
-    `order`, `delta` (`CKTdelta`), `newdelta`.
+| Records | Written at |
+| --- | --- |
+| `analysis` (with `node`, `inst`, `output` tables), `history` | start and end of `.op` and `.tran` with event instances |
+| `op_begin`, `op_solve`, `op_alter` | EVTop alternation and exit reason |
+| `iter_begin`, `iter_pass`, `node_eval`, `iter_end` | EVTiter, nodes in evaluation order |
+| `inst_call`, `dc_output`, `post_output`, `post_inst`, `dequeue`, `deq_output`, `deq_inst`, `backup`, `accept`, `hybrids` | EVTload and the event queue; `inst_call` has instance, call type, INIT, STEP_PENDING, `TIME`, `T(0)`, `T(1)`; `post_inst` says queued, duplicate or rejected; `hybrids` names the rejecting instance |
+| `analog_call` | MIFload: mode bits, analysis type, inputs, perturbation index, outputs, partials |
+| `tran_plan`, `tran_event`, `tran_step`, `optran_*` | step plan with breakpoints, event-phase cuts, attempted time and delta with outcome |
 
-- the `.dc`, AC and noise records, written only when the circuit has event
-  instances (`num_insts > 0`) and only inside `DCtrCurv`, `ACan` and `NOISEan`:
-  - `analysis` (`name` `dc`, `ac` or `noise`) with its `node`, `inst` and
-    `output` tables, written where the analysis starts its event work:
-    after `dctrcurv.c:172` for `.dc`, before the first `EVTop` for AC and
-    noise (`acan.c:122`, `noisean.c:175`);
-  - `dc_point` before the event block of each sweep point
-    (`dctrcurv.c:318-336`, after `evt_step` is set): `first` (the `firstTime`
-    flag), `step` (`evt_step` the point uses), `ckt_time` (the host `CKTtime`,
-    the previous point's sweep value) and `point` (index within the analysis);
-  - `dc_niiter` after `NIiter` and `EVTcall_hybrids` of a non-first point
-    (`dctrcurv.c:352-353`): `rc` of `NIiter` and `num_changed`, the count of
-    changed outputs after the hybrid call;
-  - `dc_evtop` after each `EVTop` of the sweep (`dctrcurv.c:338,355`):
-    `first_call`, `rc` and `step` (`evt_step` after the call, which shows an
-    OPtran overwrite);
-  - `ac_op` and `noise_op` after the first `EVTop` (`rc`);
-  - `ac_point` and `noise_point` at the top of each frequency (`freq`);
-  - `history` with `analysis` `dc` at every return of `DCtrCurv` (the wrapper
-    `DCtrCurv` around `DCtrCurv_body`; the flag `evt_trace_in_dc` is set at the
-    `analysis` record and cleared there), and with `analysis` `ac` or `noise`
-    after `EVTop_save`.
+Transient-only records, written while `DCtran` runs a circuit with event
+instances (the flag `evt_trace_in_tran` is set before the first breakpoint and
+cleared on every return):
 
-  The `.op` and transient records are unchanged by these hooks.
+| Record | Written at | Fields |
+| --- | --- | --- |
+| `set_break` | each return of `CKTsetBreak` (`cktsetbk.c:20-100`) | `time`, `ckt_time`, `result` (`now`, `past`, `replace`, `skip`, `insert`, `skip_end`, `append`), `index` (slot touched or -1), `brk0`, `brk1` |
+| `clr_break` | `CKTclrBreak` (`cktclrbk.c:19-38`) | `removed`, `ckt_time`, `brk0`, `brk1` |
+| `temp_bkpt` | each return of `cm_analog_set_temp_bkpt` (`cm.c:419-447`) | `inst`, `time`, `rc`, `reason` (`before_accepted`, `near_break`, `set`, `not_earlier`), `bp_current` |
+| `perm_bkpt` | `cm_analog_set_perm_bkpt` (`cm.c:468-483`) | `inst`, `time`, `path` (`temp` or `set`; a `set_break` follows `set`) |
+| `trunc` | after each `CKTtrunc` call of `DCtran` (`dctran.c:796,825`) | `order`, `delta`, `newdelta` |
 
-Build it from the pinned archive with
-`NGSPICE47_ROOT=... bash scripts/build-ngspice47-trace.sh`. The script checks
-the archive checksum, extracts it fresh, applies the patch and builds the CLI
-with the reference configure flags and CFLAGS into
-`third_party/ngspice47-trace/cli`.
+`.dc`, AC and noise records, written only when the circuit has event instances
+and only inside `DCtrCurv`, `ACan` and `NOISEan`:
 
-`tools/check_trace_build.py` is its identity gate. For each deck it runs the
-unpatched CLI twice and requires identical output, then runs the trace CLI
-with tracing on and requires the same output as the unpatched run: raw
-payloads in column order, variable names, exit status, and stdout and stderr
-without resource statistics, timing and date lines
-(`tools/deterministic_output.py`). It stores each trace and its `history`
-records gzip-compressed. The trace goldens are checked in; CI reads them and
-never builds the trace CLI. The transient records are an extension of the
-original trace: a trace with the five transient-only kinds removed and the
-counter `n` ignored equals the trace written before the extension
+| Record | Written at | Fields |
+| --- | --- | --- |
+| `analysis` (`name` `dc`, `ac`, `noise`) with its tables | after `dctrcurv.c:172` for `.dc`; before the first `EVTop` for AC and noise (`acan.c:122`, `noisean.c:175`) | |
+| `dc_point` | before the event block of each sweep point (`dctrcurv.c:318-336`) | `first`, `step` (`evt_step`), `ckt_time`, `point` |
+| `dc_niiter` | after `NIiter` and `EVTcall_hybrids` of a non-first point (`dctrcurv.c:352-353`) | `rc`, `num_changed` |
+| `dc_evtop` | after each `EVTop` of the sweep (`dctrcurv.c:338,355`) | `first_call`, `rc`, `step` after the call (shows an OPtran overwrite) |
+| `ac_op`, `noise_op` | after the first `EVTop` | `rc` |
+| `ac_point`, `noise_point` | top of each frequency | `freq` |
+| `history` | every return of `DCtrCurv` (`analysis` `dc`; flag `evt_trace_in_dc`), and after `EVTop_save` for AC and noise | |
+
+The `.op` and transient records are unchanged by the `.dc`, AC and noise hooks.
+A trace with the five transient-only kinds removed and the counter `n` ignored
+equals the trace written before those records were added
 (`tools/tests/test_trace_extension.py`).
 
-A deck-list entry (or case) may carry `data_files` (paths relative to the deck,
-copied at the same relative paths beside `in.cir` in every run), `warm` (a
-second variant of the deck with a control block inserted before `.end` that
-runs `tran 1n 2n`, then the deck's analyses, and appends every plot after the
-transient one to `warm.raw` (`set appendwrite`, `write warm.raw all` per plot),
-so that a transient runs first in the same process; stored as `<id>.warm.trace.jsonl.gz`,
-`<id>.warm.history.jsonl.gz`, `<id>.warm.raw`) and `eprint` (a list of node
-names; a variant with `.control` / `run` / `eprint <nodes>` / `.endc`, run
-without `-r` and stored as `<id>.eprint.stdout`, `.eprint.stderr`,
-`.eprint.invocation.json`). A case with both `warm` and `eprint` adds the warm
-eprint variant (`.control` / `tran 1n 2n` / `run` / `eprint <nodes>` / `.endc`,
-stored as `<id>.warm.eprint.stdout`, `.warm.eprint.stderr`,
-`.warm.eprint.invocation.json`): the eprint text without the hybrid truncation
-of a cold `.dc` (phase 6 plan D3). Each variant goes through the same repeat and
-identity checks. A deck that already has a `.control` block is refused for
-`warm` and `eprint`. `tools/tests/test_check_trace_build.py` covers the fields.
+### Identity gate and goldens
 
-Regenerating every committed trace golden with the extended CLI gives files
-identical to the committed ones (decompressed content; raw, stdout, stderr and
+`tools/check_trace_build.py` is the identity gate. For each deck it runs the
+unpatched CLI twice and requires identical output, then runs the trace CLI with
+tracing on and requires the same output as the unpatched run: raw payloads in
+column order, variable names, exit status, and stdout and stderr without
+resource statistics, timing and date lines (`tools/deterministic_output.py`).
+It stores each trace and its `history` records gzip-compressed.
+
+A deck-list entry (or case) may carry:
+
+| Field | Effect |
+| --- | --- |
+| `data_files` | Paths relative to the deck, copied at the same relative paths beside `in.cir` in every run |
+| `warm` | A second variant with a control block before `.end` that runs `tran 1n 2n`, then the deck's analyses, and appends every later plot to `warm.raw` (`set appendwrite`, `write warm.raw all`). A transient thus runs first in the same process. Stored as `<id>.warm.trace.jsonl.gz`, `<id>.warm.history.jsonl.gz`, `<id>.warm.raw` |
+| `eprint` | A list of node names. A variant with `.control` / `run` / `eprint <nodes>` / `.endc`, run without `-r`. Stored as `<id>.eprint.stdout`, `.eprint.stderr`, `.eprint.invocation.json` |
+
+A case with both `warm` and `eprint` adds the warm eprint variant (`.control` /
+`tran 1n 2n` / `run` / `eprint <nodes>` / `.endc`, stored as
+`<id>.warm.eprint.*`). It gives the eprint text without the hybrid truncation
+of a cold `.dc`. Each variant goes through the same repeat and identity checks.
+A deck that already has a `.control` block is refused for `warm` and `eprint`.
+`tools/tests/test_check_trace_build.py` covers the fields.
+
+Regenerating every committed trace golden with this CLI gives files identical
+to the committed ones (decompressed content; raw, stdout, stderr and
 invocation files byte for byte): `trace_smoke` 7 decks, `dc` 30, `models` 13,
 `tran` 35 and `tran_reference` 150 (1,389 files, no difference). Per set, with
 the deck list built from each golden's `invocation.json` (`args`, `spiceinit`):
 
-```
+```sh
 python3 tools/check_trace_build.py --deck-list <deck-list.jsonl> \
   --reference-cli third_party/ngspice47-reference/cli/bin/ngspice \
   --trace-cli third_party/ngspice47-trace/cli/bin/ngspice \
   --work <scratch> --traces <scratch>/new --text-goldens <scratch>/new \
   --corpus <KiCad-Spice-Library/Models>
 ```
+
+The fixture sets and their goldens are indexed under
+[`tests/circuits/mixed_signal/`](../tests/circuits/mixed_signal/); the evidence
+index is [mixed-signal evidence](evidence/mixed-signal/README.md).
 
 ## Current verified behavior
 

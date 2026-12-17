@@ -9,7 +9,7 @@ namespace neospice {
 
 class ISolver;
 
-// Event operating point shared by solve_ac and solve_noise (plan D5).
+// Event operating point shared by solve_ac and solve_noise.
 // `job` is "ac" or "noise". Returns the EVTop code (0 on success); on a
 // failure it throws SimulationError ("AC operating point failed -" /
 // "NOISE operating point failed -", plan U3) unless options.no_throw, when

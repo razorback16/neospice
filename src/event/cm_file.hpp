@@ -1,4 +1,4 @@
-// The code-model library's file and exit services (plan D9):
+// The code-model library's file and exit services:
 // fopen_with_path (xspice/icm/dlmain.c:487-552) over a run's RunFiles, and
 // the bodies of CallContext::files, get_path (cm_get_path),
 // fopen_with_path and cm_cexit (event/model.hpp).

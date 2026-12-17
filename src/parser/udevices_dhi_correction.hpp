@@ -1,6 +1,6 @@
 #pragma once
 
-// Plain-gate `$d_hi` correction (design section 4.6, "$d_hi and $d_lo").
+// Plain-gate `$d_hi` correction (see docs/evidence/mixed-signal/d_hi-defect.md).
 //
 // ngspice 47 copies a `$d_hi` input of a plain gate or gate array literally
 // into the translated A card (udevices.c:2562-2567, 3982-3998, 4072-4085).

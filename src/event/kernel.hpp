@@ -17,8 +17,8 @@
 // same order. Elements are never released before the kernel is destroyed;
 // the free lists bound the growth as in C.
 //
-// Driver hooks (design section 7). The analysis drivers (EventOp, OPtran,
-// transient; tasks 2.8 and phase 3) call:
+// Driver hooks. The analysis drivers (EventOp, OPtran, transient, DC sweep,
+// AC and noise) call:
 //   op_mark_first_call()   EVTop first-call marking   (evtop.c:103-113)
 //   iterate()              EVTiter                     (evtiter.c:84-296)
 //   call_hybrids()         EVTcall_hybrids             (evtcall_hybrids.c:62-86)
@@ -555,7 +555,7 @@ public:
         diagnostics_.push_back({to_stderr, std::move(text)});
     }
 
-    // The run's file context (event/run_files.hpp, plan D9): Infile_Path and
+    // The run's file context (event/run_files.hpp): Infile_Path and
     // NGSPICE_INPUT_DIR, set by the parser when it builds the run.
     const RunFiles& files() const { return files_; }
     void set_files(RunFiles files) { files_ = std::move(files); }

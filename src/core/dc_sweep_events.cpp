@@ -69,7 +69,7 @@ DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam
 
     // CKTtime stays at the last sweep value when the analysis ends: an
     // analysis after it in the same run starts with it, as CKTtime is reset
-    // only at job start (cktdojob.c:134-137; plan D2 item 4).
+    // only at job start (cktdojob.c:134-137).
     std::vector<ASRCDevice*> asources = behavioral_sources(ckt);
     SourceTime saved_time{asources, ckt.integrator_ctx.current_time};
     RestoreSweep restore{levels, saved_time, ckt, 0, false};
@@ -144,7 +144,7 @@ DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam
     // EVTop_save (evtop.c:211-278) with the step label of the point. The
     // label is the sweep value saved before EVTop, never evt_step after it:
     // an OPtran inside EVTop overwrites evt_step (optran.c:609,698-700;
-    // plan D4, a reference defect).
+    // a proven ngspice 47 defect).
     auto op_save = [&](double step, int point) {
         kernel.op_save(false, step);
         for (int k = 0; k < num_nodes; ++k) {
@@ -210,7 +210,7 @@ DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam
                 }
                 const int converged = res.converged ? event::kOk : event::kErrIterLim;
                 // dctrcurv.c:352: every hybrid, whether NIiter converged or
-                // not (plan D3: no early stop outside transient).
+                // not (no early stop outside transient).
                 publish_host();
                 kernel.call_hybrids();
                 const int num_changed = kernel.output_queue().num_changed;
@@ -253,7 +253,7 @@ DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam
     ckt.set_job_rhs_old(solution);
 
     // The node histories of the job (the patch's history record at each
-    // return of DCtrCurv) and the event result of the analysis (plan D7).
+    // return of DCtrCurv) and the event result of the analysis.
     if (writer) writer->write_history(kernel, "dc", rc);
     sweep_result.events = event::make_event_result(kernel, "dc");
     sweep_result.events->rc = rc;

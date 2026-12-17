@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated October 6, 2026. This roadmap separates delivered APIs from planned
+Updated December 17, 2026. This roadmap separates delivered APIs from planned
 extensions and research proposals. The [capabilities guide](capabilities.md)
 describes supported behavior; the [support matrix](support-matrix.md) records
 reference coverage. Release details are in [0.2.0 notes](release-0.2.md).
@@ -10,9 +10,10 @@ reference coverage. Release details are in [0.2.0 notes](release-0.2.md).
 The long-term goal is one extensible engine for analog, digital, and mixed-signal
 simulation. Easy C++ and Python APIs and parallel studies are central to that
 goal. New simulation methods should share circuit data, device interfaces, and
-results where their semantics permit. The current SPICE engine is the foundation.
-PWL, digital events, and mixed-signal coordination are the next simulation domains
-in the design proposals below.
+results where their semantics permit. The SPICE engine is the foundation.
+Digital and mixed-signal simulation with ngspice 47's XSPICE event semantics is
+delivered. Piecewise-linear simulation is the next planned domain; a general
+multi-domain scheduler and Verilog-A follow in the proposals below.
 
 ## Delivered
 
@@ -26,6 +27,7 @@ in the design proposals below.
 | Incremental simulation | Checked component-value updates, per-circuit symbolic caches, DC/AC re-solves, and reuse counters | [Incremental simulation](incremental-simulation.md) |
 | Browser engine | Emscripten build, JavaScript API, TypeScript declarations, and Worker execution | [WebAssembly](webassembly.md) |
 | Circuit Lab | Schematic and SPICE editors, nine examples, DC/AC/transient plots, probes, saved projects, and CSV export | [Circuit Lab](circuit-lab.md) |
+| Digital and mixed-signal | XSPICE digital and real-valued code models, analog/digital bridges and PSpice `U` primitives in `.op`, `.dc`, AC, noise, transient, `.tf` and `.sens`; not implemented: `.control` outputs, `.pz` with event instances, `d_process`, `d_cosim`, family bridges | [Capabilities](capabilities.md#digital-and-mixed-signal-simulation) |
 
 ## Near-term priorities
 
@@ -47,66 +49,39 @@ in the design proposals below.
   operating-point re-solve exists.
 - Done November 4, 2026: explained the NG_ONLY rise (no timeouts or
   regressions).
-- Done December 12, 2026 (branch `mixed-signal`, phase 2): digital `.op` in
-  an event engine. PSpice `U` primitives are translated as ngspice 47 does,
-  XSPICE `A` cards are parsed and bound with 47's grammar, and the digital
-  code models and automatic bridges run for `.op`. ngspice 47's
-  `inp_casefix` and UTF-8 check are ported. Against frozen ngspice 47 results
-  for the 2,295 KiCad cases with digital devices, every fixture is an exact
-  match or fails where 47 fails; none differs. The corpus scope now excludes
-  only the 89 cases with PSpice digital interface devices (`DGTLNET=`).
-- Done December 13, 2026 (branch `mixed-signal`, phase 3): digital and
-  mixed-signal transient. The event phase, hybrid calls, step rejection with
-  backup, breakpoints, OPtran and `d_osc` follow `dctran.c` and `optran.c`;
-  `gain` and `summer` run as MIF devices. All 150 transient reference cases are
-  exact matches against ngspice 47, as are 32 of the 35 dedicated fixtures and
-  examples (the other 3 fail where 47 fails), and the kernel replays every
-  transient golden exactly.
-- Done December 13, 2026 (branch `mixed-signal`, phase 6): `.dc`, AC, noise,
-  `.tf` and `.sens` of circuits with event instances; the code models
-  `d_source`, `d_state`, `d_ram` (with 47's data-file lookup), `d_fdiv`,
-  `d_lut`, `d_genlut`, `d_pwm`, `d_to_real`, `real_delay`, `real_gain` and
-  `real_to_v` (34 event models); real and int event nodes; `eprint`
-  (`--eprint`, API and Python); the `keepopinfo` operating-point plot of AC,
-  noise and `.pz`. Against ngspice 47, the 241 event `.dc`, AC and noise cases
-  (fixtures and the reference sets derived from the 150 transient parts) give
-  105 exact matches, 132 reference defects, 3 failure parities and 1 excluded
-  `hertz` case; the 211 transient cases, now with ten ngspice example decks,
-  give 208 exact matches and 3 failure parities; none differs. Not
-  implemented: `.control` and its outputs (`eprvcd`, `edisplay`, `esave`),
-  `.pz` and `hertz` with event instances, `d_process`, `d_cosim`, family
-  bridges; the XSPICE options (`ramptime`, `xtrtol` and the convergence ones)
-  are not applied in decks without event instances.
-- Follow-ups for `main` found on the mixed-signal branch (analog paths, not
-  changed there):
-  - the scale of an analog `.dc` plot is labelled `v1 sweep`; 47 writes
-    `v(v-sweep)` (and `i(i-sweep)`, `temp-sweep`, `res-sweep`);
-  - branch-current names in nested definitions: with `s2` defined inside
-    `s1`, 47 writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`;
-  - the `--dump-stage expand` listing names: 47 lists `v.x1.x2.v1` for
-    top-level definitions, neospice `v.x1.v.x2.v1`;
-  - BSIM4 4.5.0 (BSIM4v5), which PSpice-mode level 8 models select; the two
-    `pll` examples of the ngspice tree wait for it;
-  - `.sens` of an analog-only deck with an XSPICE analog code model: 47 ends
-    the process when a perturbed instance makes a branch equation in its
-    second `DEVsetup` (`cktsens.c:493-498`); neospice applies that refusal
-    only to circuits with event instances;
-  - `.disto`, which neospice ignores;
-  - `mc1496` (`MC1496.lib`), driven fixture of the KiCad corpus: pin 14,
-    loaded only by 100 kΩ, is 1.82 µV in neospice and 3.9 nV in 47
-    (`docs/evidence/corpus/2026-12-14-full-run-v2/`);
-  - the analog OPtran's default step and final time, 1 ulp off 47's
-    `100 * 1e-9` and `10 * 1e-6`
-    (`docs/evidence/mixed-signal/optran-constants-analog-impact.json`).
-  The naming and OPtran items are described in
-  [source compatibility](source-compatibility.md), "Results differ: neospice
-  deviations not yet fixed"; `.sens` and `.disto` in its section on `.tf`,
-  `.sens`, `.pz` and `.disto`.
 
 The [compatibility triage](corpus-mismatch-triage.md) and
 [JOSS progress](joss-progress.md) retain the detailed findings. Publication
 readiness additionally requires research-use evidence, attribution review,
 final measurements, and author review; it is separate from shipping 0.2.0.
+
+### Known analog differences to fix
+
+These analog differences from ngspice 47 are open. Details are in
+[source compatibility](source-compatibility.md#results-differ-neospice-deviations-not-yet-fixed)
+and its section on
+[`.tf`, `.sens`, `.pz` and `.disto`](source-compatibility.md#tf-sens-pz-and-disto-of-circuits-with-xspice-instances).
+
+- **DC sweep scale label.** neospice labels the scale of an analog `.dc`
+  plot `v1 sweep`; 47 writes `v(v-sweep)` (and `i(i-sweep)`, `temp-sweep`,
+  `res-sweep`).
+- **Branch-current names in nested definitions.** With `s2` defined inside
+  `s1`, 47 writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`.
+- **`--dump-stage expand` names.** For top-level definitions 47 lists
+  `v.x1.x2.v1` and neospice `v.x1.v.x2.v1`.
+- **BSIM4 4.5.0 (BSIM4v5).** PSpice-mode level 8 models select it; the two
+  `pll` examples of the ngspice tree need it.
+- **`.sens` with an XSPICE analog code model.** In an analog-only deck, 47
+  ends the process when a perturbed instance makes a branch equation
+  (`cktsens.c:493-498`). neospice refuses this only in circuits with event
+  instances.
+- **`.disto`.** neospice ignores the card.
+- **`mc1496` driven fixture** (`MC1496.lib`, KiCad corpus). Pin 14, loaded
+  only by 100 kΩ, is 1.82 µV in neospice and 3.9 nV in 47
+  ([corpus run](evidence/corpus/2026-12-14-full-run-v2/README.md)).
+- **Analog OPtran constants.** The default step and final time are 1 ulp off
+  47's `100 * 1e-9` and `10 * 1e-6`
+  ([impact](evidence/mixed-signal/optran-constants-analog-impact.json)).
 
 ### Measured performance
 
@@ -152,8 +127,7 @@ See [performance comparison](performance-analysis.md) and
 |---|---|---|
 | More devices and analyses | Additional compact models such as BSIM-CMG and distortion analysis | Planned; [device integration](device-migration-status.md) |
 | Piecewise-linear simulation | Switching-power transient engine, periodic operating point, and time-domain AC | Proposed; [PWL design](pwl-simulation-design.md) |
-| Digital event simulation | Logic primitives, delayed events, and digital waveforms | `.op`, `.dc`, AC, noise, transient, `.tf` and `.sens` implemented with 34 event models (branch `mixed-signal`); `.control` outputs, `d_process` and `d_cosim` not implemented; [mixed-signal architecture](mixed-signal-architecture.md) |
-| Mixed-signal coordination | Analog/digital boundary devices and synchronized simulation domains | Analog/digital and real/analog bridges and the SPICE-driven event coupling are implemented for every analysis but `.pz`; a general multi-domain scheduler is proposed; [unified architecture](unified-simulation-architecture.md) |
+| Multi-domain coordination | A general scheduler for synchronized simulation domains, beyond the delivered SPICE-driven event coupling | Proposed; [unified architecture](unified-simulation-architecture.md) |
 | Verilog-A | User-defined device models integrated with the device evaluation API | Proposed in the unified architecture |
 | GPU acceleration | Device evaluation and sparse/batched solves for suitable large workloads | Research; crossover points must be measured |
 | Learned convergence hints | Optional operating-point predictions with normal convergence checks and fallbacks | Research; [initial-guess proposal](ml-initial-guess.md) |

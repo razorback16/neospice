@@ -1,5 +1,5 @@
 // The file context of one run, through which file-backed code models
-// (d_source, d_state) find their data files (plan D9).
+// (d_source, d_state) find their data files.
 //
 // ngspice 47 keeps it in process globals: Infile_Path, the directory of the
 // deck given on the command line (main.c:1431-1434) or to the

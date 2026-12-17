@@ -1,7 +1,7 @@
 // Event node value types: the ngspice 47 XSPICE user-defined node (UDN)
 // interface (include/ngspice/evtudn.h) and its digital implementation
-// (xspice/idn/idndig.c). Real and int node types are reserved: their names are
-// known to the registry, which refuses them until phase 6.
+// (xspice/idn/idndig.c), and the real and int node types of the xtraevt
+// library (xspice/icm/xtraevt/real, int).
 //
 // A value of any node type is an EventValue. The C code passes void pointers
 // to malloc'ed type-specific structs; here every node value, driver value,

@@ -14,9 +14,9 @@ matrix](support-matrix.md) is involved.
 
 **Declared scope.** 2,231 of the 34,908 cases use PSpice digital primitives.
 They are out of scope and excluded: 2,231 primary and 2,231 driven fixtures.
-neospice had no digital engine at this checkpoint; digital `.op` and transient
-now run in an event engine ([mixed-signal architecture](mixed-signal-architecture.md)),
-and the current scope is in [kicad-experiment](kicad-experiment.md).
+This is the checkpoint 36 scope. The current scope excludes 89 cases
+([kicad-experiment](kicad-experiment.md#declared-scope-pspice-digital-interface-devices));
+digital simulation is in the [mixed-signal architecture](mixed-signal-architecture.md).
 The criterion is static
 (`tools/digital_scope.py`, `pspice-digital-primitives-v1`). It reads the
 fixture netlist and library text and uses no simulator outcome. Excluded
@@ -139,9 +139,12 @@ accommodate them.
 
 ## Digital: out of scope, and silently wrong before a7deb42
 
-This section records why the digital fixtures were taken out. They are no
-longer in any outcome count. Under the declared scope, the 407 primary and
-491 driven mismatches below are reported only as out of scope.
+This section records the digital fixtures at checkpoint 36, when neospice
+had no digital simulation. neospice simulates PSpice `U` primitives and XSPICE
+digital models as ngspice 47 does; only PSpice digital interface devices are
+out of scope. See [capabilities](capabilities.md#digital-and-mixed-signal-simulation)
+and the [full corpus run](evidence/corpus/2026-12-14-full-run-v2/README.md),
+in which no digital fixture is a MISMATCH or NG_ONLY.
 
 At checkpoint 36, 441 primary and 491 driven mismatches were classified as digital, by the
 presence of PSpice digital `.model` types -- `UGATE`, `UEFF`, `UTGATE`, `UGFF`,

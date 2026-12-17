@@ -84,7 +84,7 @@ struct DCResult {
     };
     std::vector<Column> columns;
     bool ngspice_columns = false;  // columns are set, even when empty
-    // The event-node values after EVTop_save (design section 4.8).
+    // The event-node values after EVTop_save.
     std::optional<event::EventResult> events;
 };
 
@@ -201,7 +201,7 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
                     int* rc = nullptr);
 
 DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& params);
-/// The XSPICE event DC sweep driver (plan D1, D2); defined in
+/// The XSPICE event DC sweep driver; defined in
 /// core/dc_sweep_events.cpp. solve_dc_sweep dispatches here for event circuits.
 DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam>& params);
 

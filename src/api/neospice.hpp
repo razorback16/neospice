@@ -45,13 +45,13 @@ struct SimulationResult {
     std::unique_ptr<StepResult> step;       // non-null when .step sweep ran
 };
 
-// The event-node results of a run's operating point (design section 4.8):
+// The event-node results of a run's operating point:
 // the DCResult::events of the .op, whether it ran last or before another
 // analysis; nullptr when the run has no .op of a circuit with XSPICE event
 // instances. With .step, the result of one step is passed.
 const event::EventResult* operating_point_events(const SimulationResult& result);
 
-// The event-node results of a run's transient (task 3.8): the
+// The event-node results of a run's transient: the
 // TransientResult::events of the transient that ran, whether it ran last or
 // before another analysis; nullptr when the run has no transient of a circuit
 // with XSPICE event instances. With .step, the result of one step is passed.
@@ -64,14 +64,14 @@ const event::EventResult* transient_events(const SimulationResult& result);
 // the result of one step is passed.
 std::vector<const event::EventResult*> analysis_events(const SimulationResult& result);
 
-// The event results `eprint` prints (plan D10): those of the last analysis
+// The event results `eprint` prints: those of the last analysis
 // with event results in run order, as ngspice prints only the latest job's
 // data (evtprint.c:84; EVTsetup starts a job per analysis, cktdojob.c:188-205).
 // With .step, the last step's. nullptr when no analysis has event results.
 const event::EventResult* eprint_events(const SimulationResult& result);
 
 /// A code model ended the run with cm_cexit(code) (d_state with a missing or
-/// bad state file, plan D9). ngspice 47 calls controlled_exit(code), which
+/// bad state file). ngspice 47 calls controlled_exit(code), which
 /// prints "ERROR: fatal error in ngspice, exit(<code>)" and ends the process
 /// (frontend/error.c:28-44); neospice ends the analysis instead and reports
 /// a failed status: status().converged is false and status().warnings holds
@@ -214,7 +214,7 @@ public:
     void define_variable(const std::string& assignment);
     const FrontEndVariables& variables() const { return variables_; }
 
-    /// The ngspice 47 `eprint <nodes>` command (plan D10, U1): the text
+    /// The ngspice 47 `eprint <nodes>` command: the text
     /// EVTprint prints for the event results of the run's last analysis with
     /// event results (eprint_events). Without such results (an analog
     /// circuit) every node is "not an event node", as in ngspice. The

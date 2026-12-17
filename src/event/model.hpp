@@ -410,7 +410,7 @@ public:
     // cm_message_get_errmsg (cm.c:395-398)
     const char* errmsg() const;
 
-    // ---- run file context and exit (plan D9; bodies in event/cm_file.cpp) ----
+    // ---- run file context and exit (bodies in event/cm_file.cpp) ----
     // The run's file context: EventKernel::files().
     const RunFiles& files() const;
     // cm_get_path (cm.c:710-713): Infile_Path, nullptr when the run has none.

@@ -1,22 +1,22 @@
 # Unified Multi-Mode Simulation Architecture for neospice
 
-**Date:** 2026-05-22
-**Status:** Design — not yet implemented
-**Builds on:** [Mixed-signal proposal](mixed-signal-architecture.md). The OSDI
-design replaces its Verilog-A compiler sketch.
+**Status:** Proposal, not implemented. Its PWL, OSDI and multi-rate parts,
+with their interfaces, file paths, syntax and API examples, remain proposals.
 
-All interfaces, file paths, syntax, and API examples below are proposed.
-The existing SPICE engine is implemented. PWL, digital partitions, OSDI loading,
-and cross-mode coordination are not implemented.
+Digital and mixed-signal simulation is implemented by a different design, the
+[mixed-signal architecture](mixed-signal-architecture.md): one event kernel
+runs inside the analog time step, as in ngspice 47. Partitioned solvers with
+interpolated boundaries cannot reproduce ngspice 47's event timing, so digital
+logic is not a partition in this proposal.
 
 ## 1. Executive Summary
 
-The proposal combines SPICE, PWL, and digital partition solvers in one run.
+The proposal combines SPICE and PWL partition solvers in one run.
 Verilog-A devices compiled through OpenVAF/OSDI would run inside SPICE partitions.
 Each engine retains its numerical method and local state. Shared circuit data,
 MNA storage, scheduling, and results connect the engines.
 
-Subcircuit annotations (`mode=spice|pwl|digital`) select partition modes.
+Subcircuit annotations (`mode=spice|pwl`) select partition modes.
 Cross-mode connections become boundaries with interpolation and error checks.
 The earlier PWL proposal starts with pure-mode circuits. This document describes
 its intended extension to mixed runs. Device interfaces and parser syntax must
@@ -26,7 +26,6 @@ be reconciled before implementation.
 
 - **Power supply designers** can simulate a buck converter's power stage with the PWL engine while keeping the analog error amplifier in SPICE mode for accuracy
 - **IC designers** can load BSIM-CMG or PSP compact models as pre-compiled Verilog-A shared libraries without recompiling neospice
-- **Mixed-signal designers** can combine all four modes: a digital controller (FSM), driving a PWL power stage, feeding an analog filter (SPICE), with Verilog-A behavioral models for ADC/DAC interfaces
 
 ---
 
@@ -61,7 +60,6 @@ All partition types share:
 |---|---|---|
 | SPICE | Amplifiers, filters, and bias networks | Newton-Raphson iteration |
 | PWL | Switching circuits | Linear solves and topology events |
-| Digital | Controllers and state machines | FSM evaluation and logic events |
 | Idle | Stable blocks | Activity detection and wake-up events |
 
 ---
@@ -123,20 +121,6 @@ OSDI-loaded Verilog-A devices participate in SPICE partitions as standard `Devic
 ### 3.2 PwlPartitionSolver
 
 The new topology-switching engine (detailed in Section 4).
-
-### 3.3 DigitalPartitionSolver
-
-The compiled FSM + PWL gate evaluator from `mixed-signal-architecture.md`:
-
-```cpp
-class DigitalPartitionSolver : public PartitionSolver {
-    StepResult advance(double t_target) override {
-        // For FSM devices: one table lookup per clock edge
-        // For PWL gate devices: evaluate gate network
-        // No matrix solve — outputs computed directly from inputs
-    }
-};
-```
 
 ---
 
@@ -808,11 +792,11 @@ OSDI models win by default. This lets users override built-in models with Verilo
 
 ### 6.7 Scope and Limitations
 
-OSDI models participate in **SPICE partitions only**. They are Newton-Raphson devices that stamp operating-point-dependent conductances and currents. They cannot participate in PWL partitions (which require explicit topology definitions) or digital partitions.
+OSDI models participate in **SPICE partitions only**. They are Newton-Raphson devices that stamp operating-point-dependent conductances and currents. They cannot participate in PWL partitions (which require explicit topology definitions).
 
 neospice does not interpret Verilog-A source at runtime. Users must pre-compile with OpenVAF. The `.osdi` directive loads a pre-compiled shared library — there is no embedded Verilog-A parser or compiler.
 
-Full Verilog-AMS (digital + analog co-simulation in Verilog syntax) is out of scope. The digital simulation capabilities described in `mixed-signal-architecture.md` cover that domain through the FSM evaluator and PWL gate library.
+Full Verilog-AMS (digital + analog co-simulation in Verilog syntax) is out of scope. Digital simulation uses XSPICE code models; see the [mixed-signal architecture](mixed-signal-architecture.md).
 
 ### 6.8 Small-Signal Analyses (AC, Noise, PZ, Sensitivity) with Mixed Partitions
 
@@ -828,7 +812,7 @@ AC, noise, pole-zero, sensitivity, and transfer function analyses are inherently
 
 **OSDI devices in AC/noise:** OSDI models provide `load_ac` and `load_noise` functions via the OSDI descriptor, which are called by `OsdiDevice::ac_stamp()` and `OsdiDevice::noise_sources()` respectively. These work identically to built-in SPICE devices.
 
-**Digital devices in AC/noise:** Digital partitions (FSM, PWL gates) do not contribute to small-signal analyses. Digital outputs appear as fixed DC values at their boundary nodes — effectively infinite impedance from the AC perspective.
+**Digital devices in AC/noise:** see the [mixed-signal architecture](mixed-signal-architecture.md#analysis-drivers).
 
 **`.step` parameter sweeps:** When `.step` changes a parameter, `Circuit::reset()` is called on all devices (including `PwlDevice` instances, which reset to their default topology). Partitions are NOT rebuilt — the same partition structure is reused. If `.step` changes a model parameter that affects PWL segment boundaries, the DC operating point is re-solved and `set_initial_topologies()` re-runs to find the correct starting topology for the new parameter value.
 
@@ -852,36 +836,19 @@ AC, noise, pole-zero, sensitivity, and transfer function analyses are inherently
   M2 ...
 .ends
 
-.subckt PWM_CONTROLLER clk fb pwm_out mode=digital
-  .fsm CTRL clk=clk rst=0
-  + in=[fb] out=[pwm_out]
-  + vdd=3.3 vih=1.65 vil=1.65
-  .state IDLE
-  + out=[0]
-  + fb=1 -> ON
-  + *    -> IDLE
-  .state ON
-  + out=[1]
-  + fb=0 -> IDLE
-  + *    -> ON
-  .ends_fsm
-.ends
-
 * Top-level: no mode → defaults to spice
 X_POWER vin sw gnd BUCK_POWER_STAGE
 X_EA inp inn comp_out vcc vee ERROR_AMPLIFIER
-X_CTRL clk comp_out pwm_out PWM_CONTROLLER
 ```
 
 ### 7.2 Mode Resolution Rules
 
 Applied during `Circuit::finalize()`, in priority order:
 
-1. **Explicit annotation**: `mode=pwl|spice|digital` on `.subckt` — highest priority
+1. **Explicit annotation**: `mode=pwl|spice` on `.subckt` — highest priority
 2. **Model-type inference**: if all devices in a subcircuit use `pwl_*` model cards → `pwl`
-3. **Digital inference**: if subcircuit contains only FSM devices and/or `A`-prefix digital gates → `digital`
-4. **Global override**: `.options default_mode=pwl` forces all untagged subcircuits
-5. **Default**: `spice`
+3. **Global override**: `.options default_mode=pwl` forces all untagged subcircuits
+4. **Default**: `spice`
 
 ### 7.3 Constraints
 
@@ -925,7 +892,7 @@ R1 b c 1k                     ; → SPICE partition 1
 ```cpp
 struct PartitionInfo {
     PartitionId id;
-    PartitionMode mode;                 // SPICE, PWL, DIGITAL, IDLE
+    PartitionMode mode;                 // SPICE, PWL, IDLE
     PartitionMode previous_mode;        // saved when entering IDLE
 
     // The partition solver engine owns ALL solver state:
@@ -1015,8 +982,6 @@ procedure run_multirate_transient(circuit, tstep, tstop, uic):
             case PWL:
                 p.engine = make_unique<PwlPartitionSolver>(p, circuit)
                 set_initial_topologies(p, dc_solution)
-            case DIGITAL:
-                p.engine = make_unique<DigitalPartitionSolver>(p)
 
         p.engine.initialize(p.solution)
         schedule(Event{t=0, partition=p.id, type=TIMESTEP})
@@ -1104,8 +1069,7 @@ procedure global_sync(partitions, boundaries):
         }
 
     // 3. Adapt sync interval
-    // Note: unlike mixed-signal-architecture.md §6.4 which proposed rollback on
-    // boundary error, this design tightens the sync interval going forward
+    // On boundary error, tighten the sync interval going forward
     // without rollback. Rollback is expensive (requires re-solving from the
     // last sync point) and unnecessary when the adaptive sync converges within
     // a few intervals. The monolithic fallback (step 5) handles pathological cases.
@@ -1155,44 +1119,14 @@ function boundary_voltage_pwl(t):
     return bv.v0 + bv.slope * (t - bv.t0)
 ```
 
-#### Analog → Digital Boundaries
+#### Idle Wake-ups
 
-When an analog (SPICE or PWL) partition's boundary node crosses a digital threshold:
+`check_cross_mode_wakes` schedules a WAKE event for each idle consumer
+partition whose `should_wake()` accepts the new boundary values.
 
-```
-procedure check_cross_mode_wakes(source_partition, partitions, boundaries):
-    for each edge where edge.owner == source_partition.id:
-        consumer = partitions[edge.consumer]
+#### Analog–Digital Boundaries
 
-        if consumer.mode == DIGITAL or consumer.mode == IDLE:
-            v_old = edge.cache.v0
-            v_new = edge.cache.v1
-            vih = consumer.engine.input_threshold_high()
-            vil = consumer.engine.input_threshold_low()
-
-            if crosses(v_old, v_new, vih) or crosses(v_old, v_new, vil):
-                t_cross = interpolate_crossing(edge.cache, threshold)
-                schedule(Event{t=t_cross, partition=consumer.id, type=WAKE})
-```
-
-#### Digital → Analog Boundaries
-
-Digital output changes are injected as PWL ramps with configurable rise/fall times:
-
-```
-// When digital partition produces a new output:
-v_old = previous_output
-v_new = current_output
-t_rf = (v_new > v_old) ? tpd_rise : tpd_fall
-
-analog_boundary_cache[node] = BoundaryValue{
-    t0 = t_now,        v0 = v_old,
-    t1 = t_now + t_rf, v1 = v_new,
-    slope = (v_new - v_old) / t_rf
-}
-// Insert breakpoint in consuming analog partition
-analog_partition.add_breakpoint(t_now + t_rf)
-```
+Digital logic is not a partition; see the [mixed-signal architecture](mixed-signal-architecture.md).
 
 ### 8.5 Output Collection and Interpolation
 
@@ -1271,7 +1205,6 @@ procedure Circuit::finalize():
     // Step 8: Validate
     validate_partitions()
     //   - Error if SPICE device in PWL partition
-    //   - Error if PWL device in digital partition
     //   - Warn if single-device partitions (merge into neighbor)
 ```
 
@@ -1287,7 +1220,7 @@ Steps 0-5 are unchanged. Steps 6-8 are new. The monolithic pattern and offsets a
 |-----------|------|---------|
 | `.pwl_model name type params...` | pass1 | Define a PWL device model card |
 | `.osdi "path/to/file.osdi"` | pass0 (before model collection) | Load an OSDI shared library |
-| `mode=pwl\|spice\|digital` | pass0 (subcircuit extraction) | Subcircuit mode annotation |
+| `mode=pwl\|spice` | pass0 (subcircuit extraction) | Subcircuit mode annotation |
 | `.options default_mode=...` | pass1 | Global mode override |
 | `.options multirate=1` | pass1 | Enable multi-rate partitioning |
 | `.options boundary_reltol=...` | pass1 | Boundary PWL error tolerance |
@@ -1427,11 +1360,11 @@ result = ns.transient("buck_converter.cir",
 
 ## 12. Complete Example: Buck Converter
 
-A realistic example showing all four modes in a single simulation:
+A realistic example showing SPICE, PWL and OSDI in a single simulation:
 
 ```spice
-* Buck Converter with Digital Controller
-* Demonstrates SPICE + PWL + Digital modes in one simulation
+* Buck Converter
+* Demonstrates SPICE + PWL modes in one simulation
 
 * ── OSDI model for precision analog ──
 .osdi /models/bsim4v7.osdi
@@ -1469,26 +1402,7 @@ A realistic example showing all four modes in a single simulation:
   R_LOAD out gnd 10k
 .ends
 
-* ── Digital PWM Controller (Digital mode — compiled FSM) ──
-.subckt PWM_CTRL clk comp pwm_hi pwm_lo mode=digital
-  .fsm CTRL clk=clk rst=0
-  + in=[comp]
-  + out=[pwm_hi, pwm_lo]
-  + vdd=5.0 vih=2.5 vil=2.5
-  + tpd_rise=5n tpd_fall=5n rout=10
-  .state OFF
-  + out=[0, 0]
-  + comp=1 -> ON
-  + *      -> OFF
-  .state ON
-  + out=[1, 0]
-  + comp=0 -> DEADTIME
-  + *      -> ON
-  .state DEADTIME
-  + out=[0, 0]
-  + *      -> OFF
-  .ends_fsm
-.ends
+* ── PWM_CTRL: digital controller, outside this proposal; see mixed-signal-architecture.md ──
 
 * ── Top-level circuit ──
 VIN vin 0 12
@@ -1506,7 +1420,6 @@ X_CTRL clk comp pwm_hi pwm_lo PWM_CTRL
 In this circuit:
 - The power stage runs with the **PWL engine** — topology switches at M_HI/M_LO/D turn-on/off events, direct linear solves, no Newton iteration
 - The error amplifier runs with the **SPICE engine** — Newton-Raphson for accurate small-signal behavior of the compensation network
-- The PWM controller runs with the **digital engine** — compiled FSM lookup table, evaluated only on clock edges
 - The output filter (L1, C_OUT) is inside the PWL partition and uses trapezoidal companion models
 
 ---
@@ -1598,21 +1511,7 @@ Report all workloads and separate throughput from single-circuit latency.
 
 **Validation**: Load BSIM-CMG compiled by OpenVAF. Run DC/AC/transient against ngspice with the same OSDI model. Verify matching results within tolerance.
 
-### Phase 6: Digital Integration
-
-**Goal**: Integrate the digital simulation components from `mixed-signal-architecture.md` into the unified scheduler.
-
-**Files to create:**
-- `src/core/digital_solver.hpp/.cpp` — `DigitalPartitionSolver`
-- Files from `mixed-signal-architecture.md` Phase 3 (PWL gates) and Phase 4 (FSM evaluator)
-
-**Files to modify:**
-- `src/core/partition.hpp` — integrate `DigitalPartitionSolver`
-- `src/core/multirate_scheduler.cpp` — analog↔digital boundary wake-up logic
-
-**Validation**: Mixed-signal test circuits with FSM controllers driving PWL power stages.
-
-### Phase 7: Idle Detection and Optimization
+### Phase 6: Idle Detection and Optimization
 
 **Goal**: Idle partition detection, adaptive sync interval, partition merging fallback.
 
@@ -1620,9 +1519,9 @@ Report all workloads and separate throughput from single-circuit latency.
 - `src/core/multirate_scheduler.cpp` — idle detection heuristics, wake-up conditions
 - `src/core/boundary.cpp` — retrospective error estimation, adaptive sync
 
-**Validation**: Large mixed-signal circuits. Measure idle-partition overhead and check wake-up behavior. Verify fallback to monolithic under tight coupling.
+**Validation**: Large partitioned circuits. Measure idle-partition overhead and check wake-up behavior. Verify fallback to monolithic under tight coupling.
 
-### Phase 8: Python API and Documentation
+### Phase 7: Python API and Documentation
 
 **Goal**: Expose all new features to Python.
 
@@ -1654,7 +1553,7 @@ Report all workloads and separate throughput from single-circuit latency.
 
 | Document | Relationship |
 |----------|-------------|
-| `mixed-signal-architecture.md` | This document **builds on** its multi-rate scheduler, boundary management, PWL digital gates, and FSM evaluator. Those designs are incorporated by reference and extended with SPICE/PWL/OSDI partition types. |
+| [mixed-signal architecture](mixed-signal-architecture.md) | The implemented digital and mixed-signal design. It supersedes the digital parts of this proposal. |
 | [Roadmap](ROADMAP.md#longer-term-engineering-and-research) | OSDI loading is one proposed path for Verilog-A and additional compact models. It requires model-specific qualification. |
 | `neospice-design.md` | The `Device` interface, `DeviceRegistry`, `NeoSolver`, `SparsityPattern`, `NumericMatrix`, `IntegratorCtx`, and Newton-Raphson solver described there are reused unchanged. |
 

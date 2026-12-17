@@ -1,4 +1,4 @@
-// EventResult: the event-node results of one analysis (design section 4.8).
+// EventResult: the event-node results of one analysis.
 //
 // After an analysis, ngspice 47 keeps every event node's retained values in
 // the job's node data: one Evt_Node_t per retained value, with the typed

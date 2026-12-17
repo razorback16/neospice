@@ -212,7 +212,7 @@ struct RestoreSweep {
     Circuit& ckt;
     std::size_t saved_count = 0;  // levels whose value has been saved
     // Put the source time back. The event driver leaves CKTtime at the last
-    // sweep value, as DCtrCurv does (plan D2 item 4).
+    // sweep value, as DCtrCurv does.
     bool restore_time = true;
     ~RestoreSweep() {
         for (std::size_t k = 0; k < saved_count; ++k) {

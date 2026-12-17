@@ -1,22 +1,47 @@
 # Digital and Mixed-Signal Simulation Architecture
 
-neospice runs circuits that contain XSPICE digital and real-valued code models
-and PSpice `U` digital primitives in `.op`, `.dc`, AC, noise, transient, `.tf`
-and `.sens` analyses. The behaviour is that of
-ngspice 47, the sole reference: the same typed event values, the same
-same-time order, the same event times, and analog waveforms within the
-comparison tolerances. Source references below are relative to the pinned
-ngspice 47 source (`third_party/ngspice47-reference/source/src`) unless they
-start with `neo:` (this repository). [Capabilities](capabilities.md) lists what
-is supported and refused.
+neospice simulates circuits that contain XSPICE digital and real-valued code
+models and PSpice `U` digital primitives. It runs them in `.op`, `.dc`, AC,
+noise, transient, `.tf` and `.sens`, and behaves as ngspice 47 does.
+[Capabilities](capabilities.md) lists what is supported and what is refused.
+
+ngspice paths below are relative to
+`third_party/ngspice47-reference/source/src`; `src/` paths are this
+repository's.
+
+## Rules
+
+- **Exact ngspice 47 event semantics.** Same typed values, same order of
+  events at one time, same event times (compared exactly as doubles), and
+  analog waveforms within the comparison tolerances.
+- **One event kernel inside the analog time step.** The SPICE transient
+  driver runs the event phase at each step, as `dctran.c` does. There are no
+  separate solvers with interpolated boundaries.
+- **Per-run state.** The kernel, the U translator and the trace writer have no
+  global or static state. One kernel belongs to one run, so sweep workers can
+  share a prepared netlist.
+- **Proven 47 defects are not copied.** Each one is documented in
+  [source compatibility](source-compatibility.md#results-differ-proven-ngspice-47-defects-not-copied)
+  and [event `.dc`, AC and noise](source-compatibility.md#event-driven-dc-ac-and-noise).
+- **Two device orders.** Event and hybrid calls use EVT registration order.
+  Analog setup and load use ngspice's device, model and instance order.
+- **neospice-only convergence aids come last.** They run after the reference
+  cascade. In an event circuit, a result that only such an aid produced sets
+  `SimStatus::neospice_only_aid`.
+- **Event path only when needed.** A circuit takes it only when its
+  elaborated form has an event instance. Unused digital subcircuits and the
+  analog code models (`gain`, `summer`, `pwl`, `xfer`) stay on the analog
+  path.
+
+## Layers
 
 ```text
  Front ends       PSpice U translation              XSPICE A cards
                                   \                  /
- Elaboration      hierarchical A-port expansion, event nodes, auto-bridges
+ Elaboration      A-port expansion, event nodes, auto-bridges
                                           |
- Event kernel     node types, per-driver values, output and instance
-                  worklists, to_call, history, backup, accept
+ Event kernel     node types, per-driver values, worklists, history,
+                  backup, accept
                                           |
  Model interface  one instance per model: event side + analog adapter
                                           |
@@ -25,202 +50,205 @@ is supported and refused.
  Output           EventResult (typed, per analysis) + analog results
 ```
 
-A circuit takes this path only when its elaborated form has a reachable event
-instance. A deck without one, including a deck that defines digital
-subcircuits but never instantiates them, or one that uses only the analog
-A-card models (`gain` and `summer` on the MIF adapter, `pwl` and `xfer`
-lowered to analog devices), takes the analog path.
+| Layer | Code |
+|---|---|
+| U translation | `src/parser/udevices/`, `src/parser/udevice_stage.hpp`, `src/parser/udevices_dhi_correction.hpp` |
+| A cards | `src/parser/xspice_a_card.hpp`, `src/parser/subcircuit_expand.cpp` |
+| Elaboration | `src/event/elaborate.hpp` |
+| Kernel | `src/event/kernel.hpp`, `src/event/types.hpp` |
+| Models | `src/event/model.hpp`, `src/event/mif_analog_load.hpp`, `src/event/models/`, `src/devices/xspice_hybrid/` |
+| Model files | `src/event/run_files.hpp`, `src/event/cm_file.hpp` |
+| Drivers | `src/event/event_op.hpp`, `src/core/dc.cpp`, `src/core/convergence.cpp` (OPtran), `src/core/transient_events.cpp`, `src/core/tran_event_hooks.hpp`, `src/core/dc_sweep_events.cpp`, `src/core/ac_events.cpp`, `src/core/tf.cpp`, `src/core/sens.cpp` |
+| Output | `src/event/event_result.hpp`, `src/event/eprint.hpp`, `src/event/trace_writer.hpp` |
 
-## Event kernel (`neo:src/event/`)
+## Front ends
 
-All kernel state belongs to one simulation run; the kernel has no global or
-static state, so sweep workers can share a prepared netlist.
+**PSpice U translation.** The translator runs where ngspice 47 runs it: inside
+the PSpice compatibility stage, before subcircuit extraction
+(`frontend/inpcompat.c:664-722`, `frontend/udevices.c`).
 
-- **Node types.** Digital nodes carry a state (0, 1, U) and a strength (s, r,
-  z, u). A node starts as `0u`. Resolution folds the drivers left to right
-  through the 12x12 table in driver order (`xspice/idn/idndig.c:69-76,168-183`).
-  Real nodes carry a double and int nodes an integer; both resolve by
-  summing the drivers (`xspice/icm/xtraevt/real/udnfunc.c:103-108`,
-  `int/udnfunc.c`). A real node that an analog card also uses gets the
-  bridge that the `auto_bridge_real_*` variables name, and without one stops
-  with 47's `Can not insert bridge for mixed-type node`, as in
-  `evtcheck_nodes.c`. No ngspice 47 code model has an int port, and the
-  parser rejects one with 47's message.
-- **Per-driver values.** Each driver's value is stored apart from the resolved
-  node value, because rollback restores both
-  (`xspice/evt/evtnode_copy.c:141-157`).
-- **Worklists.** The kernel keeps ngspice 47's separate ordered lists and does
-  not sort events globally: a time-sorted event list per output and a
-  `pending_index` list of outputs in the order their queues became pending
-  (`xspice/evt/evtqueue.c:144-155`); a wake-up list per instance with its own
-  pending list (`evtqueue.c:239-249`). Dequeue handles outputs first, then
-  instance wake-ups (`evtdeque.c`); `to_call` takes wake-ups first, then node
-  fan-out in the order the changed nodes were found (`evtiter.c:150-180`).
-  Posting an event removes the pending events on that output at or after the
-  new time.
-- **Iteration.** `iterate()` reproduces EVTiter, with the per-call limit
-  `maxevtiter` (default: number of outputs plus one). `maxopalter` defaults to
-  the number of hybrid output ports plus one (`xspice/evt/evtinit.c:153-171,359-365`).
-- **Rollback and accept.** `backup(t)` reproduces EVTbackup and `accept(t)`
-  EVTaccept. Event times are compared exactly as doubles. The backup time uses
-  the operation order of `spicelib/analysis/dctran.c:918-934`.
-- **History.** Every node evaluation in transient appends an entry, even
-  without a value change. Retention follows UIC, TSTART and the save flag
-  (`evtiter.c:233-243`, `evtaccept.c:213-235`).
+- A subcircuit made only of `U` and `X` cards and accepted timing models
+  becomes XSPICE `A` cards.
+- Any other subcircuit is left alone. It fails only if it is used.
+- A gate whose timing model is out of reach is translated without it.
+- Messages, the `ps_*` defaults and the delay rules are 47's.
+- A plain gate with a literal `$d_hi` input is connected to the high helper
+  that compound gates use. This corrects a 47 defect (47's plain `$d_hi`
+  reads `0u`). The translation text is still compared uncorrected.
 
-## Model interface
+[Source compatibility](source-compatibility.md#pspice-u-devices) has the
+`ngbehavior` modes, variables and limits.
 
-One model instance has an event side and, for hybrids, an analog adapter.
-
-- The call context reproduces MIF: ANALOG and EVENT call types, an INIT flag,
-  the internal STEP_PENDING mode that `EVTcall_hybrids` uses
-  (`xspice/evt/evtcall_hybrids.c:78-80`), analysis type and initialization
-  mode, `TIME` and `T(i)`, persistent instance variables, and separate analog
-  and event state with the event-state-block rules of `xspice/cm/cmevt.c` and
-  `evtload.c`.
-- A wake-up request is rejected before the current event step, or at it during
-  an EVENT call; an ANALOG call may request the current step
-  (`xspice/cm/cmevt.c:243-255`).
-- `MifAnalogLoad` reproduces `MIFload` for hybrids (`xspice/mif/mifload.c`):
-  inputs from the last solution, the nominal call, the auto-partial
-  perturbation pass, state copies, convergence limiting, branch and rhs
-  stamping. A hybrid keeps its analog state in the circuit's state vectors
-  through `Device::state_vars()`.
-- Each code model is translated from its `cfunc.mod` and `ifspec.ifs`, keeping
-  statement order and floating-point expressions; parameter defaults, limits
-  and port rules come from the interface tables.
-
-Models: 34 event models. Hybrids `adc_bridge`, `dac_bridge`, `bidi_bridge`,
-`d_pwm` and `real_to_v`; combinational `d_buffer`, `d_inverter`, `d_and`,
-`d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`; `d_tristate`, `d_pullup`,
-`d_pulldown`, `d_open_c`, `d_open_e`; sequential `d_dff`, `d_jkff`, `d_tff`,
-`d_srff`, `d_dlatch`, `d_srlatch`; the oscillators `d_osc` and `d_pwm` (they
-set breakpoints); the table models `d_lut`, `d_genlut`, `d_fdiv`; the
-file-backed `d_source`, `d_state` and `d_ram`; and the real-valued
-`d_to_real`, `real_delay`, `real_gain` and `real_to_v`.
-
-File-backed models open their data files through the run's file context
-(`neo:src/event/run_files.hpp`), translated from `fopen_with_path`
-(`xspice/icm/dlmain.c:487-552`): a relative path is tried beside the deck,
-then in `NGSPICE_INPUT_DIR` (only when the run has a deck directory), then as
-given, relative to the working directory; `d_source` adds its own
-`NGSPICE_INPUT_DIR` retry. Text input through the API has no deck directory
-unless `input_dir` gives one. `cm_cexit` ends the run with the messages
-printed and exit status 1, as `controlled_exit` does.
-
-## Analysis drivers
-
-Each hook returns at once for a circuit without event instances. Each driver
-makes the event calls of its ngspice 47 call site, in the same order.
-
-| Analysis | Behaviour | Reference |
-|---|---|---|
-| `.op` | EventOp: INITJCT before each iteration, a full `CKTop` first and continued Newton afterwards; after each solve call the hybrids, count the alternation, stop when no output changed, fail with E_ITERLIM at `maxopalter`. | `xspice/evt/evtop.c`, `spicelib/analysis/dcop.c` |
-| Transient start | EventOp; a positive `ramptime` sets a breakpoint first. | `dctran.c:217-242,609-613` |
-| OPtran (in `CKTop`, on by default) | Analysis type stays DC under `.op`; model `TIME` stays 0; pending events drain up to each step; hybrids are called after each Newton solve; a retry backs up. | `optran.c`, `cktop.c:97` |
-| Transient | Event phase before the Newton solve; no hybrid call on the first step; on later steps hybrid calls after the first successful truncation test; `backup` on every rejected step; `accept` after each step. | `dctran.c`, `evtcall_hybrids.c` |
-| `.dc` | The step label is the inner sweep value. At the first point and at each restart of an inner sweep, EventOp; at other points one Newton solve from the predicted mode, the hybrid calls, and EventOp when Newton failed or an output changed; after the point the host time becomes the sweep value. `maxopalter` counts over the whole sweep. A failed point stops the sweep; its event history keeps the entries saved before it (`eprint` prints them). | `dctrcurv.c:167-174,291-380` |
-| AC, noise | EventOp before the small-signal solve; a failed EventOp stops the analysis. The hybrids stamp `ac_gain`. | `acan.c:118-131`, `noisean.c:171-184` |
-| `.tf`, `.sens` | `CKTop` alone, with the event state that EVTsetup left; no EventOp. | `tfanal.c:44-47`, `cktsens.c:174` |
-
-Outside transient, `EVTcall_hybrids` calls every hybrid. ngspice 47 stops
-after the first hybrid once `CKTtime`, which a sweep leaves at its last value,
-passes a breakpoint that only transient sets; that is a proven defect and is
-not copied, nor are the resistance-sweep and OPtran step labels and the
-unchecked AC/noise operating point
-([evidence](evidence/mixed-signal/phase6-defects/README.md)).
-
-Breakpoints follow `cm.c:427-483`, `cktsetbk.c` and `dctran.c:482-485,551-561`.
-Initialization follows EVTsetup (`evtsetup.c`). The options `maxopalter`,
-`maxevtiter`, `noopalter`, `ramptime`, `convlimit`, `convstep`, `convabsstep`
-and `autopartial`, and the variables `xtrtol` and `digital_delay_type`, apply
-to circuits with event instances. `.options` lines and `set` variables both
-reach them, as in ngspice 47's `cp_getvar`.
-
-The kernel does not own a time loop; a continuous engine drives it through
-next event time, run-to-horizon, hybrid calls, backup and accept. The SPICE
-transient driver is the one engine that uses it.
-
-Two device orders are kept: EVT registration order for event and hybrid calls,
-and the ngspice device/model/instance order for analog setup and loading.
-Neospice-only convergence aids stay after the reference cascade; for a circuit
-with event instances a result that only such an aid produced is reported with a
-status separate from a reference-compatible success.
+**XSPICE A cards.** The parser follows the MIF grammar (`mif_inp2.c`) and binds
+each card to its `.model` (`mifgetmod.c`). A card that names a code model
+without a translation fails with an error that names the model.
 
 ## Elaboration
 
 - Subcircuit expansion handles variable-length A connections, vectors, `~`
   inversion, port types, `NULL` and `%vnam` as `frontend/subckt.c:1258-1332`
-  does, so each instance of a vendor part gets its own internal digital nets.
-- The A-card parser follows the MIF grammar (`mif_inp2.c`) and binds each card
-  to its `.model` (`mifgetmod.c`). A card that names a code model without a
-  translation fails with an error that names it.
-- Event nodes are named; an event node `0` is distinct from analog ground.
-- Auto-bridging ports `xspice/evt/evtcheck_nodes.c`: direction inference,
-  `vcc` lookup, generated `auto_dac`/`auto_adc` cards in 47's order, the
-  `auto_bridge*` options, and the fatal error of `.probe alli` with event
-  nodes. A family bridge (`bridge_<family>_*.subcir`) is not supported.
+  does. Each instance of a vendor part gets its own internal digital nets.
+- Event nodes are named. An event node `0` is distinct from analog ground.
+- Auto-bridging is translated from `xspice/evt/evtcheck_nodes.c`: direction
+  inference, `vcc` lookup, generated `auto_dac`/`auto_adc`/`auto_bidi` cards
+  in 47's order, the `auto_bridge*` variables, and the fatal error of
+  `.probe alli` with event nodes. A real node that an analog card also uses
+  gets the bridge that the `auto_bridge_real_*` variables name; without one
+  it stops with 47's `Can not insert bridge for mixed-type node`.
+- Family bridges (`bridge_<family>_*.subcir`) are not supported.
 
-## PSpice U translation
+## Event kernel
 
-The translator runs where ngspice 47 runs it, inside the PSpice compatibility
-stage and before subcircuit extraction (`frontend/inpcompat.c:664-722`,
-`frontend/udevices.c`). A subcircuit made only of `U` and `X` cards and
-accepted timing models is rewritten to XSPICE `A` cards; one that is not is
-left alone and fails only if used; a gate whose timing model is out of reach
-is translated without it. Messages, the `ps_*` defaults and the delay rules
-are ngspice 47's. `$d_hi` and `$d_lo` inputs follow 47 for compound gates and
-`logicexp`; a plain gate with a literal `$d_hi` is connected to the same high
-helper that compound gates use, which corrects a defect of 47 (a plain
-`$d_hi` input reads `0u`); the translation text is still compared uncorrected.
-The translator has no static state.
+`EventKernel` holds what ngspice keeps in `ckt->evt` and `g_mif_info`.
+
+- **Node types.** Digital nodes carry a state (0, 1, U) and a strength
+  (s, r, z, u) and start as `0u`. Resolution folds the drivers left to right
+  through the 12x12 table (`xspice/idn/idndig.c:69-76,168-183`). Real and
+  int nodes sum their drivers (`xspice/icm/xtraevt/real/udnfunc.c:103-108`).
+  No 47 code model has an int port, and the parser rejects one with 47's
+  message.
+- **Per-driver values.** Each driver's value is stored apart from the
+  resolved node value, because rollback restores both
+  (`xspice/evt/evtnode_copy.c:141-157`).
+- **Worklists.** 47's separate ordered lists, with no global sort: a
+  time-sorted event list per output, a pending list of outputs in the order
+  they became pending (`xspice/evt/evtqueue.c:144-155`), and the same for
+  instance wake-ups. Dequeue takes outputs, then wake-ups. `to_call` takes
+  wake-ups, then node fan-out in the order the nodes changed
+  (`evtiter.c:150-180`). A new event on an output removes that output's
+  pending events at or after its time.
+- **History.** In transient every node evaluation appends an entry, even
+  without a value change. Retention follows UIC, TSTART and the save flag
+  (`evtiter.c:233-243`, `evtaccept.c:213-235`).
+- **Limits.** `maxevtiter` defaults to the number of outputs plus one,
+  `maxopalter` to the number of hybrid outputs plus one (`evtinit.c:350-370`).
+
+The kernel owns no time loop. The analysis drivers call its hooks at the
+call sites of 47:
+
+| Hook | ngspice 47 |
+|---|---|
+| `op_mark_first_call()` | EVTop first-call marking (`evtop.c:103-113`) |
+| `iterate()` | EVTiter (`evtiter.c:84-296`) |
+| `call_hybrids()` | EVTcall_hybrids (`evtcall_hybrids.c:62-86`) |
+| `next_time()` | EVTnext_time (`evtnext_time.c:60-90`) |
+| `dequeue(t)` | EVTdequeue (`evtdeque.c:71-84`) |
+| `backup(t)` | EVTbackup (`evtbackup.c:92-116`); the backup time uses the operation order of `dctran.c:918-934` |
+| `accept(t)` | EVTaccept (`evtaccept.c:63-284`) |
+| `op_save(op, step)` | EVTop_save (`evtop.c:211-278`) |
+
+## Model interface
+
+A model instance has an event side and, for a hybrid, an analog adapter.
+
+- The call context reproduces MIF: ANALOG and EVENT calls, the INIT flag,
+  the internal STEP_PENDING call of `EVTcall_hybrids`, analysis type and
+  initialization mode, `TIME` and `T(i)`, persistent instance variables, and
+  separate analog and event state (`xspice/cm/cmevt.c`, `evtload.c`).
+- A wake-up request before the current event step is rejected, and so is one
+  at that step during an EVENT call. An ANALOG call may request the current
+  step (`xspice/cm/cmevt.c:243-255`).
+- `MifAnalogLoad` reproduces `MIFload` (`xspice/mif/mifload.c`), including
+  the auto-partial pass and convergence limiting. A hybrid keeps its analog
+  state in the circuit's state vectors.
+- Each code model is translated from its `cfunc.mod` and `ifspec.ifs`,
+  keeping statement order and floating-point expressions. Parameter
+  defaults, limits and port rules come from the interface tables.
+
+The 34 event models:
+
+| Group | Models |
+|---|---|
+| Hybrids (analog and event ports) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_osc`, `d_pwm`, `real_to_v` |
+| Gates | `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e` |
+| Sequential and memory | `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_fdiv`, `d_ram` |
+| Tables | `d_lut`, `d_genlut` |
+| File input | `d_source`, `d_state` |
+| Real-valued | `d_to_real`, `real_delay`, `real_gain` (and the hybrid `real_to_v`) |
+
+`dac_bridge`, `d_osc` and `d_pwm` set breakpoints (`cm.c:427-483`,
+`cktsetbk.c`).
+
+`d_source` and `d_state` find a relative file path as `fopen_with_path` does
+(`xspice/icm/dlmain.c:487-552`): beside the deck, then in
+`NGSPICE_INPUT_DIR` (only when the run has a deck directory), then as given.
+`d_source` also retries `NGSPICE_INPUT_DIR` itself. API text input has a deck
+directory only when the caller names one. `cm_cexit` prints its messages and
+ends the run with exit status 1, as `controlled_exit` does.
+
+## Analysis drivers
+
+Each driver makes the event calls of its ngspice 47 call site, in the same
+order. A circuit without event instances skips them.
+
+| Analysis | Behaviour | Reference |
+|---|---|---|
+| `.op` | EventOp: a full `CKTop` first, continued Newton afterwards. After each solve, call the hybrids and count the alternation. Stop when no output changed; fail with E_ITERLIM at `maxopalter`. | `xspice/evt/evtop.c`, `dcop.c` |
+| Transient start | EventOp. A positive `ramptime` sets a breakpoint first. | `dctran.c:217-242,609-613` |
+| OPtran (in `CKTop`, on by default) | Analysis type stays DC under `.op` and model `TIME` stays 0. Pending events drain up to each step; hybrids are called after each Newton solve; a retry backs up. | `optran.c`, `cktop.c:97` |
+| Transient | Event phase before the Newton solve. No hybrid call on the first step; on later steps, hybrid calls after the first successful truncation test. `backup` on every rejected step, `accept` after each step. | `dctran.c`, `evtcall_hybrids.c` |
+| `.dc` | EventOp at the first point and at each restart of an inner sweep. At other points: one Newton solve from the predicted mode, the hybrid calls, and EventOp if Newton failed or an output changed. The step label is the inner sweep value. `maxopalter` counts over the whole sweep. A failed point stops the sweep and keeps the history saved before it. | `dctrcurv.c:167-174,291-380` |
+| AC, noise | EventOp before the small-signal solve; a failed EventOp stops the analysis. Hybrids stamp `ac_gain`. | `acan.c:118-131`, `noisean.c:171-184` |
+| `.tf`, `.sens` | `CKTop` alone, with the event state that EVTsetup left; no EventOp. | `tfanal.c:44-47`, `cktsens.c:174` |
+
+Four proven 47 defects on these paths are not copied: neospice calls every
+hybrid outside transient, labels the entries of a resistance sweep and of an
+OPtran sweep point with the sweep value, and stops AC and noise when EventOp
+fails ([details](source-compatibility.md#event-driven-dc-ac-and-noise)).
+
+The options `maxopalter`, `maxevtiter`, `noopalter`, `ramptime`, `convlimit`,
+`convstep`, `convabsstep` and `autopartial`, and the variables `xtrtol` and
+`digital_delay_type`, apply to circuits with event instances. `.options`
+lines and `set` variables both reach them, as with 47's `cp_getvar`.
 
 ## Output
 
-`EventResult` holds, per analysis and per event node, the retained values with
-the typed value, its printed form, the op flag and the step. It reaches C++ as
-`DCResult::events`, `DCSweepResult::events`, `ACResult::events`,
-`NoiseResult::events` and `TransientResult::events`, Python as `events`, and
-the CLI as `--events FILE` (one line per analysis). `format_eprint`
-(`neo:src/event/eprint.hpp`) prints a result as 47's `eprint` does
-(`evtprint.c`): CLI `--eprint NODES`, `Simulator::eprint`, Python
-`Simulator.eprint`. `--event-trace FILE` writes the kernel trace in the
-JSONL layout of the ngspice 47 instrumented build. The raw file lists the
-analog columns in ngspice 47's order and spelling, including the bridge branch
-currents that auto-bridging adds; 47 shortens their names at `#branch`, so two
-DACs both appear as `i(auto_dac3)`. A purely digital `.op` writes a plot with
-no variables.
+- `EventResult` holds, per analysis and per event node, the retained values:
+  the typed value, its printed form, the op flag and the step.
+- C++: `DCResult::events`, `DCSweepResult::events`, `ACResult::events`,
+  `NoiseResult::events`, `TransientResult::events`. Python: `events`.
+- CLI: `--events FILE` (one line per analysis), `--eprint NODES` (47's
+  `eprint` text, `evtprint.c`; also `Simulator::eprint` and Python
+  `Simulator.eprint`), `--event-trace FILE` (the kernel trace in the JSONL
+  layout of the ngspice 47 instrumented build).
+- The raw file lists analog columns in 47's order and spelling, including
+  auto-bridge branch currents. 47 cuts these names at `#branch`, so two DACs
+  can both appear as `i(auto_dac3)`. A purely digital `.op` writes a plot with
+  no variables.
 
 ## Verification
 
-- Text goldens of the translation, the expanded deck and the auto-bridge deck
-  from the ngspice 47 CLI.
-- Event-trace and history goldens from an instrumented build of the 47 CLI
-  (`docs/ngspice47-reference.md`), checked against the unpatched CLI for
-  identical deterministic output. The kernel is replayed against every
-  transient golden: the same calls in the same order give the same entries.
-- `tools/compare_digital_reference.py` (`.op`, 4,768 case fixtures),
-  `tools/compare_transient_reference.py` (211 transient cases and the phase 6
-  model fixtures) and `tools/compare_analysis_reference.py` (241 `.dc`, AC
-  and noise cases and the phase 6 model fixtures; the defect-free oracle of a
-  `.dc` is the warm golden, a run after a `tran 1n 2n` in the same 47 process)
-  classify every case as an exact match, an analog-step difference, a
-  reference defect, an excluded interface case, front-end or analysis failure
-  parity, or a mismatch. The gates have no mismatch
-  ([evidence](evidence/mixed-signal/README.md)).
+- Text goldens from the ngspice 47 CLI for the U translation, the expanded
+  deck and the auto-bridge deck.
+- Event-trace and history goldens from an instrumented 47 build
+  ([ngspice47-reference.md](ngspice47-reference.md)), checked against the
+  unpatched CLI. The kernel is replayed against every transient golden: the
+  same calls in the same order give the same entries.
+- Three comparison tools classify each case as exact, proven 47 defect,
+  excluded interface, failure parity (front end or analysis) or mismatch.
+  For a `.dc` with a 47 defect, the oracle is the same deck run after
+  `tran 1n 2n` in the same 47 process.
+
+| Tool | Scope | Result |
+|---|---|---|
+| `tools/compare_digital_reference.py` | `.op` of the KiCad digital comparison, per variant | 2,215 exact, 49 front-end parity, 31 analysis parity, 0 mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)) |
+| `tools/compare_transient_reference.py` | 211 transient cases | 208 exact, 3 failure parity, 0 mismatch ([phase 6 gate](evidence/mixed-signal/phase6-gate/)) |
+| `tools/compare_analysis_reference.py` | 241 `.dc`, AC and noise cases | 105 exact, 132 proven 47 defect, 3 parity, 1 excluded, 0 mismatch ([phase 6 gate](evidence/mixed-signal/phase6-gate/)) |
+
 - Analog-only decks that succeed stay byte-identical to the frozen baseline
-  (`scripts/analog-baseline-check.sh`).
+  (`scripts/analog-baseline-check.sh`,
+  [evidence](evidence/mixed-signal/README.md)).
+- The full KiCad corpus run is in
+  [kicad-experiment.md](kicad-experiment.md) and
+  [its evidence](evidence/corpus/2026-12-14-full-run-v2/README.md).
 
 ## Not implemented
 
-`.control` blocks and the event outputs that only they reach (`edisplay`,
-`eprvcd`, `esave`), AC and noise with `hertz` in a circuit with event
-instances (47 re-runs EventOp at every frequency), `.pz` of a circuit with
-event instances, the code models `d_process` and `d_cosim`, family bridge
-decks, and PSpice digital I/O interface devices (`N` and `O` cards with
-`DGTLNET`; ngspice 47 has no implementation) are refused with
-`UnsupportedInputError`. The XSPICE options `ramptime`, `xtrtol`,
-`convlimit`, `convstep`, `convabsstep` and `autopartial` keep neospice's own
-handling in a deck without a reachable event instance; ngspice 47 applies them
-to every XSPICE device (`xtrtol` and `ramptime` are ignored here). This is a
-known difference outside the event path.
+[Capabilities](capabilities.md) lists the refused inputs: `.control` event
+outputs, `.pz` of an event circuit, `d_process`, `d_cosim`, family bridges and
+PSpice digital I/O devices, among others.
+
+One difference lies outside the event path. In a deck without an event
+instance, `ramptime`, `xtrtol`, `convlimit`, `convstep` and `convabsstep` are
+not applied. ngspice 47 applies them to every XSPICE device. `autopartial`
+applies to `gain` and `summer`.
