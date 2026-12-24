@@ -808,3 +808,25 @@ R2 out 0 1k
     // I(Vsense1) = 1mA, I(F1) = 500*1mA = 0.5A, V(out) = -0.5*1000 = -500
     EXPECT_NEAR(std::get<DCResult>(result.analysis).voltage("out"), -500.0, 1e-6);
 }
+
+// Spice2Poly keeps the exponent table between loads. Check value and partials
+// against polynomials written out by hand, twice to cover reuse.
+TEST(Spice2Poly, ValueAndPartials) {
+    const Spice2Poly two(2, {1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
+    const Spice2Poly one(1, {1.0, 0.0, 3.0, 2.0});
+    std::vector<double> d;
+    for (const double x : {2.0, -1.5}) {
+        const double y = 0.5;
+        EXPECT_DOUBLE_EQ(two.eval({x, y}, d),
+                         1 + 2 * x + 3 * y + 4 * x * x + 5 * x * y + 6 * y * y);
+        ASSERT_EQ(d.size(), 2u);
+        EXPECT_DOUBLE_EQ(d[0], 2 + 8 * x + 5 * y);
+        EXPECT_DOUBLE_EQ(d[1], 3 + 5 * x + 12 * y);
+        EXPECT_DOUBLE_EQ(one.eval({x}, d), 1 + 3 * x * x + 2 * x * x * x);
+        ASSERT_EQ(d.size(), 1u);
+        EXPECT_DOUBLE_EQ(d[0], 6 * x + 6 * x * x);
+    }
+    EXPECT_EQ(Spice2Poly(2, {}).eval({1.0, 1.0}, d), 0.0);
+    EXPECT_EQ(d, (std::vector<double>{0.0, 0.0}));
+    EXPECT_EQ(Spice2Poly(0, {7.0}).eval({}, d), 7.0);
+}

@@ -68,7 +68,9 @@ holds the hash of the frozen record, the exact new record and its hash, and the
 every changed signal). Besides the UTF-8 categories: `duplicate-instance-ngspice47`
 and `poly-coef-mif-ngspice47` (successes that now stop as 47 does) and
 `library-duplicate-ignored` (the 44 `NECbjt.lib` decks; 47 stops at line 986,
-neospice ignores the second cards).
+neospice ignores the second cards), and `amd-lu-row-weighted-pivots`
+(`tests/circuits/opa1632_test.cir`, written by hand: other pivots change the
+rounding of the AC values, and the entry summarizes their distance from 47).
 
 ## Digital gates
 

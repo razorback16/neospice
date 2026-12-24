@@ -2,7 +2,6 @@
 #include <span>
 #include "core/circuit.hpp"   // tls_integrator_ctx
 #include "devices/vsource.hpp"
-#include "devices/spice2poly.hpp"
 #include "devices/xspice_input_limiter.hpp"
 #include <stdexcept>
 #include <cmath>
@@ -24,7 +23,7 @@ NonlinearVCVS::NonlinearVCVS(std::string name,
     , np_(node_pos)
     , nn_(node_neg)
     , ctrl_pairs_(std::move(ctrl_pairs))
-    , coeffs_(std::move(coefficients))
+    , poly_(ctrl_pairs_.size(), std::move(coefficients))
 {}
 
 void NonlinearVCVS::set_branch_index(int32_t idx) {
@@ -33,24 +32,6 @@ void NonlinearVCVS::set_branch_index(int32_t idx) {
 
 std::vector<std::string> NonlinearVCVS::output_currents() const {
     return { "I(" + name_ + ")" };
-}
-
-// ---------------------------------------------------------------------------
-// Polynomial evaluation — SPICE multi-variate POLY ordering
-//
-// For POLY(1):
-//   terms: c0, c1*V1, c2*V1^2, c3*V1^3, ...
-//
-// For POLY(2):
-//   terms (Pascal's triangle order): c0, c1*V1, c2*V2,
-//         c3*V1^2, c4*V1*V2, c5*V2^2, ...
-//
-// The iteration below uses exponent vectors in lexicographic reverse order
-// (highest power of V1 first within each total-degree group).
-// ---------------------------------------------------------------------------
-double NonlinearVCVS::eval_poly(const std::vector<double>& ctrl_v,
-                                 std::vector<double>& derivs) const {
-    return eval_spice2poly(ctrl_v, coeffs_, derivs);
 }
 
 void NonlinearVCVS::stamp_pattern(SparsityBuilder& builder) const {
@@ -87,7 +68,8 @@ void NonlinearVCVS::assign_offsets(const SparsityPattern& pattern) {
 void NonlinearVCVS::evaluate(const std::vector<double>& voltages,
                               NumericMatrix& mat, std::span<double> rhs) {
     // Compute control voltages Vk = V(cpk) - V(cnk)
-    std::vector<double> ctrl_v(ctrl_pairs_.size());
+    std::vector<double>& ctrl_v = inputs_;
+    ctrl_v.resize(ctrl_pairs_.size());
     for (size_t k = 0; k < ctrl_pairs_.size(); ++k) {
         double vp = (ctrl_pairs_[k].pos >= 0) ? voltages[ctrl_pairs_[k].pos] : 0.0;
         double vn = (ctrl_pairs_[k].neg >= 0) ? voltages[ctrl_pairs_[k].neg] : 0.0;
@@ -96,8 +78,8 @@ void NonlinearVCVS::evaluate(const std::vector<double>& voltages,
     inputs_limited_ = xspice_limit_analog_inputs(
         ctrl_v, last_inputs_, input_state0_, input_state1_);
 
-    std::vector<double> derivs;
-    double f_val = eval_poly(ctrl_v, derivs);
+    std::vector<double>& derivs = partials_;
+    double f_val = poly_.eval(ctrl_v, derivs);
 
     // Scale by dep_src_fact for gain stepping convergence aid
     double dsf = 1.0;
@@ -139,7 +121,7 @@ void NonlinearVCVS::ac_stamp(const std::vector<double>& voltages,
     }
 
     std::vector<double> derivs;
-    eval_poly(ctrl_v, derivs);
+    poly_.eval(ctrl_v, derivs);
 
     // AC small-signal stamp (same as linear VCVS with linearized gain)
     add_if_valid(G, off_np_branch_,  1.0);

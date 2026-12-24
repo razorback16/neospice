@@ -1,5 +1,6 @@
 #pragma once
 #include "devices/device.hpp"
+#include "devices/spice2poly.hpp"
 #include <span>
 #include "devices/vsource.hpp"
 
@@ -63,13 +64,12 @@ public:
                   NumericMatrix& G, NumericMatrix& C) override;
 
 private:
-    double eval_poly(const std::vector<double>& ctrl_i,
-                     std::vector<double>& derivs) const;
-
     int32_t np_;
     int32_t nn_;
     std::vector<const Device*> vsenses_;
-    std::vector<double>   coeffs_;
+    Spice2Poly poly_;
+    std::vector<double> inputs_;    // evaluate() work arrays
+    std::vector<double> partials_;
     double* input_state0_ = nullptr;
     double* input_state1_ = nullptr;
     std::vector<double> last_inputs_;

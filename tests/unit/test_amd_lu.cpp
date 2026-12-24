@@ -2,6 +2,7 @@
 #include "core/amd_lu_solver.hpp"
 #include "core/neo_solver.hpp"
 #include "core/matrix.hpp"
+#include <array>
 #include <cmath>
 #include <complex>
 #include <random>
@@ -743,4 +744,111 @@ TEST(AmdLuSolver, ComplexSingularThrows) {
     std::vector<double> ax = {1.0, 1.0, 2.0, 0.5};
     EXPECT_TRUE(amd.factor_complex(ax));
     EXPECT_THROW(amd.numeric_complex(pat, ax), std::runtime_error);
+}
+
+// A pivot rejected part-way through a replay restarts the pivoting at that
+// column. Random unsymmetric matrices with entries that swing over several
+// decades reject pivots at many different columns; every solution must still
+// satisfy its own system.
+TEST(AmdLuSolver, ResumedPivotingSolvesEachSystem) {
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<double> value(-1.0, 1.0);
+    std::uniform_real_distribution<double> decade(-5.0, 0.0);
+    std::uniform_int_distribution<int> node(0, 39);
+    const int n = 40;
+    SparsityBuilder sb(n);
+    for (int i = 0; i < n; ++i) {
+        sb.add(i, i);
+        sb.add(i, (i + 1) % n);
+        for (int k = 0; k < 3; ++k) sb.add(i, node(rng));
+    }
+    SparsityPattern pat = sb.build();
+    std::vector<double> x_true(n);
+    for (double& x : x_true) x = 1.0 + value(rng);
+
+    AmdLuSolver amd;
+    amd.symbolic(pat);
+    for (int round = 0; round < 60; ++round) {
+        NumericMatrix mat(pat);
+        for (auto& [r, c] : pat.entries())
+            mat.add(pat.offset(r, c),
+                    c == (r + 1) % n ? 2.0 + value(rng)
+                                     : value(rng) * std::pow(10.0, decade(rng)));
+        ASSERT_FALSE(round == 0 ? amd.numeric(pat, mat) : amd.refactorize(mat));
+        const std::vector<double> rhs = make_rhs(pat, mat, x_true);
+        std::vector<double> x = rhs;
+        amd.solve(x);
+        const std::vector<double> back = make_rhs(pat, mat, x);
+        for (int i = 0; i < n; ++i) EXPECT_NEAR(back[i], rhs[i], 1e-7) << round;
+    }
+    EXPECT_GT(amd.refactor_fallback_count(), 0);
+}
+
+// Rows of a circuit matrix have different units. [1 1e17; 1 1] loses the
+// second equation when the first row provides the pivot of column 0, which
+// only a test that weights each row by its largest entry can see. The mirrored
+// matrix covers either column order.
+TEST(AmdLuSolver, PivotTestWeightsRows) {
+    SparsityBuilder sb(2);
+    for (int i = 0; i < 2; ++i) for (int j = 0; j < 2; ++j) sb.add(i, j);
+    SparsityPattern pat = sb.build();
+    for (int big : {0, 1}) {
+        NumericMatrix mat(pat);
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 2; ++j)
+                mat.add(pat.offset(i, j), i == big && j != big ? 1e17 : 1.0);
+        AmdLuSolver amd;
+        amd.symbolic(pat);
+        ASSERT_FALSE(amd.numeric(pat, mat));
+        std::vector<double> x = make_rhs(pat, mat, {1.0, 1.0});
+        amd.solve(x);
+        EXPECT_NEAR(x[0], 1.0, 1e-12) << big;
+        EXPECT_NEAR(x[1], 1.0, 1e-12) << big;
+    }
+}
+
+// Voltage-source branches have zero diagonals, so the pivots leave the
+// diagonal and the column ordering is reviewed after a number of replays.
+// Whichever ordering is kept, factor, replay and solve must agree.
+TEST(AmdLuSolver, OrderingReviewKeepsSolution) {
+    const int nodes = 60, sources = 40, n = nodes + sources;
+    std::mt19937 rng(11);
+    std::uniform_int_distribution<int> node(0, nodes - 1);
+    SparsityBuilder sb(n);
+    std::vector<std::array<int, 2>> resistors;
+    for (int i = 0; i < nodes; ++i) {
+        sb.add(i, i);
+        for (int k = 0; k < 2; ++k) {
+            const int j = node(rng);
+            if (j == i) continue;
+            resistors.push_back({i, j});
+            sb.add(i, j); sb.add(j, i);
+        }
+    }
+    for (int s = 0; s < sources; ++s) { sb.add(s, nodes + s); sb.add(nodes + s, s); }
+    SparsityPattern pat = sb.build();
+    AmdLuSolver amd;
+    amd.symbolic(pat);
+    std::vector<double> x_true(n);
+    for (int i = 0; i < n; ++i) x_true[i] = 0.1 * (i % 13) - 0.5;
+    for (int round = 0; round < 40; ++round) {
+        NumericMatrix mat(pat);
+        const double g = 1e-3 * (1 + round);
+        for (int i = 0; i < nodes; ++i) mat.add(pat.offset(i, i), 1e-6);
+        for (auto [i, j] : resistors) {
+            mat.add(pat.offset(i, i), g); mat.add(pat.offset(j, j), g);
+            mat.add(pat.offset(i, j), -g); mat.add(pat.offset(j, i), -g);
+        }
+        for (int s = 0; s < sources; ++s) {
+            mat.add(pat.offset(s, nodes + s), 1.0);
+            mat.add(pat.offset(nodes + s, s), 1.0);
+        }
+        ASSERT_FALSE(round == 0 ? amd.numeric(pat, mat) : amd.refactorize(mat));
+        std::vector<double> x = make_rhs(pat, mat, x_true);
+        amd.solve(x);
+        for (int i = 0; i < n; ++i) EXPECT_NEAR(x[i], x_true[i], 1e-9) << round;
+    }
+    // The review replaces at most one replay.
+    EXPECT_GE(amd.refactor_fast_count(), 38);
+    EXPECT_EQ(amd.refactor_fallback_count(), 0);
 }
