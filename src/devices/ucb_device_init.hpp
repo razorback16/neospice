@@ -18,6 +18,28 @@
 namespace neospice {
 
 // ---------------------------------------------------------------------------
+// UcbLoadCkt — the CKTcircuit stand-in that the devices of one type share
+// during a load, as ngspice's devices share CKTcircuit. A UCB load writes only
+// CKTnoncon (reset per device) and CKTtroubleElt to it.
+// ---------------------------------------------------------------------------
+template <typename ShimCkt>
+struct UcbLoadCkt {
+    ShimCkt ckt;
+
+    // True when the caller must fill `ckt`: for the first device of the load
+    // `id` (OneBasedEvalArrays::load_id), and always when `id` is 0.
+    bool starts_load(uint64_t id) {
+        if (id != 0 && id == load_id_) return false;
+        ckt = ShimCkt{};
+        load_id_ = id;
+        return true;
+    }
+
+private:
+    uint64_t load_id_ = 0;
+};
+
+// ---------------------------------------------------------------------------
 // UCB_SPLICE_INSTANCE / UCB_UNSPLICE_INSTANCE
 //
 // Save and restore linked-list pointers on the UCB model/instance so that

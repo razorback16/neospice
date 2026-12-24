@@ -441,10 +441,9 @@ bool ASRCDevice::device_converged(
     if (!has_prev_value_) return true;
 
     fill_var_values(solution);
-    // Value-only evaluation: the gradient overload allocates a per-node
-    // derivative vector that the convergence test never reads.
+    // The convergence test needs no derivatives.
     const double proposal_value = expr_.evaluate(var_values_);
-    const SimOptions fallback;
+    static const SimOptions fallback;
     const SimOptions& opts =
         (tls_integrator_ctx && tls_integrator_ctx->options)
             ? *tls_integrator_ctx->options : fallback;

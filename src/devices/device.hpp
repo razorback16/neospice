@@ -5,6 +5,7 @@
 #include "neospice/types.hpp"
 #include <cctype>
 #include <complex>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
@@ -17,9 +18,12 @@ struct OneBasedEvalArrays {
     double* rhs_old = nullptr;
     double* rhs = nullptr;
     int32_t size = 0;
+    // Identifies one pass over the devices: IntegratorCtx, SimOptions and these
+    // arrays stay fixed while it is current. 0 promises nothing.
+    uint64_t load_id = 0;
 };
 
-extern thread_local OneBasedEvalArrays* tls_one_based_eval_arrays;
+extern constinit thread_local OneBasedEvalArrays* tls_one_based_eval_arrays;
 
 class Circuit;  // forward decl for declare_internal_nodes
 

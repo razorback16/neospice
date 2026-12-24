@@ -76,7 +76,8 @@ enum class NodeType {
 
 struct ASTNode {
     NodeType type;
-    double   value = 0.0;      // for CONSTANT
+    double   value = 0.0;      // CONSTANT; IDT initial value; 1/constant of var_over_constant
+    bool     var_over_constant = false;  // DIV of a VARIABLE by a constant expression
     int      var_idx = -1;     // for VARIABLE — index into var_refs
     std::unique_ptr<ASTNode> left;    // child 0 / operand
     std::unique_ptr<ASTNode> mid;     // child 1 (for ternary)
@@ -146,13 +147,9 @@ private:
     bool ps_mode_ = false;  // ngspice 47 newcompat.ps at compile time
 
     // Recursive evaluator with forward-mode AD
-    struct DualNumber {
-        double val;
-        std::vector<double> grad;  // df/dxi for each variable
-    };
-    DualNumber eval_node(const ASTNode* node,
-                         const std::vector<double>& var_values,
-                         int num_vars, bool need_grad) const;
+    double eval_node(const ASTNode* node, const double* var_values, int num_vars,
+                     double* grad, double* scratch) const;
+    mutable std::vector<double> grad_scratch_;  // operand gradients of eval_node
 
     // DDT samples the first evaluation at each increasing transient time,
     // rather than committing at accepted steps (ngspice parser/PTddt).
