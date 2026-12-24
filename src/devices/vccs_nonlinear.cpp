@@ -2,7 +2,6 @@
 #include <span>
 #include "core/circuit.hpp"   // tls_integrator_ctx
 #include "devices/vsource.hpp"
-#include "devices/spice2poly.hpp"
 #include "devices/xspice_input_limiter.hpp"
 #include <cmath>
 #include <algorithm>
@@ -23,17 +22,8 @@ NonlinearVCCS::NonlinearVCCS(std::string name,
     , np_(node_pos)
     , nn_(node_neg)
     , ctrl_pairs_(std::move(ctrl_pairs))
-    , coeffs_(std::move(coefficients))
+    , poly_(ctrl_pairs_.size(), std::move(coefficients))
 {}
-
-// ---------------------------------------------------------------------------
-// Polynomial evaluation — identical logic to NonlinearVCVS::eval_poly
-// (duplicated to avoid cross-class dependency on a non-virtual method)
-// ---------------------------------------------------------------------------
-double NonlinearVCCS::eval_poly(const std::vector<double>& ctrl_v,
-                                 std::vector<double>& derivs) const {
-    return eval_spice2poly(ctrl_v, coeffs_, derivs);
-}
 
 void NonlinearVCCS::stamp_pattern(SparsityBuilder& builder) const {
     for (const auto& cp : ctrl_pairs_) {
@@ -59,7 +49,8 @@ void NonlinearVCCS::assign_offsets(const SparsityPattern& pattern) {
 
 void NonlinearVCCS::evaluate(const std::vector<double>& voltages,
                               NumericMatrix& mat, std::span<double> rhs) {
-    std::vector<double> ctrl_v(ctrl_pairs_.size());
+    std::vector<double>& ctrl_v = inputs_;
+    ctrl_v.resize(ctrl_pairs_.size());
     for (size_t k = 0; k < ctrl_pairs_.size(); ++k) {
         double vp = (ctrl_pairs_[k].pos >= 0) ? voltages[ctrl_pairs_[k].pos] : 0.0;
         double vn = (ctrl_pairs_[k].neg >= 0) ? voltages[ctrl_pairs_[k].neg] : 0.0;
@@ -68,8 +59,8 @@ void NonlinearVCCS::evaluate(const std::vector<double>& voltages,
     inputs_limited_ = xspice_limit_analog_inputs(
         ctrl_v, last_inputs_, input_state0_, input_state1_);
 
-    std::vector<double> derivs;
-    double f_val = eval_poly(ctrl_v, derivs);
+    std::vector<double>& derivs = partials_;
+    double f_val = poly_.eval(ctrl_v, derivs);
 
     // Scale by dep_src_fact for gain stepping convergence aid
     double dsf = 1.0;
@@ -107,7 +98,7 @@ void NonlinearVCCS::ac_stamp(const std::vector<double>& voltages,
     }
 
     std::vector<double> derivs;
-    eval_poly(ctrl_v, derivs);
+    poly_.eval(ctrl_v, derivs);
 
     for (size_t k = 0; k < ctrl_pairs_.size(); ++k) {
         add_if_valid(G, off_np_cp_[k],  derivs[k]);

@@ -1,5 +1,6 @@
 #include "core/amd_lu_solver.hpp"
 #include "core/amd.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -67,6 +68,10 @@ void AmdLuSolver::symbolic(const SparsityPattern& pattern) {
         for (int32_t i = 0; i < n_; ++i) q_[i] = i;
     }
 
+    diag_row_.resize(n_);
+    for (int32_t i = 0; i < n_; ++i) diag_row_[i] = i;
+    replays_before_review_ = kReplaysBeforeReview;
+
     factors_reusable_ = false;
     symbolized_ = true;
     real_ = Factors<double>{};
@@ -133,12 +138,59 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
     f.Ux.reserve(static_cast<size_t>(nnz_) * 4 + n);
 
     f.pinv.assign(n, -1);
+    set_row_weights_(f, values);
+    return factor_columns_(f, x, values, diag_gmin, 0);
+}
+
+// Row weights for the pivot test: the reciprocal of the largest entry of each
+// row, KLU's default row scaling. MNA rows mix conductances, unit branch
+// couplings and controlled-source gains, so unweighted magnitudes of different
+// rows are not comparable. Only the comparisons use the weights; the factors
+// are those of the unscaled matrix.
+template <typename T>
+void AmdLuSolver::set_row_weights_(Factors<T>& f, const T* values) {
+    f.row_weight.assign(n_, 0.0);
+    for (int32_t p = 0; p < nnz_; ++p) {
+        double& w = f.row_weight[a_rowidx_[p]];
+        w = std::max(w, magnitude(values[p]));
+    }
+    for (double& w : f.row_weight) w = w > 0.0 ? 1.0 / w : 1.0;
+}
+
+// Continue after refactor_replay_ rejected the reused pivot of column `first`.
+// The replay has already recomputed columns 0..first-1 with pivots that passed
+// the threshold test, so only the later columns are pivoted again.
+template <typename T>
+bool AmdLuSolver::factor_from_(Factors<T>& f, std::vector<T>& x,
+                               const T* values, T diag_gmin, int32_t first) {
+    f.replay_ready = false;
+    f.Li.resize(f.Lp[first]);
+    f.Lx.resize(f.Lp[first]);
+    f.Ui.resize(f.Up[first]);
+    f.Ux.resize(f.Up[first]);
+
+    // factor_columns_ works on original row indices.
+    std::vector<int32_t> row_of_step(n_);
+    for (int32_t i = 0; i < n_; ++i) row_of_step[f.pinv[i]] = i;
+    for (int32_t& i : f.Li) i = row_of_step[i];
+    for (int32_t k = first; k < n_; ++k) f.pinv[row_of_step[k]] = -1;
+    set_row_weights_(f, values);
+
+    return factor_columns_(f, x, values, diag_gmin, first);
+}
+
+// Factor columns first..n-1 given columns 0..first-1, then record the replay
+// data. Returns true on singular.
+template <typename T>
+bool AmdLuSolver::factor_columns_(Factors<T>& f, std::vector<T>& x,
+                                  const T* values, T diag_gmin, int32_t first) {
+    const int32_t n = n_;
     x.assign(n, T{});
     std::vector<int32_t> xi(n);        // reach stack
     std::vector<int32_t> pstack(n);    // dfs work stack
     std::vector<char> visited(n, 0);
 
-    for (int32_t k = 0; k < n; ++k) {
+    for (int32_t k = first; k < n; ++k) {
         int32_t col = q_[k];
 
         // Mark the start of L(:,k) and U(:,k) BEFORE the triangular solve, so
@@ -150,7 +202,6 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
         // --- x = L \ A(:,col) (sparse triangular solve) ---
         // Compute reach of A(:,col) in the graph of L.
         int32_t top = n;
-        for (int32_t i = 0; i < n; ++i) visited[i] = 0;  // reset marks
         for (int32_t p = a_colptr_[col]; p < a_colptr_[col + 1]; ++p) {
             int32_t i = a_rowidx_[p];
             if (!visited[i])
@@ -182,7 +233,7 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
         for (int32_t p = top; p < n; ++p) {
             int32_t i = xi[p];
             if (f.pinv[i] < 0) {
-                double t = magnitude(x[i]);
+                double t = magnitude(x[i]) * f.row_weight[i];
                 if (t > amax) { amax = t; ipiv = i; }
             } else {
                 // x(i) is the entry U(pinv[i], k).
@@ -194,9 +245,12 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
             // Structural / numeric singularity.
             return true;
         }
-        // Prefer the diagonal (original row == col) when within tol of the max.
-        if (f.pinv[col] < 0 && magnitude(x[col]) >= amax * pivot_tol_)
-            ipiv = col;
+        // Prefer the diagonal the column ordering assumed when it is within tol
+        // of the max.
+        const int32_t diag = diag_row_[col];
+        if (f.pinv[diag] < 0 &&
+            magnitude(x[diag]) * f.row_weight[diag] >= amax * pivot_tol_)
+            ipiv = diag;
 
         T pivot = x[ipiv];
         if (pivot == T{}) return true;
@@ -216,7 +270,8 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
                 f.Li.push_back(i);
                 f.Lx.push_back(divide(x[i]));
             }
-            x[i] = T{};                // restore x for next k
+            x[i] = T{};                // restore x and marks for next k
+            visited[i] = 0;
         }
     }
     f.Lp[n] = static_cast<int32_t>(f.Li.size());
@@ -235,6 +290,8 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
     // we replay over (Ui for each column is in topological/reach order).
     f.scatter_row.assign(nnz_, -1);
     for (int32_t p = 0; p < nnz_; ++p) f.scatter_row[p] = f.pinv[a_rowidx_[p]];
+    f.step_weight.resize(n);
+    for (int32_t i = 0; i < n; ++i) f.step_weight[f.pinv[i]] = f.row_weight[i];
     f.replay_ready = true;
 
     f.factored = true;
@@ -249,14 +306,14 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
 // pivot). KLU's halt_if_singular only catches an exactly-zero pivot; here we
 // additionally guard against tiny pivots that would amplify round-off through
 // the substitution. The candidates for pivot k are U(k,k) and the entries of
-// L(:,k) before division, as in factor_(). If |ukk| < pivot_tol_ times the
-// largest candidate, the reused pivot fails the threshold test factor_()
-// applies, so we BAIL and let the caller fall back to a full re-pivoting
-// factorization. Entries above the diagonal are not candidates and do not
-// enter the test.
+// L(:,k) before division, weighted by row as in factor_(). If |ukk| is below
+// pivot_tol_ times the largest candidate, the reused pivot fails the threshold
+// test factor_() applies, so we BAIL and return k: columns 0..k-1 are valid and
+// the caller pivots again from column k. Returns n on success. Entries above
+// the diagonal are not candidates and do not enter the test.
 template <typename T>
-bool AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
-                                   const T* values, T diag_gmin) {
+int32_t AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
+                                      const T* values, T diag_gmin) {
     const int32_t n = n_;
 
     X.assign(n, T{});
@@ -288,15 +345,16 @@ bool AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
         // Diagonal pivot U(k,k) sits at pivot-step row k.
         T ukk = X[k];
         X[k] = T{};
-        double candmax = magnitude(ukk);
+        const double pivot_size = magnitude(ukk) * f.step_weight[k];
+        double candmax = pivot_size;
         for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
-            const double a = magnitude(X[f.Li[p]]);
+            const double a = magnitude(X[f.Li[p]]) * f.step_weight[f.Li[p]];
             if (a > candmax) candmax = a;
         }
 
-        // Pivot-growth check: reject a tiny/zero reused pivot and fall back.
-        if (ukk == T{} || magnitude(ukk) < pivot_tol_ * candmax) {
-            return false;  // unstable — caller falls back to full factor.
+        // Pivot-growth check: reject a tiny/zero reused pivot.
+        if (ukk == T{} || pivot_size < pivot_tol_ * candmax) {
+            return k;  // unstable — the caller pivots again from here.
         }
 
         // Store the (last) diagonal U entry, then gather/divide L(:,k).
@@ -309,26 +367,25 @@ bool AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
             X[i] = T{};
         }
     }
-    return true;  // replay succeeded.
+    return n;  // replay succeeded.
 }
 
-// Replay the structure + pivot order from the last full factor_(), falling
-// back to a full re-pivoting factorization when no replay data exists or the
-// reused pivots became unstable. Returns true on singular.
+// Replay the structure + pivot order from the last factorization, pivoting
+// again from the first column whose reused pivot became unstable. Runs a full
+// factorization when no replay data exists. Returns true on singular.
 template <typename T>
 bool AmdLuSolver::refactor_(Factors<T>& f, std::vector<T>& x, const T* values,
                             T diag_gmin) {
     if (f.replay_ready) {
-        // A failed replay leaves the structure intact (it overwrites values in
-        // place) and factor_ fully reassigns Lx/Ux, so no snapshot is needed.
-        if (refactor_replay_(f, x, values, diag_gmin)) {
+        const int32_t stopped_at = refactor_replay_(f, x, values, diag_gmin);
+        if (stopped_at == n_) {
             ++refactor_fast_count_;
             f.factored = true;
             return false;
         }
-        // Reused pivots became unstable (tiny/zero pivot): fall back to a full
-        // re-pivoting factorization for this call. This re-records replay data.
         ++refactor_fallback_count_;
+        if (!factor_from_(f, x, values, diag_gmin, stopped_at)) return false;
+        // Singular with the retained pivots: pivot every column again.
     }
     return factor_(f, x, values, diag_gmin);
 }
@@ -339,6 +396,61 @@ bool AmdLuSolver::numeric(const SparsityPattern& /*pattern*/,
         throw std::logic_error("AmdLuSolver::numeric: symbolic() not called");
     factors_reusable_ = false;
     return factor_(real_, x_, mat.data(), diag_gmin);
+}
+
+// Multiply-subtract operations of one replay plus the stored entries.
+int64_t AmdLuSolver::replay_work_() const {
+    const auto& f = real_;
+    int64_t work = static_cast<int64_t>(f.Li.size() + f.Ui.size());
+    for (int32_t j : f.Ui) work += f.Lp[j + 1] - f.Lp[j] - 1;
+    return work;
+}
+
+// AMD assumes diagonal pivots, but the branch rows of voltage-defined elements
+// have zero diagonals, so the numeric factorization pivots elsewhere and fills
+// in more than the ordering planned for. Once the factors have been replayed
+// often enough to be worth it, order again with each known pivot row on its
+// column's diagonal and keep that ordering if it saves at least a tenth of the
+// replay work. Returns true if real_ now holds the factors of `values`; false
+// leaves the solver as it was.
+bool AmdLuSolver::review_ordering_(const double* values, double diag_gmin) {
+    // Both factorizations share the ordering, so it is fixed once a complex one
+    // exists.
+    if (complex_.factored) return false;
+
+    std::vector<int32_t> col_of_row(n_);
+    bool off_diagonal = false;
+    for (int32_t i = 0; i < n_; ++i) {
+        col_of_row[i] = q_[real_.pinv[i]];
+        off_diagonal |= col_of_row[i] != i;
+    }
+    if (!off_diagonal) return false;
+
+    std::vector<int32_t> rows(a_rowidx_.size());
+    for (int32_t c = 0; c < n_; ++c) {
+        for (int32_t p = a_colptr_[c]; p < a_colptr_[c + 1]; ++p)
+            rows[p] = col_of_row[a_rowidx_[p]];
+        std::sort(rows.begin() + a_colptr_[c], rows.begin() + a_colptr_[c + 1]);
+    }
+    std::vector<int32_t> q = amd_ordering(n_, a_colptr_.data(), rows.data());
+    if (static_cast<int32_t>(q.size()) != n_) return false;
+
+    const int64_t work = replay_work_();
+    std::vector<int32_t> diag_row(n_);
+    for (int32_t i = 0; i < n_; ++i) diag_row[col_of_row[i]] = i;
+    Factors<double> factors;
+    factors.pinv.assign(n_, -1);
+    std::swap(q_, q);
+    std::swap(diag_row_, diag_row);
+    std::swap(real_, factors);
+    if (factor_(real_, x_, values, diag_gmin) ||
+        10 * replay_work_() > 9 * work) {
+        std::swap(q_, q);
+        std::swap(diag_row_, diag_row);
+        std::swap(real_, factors);
+        return false;
+    }
+    return true;
 }
 
 bool AmdLuSolver::refactorize(const NumericMatrix& mat, double diag_gmin) {
@@ -353,6 +465,11 @@ bool AmdLuSolver::refactorize(const NumericMatrix& mat, double diag_gmin) {
         return false;
     }
     factors_reusable_ = false;
+
+    if (real_.replay_ready && replays_before_review_ > 0 &&
+        --replays_before_review_ == 0 &&
+        review_ordering_(mat.data(), diag_gmin))
+        return false;
 
     const int32_t fast_before = refactor_fast_count_;
     const bool singular = refactor_(real_, x_, mat.data(), diag_gmin);

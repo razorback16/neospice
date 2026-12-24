@@ -91,6 +91,8 @@ private:
 
     std::vector<double> ghost_voltages_;
     std::vector<double> ghost_rhs_;
+    std::vector<int32_t> ghost_nodes_;
+    void bind_ghost_nodes(int n_ghost);
 };
 
 } // namespace neospice

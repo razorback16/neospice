@@ -1,7 +1,6 @@
 #include "devices/ccvs_nonlinear.hpp"
 #include <span>
 #include "core/circuit.hpp"   // tls_integrator_ctx
-#include "devices/spice2poly.hpp"
 #include "devices/xspice_input_limiter.hpp"
 #include <stdexcept>
 #include <cmath>
@@ -17,7 +16,7 @@ NonlinearCCVS::NonlinearCCVS(std::string name,
     , np_(node_pos)
     , nn_(node_neg)
     , vsenses_(std::move(vsenses))
-    , coeffs_(std::move(coefficients))
+    , poly_(vsenses_.size(), std::move(coefficients))
 {}
 
 void NonlinearCCVS::bind_controls(std::vector<const Device*> vsenses) {
@@ -35,14 +34,6 @@ void NonlinearCCVS::set_branch_index(int32_t idx) {
 
 std::vector<std::string> NonlinearCCVS::output_currents() const {
     return { "I(" + name_ + ")" };
-}
-
-// ---------------------------------------------------------------------------
-// Polynomial evaluation — identical to NonlinearVCVS::eval_poly
-// ---------------------------------------------------------------------------
-double NonlinearCCVS::eval_poly(const std::vector<double>& ctrl_i,
-                                 std::vector<double>& derivs) const {
-    return eval_spice2poly(ctrl_i, coeffs_, derivs);
 }
 
 void NonlinearCCVS::stamp_pattern(SparsityBuilder& builder) const {
@@ -79,15 +70,16 @@ void NonlinearCCVS::assign_offsets(const SparsityPattern& pattern) {
 void NonlinearCCVS::evaluate(const std::vector<double>& voltages,
                               NumericMatrix& mat, std::span<double> rhs) {
     // Compute sensing currents Ik = I(Vsk) = voltages[sense_branch_k]
-    std::vector<double> ctrl_i(vsenses_.size());
+    std::vector<double>& ctrl_i = inputs_;
+    ctrl_i.resize(vsenses_.size());
     for (size_t k = 0; k < vsenses_.size(); ++k) {
         ctrl_i[k] = voltages[vsenses_[k]->branch_index()];
     }
     inputs_limited_ = xspice_limit_analog_inputs(
         ctrl_i, last_inputs_, input_state0_, input_state1_);
 
-    std::vector<double> derivs;
-    double f_val = eval_poly(ctrl_i, derivs);
+    std::vector<double>& derivs = partials_;
+    double f_val = poly_.eval(ctrl_i, derivs);
 
     // Scale by dep_src_fact for gain stepping convergence aid
     double dsf = 1.0;
@@ -121,7 +113,7 @@ void NonlinearCCVS::ac_stamp(const std::vector<double>& voltages,
     }
 
     std::vector<double> derivs;
-    eval_poly(ctrl_i, derivs);
+    poly_.eval(ctrl_i, derivs);
 
     // AC small-signal stamp
     add_if_valid(G, off_np_branch_,  1.0);

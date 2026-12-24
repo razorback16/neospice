@@ -38,13 +38,28 @@ separate pivot orders. Complex pivots are compared by |re| + |im|, as in
 `NeoSolver`. A plain-transpose complex solve serves the noise adjoint.
 See [ordering](../../src/core/amd.cpp) and [LU](../../src/core/amd_lu_solver.cpp).
 
+AMD plans for diagonal pivots, but the branch rows of voltage-defined elements
+have zero diagonals. After 32 real refactorizations, `AmdLuSolver` orders once
+more with each pivot row on its column's diagonal, and keeps that ordering if
+it saves at least a tenth of the refactorization work.
+
+## Pivot choice
+
+A column takes its diagonal as the pivot when that entry is at least 1e-3 of
+the largest candidate. The comparison weights each row by the reciprocal of
+its largest entry, KLU's default row scaling: conductances, unit branch
+couplings and controlled-source gains are not comparable without it, and the
+inaccurate solutions cost extra Newton iterations. The weights enter only the
+comparison, so the factors are those of the unscaled matrix.
+
 ## Refactorization and fallback
 
 `numeric` and `numeric_complex` perform full factorization. `refactorize`
 and `refactorize_complex` first attempt to reuse factor structure and pivot
-order; in AC this is every frequency after the first. If that attempt fails, it performs full
-factorization and records new reuse data. Diagnostic counters distinguish the
-paths.
+order; in AC this is every frequency after the first. A reused pivot that fails
+the pivot test stops the attempt: the columns before it are kept, the rest are
+pivoted again, and new reuse data is recorded. Diagnostic counters distinguish
+the paths.
 
 For linear circuits, both solvers skip `refactorize` when the values and
 diagonal gmin are bit-identical to the last factored input, as they are on

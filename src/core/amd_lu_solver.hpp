@@ -2,6 +2,7 @@
 #include "core/matrix.hpp"
 #include "core/solver_iface.hpp"
 #include <complex>
+#include <cstdint>
 #include <vector>
 
 namespace neospice {
@@ -73,6 +74,10 @@ private:
         // the pivot-step row it scatters into during the per-column solve.
         // This is just pinv[a_rowidx_[p]] precomputed once.
         std::vector<int32_t> scatter_row;
+        // Pivot-test weight of each row, by original row and by pivot step.
+        // A replay keeps the weights of the last pivoting.
+        std::vector<double> row_weight;
+        std::vector<double> step_weight;
         bool replay_ready = false;  // true once factor_ recorded replay data
         bool factored = false;
     };
@@ -82,7 +87,7 @@ private:
     bool symbolized_ = false;
 
     // Pivot threshold (KLU default 0.001): accept the diagonal candidate if its
-    // magnitude is >= tol * max-magnitude in the column.
+    // row-weighted magnitude is >= tol * the largest one in the column.
     double pivot_tol_ = 1e-3;
 
     // ---- Symbolic data ----
@@ -92,6 +97,13 @@ private:
     std::vector<int32_t> a_rowidx_;   // nnz (row indices for each value slot)
     // AMD column ordering: q_[k] = original column eliminated at step k.
     std::vector<int32_t> q_;          // n  (perm: new -> old)
+    // Row preferred as the pivot of each column: the diagonal, or the pivot
+    // that was in use when review_ordering_() ordered again.
+    std::vector<int32_t> diag_row_;
+    // A solver used for a few solves, such as a linear operating point, would
+    // not earn back the second ordering.
+    static constexpr int32_t kReplaysBeforeReview = 32;
+    int32_t replays_before_review_ = kReplaysBeforeReview;
 
     Factors<double> real_;
     Factors<std::complex<double>> complex_;
@@ -113,14 +125,24 @@ private:
     // Diagnostics / test hooks: count which path refactorize() and
     // refactorize_complex() took.
     int32_t refactor_fast_count_ = 0;     // replay (no pivot) succeeded
-    int32_t refactor_fallback_count_ = 0;  // fell back to full factor_()
+    int32_t refactor_fallback_count_ = 0;  // pivoted again from the rejected column
     int32_t refactor_reuse_count_ = 0;     // identical input, factors reused
 
     template <typename T>
     bool factor_(Factors<T>& f, std::vector<T>& x, const T* values, T diag_gmin);
+    int64_t replay_work_() const;
+    bool review_ordering_(const double* values, double diag_gmin);
     template <typename T>
-    bool refactor_replay_(Factors<T>& f, std::vector<T>& x, const T* values,
-                          T diag_gmin);
+    void set_row_weights_(Factors<T>& f, const T* values);
+    template <typename T>
+    bool factor_from_(Factors<T>& f, std::vector<T>& x, const T* values,
+                      T diag_gmin, int32_t first);
+    template <typename T>
+    bool factor_columns_(Factors<T>& f, std::vector<T>& x, const T* values,
+                         T diag_gmin, int32_t first);
+    template <typename T>
+    int32_t refactor_replay_(Factors<T>& f, std::vector<T>& x, const T* values,
+                             T diag_gmin);
     template <typename T>
     bool refactor_(Factors<T>& f, std::vector<T>& x, const T* values, T diag_gmin);
     template <typename T>

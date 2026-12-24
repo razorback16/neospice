@@ -92,6 +92,7 @@ void VDMOSDevice::declare_internal_nodes(Circuit& ckt) {
             return rc;
         },
         "VDMOSsetup", journal_, max_neo_node_);
+    ghost_rhs_.clear();  // evaluate() lists the nodes again
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +184,23 @@ void VDMOSDevice::set_state_ptrs(double* s0, double* s1, double* s2, double* s3,
     inst_.VDMOSstates = base;
 }
 
+// Sizes the ghost arrays and lists the distinct non-ground nodes of the
+// instance (1-based), ascending.
+void VDMOSDevice::bind_ghost_nodes(int n_ghost) {
+    ghost_voltages_.assign(n_ghost, 0.0);
+    ghost_rhs_.assign(n_ghost, 0.0);
+    ghost_nodes_.clear();
+    for (int n : {inst_.VDMOSdNode, inst_.VDMOSgNode, inst_.VDMOSsNode,
+                  inst_.VDMOStempNode, inst_.VDMOStcaseNode,
+                  inst_.VDMOSdNodePrime, inst_.VDMOSsNodePrime,
+                  inst_.VDMOSgNodePrime, inst_.VDMOStNodePrime,
+                  inst_.VDIOposPrimeNode, inst_.VDIOqpNode})
+        if (n > 0 && n < n_ghost) ghost_nodes_.push_back(n);
+    std::sort(ghost_nodes_.begin(), ghost_nodes_.end());
+    ghost_nodes_.erase(std::unique(ghost_nodes_.begin(), ghost_nodes_.end()),
+                       ghost_nodes_.end());
+}
+
 // ---------------------------------------------------------------------------
 // evaluate
 // ---------------------------------------------------------------------------
@@ -192,10 +210,13 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
     const int n_real = static_cast<int>(rhs.size());
     const int n_ghost = (max_neo_node_ >= 0 ? max_neo_node_ + 1 : 0) + 1;
 
-    ghost_voltages_.assign(n_ghost, 0.0);
-    ghost_rhs_.assign(n_ghost, 0.0);
-    for (int32_t k = 0; k <= max_neo_node_ && k < n_real; ++k) {
-        ghost_voltages_[k + 1] = voltages[k];
+    // The load reads and writes only this instance's nodes. Its contributions
+    // are summed here and added to the right-hand side once per node, so the
+    // private arrays stay; only the entries in use are cleared and copied.
+    if (static_cast<int>(ghost_rhs_.size()) != n_ghost) bind_ghost_nodes(n_ghost);
+    for (int32_t k : ghost_nodes_) {
+        ghost_voltages_[k] = k - 1 < n_real ? voltages[k - 1] : 0.0;
+        ghost_rhs_[k] = 0.0;
     }
 
     const IntegratorCtx* ic = tls_integrator_ctx;
@@ -273,7 +294,7 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
     last_diode_converged_ = diode_conv_test(ckt.CKTrhsOld, n_ghost);
 
     // Fold ghost rhs contributions back into the real rhs.
-    for (int32_t k = 1; k <= max_neo_node_ + 1 && k < n_ghost; ++k) {
+    for (int32_t k : ghost_nodes_) {
         if (k - 1 < n_real) rhs[k - 1] += ghost_rhs_[k];
     }
 }
