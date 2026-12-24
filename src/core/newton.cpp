@@ -23,7 +23,7 @@ See NOTICE and CREDITS.md for full attribution.
 
 namespace neospice {
 
-thread_local OneBasedEvalArrays* tls_one_based_eval_arrays = nullptr;
+constinit thread_local OneBasedEvalArrays* tls_one_based_eval_arrays = nullptr;
 
 void seed_nodeset_ic(const Circuit& ckt, std::vector<double>& solution) {
     const int32_t n = static_cast<int32_t>(solution.size());
@@ -38,6 +38,9 @@ void seed_nodeset_ic(const Circuit& ckt, std::vector<double>& solution) {
 }
 
 namespace {
+
+// OneBasedEvalArrays::load_id of this thread's latest Newton load.
+constinit thread_local uint64_t last_load_id = 0;
 
 // One row that ngspice 47 CKTload (cktload.c:121-175) may force: a node with
 // a .nodeset or .ic.  ZeroNoncurRow walks the row's existing elements; those
@@ -273,7 +276,8 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         std::fill(one_based_rhs.begin(), one_based_rhs.end(), 0.0);
         OneBasedEvalArrays eval_arrays{one_based_solution.data(),
                                         one_based_rhs.data(),
-                                        static_cast<int32_t>(one_based_solution.size())};
+                                        static_cast<int32_t>(one_based_solution.size()),
+                                        ++last_load_id};
         struct EvalContextGuard {
             EvalContextGuard(const IntegratorCtx& c, OneBasedEvalArrays& arrays) {
                 tls_integrator_ctx = &c;

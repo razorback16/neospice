@@ -1,5 +1,6 @@
 #pragma once
 #include "core/types.hpp"
+#include <cassert>
 #include <vector>
 #include <utility>
 #include <stdexcept>
@@ -87,10 +88,30 @@ public:
     void clear();
 
     /// Accumulate val at the given offset.
-    void add(MatrixOffset offset, double val);
+    void add(MatrixOffset offset, double val) {
+        // Sentinel-only semantics — NOT error swallowing:
+        //
+        //   offset == -1  : canonical ground sentinel, NO-OP silently.
+        //   offset <  -1  : debug-assert fires (garbage offset from a broken
+        //                   stamp path).  Release builds still tolerate the
+        //                   bogus value as a no-op to stay memory-safe, but
+        //                   the assert catches the bug during development.
+        //   offset >=  0  : normal stamp into the values_ array.
+        //
+        // Devices produce -1 whenever a stamp target maps to ground — the
+        // translated UCB BSIM4v7 load and Device::add_if_valid() in
+        // devices/device.hpp both rely on this so they don't have to guard
+        // every mat.add() call.  If you find yourself wanting to "allow" any
+        // other negative value, you have a sparsity-offset resolution bug —
+        // do not remove the assert.
+        assert(offset >= -1 &&
+               "NumericMatrix::add: offset must be >= -1; -1 is the ground sentinel");
+        if (offset < 0) return;  // sentinel: ground node — no-op
+        values_[offset] += val;
+    }
 
     /// Read value at the given offset.
-    double value(MatrixOffset offset) const;
+    double value(MatrixOffset offset) const { return values_[offset]; }
 
     /// Raw pointer to values array (nnz doubles).
     double* data() { return values_.data(); }

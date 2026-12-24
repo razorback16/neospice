@@ -207,34 +207,36 @@ void BSIM3v32Device::evaluate(const std::vector<double>& voltages,
         }
     }
 
-    Shim::Ckt ckt;
-
-    // Integrator context.
     const IntegratorCtx* ic = tls_integrator_ctx;
-    if (ic) {
-        ckt.CKTmode  = ic->mode;
-        ckt.CKTorder = ic->order;
-        ckt.CKTdelta = ic->delta;
-        for (int i = 0; i < 8; ++i) ckt.CKTag[i]       = ic->ag[i];
-        for (int i = 0; i < 8; ++i) ckt.CKTdeltaOld[i] = ic->delta_old[i];
-        ckt.CKTintegrateMethod = ic->integrate_method;
-        ckt.xmu_ratio = ic->xmu_ratio;
-    } else {
-        ckt.CKTmode  = 0x10 | 0x200;  // MODEDCOP | MODEINITJCT
-        ckt.CKTorder = 1;
-    }
-
-    // SimOptions.
     const SimOptions* sim_opts = (ic ? ic->options : nullptr);
-    SimOptions fallback;
+    static const SimOptions fallback;
     if (!sim_opts) sim_opts = &fallback;
-    ckt.CKTtemp    = sim_opts->temp;
-    ckt.CKTnomTemp = sim_opts->tnom;
-    ckt.CKTgmin    = sim_opts->gmin;
-    ckt.CKTreltol  = sim_opts->reltol;
-    ckt.CKTabstol  = sim_opts->abstol;
-    ckt.CKTvoltTol = sim_opts->vntol;
-    ckt.CKTbypass  = 0;
+
+    // The integrator context and options are the same for every device of a
+    // Newton load, so the first device of the load fills them in for all.
+    static thread_local UcbLoadCkt<Shim::Ckt> load_ckt;
+    Shim::Ckt& ckt = load_ckt.ckt;
+    if (load_ckt.starts_load(use_shared_arrays ? shared_arrays->load_id : 0)) {
+        if (ic) {
+            ckt.CKTmode  = ic->mode;
+            ckt.CKTorder = ic->order;
+            ckt.CKTdelta = ic->delta;
+            for (int i = 0; i < 8; ++i) ckt.CKTag[i]       = ic->ag[i];
+            for (int i = 0; i < 8; ++i) ckt.CKTdeltaOld[i] = ic->delta_old[i];
+            ckt.CKTintegrateMethod = ic->integrate_method;
+            ckt.xmu_ratio = ic->xmu_ratio;
+        } else {
+            ckt.CKTmode  = 0x10 | 0x200;  // MODEDCOP | MODEINITJCT
+            ckt.CKTorder = 1;
+        }
+        ckt.CKTtemp    = sim_opts->temp;
+        ckt.CKTnomTemp = sim_opts->tnom;
+        ckt.CKTgmin    = sim_opts->gmin;
+        ckt.CKTreltol  = sim_opts->reltol;
+        ckt.CKTabstol  = sim_opts->abstol;
+        ckt.CKTvoltTol = sim_opts->vntol;
+        ckt.CKTbypass  = 0;
+    }
     ckt.CKTnoncon  = 0;
 
     // Cache simulation temperature for noise_sources().

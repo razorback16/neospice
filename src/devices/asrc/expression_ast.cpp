@@ -165,6 +165,24 @@ bool try_fold_constant(const ASTNode* node, double& out, bool ps_mode) {
     }
 }
 
+// Marks the x/constant divisions whose derivative eval_node folds, and returns
+// how many gradient buffers eval_node needs below `node`.
+size_t prepare_tree(ASTNode* node, bool ps_mode) {
+    if (!node) return 0;
+    const size_t left = prepare_tree(node->left.get(), ps_mode);
+    const size_t mid = prepare_tree(node->mid.get(), ps_mode);
+    const size_t right = prepare_tree(node->right.get(), ps_mode);
+    if (node->type == NodeType::DIV && node->left->type == NodeType::VARIABLE) {
+        double denom = 0.0;
+        if (try_fold_constant(node->right.get(), denom, ps_mode)) {
+            node->var_over_constant = true;
+            node->value = 1.0 / denom;
+        }
+    }
+    // The left operand uses the caller's buffer, the others one more each.
+    return std::max({left, mid + 1, right + 2});
+}
+
 }  // namespace
 
 // ===========================================================================
@@ -998,6 +1016,8 @@ CompiledExpression CompiledExpression::compile(const std::string& expr,
 
     ExpressionParser parser(e, result.var_refs_, ps_mode);
     result.root_ = parser.parse();
+    result.grad_scratch_.resize(prepare_tree(result.root_.get(), ps_mode) *
+                                result.var_refs_.size());
     return result;
 }
 
@@ -1005,140 +1025,146 @@ double CompiledExpression::evaluate(const std::vector<double>& var_values,
                                     std::vector<double>& derivs) const {
     assert(static_cast<int>(var_values.size()) >= num_vars());
     idt_eval_idx_ = 0;  // reset IDT node counter for this evaluation
-    auto dn = eval_node(root_.get(), var_values, num_vars(), true);
-    derivs = std::move(dn.grad);
-    return dn.val;
+    derivs.resize(var_refs_.size());
+    // Without variables there is no gradient to compute.
+    return eval_node(root_.get(), var_values.data(), num_vars(),
+                     derivs.empty() ? nullptr : derivs.data(), grad_scratch_.data());
 }
 
 double CompiledExpression::evaluate(const std::vector<double>& var_values) const {
     assert(static_cast<int>(var_values.size()) >= num_vars());
     idt_eval_idx_ = 0;  // reset IDT node counter for this evaluation
-    auto dn = eval_node(root_.get(), var_values, num_vars(), false);
-    return dn.val;
+    return eval_node(root_.get(), var_values.data(), num_vars(), nullptr, nullptr);
 }
 
 // ---------------------------------------------------------------------------
 // Forward-mode automatic differentiation via dual numbers
 // ---------------------------------------------------------------------------
 
-CompiledExpression::DualNumber
-CompiledExpression::eval_node(const ASTNode* node,
-                              const std::vector<double>& var_values,
-                              int nv, bool need_grad) const {
-    DualNumber result;
-    if (need_grad) result.grad.assign(nv, 0.0);
+// eval_node returns the value of `node` and, when `grad` is not null, writes its
+// nv partial derivatives there. The first operand is evaluated into `grad`
+// itself; further operands use `scratch`, which prepare_tree sized.
+double CompiledExpression::eval_node(const ASTNode* node, const double* var_values,
+                                     int nv, double* __restrict grad,
+                                     double* __restrict scratch) const {
+    auto zero_grad = [&] {
+        if (grad) std::fill_n(grad, nv, 0.0);
+    };
+    // Operand values. A null gradient asks for the value alone.
+    auto first = [&](const ASTNode* n) {
+        return eval_node(n, var_values, nv, grad, scratch);
+    };
+    auto second = [&](const ASTNode* n) {
+        return eval_node(n, var_values, nv, grad ? scratch : nullptr,
+                         grad ? scratch + nv : nullptr);
+    };
+    auto value_only = [&](const ASTNode* n) {
+        return eval_node(n, var_values, nv, nullptr, nullptr);
+    };
+    auto scale_grad = [&](double d) {
+        for (int i = 0; i < nv; ++i) grad[i] = d * grad[i];
+    };
 
     if (!node) {
-        result.val = 0.0;
-        return result;
+        zero_grad();
+        return 0.0;
     }
+    double result = 0.0;
 
     switch (node->type) {
 
     case NodeType::CONSTANT:
-        result.val = node->value;
+        zero_grad();
+        result = node->value;
         return result;
 
     case NodeType::VARIABLE: {
         int idx = node->var_idx;
-        result.val = var_values[idx];
-        if (need_grad) result.grad[idx] = 1.0;
+        result = var_values[idx];
+        zero_grad();
+        if (grad) grad[idx] = 1.0;
         return result;
     }
 
     case NodeType::NEGATE: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = -a.val;
-        if (need_grad) {
-            for (int i = 0; i < nv; ++i) result.grad[i] = -a.grad[i];
+        const double a = first(node->left.get());
+        result = -a;
+        if (grad) {
+            for (int i = 0; i < nv; ++i) grad[i] = -grad[i];
         }
         return result;
     }
 
     case NodeType::ADD: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        result.val = a.val + b.val;
-        if (need_grad) {
-            for (int i = 0; i < nv; ++i) result.grad[i] = a.grad[i] + b.grad[i];
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
+        result = a + b;
+        if (grad) {
+            for (int i = 0; i < nv; ++i) grad[i] = grad[i] + scratch[i];
         }
         return result;
     }
 
     case NodeType::SUB: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        result.val = a.val - b.val;
-        if (need_grad) {
-            for (int i = 0; i < nv; ++i) result.grad[i] = a.grad[i] - b.grad[i];
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
+        result = a - b;
+        if (grad) {
+            for (int i = 0; i < nv; ++i) grad[i] = grad[i] - scratch[i];
         }
         return result;
     }
 
     case NodeType::MUL: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        result.val = a.val * b.val;
-        if (need_grad) {
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
+        result = a * b;
+        if (grad) {
             // d(ab)/dx = a'b + ab'
             for (int i = 0; i < nv; ++i)
-                result.grad[i] = a.grad[i] * b.val + a.val * b.grad[i];
+                grad[i] = grad[i] * b + a * scratch[i];
         }
         return result;
     }
 
     case NodeType::DIV: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
         // ngspice PTdivide adds PTfudge_factor (gmin*1e-20) to every
         // denominator.  Its derivative is a separately differentiated parse
         // tree, (a'b-b'a)/(b^2), whose division is fudged again; it is not the
         // mathematical derivative of the adjusted value.  Reproduce that
         // deliberately, especially the zero derivative of x/abs(x) at x=0.
         const double fudge = current_gmin_ * 1e-20;
-        const double value_denom = b.val >= 0.0
-            ? b.val + fudge : b.val - fudge;
-        result.val = value_denom != 0.0
-            ? a.val / value_denom : std::numeric_limits<double>::max();
-        if (need_grad) {
-            const double derivative_denom = b.val * b.val + fudge;
-            for (int i = 0; i < nv; ++i)
-                if (node->left->type == NodeType::VARIABLE &&
-                    node->left->var_idx == i) {
-                    double folded_denom = 0.0;
-                    if (try_fold_constant(node->right.get(), folded_denom, ps_mode_)) {
-                        // ngspice constructs and compresses a separate
-                        // symbolic derivative tree.  For x/constant, dx/dx
-                        // is fully constant-folded while PTfudge_factor is
-                        // still zero, yielding exactly 1/constant rather than
-                        // constant/(constant^2 + runtime_fudge).
-                        result.grad[i] = 1.0 / folded_denom;
-                        continue;
-                    }
-                    result.grad[i] = derivative_denom != 0.0
-                        ? (a.grad[i] * b.val - a.val * b.grad[i])
-                            / derivative_denom
-                        : 0.0;
-                } else {
-                    result.grad[i] = derivative_denom != 0.0
-                        ? (a.grad[i] * b.val - a.val * b.grad[i])
-                            / derivative_denom
-                        : 0.0;
-                }
+        const double value_denom = b >= 0.0 ? b + fudge : b - fudge;
+        result = value_denom != 0.0
+            ? a / value_denom : std::numeric_limits<double>::max();
+        if (grad) {
+            const double derivative_denom = b * b + fudge;
+            if (derivative_denom != 0.0) {
+                for (int i = 0; i < nv; ++i)
+                    grad[i] = (grad[i] * b - a * scratch[i]) / derivative_denom;
+            } else {
+                zero_grad();
+            }
+            // ngspice constructs and compresses a separate symbolic derivative
+            // tree.  For x/constant, dx/dx is fully constant-folded while
+            // PTfudge_factor is still zero, yielding exactly 1/constant rather
+            // than constant/(constant^2 + runtime_fudge).
+            if (node->var_over_constant) grad[node->left->var_idx] = node->value;
         }
         return result;
     }
 
     case NodeType::POW:
     case NodeType::POW_FN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
         // ngspice 47: ^ and ** are PT_POWER evaluated by PTpowerH, pow() is
         // PTF_POW evaluated by PTpower (spicelib/parser/ptfuncs.c). Neither
         // takes the absolute value of a negative base.
-        result.val = node->type == NodeType::POW ? pt_power_h(a.val, b.val)
-                                                 : pt_power(a.val, b.val);
-        if (need_grad) {
+        result = node->type == NodeType::POW ? pt_power_h(a, b) : pt_power(a, b);
+        if (grad) {
             // The derivative is a separate tree built by PTdifferentiate
             // (inpptree.c PT_POWER and PTF_POW). Its form depends on which
             // operand is a PT_CONSTANT parse node, and it evaluates the
@@ -1153,35 +1179,32 @@ CompiledExpression::eval_node(const ASTNode* node,
                 // OptiMOS3 J(...)). ngspice 47 applies the nudge under
                 // newcompat.ps only; neospice applies it in every mode.
                 const double e = expo->value - 1.0;
-                double base_v = a.val;
+                double base_v = a;
                 if (base_v == 0.0 && e < 0.0) base_v += fudge;
                 const double pwr = base_v < 0.0 ? -std::pow(-base_v, e)
                                                 : std::pow(base_v, e);
                 const double coeff = expo->value * pwr;
                 for (int i = 0; i < nv; ++i)
-                    result.grad[i] = a.grad[i] == 0.0 ? 0.0
-                                                      : coeff * a.grad[i];
+                    grad[i] = grad[i] == 0.0 ? 0.0 : coeff * grad[i];
             } else {
                 // pow(a,b) * (b * D(a)/a + D(b) * log(abs(a))), with the
                 // first term absent when a is a PT_CONSTANT. The division is
                 // PTdivide (fudged denominator) and the log is PTlog.
-                const double p = pt_power(a.val, b.val);
-                const double abs_a = std::fabs(a.val);
+                const double p = pt_power(a, b);
+                const double abs_a = std::fabs(a);
                 const double lg = abs_a == 0.0 ? -1e99 : std::log(abs_a);
-                const double denom = a.val >= 0.0 ? a.val + fudge
-                                                  : a.val - fudge;
+                const double denom = a >= 0.0 ? a + fudge : a - fudge;
                 const bool const_base = base->type == NodeType::CONSTANT;
                 for (int i = 0; i < nv; ++i) {
-                    const bool da = !const_base && a.grad[i] != 0.0;
-                    const bool db = b.grad[i] != 0.0;
-                    if (!da && !db) { result.grad[i] = 0.0; continue; }
+                    const bool da = !const_base && grad[i] != 0.0;
+                    const bool db = scratch[i] != 0.0;
+                    if (!da && !db) { grad[i] = 0.0; continue; }
                     double sum = 0.0;
                     if (da)
-                        sum += b.val * (denom != 0.0 ? a.grad[i] / denom
-                                                     : HUGE_VAL);
+                        sum += b * (denom != 0.0 ? grad[i] / denom : HUGE_VAL);
                     if (db)
-                        sum += b.grad[i] * lg;
-                    result.grad[i] = p * sum;
+                        sum += scratch[i] * lg;
+                    grad[i] = p * sum;
                 }
             }
         }
@@ -1191,250 +1214,249 @@ CompiledExpression::eval_node(const ASTNode* node,
     // --- Unary functions ---
 
     case NodeType::SIN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::sin(a.val);
-        if (need_grad) {
-            double d = std::cos(a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::sin(a);
+        if (grad) {
+            double d = std::cos(a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::COS: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::cos(a.val);
-        if (need_grad) {
-            double d = -std::sin(a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::cos(a);
+        if (grad) {
+            double d = -std::sin(a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::TAN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::tan(a.val);
-        if (need_grad) {
-            double c = std::cos(a.val);
+        const double a = first(node->left.get());
+        result = std::tan(a);
+        if (grad) {
+            double c = std::cos(a);
             double d = 1.0 / (c * c);  // sec^2
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ASIN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::asin(a.val);
-        if (need_grad) {
-            double d = 1.0 / std::sqrt(1.0 - a.val * a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::asin(a);
+        if (grad) {
+            double d = 1.0 / std::sqrt(1.0 - a * a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ACOS: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::acos(a.val);
-        if (need_grad) {
-            double d = -1.0 / std::sqrt(1.0 - a.val * a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::acos(a);
+        if (grad) {
+            double d = -1.0 / std::sqrt(1.0 - a * a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ATAN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::atan(a.val);
-        if (need_grad) {
-            double d = 1.0 / (1.0 + a.val * a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::atan(a);
+        if (grad) {
+            double d = 1.0 / (1.0 + a * a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::EXP: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = pt_exp(a.val, ps_mode_);
-        if (need_grad) {
+        const double a = first(node->left.get());
+        result = pt_exp(a, ps_mode_);
+        if (grad) {
             // ngspice 47 PTdifferentiate PTF_EXP (inpptree.c): under
             // newcompat.ps the derivative is
             //   ternary_fcn(gt0(u - EXPARGMAX), EXPMAX, exp(u)),
             // otherwise exp(u); each exp is PTexp.
-            const double d = (ps_mode_ && a.val - kExpArgMax > 0.0)
-                ? kExpMax : pt_exp(a.val, ps_mode_);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            const double d = (ps_mode_ && a - kExpArgMax > 0.0)
+                ? kExpMax : pt_exp(a, ps_mode_);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::LOG: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        double safe_arg = std::max(std::abs(a.val), 1e-300);
-        result.val = std::log(safe_arg);
-        if (need_grad) {
+        const double a = first(node->left.get());
+        double safe_arg = std::max(std::abs(a), 1e-300);
+        result = std::log(safe_arg);
+        if (grad) {
             double d = 1.0 / safe_arg;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::LOG10: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        double safe_arg = std::max(std::abs(a.val), 1e-300);
-        result.val = std::log10(safe_arg);
-        if (need_grad) {
+        const double a = first(node->left.get());
+        double safe_arg = std::max(std::abs(a), 1e-300);
+        result = std::log10(safe_arg);
+        if (grad) {
             // ngspice 47 PTdifferentiate PTF_LOG10 (inpptree.c) builds
             // M_LOG10E / u, evaluated by PTdivide with its fudged
             // denominator, times D(u). 1 / (u * ln 10) can differ from it
             // in the last bit.
             const double fudge = current_gmin_ * 1e-20;  // PTfudge_factor
-            const double denom = a.val >= 0.0 ? a.val + fudge : a.val - fudge;
+            const double denom = a >= 0.0 ? a + fudge : a - fudge;
             const double d = denom != 0.0 ? kLog10E / denom : HUGE_VAL;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::SQRT: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::sqrt(std::abs(a.val));
-        if (need_grad) {
-            double d = (result.val > 0.0) ? 0.5 / result.val : 0.0;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::sqrt(std::abs(a));
+        if (grad) {
+            double d = (result > 0.0) ? 0.5 / result : 0.0;
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ABS: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::abs(a.val);
-        if (need_grad) {
+        const double a = first(node->left.get());
+        result = std::abs(a);
+        if (grad) {
             // Subgradient: sign(a); 0 at a=0
-            double d = (a.val > 0.0) ? 1.0 : (a.val < 0.0) ? -1.0 : 0.0;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            double d = (a > 0.0) ? 1.0 : (a < 0.0) ? -1.0 : 0.0;
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::SINH: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::sinh(a.val);
-        if (need_grad) {
-            double d = std::cosh(a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::sinh(a);
+        if (grad) {
+            double d = std::cosh(a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::COSH: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::cosh(a.val);
-        if (need_grad) {
-            double d = std::sinh(a.val);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::cosh(a);
+        if (grad) {
+            double d = std::sinh(a);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::TANH: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::tanh(a.val);
-        if (need_grad) {
-            double d = 1.0 - result.val * result.val;  // sech^2
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::tanh(a);
+        if (grad) {
+            double d = 1.0 - result * result;  // sech^2
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ACOSH: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        double safe_arg = std::max(1.0, a.val);
-        result.val = std::acosh(safe_arg);
-        if (need_grad) {
-            double denom = std::sqrt(a.val * a.val - 1.0);
+        const double a = first(node->left.get());
+        double safe_arg = std::max(1.0, a);
+        result = std::acosh(safe_arg);
+        if (grad) {
+            double denom = std::sqrt(a * a - 1.0);
             double d = (denom > 1e-300) ? 1.0 / denom : 0.0;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ASINH: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::asinh(a.val);
-        if (need_grad) {
-            double d = 1.0 / std::sqrt(a.val * a.val + 1.0);
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::asinh(a);
+        if (grad) {
+            double d = 1.0 / std::sqrt(a * a + 1.0);
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::ATANH: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        double clamped = std::max(-0.9999, std::min(0.9999, a.val));
-        result.val = std::atanh(clamped);
-        if (need_grad) {
-            double denom = 1.0 - a.val * a.val;
+        const double a = first(node->left.get());
+        double clamped = std::max(-0.9999, std::min(0.9999, a));
+        result = std::atanh(clamped);
+        if (grad) {
+            double denom = 1.0 - a * a;
             double d = (std::abs(denom) > 1e-300) ? 1.0 / denom : 0.0;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::SGN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? -1.0 : 0.0);
-        // Derivative is 0 (piecewise constant)
+        const double a = value_only(node->left.get());
+        result = (a > 0.0) ? 1.0 : ((a < 0.0) ? -1.0 : 0.0);
+        zero_grad();  // piecewise constant
         return result;
     }
 
     case NodeType::USTEP: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = (a.val >= 0.0) ? 1.0 : 0.0;
-        // Derivative is 0 (piecewise constant)
+        const double a = value_only(node->left.get());
+        result = (a >= 0.0) ? 1.0 : 0.0;
+        zero_grad();  // piecewise constant
         return result;
     }
 
     case NodeType::URAMP: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::max(0.0, a.val);
-        if (need_grad) {
-            double d = (a.val > 0.0) ? 1.0 : 0.0;
-            for (int i = 0; i < nv; ++i) result.grad[i] = d * a.grad[i];
+        const double a = first(node->left.get());
+        result = std::max(0.0, a);
+        if (grad) {
+            double d = (a > 0.0) ? 1.0 : 0.0;
+            scale_grad(d);
         }
         return result;
     }
 
     case NodeType::CEIL: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::ceil(a.val);
-        // Derivative is 0 (piecewise constant)
+        const double a = value_only(node->left.get());
+        result = std::ceil(a);
+        zero_grad();  // piecewise constant
         return result;
     }
 
     case NodeType::FLOOR: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::floor(a.val);
-        // Derivative is 0 (piecewise constant)
+        const double a = value_only(node->left.get());
+        result = std::floor(a);
+        zero_grad();  // piecewise constant
         return result;
     }
 
     case NodeType::NINT: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        result.val = std::round(a.val);
-        // Derivative is 0 (piecewise constant)
+        const double a = value_only(node->left.get());
+        result = std::round(a);
+        zero_grad();  // piecewise constant
         return result;
     }
 
     case NodeType::DB: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        double abs_a = std::abs(a.val);
+        const double a = first(node->left.get());
+        double abs_a = std::abs(a);
         double safe_a = std::max(abs_a, 1e-300);
-        result.val = 20.0 * std::log10(safe_a);
-        if (need_grad) {
+        result = 20.0 * std::log10(safe_a);
+        if (grad) {
             // d(20*log10(|x|))/dx = 20 / (x * ln(10))
-            double denom = a.val * std::log(10.0);
+            double denom = a * std::log(10.0);
             double df = (std::abs(denom) > 1e-300) ? 20.0 / denom : 0.0;
-            for (int i = 0; i < nv; ++i)
-                result.grad[i] = df * a.grad[i];
+            scale_grad(df);
         }
         return result;
     }
@@ -1442,90 +1464,80 @@ CompiledExpression::eval_node(const ASTNode* node,
     // --- Binary functions ---
 
     case NodeType::ATAN2: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        result.val = std::atan2(a.val, b.val);
-        if (need_grad) {
-            double r2 = a.val * a.val + b.val * b.val;
-            double da = b.val / r2;
-            double db = -a.val / r2;
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
+        result = std::atan2(a, b);
+        if (grad) {
+            double r2 = a * a + b * b;
+            double da = b / r2;
+            double db = -a / r2;
             for (int i = 0; i < nv; ++i)
-                result.grad[i] = da * a.grad[i] + db * b.grad[i];
+                grad[i] = da * grad[i] + db * scratch[i];
         }
         return result;
     }
 
     case NodeType::MIN: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
         // ngspice differentiates min(a,b) as (a-b < 0) ? a' : b'.
         // Equality therefore selects the second operand, which is important
         // at all-zero Newton starts in behavioral macromodels.
-        if (a.val < b.val) {
-            result.val = a.val;
-            if (need_grad) result.grad = std::move(a.grad);
-        } else {
-            result.val = b.val;
-            if (need_grad) result.grad = std::move(b.grad);
-        }
-        return result;
+        if (a < b) return a;
+        if (grad) std::copy_n(scratch, nv, grad);
+        return b;
     }
 
     case NodeType::MAX: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
         // ngspice uses (a-b > 0) ? a' : b'; equality selects b.
-        if (a.val > b.val) {
-            result.val = a.val;
-            if (need_grad) result.grad = std::move(a.grad);
-        } else {
-            result.val = b.val;
-            if (need_grad) result.grad = std::move(b.grad);
-        }
-        return result;
+        if (a > b) return a;
+        if (grad) std::copy_n(scratch, nv, grad);
+        return b;
     }
 
     case NodeType::PWR: {
         // pwr(x,y) = sgn(x) * |x|^y
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        double abs_x = std::abs(a.val);
-        double raw = std::pow(abs_x, b.val);
-        result.val = std::copysign(raw, a.val);
-        if (need_grad) {
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
+        double abs_x = std::abs(a);
+        double raw = std::pow(abs_x, b);
+        result = std::copysign(raw, a);
+        if (grad) {
             // d/dx[sgn(x)*|x|^y] = y * |x|^(y-1)   (sign-preserving)
             // ngspice's differentiated tree evaluates pwr(x,y-1), whose
             // PSpice zero/negative-exponent guard adds PTfudge_factor
             // (gmin*1e-20), not a simulator-tolerance-sized floor.
             const double derivative_base =
-                (abs_x == 0.0 && b.val < 1.0) ? current_gmin_ * 1e-20 : abs_x;
-            double da_coeff = b.val * std::pow(derivative_base, b.val - 1.0);
+                (abs_x == 0.0 && b < 1.0) ? current_gmin_ * 1e-20 : abs_x;
+            double da_coeff = b * std::pow(derivative_base, b - 1.0);
             if (!std::isfinite(da_coeff)) da_coeff = 0.0;
             // d/dy[sgn(x)*|x|^y] = sgn(x) * |x|^y * ln(|x|)
             double db_coeff = (abs_x > 0.0) ? raw * std::log(abs_x) : 0.0;
-            double sign = (a.val >= 0.0) ? 1.0 : -1.0;
+            double sign = (a >= 0.0) ? 1.0 : -1.0;
             for (int i = 0; i < nv; ++i)
-                result.grad[i] = da_coeff * a.grad[i] + sign * db_coeff * b.grad[i];
+                grad[i] = da_coeff * grad[i] + sign * db_coeff * scratch[i];
         }
         return result;
     }
 
     case NodeType::PWRS: {
         // pwrs(x,y) = copysign(|x|^y, x)  — PSpice signed power
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        double abs_x = std::abs(a.val);
-        double raw = std::pow(abs_x, b.val);
-        result.val = std::copysign(raw, a.val);
-        if (need_grad) {
+        const double a = first(node->left.get());
+        const double b = second(node->right.get());
+        double abs_x = std::abs(a);
+        double raw = std::pow(abs_x, b);
+        result = std::copysign(raw, a);
+        if (grad) {
             const double derivative_base =
-                (abs_x == 0.0 && b.val < 1.0) ? current_gmin_ * 1e-20 : abs_x;
-            double da_coeff = b.val * std::pow(derivative_base, b.val - 1.0);
+                (abs_x == 0.0 && b < 1.0) ? current_gmin_ * 1e-20 : abs_x;
+            double da_coeff = b * std::pow(derivative_base, b - 1.0);
             if (!std::isfinite(da_coeff)) da_coeff = 0.0;
             double db_coeff = (abs_x > 0.0) ? raw * std::log(abs_x) : 0.0;
-            double sign = (a.val >= 0.0) ? 1.0 : -1.0;
+            double sign = (a >= 0.0) ? 1.0 : -1.0;
             for (int i = 0; i < nv; ++i)
-                result.grad[i] = da_coeff * a.grad[i] + sign * db_coeff * b.grad[i];
+                grad[i] = da_coeff * grad[i] + sign * db_coeff * scratch[i];
         }
         return result;
     }
@@ -1533,17 +1545,8 @@ CompiledExpression::eval_node(const ASTNode* node,
     // --- Ternary ---
 
     case NodeType::IF_FN: {
-        auto cond = eval_node(node->left.get(), var_values, nv, false);
-        if (cond.val != 0.0) {
-            auto then_val = eval_node(node->mid.get(), var_values, nv, need_grad);
-            result.val = then_val.val;
-            if (need_grad) result.grad = std::move(then_val.grad);
-        } else {
-            auto else_val = eval_node(node->right.get(), var_values, nv, need_grad);
-            result.val = else_val.val;
-            if (need_grad) result.grad = std::move(else_val.grad);
-        }
-        return result;
+        const double cond = value_only(node->left.get());
+        return first(cond != 0.0 ? node->mid.get() : node->right.get());
     }
 
     case NodeType::LIMIT: {
@@ -1554,29 +1557,29 @@ CompiledExpression::eval_node(const ASTNode* node,
         // through. The ternary differentiates its arms, and min/max take the
         // second operand's gradient on a tie (inpptree.c PT_TERN, PTF_MIN,
         // PTF_MAX), exactly as the MIN and MAX nodes here do.
-        auto x = eval_node(node->left.get(), var_values, nv, need_grad);
-        auto a = eval_node(node->mid.get(), var_values, nv, need_grad);
-        auto b = eval_node(node->right.get(), var_values, nv, need_grad);
-        auto dual_min = [](DualNumber& p, DualNumber& q) -> DualNumber& {
-            return p.val < q.val ? p : q;
-        };
-        auto dual_max = [](DualNumber& p, DualNumber& q) -> DualNumber& {
-            return p.val > q.val ? p : q;
-        };
-        DualNumber& chosen = (a.val - b.val > 0.0)
-            ? dual_max(dual_min(x, a), b)
-            : dual_max(dual_min(x, b), a);
-        result.val = chosen.val;
-        if (need_grad) result.grad = std::move(chosen.grad);
-        return result;
+        struct Operand { double val; const double* grad; };
+        const Operand x{first(node->left.get()), grad};
+        const Operand a{second(node->mid.get()), scratch};
+        const Operand b{eval_node(node->right.get(), var_values, nv,
+                                  grad ? scratch + nv : nullptr,
+                                  grad ? scratch + 2 * nv : nullptr),
+                        grad ? scratch + nv : nullptr};
+        auto min_of = [](const Operand& p, const Operand& q) { return p.val < q.val ? p : q; };
+        auto max_of = [](const Operand& p, const Operand& q) { return p.val > q.val ? p : q; };
+        const Operand chosen = (a.val - b.val > 0.0) ? max_of(min_of(x, a), b)
+                                                     : max_of(min_of(x, b), a);
+        if (grad && chosen.grad != grad) std::copy_n(chosen.grad, nv, grad);
+        return chosen.val;
     }
 
     case NodeType::PWL: {
-        auto x = eval_node(node->left.get(), var_values, nv, need_grad);
+        const double xv = first(node->left.get());
         const auto& pts = node->pwl_points;
-        if (pts.empty()) return result;
+        if (pts.empty()) {
+            zero_grad();
+            return 0.0;
+        }
 
-        double xv = x.val;
         double yv = 0.0;
         double dydx = 0.0;
 
@@ -1611,21 +1614,18 @@ CompiledExpression::eval_node(const ASTNode* node,
                    (pts[k1].first - pts[k0].first);
         }
 
-        result.val = yv;
-        if (need_grad) {
-            result.grad.resize(nv, 0.0);
-            for (int i = 0; i < nv; ++i)
-                result.grad[i] = dydx * x.grad[i];
-        }
+        result = yv;
+        if (grad) scale_grad(dydx);
         return result;
     }
 
     // --- Time-domain functions (stateful) ---
 
     case NodeType::DDT: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
+        const double a = value_only(node->left.get());
+        zero_grad();
         if (current_time_ == 0.0 || !transient_) {
-            result.val = 0.0;
+            result = 0.0;
             return result;
         }
         auto& history = ddt_history_[node];
@@ -1634,86 +1634,96 @@ CompiledExpression::eval_node(const ASTNode* node,
             // retains the first argument seen at a new time across Newton
             // iterations and backward retries. Its parse-tree Jacobian is 0.
             if (history.samples > 1)
-                history.derivative = (a.val - history.value) /
+                history.derivative = (a - history.value) /
                                      (history.time - history.previous_time);
             history.previous_time = history.time;
             history.time = current_time_;
-            history.value = a.val;
+            history.value = a;
             ++history.samples;
         }
-        result.val = history.derivative;
+        result = history.derivative;
         return result;
     }
 
     // --- Relational operators (return 1.0/0.0, derivative is 0) ---
 
     case NodeType::GT: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val > b.val) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a > b) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::GE: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val >= b.val) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a >= b) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::LT: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val < b.val) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a < b) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::LE: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val <= b.val) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a <= b) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::EQ: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val == b.val) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a == b) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::NE: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val != b.val) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a != b) ? 1.0 : 0.0;
         return result;
     }
 
     // --- Logical operators (nonzero = true, derivative is 0) ---
 
     case NodeType::LOGICAL_AND: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val != 0.0 && b.val != 0.0) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a != 0.0 && b != 0.0) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::LOGICAL_OR: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        result.val = (a.val != 0.0 || b.val != 0.0) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        result = (a != 0.0 || b != 0.0) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::LOGICAL_XOR: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        auto b = eval_node(node->right.get(), var_values, nv, false);
-        bool ab = a.val != 0.0;
-        bool bb = b.val != 0.0;
-        result.val = (ab != bb) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        const double b = value_only(node->right.get());
+        bool ab = a != 0.0;
+        bool bb = b != 0.0;
+        result = (ab != bb) ? 1.0 : 0.0;
         return result;
     }
     case NodeType::LOGICAL_NOT: {
-        auto a = eval_node(node->left.get(), var_values, nv, false);
-        result.val = (a.val == 0.0) ? 1.0 : 0.0;
+        zero_grad();
+        const double a = value_only(node->left.get());
+        result = (a == 0.0) ? 1.0 : 0.0;
         return result;
     }
 
     case NodeType::IDT: {
-        auto a = eval_node(node->left.get(), var_values, nv, need_grad);
+        const double a = first(node->left.get());
 
         // Each IDT node gets a unique index within an evaluation pass
         int idt_idx = idt_eval_idx_++;
@@ -1738,20 +1748,21 @@ CompiledExpression::eval_node(const ASTNode* node,
         // Start from committed value (not tentative) — critical for Newton convergence
         double integral = idt_committed_[idt_idx];
         if (dt > 0.0 && idt_committed_has_prev_[idt_idx]) {
-            integral += 0.5 * (a.val + idt_committed_prev_arg_[idt_idx]) * dt;
+            integral += 0.5 * (a + idt_committed_prev_arg_[idt_idx]) * dt;
         }
         idt_accumulators_[idt_idx] = integral;
 
-        result.val = integral;
+        result = integral;
 
         // Gradient: d(IDT(f))/dx_i = 0.5 * dt * (df/dx_i)
-        if (need_grad && dt > 0.0 && idt_committed_has_prev_[idt_idx]) {
-            for (int i = 0; i < nv; ++i)
-                result.grad[i] = 0.5 * dt * a.grad[i];
+        if (grad && dt > 0.0 && idt_committed_has_prev_[idt_idx]) {
+            scale_grad(0.5 * dt);
+        } else {
+            zero_grad();
         }
 
         // Store current argument for next step's trapezoidal rule (tentative)
-        idt_prev_arg_values_[idt_idx] = a.val;
+        idt_prev_arg_values_[idt_idx] = a;
         idt_has_prev_arg_[idt_idx] = true;
 
         return result;
@@ -1760,8 +1771,8 @@ CompiledExpression::eval_node(const ASTNode* node,
     } // switch
 
     // Should not reach here
-    result.val = 0.0;
-    return result;
+    zero_grad();
+    return 0.0;
 }
 
 } // namespace asrc
