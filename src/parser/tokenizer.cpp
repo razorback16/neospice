@@ -300,6 +300,10 @@ static bool is_library_marker(const std::string& line) {
            (is_library_begin(line) || line == kLibraryTextEnd);
 }
 
+static bool opens_string_or_comment(char c) {
+    return c == '"' || c == '\'' || c == ';' || c == '$' || c == '/';
+}
+
 // ngspice 47 inp_stripcomments_line(s, cs = FALSE, inc = FALSE)
 // (inpcom.c:3581-3678), outside a .control section (neospice refuses those).
 // `s` is one physical line without its leading blanks, as readline() returns
@@ -323,7 +327,12 @@ static bool strip_eol_comment(const std::string& s, bool ps_mode, std::size_t& l
     if (n == 0) return true;
     if (s[0] == '*' || s[0] == '#') return false;
 
+    // Only these characters can open a string or a comment. The scan starts
+    // one character before the first of them, because it tests the character
+    // after c; a line without any is kept whole.
     std::size_t d = 0;
+    while (d < n && !opens_string_or_comment(s[d])) ++d;
+    if (d > 0 && d < n) --d;
     while (d < n) {
         const char c = s[d];
         ++d;
@@ -503,7 +512,8 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist, const TokenizeOp
 
         // End-of-line comments of this physical line (inp_stripcomments_deck,
         // inpcom.c:1952, before the lines are joined at inpcom.c:1958).
-        std::string line = raw_line.substr(fnw);
+        if (fnw > 0) raw_line.erase(0, fnw);
+        std::string& line = raw_line;
         std::size_t keep = 0;
         if (!strip_eol_comment(line, options.ps_mode, keep)) continue;
         line.resize(keep);
@@ -594,6 +604,17 @@ void inp_casefix(std::string& s, bool blank_quotes) {
     }
 }
 
+// True when inp_casefix leaves the text as it is: printable or white space,
+// no capital letter and no double quote. Without a quote, none of its rules
+// depends on the kind of card.
+static bool casefix_keeps(const std::string& s) {
+    for (const char ch : s) {
+        const auto c = static_cast<unsigned char>(ch);
+        if (c == '"' || (c >= 'A' && c <= 'Z') || !(c_isprint(c) || c_isspace(c))) return false;
+    }
+    return true;
+}
+
 void casefix_cards(std::vector<TokenizedLine>& lines) {
     std::size_t out = 0;
     for (std::size_t k = 0; k < lines.size(); ++k) {
@@ -601,7 +622,7 @@ void casefix_cards(std::vector<TokenizedLine>& lines) {
         bool comment = false;
         // inp.c:814-817: the first token, then the card unless it is .plot or
         // .print.
-        if (!tokens.empty()) {
+        if (!std::all_of(tokens.begin(), tokens.end(), casefix_keeps)) {
             std::string first = tokens[0];
             inp_casefix(first);
             if (first != ".plot" && first != ".print") {

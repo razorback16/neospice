@@ -7246,6 +7246,12 @@ open_lib_file(const std::string& filename,
     return {canonical_path, strip_utf8_bom_lines(oss.str())};
 }
 
+static bool has_non_ascii(const std::string& text) {
+    unsigned char bits = 0;
+    for (const char c : text) bits |= static_cast<unsigned char>(c);
+    return (bits & 0x80) != 0;
+}
+
 std::string NetlistParser::resolve_includes(const std::string& content,
                                              const std::string& base_dir,
                                              std::set<std::string>& include_stack,
@@ -7256,8 +7262,11 @@ std::string NetlistParser::resolve_includes(const std::string& content,
     int line_number = source.first_line - 1;
     // The UTF-8 check sees every card line of this file in deck order; it
     // translates micro signs in the line it is given.
+    // Only a byte from 0x80 up can fail the check or be translated, and no
+    // card spans two files (flush() below), so ASCII text needs no check.
+    const bool needs_utf8_check = utf8_check_ && has_non_ascii(content);
     const auto check_utf8 = [&] {
-        if (utf8_check_ && !(source.title && line_number == source.first_line))
+        if (needs_utf8_check && !(source.title && line_number == source.first_line))
             utf8_check_->line(line, line_number, source.path);
     };
     // The path inp_pathresolve gives an included file: as written when
