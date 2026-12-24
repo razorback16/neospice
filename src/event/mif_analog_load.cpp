@@ -372,6 +372,55 @@ void MifAnalogLoad::assign_offsets(const SparsityPattern& pattern) {
             }
         }
     }
+    build_load_plan();
+}
+
+void MifAnalogLoad::build_load_plan() {
+    plan_ = {};
+    const int num_conn = inst_.num_conn();
+    for (int i = 0; i < num_conn; i++) {
+        const auto ui = static_cast<std::size_t>(i);
+        MifConnData& conn = inst_.conn[ui];
+        if (conn.is_null) continue;
+        for (int j = 0; j < conn.size; j++) {
+            const auto uj = static_cast<std::size_t>(j);
+            MifPortData& port = conn.port[uj];
+            if (port.is_null) continue;
+            const PortSmp& s = smp_[ui][uj];
+            const MifPortType type = port.type;
+            if (is_event(type)) {
+                if (conn.is_input) plan_.event_inputs.push_back({&port, &s});
+                continue;
+            }
+            if (conn.is_input) plan_.analog_inputs.push_back({&port, &s});
+            const LoadPlan::Stamp stamp{
+                &port, &s,
+                conn.is_input && (type == MifPortType::Current || type == MifPortType::DiffCurrent),
+                (conn.is_output &&
+                 (type == MifPortType::Voltage || type == MifPortType::DiffVoltage)) ||
+                    type == MifPortType::Resistance || type == MifPortType::DiffResistance,
+                (conn.is_output &&
+                 (type == MifPortType::Current || type == MifPortType::DiffCurrent)) ||
+                    type == MifPortType::Conductance || type == MifPortType::DiffConductance};
+            if (stamp.input_current || stamp.output_voltage || stamp.output_current)
+                plan_.stamps.push_back(stamp);
+            if (!conn.is_output) continue;
+            plan_.analog_outputs.push_back(&port);
+            for (int k = 0; k < num_conn; k++) {
+                const auto uk = static_cast<std::size_t>(k);
+                const MifConnData& ck = inst_.conn[uk];
+                if (ck.is_null || !ck.is_input) continue;
+                for (int l = 0; l < ck.size; l++) {
+                    const auto ul = static_cast<std::size_t>(l);
+                    const MifPortData& in = ck.port[ul];
+                    if (in.is_null || is_event(in.type)) continue;
+                    plan_.pairs.push_back({&s, &s.input[uk][ul], &in, &port.partial[uk][ul],
+                                           &port.ac_gain[uk][ul],
+                                           mif_cntl_src_type(in.type, type)});
+                }
+            }
+        }
+    }
 }
 
 void MifAnalogLoad::bind_states(double* state0, double* state1, double* state2, double* state3,
@@ -495,87 +544,66 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
     }
 
     // mifload.c:280-385: input values.
-    const int num_conn = inst_.num_conn();
-    for (int i = 0; i < num_conn; i++) {
-        if (anal_type == Analysis::Ac) break;
-        MifConnData& conn = inst_.conn[static_cast<std::size_t>(i)];
-        if (conn.is_null) continue;
-        if (!conn.is_input) continue;
-        int num_port = conn.size;
-        for (int j = 0; j < num_port; j++) {
-            MifPortData& fast = conn.port[static_cast<std::size_t>(j)];
-            if (fast.is_null) continue;
-            MifPortType type = fast.type;
-            const PortSmp& s = smp_[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
-            if (is_event(type)) {
-                fast.total_load =
-                    kernel_.node_data().total_load[static_cast<std::size_t>(fast.evt_data.node_index)];
+    if (anal_type != Analysis::Ac) {
+        for (const LoadPlan::Input& in_port : plan_.event_inputs) {
+            MifPortData& fast = *in_port.port;
+            fast.total_load =
+                kernel_.node_data().total_load[static_cast<std::size_t>(fast.evt_data.node_index)];
+        }
+        for (const LoadPlan::Input& in_port : plan_.analog_inputs) {
+            MifPortData& fast = *in_port.port;
+            const PortSmp& s = *in_port.smp;
+            if (mode & kModeInitJct) {
+                fast.input_rvalue = 0.0;
+            } else if ((mode & kModeInitTran) || (mode & kModeInitPred)) {
+                const double* s1 = slot(1, s.old_input);
+                fast.input_rvalue = s1 ? *s1 : 0.0;
             } else {
-                if (mode & kModeInitJct) {
-                    fast.input_rvalue = 0.0;
-                } else if ((mode & kModeInitTran) || (mode & kModeInitPred)) {
-                    const double* s1 = slot(1, s.old_input);
-                    fast.input_rvalue = s1 ? *s1 : 0.0;
-                } else {
-                    double last_input = fast.input_rvalue;
-                    switch (type) {
-                    case MifPortType::Voltage:
-                    case MifPortType::DiffVoltage:
-                    case MifPortType::Conductance:
-                    case MifPortType::DiffConductance:
-                        fast.input_rvalue = rhs_at(rhs_old, s.pos_node) - rhs_at(rhs_old, s.neg_node);
-                        break;
-                    case MifPortType::Current:
-                    case MifPortType::DiffCurrent:
-                    case MifPortType::VsourceCurrent:
-                    case MifPortType::Resistance:
-                    case MifPortType::DiffResistance:
-                        fast.input_rvalue = rhs_at(rhs_old, s.ibranch);
-                        break;
-                    case MifPortType::Digital:
-                    case MifPortType::UserDefined:
-                        break;
-                    }
-                    // mifload.c:357-376
-                    const EnhConvLimit defaults;
-                    const EnhConvLimit& cl = conv_limit_ ? *conv_limit_ : defaults;
-                    if (cl.enabled) {
-                        double conv_limit = std::fabs(last_input) * cl.step;
-                        if (conv_limit < cl.abs_step) conv_limit = cl.abs_step;
-                        if (std::fabs(fast.input_rvalue - last_input) > conv_limit) {
-                            if ((fast.input_rvalue - last_input) > 0.0)
-                                fast.input_rvalue = last_input + conv_limit;
-                            else
-                                fast.input_rvalue = last_input - conv_limit;
-                            noncon_++;
-                        }
+                double last_input = fast.input_rvalue;
+                switch (fast.type) {
+                case MifPortType::Voltage:
+                case MifPortType::DiffVoltage:
+                case MifPortType::Conductance:
+                case MifPortType::DiffConductance:
+                    fast.input_rvalue = rhs_at(rhs_old, s.pos_node) - rhs_at(rhs_old, s.neg_node);
+                    break;
+                case MifPortType::Current:
+                case MifPortType::DiffCurrent:
+                case MifPortType::VsourceCurrent:
+                case MifPortType::Resistance:
+                case MifPortType::DiffResistance:
+                    fast.input_rvalue = rhs_at(rhs_old, s.ibranch);
+                    break;
+                case MifPortType::Digital:
+                case MifPortType::UserDefined:
+                    break;
+                }
+                // mifload.c:357-376
+                const EnhConvLimit defaults;
+                const EnhConvLimit& cl = conv_limit_ ? *conv_limit_ : defaults;
+                if (cl.enabled) {
+                    double conv_limit = std::fabs(last_input) * cl.step;
+                    if (conv_limit < cl.abs_step) conv_limit = cl.abs_step;
+                    if (std::fabs(fast.input_rvalue - last_input) > conv_limit) {
+                        if ((fast.input_rvalue - last_input) > 0.0)
+                            fast.input_rvalue = last_input + conv_limit;
+                        else
+                            fast.input_rvalue = last_input - conv_limit;
+                        noncon_++;
                     }
                 }
-                // mifload.c:380-381
-                if (double* s0 = slot(0, s.old_input)) *s0 = fast.input_rvalue;
             }
+            // mifload.c:380-381
+            if (double* s0 = slot(0, s.old_input)) *s0 = fast.input_rvalue;
         }
     }
 
-    // mifload.c:391-435: zero outputs, partials and AC gains.
-    for (int i = 0; i < num_conn; i++) {
-        MifConnData& conn = inst_.conn[static_cast<std::size_t>(i)];
-        if (conn.is_null || !conn.is_output) continue;
-        for (int j = 0; j < conn.size; j++) {
-            MifPortData& fast = conn.port[static_cast<std::size_t>(j)];
-            if (fast.is_null) continue;
-            if (is_event(fast.type)) continue;
-            fast.output_rvalue = 0.0;
-            for (int k = 0; k < num_conn; k++) {
-                const MifConnData& ck = inst_.conn[static_cast<std::size_t>(k)];
-                if (ck.is_null || !ck.is_input) continue;
-                for (int l = 0; l < ck.size; l++) {
-                    if (ck.port[static_cast<std::size_t>(l)].is_null) continue;
-                    fast.partial[static_cast<std::size_t>(k)][static_cast<std::size_t>(l)] = 0.0;
-                    fast.ac_gain[static_cast<std::size_t>(k)][static_cast<std::size_t>(l)] = {0.0, 0.0};
-                }
-            }
-        }
+    // mifload.c:391-435: zero outputs, partials and AC gains. The partials
+    // with respect to event inputs have no matrix entry and stay zero.
+    for (MifPortData* port : plan_.analog_outputs) port->output_rvalue = 0.0;
+    for (const LoadPlan::Pair& p : plan_.pairs) {
+        *p.partial = 0.0;
+        *p.ac_gain = {0.0, 0.0};
     }
 
     // mifload.c:450-461: call the code model, then the auto partials.
@@ -593,128 +621,93 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
     }
 
     // mifload.c:478-543: branch equations and source outputs.
-    for (int i = 0; i < num_conn; i++) {
-        MifConnData& conn = inst_.conn[static_cast<std::size_t>(i)];
-        if (conn.is_null) continue;
-        bool is_input = conn.is_input;
-        bool is_output = conn.is_output;
-        for (int j = 0; j < conn.size; j++) {
-            MifPortData& fast = conn.port[static_cast<std::size_t>(j)];
-            if (fast.is_null) continue;
-            MifPortType type = fast.type;
-            if (is_event(type)) continue;
-            const PortSmp& s = smp_[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
-            if (is_input && (type == MifPortType::Current || type == MifPortType::DiffCurrent)) {
-                add(mat, s.pos_ibranch, 1.0);
-                add(mat, s.neg_ibranch, -1.0);
-                add(mat, s.ibranch_pos, 1.0);
-                add(mat, s.ibranch_neg, -1.0);
-            }
-            if ((is_output && (type == MifPortType::Voltage || type == MifPortType::DiffVoltage)) ||
-                (type == MifPortType::Resistance || type == MifPortType::DiffResistance)) {
-                add(mat, s.pos_branch, 1.0);
-                add(mat, s.neg_branch, -1.0);
-                add(mat, s.branch_pos, 1.0);
-                add(mat, s.branch_neg, -1.0);
-                if (anal_type != Analysis::Ac) add_rhs(rhs, s.branch, fast.output_rvalue);
-            }
-            if ((is_output && (type == MifPortType::Current || type == MifPortType::DiffCurrent)) ||
-                (type == MifPortType::Conductance || type == MifPortType::DiffConductance)) {
-                if (anal_type != Analysis::Ac) {
-                    add_rhs(rhs, s.pos_node, -fast.output_rvalue);
-                    add_rhs(rhs, s.neg_node, fast.output_rvalue);
-                }
-            }
+    for (const LoadPlan::Stamp& st : plan_.stamps) {
+        const PortSmp& s = *st.smp;
+        if (st.input_current) {
+            add(mat, s.pos_ibranch, 1.0);
+            add(mat, s.neg_ibranch, -1.0);
+            add(mat, s.ibranch_pos, 1.0);
+            add(mat, s.ibranch_neg, -1.0);
+        }
+        if (st.output_voltage) {
+            add(mat, s.pos_branch, 1.0);
+            add(mat, s.neg_branch, -1.0);
+            add(mat, s.branch_pos, 1.0);
+            add(mat, s.branch_neg, -1.0);
+            if (anal_type != Analysis::Ac) add_rhs(rhs, s.branch, st.port->output_rvalue);
+        }
+        if (st.output_current && anal_type != Analysis::Ac) {
+            add_rhs(rhs, s.pos_node, -st.port->output_rvalue);
+            add_rhs(rhs, s.neg_node, st.port->output_rvalue);
         }
     }
 
     // mifload.c:550-682: partials (or AC gains) as controlled sources.
-    for (int i = 0; i < num_conn; i++) {
-        MifConnData& conn = inst_.conn[static_cast<std::size_t>(i)];
-        if (conn.is_null || !conn.is_output) continue;
-        for (int j = 0; j < conn.size; j++) {
-            MifPortData& fast = conn.port[static_cast<std::size_t>(j)];
-            if (fast.is_null) continue;
-            MifPortType out_type = fast.type;
-            if (is_event(out_type)) continue;
-            const PortSmp& out = smp_[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
-            for (int k = 0; k < num_conn; k++) {
-                const MifConnData& ck = inst_.conn[static_cast<std::size_t>(k)];
-                if (ck.is_null || !ck.is_input) continue;
-                for (int l = 0; l < ck.size; l++) {
-                    const MifPortData& inp = ck.port[static_cast<std::size_t>(l)];
-                    if (inp.is_null) continue;
-                    MifPortType in_type = inp.type;
-                    if (is_event(in_type)) continue;
-                    const double partial =
-                        fast.partial[static_cast<std::size_t>(k)][static_cast<std::size_t>(l)];
-                    const std::complex<double> ac_gain =
-                        fast.ac_gain[static_cast<std::size_t>(k)][static_cast<std::size_t>(l)];
-                    const PortSmp::Cntl& c =
-                        out.input[static_cast<std::size_t>(k)][static_cast<std::size_t>(l)];
-                    const double cntl_input = inp.input_rvalue;
-                    double temp;
-                    switch (mif_cntl_src_type(in_type, out_type)) {
-                    case MifCntlSrcType::Vcvs:
-                        if (anal_type == Analysis::Ac) {
-                            add(mat, c.o[0], -ac_gain.real());
-                            add(mat, c.o[1], ac_gain.real());
-                            add_im(imag, c.o[0], -ac_gain.imag());
-                            add_im(imag, c.o[1], ac_gain.imag());
-                        } else {
-                            add(mat, c.o[0], -partial);
-                            add(mat, c.o[1], partial);
-                            add_rhs(rhs, out.branch, -(partial * cntl_input));
-                        }
-                        break;
-                    case MifCntlSrcType::Icis:
-                        if (anal_type == Analysis::Ac) {
-                            add(mat, c.o[0], ac_gain.real());
-                            add(mat, c.o[1], -ac_gain.real());
-                            add_im(imag, c.o[0], ac_gain.imag());
-                            add_im(imag, c.o[1], -ac_gain.imag());
-                        } else {
-                            add(mat, c.o[0], partial);
-                            add(mat, c.o[1], -partial);
-                            temp = partial * cntl_input;
-                            add_rhs(rhs, out.pos_node, temp);
-                            add_rhs(rhs, out.neg_node, -temp);
-                        }
-                        break;
-                    case MifCntlSrcType::Vcis:
-                        if (anal_type == Analysis::Ac) {
-                            add(mat, c.o[0], ac_gain.real());
-                            add(mat, c.o[1], -ac_gain.real());
-                            add(mat, c.o[2], -ac_gain.real());
-                            add(mat, c.o[3], ac_gain.real());
-                            add_im(imag, c.o[0], ac_gain.imag());
-                            add_im(imag, c.o[1], -ac_gain.imag());
-                            add_im(imag, c.o[2], -ac_gain.imag());
-                            add_im(imag, c.o[3], ac_gain.imag());
-                        } else {
-                            add(mat, c.o[0], partial);
-                            add(mat, c.o[1], -partial);
-                            add(mat, c.o[2], -partial);
-                            add(mat, c.o[3], partial);
-                            temp = partial * cntl_input;
-                            add_rhs(rhs, out.pos_node, temp);
-                            add_rhs(rhs, out.neg_node, -temp);
-                        }
-                        break;
-                    case MifCntlSrcType::Icvs:
-                        if (anal_type == Analysis::Ac) {
-                            add(mat, c.o[0], -ac_gain.real());
-                            add_im(imag, c.o[0], -ac_gain.imag());
-                        } else {
-                            add(mat, c.o[0], -partial);
-                            add_rhs(rhs, out.branch, -(partial * cntl_input));
-                        }
-                        break;
-                    case MifCntlSrcType::MinusOne:
-                        break;
-                    }
-                }
+    for (const LoadPlan::Pair& p : plan_.pairs) {
+        const PortSmp& out = *p.out;
+        const PortSmp::Cntl& c = *p.cntl;
+        const double partial = *p.partial;
+        const std::complex<double> ac_gain = *p.ac_gain;
+        const double cntl_input = p.input->input_rvalue;
+        double temp;
+        switch (p.src) {
+        case MifCntlSrcType::Vcvs:
+            if (anal_type == Analysis::Ac) {
+                add(mat, c.o[0], -ac_gain.real());
+                add(mat, c.o[1], ac_gain.real());
+                add_im(imag, c.o[0], -ac_gain.imag());
+                add_im(imag, c.o[1], ac_gain.imag());
+            } else {
+                add(mat, c.o[0], -partial);
+                add(mat, c.o[1], partial);
+                add_rhs(rhs, out.branch, -(partial * cntl_input));
             }
+            break;
+        case MifCntlSrcType::Icis:
+            if (anal_type == Analysis::Ac) {
+                add(mat, c.o[0], ac_gain.real());
+                add(mat, c.o[1], -ac_gain.real());
+                add_im(imag, c.o[0], ac_gain.imag());
+                add_im(imag, c.o[1], -ac_gain.imag());
+            } else {
+                add(mat, c.o[0], partial);
+                add(mat, c.o[1], -partial);
+                temp = partial * cntl_input;
+                add_rhs(rhs, out.pos_node, temp);
+                add_rhs(rhs, out.neg_node, -temp);
+            }
+            break;
+        case MifCntlSrcType::Vcis:
+            if (anal_type == Analysis::Ac) {
+                add(mat, c.o[0], ac_gain.real());
+                add(mat, c.o[1], -ac_gain.real());
+                add(mat, c.o[2], -ac_gain.real());
+                add(mat, c.o[3], ac_gain.real());
+                add_im(imag, c.o[0], ac_gain.imag());
+                add_im(imag, c.o[1], -ac_gain.imag());
+                add_im(imag, c.o[2], -ac_gain.imag());
+                add_im(imag, c.o[3], ac_gain.imag());
+            } else {
+                add(mat, c.o[0], partial);
+                add(mat, c.o[1], -partial);
+                add(mat, c.o[2], -partial);
+                add(mat, c.o[3], partial);
+                temp = partial * cntl_input;
+                add_rhs(rhs, out.pos_node, temp);
+                add_rhs(rhs, out.neg_node, -temp);
+            }
+            break;
+        case MifCntlSrcType::Icvs:
+            if (anal_type == Analysis::Ac) {
+                add(mat, c.o[0], -ac_gain.real());
+                add_im(imag, c.o[0], -ac_gain.imag());
+            } else {
+                add(mat, c.o[0], -partial);
+                add_rhs(rhs, out.branch, -(partial * cntl_input));
+            }
+            break;
+        case MifCntlSrcType::MinusOne:
+            break;
         }
     }
 

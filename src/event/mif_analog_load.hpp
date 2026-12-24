@@ -158,9 +158,42 @@ private:
         bool allocated = false;
     };
 
+    // The ports and port pairs load() works on, in the connection/port order
+    // of MIFload. The instance's connections and port types are fixed after
+    // MIFsetup, so assign_offsets() lists them once: a load then skips the
+    // null ports, and the event ports that have no matrix entry.
+    struct LoadPlan {
+        struct Input {
+            MifPortData* port;
+            const PortSmp* smp;
+        };
+        struct Stamp {
+            MifPortData* port;
+            const PortSmp* smp;
+            bool input_current;   // KCL/KVL of a current input
+            bool output_voltage;  // KCL/KVL of a voltage output or a resistance
+            bool output_current;  // current output or conductance
+        };
+        struct Pair {  // an analog output and an analog input
+            const PortSmp* out;
+            const PortSmp::Cntl* cntl;
+            const MifPortData* input;
+            double* partial;
+            std::complex<double>* ac_gain;
+            MifCntlSrcType src;
+        };
+        std::vector<Input> event_inputs;
+        std::vector<Input> analog_inputs;
+        std::vector<MifPortData*> analog_outputs;
+        std::vector<Stamp> stamps;
+        std::vector<Pair> pairs;
+    };
+    void build_load_plan();
+
     EventKernel& kernel_;
     MifInstance& inst_;
     const EnhConvLimit* conv_limit_;
+    LoadPlan plan_;
     std::vector<std::vector<PortSmp>> smp_;
     std::vector<Block> blocks_;
     std::vector<int> allocated_;  // here->state[] in allocation order
