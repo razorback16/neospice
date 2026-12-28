@@ -3,7 +3,6 @@
 
 #include "core/circuit.hpp"        // Circuit::node, tls_integrator_ctx
 #include "core/types.hpp"          // SimOptions defaults
-#include "core/sim_status.hpp"
 #include "devices/ckt_terr.hpp"
 #include "devices/ucb_ac_matrix.hpp"
 #include "devices/ucb_device_init.hpp"
@@ -462,13 +461,52 @@ std::optional<double> VDMOSDevice::query_param(const std::string& name) const {
 }
 
 // ---------------------------------------------------------------------------
-// A missing noise model must not appear to contribute zero noise.
+// noise_sources — ngspice 47 vdmosnoi.c (VDMOSnoise, N_CALC / N_DENS), in its
+// generator order:
+//
+//   rd, rs: thermal noise of the series conductances (scaled by m in
+//           VDMOStemp).
+//   id:     channel thermal noise, 2/3 |gm|.
+//   1/f:    KF |Id|^AF / (f Cox^2). Id is scaled by m.
+//
+// The thermal sources use the circuit temperature, not the instance TEMP or
+// DTEMP, except with self-heating, where they use the solved junction
+// temperature. The body diode and the gate resistance RG have no noise source
+// in vdmosnoi.c, so they have none here.
 // ---------------------------------------------------------------------------
 std::vector<Device::NoiseSource> VDMOSDevice::noise_sources(
-        double /*freq*/, const std::vector<double>& /*dc_solution*/) const {
-    throw SimulationError("VDMOS '" + name() +
-        "': noise sources are not implemented",
-        SimStatus{.converged = false});
+        double freq, const std::vector<double>& /*dc_solution*/) const {
+    if (!state0_ || state_base_ < 0)
+        return {};
+
+    constexpr double N_MINLOG = 1e-38;
+
+    // Neospice node indices (ucb-1): -1 is ground.
+    const int32_t d_node  = inst_.VDMOSdNode - 1;
+    const int32_t s_node  = inst_.VDMOSsNode - 1;
+    const int32_t dp_node = inst_.VDMOSdNodePrime - 1;
+    const int32_t sp_node = inst_.VDMOSsNodePrime - 1;
+
+    double coxSquared = model_->VDMOSoxideCapFactor == 0.0
+                            ? 3.9 * 8.854214871e-12 / 1e-7
+                            : model_->VDMOSoxideCapFactor;
+    coxSquared *= coxSquared;
+
+    const double tempRatioSH = (inst_.VDMOSthermal && model_->VDMOSrthjcGiven)
+                                   ? inst_.VDMOSTempSH / sim_temp()
+                                   : 1.0;
+    const double four_kt = 4.0 * BOLTZMANN * sim_temp();
+    const double flicker =
+        model_->VDMOSfNcoef *
+        std::exp(model_->VDMOSfNexp * std::log(std::max(std::abs(inst_.VDMOScd), N_MINLOG))) /
+        (freq * coxSquared);
+
+    return {
+        {dp_node, d_node, four_kt * (inst_.VDMOSdrainConductance * tempRatioSH)},
+        {sp_node, s_node, four_kt * (inst_.VDMOSsourceConductance * tempRatioSH)},
+        {dp_node, sp_node, four_kt * ((2.0 / 3.0 * std::abs(inst_.VDMOSgm)) * tempRatioSH)},
+        {dp_node, sp_node, flicker},
+    };
 }
 
 bool VDMOSDevice::set_instance_param(std::string_view key, double value) {

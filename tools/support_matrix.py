@@ -276,7 +276,7 @@ def rejection_spans(body: str):
 
     Two idioms are in use and both must be caught: EXPECT_THROW/ASSERT_THROW,
     and a `try { ...; FAIL(); } catch (...)` block. Only the second is used for
-    the VDMOS AC and noise rejections.
+    an analysis that a device rejects.
 
     An analysis is *rejected* only when the call that must fail is the analysis
     itself. A test that throws on load() and separately compares a supported

@@ -56,7 +56,7 @@ thermal or model-language compatibility.
 |---|---|
 | DC and IV sweep | N/P operating points, N-channel sweep, terminal forms, scope, mobility reduction and the specified temperature-expression regressions pass. |
 | AC | `vdmosacld.c` from 47; compared with ngspice 47. |
-| Noise | Explicitly rejected with `SimulationError`. Tests include `no_throw`. |
+| Noise | `vdmosnoi.c` from 47; compared with ngspice 47. |
 | Temperature expressions | VDMOS `VTO`, `KP` and `BV` supported. Other runtime model-parameter updates fail explicitly. |
 | Model scope | Global three-terminal binding and model/formal-node collisions have regressions. Ancestor-local scope remains unverified. |
 | Thermal and instance options | The adapter is isothermal. `TEMP` and `DTEMP` match ngspice 47 (see below). `OFF` and `IC` reach the device through its parameter table; no regression shows a reference-visible effect. Thermal behavior and operating-point queries remain open. |
@@ -106,8 +106,12 @@ follow `vdmosconv.c`, `vdmostrunc.c` and `vdmosask.c`.
 | `BodyDiodeSoftReverseRecoveryNgspice47` | `vdmos_soft_recovery_tran.cir` |
 | `AcSmallSignalMatchesNgspice47` | `vdmos_nmos_ac.cir` |
 | `AcCapacitancesAndBodyDiodeMatchNgspice47` | `vdmos_caps_ac.cir` |
+| `NoiseMatchesNgspice47` (tol 1e-12) | `vdmos_nmos_noise.cir`, `noise47_vdmos_*.cir` |
 
-Noise analysis is rejected: `vdmosnoi.c` is not ported.
+Noise has the four generators of `vdmosnoi.c`: `RD` and `RS` thermal noise,
+channel thermal noise (2/3 gm) and flicker noise (`KF`, `AF`). As in 47, they
+use the circuit temperature, not the instance `TEMP` or `DTEMP`, and the body
+diode, `RG` and `RB` add no noise.
 
 ## Generated internal observables
 

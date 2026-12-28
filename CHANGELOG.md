@@ -22,7 +22,7 @@ Changes on `main` since 0.2.0.
   LEVEL=8 models in PSpice mode.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6. A VERSION 4.6 card
   no longer stops with `Unsupported model VERSION`.
-- VDMOS AC analysis. VDMOS noise is refused with an error.
+- VDMOS AC and noise analysis.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.
 

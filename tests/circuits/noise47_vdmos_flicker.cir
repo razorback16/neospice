@@ -1,0 +1,18 @@
+VDMOS noise: flicker, N and P channel, m, instance TEMP and DTEMP
+.model dn vdmos (vto=1.9 rd=50m rs=60m rg=3 kp=12.5 lambda=0.05 kf=1e-24 af=1.2 cgdmax=1n cgdmin=100p cgs=500p cjo=300p is=1e-12 rb=20m)
+.model dp vdmos pchan (vto=-1.9 rd=50m rs=60m rg=3 kp=8 lambda=0.05 kf=1e-24 af=1.2 ksubthres=0.1 theta=0.1 mtriode=1.2)
+.model dz vdmos (vto=1.5 kp=1)
+vdd dd 0 12
+rd dd d 100
+vgs g 0 2 ac 1
+m1 d g 0 0 dn m=3
+cc d e 1u
+rg2 0 e 2k
+ve vp 0 12
+m2 f e vp dp temp=80
+rb e vp 200k
+rf f 0 1k
+m3 f f 0 dz dtemp=20
+.options temp=55
+.noise v(f) vgs dec 5 10 10meg
+.end

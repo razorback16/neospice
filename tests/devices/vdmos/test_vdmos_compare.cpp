@@ -414,38 +414,23 @@ TEST_F(VDMOSValidation, AcCapacitancesAndBodyDiodeMatchNgspice47) {
     EXPECT_LT(std::abs(vd.back()), 0.5 * std::abs(vd.front()));
 }
 
-TEST_F(VDMOSValidation, RejectsUnsupportedNoise) {
-    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/vdmos_nmos_noise.cir";
-    const auto reference = ngspice_->run_noise(path);
-    ASSERT_EQ(reference.frequency.size(), 7u);
-    ASSERT_EQ(reference.onoise_spectrum.size(), reference.frequency.size());
-    ASSERT_EQ(reference.inoise_spectrum.size(), reference.frequency.size());
-    for (const auto* spectrum : {&reference.onoise_spectrum, &reference.inoise_spectrum})
-        for (double value : *spectrum) {
-            ASSERT_TRUE(std::isfinite(value));
-            ASSERT_GT(value, 0.0);
-        }
-    for (bool no_throw : {false, true}) {
-        SCOPED_TRACE(no_throw);
-        auto ckt = sim_.load(path);
-        ckt.options.no_throw = no_throw;
-        try {
-            (void)sim_.run(ckt);
-            FAIL() << "VDMOS noise must not succeed with omitted device contributions";
-        } catch (const SimulationError& error) {
-            EXPECT_FALSE(error.status().converged);
-            EXPECT_NE(std::string(error.what()).find("VDMOS"), std::string::npos);
-            EXPECT_NE(std::string(error.what()).find("not implemented"), std::string::npos);
-        }
-        // Direct callers must also receive an explicit failure from the noise
-        // provider, rather than an empty list that means zero device noise.
-        bool found = false;
-        for (const auto& device : ckt.devices()) {
-            if (device->name() != "M1" && device->name() != "m1") continue;
-            found = true;
-            EXPECT_THROW(device->noise_sources(1e3, {}), SimulationError);
-        }
-        ASSERT_TRUE(found);
+// vdmosnoi.c. The decks hold N and P channels, m, circuit and instance
+// temperature, flicker, triode, reversed drain and source, a forward body
+// diode, RD/RS/RG and five terminals; each of the four generators (rd, rs, id,
+// 1overf) is the largest one of some device or frequency.
+TEST_F(VDMOSValidation, NoiseMatchesNgspice47) {
+    for (const std::string name :
+         {"vdmos_nmos_noise.cir", "noise47_vdmos_flicker.cir", "noise47_vdmos_series_r.cir",
+          "noise47_vdmos_five_terminal.cir"}) {
+        SCOPED_TRACE(name);
+        const auto reference = ngspice_->run_noise(circuit_path(name));
+        ASSERT_FALSE(reference.frequency.empty()) << ngspice_->diagnostics();
+        auto ckt = sim_.load(circuit_path(name));
+        const auto run = sim_.run(ckt);
+        ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+        const auto cmp =
+            compare_noise(reference, std::get<NoiseResult>(run.analysis), {1e-12, 1e-30});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
     }
 }
 

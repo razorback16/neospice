@@ -28,7 +28,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 - **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. Reference-verified DC sweep cells exist for BJT, BSIM3, BSIM3v32, BSIM4, BSIM4v5, BSIM4v7, Diode, HFET2, HiSIM2, JFET, MES, MOS1/2/3/6, VBIC; the matrix has none for B, BSIMSOI, HFET1, HiSIM_HV, JFET2, K, MOS9 and O. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
 - **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration. The matrix has no reference-verified transient cell for HFET1, MOS2 and MOS9
 - **AC Small-Signal** (.ac) — DEC/OCT/LIN frequency sweeps with G/C matrix caching. NQS-compatible via per-frequency device hooks
-- **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines. Reference-verified noise cells exist only for BJT, BSIM3v32, BSIM4, BSIM4v5, Diode, HiSIM2, HiSIM_HV, JFET, MES, MOS1/2/3/9 and VBIC. The matrix has none for B, BSIM3, BSIM4v7, BSIMSOI, HFET1/2, JFET2, K and O, and marks VDMOS noise `X` (rejected)
+- **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines. Reference-verified noise cells exist only for BJT, BSIM3v32, BSIM4, BSIM4v5, Diode, HiSIM2, HiSIM_HV, JFET, MES, MOS1/2/3/9, VBIC and VDMOS. The matrix has none for B, BSIM3, BSIM4v7, BSIMSOI, HFET1/2, JFET2, K and O
 - **Transfer Function** (.tf) — gain + input/output impedance. Solves on the factorization the operating point leaves, with only the diagonal conductance of its last Newton iteration as in tfanal.c (no gmin on node equations)
 - **Sensitivity** (.sens): finite-difference DC derivatives for effective resistor resistance and independent-source DC values. Semiconductor model parameters and AC sensitivity are unsupported. Failed baselines or perturbations stop analysis. With `no_throw`, results contain failure status and completed entries only. Check `status.converged` before using them. Parameters restore after analysis, and the perturbed operating-point cache clears.
 - **Pole-Zero** (.pz) — transfer function poles and zeros, as the finite roots of 47's functions Vi/Ii (poles of a voltage input), the determinant (poles of a current input) and Vo/Ii (zeros), found by generalized eigenvalues. The matrix is the AC stamp with an AC V source open (`vsrcpzld.c`). Not ported: the `*pzld.c` loads that differ from the AC load (ASRC, K)
@@ -57,7 +57,7 @@ uses `IC=` values, defaulting to zero. Tests cover DC, AC, delayed pulses,
 reflections and explicit initial conditions.
 
 [VDMOS](vdmos-compatibility.md) supports DC operating points, sweeps,
-transient and AC analysis. Noise and self-heating requests fail explicitly.
+transient, AC and noise analysis. Self-heating requests fail explicitly.
 
 ### Digital and mixed-signal simulation
 
@@ -275,8 +275,8 @@ signals, interpolation and thresholds. The [progress tracker](joss-progress.md)
 records unresolved findings. Unsupported fixtures remain in
 experiment accounting and cannot count as accuracy matches or performance samples.
 
-VDMOS noise raises `SimulationError`, including with `no_throw`. VDMOS AC
-runs the ngspice 47 `vdmosacld.c` stamp.
+VDMOS AC and noise run the ngspice 47 `vdmosacld.c` stamp and the
+`vdmosnoi.c` sources.
 `no_throw` handles numerical nonconvergence, not unsupported analyses.
 VDMOS self-heating requires an instance `thermal` flag and model `Rthjc` in
 ngspice 47. neospice rejects that combination. Isothermal five-terminal forms

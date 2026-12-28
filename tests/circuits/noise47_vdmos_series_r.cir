@@ -1,0 +1,23 @@
+VDMOS noise: RD, RS and RG, triode, reversed channel and forward body diode
+* m1 triode, m2 reversed with the body diode off, m3 with the body diode on.
+.model da vdmos (vto=2 rd=400 rs=300 rg=2k kp=0.02 lambda=0.01 cgdmax=30p cgdmin=3p cgs=50p cjo=20p rb=50 is=1e-13)
+.model db vdmos (vto=2 rs=700 kp=0.05 subshift=0.1 ksubthres=0.15 kf=1e-27 cgs=40p is=1e-13)
+.model dc vdmos pchan (vto=-2 rd=900 kp=0.05 kf=3e-28 af=0.8 cgdmax=30p cgdmin=3p is=1e-13 rb=5)
+vg g 0 5 ac 1
+v1 a 0 1
+r1 a d1 500
+m1 d1 g 0 0 da m=2
+v2 b 0 -0.4
+r2 b d2 100
+m2 d2 g 0 0 db
+v3 c 0 0
+r3 c d3 2k
+v4 s3 0 -3
+m3 d3 g3 s3 s3 dc m=0.5
+rg3 g3 g 1k
+rs1 d1 o 1k
+rs2 d2 o 2k
+rs3 d3 o 3k
+co o 0 10p
+.noise v(o) vg dec 4 1 100meg
+.end

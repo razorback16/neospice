@@ -42,7 +42,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
-| VDMOS                 | V     | V        | V         | V   | X     | -   | -    | -   | -    |
+| VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 
 ### What this table does not cover
 
@@ -112,7 +112,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 234 cells: **109 reference-verified**, 0 exercised only, 1 explicitly rejected, **124 with no coverage**.
+Of 234 cells: **110 reference-verified**, 0 exercised only, 0 explicitly rejected, **124 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -575,5 +575,5 @@ device does not appear as one. Known restrictions:
 | transient | `V` | `VDMOSValidation.TransientGateAndBodyDiodeChargeNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | ac | `V` | `VDMOSValidation.AcCapacitancesAndBodyDiodeMatchNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | ac | `V` | `VDMOSValidation.AcSmallSignalMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
-| noise | `X` | `VDMOSValidation.RejectsUnsupportedNoise` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| noise | `V` | `VDMOSValidation.NoiseMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 

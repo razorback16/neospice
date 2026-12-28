@@ -12,7 +12,7 @@ include diode, BJT, VBIC, JFET/JFET2, MES, HFET1/2, MOS1/2/3/9, BSIM3v32,
 BSIM3, BSIM4, BSIM4v5, BSIM4v6, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV, and VDMOS.
 
 A source directory does not certify every option or analysis. In particular,
-[VDMOS noise and self-heating](vdmos-compatibility.md) fail explicitly.
+[VDMOS self-heating](vdmos-compatibility.md) fails explicitly.
 Use [VBIC notes](vbic-compatibility.md) and [model-card compatibility](model-card-compatibility.md)
 for detailed adapter behavior.
 

@@ -266,6 +266,15 @@ m1 o g 0 0 mm w=10u l=1u
 .noise v(o) vg dec 3 10 100k
 .end
 )");
+    expect_same_rawfile("noise_vdmos", R"(t
+vdd d 0 12
+vg g 0 dc 2 ac 1
+rd d o 100
+m1 o g 0 0 mm m=3
+.model mm vdmos(vto=1.9 rd=50m rs=60m rg=3 kp=12.5 kf=1e-24 af=1.2 cgdmax=1n cgdmin=100p cgs=500p)
+.noise v(o) vg dec 3 10 10meg
+.end
+)");
     expect_same_rawfile("noise_jfet", R"(t
 vdd d 0 5
 vg g 0 dc -1 ac 1

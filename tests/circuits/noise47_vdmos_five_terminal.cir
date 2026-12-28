@@ -1,0 +1,14 @@
+VDMOS noise: five terminals and Rthjc without the thermal flag, linear sweep
+.model dn vdmos (vto=1.9 rd=50m rs=60m rg=3 kp=12.5 kf=1e-24 rthjc=0.4 rthca=30 cthj=1m)
+vdd dd 0 12
+rd dd d 100
+ig 0 g dc 0 ac 1
+rgb g dd 100k
+rgs g 0 20k
+m1 d g 0 tj tc dn
+rtj tj 0 1k
+rtc tc 0 1k
+rs tj d 1meg
+.temp 85
+.noise v(d,g) ig lin 6 100 100k
+.end
