@@ -3,7 +3,7 @@
 # scripts/ngspice47-evt-trace.patch, built with the reference configure flags
 # and CFLAGS. With NGSPICE_EVT_TRACE=<file> set it writes the event trace
 # (JSON lines) to <file>; unset, it behaves as the unpatched reference CLI.
-# Only developers who refresh trace goldens need it; CI reads the goldens.
+# Needed to refresh trace goldens and by the trace tool tests, which CI runs.
 #
 # Usage: bash scripts/build-ngspice47-trace.sh [PREFIX] [ARCHIVE]
 #   PREFIX   default: <repo>/third_party/ngspice47-trace

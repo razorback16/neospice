@@ -27,6 +27,7 @@ results/
 debug-out*.txt
 *.out
 *.log
+!tools/tests/data/**/*.log
 tests/regression/*.raw
 .venv-dev/
 

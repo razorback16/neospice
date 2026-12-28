@@ -716,6 +716,8 @@ def find_src_root(arg):
         cands.append(Path(arg))
     if os.environ.get('NEOSPICE_NGSPICE47_SRC'):
         cands.append(Path(os.environ['NEOSPICE_NGSPICE47_SRC']))
+    if os.environ.get('NGSPICE_DIR'):
+        cands.append(Path(os.environ['NGSPICE_DIR']))
     cands.append(REPO / 'third_party/ngspice47-reference/source')
     # worktree under <main>/.claude/worktrees/<name>
     cands.append(REPO.parents[2] / 'third_party/ngspice47-reference/source'

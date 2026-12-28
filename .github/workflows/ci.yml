@@ -33,6 +33,20 @@ jobs:
           echo "LD_LIBRARY_PATH=${RUNNER_TEMP}/ngspice47/shared/lib" >> "$GITHUB_ENV"
           echo "SPICE_SCRIPTS=${RUNNER_TEMP}/ngspice47/shared/share/ngspice/scripts" >> "$GITHUB_ENV"
 
+      - name: Build the traced ngspice 47 for the trace tool tests
+        run: |
+          NGSPICE47_ROOT="${RUNNER_TEMP}/ngspice47" bash scripts/build-ngspice47-trace.sh "${RUNNER_TEMP}/ngspice47-trace"
+          echo "NGSPICE47_ROOT=${RUNNER_TEMP}/ngspice47" >> "$GITHUB_ENV"
+          echo "NEOSPICE_TRACE_ROOT=${RUNNER_TEMP}/ngspice47-trace" >> "$GITHUB_ENV"
+
+      - name: Fetch the pinned KiCad model library
+        run: |
+          git init -q third_party/KiCad-Spice-Library
+          git -C third_party/KiCad-Spice-Library fetch -q --depth 1 \
+            https://github.com/kicad-spice-library/KiCad-Spice-Library.git \
+            a8688952bcaab19f567bc4db237b60bde03ef310
+          git -C third_party/KiCad-Spice-Library checkout -q FETCH_HEAD
+
       - name: Require the support matrix to match the test suite
         run: python3 tools/support_matrix.py --check
 

@@ -6,9 +6,9 @@ Cases: the transient reference set (`tests/circuits/mixed_signal/tran_reference`
 deck list in `index.json`) and the dedicated fixtures and examples of
 `tests/circuits/mixed_signal/tran` (every deck with goldens in `tran/goldens`);
 `--set trace_smoke` and `--set models` add the transient smoke and model
-goldens. Each deck is materialized as the golden run had it
-(`__KICAD_MODELS_ROOT__` -> the pinned corpus, `__DECK_DIR__` -> the deck's
-directory; the result must hash to the golden's `deck_sha256`), written to a
+goldens. Each deck is materialized (`__KICAD_MODELS_ROOT__` -> the pinned corpus,
+`__DECK_DIR__` -> the deck's directory; with the two paths of the golden run it
+must hash to the golden's `deck_sha256`), written to a
 fresh directory as `in.cir` with the golden's `.spiceinit`, and run with the
 golden invocation translated as `compare_digital_reference.neospice_command`
 does, plus the event trace:
@@ -139,6 +139,10 @@ STATUSES = ('exact_match', 'analog_step_difference', 'reference_defect', 'exclud
             'front_end_failure_parity', 'analysis_failure_parity', 'mismatch')
 CORPUS_TOKEN = '__KICAD_MODELS_ROOT__'
 DECK_DIR_TOKEN = '__DECK_DIR__'
+# The corpus and repository paths in the decks the goldens were recorded from;
+# `deck_sha256` covers them. Only the hash check uses them.
+GOLDEN_CORPUS = '/home/subhagato/Codes/neospice/third_party/KiCad-Spice-Library/Models'
+GOLDEN_ROOT = '/home/subhagato/Codes/neospice/.claude/worktrees/mixed-signal'
 DETAIL_LIMIT = 20
 REL_TOL, ABS_TOL = 1e-3, 1e-9      # tests/framework/comparator.hpp:11-14
 DBL_EPS = 2.220446049250313e-16    # std::numeric_limits<double>::epsilon()
@@ -259,11 +263,27 @@ def discover(sets=DEFAULT_SETS, ms=MS):
 
 
 def materialize(case, corpus):
-    """The deck bytes as the golden run had them."""
+    """The deck bytes to run, with the corpus at `corpus`."""
+    return _fill_tokens(case, str(Path(corpus).resolve()), str(_deck_dir(case)))
+
+
+def golden_deck_sha256(case):
+    """The hash of the deck as the golden run had it, whatever this machine's
+    corpus and repository paths."""
+    deck_dir = _deck_dir(case)
+    if deck_dir.is_relative_to(ROOT):
+        deck_dir = f'{GOLDEN_ROOT}/{deck_dir.relative_to(ROOT).as_posix()}'
+    return hashlib.sha256(_fill_tokens(case, GOLDEN_CORPUS, str(deck_dir))).hexdigest()
+
+
+def _deck_dir(case):
+    return Path(case['deck']).resolve().parent
+
+
+def _fill_tokens(case, corpus, deck_dir):
     raw = Path(case['deck']).read_bytes()
-    raw = raw.replace(CORPUS_TOKEN.encode(), str(Path(corpus).resolve()).encode())
-    raw = raw.replace(DECK_DIR_TOKEN.encode(), str(Path(case['deck']).resolve().parent).encode())
-    return raw
+    raw = raw.replace(CORPUS_TOKEN.encode(), corpus.encode())
+    return raw.replace(DECK_DIR_TOKEN.encode(), deck_dir.encode())
 
 
 def spice_number(text):
@@ -1267,7 +1287,7 @@ def compare_case(case, cli, timeout, corpus, keep=None):
     deck = materialize(case, corpus)
     rec = dict(id=case['id'], set=case['set'], deck=str(case['deck']))
     want = golden['invocation'].get('deck_sha256')
-    if want and hashlib.sha256(deck).hexdigest() != want:
+    if want and golden_deck_sha256(case) != want:
         rec.update(status='mismatch', reason='deck_differs_from_golden_run',
                    ngspice=dict(deck_sha256=want))
         return rec

@@ -9,8 +9,8 @@ tools/check_trace_build.py (`--traces` and `--text-goldens` both pointing
 there): `analyses/{dc,ac,noise,order,eprint,defects}` and the derived sets
 `dc_reference`, `ac_reference`, `noise_reference` under
 tests/circuits/mixed_signal, or any directory given with `--dir`. Each deck is
-materialized as the golden run had it (`__KICAD_MODELS_ROOT__`,
-`__DECK_DIR__`; the result must hash to the golden's `deck_sha256`), written
+materialized (`__KICAD_MODELS_ROOT__`, `__DECK_DIR__`; with the two paths of the
+golden run it must hash to the golden's `deck_sha256`), written
 to a fresh directory as `in.cir` with its data files at their relative paths
 (plan decision D9) and the golden's `.spiceinit`, and run as
 
@@ -139,7 +139,6 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import cmath
-import hashlib
 import json
 import math
 import os
@@ -1224,7 +1223,7 @@ def compare_case(case, cli, timeout, corpus, keep=None, self_check=False):
     deck = materialize(case, corpus)
     rec = dict(id=case['id'], set=case['set'], deck=str(case['deck']))
     want = golden['invocation'].get('deck_sha256')
-    if want and hashlib.sha256(deck).hexdigest() != want:
+    if want and ctr.golden_deck_sha256(case) != want:
         rec.update(status='mismatch', reason='deck_differs_from_golden_run',
                    ngspice=dict(deck_sha256=want))
         return rec

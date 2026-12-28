@@ -3,8 +3,7 @@
 The checks against the ngspice 47 goldens of programmatic event circuits are
 the C++ tests (tests/unit/test_event_op.cpp, test_event_result.cpp). Here the
 Python surface is checked: the raw labels, the analog .op (no columns, no
-events), and the two-DAC deck end to end once the parser elaborates A cards
-(skipped while the deck stops with "event simulation is not yet available").
+events), and the two-DAC deck end to end.
 """
 import gzip
 import json
@@ -48,13 +47,8 @@ def _golden_history(name):
 def test_two_auto_dacs_round_trip():
     sim = neospice.Simulator()
     sim.define_variable("ngbehavior=psa")
-    try:
-        ckt = sim.load(str(DC / "two_auto_dacs.cir"))
-        res = sim.run(ckt)
-    except Exception as exc:  # the engine is not wired to the parser yet
-        if "event simulation is not yet available" in str(exc):
-            pytest.skip(str(exc))
-        raise
+    ckt = sim.load(str(DC / "two_auto_dacs.cir"))
+    res = sim.run(ckt)
     events = res.events
     assert events is not None and events.analysis == "dcop"
     golden = _golden_history("two_auto_dacs")
@@ -71,7 +65,7 @@ def test_two_auto_dacs_round_trip():
         c.value for c in res.dc.columns if c.name == "auto_dac3#branch_1_1")
 
 
-# --- transient (task 3.8) ---------------------------------------------------
+# --- transient ---------------------------------------------------
 
 def test_analog_transient_has_no_columns_or_events():
     sim = neospice.Simulator()
@@ -84,9 +78,6 @@ def test_analog_transient_has_no_columns_or_events():
     assert len(res.transient.time) > 2
 
 
-@pytest.mark.skip(reason="needs the production event transient (task 3.7); "
-                  "the C++ test TransientEventOutput.DISABLED_CliEventTransientEndToEnd "
-                  "covers the same deck through the CLI")
 def test_event_transient_columns_and_events():
     sim = neospice.Simulator()
     sim.define_variable("ngbehavior=psa")

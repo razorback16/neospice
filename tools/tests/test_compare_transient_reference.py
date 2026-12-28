@@ -4,7 +4,6 @@ neospice-side data (task 3.9): every golden against itself is an exact match
 mismatch, an ADC posting shifted by one ULP with its descendants is an
 analog-step difference, a shifted delay operand is a mismatch; the analog port
 of compare_transient, the raw reader, the `.tran` card and the runner."""
-import hashlib
 import json
 import math
 import os
@@ -22,8 +21,9 @@ import compare_transient_reference as ctr  # noqa: E402
 import event_history as eh  # noqa: E402
 
 MS = ctr.MS
-CORPUS = Path(os.environ.get('KICAD_MODELS', ctr.ROOT.parents[2] /
-                             'third_party/KiCad-Spice-Library/Models'))
+CORPUS = Path(os.environ.get('KICAD_MODELS', ctr.ROOT.parents[2] / 'third_party/KiCad-Spice-Library/Models'
+                             if (ctr.ROOT.parents[2] / 'third_party').exists()
+                             else ctr.ROOT / 'third_party/KiCad-Spice-Library/Models'))
 CASES = {c['id']: c for c in ctr.discover(ctr.SETS)}
 TIME_FIELDS = ('time', 'posted', 'new_time', 'evt_step', 'ckt_time', 'brk0', 'brk1',
                'bp_current', 'bp_last', 'out_next', 'inst_next', 'removed')
@@ -98,11 +98,9 @@ def test_failing_golden_against_itself(cid, status):
 
 
 def test_every_reference_deck_hashes_like_its_golden_run():
-    if not CORPUS.is_dir():
-        pytest.skip('no pinned corpus')
     for cid, c in CASES.items():
         want = ctr.load_golden(c)['invocation']['deck_sha256']
-        assert hashlib.sha256(ctr.materialize(c, CORPUS)).hexdigest() == want, cid
+        assert ctr.golden_deck_sha256(c) == want, cid
 
 
 def test_case_sets():
