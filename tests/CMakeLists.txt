@@ -220,14 +220,25 @@ gtest_discover_tests(neospice_tests)
 # subset tests/regression/digital_reference_subset.txt. It needs the KiCad
 # corpus and the frozen inputs (third_party/mixed-signal-baseline), so it is
 # opt-in and labelled: -DNEOSPICE_DIGITAL_REFERENCE_GATE=ON, ctest -L digital_reference.
+# In a checkout without its own third_party, such as a git worktree, set
+# NEOSPICE_KICAD_MODELS_DIR and NEOSPICE_DIGITAL_REFERENCE_MANIFEST.
 # The neospice target is defined after this directory, so only the generator expression names it;
 # pass -DPython3_EXECUTABLE=<python with numpy> (the comparison tools import numpy).
 option(NEOSPICE_DIGITAL_REFERENCE_GATE "Register the digital reference subset gate" OFF)
+set(NEOSPICE_DIGITAL_REFERENCE_MANIFEST
+    "${PROJECT_SOURCE_DIR}/third_party/mixed-signal-baseline/kicad-inputs/manifest.json"
+    CACHE FILEPATH "Frozen KiCad input manifest for the digital reference gate")
 if(NEOSPICE_DIGITAL_REFERENCE_GATE)
+    foreach(input NEOSPICE_KICAD_MODELS_DIR NEOSPICE_DIGITAL_REFERENCE_MANIFEST)
+        if(NOT EXISTS "${${input}}")
+            message(FATAL_ERROR "NEOSPICE_DIGITAL_REFERENCE_GATE needs ${input}: ${${input}} does not exist")
+        endif()
+    endforeach()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_test(NAME digital_reference_subset
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/compare_digital_reference.py
             --cli $<TARGET_FILE:neospice>
+            --corpus ${NEOSPICE_KICAD_MODELS_DIR} --manifest ${NEOSPICE_DIGITAL_REFERENCE_MANIFEST}
             --case-list ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_reference_subset.txt --jobs 4)
     set_tests_properties(digital_reference_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
     # The transient gate (tools/compare_transient_reference.py) on the fixed subset
@@ -237,6 +248,7 @@ if(NEOSPICE_DIGITAL_REFERENCE_GATE)
     add_test(NAME digital_transient_subset
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/compare_transient_reference.py
             --cli $<TARGET_FILE:neospice>
+            --corpus ${NEOSPICE_KICAD_MODELS_DIR}
             --subset ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_transient_subset.txt --jobs 4)
     set_tests_properties(digital_transient_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
     # The event .dc, AC and noise gate (tools/compare_analysis_reference.py) on the fixed
@@ -248,6 +260,7 @@ if(NEOSPICE_DIGITAL_REFERENCE_GATE)
             --cli $<TARGET_FILE:neospice>
             --set dc --set ac --set noise --set order --set eprint --set defects
             --set dc_reference --set ac_reference --set noise_reference
+            --corpus ${NEOSPICE_KICAD_MODELS_DIR}
             --subset ${CMAKE_CURRENT_SOURCE_DIR}/regression/digital_analysis_subset.txt --jobs 4)
     set_tests_properties(digital_analysis_subset PROPERTIES LABELS digital_reference TIMEOUT 900)
 endif()

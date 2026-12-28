@@ -225,7 +225,9 @@ reference simulated a literal plain-gate `$d_hi` node that neospice replaces),
 `analysis_failure_parity` or `mismatch` with a reason. The exit status is 1 when
 any case is a mismatch. The ctest entry `digital_reference_subset` (configure with
 `-DNEOSPICE_DIGITAL_REFERENCE_GATE=ON`, label `digital_reference`) runs it on
-`tests/regression/digital_reference_subset.txt`.
+`tests/regression/digital_reference_subset.txt`. In a git worktree, which has no
+`third_party`, also set `-DNEOSPICE_KICAD_MODELS_DIR` and
+`-DNEOSPICE_DIGITAL_REFERENCE_MANIFEST` to the copies of another checkout.
 
 No reference history holds a literal `$d_hi` node, so no corpus case can take the
 `reference_defect` status; the dedicated fixtures in
