@@ -1609,9 +1609,21 @@ TEST(InputErrorParity, Bsim3v0AndV1VersionsAreRefusedAsUnsupported) {
         "b3v1", mos_version_deck(".model nm NMOS level=8 version=3.1"), "BSIM3v1");
 }
 
-TEST(InputErrorParity, Bsim4v6VersionIsRefusedAsUnsupported) {
-    expect_47_runs_neospice_unsupported(
-        "b4v6", mos_version_deck(".model nm NMOS level=14 version=4.6.5"), "BSIM4v6");
+TEST(InputErrorParity, Bsim4v6VersionsMatchNgspice47) {
+    for (const std::string version : {"4.6", "4.6.2", "4.6.5", "4.60"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        expect_both_match("b4v6", mos_version_deck(".model nm NMOS level=14 version=" + version));
+    }
+    expect_both_match("b4v6_l54", mos_version_deck(".model nm NMOS level=54 version=4.6"));
+}
+
+// b4v6.c has no WNFLAG instance parameter (4.7 added it).
+TEST(InputErrorParity, Bsim4v6HasNoWnflagInstanceParameter) {
+    const std::string deck = "wnflag probe\nVd d 0 1\nVg g 0 1\n"
+                             "M1 d g 0 0 nm W=1u L=100n wnflag=1\n";
+    expect_both_reject("b4v6_wnflag", deck + ".model nm NMOS level=14 version=4.6\n.op\n.end\n",
+                       "unknown parameter (wnflag)", "unknown parameter (wnflag)");
+    expect_both_match("b4v7_wnflag", deck + ".model nm NMOS level=14 version=4.7\n.op\n.end\n");
 }
 
 TEST(InputErrorParity, Bsim4v5VersionsMatchNgspice47) {
@@ -1622,10 +1634,10 @@ TEST(InputErrorParity, Bsim4v5VersionsMatchNgspice47) {
     expect_both_match("b4v5_l54", mos_version_deck(".model nm NMOS level=54 version=4.5"));
 }
 
-// b4v5temp.c, b4v7temp.c and b4temp.c end the run when the parameter check is
+// b4v5temp.c, b4v6temp.c, b4v7temp.c and b4temp.c end the run when the parameter check is
 // fatal. The operating point's retries must not skip the check that failed.
 TEST(InputErrorParity, Bsim4FatalParameterStopsTheRun) {
-    for (const std::string version : {"4.5", "4.7", "4.8"}) {
+    for (const std::string version : {"4.5", "4.6", "4.7", "4.8"}) {
         SCOPED_TRACE("VERSION=" + version);
         const auto path = write_deck(
             "b4_fatal", mos_version_deck(".model nm NMOS level=14 vsat=-1 version=" + version));

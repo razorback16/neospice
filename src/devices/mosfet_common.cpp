@@ -17,6 +17,8 @@
 #include "devices/bsim4/bsim4_model_card.hpp"
 #include "devices/bsim4v5/bsim4v5_device.hpp"
 #include "devices/bsim4v5/bsim4v5_model_card.hpp"
+#include "devices/bsim4v6/bsim4v6_device.hpp"
+#include "devices/bsim4v6/bsim4v6_model_card.hpp"
 #include "devices/bsim4v7/bsim4v7_model_card.hpp"
 #include "devices/bsimsoi/bsimsoi_device.hpp"
 #include "devices/bsimsoi/bsimsoi_model_card.hpp"
@@ -68,7 +70,7 @@ bool bsim3_selects_v32(const ModelCard& card, int line) {
 // ngspice 47 INPdomodel (inpdomod.c:297-314, cases 14 and 54): VERSION 4.0 to
 // 4.5 select BSIM4v5, 4.6 BSIM4v6, 4.7 BSIM4v7, "default" or 4.8 BSIM4 (4.8.x).
 // Any other text is "Device type BSIM4 version %s not available in this
-// binary". neospice has no BSIM4v6 device.
+// binary".
 Bsim4Kind select_bsim4(const ModelCard& card, int line) {
     const std::string version = ngspice_model_version(card);
     auto has = [&](const char* p) { return version.rfind(p, 0) == 0; };
@@ -78,12 +80,7 @@ Bsim4Kind select_bsim4(const ModelCard& card, int line) {
     if (has("4.7")) return Bsim4Kind::v7;
     if (has("4.0") || has("4.1") || has("4.2") || has("4.3") || has("4.4") || has("4.5"))
         return Bsim4Kind::v5;
-    if (has("4.6")) {
-        throw UnsupportedInputError(
-            "Line " + std::to_string(line) + ": Unsupported model VERSION: model '" + card.name +
-            "' VERSION=" + version +
-            " selects BSIM4v6 in ngspice 47, which neospice does not implement");
-    }
+    if (has("4.6")) return Bsim4Kind::v6;
     throw ParseError("Line " + std::to_string(line) + ": Device type BSIM4 version " + version +
                      " not available in this binary");
 }
@@ -343,12 +340,13 @@ void resolve_mosfets(
     //   LEVEL=9           -> MOS9 (Modified Level 3)
     //   LEVEL=8 or 49     -> BSIM3v3
     //   LEVEL=14 or 54    -> BSIM4 (VERSION default or 4.8),
-    //                        BSIM4v7 (4.7) or BSIM4v5 (4.0 to 4.5)
+    //                        BSIM4v7 (4.7), BSIM4v6 (4.6) or BSIM4v5 (4.0 to 4.5)
     //   LEVEL=61 or 68    -> HiSIM2
     //   LEVEL=73           -> HiSIM_HV (5-terminal high-voltage MOSFET)
     //   LEVEL=10 or 58     -> BSIMSOI  (6-terminal SOI MOSFET)
     std::unordered_map<std::string, std::unique_ptr<BSIM4ModelCard>> bsim4_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v5ModelCard>> bsim4v5_cards;
+    std::unordered_map<std::string, std::unique_ptr<BSIM4v6ModelCard>> bsim4v6_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v7ModelCard>> bsim4v7_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS1ModelCard>> mos1_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS2ModelCard>> mos2_cards;
@@ -688,6 +686,9 @@ void resolve_mosfets(
             case Bsim4Kind::v5:
                 add(std::type_identity<BSIM4v5Device>{}, bsim4v5_cards, to_bsim4v5_card);
                 break;
+            case Bsim4Kind::v6:
+                add(std::type_identity<BSIM4v6Device>{}, bsim4v6_cards, to_bsim4v6_card);
+                break;
             case Bsim4Kind::v7:
                 add(std::type_identity<BSIM4v7Device>{}, bsim4v7_cards, to_bsim4v7_card);
                 break;
@@ -834,6 +835,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : bsim4v5_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : bsim4v6_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : bsim4v7_cards) {

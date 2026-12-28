@@ -18,6 +18,8 @@ Changes on `main` since 0.2.0.
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.
+- The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6. A VERSION 4.6 card
+  no longer stops with `Unsupported model VERSION`.
 - VDMOS AC analysis. VDMOS noise is refused with an error.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.

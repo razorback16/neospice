@@ -23,6 +23,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | BSIM3v32              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM4                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM4v5               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM4v6               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM4v7               | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIMSOI               | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | Diode                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -110,7 +111,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 216 cells: **99 reference-verified**, 0 exercised only, 1 explicitly rejected, **116 with no coverage**.
+Of 225 cells: **104 reference-verified**, 0 exercised only, 1 explicitly rejected, **120 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -241,6 +242,20 @@ device does not appear as one. Known restrictions:
 | transient | `V` | `Bsim4v5Compare.InverterTransient` | `tests/devices/bsim4v5/test_bsim4v5_compare.cpp` |
 | ac | `V` | `Bsim4v5Compare.AcnqsmodAc` | `tests/devices/bsim4v5/test_bsim4v5_compare.cpp` |
 | noise | `V` | `Bsim4v5Compare.Noise` | `tests/devices/bsim4v5/test_bsim4v5_compare.cpp` |
+
+#### BSIM4v6
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim4v6Compare.Bsim4v7ParametersAreIgnored` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| dc_op | `V` | `Bsim4v6Compare.ResistanceAndTunnellingModesOperatingPoint` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| dc_op | `V` | `Bsim4v6Compare.WellProximityAndGeometryOperatingPoint` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| dc_sweep | `V` | `Bsim4v6Compare.MaterialModelDcSweep` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| dc_sweep | `V` | `Bsim4v6Compare.PmosTemperatureDcSweep` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| transient | `V` | `Bsim4v6Compare.InverterTransient` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| transient | `V` | `Bsim4v6Compare.UicTransientWithInitialConditions` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| ac | `V` | `Bsim4v6Compare.AcnqsmodAc` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
+| noise | `V` | `Bsim4v6Compare.Noise` | `tests/devices/bsim4v6/test_bsim4v6_compare.cpp` |
 
 #### BSIM4v7
 

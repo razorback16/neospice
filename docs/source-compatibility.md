@@ -137,7 +137,7 @@ neospice stops with an error. It never runs these with a different meaning.
 - TEMPER expressions on LTRA models, and an L card with a TEMPER expression
   in PSpice mode.
 - HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), BSIM3 `VERSION` 3.0 and 3.1,
-  BSIM4 `VERSION=4.6`, and any other model `VERSION` or `LEVEL` that
+  and any other model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
 - A binned MOS model, selected in 47 by scaled `W`/`L` (`inpgmod.c`):
   neospice rejects it as an unknown model ([detail](#option-scale)).
@@ -631,18 +631,18 @@ use linear interpolation and compact its history, as `ltrasetup.c` and
 `inpdomod.c` picks the BSIM3, BSIM4 and HiSIM_HV implementation from the
 prefix of the model's VERSION text, only when an instance uses the model.
 
-- VERSION 3.0 and 3.1 (BSIM3v0, BSIM3v1) and 4.6 (BSIM4v6) select devices
+- VERSION 3.0 and 3.1 (BSIM3v0, BSIM3v1) select devices
   neospice does not have: `UnsupportedInputError` starting
   `Unsupported model VERSION` and naming the device.
 - A VERSION 47 does not map stops with 47's "Device type BSIM3 (BSIM4,
   HiSIMHV) version X not available in this binary". An unused model card is
   ignored, as in 47.
 - LEVEL=54 is LEVEL=14. LEVEL 14 with no VERSION, VERSION "default" or a
-  VERSION starting with 4.8 selects BSIM4 (4.8.3); 4.7 selects BSIM4v7 and
-  4.0 to 4.5 select BSIM4v5 (4.5.0) (`inpdomod.c:297-314`). Each device takes its own DEVices position.
+  VERSION starting with 4.8 selects BSIM4 (4.8.3); 4.7 selects BSIM4v7, 4.6
+  BSIM4v6 (4.6.4) and 4.0 to 4.5 select BSIM4v5 (4.5.0) (`inpdomod.c:297-314`). Each device takes its own DEVices position.
   `b4set.c:207` matches "4.8" before the exact 4.8.0 to 4.8.2 texts, so every
   4.8.x runs as 4.8.3, in both.
-- `mult_i`, `mult_q` and `mult_fn` do not exist in BSIM4v5 and BSIM4v7, so a
+- `mult_i`, `mult_q` and `mult_fn` do not exist in BSIM4v5, BSIM4v6 and BSIM4v7, so a
   card with VERSION 4.0 to 4.7 rejects them with 47's "unknown parameter".
 - PSpice mode (`ps`, `psa`): a `.model` NMOS/PMOS card with LEVEL=6 or 7
   becomes `level=8 version=3.2.4` and LEVEL=8 becomes `level=14

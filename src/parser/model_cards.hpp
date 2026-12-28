@@ -114,6 +114,7 @@ InductorModel to_inductor_model(const ModelCard& card);
 // without pulling in the full device headers.
 // ---------------------------------------------------------------------------
 struct BSIM4v5ModelCard;
+struct BSIM4v6ModelCard;
 struct BSIM4v7ModelCard;
 struct MOS1ModelCard;
 struct MOS2ModelCard;
@@ -128,6 +129,7 @@ struct VBICModelCard;
 struct HFET2ModelCard;
 
 std::unique_ptr<BSIM4v5ModelCard> to_bsim4v5_card(const ModelCard& card);
+std::unique_ptr<BSIM4v6ModelCard> to_bsim4v6_card(const ModelCard& card);
 std::unique_ptr<BSIM4v7ModelCard> to_bsim4v7_card(const ModelCard& card);
 std::unique_ptr<MOS1ModelCard> to_mos1_card(const ModelCard& card);
 std::unique_ptr<MOS2ModelCard> to_mos2_card(const ModelCard& card);

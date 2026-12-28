@@ -19,7 +19,7 @@ def test_model_selection_follows_psa_level_remap_and_version_prefix():
     assert model_selection_gap('nmos', '.model a nmos level=7 version=3.1') is None
     assert model_selection_gap('nmos', '.model a nmos (level=49 version=3.1)') == 'BSIM3v1'
     assert model_selection_gap('nmos', '.model a nmos level=49 version=3.3') is None
-    assert model_selection_gap('pmos', '.model a pmos level=14 version=4.6.5') == 'BSIM4v6'
+    assert model_selection_gap('pmos', '.model a pmos level=14 version=4.6.5') is None
     assert model_selection_gap('pmos', '.model a pmos level=54') is None
     assert model_selection_gap('nmos', '.model a nmos level=73 version=1.20') == 'HiSIM_HV 1.x'
     assert model_selection_gap('nmos', '.model a nmos level=57') == 'LEVEL=57'

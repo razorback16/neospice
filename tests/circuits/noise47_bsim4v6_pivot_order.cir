@@ -1,0 +1,29 @@
+Noise of an ill-conditioned circuit: the solver starts from the operating point's pivots
+* A leaky PMOS with a body network. Another pivot order loses six digits of the gain.
+.model mm pmos
++ level=54 version=4.6.1 rdsmod=0 igcmod=2 igbmod=1 rgatemod=3
++ fnoimod=1 geomod=0 wpemod=0 dtox=8.379903e-11 ndep=3.062956e+18 nsd=1.151268e+20
++ k3=37.24051 u0=0.05350012 uc=-1.462521e-11 keta=0.002364178 rdsw=338.9327 wr=1.089998
++ pditsl=43016.4 alpha0=4.850497e-09 beta0=18.50604 agidl=8.877743e-11 cgidl=0.3321915 egidl=0.5270259
++ bigc=0.0460876 cgso=1.519954e-10 cgdo=2.337993e-10 cgdl=1.225549e-10 ckappas=0.4651767 ckappad=0.3900496
++ noff=1.416966 kt1=-0.1440823 kt1l=-2.54438e-10 prt=27.2449 cjs=0.00130075 cjsws=3.044133e-10
++ pbs=0.684982 jswgs=2.47677e-11 njs=1.193897 bvs=7.480307 jtss=0.0006042753 njts=22.00033
++ tpb=0.001248159 tcj=0.00197789 rshg=7.225139 xrcrg2=1.629011 rbpb=24.65968 rbdb=95.76342
++ rbsb=81.59072 gbmin=8.907488e-12 noia=7.389997e+40 noic=3.280456e+08 af=1.027175 ntnoi=0.590614
++ rnoia=0.4746386 tnoia=1.460321 lint=4.835012e-09 ll=-8.344654e-16 dwc=2.86315e-09 saref=1.347307e-06
++ ku0=-4.459197e-09 kvth0=9.543078e-09 steta0=-2.873729e-11 kvth0we=-0.0001661159 scref=8.912249e-07 web=-66.12952
++ wec=-20.56123 lvth0=-3.756865e-10 pvth0=-6.963277e-17 lvsat=-2.770548e-05 dwj=4.18525e-09 xgw=8.970572e-10
++ xgl=5.976404e-09 ngcon=1 lpe0=8.378092e-08 minv=-0.2665757 phin=0.03480276 tnom=24.39586
++ vth0=-0.45
+M1 d g s b mm w=5.282867e-06 l=1e-06 nf=1 as=1.609379e-12 nrs=1.449385 sb=1.264039e-06 geomod=3 rbodymod=1
+Rd dd d 200
+Rs s 0 50
+Rb b bb 100
+Vb bb 0 0
+Rg gg g 100
+Vg gg 0 dc -0.9478450397629089 ac 1
+Vd dd 0 0.6
+.temp 27
+.noise v(d) Vg dec 4 10 10g
+.options reltol=1e-6 abstol=1e-14 vntol=1e-9
+.end

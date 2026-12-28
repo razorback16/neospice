@@ -119,6 +119,7 @@ void register_bsim3(DeviceRegistry&);
 void register_bsim3v32(DeviceRegistry&);
 void register_bsim4(DeviceRegistry&);
 void register_bsim4v5(DeviceRegistry&);
+void register_bsim4v6(DeviceRegistry&);
 void register_bsim4v7(DeviceRegistry&);
 void register_bsimsoi(DeviceRegistry&);
 void register_hisim2(DeviceRegistry&);
@@ -148,6 +149,7 @@ void DeviceRegistry::register_all() {
     register_bsim3v32(*this);
     register_bsim4(*this);
     register_bsim4v5(*this);
+    register_bsim4v6(*this);
     register_bsim4v7(*this);
     register_bsimsoi(*this);
     register_hisim2(*this);
