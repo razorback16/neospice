@@ -7,7 +7,7 @@ namespace neospice {
 
 // ngspice 47 INPdomodel (inpdomod.c:297-314, cases 14 and 54) selects this
 // device (BSIM4, 4.8.x) for VERSION "default" (also an absent VERSION) or a
-// VERSION text that starts with 4.8; mosfet_common.cpp bsim4_selects_v7
+// VERSION text that starts with 4.8; mosfet_common.cpp select_bsim4
 // makes that choice.
 std::unique_ptr<BSIM4ModelCard> to_bsim4_card(const ModelCard& card) {
     auto out = std::make_unique<BSIM4ModelCard>();

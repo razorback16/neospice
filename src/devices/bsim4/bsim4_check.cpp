@@ -936,6 +936,10 @@ wordlist* wl, *wlstart;
     }
 
     wl_free(wlhead);
+    // neospice: a failed check stays failed when the operating point retries,
+    // where ngspice 47 has already ended the run.
+    if (Fatal_Flag)
+        model->neoChecked = false;
     return(Fatal_Flag);
 }
 

@@ -69,8 +69,6 @@ and its section on
   `s1`, 47 writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`.
 - **`--dump-stage expand` names.** For top-level definitions 47 lists
   `v.x1.x2.v1` and neospice `v.x1.v.x2.v1`.
-- **BSIM4 4.5.0 (BSIM4v5).** PSpice-mode level 8 models select it; the two
-  `pll` examples of the ngspice tree need it.
 - **`.sens` with an XSPICE analog code model.** In an analog-only deck, 47
   ends the process when a perturbed instance makes a branch equation
   (`cktsens.c:493-498`). neospice refuses this only in circuits with event

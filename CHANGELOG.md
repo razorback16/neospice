@@ -10,6 +10,8 @@ Changes on `main` since 0.2.0.
 
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
+- The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
+  LEVEL=8 models in PSpice mode.
 - VDMOS AC analysis. VDMOS noise is refused with an error.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.
@@ -30,6 +32,9 @@ Changes on `main` since 0.2.0.
   `.control` blocks, unsupported model versions and unknown source parameters.
 - The brackets of a PSpice substrate node (`Q1 c b e [sub] model`) are removed
   before subcircuit expansion and only in PSpice mode, as in ngspice 47.
+- Noise analysis starts from the pivot order of the operating point, as AC and
+  ngspice 47 do. Ill-conditioned circuits lost digits of the gain.
+- A BSIM4 4.8 model with a fatal parameter now stops the run, as in ngspice 47.
 - Eight defects found by fuzzing.
 
 ## 0.2.0 (2026-10-06)

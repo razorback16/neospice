@@ -13,7 +13,8 @@ def scan(tmp_path, deck, lib=None):
 
 
 def test_model_selection_follows_psa_level_remap_and_version_prefix():
-    assert model_selection_gap('nmos', '.model a nmos level=8 vto=1') == 'BSIM4v5 (PSpice LEVEL=8)'
+    assert model_selection_gap('nmos', '.model a nmos level=8 vto=1') is None
+    assert model_selection_gap('nmos', '.model a nmos level=14 version=4.5') is None
     assert model_selection_gap('nmos', '.model a nmos level=8 vto=1', psa=False) is None
     assert model_selection_gap('nmos', '.model a nmos level=7 version=3.1') is None
     assert model_selection_gap('nmos', '.model a nmos (level=49 version=3.1)') == 'BSIM3v1'

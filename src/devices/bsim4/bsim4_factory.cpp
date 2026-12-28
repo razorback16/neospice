@@ -1,5 +1,6 @@
 #include "bsim4_device.hpp"
 #include "bsim4_model_card.hpp"
+#include "devices/bsim4v5/bsim4v5_model_card.hpp"
 #include "devices/bsim4v7/bsim4v7_model_card.hpp"
 #include "devices/device_registry.hpp"
 #include "devices/mosfet_common.hpp"
@@ -8,9 +9,13 @@ namespace neospice {
 
 void register_bsim4(DeviceRegistry& reg) {
     // Model card factory — LEVEL 14 and 54 with the inpdomod.c VERSION choice:
-    // 4.7 selects BSIM4v7, "default" or 4.8 selects BSIM4 (4.8.x).
+    // 4.0 to 4.5 select BSIM4v5, 4.7 BSIM4v7, "default" or 4.8 BSIM4 (4.8.x).
     auto factory = [](const ModelCard& card) -> std::unique_ptr<Circuit::ModelCardHolder> {
-        if (bsim4_selects_v7(card, 0))
+        const auto kind = select_bsim4(card, 0);
+        if (kind == Bsim4Kind::v5)
+            return std::make_unique<Circuit::TypedModelCardHolder<BSIM4v5ModelCard>>(
+                to_bsim4v5_card(card), card.name, card.type);
+        if (kind == Bsim4Kind::v7)
             return std::make_unique<Circuit::TypedModelCardHolder<BSIM4v7ModelCard>>(
                 to_bsim4v7_card(card), card.name, card.type);
         return std::make_unique<Circuit::TypedModelCardHolder<BSIM4ModelCard>>(
@@ -19,7 +24,7 @@ void register_bsim4(DeviceRegistry& reg) {
     reg.add_model_factory({"mos", 14, 0, factory});
     reg.add_model_factory({"mos", 54, 0, factory});
 
-    // Device builder — only builds BSIM4 (not BSIM4v7)
+    // Device builder — only builds BSIM4 (not BSIM4v5 or BSIM4v7)
     reg.add_device_builder({
         'm', 0,
         [](std::string_view name,

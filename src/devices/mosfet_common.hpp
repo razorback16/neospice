@@ -45,10 +45,13 @@ void resolve_mosfets(
 
 void register_mosfet_parser(DeviceRegistry& reg);
 
-/// ngspice 47 INPdomodel (inpdomod.c:297-314) BSIM4 choice for LEVEL 14 or
-/// 54: true for BSIM4v7 (VERSION 4.7), false for BSIM4 ("default" or 4.8).
-/// VERSION 4.0 to 4.6 throws UnsupportedInputError (BSIM4v5, BSIM4v6) and any
-/// other text ParseError, both reported at `line`.
-bool bsim4_selects_v7(const ModelCard& card, int line);
+/// The BSIM4 devices of ngspice 47 that neospice has.
+enum class Bsim4Kind { v5, v7, v48 };
+
+/// The device that ngspice 47 INPdomodel selects by the VERSION prefix of a
+/// LEVEL 14 or 54 card: BSIM4v5 (4.0 to 4.5), BSIM4v7 (4.7) or BSIM4 (absent,
+/// "default" or 4.8). VERSION 4.6 (BSIM4v6) throws UnsupportedInputError and
+/// any other text ParseError. `line` goes into the message.
+Bsim4Kind select_bsim4(const ModelCard& card, int line);
 
 } // namespace neospice

@@ -116,6 +116,7 @@ const MosCase kMos[] = {
     {"bsim3", ".model mm nmos level=49", "b"},
     {"bsim3v32", ".model mm nmos level=8", "b"},
     {"bsim4", ".model mm nmos level=14 version=4.8 vth0=0.4 u0=0.04 toxe=2e-9 rsh=10 jss=1e-3", "b"},
+    {"bsim4v5", ".model mm nmos level=14 version=4.5 vth0=0.4 u0=0.04 toxe=2e-9 rsh=10 jss=1e-3", "b"},
     {"bsim4v7", ".model mm nmos level=14 version=4.7 vth0=0.4 u0=0.04 toxe=2e-9 rsh=10 jss=1e-3", "b"},
     {"bsimsoi", ".model mm nmos level=10", "b b"},
     {"hisim2", ".model mm nmos level=68", "b"},

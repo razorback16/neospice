@@ -113,7 +113,8 @@ def test_case_sets():
 
 def test_excluded_decks_are_not_cases(tmp_path):
     """A deck in `excluded.ndjson` keeps its deck and goldens but no set runs
-    it: the two pll examples of tran (a BSIM4v5 gap of this branch)."""
+    it: the two pll examples of tran, whose uic start is an ngspice 47 defect
+    (their -noopalter twins are cases)."""
     excluded = ctr.excluded_entries(MS / 'tran' / 'examples')
     assert set(excluded) == {'pll-xspice-fstep_tran', 'shared-pll-xspice_tran'}
     assert all(e['excluded'] for e in excluded.values())
@@ -123,6 +124,7 @@ def test_excluded_decks_are_not_cases(tmp_path):
     ids = {c['id'] for c in ctr.discover(('tran',))}
     assert not ids & {f'tran/{stem}' for stem in excluded}
     assert 'tran/delta-sigma-1_tran' in ids
+    assert {f'tran/{stem}'.replace('_tran', '-noopalter_tran') for stem in excluded} <= ids
     # The same rule for a set directory given with --dir.
     d = tmp_path / 'extra'
     (d / 'goldens').mkdir(parents=True)

@@ -150,7 +150,8 @@ python3 tools/run_study_benchmark.py --build build --ngspice /path/to/ngspice \
 ## Concurrency scope
 
 Built-in migrated node scratch storage and HiSIM scratch variables are isolated
-per thread. The BSIM4 and BSIM4v7 model-check logs (`bsim4.out`, `bsim4v7.out`)
+per thread. The BSIM4, BSIM4v5 and BSIM4v7 model-check logs (`bsim4.out`,
+`bsim4v5.out`, `bsim4v7.out`)
 are not serialized. Threads that write a model-check log at the same time can
 overwrite each other's file, so the file is not a per-job history. Console diagnostics may interleave.
 Do not mutate the global device registry, process environment, simulator

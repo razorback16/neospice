@@ -1609,16 +1609,34 @@ TEST(InputErrorParity, Bsim3v0AndV1VersionsAreRefusedAsUnsupported) {
         "b3v1", mos_version_deck(".model nm NMOS level=8 version=3.1"), "BSIM3v1");
 }
 
-TEST(InputErrorParity, Bsim4v5AndV6VersionsAreRefusedAsUnsupported) {
-    for (const std::string version : {"4.0", "4.3", "4.5", "4.5.0"}) {
-        SCOPED_TRACE("VERSION=" + version);
-        expect_47_runs_neospice_unsupported(
-            "b4v5", mos_version_deck(".model nm NMOS level=14 version=" + version), "BSIM4v5");
-    }
-    expect_47_runs_neospice_unsupported(
-        "b4v5_l54", mos_version_deck(".model nm NMOS level=54 version=4.5"), "BSIM4v5");
+TEST(InputErrorParity, Bsim4v6VersionIsRefusedAsUnsupported) {
     expect_47_runs_neospice_unsupported(
         "b4v6", mos_version_deck(".model nm NMOS level=14 version=4.6.5"), "BSIM4v6");
+}
+
+TEST(InputErrorParity, Bsim4v5VersionsMatchNgspice47) {
+    for (const std::string version : {"4.0", "4.3", "4.5", "4.5.0"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        expect_both_match("b4v5", mos_version_deck(".model nm NMOS level=14 version=" + version));
+    }
+    expect_both_match("b4v5_l54", mos_version_deck(".model nm NMOS level=54 version=4.5"));
+}
+
+// b4v5temp.c, b4v7temp.c and b4temp.c end the run when the parameter check is
+// fatal. The operating point's retries must not skip the check that failed.
+TEST(InputErrorParity, Bsim4FatalParameterStopsTheRun) {
+    for (const std::string version : {"4.5", "4.7", "4.8"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        const auto path = write_deck(
+            "b4_fatal", mos_version_deck(".model nm NMOS level=14 vsat=-1 version=" + version));
+        const std::string ng = ngspice47_batch(path);
+        EXPECT_NE(ng.find("Fatal: Vsat at current temperature"), std::string::npos) << ng;
+        EXPECT_EQ(ng.find("Node                                  Voltage"), std::string::npos)
+            << ng;
+        Simulator sim;
+        auto ckt = sim.load(path);
+        EXPECT_ANY_THROW(sim.run_dc(ckt));
+    }
 }
 
 // inpdomod.c:297-314: VERSION default, an absent VERSION and 4.8.x select

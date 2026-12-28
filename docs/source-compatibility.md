@@ -49,8 +49,9 @@ for `pwrs`, the PSpice definition of the function.
   gain as `"%se9"` (`frontend/inpcom.c:6970`) and reads `m` instead of
   `m*1e9`. Evidence: [device migration status](device-migration-status.md),
   "RES, CAP (behavioral)" row.
-- **BSIM4 model check.** 47 keeps the last checked model name in a static and
-  compares only the length of the new name (`b4check.c:50-60`), so it skips a
+- **BSIM4 and BSIM4v5 model check.** 47 keeps the last checked model name in a static and
+  compares only the length of the new name (`b4check.c:50-60`,
+  `b4v5check.c:46-55`), so it skips a
   model whose name is a prefix of the last one; neospice checks every model
   once. Evidence: [device migration status](device-migration-status.md),
   BSIM4 row.
@@ -68,6 +69,10 @@ for `pwrs`, the PSpice definition of the function.
   only the first hybrid once the stale `CKTtime` exceeds a transient-only
   breakpoint (`xspice/evt/evtcall_hybrids.c:78-85`), so identical instances
   differ; neospice calls every hybrid. [Detail](#event-driven-dc-ac-and-noise).
+- **`uic` transient of an event circuit with `.ic`.** 47 loads the devices a
+  second time with the load vector in place of the node voltages, so junction
+  charges do not start from the `.ic` values; neospice starts them there.
+  [Detail](#repeated-uic-load-in-event-circuits).
 - **Step label of event results in a resistance sweep.** 47 reads the model's
   `tce` through an instance pointer cast (`dctrcurv.c:328-330`); neospice
   labels the entry with the resistance. [Detail](#event-driven-dc-ac-and-noise).
@@ -625,19 +630,19 @@ use linear interpolation and compact its history, as `ltrasetup.c` and
 `inpdomod.c` picks the BSIM3, BSIM4 and HiSIM_HV implementation from the
 prefix of the model's VERSION text, only when an instance uses the model.
 
-- VERSION 3.0 and 3.1 (BSIM3v0, BSIM3v1) and 4.0 to 4.6 (BSIM4v5, BSIM4v6)
-  select devices neospice does not have: `UnsupportedInputError` starting
+- VERSION 3.0 and 3.1 (BSIM3v0, BSIM3v1) and 4.6 (BSIM4v6) select devices
+  neospice does not have: `UnsupportedInputError` starting
   `Unsupported model VERSION` and naming the device.
 - A VERSION 47 does not map stops with 47's "Device type BSIM3 (BSIM4,
   HiSIMHV) version X not available in this binary". An unused model card is
   ignored, as in 47.
 - LEVEL=54 is LEVEL=14. LEVEL 14 with no VERSION, VERSION "default" or a
-  VERSION starting with 4.8 selects BSIM4 (4.8.3); 4.7 selects BSIM4v7
-  (`inpdomod.c:297-314`). Each device takes its own DEVices position.
+  VERSION starting with 4.8 selects BSIM4 (4.8.3); 4.7 selects BSIM4v7 and
+  4.0 to 4.5 select BSIM4v5 (4.5.0) (`inpdomod.c:297-314`). Each device takes its own DEVices position.
   `b4set.c:207` matches "4.8" before the exact 4.8.0 to 4.8.2 texts, so every
   4.8.x runs as 4.8.3, in both.
-- `mult_i`, `mult_q` and `mult_fn` do not exist in BSIM4v7, so a 4.7 card
-  rejects them with 47's "unknown parameter".
+- `mult_i`, `mult_q` and `mult_fn` do not exist in BSIM4v5 and BSIM4v7, so a
+  card with VERSION 4.0 to 4.7 rejects them with 47's "unknown parameter".
 - PSpice mode (`ps`, `psa`): a `.model` NMOS/PMOS card with LEVEL=6 or 7
   becomes `level=8 version=3.2.4` and LEVEL=8 becomes `level=14
   version=4.5.0` (`inpcompat.c:754-810`); text before the level token is
@@ -793,7 +798,8 @@ neospice reads it before any card is parsed and multiplies:
 - `W` and `L` of a semiconductor resistor (`resparam.c`) and capacitor
   (`capparam.c`); model `DEFW`/`DEFL` are not scaled;
 - `W`, `L`, `AD` and `AS` (by `scale` squared where an area), `PD` and `PS`
-  of MOS1, MOS2, MOS3, BSIM3, BSIM3v32, BSIM4, BSIM4v7, BSIMSOI, HiSIM2 and
+  of MOS1, MOS2, MOS3, BSIM3, BSIM3v32, BSIM4, BSIM4v5, BSIM4v7, BSIMSOI,
+  HiSIM2 and
   HiSIM_HV instances (each `*par.c`);
 - the `W`/`L` area and perimeter and the metal and poly area of a level 3
   diode (`diosetup.c`).
@@ -1465,6 +1471,24 @@ constant input of 1.0 with `gain=2` gives 1.0 instead of 2.0, and `gain=0`
 gives the input. neospice multiplies the whole ramp value by `gain`; with
 `gain=1` the result is 47's bit for bit. Evidence:
 [the defect evidence](evidence/mixed-signal/phase6-defects/README.md), item 6.
+
+#### Repeated uic load in event circuits
+
+Proven 47 defect, not copied. Under `uic`, `NIiter` swaps `CKTrhs` and
+`CKTrhsOld`, loads the devices once and returns (`maths/ni/niiter.c:41-47`).
+The swap puts the `.ic` voltages that `CKTic` wrote into `CKTrhsOld`, which the
+load reads. `EVTop` calls `NIiter` again whenever a hybrid output changes
+(`xspice/evt/evtop.c:147-150`), and that second swap puts the load vector of
+the first pass there instead. A junction then takes its initial charge from
+currents read as voltages. With `.ic v(d)=2.5` on a diode and a 1 pF capacitor
+beside a `dac_bridge`, 47 starts `v(d)` at 1.40 V. The same circuit starts at
+2.49997 V in 47 with `.options noopalter` (one pass) and with the bridge
+replaced by a voltage source, and in neospice in all three forms.
+
+The two `pll` examples of the ngspice tree start this way. With `noopalter`
+neospice matches 47 bit for bit on both
+(`tests/circuits/mixed_signal/tran/examples/*-noopalter_tran.cir`). Test:
+`EventTransient.UicStartsJunctionsFromTheInitialConditions`.
 
 ### `.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE instances
 

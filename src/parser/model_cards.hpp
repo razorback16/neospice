@@ -113,6 +113,7 @@ InductorModel to_inductor_model(const ModelCard& card);
 // file; callers that only need the declaration can include this header
 // without pulling in the full device headers.
 // ---------------------------------------------------------------------------
+struct BSIM4v5ModelCard;
 struct BSIM4v7ModelCard;
 struct MOS1ModelCard;
 struct MOS2ModelCard;
@@ -126,6 +127,7 @@ struct DIOModelCard;
 struct VBICModelCard;
 struct HFET2ModelCard;
 
+std::unique_ptr<BSIM4v5ModelCard> to_bsim4v5_card(const ModelCard& card);
 std::unique_ptr<BSIM4v7ModelCard> to_bsim4v7_card(const ModelCard& card);
 std::unique_ptr<MOS1ModelCard> to_mos1_card(const ModelCard& card);
 std::unique_ptr<MOS2ModelCard> to_mos2_card(const ModelCard& card);

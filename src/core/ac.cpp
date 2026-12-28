@@ -47,7 +47,7 @@ static SimOptions direct_attempt_options(const SimOptions& opts) {
 // and reorders only from the first one that fails. Start the fresh AC solver
 // from the same order instead of a full Markowitz ordering. AMD-LU orders
 // the AC matrix itself.
-static void adopt_operating_point_pivots(const Circuit& ckt, ISolver& solver) {
+void adopt_operating_point_pivots(const Circuit& ckt, ISolver& solver) {
     auto* neo = dynamic_cast<NeoSolver*>(&solver);
     if (!neo) return;
     if (const auto* pivots = ckt.operating_point_pivots())

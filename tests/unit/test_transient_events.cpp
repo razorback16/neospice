@@ -692,3 +692,26 @@ TEST(XspiceHybridLoad, StepAndFinalTimeComeFromTheHost) {
     }
     EXPECT_EQ(hybrids, 2);
 }
+
+// ngspice 47 loads the devices again for each operating-point alternation of a
+// uic transient, with the load vector in place of the node voltages, and loses
+// the .ic charges (docs/source-compatibility.md, "Repeated uic load in event
+// circuits"). The start must not depend on the number of alternations.
+TEST(EventTransient, UicStartsJunctionsFromTheInitialConditions) {
+    const auto first_v = [](const std::string& driver, const std::string& options) {
+        Simulator sim;
+        auto ckt = sim.parse("uic start\nv1 a 0 pulse(0 3.3 50p 10p 10p 60p 1n)\n" + driver +
+                             "d1 g d dd1\nc1 d 0 1p\nr1 d 0 1k\n.model dd1 d(cjo=1p)\n"
+                             ".ic v(d)=2.5 v(g)=0\n" + options +
+                             ".tran 10p 0.2n 0 1p uic\n.end\n");
+        return std::get<TransientResult>(sim.run(ckt).analysis).voltage("d").front();
+    };
+    const std::string bridge =
+        "abr1 [a] [da] adc1\n.model adc1 adc_bridge(in_low=1 in_high=2)\n"
+        "abr2 [da] [g] dac1\n.model dac1 dac_bridge(out_low=0 out_high=3.3 t_rise=1e-11 "
+        "t_fall=1e-11)\n";
+    const double alternating = first_v(bridge, "");
+    EXPECT_EQ(alternating, first_v(bridge, ".options noopalter\n"));
+    EXPECT_NEAR(alternating, first_v("vg g 0 0\n", ""), 1e-9);
+    EXPECT_NEAR(alternating, 2.5, 1e-3);
+}

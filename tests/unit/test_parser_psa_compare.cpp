@@ -3631,25 +3631,13 @@ TEST(ParserPsaCompare, MosLevel6And7RunAsBsim3v32LikeNgspice47) {
 }
 
 // The same rewrite sends LEVEL=8 to level=14 version=4.5.0, which is BSIM4v5
-// in 47 (inpdomod.c:297-300). neospice has no BSIM4v5 device and refuses the
-// card, naming the version, instead of running it as BSIM3.
-TEST(ParserPsaCompare, MosLevel8IsRefusedAsBsim4v5) {
-    psa_configuration();
-    const auto path = write_deck("mos_l8", mos_level_deck(".model nm NMOS level=8", "level 8"));
-    NgspiceRunner ngspice;
-    const auto expected = ngspice.run_dc(path);
-    ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
-    Simulator sim;
-    sim.set_pspice_compat(true);
-    try {
-        sim.load(path);
-        ADD_FAILURE() << "neospice accepted a LEVEL=8 card in PSpice mode";
-    } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("Unsupported model VERSION"), std::string::npos)
-            << e.what();
-        EXPECT_NE(std::string(e.what()).find("BSIM4v5"), std::string::npos) << e.what();
-    }
-    std::filesystem::remove(path);
+// in 47 (inpdomod.c:297-300).
+TEST(ParserPsaCompare, MosLevel8RunsAsBsim4v5) {
+    expect_op_matches_ngspice47(
+        "mos_l8", mos_level_deck(".model nm NMOS level=8 vth0=0.35 u0=300", "level 8"));
+    expect_op_matches_ngspice47(
+        "mos_l8_pmos", "level 8 pmos\nVdd d 0 -1\nVg g 0 -1.2\nM1 d g 0 0 nm W=10u L=1u\n"
+                       ".model nm PMOS level=8\n.op\n.end\n");
 }
 
 // Proven ngspice 47 defect, pinned so the corpus defect list stays honest.

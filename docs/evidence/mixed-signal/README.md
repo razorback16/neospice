@@ -119,10 +119,12 @@ Reference set: the fixtures with the full subcircuit pin list.
   `noise_reference` 20 exact; the 47 `analyses/` decks 33 exact, 10 defects, 1
   excluded, 3 failure parities.
 - `transient-reference`: `compare_transient_reference.py --set tran_reference
-  --set tran --set trace_smoke --set models -j 6`. 211 cases: 208 exact (the 198
-  above and the ten ngspice example decks of `tran/examples`), 1 front-end
-  failure parity, 2 analysis failure parity, 0 mismatch. The two `pll` examples
-  are excluded in `tran/examples/excluded.ndjson` (BSIM4 4.5.0, an analog gap).
+  --set tran --set trace_smoke --set models -j 6`. 214 cases: 211 exact (the 198
+  above and the 13 decks of `tran/examples`), 1 front-end failure parity, 2
+  analysis failure parity, 0 mismatch. The two `pll` examples are excluded in
+  `tran/examples/excluded.ndjson`: their `uic` start is an ngspice 47 defect
+  ([detail](../../source-compatibility.md#repeated-uic-load-in-event-circuits)).
+  Their `-noopalter` twins are cases and match exactly.
 - `model-fixtures-analysis`: `compare_analysis_reference.py --dir` each of
   `tests/circuits/mixed_signal/models/{file_sources,lut_pwm,real}`, every deck.
   68 cases: 58 exact, 4 reference defect (2 `hybrid_truncation`, 2

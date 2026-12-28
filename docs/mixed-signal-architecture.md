@@ -232,7 +232,7 @@ lines and `set` variables both reach them, as with 47's `cp_getvar`.
 | Tool | Scope | Result |
 |---|---|---|
 | `tools/compare_digital_reference.py` | `.op` of the KiCad digital comparison, per variant | 2,215 exact, 49 front-end parity, 31 analysis parity, 0 mismatch ([phase 2 gate](evidence/mixed-signal/phase2-gate/)) |
-| `tools/compare_transient_reference.py` | 211 transient cases | 208 exact, 3 failure parity, 0 mismatch ([phase 6 gate](evidence/mixed-signal/phase6-gate/)) |
+| `tools/compare_transient_reference.py` | 214 transient cases | 211 exact, 3 failure parity, 0 mismatch ([phase 6 gate](evidence/mixed-signal/phase6-gate/)) |
 | `tools/compare_analysis_reference.py` | 241 `.dc`, AC and noise cases | 105 exact, 132 proven 47 defect, 3 parity, 1 excluded, 0 mismatch ([phase 6 gate](evidence/mixed-signal/phase6-gate/)) |
 
 - Analog-only decks that succeed stay byte-identical to the frozen baseline

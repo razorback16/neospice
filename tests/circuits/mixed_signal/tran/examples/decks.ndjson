@@ -8,3 +8,6 @@
 {"id": "d_source_tran", "deck": "tests/circuits/mixed_signal/tran/examples/d_source_tran.cir", "data_files": ["d_source-stimulus.txt", "d_source-stimulus2.txt", "test/d_source-stimulus3.txt"], "eprint": ["c1", "c2", "c3", "a1", "b1"]}
 {"id": "PWMexample_tran", "deck": "tests/circuits/mixed_signal/tran/examples/PWMexample_tran.cir", "data_files": ["pwmexample_data.text"], "eprint": ["3", "4"]}
 {"id": "state-machine_tran", "deck": "tests/circuits/mixed_signal/tran/examples/state-machine_tran.cir", "data_files": ["state.in"], "eprint": ["n_one", "clk", "n_zero", "msb", "lsb"]}
+{"id": "pll-xspice-fstep-noopalter_tran", "deck": "tests/circuits/mixed_signal/tran/examples/pll-xspice-fstep-noopalter_tran.cir", "data_files": ["vco_sub_new.cir", "f-p-det-d-sub.cir", "loop-filter-2.cir"], "eprint": ["d_ref", "d_divout", "d_digout"]}
+{"id": "shared-pll-xspice-noopalter_tran", "deck": "tests/circuits/mixed_signal/tran/examples/shared-pll-xspice-noopalter_tran.cir", "data_files": ["vco_sub_new.cir", "f-p-det-d-sub.cir", "loop-filter-2.cir"], "eprint": ["d_ref", "d_divout", "d_digout"]}
+{"id": "uic-ic-noopalter_tran", "deck": "tests/circuits/mixed_signal/tran/examples/uic-ic-noopalter_tran.cir", "eprint": ["da"]}

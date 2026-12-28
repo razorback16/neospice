@@ -1,0 +1,18 @@
+Warning: Model issue on line 75 :
+  .model n1 nmos level=14 version=4.5.0 tnom=27.0 nch=2.498e+17 tox=9e-09  ...
+unrecognized parameter (nch) - ignored
+unrecognized parameter (tox) - ignored
+unrecognized parameter (nlx) - ignored
+
+Warning: Model issue on line 110 :
+  .model p1 pmos level=14 version=4.5.0 tnom=27.0 nch=3.533024e+17 tox=9e- ...
+unrecognized parameter (nch) - ignored
+unrecognized parameter (tox) - ignored
+unrecognized parameter (nlx) - ignored
+
+
+Checking parameters for BSIM 4.5 model p1
+Warning: Prwg = -0.001 is negative. Set to zero.
+
+Checking parameters for BSIM 4.5 model n1
+Warning: Cdsc = -2.14718e-05 is negative.

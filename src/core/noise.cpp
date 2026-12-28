@@ -254,6 +254,7 @@ NoiseResult solve_noise(Circuit& ckt,
     // ---------------------------------------------------------------
     auto solver = make_ac_solver(n);
     solver->symbolic(pattern);
+    adopt_operating_point_pivots(ckt, *solver);
 
     // ---------------------------------------------------------------
     // 7. Prepare result
