@@ -129,6 +129,48 @@ D1 dk 0 DK
 )");
 }
 
+// ngspice 47 pspice_compat (inpcompat.c:1105-1119) removes the brackets of a
+// PSpice substrate node from the Q card before subcircuit expansion. "[4]" on
+// a Q card of a body is then port 4, and a node "[sub]" that an X card passes
+// in stays apart from the node "sub" (corpus case MC1496.lib::MC1496).
+TEST(ParserPsaCompare, BracketedSubstrateNodeMatchesNgspice47) {
+    expect_op_matches_ngspice47("q_substrate", R"(bracketed substrate nodes
+.model QN NPN(IS=5e-16 BF=220 ISS=1e-14)
+Vc c 0 5
+Vb b 0 0.6
+Re1 e1 0 1k
+Re2 e2 0 1k
+Re3 e3 0 1k
+Rs sub 0 1meg
+Rt [sub] 0 2meg
+Rp p 0 3meg
+Q1 c b e1 [sub] QN 3
+X1 c b e2 [sub] TPASS
+X2 c b e3 p TPORT
+.subckt TPASS 1 2 3 4
+Q1 1 2 3 4 QN 3
+R1 1 4 10meg
+.ends
+.subckt TPORT 1 2 3 4
+Q1 1 2 3 [4] QN
+.ends
+.op
+.end
+)");
+}
+
+// Outside PSpice mode ngspice 47 keeps the brackets: "[sub]" is a node name.
+TEST(ParserPsaCompare, BracketedSubstrateNodeIsAPlainNameOutsidePspiceMode) {
+    Simulator sim;
+    sim.set_pspice_compat(false);
+    auto ckt = sim.parse("brackets\n.model QN NPN(IS=5e-16 BF=220 ISS=1e-14)\n"
+                         "Vc c 0 5\nVb b 0 0.6\nRe e 0 1k\nRs sub 0 1meg\nRt [sub] 0 1meg\n"
+                         "Q1 c b e [sub] QN\n.op\n.end\n");
+    const auto dc = sim.run_dc(ckt);
+    EXPECT_GT(dc.voltage("[sub]"), 1e-6);
+    EXPECT_EQ(dc.voltage("sub"), 0.0);
+}
+
 // fairch.lib writes the diode junction potential as a PSpice TEMP expression,
 // VJ={0.7*{-0.0022*TEMP+0.755}}. ngspice 47 evaluates a TEMPER expression on
 // any model parameter (inp.c, inp_evaluate_temper). VJ only reaches DIOtemp

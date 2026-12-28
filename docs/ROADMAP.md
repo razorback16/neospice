@@ -76,9 +76,6 @@ and its section on
   (`cktsens.c:493-498`). neospice refuses this only in circuits with event
   instances.
 - **`.disto`.** neospice ignores the card.
-- **`mc1496` driven fixture** (`MC1496.lib`, KiCad corpus). Pin 14, loaded
-  only by 100 kΩ, is 1.82 µV in neospice and 3.9 nV in 47
-  ([corpus run](evidence/corpus/2026-12-14-full-run-v2/README.md)).
 - **Analog OPtran constants.** The default step and final time are 1 ulp off
   47's `100 * 1e-9` and `10 * 1e-6`
   ([impact](evidence/mixed-signal/optran-constants-analog-impact.json)).

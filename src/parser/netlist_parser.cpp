@@ -2032,6 +2032,31 @@ Circuit NetlistParser::parse(const std::string& netlist) {
                          prepared.title, prepared.dialect, prepared.infile_path);
 }
 
+// ngspice 47 pspice_compat (inpcompat.c:1105-1119): the PSpice substrate node
+// of a Q card, "q1 c b e [sub] model", loses its brackets. 47 edits the card
+// text before subcircuit expansion, so only brackets written on the Q card
+// itself go; a node "[sub]" that an X card passes in keeps its name, and it is
+// not the node "sub". Under `ps` without `a` only included files are edited.
+static void pspice_substrate_compat(std::vector<TokenizedLine>& lines, bool whole_deck) {
+    for (TokenizedLine& line : lines) {
+        std::vector<std::string>& t = line.tokens;
+        if (!whole_deck && line.source_file == 0) continue;
+        if (t.size() < 5 || t[0].empty() || (t[0][0] != 'q' && t[0][0] != 'Q')) continue;
+        if (t[4].empty() || t[4][0] != '[') continue;
+        t[4].erase(0, 1);
+        for (std::size_t i = 4; i < t.size(); ++i) {
+            const std::size_t close = t[i].find(']');
+            if (close == std::string::npos) continue;
+            std::string rest = t[i].substr(close + 1);
+            t[i].resize(close);
+            if (!rest.empty())
+                t.insert(t.begin() + static_cast<std::ptrdiff_t>(i) + 1, std::move(rest));
+            break;
+        }
+        t.erase(std::remove(t.begin() + 4, t.end(), std::string()), t.end());
+    }
+}
+
 PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     PreparedNetlist prepared;
     prepared.infile_path = infile_path_;
@@ -2092,6 +2117,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     if (ps_mode(dialect_)) add_pspice_predefined_params(prepared.lines);
     fix_temper_in_param(prepared.lines);
     if (ps_mode(dialect_)) pspice_tc_compat(prepared.lines);
+    if (ps_mode(dialect_)) pspice_substrate_compat(prepared.lines, a_mode());
     behavioral_passive_compat(prepared.lines);
     // inp_spsource runs inp_casefix on every card after inp_readall and
     // before subcircuit expansion (inp.c:813-817).

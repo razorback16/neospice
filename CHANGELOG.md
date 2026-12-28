@@ -28,6 +28,8 @@ Changes on `main` since 0.2.0.
 
 - Unsupported input that was ignored is now refused with an error, for example
   `.control` blocks, unsupported model versions and unknown source parameters.
+- The brackets of a PSpice substrate node (`Q1 c b e [sub] model`) are removed
+  before subcircuit expansion and only in PSpice mode, as in ngspice 47.
 - Eight defects found by fuzzing.
 
 ## 0.2.0 (2026-10-06)

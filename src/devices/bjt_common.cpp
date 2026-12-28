@@ -43,14 +43,6 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
             if (to_lower(mname) == lower) return true;
         return false;
     };
-    // Optional ports may use the [node] bracket syntax (ngspice/PSpice), e.g.
-    // "Q1 c b e [4] MODEL". Strip the brackets so it resolves to the real
-    // node instead of a literal "[4]" node.
-    auto port_node = [&](std::string tok) {
-        tok.erase(std::remove(tok.begin(), tok.end(), '['), tok.end());
-        tok.erase(std::remove(tok.begin(), tok.end(), ']'), tok.end());
-        return ctx.node(tok);
-    };
     size_t param_start;
     if (is_model_name(tokens[4])) {
         q->ns = ctx.node("0");  // default substrate = ground
@@ -58,13 +50,13 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
         param_start = 5;
     } else if (tokens.size() >= 7 && !is_model_name(tokens[5]) &&
                is_model_name(tokens[6])) {
-        q->ns = port_node(tokens[4]);
-        q->nt = port_node(tokens[5]);
+        q->ns = ctx.node(tokens[4]);
+        q->nt = ctx.node(tokens[5]);
         q->nt_given = true;
         q->model_name = tokens[6];
         param_start = 7;
     } else if (tokens.size() >= 6) {
-        q->ns = port_node(tokens[4]);
+        q->ns = ctx.node(tokens[4]);
         q->model_name = tokens[5];
         param_start = 6;
     } else {
