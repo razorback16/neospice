@@ -8,6 +8,12 @@ Changes on `main` since 0.2.0.
 
 ### Added
 
+- Digital and mixed-signal simulation with ngspice 47's event semantics: XSPICE
+  `A` cards with 30 digital and 4 real-valued code models, analog/digital
+  bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
+  AC, noise, transient, `.tf` and `.sens`.
+- Event results in C++ and Python, and the CLI options `--events`, `--eprint`
+  and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
@@ -23,6 +29,9 @@ Changes on `main` since 0.2.0.
 - Operating-point recovery, transient step control, E/G `TABLE` and `FREQ`
   sources, and PSpice `VSWITCH` and `ISWITCH` models follow ngspice 47.
 - Sweep samples share one parsed netlist.
+- Faster loading and device evaluation, and AMD-ordered LU pivots weighted by
+  row, which lets more factorizations reuse the previous pivot order.
+- The deck must be UTF-8, as in ngspice 47.
 - A defective line at the top level of a library file gives a warning when the
   simulated circuit does not need it.
 

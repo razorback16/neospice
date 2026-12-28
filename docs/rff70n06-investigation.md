@@ -32,4 +32,4 @@ observations to investigate, not reasons to relax tolerances.
 
 The native residual is a loaded-RHS diagnostic, not an independent KCL check.
 See [recorded evidence](evidence/joss/2026-09-17-checkpoint39-milestone3.json)
-and [corpus triage](corpus-mismatch-triage.md).
+and [corpus triage](evidence/joss/2026-09-11-checkpoint36-triage.md).

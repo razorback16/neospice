@@ -10,19 +10,19 @@ Source data:
 isolated driven variants over 34,908 declaration cases) and the matching case
 archive `2026-09-11-checkpoint36-full-corpus.tar.gz`. Every corpus fixture in
 that run is a `.op` deck, so only the `dc_op` column of the [support
-matrix](support-matrix.md) is involved.
+matrix](../../support-matrix.md) is involved.
 
 **Declared scope.** 2,231 of the 34,908 cases use PSpice digital primitives.
 They are out of scope and excluded: 2,231 primary and 2,231 driven fixtures.
 This is the checkpoint 36 scope. The current scope excludes 89 cases
-([kicad-experiment](kicad-experiment.md#declared-scope-pspice-digital-interface-devices));
-digital simulation is in the [mixed-signal architecture](mixed-signal-architecture.md).
+([kicad-experiment](../../kicad-experiment.md#declared-scope-pspice-digital-interface-devices));
+digital simulation is in the [mixed-signal architecture](../../mixed-signal-architecture.md).
 The criterion is static
 (`tools/digital_scope.py`, `pspice-digital-primitives-v1`). It reads the
 fixture netlist and library text and uses no simulator outcome. Excluded
 fixtures appear as one "out of scope: digital primitives" count, never as
 an outcome class. The scope overlay and the recomputation are in
-[`evidence/corpus/2026-11-04-digital-scope/`](evidence/corpus/2026-11-04-digital-scope/README.md).
+[`evidence/corpus/2026-11-04-digital-scope/`](../corpus/2026-11-04-digital-scope/README.md).
 The in-scope checkpoint 36 population is 32,677 primary and 30,220 driven
 fixtures.
 
@@ -142,8 +142,8 @@ accommodate them.
 This section records the digital fixtures at checkpoint 36, when neospice
 had no digital simulation. neospice simulates PSpice `U` primitives and XSPICE
 digital models as ngspice 47 does; only PSpice digital interface devices are
-out of scope. See [capabilities](capabilities.md#digital-and-mixed-signal-simulation)
-and the [full corpus run](evidence/corpus/2026-12-14-full-run-v2/README.md),
+out of scope. See [capabilities](../../capabilities.md#digital-and-mixed-signal-simulation)
+and the [full corpus run](../corpus/2026-12-14-full-run-v2/README.md),
 in which no digital fixture is a MISMATCH or NG_ONLY.
 
 At checkpoint 36, 441 primary and 491 driven mismatches were classified as digital, by the
@@ -237,7 +237,7 @@ regressed, and NG_ONLY stayed at 6.
 The 2026-10-28 run of `main` (b394d70) used the same frozen corpus, with
 identical fixture ids, and the same ngspice 47 build. In that run, the primary
 NG_ONLY count rose from 224 to 541. The investigation is archived in
-[`evidence/corpus/2026-11-04-ngonly-investigation/`](evidence/corpus/2026-11-04-ngonly-investigation/README.md).
+[`evidence/corpus/2026-11-04-ngonly-investigation/`](../corpus/2026-11-04-ngonly-investigation/README.md).
 
 - **511 primary (and 598 driven) fixtures are the digital rejection described
   above.** The cause is a7deb42, which landed after checkpoint 36. Of the 511,

@@ -44,6 +44,12 @@ the raw results, and the environment and `uptime` records.
   `alter` + rerun.
 - [`2026-11-11-study-reproducibility/`](2026-11-11-study-reproducibility/README.md):
   bit-identical Monte Carlo results across 1-24 workers.
+- Derived without new simulations:
+  [`2026-11-11-both-fail/`](2026-11-11-both-fail/README.md) (fixtures neither
+  engine runs, by cause),
+  [`2026-11-11-corpus-composition/`](2026-11-11-corpus-composition/README.md) and
+  [`2026-11-11-provenance/`](2026-11-11-provenance/README.md) (translator share
+  and source size).
 
 The 2026-11-09 root-cause provenance for the changes since the trial run is in
 [`2026-11-09-47-provenance-audit/`](2026-11-09-47-provenance-audit/).

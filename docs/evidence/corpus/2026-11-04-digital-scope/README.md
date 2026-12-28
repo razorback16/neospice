@@ -184,7 +184,7 @@ This check compares the scan with what neospice b394d70 reported in the
 
 ## The triage table under the scope
 
-`docs/corpus-mismatch-triage.md` put 441 primary mismatches in its "Digital"
+`docs/evidence/joss/2026-09-11-checkpoint36-triage.md` put 441 primary mismatches in its "Digital"
 class, using a library test. 407 of them are out of scope. The other 34 have
 an analog hierarchy in a library that also contains digital models. A rerun of
 the library test (`recompute.py`) puts 32 of them in `analog.lib` and 2 in

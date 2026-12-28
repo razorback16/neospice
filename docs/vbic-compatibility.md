@@ -6,22 +6,15 @@ The VBIC device is a translation of ngspice 47 (`tools/ngspice_migrate` on
 `vbictrunc.c`, `vbicask.c` and `vbicnoise.c` in `vbic_device.cpp`. It has four
 or five terminals; the fifth is the thermal node. The following evidence
 describes particular tested behaviors, not complete coverage of ngspice 47's
-VBIC options. The overall device/analysis/option matrix for the paper remains
-unfinished.
+VBIC options.
 
-## ngspice 47 re-migration
-
-The re-migration replaced a translation older than ngspice 42. It changed:
+## Behaviour
 
 - **Load.** 47 always runs the electro-thermal kernel `vbic_4T_et_cf_fj`
-  (`Vrth=0` without self-heating). The old isothermal kernel, its `ebbe`
-  breakdown parameter and the separate `Itzf`/`Itzr` stamps are gone; the
-  breakdown term is `exp(-VBBE/(NBBE*Vt))` and `Irci` includes the
+  (`Vrth=0` without self-heating). The breakdown term is `exp(-VBBE/(NBBE*Vt))` and `Irci` includes the
   `gmin*Vbci` and `gmin*Vbcx` terms. The state vector has the 47 layout of 86
-  entries, and `TD>0` uses 47's own excess-phase network (the earlier
-  hand-added network followed the same equations).
-- **Model parameters.** Resistances are clamped to `R_MIN` = 0.01 Ω (was
-  0.1 Ω). TNOM defaults to 27 °C, as `vbicsetup.c` does; `.options tnom` does
+  entries, and `TD>0` uses 47's excess-phase network.
+- **Model parameters.** Resistances are clamped to `R_MIN` = 0.01 Ω. TNOM defaults to 27 °C, as `vbicsetup.c` does; `.options tnom` does
   not apply to VBIC. The 47 aliases (`tref`, `v0`, `cbe0`, `cbc0`, `qc0`,
   `xv0`, `bvbe`, `bvbc`, `bvce`, `bvsub`, `selft`, the SOA limits) are
   accepted.
@@ -42,8 +35,7 @@ The re-migration replaced a translation older than ngspice 42. It changed:
 - **Queries.** `vbicask.c`: the state values already include `AREA*M`, so no
   multiplier is applied. `ic`, `ib`, `ie` and `is` are the 47 sums, `beta`
   and `betad` are `ic/ib`, `p`/`power` is `|VBICpower|`, and `gm`, `go`,
-  `gpi`, `gmu` and `gx` are the 47 derivatives. The old aliases `vbei`,
-  `vbci`, `itzf`, `itzr`, `ibe` and so on are gone; ngspice 47 rejects them.
+  `gpi`, `gmu` and `gx` are the 47 derivatives.
 - **Noise.** `vbicnoise.c`: thermal sources at the instance temperature
   (`CKTtemp+dtemp`, or the instance `TEMP`), no extra `M`, and flicker
   `M*KF*|I/M|^AF/f^BF` on `Ibe` and `Ibep`.
@@ -92,29 +84,26 @@ points, a Gummel sweep, a small-signal amplifier and switching transient.
 Their input circuits are in `tests/circuits/vbic_*.cir`. These original cases do not establish complete option coverage. The additional
 delay cases below cover AC, transient and noise.
 
-The re-migration added these ngspice 47 comparisons (standard comparator
-tolerance unless stated):
+These comparisons use the standard comparator tolerance unless stated:
 
-| Test | Fixture | Before | After |
-|---|---|---|---|
-| `TemperatureMultiplierDcSweepMatchesNgspice47` | DC sweep with `.options tnom=50 temp=40`, instance `TEMP`, `DTEMP`, `AREA`, `M`, quasi-saturation and substrate bias | `i(vm1)` error 0.934 | 4.6e-4 |
-| `OverlapCapacitanceAcMatchesNgspice47` | AC to 10 GHz with `CBEO`/`CBCO`, `M=2`, `DTEMP` | `v(col)` error 3.28 | 1.8e-10 |
-| `TemperatureMultiplierTransientMatchesNgspice47` | switching transient, `TEMP=85`, `M=2` | `i(vcc)` error 92.1 | 1.5e-4 |
-| `NoiseTemperatureMultiplierMatchesNgspice47` | noise, `TEMP=90`, `M=3`, flicker (relative 1e-3, floor 1e-30) | onoise error 86.2 | 8.4e-5 |
-| `InstanceQueriesMatchNgspice47` | `.op` queries with `AREA=1.5`, `M=3`, `TEMP=70` (relative 1e-6) | `ic` 0.01316 vs 0.01941; `ib` missing | exact |
-| `SelfHeatingFiveTerminalOperatingPointMatchesNgspice47` | five-terminal `RTH`/`CTH`, three biases, `M=2` | parse error | 2.3e-9 |
-| `SelfHeatingFiveTerminalAcMatchesNgspice47` | five-terminal self-heating AC | parse error | 7.3e-10 |
-| `QCardNodesAndInstanceTableFollowNgspice47` | five nodes on a BJT, `areab` on VBIC, `.model TEMP` default | accepted / ignored | 47 behavior |
+| Test | Fixture | Worst error |
+|---|---|---|
+| `TemperatureMultiplierDcSweepMatchesNgspice47` | DC sweep with `.options tnom=50 temp=40`, instance `TEMP`, `DTEMP`, `AREA`, `M`, quasi-saturation and substrate bias | 4.6e-4 |
+| `OverlapCapacitanceAcMatchesNgspice47` | AC to 10 GHz with `CBEO`/`CBCO`, `M=2`, `DTEMP` | 1.8e-10 |
+| `TemperatureMultiplierTransientMatchesNgspice47` | switching transient, `TEMP=85`, `M=2` | 1.5e-4 |
+| `NoiseTemperatureMultiplierMatchesNgspice47` | noise, `TEMP=90`, `M=3`, flicker (relative 1e-3, floor 1e-30) | 8.4e-5 |
+| `InstanceQueriesMatchNgspice47` | `.op` queries with `AREA=1.5`, `M=3`, `TEMP=70` (relative 1e-6) | exact |
+| `SelfHeatingFiveTerminalOperatingPointMatchesNgspice47` | five-terminal `RTH`/`CTH`, three biases, `M=2` | 2.3e-9 |
+| `SelfHeatingFiveTerminalAcMatchesNgspice47` | five-terminal self-heating AC | 7.3e-10 |
+| `QCardNodesAndInstanceTableFollowNgspice47` | five nodes on a BJT, `areab` on VBIC, `.model TEMP` default | 47 behavior |
 
 The capacitance and charge queries (`cbe`, `cbc`, `qbe`, `qbc` and so on) are
 not compared: ngspice 47 `dcop.c` reloads the devices with `MODEINITSMSIG`
 before printing the operating point, and neospice's `.op` does not.
 
-The switching test now uses the standard C++ comparator tolerance:
-relative limit 1e-3 and denominator floor 1e-9. This replaces its old relative
-limit 0.27 and floor 0.05. The fixture, requested analysis, reference options,
-required public waveforms and comparison algorithm are unchanged. All 877
-combined-grid points per signal pass. The worst normalized error is
+The switching test uses the standard C++ comparator tolerance:
+relative limit 1e-3 and denominator floor 1e-9. All 877 combined-grid points
+per signal pass. The worst normalized error is
 8.651342538338568e-8 at the collector. Its maximum absolute error is
 2.496429896137187e-8 V. These are measured errors for this fixture, not a
 general accuracy guarantee or an interpolation-error bound.
@@ -144,14 +133,12 @@ with intrinsic charge and series resistance. AC compares 81 frequencies from
 polarities. The PNP case exercises transient-assisted operating-point recovery.
 All required public signals use the standard comparator tolerance and floor.
 
-The UIC comparison exposed a core startup error. UIC now performs one initial
-device load without a DC solve, retains its mode flag through time stepping,
+UIC performs one initial device load without a DC solve, retains its mode flag through time stepping,
 and emits its first output after the first accepted step. An omitted capacitor
 instance IC derives from the initial node voltages. The current-driven
 capacitor regression has no DC equilibrium. It checks ngspice agreement, the
 analytic voltage ramp, `.ic` precedence over `.nodeset` and repeated analyses.
-Noise now calls the same operating-point implementation as `.op` and AC instead
-of maintaining an incomplete fallback sequence.
+Noise uses the same operating-point implementation as `.op` and AC.
 
 ## Option audit: known gaps
 
@@ -160,7 +147,7 @@ of maintaining an incomplete fallback sequence.
 | `OFF`, `IC` during initialization | Tested as described above and in the [initialization contract](capabilities.md#bjt-and-vbic-initialization). |
 | `TD=0` | Retained as controls in the frequency and transient delay regressions. |
 | Positive `TD` | Implemented and exercised by the tests above. Coverage remains limited to the stated circuits and options. |
-| Fifth thermal terminal | Accepted as in INP2Q. NPN operating point and AC are compared. A DC sweep of the self-heating deck differs from ngspice 47 by up to 1.3e-3 (normalized) on the thermal node. ngspice 47's own sweep differs from its `.op` at the same bias by 2e-3, so the sweep result depends on the Newton path. It should be rechecked once the DC sweep loop follows `dctrcurv.c`. |
+| Fifth thermal terminal | Accepted as in INP2Q. NPN operating point and AC are compared. A DC sweep of the self-heating deck over 0.6 to 0.9 V of base bias is bit-identical to 47. |
 | PNP self-heating | ngspice 47 reaches a thermal-runaway solution (about 7e5 K, 30 A) for a simple PNP with `RTH=1500` at `Veb=0.7 V`. neospice reproduces it exactly. The thermal-coupling stamps in `vbicload.c` do not apply the model `type`. This is not proven to be the cause and is not a regression test. |
 | Levels 4 and 9 | Both dispatch to VBIC in ngspice 47 and are covered by the initialization regression. |
 | Levels 12 and 13 | Rejected with a parse error. They are not VBIC levels accepted by the reference parser. |
@@ -180,13 +167,11 @@ NPN/PNP cards: BFP780 and two BFQ790 declarations, with TD values of 500 fs
 and 1 fs. They are nested in three subcircuits. The frozen experiment has no
 direct model fixture for those declarations. Each enclosing subcircuit has a
 primary and driven fixture. The [binding diagnostic](evidence/joss/2026-09-11-checkpoint33-model-binding-audit.json)
-found skipped Q devices caused by mixed model syntax. The corrected parser now
-instantiates one VBIC device in each wrapper (74 states at the time; the 47 layout has 86).
+covers the mixed model syntax of these cards. The parser instantiates one VBIC
+device in each wrapper.
 The lexical scan itself does not resolve expressions
 or aliases. See [model-card compatibility](model-card-compatibility.md) for the
 regression and the explicit unsupported-level handling.
 
-The query, multiplier, noise-temperature and thermal-terminal leads recorded
-in these checkpoints are resolved by the ngspice 47 re-migration above.
 General node-IC-to-semiconductor-junction initialization still needs
 coverage.

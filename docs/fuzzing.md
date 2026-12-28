@@ -64,9 +64,7 @@ inlined, came from the test circuits and the KiCad corpus.
 The 35 crash inputs and the OOM input reduce to eight defects. Commit `f33a3e5`
 fixes all of them. Unit or ngspice-comparison tests cover every fix except
 the sparse refactorization guard, which only its replayed fuzz input covers.
-All 36 inputs pass on the fixed build. The same commit fixes one more defect, found while writing the
-filter-design example: `.control` … `.endc` blocks were not skipped, so script
-lines such as `let out 0 1` became devices.
+All 36 inputs pass on the fixed build.
 
 | Defect | Effect before the fix |
 |---|---|
@@ -78,13 +76,6 @@ lines such as `let out 0 1` became devices.
 | Out-of-range `LEVEL` | Undefined double-to-int conversion (MOSFET, BJT, JFET, HFET) |
 | Out-of-range integer model parameter | Undefined double-to-int conversion (BSIM4, HiSIM2) |
 | Out-of-range `.ac`/`.noise`/`.meas` counts | Undefined double-to-int conversion |
-
-HiSIM-HV and HiSIM2 truncation now check exactly the charges ngspice 47 checks.
-The HiSIM-HV fix restores transient simulation for that model. A test
-transient is now bit-identical to ngspice 47. On the frozen corpus of 67,359
-operating-point fixtures, the commit changes only these cases: four former
-segfaults now exit with an error, and two fixtures with `.control` blocks now
-parse. Transient fixtures are byte-identical.
 
 Open findings are timeouts, not memory-safety defects:
 

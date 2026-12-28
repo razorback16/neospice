@@ -86,7 +86,7 @@ cases, or **1,825** with clean extraction. It is not 9,059.
 - **The primary-deck values themselves.** 264 of the 1,854 A cases have a
   primary-fixture node above 1 kV. Example: `op-80/ad` has `v(x1.15)` ≈ 1.0e6 V
   on the undriven fixture. This is the gmin-held floating-node pattern from the
-  [corpus triage](../../../corpus-mismatch-triage.md). Class A validates the
+  [corpus triage](../../joss/2026-09-11-checkpoint36-triage.md). Class A validates the
   **device** through the driven extraction. It does not validate the undriven
   primary values.
 - **Matching ngspice's behaviour.** Per the project policy, ngspice 47 is the

@@ -34,10 +34,9 @@ device models, and interactive design tools.
   function, sensitivity, pole-zero and Fourier are implemented but not
   reference-verified per device.
 - **Devices:** passives, sources, switches, transmission lines, diodes, BJTs,
-  JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS DC and transient
-  models. Only the `V` cells of the generated
-  [support matrix](docs/support-matrix.md) (94 of 207 device/analysis cells) are
-  reference-verified against ngspice 47.
+  JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS. Only the `V`
+  cells of the generated [support matrix](docs/support-matrix.md) (99 of 216
+  device/analysis cells) are reference-verified against ngspice 47.
 - **Digital and mixed-signal:** XSPICE digital code models, analog/digital
   bridges and PSpice `U` primitives with ngspice 47's event semantics
   ([details](docs/capabilities.md#digital-and-mixed-signal-simulation)).
@@ -75,14 +74,14 @@ Every timed run must match ngspice's output within the documented error threshol
 
 neospice is slower on some circuits: against KLU, on diode-RC grids by up to
 about a factor of two. See [performance analysis](docs/performance-analysis.md)
-for the methods and for the earlier 34-workload release benchmark.
+for every workload.
 
 ## Verification
 
 Our verification harness compares neospice with **ngspice 47** at several levels:
 
 - **Devices and circuits:** DC, sweeps, AC, transient waveforms, and noise, for
-  the cells marked `V` in the [support matrix](docs/support-matrix.md) (94 of 207).
+  the cells marked `V` in the [support matrix](docs/support-matrix.md).
 - **Model libraries:** 34,907 generated KiCad cases, digital parts included,
   with results and diagnostics for each case. The 89 cases that use PSpice
   digital interface devices are out of scope and reported separately.

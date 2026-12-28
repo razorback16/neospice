@@ -3,7 +3,7 @@
 Source: the checkpoint-36 full KiCad corpus run against the checksum-pinned
 ngspice 47 (docs/evidence/joss/2026-09-11-checkpoint36-*). This is the most
 recent full-corpus run with archived per-fixture records in the repository,
-and docs/corpus-mismatch-triage.md classifies its mismatches.
+and docs/evidence/joss/2026-09-11-checkpoint36-triage.md classifies its mismatches.
 
 Declared scope. Cases that use PSpice digital primitives are out of scope
 (docs/evidence/corpus/2026-11-04-digital-scope/). The excluded case IDs come
@@ -18,7 +18,7 @@ counts must equal the archived scoped-summary.json; the script stops
 otherwise. The trivial-match split under the scope comes from
 scoped-summary.json, which derived it from the hash-checked case tree. The
 primary-mismatch triage classes are parsed from the table in
-docs/corpus-mismatch-triage.md and must sum to the scoped primary MISMATCH
+docs/evidence/joss/2026-09-11-checkpoint36-triage.md and must sum to the scoped primary MISMATCH
 count.
 """
 import gzip

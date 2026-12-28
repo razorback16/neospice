@@ -40,7 +40,7 @@ CK36_SUMMARY = REPO / 'docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-s
 RUN1028_SUMMARY = REPO / 'docs/evidence/ieee-access/2026-11-03-corpus-amdlu-regression/summary.json'
 VARIANTS = ('primary', 'isolated_driven')
 # The triage page's digital class: PSpice digital .model types anywhere in the
-# included library (docs/corpus-mismatch-triage.md). Reproduced here only to
+# included library (docs/evidence/joss/2026-09-11-checkpoint36-triage.md). Reproduced here only to
 # reconcile that class with the hierarchy-based criterion.
 LIBRARY_DIGITAL = re.compile(r'(?im)^\s*\.model\s+\S+\s+(ugate|ueff|utgate|ugff|uio|dinput|doutput|upld)\b')
 

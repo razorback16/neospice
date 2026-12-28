@@ -1,9 +1,9 @@
 # Roadmap
 
-Updated December 17, 2026. This roadmap separates delivered APIs from planned
-extensions and research proposals. The [capabilities guide](capabilities.md)
-describes supported behavior; the [support matrix](support-matrix.md) records
-reference coverage. Release details are in [0.2.0 notes](release-0.2.md).
+This roadmap separates delivered APIs from planned extensions and research
+proposals. The [capabilities guide](capabilities.md) describes supported
+behavior; the [support matrix](support-matrix.md) records reference coverage.
+Release details are in [0.2.0 notes](release-0.2.md).
 
 ## Direction: one unified simulator
 
@@ -35,25 +35,14 @@ multi-domain scheduler and Verilog-A follow in the proposals below.
 
 - Extend the device/analysis/parameter coverage against ngspice 47, retaining
   original failing fixtures and comparison tolerances.
-- Resolve the remaining model and corpus findings, then repeat the frozen
-  corpus with the final candidate and report every outcome.
+- Resolve the remaining model and [corpus](kicad-experiment.md) findings, and
+  repeat the frozen corpus with each release candidate.
 - Extend regression coverage for temperature, geometry, model options, noise,
   and transient behavior. Keep unsupported requests explicit.
 - Prepare stable 1.0 APIs and reproducible release validation.
-- Done November 4, 2026: re-migrated the diode, VDMOS, JFET, MES, MOS1/2/3/9
-  noise and models, BJT and VBIC from the pinned ngspice 47 source; ported the
-  `dctrcurv.c` DC sweep loop; brought PULSE, SFFM, PWL, resistor, Z-card and
-  integration-option handling to 47. Five proven ngspice 47 defects (three
-  diode, two VBIC noise) are not copied. B-source `hertz` in AC and
-  noise is refused (`UnsupportedInputError`) until a per-frequency
-  operating-point re-solve exists.
-- Done November 4, 2026: explained the NG_ONLY rise (no timeouts or
-  regressions).
 
-The [compatibility triage](corpus-mismatch-triage.md) and
-[JOSS progress](joss-progress.md) retain the detailed findings. Publication
-readiness additionally requires research-use evidence, attribution review,
-final measurements, and author review; it is separate from shipping 0.2.0.
+[JOSS progress](joss-progress.md) tracks publication work, which is separate
+from product releases.
 
 ### Known analog differences to fix
 
@@ -73,6 +62,8 @@ and its section on
   ends the process when a perturbed instance makes a branch equation
   (`cktsens.c:493-498`). neospice refuses this only in circuits with event
   instances.
+- **B sources that use `hertz`** in AC and noise. neospice refuses them; 47
+  solves the operating point again at every frequency.
 - **`.disto`.** neospice ignores the card.
 - **Analog OPtran constants.** The default step and final time are 1 ulp off
   47's `100 * 1e-9` and `10 * 1e-6`
@@ -80,29 +71,18 @@ and its section on
 
 ### Measured performance
 
-- Done October 15, 2026: a 30-sample run on the 34-workload population at
-  `368e4eb` measured 2.03× with neospice faster on all 34 workloads, keeping
-  the raw-sample hash and numerical checks. Earlier runs: 1.95× at `b540d30`
-  and 1.93× at `906930c`, each with 30 wins. Repeat it for the final release
-  candidate.
-- Done October 15, 2026: closed the four losses on diode RC grids
-  (truncation-error store-forwarding stall, AC reuse of the operating-point
-  pivot order, Newton bookkeeping). Next candidate: stamp devices directly
-  into the sparse matrix instead of an intermediate matrix.
-- Done October 14, 2026: parallel-study throughput against ngspice's in-session
-  `alter` loop, with bit-identical reproducibility across worker counts.
-  [Results](parallel-studies.md#throughput-compared-with-ngspice-47) show a
-  per-sample re-setup cost that loses to `alter` on short op-amp solves.
-  Add a resident-circuit study mode.
-- Done November 3, 2026 (development measurements on a loaded host):
-  incremental re-solve latency, adjoint scaling to 201 parameters, and the
-  comparison with ngspice + KLU, archived under `docs/evidence/ieee-access/`.
-  After the release benchmark, a SuiteSparse AMD port and AMD-ordered LU for
-  transient and AC/noise solves target the large-matrix losses to KLU; repeat
-  the release benchmark to certify them.
+The [recorded benchmark](performance-analysis.md) measures 2.36× against ngspice
+47 and 1.71× against ngspice 47 with KLU. Next steps:
 
-See [performance comparison](performance-analysis.md) and
-[benchmark methods](benchmark-methods.md).
+- Repeat the paired benchmark for the release candidate. The recorded numbers
+  are for `cf883ba`.
+- Close the losses to KLU on diode-RC grids.
+- Stamp devices directly into the sparse matrix instead of an intermediate matrix.
+- Add a study mode that keeps the circuit between samples. Set-up per sample
+  makes short op-amp studies slower than ngspice's `alter` loop
+  ([results](parallel-studies.md#throughput-compared-with-ngspice-47)).
+
+See [benchmark methods](benchmark-methods.md).
 
 ### Application and automation workflows
 

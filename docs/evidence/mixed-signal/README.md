@@ -3,7 +3,9 @@
 Index of the evidence for the digital and mixed-signal work. It has two parts:
 the analog invariant (analog results do not change) and the digital gates
 (neospice matches ngspice 47). Directories are dated records of the run they
-name.
+name. The cases and their ngspice 47 observations are described in the
+[digital reference set](../corpus/2026-12-digital-reference/README.md), and the
+scope rule in [digital scope v2](../corpus/2026-12-12-digital-scope-v2/README.md).
 
 ## Analog invariant
 

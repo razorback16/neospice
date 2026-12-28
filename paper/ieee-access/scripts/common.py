@@ -34,7 +34,7 @@ RELEASE2 = REPO / "docs/evidence/performance/2026-10-15-release-2"
 IEEE_EVIDENCE = REPO / "docs/evidence/ieee-access"
 CORPUS_SUMMARY = REPO / "docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-summary.json"
 CORPUS_RECORDS = REPO / "docs/evidence/joss/2026-09-11-checkpoint36-corpus-run47-records.json.gz"
-CORPUS_TRIAGE = REPO / "docs/corpus-mismatch-triage.md"
+CORPUS_TRIAGE = REPO / "docs/evidence/joss/2026-09-11-checkpoint36-triage.md"
 # Declared scope: PSpice digital primitives are out of scope (2026-11-04).
 CORPUS_SCOPE_DIR = REPO / "docs/evidence/corpus/2026-11-04-digital-scope"
 CORPUS_SCOPE = CORPUS_SCOPE_DIR / "scope-digital-v1.json"

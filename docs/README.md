@@ -30,8 +30,8 @@ Python, C++, the CLI, or JavaScript.
 - [Fuzzing the netlist front end](fuzzing.md)
 - [Model cards](model-card-compatibility.md) and [sources and frequency grids](source-compatibility.md)
 - [VBIC compatibility](vbic-compatibility.md) and [VDMOS compatibility](vdmos-compatibility.md)
-- [Frozen KiCad experiment](kicad-experiment.md) and [corpus mismatch triage](corpus-mismatch-triage.md)
-- Open findings: [diode/CoolMOS](diode-coolmos-investigation.md),
+- [KiCad corpus experiment](kicad-experiment.md): method and latest results
+- Findings: [diode/CoolMOS](diode-coolmos-investigation.md),
   [RFF70N06](rff70n06-investigation.md), and [TLV3201](tlv3201-validation.md)
 
 ## Development and plans
@@ -52,6 +52,8 @@ track publication work. Supporting records cover [attribution](joss-attribution-
 [author information](joss-author-information.md), [public history](joss-public-history.md),
 and [simulator positioning](industry-comparison.md).
 
-Machine-readable experiment records remain under `evidence/`. Results apply to
-the recorded inputs and revisions. Git history retains completed investigations
-and previous documentation.
+Dated experiment records are under `evidence/`: the
+[digital and mixed-signal gates](evidence/mixed-signal/README.md), the
+[paper evidence](evidence/ieee-access/README.md) and the
+[KiCad corpus runs](kicad-experiment.md#recorded-experiments). Each applies to its
+recorded inputs and revision.

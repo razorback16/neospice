@@ -10,7 +10,7 @@
     trivial (near-zero) solution are shown separately, using the run's own
     `both_trivial_matches` metric.
 (b) The 866 in-scope primary mismatches split by the triage classes of
-    docs/corpus-mismatch-triage.md.
+    docs/evidence/joss/2026-09-11-checkpoint36-triage.md.
 
 Inputs and checks are described in corpus_data.py.
 """

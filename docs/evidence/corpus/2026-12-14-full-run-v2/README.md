@@ -100,7 +100,7 @@ not cause any of these moves:
 - The 15 MATCH to NEO_ONLY fixtures fail in ngspice 47 on this host. The 3
   timeouts are at 120 s under load average about 10. The others are numerical
   failures of 47 (`siov.lib` is the known varistor cluster of the
-  [corpus triage](../../../corpus-mismatch-triage.md)).
+  [corpus triage](../../joss/2026-09-11-checkpoint36-triage.md)).
 - `mc1496` driven: `v(net_pin14)` is 1.82 µV in neospice and 3.9 nV in 47,
   0.82 µV over the absolute tolerance. Pin 14 has only a 100 kΩ load. This is
   an analog difference for `main`.

@@ -57,8 +57,8 @@ runtime paths/configuration. Do not pass the templates directly to a simulator.
 variant, fixture IDs and every referenced asset's size/hash. Save the manifest's
 own SHA-256 in the execution record: its internal hashes are integrity checks,
 not a signature or proof of an independently trustworthy input selection.
-The source inventory does not establish closure of `.include` dependencies
-outside Models or capture simulator startup files. Those remain preflight work.
+The inventory covers the files under Models only: it does not cover `.include`
+files outside it or simulator startup files.
 
 ## Declaration identity and coverage
 
@@ -104,8 +104,7 @@ and checking those semantics. Distinct case IDs may share identical fixture
 bytes, which must also be disclosed in the eventual coverage report.
 
 Legacy `(file, name)` baseline dictionaries cannot recover these distinctions.
-The old harness now rejects ambiguous status-transition/isolation baselines
-instead of silently overwriting rows. Historical JSON remains unchanged.
+The harness rejects ambiguous baselines of this kind.
 
 ## Primary and rescue fixtures
 
@@ -194,7 +193,7 @@ within the DC tolerances, every event value exact):
 | `.op` of `U` cases, per variant | `tools/compare_digital_reference.py` | 2,071 exact, 40 front-end failure parities, 31 analysis failure parities, 0 mismatch | [phase2-gate](evidence/mixed-signal/phase2-gate/) |
 | `.op` of `A` cases, per variant | same | 144 exact, 9 front-end failure parities | same |
 | Transient, 150 PULSE-driven corpus parts (`tests/circuits/mixed_signal/tran_reference`) | `tools/compare_transient_reference.py` | 150 of 150 exact | [phase6-gate](evidence/mixed-signal/phase6-gate/) |
-| Transient, 45 dedicated fixtures and examples | same | 42 exact, 1 front-end failure parity, 2 analysis failure parities, 0 mismatch | same |
+| Transient, 64 dedicated fixtures and examples | same | 61 exact, 1 front-end failure parity, 2 analysis failure parities, 0 mismatch | same |
 | `.dc`, AC, noise derived from the 150 parts (`tools/digital_analysis_set.py`) | `tools/compare_analysis_reference.py` | 0 mismatch: `.dc` 2 exact and 122 reference defects (ngspice 47's hybrid calls outside transient); AC 50 exact; noise 20 exact | same |
 
 No corpus case loads a code model added for the `.dc`, AC and noise work, so
@@ -289,6 +288,30 @@ corpus formula is retained: `abs(neo-ng) <= 1e-3*max(abs(neo),abs(ng)) + floor`,
 with floor 1e-6 V for voltages and 1e-9 A for currents. This is distinct from
 the C++ reference-normalized waveform comparison documented in validation
 methods.
+
+### Run output
+
+Each `cases/<case-id>/<variant>/` directory retains the materialized deck,
+commands, process statuses, stdout/stderr, raw output when produced, parsed
+operating-point values and comparisons. Process/analysis failures, timeouts and
+invalid results remain failures even if partial raw data exists. A fixture result
+is never replaced by its rescue. Failure labels are diagnostic classifications.
+Raw evidence remains available to refine them during triage.
+
+Work submission and result retention are bounded in memory. `progress.json`
+reports live counts every 100 fixtures. `run.json` is the authoritative plan and
+completion record. It starts with `complete: false` and becomes complete only
+after all planned fixtures finish and input/runtime/source integrity checks pass.
+Partial runs keep their evidence and must not be summarized as full experiments.
+There is no resume command yet: inspect the live process before considering a
+new run, and never treat a temporary observation timeout as process termination.
+
+`OPENBLAS_NUM_THREADS` and `OMP_NUM_THREADS` are set to 1 and recorded. Subprocess
+wall times include startup and may overlap other jobs. They are diagnostic
+throughput measurements, not paired benchmark samples or paper speedup evidence.
+The final compatibility report must retain primary/rescue denominators, failed
+rescues, nontrivial excitation, duplicate/scoped binding limitations and all
+outcome categories. A MATCH is not independent physical-model validation.
 
 ### Run record fields
 
@@ -427,47 +450,19 @@ Neospice never produces these names.
 
 `compare_kicad_models.compare_values(external_only=True)` shares the same
 `is_internal_var` classifier but has no required-port override: it drops every
-matching name unconditionally. That is the historical adaptive rescue workflow
-described above, not the paper experiment path, and no reported corpus outcome
-comes from it.
+matching name unconditionally. The diagnostic adaptive rescue workflow uses it;
+no reported corpus outcome comes from it.
 
 At an operating point the excluded values carry no information: the gate node
 sits exactly at the gate terminal voltage because no DC gate current flows, and
 the body-diode node sits within 1e-13 V of ground. `Rg`/`Rb` are unobservable
-at DC in either engine. VDMOS AC and noise, where these nodes would matter,
-fail explicitly as unsupported.
+at DC in either engine.
 
 `VDMOSValidation.GeneratedInternalNodesAreModeledButPrivate` holds both halves
 of this argument: that neospice allocates exactly the two internal nodes and
 keeps them private, and that ngspice 47 prints no generated name for that deck
 outside the documented pattern. A new generated observable fails that test
 rather than becoming an unexplained corpus mismatch.
-
-Each `cases/<case-id>/<variant>/` directory retains the materialized deck,
-commands, process statuses, stdout/stderr, raw output when produced, parsed
-operating-point values and comparisons. Process/analysis failures, timeouts and
-invalid results remain failures even if partial raw data exists. A fixture result
-is never replaced by its rescue. Failure labels are diagnostic classifications.
-Raw evidence remains available to refine them during triage.
-
-Work submission and result retention are bounded in memory. `progress.json`
-reports live counts every 100 fixtures. `run.json` is the authoritative plan and
-completion record. It starts with `complete: false` and becomes complete only
-after all planned fixtures finish and input/runtime/source integrity checks pass.
-Partial runs keep their evidence and must not be summarized as full experiments.
-There is no resume command yet: inspect the live process before considering a
-new run, and never treat a temporary observation timeout as process termination.
-
-`OPENBLAS_NUM_THREADS` and `OMP_NUM_THREADS` are set to 1 and recorded. Subprocess
-wall times include startup and may overlap other jobs. They are diagnostic
-throughput measurements, not paired benchmark samples or paper speedup evidence.
-The final compatibility report must retain primary/rescue denominators, failed
-rescues, nontrivial excitation, duplicate/scoped binding limitations and all
-outcome categories. A MATCH is not independent physical-model validation.
-
-
-Reference acquisition and source hashes are documented in the
-[reference setup](ngspice47-reference.md).
 
 ## Recorded experiments
 
@@ -486,7 +481,7 @@ Primary and driven outcomes are never pooled into one percentage.
   [run record](evidence/corpus/2026-12-14-full-run-v2/README.md) compares it
   with the run at the evidence tag, per fixture.
 - **2026-10-28**: 10 s timeout on a loaded host; development-only.
-- **Checkpoint 36**: the [corpus triage](corpus-mismatch-triage.md) classifies
+- **Checkpoint 36**: the [corpus triage](evidence/joss/2026-09-11-checkpoint36-triage.md) classifies
   its mismatches.
 - **Checkpoint 29**: [summary](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-summary.json)
   of the dated run.

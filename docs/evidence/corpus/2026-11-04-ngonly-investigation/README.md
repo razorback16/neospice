@@ -58,7 +58,7 @@ cause. Each row also has the rerun outcome described in the next section.
 The digital fixtures that moved from MATCH to NG_ONLY were not real matches
 before a7deb42. neospice dropped the digital cards and simulated the remaining
 analog circuit, and the result agreed with ngspice by accident. See "Digital:
-outside the claim, and silently wrong" in `docs/corpus-mismatch-triage.md`.
+outside the claim, and silently wrong" in `docs/evidence/joss/2026-09-11-checkpoint36-triage.md`.
 
 The 30 primary NG_ONLY fixtures that were already NG_ONLY at checkpoint 36
 fail as follows:

@@ -450,12 +450,8 @@ TEST_F(VDMOSValidation, RejectsUnsupportedNoise) {
 }
 
 // ----------------------------------------------------------------------------
-// Instance TEMP/DTEMP. ngspice 47 applies them through VDMOSparam; neospice
-// previously dropped them, so heated devices kept the nominal current
-// (DTEMP=50: 0.4345 A instead of 0.2219 A). TCVTH follows the ngspice 47 sign
-// (VTO + TCVTH*dT for both polarities). The body-diode branch M5 carries a
-// residual of about 4e-5 relative, which comes from the pre-47 VDMOS load
-// translation and is documented in docs/vdmos-compatibility.md.
+// Instance TEMP/DTEMP, applied through VDMOSparam as in ngspice 47. TCVTH
+// follows the ngspice 47 sign (VTO + TCVTH*dT for both polarities).
 // ----------------------------------------------------------------------------
 TEST_F(VDMOSValidation, InstanceTemperatureMatchesNgspice47) {
     const auto path = std::string(TEST_CIRCUITS_DIR) + "/vdmos_instance_temperature.cir";

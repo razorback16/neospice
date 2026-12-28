@@ -1,6 +1,6 @@
 # neospice capabilities
 
-Updated December 17, 2026. This guide covers the native engine and links to
+This guide covers the native engine and links to
 workflow-specific API contracts. For installation, see [building](building.md).
 For browser features, see [Circuit Lab](circuit-lab.md) and [WebAssembly](webassembly.md).
 
@@ -161,8 +161,9 @@ Analog results follow 47's vector list:
 - neospice does not copy the proven 47 defects on these paths: a plain
   PSpice gate with a literal `$D_HI` input, hybrid calls outside transient,
   the step labels of event results in a resistance sweep and after OPtran,
-  AC and noise whose event operating point fails, and the `real_to_v` ramp
-  with `gain` other than 1. See
+  AC and noise whose event operating point fails, a `uic` start with `.ic`
+  that loads the event models twice, and the `real_to_v` ramp with `gain`
+  other than 1. See
   [proven 47 defects](source-compatibility.md#results-differ-proven-ngspice-47-defects-not-copied).
 - In a deck without event instances, the XSPICE options `ramptime`,
   `xtrtol`, `convlimit`, `convstep` and `convabsstep` keep
@@ -186,7 +187,7 @@ case differs.
 | Comparison | Cases | Exact match | Other outcomes | Evidence |
 |---|---:|---:|---|---|
 | KiCad `.op` (`U` and `A` digital parts), per variant | 2,295 | 2,215 | 49 stop in the front end and 31 fail the analysis, where and as 47 does | [`.op` gate](evidence/mixed-signal/phase2-gate/) |
-| Transient | 211 | 208 | 3 fail where 47 fails | [analysis gate](evidence/mixed-signal/phase6-gate/) |
+| Transient | 214 | 211 | 3 fail where 47 fails | [analysis gate](evidence/mixed-signal/phase6-gate/) |
 | `.dc`, AC and noise | 241 | 105 | 132 give the defect-free result where 47 shows a proven defect; 3 fail where 47 fails; 1 excluded (`hertz`) | [analysis gate](evidence/mixed-signal/phase6-gate/) |
 
 The 89 KiCad cases per variant that use PSpice digital interface devices are
@@ -203,157 +204,26 @@ against live ngspice 47, no digital fixture is a MISMATCH or NG_ONLY. The
 - **Transient step control as ngspice 47 dctran.c**: breakpoints use the CKTsetBreak/CKTclrBreak table and are handled once per accepted point; a rejected or failed step retries with its reduced delta without being limited again, and its Newton iteration starts from the last iterate of the rejected attempt, not from the last accepted point; a step is accepted only when the truncation proposal exceeds 0.9*delta; Newton and truncation failures share the delmin rule that ends a run with "Timestep too small"; the run ends within 100 ULPs of the stop time and has no step-count limit
 - **Device-level LTE** on charge/flux state variables (CKTtrunc; `.options newtrunc` is ignored as in the reference build)
 
-### Netlist Features
+### Netlist features
 
-`.param` expressions (including `a ? b : c`), `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T/G/meg/mil/a; a parameter named like a suffix does not replace it)
+`.param` expressions (including `a ? b : c`), `.subckt`/`.ends`, `.include`/`.lib`, `.global`, `.ic`, `.nodeset`, `.options`, `.func`, `.if`/`.elseif`/`.else`/`.endif`, `.measure`, `.save`, `.step`, SPICE suffixes (k/m/u/n/p/f/T/G/meg/mil/a; a parameter named like a suffix does not replace it)
 
-Netlist text is lowercased line by line as ngspice 47 `inp_read` does, so
-node, instance, model and parameter names are case-insensitive and every
-output vector name is lowercase; `.include`/`.lib` lines keep their case.
-Result lookups by name accept any case. The details and the remaining 47
-exceptions are in [letter case](source-compatibility.md#letter-case). The deck
-must be UTF-8 as in ngspice 47: a card with a malformed sequence stops the
-run with 47's message and exit status, a micro sign reads as `u`, and other
-bytes that are not printable become `_` ([input bytes](source-compatibility.md#input-bytes)).
+The front end reads a deck as ngspice 47 does. The points that matter most to a
+user are:
 
-A substituted parameter value is written into the card as numparam's `"% 23.15e"` text and read back with `INPevaluate`, an X-card value is bound as a number, and numparam literals are read with `sscanf` and the numparam unit factor, as in ngspice 47, so device values get 47's last bit (see `docs/source-compatibility.md`).
-
-`.if(expr)` / `.elseif(expr)` / `.else` / `.endif` follow ngspice 47 numparam.
-The condition is the text between the first `(` and the last `)` of the line.
-Inside a subcircuit it is evaluated with each instance's parameters during
-expansion, and the branches not taken are then removed from the flattened deck,
-as `dotifeval`/`recifeval` (`inp.c`) do. A condition is true for every finite
-nonzero value (recifeval tests `atoi()` of the substituted number). Nested
-blocks are evaluated where they stand. `.param`, `.func` and `.global` lines are
-read in every branch, because ngspice consumes them before the conditional pass;
-for `.param` the last definition wins. A `.if` without parentheses, an undefined
-parameter in a condition, and a control line outside any block are errors, as
-in 47. A missing `.endif` prints the 47 mismatch message and leaves the rest of
-the deck in the open branch. One difference remains: ngspice 47 also evaluates
-brace expressions on top-level lines of a branch not taken, so an undefined
-parameter there is fatal. neospice does not evaluate those lines. It also accepts
-an undefined parameter on an active top-level line with a warning.
-`ParserPsaCompare.TopLevelDotIfMatchesNgspice47`,
-`ParserPsaCompare.SubcircuitDotIfPerInstanceMatchesNgspice47` and
-`ParserPsaCompare.DotIfErrorsFollowNgspice47` cover these cases.
-
-Subcircuit parameters follow ngspice 47 `inp_reorder_params_subckt`,
-`inp_sort_params` and `inp_add_params_to_subckt`. Every `.param` card of a
-subcircuit body is evaluated when the instance is entered, before any element
-of the body, in dependency order. Only the last definition of a name is used;
-an earlier one is dropped without being evaluated. The body parameters then
-act as header parameters, so an X card can set one by name. A `{` written in
-front of the first header parameter name, as in
-`.SUBCKT MP58270 1 2 10 {N=1 DCR=.1M IC=0 }`, starts no expression: each
-assignment is cut as `inp_fix_subckt` cuts it and named by the identifier
-before its `=`, and the lone `}` after the last one is dropped. An X card written
-the same way passes its values by name. One difference remains: 47 matches X
-values to header names by the raw text before `=` (`{N` is not `N`), and
-neospice matches by the identifier. `ParserPsaCompare.SubcktBodyParamsResolveBeforeElementsLikeNgspice47`
-and `ParserPsaCompare.BraceLedSubcktParamNamesLikeNgspice47` cover these cases.
-
-A card at the top level of an included file that cannot be built (vendor
-prose without `*`, ASCII-art pin diagrams, DOS end-of-file bytes) is ignored
-with a warning. ngspice 47 rejects the whole deck for such a line. The same
-card in the deck itself or in an instantiated subcircuit is an error, as in 47.
-See "Input errors" in docs/source-compatibility.md.
-
-A `.param` whose value names `temper` becomes a function of the simulation
-temperature, as ngspice 47 `inp_fix_temper_in_param` makes it one. Each
-`.param` or `.func` that uses it on the lines of the same subcircuit body is
-converted too, and each use is replaced by the expression. In PSpice
-compatibility mode (`ps`, `psa`), `temp` (= `temper`), `vt`
-(= `(temper+273.15)*8.6173303e-5`) and `gmin` (= `1e-12`) are predefined at the
-top level. `temp` and `vt` are predefined again in every `.subckt`, as 47
-`pspice_compat` does. B sources, E/G `value=` expressions and model parameters
-then follow the temperature, including a `.dc temp` sweep, also on SW, CSW,
-R, C and L model cards (see
-[model expressions](model-card-compatibility.md#model-expressions)). A
-temperature-dependent R or C value is lowered to a B source network, as
-described below. A temperature-dependent L value still needs 47's L lowering,
-which neospice does not have yet, so `temper` there evaluates to 0 with a
-warning. As in 47, a function defined in one scope
-is not visible as a parameter in another scope. `ParserPsaCompare.PspicePredefined*`
-and `NgspiceCompareTest.TemperParametersBecomeFunctionsOfTemperature` cover
-these cases.
-
-3-argument `limit(x, a, b)` follows the ngspice 47 `pspice_compat` macro
-`ternary_fcn(a > b, max(min(x, a), b), max(min(x, b), a))` in B sources, E/G
-`value=` expressions and `.param` lines, so the bounds may come in either
-order. Its derivative keeps the bound gradients and takes the second operand
-on a min/max tie, as 47's parse-tree differentiation does. `pow()` follows
-47's `PTpower` and `^`/`**` follow `PTpowerH`: a negative base gives
-`pow(a, round(b))` for an integer exponent and 0 otherwise, and `pow(0, b)` is
-0. Their derivatives follow the `PT_POWER` and `PTF_POW` branches of
-`inpptree.c`. In `ps` mode `pwr(x, a)` is the 47 macro `pow(x, a)`; outside it
-`pwr` is the signed `PTpwr`. `.param` and `{...}` values use numparam's own
-function table (see [source compatibility](source-compatibility.md#numparam-functions-and-the-power-operator)):
-there `pwr` is `pow(fabs(x), y)` outside `ps`, the macro `pow(x, a)` in `psa`,
-and `^` is `pow(fabs(x), y)` outside the `lt` and `hs` modes. `ParserPsaCompare.Limit*`, `*Power*` and
-`VaristorLimitBoundGradientMatchesNgspice47` cover these cases.
-
-`exp()` in B sources and E/G `value=` expressions follows 47's `PTexp`: an
-argument above 227.9559242 gives 1e99 in every mode, and in `ps` mode the
-exponential continues linearly as `1202604.284*(u - 13)` above 14. The
-derivative is the `PTF_EXP` tree, so in `ps` mode it is the constant
-1202604.284 above 14. Constant folding uses the same function. `.param` `exp`
-stays numparam's plain `exp`. `ParserPsaCompare.Exp*` and
-`NgspiceCompareTest.AsrcExpCapAboveArgumentLimit` cover these cases.
-
-MOSFET element-line keys all go through the level's ngspice 47 instance table (`INPdevParse`): `delvto`, `mulu0`, `nf`, `icvds` and so on take effect, and a key the table lacks fails with `unknown parameter (key)`.
-
-B-source instance parameters follow ngspice 47 `asrc.c`: `tc1`, `tc2`,
-`temp`, `dtemp`, `m`, `reciproctc` and `reciprocm`. The expression ends at the
-first of these names followed by `=` (`inp_modify_exp`, `PTlex`). A later
-`v=` or `i=` replaces the expression, and a word that is not a number is read
-as the next parameter name, so `m=abc` fails with `unknown parameter (abc)`.
-The output is scaled by `1 + tc1*d + tc2*d^2`, with `d` the instance
-temperature minus 300.15 K (not TNOM). `reciproctc=1` inverts this factor.
-Then it is multiplied by `m`, or divided by `m` when `reciprocm=1`. During
-source stepping in the transient operating point the B source is scaled with
-the independent sources, as in `asrcload.c`. In `.op` it is not scaled.
-`AsrcFactorCompare.*` compares DC, AC and a transient operating point that
-needs source stepping with ngspice 47.
-
-Behavioral resistors and capacitors follow ngspice 47 `inp_compat`
-(`inpcom.c:6822-6995`), which runs on every card before subcircuit
-expansion. An R card whose text after the nodes names `v(`, `i(`, `temper`,
-`hertz` or `time` becomes `bR n1 n2 i = v(n1, n2)/({eq}) reciproctc=1
-reciprocm=0` with its `tc1`, `tc2` and `m`. With `noisy=1` (or `noise=1`) it
-also gets 47's noise network `bR_1`, `rR_2` and `vR_3`. A C card holding `Q=`
-is a charge: it becomes `gC n1 n2 C_int1 0 m`, `lC C_int1 0 1` and
-`bC 0 C_int1 i = ({eq})`, so `i(lC)` is the charge and `v(C_int1)` its
-derivative. A C card whose value names the same words is a capacitance: it
-becomes `gC`, `rC`, `cC`, `vcurrmeasC`, `rCpar` and
-`bC n1 n2 i = 1e6 * i(vcurrmeasC) * ({eq})` around `C_int1` and `C_int2`.
-The generated devices and nodes appear in the results under 47's names. The
-equation is the first `{...}` after the nodes. An unbraced value such as
-`Q=(...)` gets its braces first (`inp_fix_param_values`), also when it is
-written `Q = (...)` with white space around the `=` and inside the value
-(`inp_remove_excess_ws` runs first, as in the GS61004B_L1V2 gate charge), and a card with no
-`{...}` stops the run (`mal formed resistor instance`). One difference is
-deliberate: for the capacitance form with `m` given, 47 prints the G gain
-as `"%se9"` of the m text, which reads as `m` instead of `m*1e9` and almost
-removes the capacitor. neospice uses `m*1e9`. A top-level B source, written or
-generated, takes the top-level `.param` values for every identifier outside a
-`v()`/`i()` probe, as `inp_bsource_compat` hands them to numparam.
-`BehavioralPassiveCompare.*`, `ParserPsaCompare.ChargeCapacitorGanFet*`,
-`ParserPsaCompare.ChargeCapacitorSpacedAssignment*` and
-`InputErrorParity.MalformedBehavioralPassives` cover these cases.
-
-`I(name)` of a device that is not a V source follows ngspice 47
-`inp_meas_current` on every device card before subcircuit expansion. It
-becomes `I(v_name)`, the device's first node `n1` becomes `n1_vmeas_<k>`, and
-the 0 V source `v_name n1 n1_vmeas_<k> 0` follows the device card, so the
-probe is the current into the first terminal of a diode, resistor, G source,
-capacitor or any other device. The generated sources and nodes appear in the
-results as they do in 47. A linear E or H (no `=` and no `POLY`) keeps its own
-branch. The device is looked up on the level of the probe only: the top level,
-or the body of the subcircuit that holds the probe. As in 47, a probe written
-after a `,` is not converted, and a top-level `I(x1.r1)` names no source. Both
-are rejected. `NgspiceCompareTest.CurrentProbe*` and
-`InputErrorParity.MissingIncludeInSubcircuitWithCurrentProbe` cover these
-cases.
+| Topic | Behaviour |
+|---|---|
+| Names | Node, instance, model and parameter names are case-insensitive, and output vector names are lowercase. Result lookups accept any case ([detail](source-compatibility.md#letter-case)) |
+| Encoding | The deck must be UTF-8 ([detail](source-compatibility.md#input-bytes)) |
+| Parameter values | Substituted values keep 47's last bit ([detail](source-compatibility.md#parameter-values-written-back-into-cards)) |
+| Conditional blocks | Evaluated per subcircuit instance ([detail](source-compatibility.md#conditional-blocks)) |
+| Subcircuit parameters | An X card can also set a `.param` of the body by name ([detail](source-compatibility.md#subcircuit-parameters)) |
+| Temperature | A `.param` that uses `temper` follows the temperature; PSpice mode predefines `temp`, `vt` and `gmin` ([detail](source-compatibility.md#temperature-dependent-parameters)) |
+| Expression functions | `limit`, `pow`, `pwr` and `exp` follow 47's definition in each mode ([detail](source-compatibility.md#limit-pow-and-exp-in-behavioral-expressions)) |
+| B sources | `tc1`, `tc2`, `temp`, `dtemp`, `m`, `reciproctc` and `reciprocm` ([detail](source-compatibility.md#b-source-instance-parameters)) |
+| Behavioral R and C | `R={...}`, `C={...}` and `Q={...}` become 47's B-source networks ([detail](source-compatibility.md#behavioral-resistors-and-capacitors)) |
+| Current probes | `I(name)` works for any device, not only V sources ([detail](source-compatibility.md#current-probes-of-other-devices)) |
+| Errors | An unknown MOSFET key or a bad card is an error. A defective top-level line in an included file is ignored with a warning ([detail](source-compatibility.md#input-errors)) |
 
 neospice does not execute ngspice `.control` … `.endc` scripts. ngspice 47
 runs such a script in batch mode, and the script can change the circuit and
@@ -366,7 +236,6 @@ the output, so neospice refuses a deck that contains one
 - **IDT()** function in B-sources (time integral with initial condition)
 - **AC resistance** on resistors (`AC=`, as ngspice 47; it follows the temperature factor, `SCALE` and `M`)
 - **AC G/C pre-caching** with NQS device hooks (matrices built once, per-frequency corrections via `ac_stamp_freq()`)
-- **3 LTE reference modes** (inspired by Xyce's NEWLTE)
 
 ### C++ API
 
@@ -403,7 +272,7 @@ arrays. See [programmatic circuits](programmatic-hierarchy-api.md).
 
 [Validation methods](validation-methods.md) defines error formulas, required
 signals, interpolation and thresholds. The [progress tracker](joss-progress.md)
-records evidence and unresolved findings. Unsupported fixtures remain in
+records unresolved findings. Unsupported fixtures remain in
 experiment accounting and cannot count as accuracy matches or performance samples.
 
 VDMOS noise raises `SimulationError`, including with `no_throw`. VDMOS AC
@@ -431,21 +300,14 @@ first load. Without UIC, the transient operating point holds each node `.ic`
 value as an equation, as ngspice 47 `CKTload` does, so the other nodes and
 the reactive-device history start from a consistent point. `.nodeset` values
 are enforced during junction initialization of every operating point and DC
-sweep point, and `.ic` wins on a node that has both. The cards are read as
-ngspice 47 `INPpas3` reads them, after every device card, including those of
-subcircuit bodies ([source compatibility](source-compatibility.md#nodeset-and-ic-cards)). See
-[the migration finding](device-migration-status.md). Output interpolation changes sampling,
+sweep point, and `.ic` wins on a node that has both
+([detail](source-compatibility.md#nodeset-and-ic-cards)). Output interpolation changes sampling,
 not the integration trajectory. A timestep that cannot advance reports failure.
 
 [Validation methods](validation-methods.md) defines adaptive-grid comparison.
 TLV3201 retains a [strict pointwise discrepancy](tlv3201-validation.md).
 The driven CoolMOS operating points depend on the 47 device setup order
 ([diode and CoolMOS findings](diode-coolmos-investigation.md)).
-A nonlinear B source driven by a PULSE source differed from 47 at the first
-step after a breakpoint (1e-4 to 1e-2 relative, up to about 6 uV) before the
-transient loop was re-translated from `dctran.c`. A minimal deck is
-`C1 b 0 1n` with `B1 b 0 i=1m*v(b)*v(b)` behind a pulse. Whether it still
-reproduces has not been checked since that change.
 The [RFF70N06 test](rff70n06-investigation.md) asserts that both engines fail
 its fixture. It passes as a classification test, not as a numerical match.
 The RFD8P06E_HA fixture of `harprmos.lib` is also a BOTH_FAIL case: 47 and

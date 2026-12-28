@@ -1,14 +1,9 @@
 # neospice architecture
 
-Updated October 6, 2026. This page describes the implemented engine. Future
-simulation domains are tracked in the [roadmap](ROADMAP.md) and their design
-proposals.
-
-The long-term goal is a unified simulator for analog, digital, and mixed-signal
-circuits. Its API should make circuit construction and parallel studies easy
-to use across simulation methods. The existing SPICE engine provides the
-foundation. Proposed simulation domains share circuit and result infrastructure
-while retaining the numerical methods each domain needs.
+This page describes the implemented engine. It has an analog core (modified
+nodal analysis) and an event kernel for digital and mixed-signal circuits, behind
+one circuit, analysis and result API. Planned simulation domains are in the
+[roadmap](ROADMAP.md) and their design proposals.
 
 ## Interfaces and execution
 
@@ -52,8 +47,7 @@ verified reference behavior.
 
 Transient analysis uses adaptive steps with trapezoidal, Gear-2, and backward
 Euler integration, device truncation, source breakpoints, and state rollback.
-The optional global node-voltage LTE proposal is separate from the default
-device truncation path. See [transient behavior](capabilities.md#transient-behavior).
+See [transient behavior](capabilities.md#transient-behavior).
 
 AC caches frequency-independent conductance/capacitance stamps and applies
 frequency-dependent device corrections at each frequency. Noise factors the
@@ -66,6 +60,15 @@ linear operating points, transient time-stepping, AC and noise; nonlinear
 operating points stay on `NeoSolver`. Its ordering is a port of SuiteSparse
 AMD that matches `amd_order`'s permutation. BTF helpers are not part of the
 production solver pipeline. See [sparse solver details](sparse-lu/implementation-details.md).
+
+## Event kernel
+
+Circuits with XSPICE digital or real-valued instances use an event kernel
+translated from ngspice 47. It holds the event queues, node resolution and state,
+and the analysis drivers call it around each operating point and transient step.
+Bridges connect event nodes to the analog matrix. Circuits without event
+instances do not enter it. See the
+[mixed-signal architecture](mixed-signal-architecture.md).
 
 ## Repeated and parallel studies
 
@@ -99,5 +102,5 @@ workflow-specific regressions cover different parts of the stack. The
 
 Use the [paired benchmark protocol](benchmark-methods.md) for performance
 claims. Source-level caching or solver choices alone do not establish a speedup.
-PWL, digital/mixed-signal, Verilog-A, GPU, and learned initial guesses remain
+PWL, Verilog-A, GPU, and learned initial guesses remain
 [future directions](ROADMAP.md#longer-term-engineering-and-research).

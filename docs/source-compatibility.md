@@ -17,7 +17,8 @@ How to read it:
 - `Suite.*` names are GoogleTest cases in `tests/unit/` that compare the
   behaviour with the 47 CLI.
 
-[JOSS progress](joss-progress.md) records the remaining corpus failures.
+The [KiCad experiment](kicad-experiment.md) records the remaining corpus
+differences.
 
 ## Known differences from ngspice 47
 
@@ -136,7 +137,7 @@ neospice stops with an error. It never runs these with a different meaning.
 - TEMPER expressions on LTRA models, and an L card with a TEMPER expression
   in PSpice mode.
 - HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), BSIM3 `VERSION` 3.0 and 3.1,
-  BSIM4 `VERSION=4.0` to `4.6`, and any other model `VERSION` or `LEVEL` that
+  BSIM4 `VERSION=4.6`, and any other model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
 - A binned MOS model, selected in 47 by scaled `W`/`L` (`inpgmod.c`):
   neospice rejects it as an unknown model ([detail](#option-scale)).
@@ -766,6 +767,106 @@ stops, with a different message.
 `ParserPsaCompare.FreqFirstRowBracedAfterEqualsMatchesNgspice47` checks the
 KiCad `other.lib` LQ0 inductor and the AC response of four such cards.
 
+### Conditional blocks
+
+`.if(expr)` / `.elseif(expr)` / `.else` / `.endif` follow ngspice 47 numparam.
+The condition is the text between the first `(` and the last `)` of the line.
+Inside a subcircuit it is evaluated with each instance's parameters during
+expansion, and the branches not taken are then removed from the flattened deck,
+as `dotifeval`/`recifeval` (`inp.c`) do. A condition is true for every finite
+nonzero value (recifeval tests `atoi()` of the substituted number). Nested
+blocks are evaluated where they stand. `.param`, `.func` and `.global` lines are
+read in every branch, because ngspice consumes them before the conditional pass;
+for `.param` the last definition wins. A `.if` without parentheses, an undefined
+parameter in a condition, and a control line outside any block are errors, as
+in 47. A missing `.endif` prints the 47 mismatch message and leaves the rest of
+the deck in the open branch. One difference remains: ngspice 47 also evaluates
+brace expressions on top-level lines of a branch not taken, so an undefined
+parameter there is fatal. neospice does not evaluate those lines. It also accepts
+an undefined parameter on an active top-level line with a warning.
+`ParserPsaCompare.TopLevelDotIfMatchesNgspice47`,
+`ParserPsaCompare.SubcircuitDotIfPerInstanceMatchesNgspice47` and
+`ParserPsaCompare.DotIfErrorsFollowNgspice47` cover these cases.
+
+### Subcircuit parameters
+
+Subcircuit parameters follow ngspice 47 `inp_reorder_params_subckt`,
+`inp_sort_params` and `inp_add_params_to_subckt`. Every `.param` card of a
+subcircuit body is evaluated when the instance is entered, before any element
+of the body, in dependency order. Only the last definition of a name is used;
+an earlier one is dropped without being evaluated. The body parameters then
+act as header parameters, so an X card can set one by name. A `{` written in
+front of the first header parameter name, as in
+`.SUBCKT MP58270 1 2 10 {N=1 DCR=.1M IC=0 }`, starts no expression: each
+assignment is cut as `inp_fix_subckt` cuts it and named by the identifier
+before its `=`, and the lone `}` after the last one is dropped. An X card written
+the same way passes its values by name. One difference remains: 47 matches X
+values to header names by the raw text before `=` (`{N` is not `N`), and
+neospice matches by the identifier. `ParserPsaCompare.SubcktBodyParamsResolveBeforeElementsLikeNgspice47`
+and `ParserPsaCompare.BraceLedSubcktParamNamesLikeNgspice47` cover these cases.
+
+### Temperature-dependent parameters
+
+A `.param` whose value names `temper` becomes a function of the simulation
+temperature, as ngspice 47 `inp_fix_temper_in_param` makes it one. Each
+`.param` or `.func` that uses it on the lines of the same subcircuit body is
+converted too, and each use is replaced by the expression. In PSpice
+compatibility mode (`ps`, `psa`), `temp` (= `temper`), `vt`
+(= `(temper+273.15)*8.6173303e-5`) and `gmin` (= `1e-12`) are predefined at the
+top level. `temp` and `vt` are predefined again in every `.subckt`, as 47
+`pspice_compat` does. B sources, E/G `value=` expressions and model parameters
+then follow the temperature, including a `.dc temp` sweep, also on SW, CSW,
+R, C and L model cards (see
+[model expressions](model-card-compatibility.md#model-expressions)). A
+temperature-dependent R or C value is lowered to a B source network
+([detail](#behavioral-resistors-and-capacitors)). A temperature-dependent L value still needs 47's L lowering,
+which neospice does not have yet, so `temper` there evaluates to 0 with a
+warning. As in 47, a function defined in one scope
+is not visible as a parameter in another scope. `ParserPsaCompare.PspicePredefined*`
+and `NgspiceCompareTest.TemperParametersBecomeFunctionsOfTemperature` cover
+these cases.
+
+### limit, pow and exp in behavioral expressions
+
+3-argument `limit(x, a, b)` follows the ngspice 47 `pspice_compat` macro
+`ternary_fcn(a > b, max(min(x, a), b), max(min(x, b), a))` in B sources, E/G
+`value=` expressions and `.param` lines, so the bounds may come in either
+order. Its derivative keeps the bound gradients and takes the second operand
+on a min/max tie, as 47's parse-tree differentiation does. `pow()` follows
+47's `PTpower` and `^`/`**` follow `PTpowerH`: a negative base gives
+`pow(a, round(b))` for an integer exponent and 0 otherwise, and `pow(0, b)` is
+0. Their derivatives follow the `PT_POWER` and `PTF_POW` branches of
+`inpptree.c`. In `ps` mode `pwr(x, a)` is the 47 macro `pow(x, a)`; outside it
+`pwr` is the signed `PTpwr`. `.param` and `{...}` values use numparam's own
+function table (see [numparam functions](#numparam-functions-and-the-power-operator)):
+there `pwr` is `pow(fabs(x), y)` outside `ps`, the macro `pow(x, a)` in `psa`,
+and `^` is `pow(fabs(x), y)` outside the `lt` and `hs` modes. `ParserPsaCompare.Limit*`, `*Power*` and
+`VaristorLimitBoundGradientMatchesNgspice47` cover these cases.
+
+`exp()` in B sources and E/G `value=` expressions follows 47's `PTexp`: an
+argument above 227.9559242 gives 1e99 in every mode, and in `ps` mode the
+exponential continues linearly as `1202604.284*(u - 13)` above 14. The
+derivative is the `PTF_EXP` tree, so in `ps` mode it is the constant
+1202604.284 above 14. Constant folding uses the same function. `.param` `exp`
+stays numparam's plain `exp`. `ParserPsaCompare.Exp*` and
+`NgspiceCompareTest.AsrcExpCapAboveArgumentLimit` cover these cases.
+
+### Current probes of other devices
+
+`I(name)` of a device that is not a V source follows ngspice 47
+`inp_meas_current` on every device card before subcircuit expansion. It
+becomes `I(v_name)`, the device's first node `n1` becomes `n1_vmeas_<k>`, and
+the 0 V source `v_name n1 n1_vmeas_<k> 0` follows the device card, so the
+probe is the current into the first terminal of a diode, resistor, G source,
+capacitor or any other device. The generated sources and nodes appear in the
+results as they do in 47. A linear E or H (no `=` and no `POLY`) keeps its own
+branch. The device is looked up on the level of the probe only: the top level,
+or the body of the subcircuit that holds the probe. As in 47, a probe written
+after a `,` is not converted, and a top-level `I(x1.r1)` names no source. Both
+are rejected. `NgspiceCompareTest.CurrentProbe*` and
+`InputErrorParity.MissingIncludeInSubcircuitWithCurrentProbe` cover these
+cases.
+
 ### .nodeset and .ic cards
 
 47 reads `.nodeset` and `.ic` in `INPpas3` (`inppas3.c`), after every device
@@ -919,6 +1020,49 @@ AC load, as in 47. This equals 47's `.ac` for the equivalent B source. Tests:
 fully on, fully off, with 47's values pinned),
 `ParserPsaCompare.IswitchAcIsTheLinearizationNotNgspice47Negation`.
 
+### B-source instance parameters
+
+B-source instance parameters follow ngspice 47 `asrc.c`: `tc1`, `tc2`,
+`temp`, `dtemp`, `m`, `reciproctc` and `reciprocm`. The expression ends at the
+first of these names followed by `=` (`inp_modify_exp`, `PTlex`). A later
+`v=` or `i=` replaces the expression, and a word that is not a number is read
+as the next parameter name, so `m=abc` fails with `unknown parameter (abc)`.
+The output is scaled by `1 + tc1*d + tc2*d^2`, with `d` the instance
+temperature minus 300.15 K (not TNOM). `reciproctc=1` inverts this factor.
+Then it is multiplied by `m`, or divided by `m` when `reciprocm=1`. During
+source stepping in the transient operating point the B source is scaled with
+the independent sources, as in `asrcload.c`. In `.op` it is not scaled.
+`AsrcFactorCompare.*` compares DC, AC and a transient operating point that
+needs source stepping with ngspice 47.
+
+### Behavioral resistors and capacitors
+
+Behavioral resistors and capacitors follow ngspice 47 `inp_compat`
+(`inpcom.c:6822-6995`), which runs on every card before subcircuit
+expansion. An R card whose text after the nodes names `v(`, `i(`, `temper`,
+`hertz` or `time` becomes `bR n1 n2 i = v(n1, n2)/({eq}) reciproctc=1
+reciprocm=0` with its `tc1`, `tc2` and `m`. With `noisy=1` (or `noise=1`) it
+also gets 47's noise network `bR_1`, `rR_2` and `vR_3`. A C card holding `Q=`
+is a charge: it becomes `gC n1 n2 C_int1 0 m`, `lC C_int1 0 1` and
+`bC 0 C_int1 i = ({eq})`, so `i(lC)` is the charge and `v(C_int1)` its
+derivative. A C card whose value names the same words is a capacitance: it
+becomes `gC`, `rC`, `cC`, `vcurrmeasC`, `rCpar` and
+`bC n1 n2 i = 1e6 * i(vcurrmeasC) * ({eq})` around `C_int1` and `C_int2`.
+The generated devices and nodes appear in the results under 47's names. The
+equation is the first `{...}` after the nodes. An unbraced value such as
+`Q=(...)` gets its braces first (`inp_fix_param_values`), also when it is
+written `Q = (...)` with white space around the `=` and inside the value
+(`inp_remove_excess_ws` runs first, as in the GS61004B_L1V2 gate charge), and a card with no
+`{...}` stops the run (`mal formed resistor instance`). One difference is
+deliberate: for the capacitance form with `m` given, 47 prints the G gain
+as `"%se9"` of the m text, which reads as `m` instead of `m*1e9` and almost
+removes the capacitor. neospice uses `m*1e9`. A top-level B source, written or
+generated, takes the top-level `.param` values for every identifier outside a
+`v()`/`i()` probe, as `inp_bsource_compat` hands them to numparam.
+`BehavioralPassiveCompare.*`, `ParserPsaCompare.ChargeCapacitorGanFet*`,
+`ParserPsaCompare.ChargeCapacitorSpacedAssignment*` and
+`InputErrorParity.MalformedBehavioralPassives` cover these cases.
+
 ### AM voltage and current sources
 
 Both source types accept, as 47's `vsrcload.c`:
@@ -1048,12 +1192,7 @@ kept, whichever is requested first.
 
 With this, the strict long-RC and RLC benchmark comparisons pass against 47
 with their original inputs and thresholds: the long RC output matches
-exactly, and the RLC worst normalized error is about 7.48e-12. RFF70N06 is
-not resolved; current results are in [progress](joss-progress.md).
-
-Not yet audited: PULSE defaults, the optional pulse-count and phase modes,
-and reuse of omitted defaults across analyses. The reuse test covers
-explicitly given parameters and the request-state reset only.
+exactly, and the RLC worst normalized error is about 7.48e-12.
 
 ### MES geometry
 
@@ -1247,6 +1386,18 @@ system is driven with +1 at `out` and -1 at `ref`, as `NInzIter` does.
   analyses run in 47's order, each starts from the diagonal 47 gives it.
 - Integer options round a real value with `floor(x + 0.5)`, as `if_option`
   does.
+
+**After the 47 sequence.** When every stage of 47's sequence has failed, where
+47 reports that the operating point could not be simulated, neospice tries its
+own aids: gain stepping, pseudo-transient continuation, an OPtran retry, a
+guess from the node classification, variable-gain homotopy and Newton with
+matrix equilibration. They never run while a 47 stage can still succeed, so a
+circuit that 47 solves takes the 47 path. They start from the solution, device
+states, solver matrix and integrator coefficients saved before OPtran
+(`OptranPsaCompare.AidsAfterAFailedOptranStartFromTheStateBeforeIt`). A point
+that only an aid finds is not a 47 result. On a few macromodels, such as
+LTC1541, whether 47 converges depends on rounding and on the order of the
+deck's lines.
 
 **OPtran.** It runs by default with a 100 ns step to 10 us, as after 47's
 `optran 1 1 1 100n 10u 0`. The `optran` command lives in `.control`, which

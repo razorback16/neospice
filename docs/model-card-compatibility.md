@@ -68,10 +68,8 @@ It checks device classes, delay states, public operating-point values and
 nonzero collector supply currents with unchanged tolerances.
 
 The pinned corpus has three VBIC declarations inside BFP780 and BFQ790.
-Device inspection confirms one VBIC instance and 74 states in each of their
-six primary/driven wrappers. This establishes binding and delay-state allocation,
-not full model validation. TL072-R still emits ignored-parameter/expression
-warnings despite its improved operating point.
+Device inspection confirms one VBIC instance in each of their six
+primary/driven wrappers. This establishes binding, not full model validation.
 
 ## Explicit errors and remaining scope
 
@@ -94,11 +92,8 @@ Only a bare number right after the model name is AREA. Instance keywords on the
 Other warning paths, conversion exceptions and general expression/alias
 support need audit. The R, C, L, switch and transmission-line cards still use
 their own conversion, not this walk. BSIM3, BSIM4, BSIMSOI and HiSIM instances
-that give no `W` or `L` anywhere still use the adapter's 1u/0.1u geometry, not
-the 47 setup default of 5u. Not every malformed input fails.
-Previously skipped devices remain in corpus accounting. See the
-[VDMOS audit](vdmos-compatibility.md) and dated
-[transition triage](evidence/joss/2026-09-11-checkpoint34-transition-triage.json).
+that give no `W` or `L` anywhere take the 47 setup default of 5u (HiSIM_HV: `L`
+2u, `W` 5u). Not every malformed input fails.
 
 <a id="candidate-36-expression-scope"></a>
 
@@ -184,7 +179,7 @@ including AC before DC, N/P MOS3, shared instances with `M=2`, and diode breakdo
 Direct precedence tests use the default dialect. AKO tests use explicit PSpice mode.
 
 MOS expansion counts positional terminals and assignments/flags. A global model
-named `S` no longer prevents expansion of the formal source node `s`.
+named `S` does not prevent expansion of the formal source node `s`.
 Lazy model loading uses model-reference positions. Nodes, source keywords,
 instance names and parameter keys cannot activate unused models.
 Referenced invalid model expressions still fail.
