@@ -1,0 +1,12 @@
+MOS6 transient with UIC and instance initial conditions, device off in the second instance
+Vdd vdd 0 3
+Vin g 0 PULSE(0 3 5n 1n 1n 30n 80n)
+R1 vdd d1 4k
+R2 vdd d2 4k
+C1 d1 0 0.3p
+C2 d2 0 0.3p
+M1 d1 g 0 0 NMOD W=10u L=1.2u IC=2.2,0.4,-0.3
+M2 d2 g 0 0 NMOD W=10u L=1.2u OFF
+.model NMOD NMOS LEVEL=6 TPG=1 VTO=0.69486 KC=3.8921e-05 NC=1.1739 KV=0.91602 NV=0.87225 NVTH=0.4 PS=0.02 LAMBDA0=0.013333 LAMBDA1=0.0046901 SIGMA=0.01 GAMMA=0.60309 GAMMA1=0.05 PHI=1 TOX=1.98e-8 LD=0.1u NSUB=5e16 NSS=0 CJ=4.091e-4 MJ=0.307 PB=1.0 CJSW=3.078e-10 MJSW=1e-2 CGSO=3.93e-10 CGDO=3.93e-10 CGBO=1e-10 RD=20 RS=15 IS=1e-14
+.tran 0.5n 100n UIC
+.end

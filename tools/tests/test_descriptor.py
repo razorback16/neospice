@@ -287,7 +287,7 @@ def test_model_types_and_charge_states_default_empty(tmp_path):
     "name",
     ["bjt", "bsim3", "bsim3v32", "bsim4", "bsim4v5", "bsim4v6", "bsim4v7", "bsimsoi", "dio",
      "hfet1", "hfet2", "hisim2", "hisimhv", "jfet2", "mes",
-     "mos1", "mos2", "mos3", "mos9", "vbic", "vdmos"],
+     "mos1", "mos2", "mos3", "mos6", "mos9", "vbic", "vdmos"],
 )
 def test_existing_descriptors_still_load(name):
     """All existing YAML descriptors load without error (regression guard)."""

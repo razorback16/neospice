@@ -55,7 +55,7 @@ three are unrecognized words.
 `Hfet2InstanceParametersMatchNgspice47` and
 `MosDefaultGeometryOptionsMatchNgspice47` compare these rules with ngspice 47
 (corpus cases BST122/PLP, PHN205_PH and OpAmp_BB.lib OPA623X2).
-`.options DEFM`, `DEFL`, `DEFW`, `DEFAD` and `DEFAS` set the MOS1/2/3/9 geometry
+`.options DEFM`, `DEFL`, `DEFW`, `DEFAD` and `DEFAS` set the MOS1/2/3/6/9 geometry
 that applies when neither the element line nor the card gives it.
 `ParserPsaCompare.ModelParametersWithoutEqualsMatchNgspice47` compares
 BJT, JFET and diode cards in this form with ngspice 47 (corpus case

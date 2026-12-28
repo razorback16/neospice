@@ -1,0 +1,8 @@
+MOS6 PMOS DC operating point with sheet-resistance drain and source nodes
+Vdd vdd 0 5
+Vg gate 0 3.1
+Rd drain 0 5k
+M1 drain gate vdd vdd PMOD W=20u L=1.2u NRD=2 NRS=2 AD=60p AS=60p PD=46u PS=46u
+.model PMOD PMOS LEVEL=6 TPG=-1 VTO=-0.60865 KC=6.42696e-06 NC=1.6536 KV=0.92145 NV=0.88345 LAMBDA=0.018966 LAMBDA1=0.0084012 GAMMA=0.89213 GAMMA1=0.1 SIGMA=0.02 PHI=0.9 TOX=1.98e-8 LD=0.28u NSUB=5e17 CJ=6.852e-4 MJ=0.429 PB=0.9 CJSW=5.217e-10 MJSW=0.351 CGSO=7.29e-10 CGDO=7.29e-10 RSH=30
+.op
+.end

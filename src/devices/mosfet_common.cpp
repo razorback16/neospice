@@ -8,6 +8,8 @@
 #include "devices/mos2/mos2_model_card.hpp"
 #include "devices/mos3/mos3_device.hpp"
 #include "devices/mos3/mos3_model_card.hpp"
+#include "devices/mos6/mos6_device.hpp"
+#include "devices/mos6/mos6_model_card.hpp"
 #include "devices/mos9/mos9_device.hpp"
 #include "devices/mos9/mos9_model_card.hpp"
 #include "devices/bsim3/bsim3_device.hpp"
@@ -337,6 +339,7 @@ void resolve_mosfets(
 {
     // Resolve deferred MOSFETs.  Level dispatch:
     //   LEVEL=1           -> MOS1 (Shichman-Hodges)
+    //   LEVEL=6           -> MOS6 (Sakurai-Newton n-th power law)
     //   LEVEL=9           -> MOS9 (Modified Level 3)
     //   LEVEL=8 or 49     -> BSIM3v3
     //   LEVEL=14 or 54    -> BSIM4 (VERSION default or 4.8),
@@ -351,6 +354,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<MOS1ModelCard>> mos1_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS2ModelCard>> mos2_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS3ModelCard>> mos3_cards;
+    std::unordered_map<std::string, std::unique_ptr<MOS6ModelCard>> mos6_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS9ModelCard>> mos9_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM3ModelCard>> bsim3_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM3v32ModelCard>> bsim3v32_cards;
@@ -618,6 +622,39 @@ void resolve_mosfets(
                 apply_mos_instance_options(*dev, *card_it->second, m);
                 ckt.add_device(std::move(dev));
             }
+        } else if (level == 6) {
+            // MOS6 Sakurai-Newton n-th power law
+            auto card_it = mos6_cards.find(m.model_name);
+            if (card_it == mos6_cards.end()) {
+                try {
+                    card_it = mos6_cards.emplace(m.model_name,
+                                                  to_mos6_card(it->second)).first;
+                } catch (const ParseError& e) {
+                    rethrow_at_line(e, m.line_number);
+                }
+            }
+            MOS6Device::Geom mos6_geom;
+            mos6_geom.W   = m.geom.W;
+            mos6_geom.L   = m.geom.L;
+            mos6_geom.AD  = m.geom.AD;
+            mos6_geom.AS  = m.geom.AS;
+            mos6_geom.PD  = m.geom.PD;
+            mos6_geom.PS  = m.geom.PS;
+            mos6_geom.NRD = m.geom.NRD;
+            mos6_geom.NRS = m.geom.NRS;
+            mos6_geom.M   = m.geom.M;
+            mos6_geom.wGiven = m.wGiven;
+            mos6_geom.lGiven = m.lGiven;
+            auto dev = MOS6Device::make(m.name, m.nd, m.ng, m.ns, m.nb,
+                                        mos6_geom, *card_it->second);
+            dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
+            if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
+                dev->set_ic(m.ic_vds, m.ic_vds_given,
+                            m.ic_vgs, m.ic_vgs_given,
+                            m.ic_vbs, m.ic_vbs_given);
+            }
+            apply_mos_instance_options(*dev, *card_it->second, m);
+            ckt.add_device(std::move(dev));
         } else if (level == 9) {
             // MOS9 Modified Level 3
             auto card_it = mos9_cards.find(m.model_name);
@@ -820,8 +857,8 @@ void resolve_mosfets(
             if (level == 7)  // inpdomod.c: no MOS7 device in the binary
                 throw ParseError("Line " + std::to_string(m.line_number) +
                                  ": Device type MOS7 not available in this binary");
-            // Levels ngspice 47 builds (MOS6, B3SOI, SOI3) that neospice lacks.
-            if (level == 6 || level == 55 || level == 56 || level == 57 || level == 60)
+            // Levels ngspice 47 builds (B3SOI, SOI3) that neospice lacks.
+            if (level == 55 || level == 56 || level == 57 || level == 60)
                 throw UnsupportedInputError(text);
             throw ParseError(text);
         }
@@ -850,6 +887,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : mos3_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : mos6_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : mos9_cards) {

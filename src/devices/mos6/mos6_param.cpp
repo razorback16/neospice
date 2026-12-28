@@ -1,0 +1,123 @@
+/**********
+Copyright 1990 Regents of the University of California.  All rights reserved.
+Author: 1989 Takayasu Sakurai
+**********/
+/*
+ */
+
+// Translated to C++ for neospice by tools/ngspice_migrate.
+
+#include "devices/mos6/mos6_def.hpp"
+#include "devices/mos6/mos6_shim.hpp"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include "devices/ucb_compat.hpp"
+
+namespace neospice::mos6 {
+
+using namespace Shim;
+
+/* ARGSUSED */
+int
+MOS6param(int param, Shim::IfValue *value, MOS6Instance *inst, Shim::IfValue *select)
+{
+    MOS6Instance *here = (MOS6Instance *)inst;
+
+    NG_IGNORE(select);
+
+    switch (param) {
+        case MOS6_TEMP:
+            here->MOS6temp = value->rValue+CONSTCtoK;
+            here->MOS6tempGiven = TRUE;
+            break;
+        case MOS6_DTEMP:
+            here->MOS6dtemp = value->rValue;
+            here->MOS6dtempGiven = TRUE;
+            break;
+        case MOS6_W:
+            here->MOS6w = value->rValue;
+            here->MOS6wGiven = TRUE;
+            break;
+        case MOS6_L:
+            here->MOS6l = value->rValue;
+            here->MOS6lGiven = TRUE;
+            break;
+        case MOS6_M:
+            here->MOS6m = value->rValue;
+            here->MOS6mGiven = TRUE;
+            break;
+        case MOS6_AS:
+            here->MOS6sourceArea = value->rValue;
+            here->MOS6sourceAreaGiven = TRUE;
+            break;
+        case MOS6_AD:
+            here->MOS6drainArea = value->rValue;
+            here->MOS6drainAreaGiven = TRUE;
+            break;
+        case MOS6_PS:
+            here->MOS6sourcePerimiter = value->rValue;
+            here->MOS6sourcePerimiterGiven = TRUE;
+            break;
+        case MOS6_PD:
+            here->MOS6drainPerimiter = value->rValue;
+            here->MOS6drainPerimiterGiven = TRUE;
+            break;
+        case MOS6_NRS:
+            here->MOS6sourceSquares = value->rValue;
+            here->MOS6sourceSquaresGiven = TRUE;
+            break;
+        case MOS6_NRD:
+            here->MOS6drainSquares = value->rValue;
+            here->MOS6drainSquaresGiven = TRUE;
+            break;
+        case MOS6_OFF:
+            here->MOS6off = (value->iValue != 0);
+            break;
+        case MOS6_IC_VBS:
+            here->MOS6icVBS = value->rValue;
+            here->MOS6icVBSGiven = TRUE;
+            break;
+        case MOS6_IC_VDS:
+            here->MOS6icVDS = value->rValue;
+            here->MOS6icVDSGiven = TRUE;
+            break;
+        case MOS6_IC_VGS:
+            here->MOS6icVGS = value->rValue;
+            here->MOS6icVGSGiven = TRUE;
+            break;
+        case MOS6_IC:
+            switch(value->v.numValue){
+                case 3:
+                    here->MOS6icVBS = *(value->v.vec.rVec+2);
+                    here->MOS6icVBSGiven = TRUE;
+                case 2:
+                    here->MOS6icVGS = *(value->v.vec.rVec+1);
+                    here->MOS6icVGSGiven = TRUE;
+                case 1:
+                    here->MOS6icVDS = *(value->v.vec.rVec);
+                    here->MOS6icVDSGiven = TRUE;
+                    break;
+                default:
+                    return Shim::E_BADPARM;
+            }
+            break;
+        case MOS6_L_SENS:
+            if(value->iValue) {
+                here->MOS6senParmNo = 1;
+                here->MOS6sens_l = 1;
+            }
+            break;
+        case MOS6_W_SENS:
+            if(value->iValue) {
+                here->MOS6senParmNo = 1;
+                here->MOS6sens_w = 1;
+            }
+            break;
+        default:
+            return Shim::E_BADPARM;
+    }
+    return 0;
+}
+
+} // namespace neospice::mos6

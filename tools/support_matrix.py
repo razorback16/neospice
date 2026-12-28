@@ -46,7 +46,7 @@ DEVICE_DIRS = {
     'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
     'dio': 'Diode', 'hfet1': 'HFET1', 'hfet2': 'HFET2', 'hisim2': 'HiSIM2',
     'hisimhv': 'HiSIM_HV', 'jfet': 'JFET', 'jfet2': 'JFET2', 'ltra': 'O (LTRA)', 'mes': 'MES',
-    'mos1': 'MOS1', 'mos2': 'MOS2', 'mos3': 'MOS3', 'mos9': 'MOS9',
+    'mos1': 'MOS1', 'mos2': 'MOS2', 'mos3': 'MOS3', 'mos6': 'MOS6', 'mos9': 'MOS9',
     'vbic': 'VBIC', 'vdmos': 'VDMOS',
 }
 

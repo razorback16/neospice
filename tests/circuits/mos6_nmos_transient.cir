@@ -1,0 +1,9 @@
+MOS6 NMOS switching a capacitive load: Meyer and junction capacitances, M=2
+Vdd vdd 0 5
+Vin gate 0 PULSE(0 5 1n 0.5n 0.5n 20n 50n)
+Rd vdd drain 5k
+Cl drain 0 0.5p
+M1 drain gate 0 0 NMOD W=10u L=1.2u M=2 AD=30p AS=30p PD=26u PS=26u
+.model NMOD NMOS LEVEL=6 TPG=1 VTO=0.69486 KC=3.8921e-05 NC=1.1739 KV=0.91602 NV=0.87225 NVTH=0.4 PS=0.02 LAMBDA0=0.013333 LAMBDA1=0.0046901 SIGMA=0.01 GAMMA=0.60309 GAMMA1=0.05 PHI=1 TOX=1.98e-8 LD=0.1u NSUB=5e16 NSS=0 CJ=4.091e-4 MJ=0.307 PB=1.0 CJSW=3.078e-10 MJSW=1e-2 CGSO=3.93e-10 CGDO=3.93e-10 CGBO=1e-10 RD=20 RS=15 IS=1e-14
+.tran 0.25n 120n
+.end

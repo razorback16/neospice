@@ -1,0 +1,12 @@
+MOS6 foreign model parameters ignored, LAMBDA seeding LAMBDA0, and a bare level-6 card
+Vdd vdd 0 3
+Vg g 0 1.5
+Rl vdd d 3k
+M1 d g 0 0 NA W=10u L=2u
+M2 d g 0 0 NB W=10u L=2u
+M3 d g 0 0 NC W=10u L=2u
+.model NA NMOS LEVEL=6 VTO=0.7 KP=60u THETA=0.1 XJ=0.2u LAMBDA=0.05 LAMBDA0=0.02
+.model NB NMOS LEVEL=6 VTO=0.7 LAMBDA=0.05
+.model NC NMOS LEVEL=6
+.op
+.end

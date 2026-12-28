@@ -1,0 +1,8 @@
+MOS6 AC with RD and RS: the internal nodes have no AC stamp, so ngspice 47 stops with a singular matrix
+Vdd vdd 0 5
+Vin gate 0 DC 1.4 AC 1
+Rd vdd drain 10k
+M1 drain gate 0 0 NSR W=20u L=1.2u
+.model NSR NMOS LEVEL=6 VTO=0.7 KC=4e-5 NC=1.2 KV=0.9 NV=0.85 RD=20 RS=15
+.ac dec 5 1k 1g
+.end

@@ -1,0 +1,9 @@
+MOS6 drain current over a TEMP sweep with TNOM 30, M=2 and a body bias
+.options tnom=30
+Vd d 0 3
+Vg g 0 2.0
+Vb b 0 -0.4
+M1 d g 0 b NMOD W=10u L=1.2u M=2 AD=20p AS=20p PD=24u PS=24u
+.model NMOD NMOS LEVEL=6 VTO=0.7 KC=4e-5 NC=1.2 KV=0.9 NV=0.85 LAMBDA0=0.02 LAMBDA1=0.005 GAMMA=0.5 GAMMA1=0.05 PHI=0.8 TNOM=27 JS=1e-5 CJ=2e-4 MJ=0.4 PB=0.8 U0=550 RD=10 RS=10
+.dc temp -40 140 20
+.end

@@ -114,6 +114,7 @@ void register_jfet(DeviceRegistry&);
 void register_jfet2(DeviceRegistry&);
 void register_mos1(DeviceRegistry&);
 void register_mos3(DeviceRegistry&);
+void register_mos6(DeviceRegistry&);
 void register_mos9(DeviceRegistry&);
 void register_bsim3(DeviceRegistry&);
 void register_bsim3v32(DeviceRegistry&);
@@ -144,6 +145,7 @@ void DeviceRegistry::register_all() {
     register_jfet2(*this);
     register_mos1(*this);
     register_mos3(*this);
+    register_mos6(*this);
     register_mos9(*this);
     register_bsim3(*this);
     register_bsim3v32(*this);

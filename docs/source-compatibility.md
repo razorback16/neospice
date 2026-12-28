@@ -56,6 +56,14 @@ for `pwrs`, the PSpice definition of the function.
   model whose name is a prefix of the last one; neospice checks every model
   once. Evidence: [device migration status](device-migration-status.md),
   BSIM4 row.
+- **MOS6 `@m[cgd]` query.** `MOS6_CAPGD` in `mos6ask.c` adds the gate-source
+  overlap factor (CGSO) to the gate-drain capacitance, a copy of the `CAPGS`
+  case, while `MOS6load` charges the gate-drain overlap with CGDO. neospice
+  reports the capacitance the model uses. [Detail](#mos6).
+- **`.options defas`.** `OPT_DEFAS` in `cktsopt.c:111-113` stores its value as
+  the drain default, so 47 loses the source default and overwrites `defad`;
+  neospice sets each area from its own option. A deck with `AD` and `AS` on
+  the M line matches 47 exactly.
 - **Three diode paths** (RSW sidewall charge, sidewall tF1, level-3 double
   M). Evidence: [diode investigation](diode-coolmos-investigation.md).
 - **Two VBIC noise sources.** Evidence:
@@ -1193,6 +1201,34 @@ kept, whichever is requested first.
 With this, the strict long-RC and RLC benchmark comparisons pass against 47
 with their original inputs and thresholds: the long RC output matches
 exactly, and the RLC worst normalized error is about 7.48e-12.
+
+### MOS6
+
+`LEVEL=6` NMOS and PMOS cards run the `mos6` device (`DEVices` slot 40, between
+Mos3 and Mos9), the Sakurai-Newton n-th power law of 47 `spicelib/devices/mos6`.
+Operating point, DC sweep, transient (Meyer gate and junction capacitances,
+`M`, `IC`, `UIC`, `OFF`), temperature, `DEFW` and `DEFL` match 47 bit for bit
+on the tested decks.
+
+47's `mos6init.c` sets `DEVacLoad` and `DEVnoise` to NULL, so MOS6 has no AC
+and no noise model, and neospice adds none. In `.ac` and `.noise` the device
+contributes nothing to the matrix and the circuit around it solves as if the
+device were absent. The consequence is the same in both programs: a MOS6
+instance with `RD`, `RS` or `RSH` has internal drain and source nodes that no
+element connects in AC, so 47 stops `.ac` with "matrix is singular" and
+neospice stops with a singular matrix error. 47's `.noise` of such a deck
+aborts on an assertion in `spSolveTransposed`; neospice stops with the singular
+matrix error. In PSpice mode (`ps`, `psa`) a `LEVEL=6` NMOS or PMOS card is
+rewritten to BSIM3v32 before the model is created, so it never selects MOS6
+([detail](#model-version-and-level-selection)).
+
+Model parameters of other levels (`KP`, `THETA`, `XJ`, `NLEV`, `KF`, `AF`) are
+not MOS6 parameters; they give 47's "unrecognized parameter - ignored"
+warning and are ignored in both. `LAMBDA` seeds `LAMBDA0` only when `LAMBDA0`
+is absent. `mos6ask.c` multiplies every per-instance quantity by `M`, unlike
+`mos1ask.c`. 47's `@m[cgd]` adds CGSO instead of CGDO (see the proven defects
+above); neospice's `cgd` query adds CGDO. Tests:
+`tests/devices/mos6/test_mos6_compare.cpp`.
 
 ### MES geometry
 

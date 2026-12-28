@@ -53,7 +53,7 @@ std::vector<std::string> load_order(const std::string& netlist, bool psa = false
 //   13 BSIM4v7 m8; 17 Capacitor c2 c1; 18 CCCS f1; 19 CCVS h1;
 //   21 CSwitch w1; 22 Diode d2 d1; 29 Inductor l2 l1; 30 mutual k1;
 //   31 Isource i1; 32 JFET j1; 33 JFET2 j2; 35 MES z1; 37 Mos1 m1;
-//   38 Mos2 m2; 39 Mos3 m4 m3; 41 Mos9 m5; 42 Resistor rni ... r1;
+//   38 Mos2 m2; 39 Mos3 m4 m3; 40 Mos6 m11; 41 Mos9 m5; 42 Resistor rni ... r1;
 //   44 Switch s1; 45 Tranline t1; 47 VBIC q2; 48 VCCS g1; 49 VCVS e1;
 //   50 Vsource v1; 51 VDMOS m9
 TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
@@ -84,6 +84,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         "M8 n1 ng 0 0 b4mod47 L=1u W=10u\n"
         "M9 n1 ng 0 vdmod\n"
         "M10 n1 ng 0 0 b32mod L=1u W=10u\n"
+        "M11 n1 ng 0 0 m6mod\n"
         "Z1 n1 ng 0 mesmod\n"
         "E1 ne 0 n1 0 2\n"
         "G1 0 ng n1 0 1m\n"
@@ -111,6 +112,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         ".model m2mod NMOS(level=2 VTO=1)\n"
         ".model m3mod NMOS(level=3 VTO=1)\n"
         ".model m9mod NMOS(level=9 VTO=1)\n"
+        ".model m6mod NMOS(level=6 VTO=1)\n"
         ".model b3mod NMOS(level=49 version=3.3)\n"
         ".model b32mod NMOS(level=49 version=3.2.4)\n"
         ".model b4mod NMOS(level=14)\n"
@@ -123,7 +125,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
     const std::vector<std::string> expected = {
         "b1", "q1", "m6", "m10", "m7", "m8", "c2", "c1", "f1", "h1", "w1",
         "d2", "d1", "l2", "l1", "k1", "i1", "j1", "j2", "z1", "m1", "m2",
-        "m4", "m3", "m5", "rni", "rng", "rnb", "rb", "rf", "rh", "re", "rt",
+        "m4", "m3", "m11", "m5", "rni", "rng", "rnb", "rb", "rf", "rh", "re", "rt",
         "r2", "r1", "s1", "t1", "q2", "g1", "e1", "v1", "m9"};
     EXPECT_EQ(load_order(netlist), expected);
 }

@@ -1,0 +1,14 @@
+MOS6 .options defw/defl for absent W and L, and W and L set on the model card
+Vdd vdd 0 3
+Vg g 0 1.8
+Rl1 vdd d1 3k
+Rl2 vdd d2 3k
+Rl3 vdd d3 3k
+M1 d1 g 0 0 NMOD
+M2 d2 g 0 0 NMOD W=20u
+M3 d3 g 0 0 NW
+.model NMOD NMOS LEVEL=6 VTO=0.7 KC=4e-5 NC=1.2 KV=0.9 NV=0.85 CJ=2e-4 JS=1e-5
+.model NW NMOS LEVEL=6 VTO=0.7 KC=4e-5 NC=1.2 KV=0.9 NV=0.85 W=30u L=3u
+.options defw=15u defl=2u
+.op
+.end

@@ -38,6 +38,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS1                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS2                  | V     | V        | -         | V   | V     | -   | -    | -   | -    |
 | MOS3                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| MOS6                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -111,7 +112,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 225 cells: **104 reference-verified**, 0 exercised only, 1 explicitly rejected, **120 with no coverage**.
+Of 234 cells: **109 reference-verified**, 0 exercised only, 1 explicitly rejected, **124 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -483,6 +484,26 @@ device does not appear as one. Known restrictions:
 | noise | `V` | `MOS3Validation.NoiseNlev1MatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | noise | `V` | `MOS3Validation.NoiseNlev2DefaultMatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
 | noise | `V` | `MOS3Validation.NoiseNlev3GdsnoiMatchesNgspice47` | `tests/devices/mos3/test_mos3_compare.cpp` |
+
+#### MOS6
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `MOS6Validation.AcContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_op | `V` | `MOS6Validation.AcWithSeriesResistanceIsSingularLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_op | `V` | `MOS6Validation.InstanceQueriesMatchNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_op | `V` | `MOS6Validation.NoiseContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_sweep | `V` | `MOS6Validation.AcContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_sweep | `V` | `MOS6Validation.AcWithSeriesResistanceIsSingularLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_sweep | `V` | `MOS6Validation.InstanceQueriesMatchNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| dc_sweep | `V` | `MOS6Validation.NoiseContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| transient | `V` | `MOS6Validation.AcContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| transient | `V` | `MOS6Validation.AcWithSeriesResistanceIsSingularLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| transient | `V` | `MOS6Validation.InstanceQueriesMatchNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| transient | `V` | `MOS6Validation.NoiseContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| ac | `V` | `MOS6Validation.AcContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| ac | `V` | `MOS6Validation.AcWithSeriesResistanceIsSingularLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
+| noise | `V` | `MOS6Validation.NoiseContributesNothingLikeNgspice47` | `tests/devices/mos6/test_mos6_compare.cpp` |
 
 #### MOS9
 

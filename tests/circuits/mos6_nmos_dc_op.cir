@@ -1,0 +1,9 @@
+MOS6 NMOS DC operating point with substrate bias and series resistances
+Vdd vdd 0 5
+Vgs gate 0 2.0
+Vbs bulk 0 -0.8
+Rd vdd drain 2k
+M1 drain gate 0 bulk NMOD W=10u L=1.2u AD=30p AS=30p PD=26u PS=26u
+.model NMOD NMOS LEVEL=6 TPG=1 VTO=0.69486 KC=3.8921e-05 NC=1.1739 KV=0.91602 NV=0.87225 NVTH=0.4 PS=0.02 LAMBDA0=0.013333 LAMBDA1=0.0046901 SIGMA=0.01 GAMMA=0.60309 GAMMA1=0.05 PHI=1 TOX=1.98e-8 LD=0.1u NSUB=5e16 NSS=0 CJ=4.091e-4 MJ=0.307 PB=1.0 CJSW=3.078e-10 MJSW=1e-2 CGSO=3.93e-10 CGDO=3.93e-10 CGBO=1e-10 RD=20 RS=15 IS=1e-14
+.op
+.end

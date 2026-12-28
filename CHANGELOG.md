@@ -16,6 +16,8 @@ Changes on `main` since 0.2.0.
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
+- The MOS6 model (LEVEL=6, `src/devices/mos6`). As in ngspice 47 it has no AC
+  or noise routine.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6. A VERSION 4.6 card

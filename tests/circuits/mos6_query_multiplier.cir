@@ -1,0 +1,10 @@
+MOS6 instance queries with M=3, DTEMP and junction capacitances
+.model NMOD NMOS LEVEL=6 TPG=1 VTO=0.69486 KC=3.8921e-05 NC=1.1739 KV=0.91602 NV=0.87225 NVTH=0.4 PS=0.02 LAMBDA0=0.013333 LAMBDA1=0.0046901 SIGMA=0.01 GAMMA=0.60309 GAMMA1=0.05 PHI=1 TOX=1.98e-8 LD=0.1u NSUB=5e16 NSS=0 CJ=4.091e-4 MJ=0.307 PB=1.0 CJSW=3.078e-10 MJSW=1e-2 CGSO=3.93e-10 CGDO=3.93e-10 CGBO=1e-10 RD=20 RS=15 IS=1e-14
+Vdd vdd 0 3
+Vg g 0 1.3
+Vb b 0 -0.5
+Rl vdd d 5k
+M1 d g 0 b NMOD W=10u L=2u M=3 AD=20p AS=20p PD=24u PS=24u DTEMP=20 NRD=2 NRS=3
+.save all @m1[id] @m1[gm] @m1[gds] @m1[gmbs] @m1[gbd] @m1[gbs] @m1[ibd] @m1[ibs] @m1[is] @m1[ib] @m1[ig] @m1[vgs] @m1[vds] @m1[vbs] @m1[vbd] @m1[von] @m1[vdsat] @m1[rd] @m1[rs] @m1[sourceconductance] @m1[drainconductance] @m1[cbd0] @m1[cbs0] @m1[cbdsw0] @m1[cbssw0] @m1[temp] @m1[dtemp] @m1[m] @m1[w] @m1[l] @m1[ad] @m1[as] @m1[pd] @m1[ps] @m1[nrd] @m1[nrs] @m1[sourcevcrit] @m1[drainvcrit]
+.op
+.end

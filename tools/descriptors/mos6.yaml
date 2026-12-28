@@ -1,0 +1,60 @@
+model:
+  ngspice_prefix: "MOS6"
+  neospice_name: "mos6"
+  neospice_namespace: "mos6"
+  instance_struct: "MOS6instance"
+  model_struct: "MOS6model"
+  instance_tag: "sMOS6instance"
+  model_tag: "sMOS6model"
+  cpp_instance: "MOS6Instance"
+  cpp_model: "MOS6Model"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "d", field: "MOS6dNode" }
+    - { name: "g", field: "MOS6gNode" }
+    - { name: "s", field: "MOS6sNode" }
+    - { name: "b", field: "MOS6bNode" }
+  state_count: 17
+  state_base_field: "MOS6states"
+  next_instance_field: "MOS6nextInstance"
+  instances_field: "MOS6instances"
+  next_model_field: "MOS6nextModel"
+  model_ptr_field: "MOS6modPtr"
+  name_field: "MOS6name"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "mos6set.c"
+    load: "mos6load.c"
+    temp: "mos6temp.c"
+    getic: "mos6ic.c"
+    param: "mos6par.c"
+    mpar: "mos6mpar.c"
+    devsup: "mos6.c"
+  skip_files:
+    - "mos6ask.c"
+    - "mos6bindCSC.c"
+    - "mos6conv.c"
+    - "mos6del.c"
+    - "mos6init.c"
+    - "mos6mask.c"
+    - "mos6trun.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "MOS6setup"
+  temp_function: "MOS6temp"
+  load_function: "MOS6load"
+  geometry:
+    - { name: "W", field: "MOS6w", given: "MOS6wGiven", default: "1e-6" }
+    - { name: "L", field: "MOS6l", given: "MOS6lGiven", default: "1e-4" }
+    - { name: "AD", field: "MOS6drainArea", given: "MOS6drainAreaGiven", default: "0.0" }
+    - { name: "AS", field: "MOS6sourceArea", given: "MOS6sourceAreaGiven", default: "0.0" }
+    - { name: "PD", field: "MOS6drainPerimiter", given: "MOS6drainPerimiterGiven", default: "0.0" }
+    - { name: "PS", field: "MOS6sourcePerimiter", given: "MOS6sourcePerimiterGiven", default: "0.0" }
+    - { name: "NRD", field: "MOS6drainSquares", given: "MOS6drainSquaresGiven", default: "0.0" }
+    - { name: "NRS", field: "MOS6sourceSquares", given: "MOS6sourceSquaresGiven", default: "0.0" }
+    - { name: "M", field: "MOS6m", given: "MOS6mGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "nmos", flag_field: "MOS6type", flag_value: 1 }
+    - { spice_name: "pmos", flag_field: "MOS6type", flag_value: -1 }
+  charge_states: [5, 8, 11, 13, 15]  # qgs, qgd, qgb, qbd, qbs
