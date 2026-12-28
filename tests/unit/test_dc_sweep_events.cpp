@@ -24,6 +24,7 @@
 #include "event/kernel.hpp"
 #include "event/trace_writer.hpp"
 #include "framework/evt_trace.hpp"
+#include "framework/trace_text.hpp"
 #include "output/raw_writer.hpp"
 
 #include <cmath>
@@ -137,7 +138,7 @@ std::vector<std::string> texts(const std::vector<et::Record>& recs, bool driver_
 std::string first_difference(const std::vector<std::string>& g,
                              const std::vector<std::string>& n) {
     for (std::size_t i = 0; i < g.size() && i < n.size(); ++i)
-        if (g[i] != n[i])
+        if (!neospice::testing::trace_text_matches(g[i], n[i]))
             return "record " + std::to_string(i) + ":\n  golden " + g[i] + "\n  neo    " + n[i];
     if (g.size() != n.size())
         return "record counts differ: golden " + std::to_string(g.size()) + ", neo " +

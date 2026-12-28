@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "framework/comparator.hpp"
+#include "framework/trace_text.hpp"
 #include <limits>
 
 using namespace neospice;
@@ -566,4 +567,19 @@ TEST(Comparator, InterpolatesDistinctSubAttosecondSamplesWithoutSnapping) {
         EXPECT_FALSE(compare_transient(ref, actual, {1e-12, 1}).passed);
         EXPECT_FALSE(compare_transient(actual, ref, {1e-12, 1}).passed);
     }
+}
+
+// The allowance for another C library covers hexadecimal values only.
+TEST(TraceText, OnlyHexadecimalValuesMayDifferWithinTheTolerance) {
+    using neospice::testing::trace_text_matches;
+    const std::string g = R"({"r":"trunc","order":2,"delta":"0x1.69821af158542p-34"})";
+    const std::string last_digit = R"({"r":"trunc","order":2,"delta":"0x1.69821af15854ap-34"})";
+    const std::string far = R"({"r":"trunc","order":2,"delta":"0x1.6982p-34"})";
+    const std::string order = R"({"r":"trunc","order":1,"delta":"0x1.69821af158542p-34"})";
+    EXPECT_TRUE(trace_text_matches(g, g, 0.0));
+    EXPECT_FALSE(trace_text_matches(g, last_digit, 0.0));
+    EXPECT_TRUE(trace_text_matches(g, last_digit, 1e-12));
+    EXPECT_FALSE(trace_text_matches(g, far, 1e-12));
+    EXPECT_FALSE(trace_text_matches(g, order, 1e-12));
+    EXPECT_FALSE(trace_text_matches(g, g + "x", 1e-12));
 }

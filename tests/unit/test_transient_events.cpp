@@ -28,6 +28,7 @@
 #include "event/model.hpp"
 #include "event/trace_writer.hpp"
 #include "framework/evt_trace.hpp"
+#include "framework/trace_text.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -119,7 +120,7 @@ std::string compare_traces(const std::string& golden, const std::string& neo, bo
     const std::vector<std::string> n = tran_part(et::read_trace(neo), noncon);
     if (g.empty()) return "golden has no tran_plan";
     for (std::size_t i = 0; i < g.size() && i < n.size(); ++i)
-        if (g[i] != n[i])
+        if (!neospice::testing::trace_text_matches(g[i], n[i]))
             return "record " + std::to_string(i) + " after the first tran_plan:\n  golden " +
                    g[i] + "\n  neo    " + n[i];
     if (g.size() != n.size())
