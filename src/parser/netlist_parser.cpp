@@ -43,6 +43,7 @@
 #include <optional>
 #include "devices/tline.hpp"
 #include "devices/ltra.hpp"
+#include "devices/urc.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
 #include <functional>
@@ -73,6 +74,7 @@ static void card_error(const char* fmt, ...) {
 }
 
 static void refuse_event_instances(const ParseState& state);
+static void parse_urc_card(ParseState& state, const TokenizedLine& line, const ModelCard* model);
 static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line);
 
 // A card at the top level of a file read through .include or .lib. If it
@@ -99,7 +101,7 @@ struct CardCheckpoint {
     int32_t nodes = 0;
     std::size_t devices = 0;
     std::size_t ccvs = 0, cccs = 0, poly_ccvs = 0, poly_cccs = 0, coupled = 0;
-    std::size_t vswitches = 0, cswitches = 0, ltras = 0, asrcs = 0;
+    std::size_t vswitches = 0, cswitches = 0, ltras = 0, urcs = 0, asrcs = 0;
     std::unordered_map<char, std::size_t> parsed;
 };
 } // namespace
@@ -127,6 +129,7 @@ static CardCheckpoint card_checkpoint(const ParseState& state) {
     cp.vswitches = state.deferred_vswitches.size();
     cp.cswitches = state.deferred_cswitches.size();
     cp.ltras = state.deferred_ltras.size();
+    cp.urcs = state.deferred_urcs.size();
     cp.asrcs = state.deferred_asrcs.size();
     for (const auto& [prefix, elements] : state.parsed_elements)
         cp.parsed[prefix] = elements.size();
@@ -149,6 +152,7 @@ static bool restore_card_checkpoint(ParseState& state, const CardCheckpoint& cp)
     truncate_to(state.deferred_vswitches, cp.vswitches);
     truncate_to(state.deferred_cswitches, cp.cswitches);
     truncate_to(state.deferred_ltras, cp.ltras);
+    truncate_to(state.deferred_urcs, cp.urcs);
     truncate_to(state.deferred_asrcs, cp.asrcs);
     for (auto& [prefix, elements] : state.parsed_elements) {
         const auto it = cp.parsed.find(prefix);
@@ -3594,6 +3598,106 @@ static void read_device_card_heads(ParseState& state) {
     }
 }
 
+// Uname <node> <node> <node> <model> [l=<val>] [n=<val>] (ngspice 47 inp2u.c).
+static void parse_urc_card(ParseState& state, const TokenizedLine& line, const ModelCard* model) {
+    const auto& tokens = line.tokens;
+    if (tokens.size() < 5)
+        card_error("Line %d: %s: a U card needs three nodes and a URC model", line.line_number,
+                   tokens[0].c_str());
+    ParseState::DeferredUrc u;
+    u.name = tokens[0];
+    u.pos = state.node_raw(tokens[1]);
+    u.neg = state.node_raw(tokens[2]);
+    u.gnd = state.node_raw(tokens[3]);
+    if (model == nullptr)
+        card_error("Line %d: %s: Unable to find definition of model %s", line.line_number,
+                   tokens[0].c_str(), tokens[4].c_str());
+    if (to_lower(model->type) != "urc")
+        card_error("Line %d: %s: incorrect model type: model '%s' is of type '%s', not URC",
+                   line.line_number, tokens[0].c_str(), tokens[4].c_str(), model->type.c_str());
+    u.model_name = to_lower(tokens[4]);
+    if (!state.urc_models.count(u.model_name))
+        state.urc_models.emplace(u.model_name, to_urc_model(*model));
+    u.designator_pos = line.designator_pos;
+
+    // INPdevParse: an optional leading number, which INP2U ignores, then
+    // "keyword value" pairs of URCpTable; '=' separates like a space.
+    std::vector<std::string> words;
+    for (std::size_t i = 5; i < tokens.size(); ++i) {
+        const std::string& token = tokens[i];
+        const std::size_t eq = token.find('=');
+        if (eq == std::string::npos) {
+            words.push_back(token);
+            continue;
+        }
+        if (eq > 0) words.push_back(token.substr(0, eq));
+        if (eq + 1 < token.size()) words.push_back(token.substr(eq + 1));
+    }
+    const auto number = [&](const std::string& text) {
+        if (text.size() >= 2 && ((text.front() == '{' && text.back() == '}') ||
+                                 (text.front() == '\'' && text.back() == '\'')))
+            return eval_expression(text.substr(text.front() == '{' ? 0 : 1,
+                                               text.size() - (text.front() == '{' ? 0 : 2)),
+                                   state.params);
+        return parse_spice_number(text);
+    };
+    std::size_t i = 0;
+    if (i < words.size()) {
+        try {
+            number(words[i]);
+            ++i;
+        } catch (const ParseError&) {
+        }
+    }
+    for (; i < words.size(); ++i) {
+        const std::string key = to_lower(words[i]);
+        if (key == "pos_node" || key == "neg_node" || key == "gnd")
+            card_error("Line %d: %s: no such parameter on this device or parameter is missing",
+                       line.line_number, tokens[0].c_str());
+        if (key != "l" && key != "n")
+            card_error("Line %d: %s: unknown parameter (%s)", line.line_number, tokens[0].c_str(),
+                       key.c_str());
+        const double value = i + 1 < words.size() ? number(words[++i]) : 0.0;
+        if (key == "l") {
+            u.length = value;
+        } else {
+            // INPgetValue, IF_INTEGER.
+            u.lumps = static_cast<int>(std::floor(0.5 + value));
+            u.lumps_given = true;
+        }
+    }
+    state.deferred_urcs.push_back(std::move(u));
+}
+
+// The elements of the URC lines. ngspice 47 builds them in URCsetup, which
+// runs before the setup of every other device type and after .nodeset and .ic
+// are read: their nodes follow the nodes of the deck and come before the
+// current equations. URCsetup walks its lists of models and instances from
+// the last created one (CKTmodCrt and CKTcrtElt link at the head).
+static void expand_urc_lines(ParseState& state) {
+    auto& lines = state.deferred_urcs;
+    if (lines.empty()) return;
+    std::unordered_map<std::string, int> model_order;
+    for (const auto& u : lines)
+        model_order.emplace(u.model_name, static_cast<int>(model_order.size()));
+    std::reverse(lines.begin(), lines.end());
+    std::stable_sort(lines.begin(), lines.end(), [&](const auto& a, const auto& b) {
+        return model_order.at(a.model_name) > model_order.at(b.model_name);
+    });
+    for (const auto& u : lines) {
+        auto line = std::make_unique<UrcLine>(u.name, u.pos, u.neg, u.gnd, u.length, u.lumps,
+                                              u.lumps_given, u.model_name,
+                                              state.urc_models.at(u.model_name));
+        line->set_designator_pos(u.designator_pos);
+        line->expand(state.ckt, [&](Device& dev, const std::string& model_key) {
+            set_model_setup_order(state, dev, model_key);
+            dev.set_designator_pos(u.designator_pos);
+        });
+        state.ckt.add_device(std::move(line));
+    }
+    lines.clear();
+}
+
 // ---------------------------------------------------------------------------
 // Pass 2: Parse element lines and dot commands
 // ---------------------------------------------------------------------------
@@ -4870,7 +4974,20 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         ": digital interface device '" + tokens[0] +
                         "' (PSpice N device) is not supported. See docs/capabilities.md.");
                 }
-                if (elem_type == 'u' && is_digital_primitive_card(tokens)) {
+                // INP2U: the model follows the three nodes. ngspice 47
+                // translates only the digital U cards of a subcircuit whose
+                // elements are all digital (u_instances, inpcompat.c); every
+                // other U card is a URC line.
+                if (elem_type == 'u') {
+                    const ModelCard* model =
+                        tokens.size() > 4 ? ensure_model(state, to_lower(tokens[4])) : nullptr;
+                    if ((model != nullptr && to_lower(model->type) == "urc") ||
+                        !is_digital_primitive_card(tokens)) {
+                        parse_urc_card(state, line, model);
+                        continue;
+                    }
+                }
+                if (elem_type == 'u') {
                     throw UnsupportedInputError(
                         "Line " + std::to_string(line.line_number) +
                         ": digital primitive '" + tokens[0] + "' (" + tokens[1] +
@@ -4894,10 +5011,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // has no implementation, so the deck cannot run as written.
                 // 47 needs a .model for each of them (inp2n.c "could not find
                 // a valid modelname", inp2p.c and inp2y.c "model name is not
-                // found", inp2u.c INPgetMod). A card that names no defined
+                // found"). A card that names no defined
                 // model is one 47 cannot build either, so it is an ordinary
                 // card error rather than missing neospice support.
-                static const std::string unimplemented = "npuy";
+                static const std::string unimplemented = "npy";
                 if (unimplemented.find(elem_type) != std::string::npos) {
                     const std::string message =
                         "Line " + std::to_string(line.line_number) +
@@ -7309,6 +7426,7 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
     }
 
     apply_node_parm_cards(state);
+    expand_urc_lines(state);
 }
 
 // Helper: case-insensitive prefix test starting at offset `off` in `s`.

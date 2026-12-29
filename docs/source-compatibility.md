@@ -154,7 +154,7 @@ neospice stops with an error. It never runs these with a different meaning.
   ([detail](#source-waveform-defaults-and-source-stepping)).
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
-- TEMPER expressions on LTRA models, and an L card with a TEMPER expression
+- TEMPER expressions on LTRA and URC models, and an L card with a TEMPER expression
   in PSpice mode.
 - A model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
@@ -533,9 +533,9 @@ the whole deck for some such defects, neospice does not.
   `transil_ST.lib`).
 - Exceptions: a card neospice cannot simulate but 47 may build stays fatal
   everywhere, e.g. an XSPICE A card with its model, a PSpice digital
-  primitive, and an N, P, U or Y card that names a defined `.model`. An N, P,
-  U or Y card that names no defined `.model` cannot be built by 47 either
-  (`inp2n.c`, `inp2p.c`, `inp2u.c`, `inp2y.c`), so it is ignored like other
+  primitive, and an N, P or Y card that names a defined `.model`. An N, P or
+  Y card that names no defined `.model` cannot be built by 47 either
+  (`inp2n.c`, `inp2p.c`, `inp2y.c`), so it is ignored like other
   library text. X cards, `.include`/`.lib` failures and `.subckt`/`.ends`
   defects follow the rules below.
 - A subcircuit body is used only when a reached X card instantiates it,
@@ -637,6 +637,14 @@ the LTRAmPTable keywords; `HALFCONTROL`, `FULLCONTROL`, `CHOPREL` and
 use linear interpolation and compact its history, as `ltrasetup.c` and
 `LTRAaccept` do.
 
+**URC lines.** `U1 n1 n2 ncommon model [L=len] [N=lumps]` with a `URC` model.
+neospice adds the elements and nodes `URCsetup` creates, in its order and with
+its names, so raw files list the nodes `u1#hi1`, `u1#lo1` and so on as in 47.
+`N` is rounded, `L` defaults to 0, a bare number after the model is ignored,
+and another keyword (`M` included) fails with "unknown parameter (x)". In
+PSpice mode the digital `U` cards of a subcircuit are translated first
+([PSpice U devices](#pspice-u-devices)); every other `U` card is a URC line.
+
 #### Model VERSION and LEVEL selection
 
 `inpdomod.c` picks the BSIM3, BSIM4 and HiSIM_HV implementation from the
@@ -678,8 +686,8 @@ library text at the top level of an included file and of a `.lib` section:
 47 rejects the deck and neospice gives 47's operating point for the deck
 without the line; both reject the same line in the deck itself and in an
 instantiated body. `InputErrorParity.UnsupportedLibraryCardStaysFatal` checks
-that a URC card with its model, which 47 builds, stays fatal at the top level
-of an included file. An audit of the BOTH_FAIL corpus fixtures (81 error
+that a URC card whose model has a TEMPER expression, which 47 builds, stays
+fatal at the top level of an included file. An audit of the BOTH_FAIL corpus fixtures (81 error
 groups, about 530 reruns) found 47 failing on every sampled deck; no sampled
 fixture is one that 47 builds and neospice rejects.
 

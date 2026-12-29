@@ -60,6 +60,7 @@ bool Circuit::runs_xspice_blocks() const {
 static int ngspice_devices_index(NgspiceDeviceType type) {
     using T = NgspiceDeviceType;
     switch (type) {
+    case T::urc:       return 0;
     case T::asrc:      return 1;
     case T::bjt:       return 2;
     case T::bsim3:     return 5;

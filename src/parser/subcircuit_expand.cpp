@@ -175,6 +175,8 @@ int node_count_for_element(char elem_type) {
             return 3;  // Z (MESFET/HFET) has 3 node tokens (D G S)
         case 't': case 'o':
             return 4;  // T (transmission line) and O (LTRA) have 4 node tokens
+        case 'u':
+            return 3;  // U (uniform RC line): n1 n2 n-common
         case 's':
             return 4;  // S (voltage switch): n+ n- nc+ nc-
         case 'w':
@@ -793,6 +795,7 @@ std::unordered_set<std::string> collect_internal_nodes(
         } else {
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
                                          : node_count_for_element(elem_type);
+            if (elem_type == 'u' && is_pspice_digital_primitive(line.tokens)) ncount = 0;
 
             // E/G POLY: only 2 output nodes, then POLY(N) + 2*N control node
             // atoms. Handles control pairs as "(cp,cn)", "(cp cn)", bare
@@ -1666,6 +1669,14 @@ std::vector<TokenizedLine> expand_instance(
 
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
                                          : node_count_for_element(elem_type);
+
+            // A digital primitive stays as written for its diagnostic, unless
+            // the card is a URC line with a node named like a primitive.
+            if (elem_type == 'u' && is_pspice_digital_primitive(line.tokens)) {
+                const std::string model =
+                    line.tokens.size() > 4 ? to_lower(line.tokens[4]) : std::string();
+                if (!resolve_model(model) && !global_model_names.count(model)) ncount = 0;
+            }
 
             // Q cards can also name their model after three terminals.
             // MOS terminal counts above follow the reference's positional

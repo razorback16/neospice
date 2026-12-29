@@ -40,7 +40,7 @@ void label_columns(Result& r, Voltages& voltages, Currents& currents) {
 }
 
 // `circuit` is a deck without its analysis card and .end; `analysis` is one
-// .op, .dc, .ac or .tran card (options cards may precede it). The time points
+// .op, .dc, .ac, .tran or .noise card (options cards may precede it). The time points
 // must be equal bit for bit and the vector names the same; `tol` bounds the
 // values. The title line of the messages names the deck.
 inline void expect_match(const std::string& circuit, const std::string& analysis,
@@ -110,6 +110,13 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
             ASSERT_EQ(actual.time, expected.time);
             EXPECT_EQ(actual.signal_names(), expected.signal_names());
             check(compare_transient(expected, actual, tol));
+        } else if (kind == ".noise") {
+            const auto expected = ngspice.run_noise(path);
+            ASSERT_FALSE(expected.frequency.empty()) << ngspice.diagnostics();
+            auto ckt = sim.load(path);
+            const auto run = sim.run(ckt);
+            ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+            check(compare_noise(expected, std::get<NoiseResult>(run.analysis), tol));
         } else {
             FAIL() << "unknown analysis card " << kind;
         }

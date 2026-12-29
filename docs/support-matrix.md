@@ -44,6 +44,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS6                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
+| U (URC)               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 
@@ -123,7 +124,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 261 cells: **125 reference-verified**, 0 exercised only, 0 explicitly rejected, **136 with no coverage**.
+Of 270 cells: **130 reference-verified**, 0 exercised only, 0 explicitly rejected, **140 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -577,6 +578,25 @@ device does not appear as one. Known restrictions:
 | transient | `V` | `LTRAValidation.TransientRLC` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | transient | `V` | `LTRAValidation.TransientReflectingLinesMatchNgspice47` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | ac | `V` | `LTRAValidation.ACFrequencyResponseAllLineTypes` | `tests/devices/ltra/test_ltra_compare.cpp` |
+
+#### U (URC)
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| dc_op | `V` | `Urc.CardForms` | `tests/unit/test_urc.cpp` |
+| dc_op | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| dc_op | `V` | `Urc.SubcircuitAndSharedCommonNode` | `tests/unit/test_urc.cpp` |
+| dc_sweep | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| dc_sweep | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| transient | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| transient | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| transient | `V` | `Urc.SubcircuitAndSharedCommonNode` | `tests/unit/test_urc.cpp` |
+| ac | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| ac | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| ac | `V` | `Urc.SubcircuitAndSharedCommonNode` | `tests/unit/test_urc.cpp` |
+| noise | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| noise | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
 
 #### VBIC
 

@@ -20,6 +20,7 @@ Changes on `main` since 0.2.0.
 - The XSPICE part models `capacitoric`, `inductoric`, `core`, `lcouple`,
   `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and
   `zener` on `A` cards.
+- The uniform RC line: a `U` card with a `URC` model.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
