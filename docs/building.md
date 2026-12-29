@@ -120,7 +120,7 @@ Classify new reference helpers in `tools/support_matrix.py`.
 The browser gallery bridge supplies circuit-level coverage.
 
 Native, binding and packaging changes trigger Python 3.12 wheel builds and API
-tests on Linux x86_64/ARM64 and macOS 14 ARM64.
+tests on Linux x86_64/ARM64 and macOS 15 ARM64.
 Release tags and manual wheel builds cover Python 3.10–3.14.
 Only release tags publish to PyPI.
 

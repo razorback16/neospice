@@ -2,9 +2,10 @@
 
 Notable changes per release. Dates are year-month-day.
 
-## Unreleased
+## 0.3.0 (2026-12-28)
 
-Changes on `main` since 0.2.0.
+Digital and mixed-signal simulation, and every device model of a default ngspice
+47 build. See the [0.3.0 release notes](docs/release-0.3.md).
 
 ### Added
 
@@ -90,6 +91,9 @@ Changes on `main` since 0.2.0.
 
 ### Changed
 
+- The macOS wheels need macOS 15 or later (Apple Silicon); 0.2.0 needed macOS 14.
+- The source distribution leaves out the recorded evidence (`docs/evidence`) and
+  the paper.
 - A transient whose operating point needs OPtran starts from the state of OPtran's
   last point, as in ngspice 47; it started from an older one. OPtran takes 47's
   default step and final time in every circuit.

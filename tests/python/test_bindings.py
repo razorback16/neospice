@@ -503,4 +503,4 @@ C1 out 0 1n
 
     def test_version(self):
         assert hasattr(neospice, "__version__")
-        assert neospice.__version__ == "0.2.0"
+        assert neospice.__version__ == "0.3.0"

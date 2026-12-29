@@ -25,7 +25,7 @@ supported behavior. Final publication evidence must cover the selected release.
 - **CI on `main`:** the last run (December 12) passed the C++, Python, migration
   and WebAssembly tests and failed the check that no test is skipped. The test
   that skipped now uses a deck that does not depend on rounding; a CI run has to
-  confirm it. The macOS wheel job gets no runner for the `macos-14` label.
+  confirm it. The macOS wheels are built on `macos-15`.
 
 ## Remaining work
 
@@ -34,7 +34,7 @@ supported behavior. Final publication evidence must cover the selected release.
 | Numerical coverage | Open | Extend model-option and transient coverage. Resolve or explicitly scope the findings below. | Engineering (J3) |
 | Corpus | **Done for `cf883ba`** | [Final run](evidence/ieee-access/2026-11-11-corpus/README.md) and [reference stability](evidence/ieee-access/2026-11-11-reference-stability/README.md). A [later run](evidence/corpus/2026-12-14-full-run-v2/README.md) includes the digital cases. | — |
 | Performance | **Done for `cf883ba`** | [Final benchmark](evidence/ieee-access/2026-11-11-benchmark/README.md). | — |
-| CI on `main` | Fixed, not yet confirmed | Confirm a green CI run on `main`. Restore a runner for the macOS wheel job (`macos-14` gets none). | Engineering |
+| CI on `main` | Fixed, not yet confirmed | Confirm a green CI run on `main`. | Engineering |
 | Attribution | Open: residual risk | See the [audit](joss-attribution-audit.md). Closed on November 4: A1 BTF label, A2 Sparse 1.3 notice, A3 ngspice Modified BSD text, A4 wheel license file, A7 sdist agent files. Author decisions: A5 keep the vendor models with their notices for non-commercial testing (`NOTICE` §11); A6 no corpus archive. Open: six of the seven vendor files have no explicit redistribution grant (only `lm358_ns.lib` has one), and the wheel inventory must be rechecked per release (A4 follow-up). | User (A5 residual risk); engineering (A4 follow-up) |
 | Research use | Open | Supply one research use of the engine. Outside reuse of the circuits is documented in the paper. | User |
 | Eligibility | Met; development-spread risk remains | Author statement: public since GitHub creation on 2026-04-18 (six months completed 2026-10-18). Third-party evidence: public at least since 2026-05-02 23:03 UTC (first star) and never made private since (six months completed 2026-11-02). Risk: commit concentration (about 87% of source insertions before May 3), no July commits, no issues or PRs. See the [history audit](joss-public-history.md). | User (paper narrative on commit concentration) |

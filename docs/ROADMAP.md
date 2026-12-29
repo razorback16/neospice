@@ -3,7 +3,7 @@
 This roadmap separates delivered APIs from planned extensions and research
 proposals. The [capabilities guide](capabilities.md) describes supported
 behavior; the [support matrix](support-matrix.md) records reference coverage.
-Release details are in [0.2.0 notes](release-0.2.md).
+Release details are in [0.3.0 notes](release-0.3.md).
 
 ## Direction: one unified simulator
 
@@ -20,7 +20,7 @@ multi-domain scheduler and Verilog-A follow in the proposals below.
 | Area | Current implementation | Guide |
 |---|---|---|
 | Native simulation | C++20 library and CLI; DC, transient, AC, noise, TF, sensitivity, pole-zero, Fourier, and measurements | [Capabilities](capabilities.md) |
-| Python | nanobind bindings, NumPy results, convenience functions, typed circuit construction; release wheel targets for CPython 3.10–3.14 on Linux x86_64/ARM64 and macOS 14+ ARM64 | [Build and install](building.md) |
+| Python | nanobind bindings, NumPy results, convenience functions, typed circuit construction; release wheel targets for CPython 3.10–3.14 on Linux x86_64/ARM64 and macOS 15+ ARM64 | [Build and install](building.md) |
 | Circuit API | Node/device handles, typed builders, introspection, file-based library inclusion and subcircuit instantiation | [Programmatic circuits](programmatic-hierarchy-api.md) |
 | Parallel studies | Bounded worker pool, parameter/device/temperature overrides, seeded Gaussian/uniform Monte Carlo, correlation, and scalar statistics | [Parallel studies](parallel-studies.md) |
 | Gradients | DC adjoint Jacobians for R/C/L and independent-source values; linear AC complex derivatives | [Adjoint gradients](adjoint-gradients.md) |
