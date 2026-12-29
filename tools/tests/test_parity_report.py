@@ -6,6 +6,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from parity_report import ModelScanner, reachable_rejections  # noqa: E402
 
 
+def scan(tmp_path, deck, lib=None):
+    if lib is not None:
+        (tmp_path / 'lib.txt').write_text(lib)
+    return reachable_rejections(ModelScanner().parse(deck, tmp_path, 'deck'))[0]
+
+
 def test_only_reachable_uses_count(tmp_path):
     lib = """.subckt used a b
 A1 a b dig
