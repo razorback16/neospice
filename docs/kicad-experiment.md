@@ -366,6 +366,10 @@ is UNSTABLE when a perturbed reference result fails the corpus comparison
 against the unperturbed one in either direction, or when ngspice 47 fails on a
 perturbed deck. The rule ignores the neospice result.
 
+A control guards this result. The unperturbed deck must reproduce the reference
+of the run in the same place. If it does not, the fixture is CONTROL_FAILED, not
+UNSTABLE, and the tool exits with an error.
+
 `tools/parity_report.py` combines the run, the stability output and
 `tools/ngspice47_corpus_defects.json`, the list of proven ngspice 47 defects.
 Each defect has a pattern. A fixture belongs to a defect when a card reachable

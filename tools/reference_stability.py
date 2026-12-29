@@ -15,6 +15,10 @@ perturbed reference result disagrees with the unperturbed one under the corpus
 comparison rule (compare_values, applied in both directions over the signals the
 corpus compared), or when ngspice 47 fails on a perturbed deck. The rule is fixed
 here and is applied to every fixture in the same way, whatever neospice returned.
+
+A control guards the UNSTABLE result: the unperturbed deck, run in the same place
+and way, must reproduce the corpus reference. When it does not, the state is
+CONTROL_FAILED, which says nothing about the fixture, and the tool exits with 1.
 """
 import argparse
 from collections import Counter
@@ -83,6 +87,27 @@ def compared(values, required):
     return {k: v for k, v in values.items() if k in required or not is_internal_var(k)}
 
 
+def agrees(values, base):
+    """The corpus comparison in both directions, and the details of the first."""
+    forward, details = compare_values(values, base)
+    backward, _ = compare_values(base, values)
+    return forward and backward, details
+
+
+def simulate(work, name, deck_text, ngspice, env, timeout):
+    """Run ngspice 47 on the deck text; return (operating point or None, return code)."""
+    deck = work / f'{name}.cir'
+    raw = work / f'{name}.raw'
+    deck.write_text(deck_text)
+    raw.unlink(missing_ok=True)
+    try:
+        proc = subprocess.run([str(ngspice), '-n', '-D', 'ngbehavior=psa', '-b', str(deck), '-r', str(raw)],
+                              cwd=work, env=env, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return None, 'timeout'
+    return (parse_raw_file(raw, require_operating_point=True) if raw.exists() else None), proc.returncode
+
+
 def check_fixture(comparison_path, output, ngspice, env, timeout):
     case_dir = comparison_path.parent
     record = json.loads(comparison_path.read_text())
@@ -105,28 +130,23 @@ def check_fixture(comparison_path, output, ngspice, env, timeout):
         if not changed:
             entry['state'] = 'NOT_APPLICABLE'
             continue
-        deck = work / f'{kind}.cir'
-        raw = work / f'{kind}.raw'
-        deck.write_text(deck_text)
-        raw.unlink(missing_ok=True)
-        try:
-            proc = subprocess.run([str(ngspice), '-n', '-D', 'ngbehavior=psa', '-b', str(deck), '-r', str(raw)],
-                                  cwd=work, env=env, capture_output=True, timeout=timeout)
-            values = parse_raw_file(raw, require_operating_point=True) if raw.exists() else None
-            entry['returncode'] = proc.returncode
-        except subprocess.TimeoutExpired:
-            values, entry['returncode'] = None, 'timeout'
+        values, entry['returncode'] = simulate(work, kind, deck_text, ngspice, env, timeout)
         if not values:
             entry['state'] = 'REFERENCE_FAILED'
             unstable = True
             continue
-        moved = compared(values, required)
-        forward, details = compare_values(moved, base)
-        backward, _ = compare_values(base, moved)
-        entry['state'] = 'STABLE' if forward and backward else 'MOVED'
+        same, details = agrees(compared(values, required), base)
+        entry['state'] = 'STABLE' if same else 'MOVED'
         if entry['state'] == 'MOVED':
             unstable = True
             entry['worst'] = [d for d in details if not d['ok']][:5]
+    if unstable:
+        values, returncode = simulate(work, 'control', text, ngspice, env, timeout)
+        reproduced = bool(values) and agrees(compared(values, required), base)[0]
+        row['control'] = dict(returncode=returncode, reproduced=reproduced)
+        if not reproduced:
+            row['state'] = 'CONTROL_FAILED'
+            return row
     probed = any(p['state'] != 'NOT_APPLICABLE' for p in row['perturbations'].values())
     row['state'] = 'UNSTABLE' if unstable else 'STABLE' if probed else 'NOT_PROBED'
     return row
@@ -141,7 +161,9 @@ def main():
     parser.add_argument('--jobs', type=int, default=8)
     parser.add_argument('--timeout', type=float, default=120)
     args = parser.parse_args()
-    env = runtime_environment(args.spinit)
+    # ngspice runs in each fixture's own directory.
+    args.output, args.ngspice = args.output.resolve(), args.ngspice.resolve()
+    env = runtime_environment(args.spinit.resolve())
     args.output.mkdir(parents=True, exist_ok=False)
     paths = sorted(args.run.resolve().glob('cases/*/*/comparison.json'))
     counts = Counter()
@@ -157,6 +179,9 @@ def main():
     write_json(args.output / 'summary.json', summary)
     for item in summary['counts']:
         print(item['variant'], item['state'], item['corpus_status'], item['n'])
+    failed = sum(item['n'] for item in summary['counts'] if item['state'] == 'CONTROL_FAILED')
+    if failed:
+        sys.exit(f'{failed} fixtures: the unperturbed deck did not reproduce the corpus reference')
 
 
 if __name__ == '__main__':
