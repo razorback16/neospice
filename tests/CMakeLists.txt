@@ -130,6 +130,7 @@ add_executable(neospice_tests
     unit/test_xspice_analog_sources.cpp
     unit/test_xspice_analog_xtradev.cpp
     unit/test_external_code.cpp
+    unit/test_temp_card.cpp
     unit/test_include.cpp
     unit/test_lib.cpp
     unit/test_pdk_integration.cpp
@@ -314,6 +315,7 @@ add_subdirectory(devices/hisimhv1)
 add_subdirectory(devices/mos_default_wl)
 add_subdirectory(devices/bsimsoi)
 add_subdirectory(devices/vdmos)
+add_subdirectory(devices/self_heating)
 
 # Required corpus regression; its PSpice mode stays in its own process.
 add_executable(test_rff70n06 unit/test_rff70n06.cpp framework/ngspice_runner.cpp)

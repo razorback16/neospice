@@ -46,7 +46,8 @@ substitute the limit, because no reference exists to validate it.
   `diosetup.c`.
 - The element line accepts `AREA`, `PJ`/`PERIM`, `W`, `L`, `M`, `OFF`, `TEMP`,
   `DTEMP`, `IC` and the level 3 metal/poly geometry (`LM`, `LP`, `WM`, `WP`).
-  The programmatic builder accepts the same geometry. `THERMAL` is rejected.
+  The programmatic builder accepts the same geometry. `THERMAL` is a flag and takes
+  no value ([self-heating](source-compatibility.md#self-heating-of-the-vdmos-and-the-diode)).
 - Model `LEVEL` 1 and 3 are supported. `LEVEL=2` is rejected, as in 47.
 - `EF` and `TIKF` are not 47 parameters and give the "unrecognized parameter"
   warning.

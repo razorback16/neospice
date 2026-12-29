@@ -14,12 +14,17 @@ std::string to_lower(const std::string& s) {
     std::transform(result.begin(), result.end(), result.begin(), ::tolower);
     return result;
 }
+
+// INPlookMod: whether a .model card defines `token`.
+bool names_model(const ParseContext& ctx, const std::string& token) {
+    return ctx.models.count(token) != 0 || ctx.models.count(to_lower(token)) != 0;
+}
 } // anonymous namespace
 
 std::unique_ptr<ParsedElement> parse_diode_element(
     const std::vector<std::string>& tokens, ParseContext& ctx)
 {
-    // D name anode cathode modelname [area=.. pj=.. m=.. ic=.. temp=.. dtemp=..]
+    // D name anode cathode [tj] modelname [area=.. pj=.. m=.. ic=.. temp=.. dtemp=..]
     if (tokens.size() < 4) {
         ctx.error("Diode requires name, anode, cathode, modelname");
         return nullptr;
@@ -28,21 +33,27 @@ std::unique_ptr<ParsedElement> parse_diode_element(
     dd->name = tokens[0];
     dd->anode = ctx.node(tokens[1]);
     dd->cathode = ctx.node(tokens[2]);
-    dd->model_name = tokens[3];
+    // INP2D: the model is the first name after the two nodes that a .model
+    // card defines, and one more node, tj, can stand before it.
+    std::size_t model_at = 3;
+    if (tokens.size() > 4 && !names_model(ctx, tokens[3]) && names_model(ctx, tokens[4])) {
+        dd->tj = ctx.node(tokens[3]);
+        model_at = 4;
+    }
+    dd->model_name = tokens[model_at];
     dd->line_number = ctx.line_number;
     // Instance parameters follow ngspice 47's DIOpTable (dio.c). Every value
     // goes through the SPICE number parser so scale suffixes are honored, and
     // each parameter records that it was given: ngspice 47 diosetup.c lets an
     // explicit AREA=1 or PJ=0 override the model's AREA/PJ.
-    for (size_t i = 4; i < tokens.size(); ++i) {
+    for (size_t i = model_at + 1; i < tokens.size(); ++i) {
         auto eq = tokens[i].find('=');
         if (eq == std::string::npos) {
             const std::string flag = to_lower(tokens[i]);
             if (flag == "off") {
                 dd->geom.off = true;
             } else if (flag == "thermal") {
-                ctx.error("Diode '" + dd->name +
-                          "': self-heating (THERMAL) is not supported");
+                dd->geom.thermal = true;
             } else {
                 // Unlabeled number after the model name: area factor
                 // (inp2d.c "waslead").
@@ -73,7 +84,9 @@ std::unique_ptr<ParsedElement> parse_diode_element(
         else if (key == "ic")   { dd->ic_vd = v; dd->ic_vd_given = true; }
         else if (key == "off")  dd->geom.off = (v != 0.0);
         else if (key == "thermal")
-            ctx.error("Diode '" + dd->name + "': self-heating (THERMAL) is not supported");
+            // THERMAL is a flag (IF_FLAG): INPgetValue reads no value for it,
+            // so the value is an unknown keyword.
+            ctx.error("Diode '" + dd->name + "': thermal: unknown parameter (" + text + ")");
         else
             // ngspice 47 INPdevParse (inpdpar.c): a keyword missing from
             // DIOpTable (dio.c) fails the card.
@@ -128,9 +141,7 @@ void resolve_diodes(
             else if (key == "lp") { geom.lp = value; geom.lp_given = true; }
             else if (key == "wm") { geom.wm = value; geom.wm_given = true; }
             else if (key == "wp") { geom.wp = value; geom.wp_given = true; }
-            else if (key == "thermal")
-                throw ParseError("Line " + std::to_string(dd.line_number) + ": diode '" +
-                                 dd.name + "': self-heating (THERMAL) is not supported");
+            else if (key == "thermal") geom.thermal = true;
             // sens_area requests sensitivity analysis only.
         }
         const auto& line = dd.geom;
@@ -144,10 +155,11 @@ void resolve_diodes(
         if (line.wm_given) { geom.wm = line.wm; geom.wm_given = true; }
         if (line.wp_given) { geom.wp = line.wp; geom.wp_given = true; }
         if (line.off) geom.off = true;
+        if (line.thermal) geom.thermal = true;
         if (line.temp) geom.temp = line.temp;
         if (line.dtemp) geom.dtemp = line.dtemp;
         if (dd.ic_vd_given) { ic_vd = dd.ic_vd; ic_vd_given = true; }
-        auto dev = DIODevice::make(dd.name, dd.anode, dd.cathode, geom, *card_it->second);
+        auto dev = DIODevice::make(dd.name, dd.anode, dd.cathode, geom, *card_it->second, dd.tj);
         dev->set_ngspice_setup_order(it->second.effective_setup_order(), dd.parse_order);
         if (ic_vd_given) {
             dev->set_ic(ic_vd, ic_vd_given);

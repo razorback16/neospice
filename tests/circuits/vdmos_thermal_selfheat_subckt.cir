@@ -1,8 +1,7 @@
-VDMOS self-heating inside a subcircuit, unsupported
-* Same rejection as vdmos_thermal_selfheat.cir, but reached through subcircuit
-* expansion. mos_terminal_count treats `thermal` as a terminator when counting
-* nodes, so the flag has to survive expansion for the rejection to fire on the
-* expanded instance (x1.m1) rather than the deck silently solving isothermally.
+VDMOS self-heating inside a subcircuit
+* vdmos_thermal_selfheat.cir through subcircuit expansion. mos_terminal_count
+* treats `thermal` as a terminator when it counts nodes, and the flag has to
+* reach the expanded instance x1.m1.
 Vd1 d 0 2
 Vg1 g 0 1.5
 X1 d g 0 tj tc PWR

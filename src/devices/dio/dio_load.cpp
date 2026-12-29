@@ -291,6 +291,11 @@ DIOload(DIOModel *inModel, Shim::Ckt *ckt)
                 vt = CONSTKoverQ * Temp;
                 vte = model->DIOemissionCoeff * vt;
                 vtebrk = model->DIObrkdEmissionCoeff * vt;
+                /* neospice: ngspice 47 dioload.c keeps the thermal voltages of
+                 * the sidewall and of the recombination current at DIOtemp
+                 * (docs/source-compatibility.md) */
+                vtesw = model->DIOswEmissionCoeff * vt;
+                vterec = model->DIOrecEmissionCoeff * vt;
             } else {
                 Temp = here->DIOtemp;
             }
@@ -585,6 +590,8 @@ DIOload(DIOModel *inModel, Shim::Ckt *ckt)
                 if( (!(ckt->CKTmode & MODETRANOP)) ||
                         (!(ckt->CKTmode & MODEUIC)) ) {
                     if (ckt->CKTmode & MODEINITSMSIG){
+                        here->DIOsmsigCurrent = cd;
+                        here->DIOsmsigCurrentSW = cdsw;
                         *(ckt->CKTstate0 + here->DIOcapCurrent) = capd;
                         if (model->DIOresistSWGiven) {
                             *(ckt->CKTstate0 + here->DIOcapCurrentSW) = capdsw;
@@ -718,7 +725,7 @@ next2:      *(ckt->CKTstate0 + here->DIOvoltage) = vd;
                     dIth_dT = dIth_dT + dIth_dIrssw*dIrssw_dT + dIdioSw_dT*vdsw;
                     dIth_dVdioSw = cdsw + vdsw*gdsw;
                     here->DIOdIth_dVrssw = dIth_dVrssw;
-                    here->DIOdIth_dVdio = dIth_dVdioSw;
+                    here->DIOdIth_dVdioSw = dIth_dVdioSw;
                     here->DIOdIth_dT = dIth_dT;
                     here->DIOdIrssw_dT = dIrssw_dT;
                 }

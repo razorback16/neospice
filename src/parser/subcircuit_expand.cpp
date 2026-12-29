@@ -139,6 +139,17 @@ int mos_terminal_count(const std::vector<std::string>& tokens) {
     return end >= 2 ? static_cast<int>(end - 2) : 0;
 }
 
+// A D card has a third terminal, the self-heating node, when its fourth token
+// is no model and its fifth token is one (INP2D). `is_model` tells whether a
+// lower-case name is a model that the card can name.
+template <class IsModel>
+int diode_terminal_count(const std::vector<std::string>& tokens, const IsModel& is_model) {
+    return tokens.size() > 4 && !is_model(to_lower(tokens[3])) &&
+                   is_model(to_lower(tokens[4]))
+               ? 3
+               : 2;
+}
+
 /// Check whether a node name is global (ground or declared via .global).
 /// Global nodes are never substituted during subcircuit expansion. A "gnd"
 /// that means ground was already rewritten to "0" by fix_gnd_names(); one
@@ -1680,6 +1691,11 @@ std::vector<TokenizedLine> expand_instance(
                     ncount = 3;  // token[4] is model, not a fourth node
                 }
             }
+
+            if (elem_type == 'd')
+                ncount = diode_terminal_count(line.tokens, [&](const std::string& name) {
+                    return resolve_model(name) || global_model_names.count(name) != 0;
+                });
 
             // E/G POLY form: E name np nn POLY(N) vc1+ vc1- ... coeffs
             // In POLY form, only tokens 1-2 are output nodes; token[3] is

@@ -642,7 +642,9 @@ bypass:
                 *(ckt->CKTrhs + here->VDMOSsNodePrime) += -GmT * delTemp - dIrs_dT * delTemp;
                 *(ckt->CKTrhs + here->VDMOStempNode)   +=  here->VDMOScth - ceqqth;
                 double vDevTemp = (ckt->CKTtemp-CONSTCtoK); /* ckt temperature */
-                if (here->VDMOStempGiven)
+                /* neospice: ngspice 47 vdmosload.c does not test DTEMP and so
+                 * ignores it (docs/source-compatibility.md) */
+                if (here->VDMOStempGiven || here->VDMOSdtempGiven)
                     vDevTemp = (here->VDMOStemp-CONSTCtoK); /* device temperature */
                 if (ckt->CKTmode & MODETRANOP)
                     vDevTemp *= ckt->CKTsrcFact;
@@ -929,6 +931,7 @@ bypass:
                     if (ckt->CKTmode & MODEINITSMSIG) {
                         *(ckt->CKTstate0 + here->VDIOcapCurrent) = capd;
                         *(ckt->CKTstate0 + here->VDIOresConduct) = gdres;
+                        here->VDIOsmsigCurrent = cd;
 
                         continue;
                     }
@@ -1013,11 +1016,18 @@ load:
             *(ckt->CKTrhs + here->VDMOSdNode)       += cdeq;
             *(ckt->CKTrhs + here->VDIOposPrimeNode) -= cdeq;
 
+            /* neospice: vd, cd and dIdio_dT are those of the n channel polarity.
+             * ngspice 47 stamps the body diode terms below without VDMOStype.
+             * The matrix and the right-hand side agree, so that the solution is
+             * right, but a p channel device iterates with the wrong sign and
+             * fails to converge when its body diode heats it.
+             * See docs/source-compatibility.md. */
             if (selfheat) {
+                dIdio_dT *= model->VDMOStype;
                 *(ckt->CKTrhs + here->VDIOposPrimeNode) +=  dIdio_dT*delTemp - dIrb_dT*delTemp;
                 *(ckt->CKTrhs + here->VDMOSdNode)       += -dIdio_dT*delTemp;
                 *(ckt->CKTrhs + here->VDMOSsNode)       +=  dIrb_dT*delTemp;
-                *(ckt->CKTrhs + here->VDMOStempNode)    +=  Ith - model->VDMOStype*dIth_dVdio*vd - dIth_dVrb*vrb - dIth_dT*delTemp;
+                *(ckt->CKTrhs + here->VDMOStempNode)    +=  Ith - dIth_dVdio*vd - dIth_dVrb*vrb - dIth_dT*delTemp;
             }
             /*
             *   load matrix
@@ -1031,8 +1041,8 @@ load:
             mat.add(here->VDIORPdPtr, -(gd));
             if (selfheat) {
                 mat.add(here->VDMOSTempsPtr, -dIth_dVrb);
-                mat.add(here->VDIOTempposPrimePtr, -dIth_dVdio + dIth_dVrb);
-                mat.add(here->VDMOSTempdPtr, dIth_dVdio);
+                mat.add(here->VDIOTempposPrimePtr, -model->VDMOStype*dIth_dVdio + dIth_dVrb);
+                mat.add(here->VDMOSTempdPtr, model->VDMOStype*dIth_dVdio);
                 mat.add(here->VDMOSTemptempPtr, -dIth_dT);
                 mat.add(here->VDIOPosPrimetempPtr, dIdio_dT - dIrb_dT);
                 mat.add(here->VDMOSStempPtr, dIrb_dT);

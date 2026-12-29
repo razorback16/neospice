@@ -123,6 +123,13 @@ public:
     /// result) on circuits with a unique solution, i.e. fully linear ones.
     virtual bool is_nonlinear() const { return false; }
 
+    /// True when the matrix that evaluate() loads leaves out or changes a
+    /// derivative of the device's currents, as ngspice 47 does for the
+    /// temperature derivatives of a self-heating device. Newton still ends at
+    /// the right solution, but a result read from that matrix (.tf) would be
+    /// wrong: .tf then uses the G matrix of ac_stamp().
+    virtual bool approximate_jacobian() const { return false; }
+
     /// ngspice stores modeled devices under model lists and links instances
     /// at the list head. Circuit::finalize() uses these keys to mirror that
     /// setup/load traversal without changing neospice's ownership order.

@@ -355,7 +355,7 @@ D1 n2 0 dm thermal=1
 .model dm d is=1e-14
 .op
 .end
-)", "unknown parameter", "THERMAL");
+)", "unknown parameter (1)", "unknown parameter (1)");
     expect_both_reject("d_foo", R"(diode foo=1
 V1 n1 0 1
 R1 n1 n2 1k

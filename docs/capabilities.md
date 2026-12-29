@@ -45,7 +45,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE. `pwl()` outside its table extrapolates along the end segment and its derivative is that segment's slope, as `PTpwl` and `PTpwl_derivative` (`ptfuncs.c`) |
 | Switches | S (voltage), W (current), with the 47 hysteresis state machines, step truncation and AC state, `ON`/`OFF` initial state, the `gmin` default off conductance and the `swnoise.c`/`cswnoise.c` thermal noise of the present state. A PSpice ISWITCH with `ION`/`IOFF` is the XSPICE `aswitch` that 47 translates it to. See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
 | Transmission lines | T (lossless, ngspice 47 TRA), O (LTRA: RC/RG/LC/RLC, `.options trytocompact`) |
-| Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
+| Diode/BJT | Diode (levels 1 and 3, self-heating with `thermal`), Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS6, MOS9 (levels 1/2/3/6/9). MOS6 (Sakurai-Newton n-th power law) has no AC or noise model in ngspice 47, so it adds nothing to an AC or noise matrix, as in 47; see [source compatibility](source-compatibility.md) |
 | BSIM bulk | BSIM3v0 (levels 8 and 49 with VERSION 3.0*), BSIM3v1 (VERSION 3.1*), BSIM3v32 (VERSION 3.2*), BSIM3 (VERSION default or 3.3), BSIM4 (levels 14 and 54 with no VERSION, VERSION default or 4.8*, BSIM4.8.3: mobMod 0 to 6, KETAC, GIDLCLAMP, IDOVVDSC, the `mult_i`, `mult_q` and `mult_fn` instance multipliers, AC NQS and correlated gate noise), BSIM4v5 (levels 14 and 54 with VERSION 4.0 to 4.5, BSIM4.5.0, AC NQS), BSIM4v6 (levels 14 and 54 with VERSION 4.6, BSIM4.6.4, AC NQS), BSIM4v7 (levels 14 and 54 with VERSION 4.7, AC NQS and correlated gate noise; the gate noise has no reference-verified noise cell). The VERSION prefix selects the implementation as ngspice 47 `inpdomod.c` does. Any other VERSION text stops with 47's `Device type BSIM3 version X not available in this binary` (BSIM4 likewise). In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6 or 7 is read as LEVEL=8 VERSION=3.2.4 (BSIM3v32) and LEVEL=8 as LEVEL=14 VERSION=4.5.0, which is BSIM4v5 |
@@ -58,7 +58,7 @@ uses `IC=` values, defaulting to zero. Tests cover DC, AC, delayed pulses,
 reflections and explicit initial conditions.
 
 [VDMOS](vdmos-compatibility.md) supports DC operating points, sweeps,
-transient, AC and noise analysis. Self-heating requests fail explicitly.
+transient, AC and noise analysis, with self-heating (`thermal`).
 
 ### Digital and mixed-signal simulation
 
@@ -303,9 +303,9 @@ experiment accounting and cannot count as accuracy matches or performance sample
 VDMOS AC and noise run the ngspice 47 `vdmosacld.c` stamp and the
 `vdmosnoi.c` sources.
 `no_throw` handles numerical nonconvergence, not unsupported analyses.
-VDMOS self-heating requires an instance `thermal` flag and model `Rthjc` in
-ngspice 47. neospice rejects that combination. Isothermal five-terminal forms
-remain available. See [VDMOS scope](vdmos-compatibility.md).
+Self-heating runs, as in ngspice 47, when the instance has the `thermal` flag
+and the model gives `Rthjc` (VDMOS) or `RTH0` (diode). See
+[self-heating](source-compatibility.md#self-heating-of-the-vdmos-and-the-diode).
 
 ### BJT and VBIC initialization
 

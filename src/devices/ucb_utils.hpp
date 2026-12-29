@@ -28,6 +28,18 @@ inline std::string str_tolower(std::string s) {
     return s;
 }
 
+/// Fourth-order central difference in temperature: calls
+/// `sample(offset, weight)` for four offsets (degrees); the weighted sum of
+/// a smooth function over them is its derivative at offset 0.
+template <typename Sample>
+void central_difference(Sample&& sample) {
+    constexpr double h = 0.01;
+    sample(-2.0 * h, 1.0 / (12.0 * h));
+    sample(-h, -8.0 / (12.0 * h));
+    sample(h, 8.0 / (12.0 * h));
+    sample(2.0 * h, -1.0 / (12.0 * h));
+}
+
 /// Set a translated UCB instance parameter by keyword through the device's
 /// own DEVparam function, as ngspice's INPdevParse does. Only entries marked
 /// IF_SET in the instance table are settable. Real values go to rValue and

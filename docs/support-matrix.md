@@ -85,6 +85,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_parser_psa_compare.cpp`
 - `tests/unit/test_rff70n06.cpp`
 - `tests/unit/test_subcircuit_expand.cpp`
+- `tests/unit/test_temp_card.cpp`
 - `tests/unit/test_ths4131.cpp`
 - `tests/unit/test_tra47.cpp`
 - `tests/unit/test_xspice_a_card.cpp`
@@ -137,15 +138,6 @@ test passes to a comparator.
 | Device | Analysis | Widest relative tolerance |
 | --- | --- | --- |
 | none | none | every backing tolerance is at most 1e-3 |
-
-### Model-form restrictions not visible as a cell
-
-A cell is a device/analysis pair, so a restriction on a *form* of a
-device does not appear as one. Known restrictions:
-
-- **VDMOS self-heating** is rejected at parse time, so it never
-  reaches an analysis. See `docs/vdmos-compatibility.md`. Every
-  isothermal form still runs.
 
 ### Backing tests
 
@@ -617,7 +609,7 @@ device does not appear as one. Known restrictions:
 | dc_op | `V` | `VDMOSValidation.PchanFlagSelectsPChannelLikeNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.PmosOperatingPoint` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.QuasiSaturationNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
-| dc_op | `V` | `VDMOSValidation.SelfHeatingFailsExplicitlyAndOnlyThatForm` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+| dc_op | `V` | `VDMOSValidation.SelfHeatingRunsWithTheFlagAndRthjcOnly` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.SubcircuitModelScopeMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.TemperatureBodyDiodeAndResistancesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | dc_op | `V` | `VDMOSValidation.TerminalFormsBindAndMatchNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |

@@ -66,6 +66,10 @@ for `pwrs`, the PSpice definition of the function.
   the M line matches 47 exactly.
 - **Three diode paths** (RSW sidewall charge, sidewall tF1, level-3 double
   M). Evidence: [diode investigation](diode-coolmos-investigation.md).
+- **Self-heating of the VDMOS and the diode.** The AC heat capacitance and
+  feedback, the junction temperature of two diode currents, `DTEMP` and the
+  body diode of p-channel devices.
+  [Detail](#self-heating-of-the-vdmos-and-the-diode).
 - **Two VBIC noise sources.** Evidence:
   [VBIC compatibility](vbic-compatibility.md).
 - **`$D_HI` input of a PSpice plain gate or gate array.** 47 leaves it an
@@ -351,6 +355,13 @@ ps mode is the one the rest of the parser uses: forced by
 records its file (`TokenizedLine::source_file`, an index into
 `PreparedNetlist::source_files`, one entry per `.include` or `.lib` section in
 reading order). Tests: `TokenizerComments.*`, `TokenizerSourceFile.*`.
+
+### .temp card
+
+As in ngspice 47, `.temp` takes an optional `=` and one number or one `{...}` or
+`'...'` parameter expression. Other text (`80c`, `80 90`, a parameter name without
+braces) gives a warning and 27 C. An undefined parameter is an error. A `{...}`
+value of `.options temp` is not evaluated yet and leaves the temperature at 27 C.
 
 ### Single-quoted expressions
 
@@ -1263,6 +1274,52 @@ is absent. `mos6ask.c` multiplies every per-instance quantity by `M`, unlike
 `mos1ask.c`. 47's `@m[cgd]` adds CGSO instead of CGDO (see the proven defects
 above); neospice's `cgd` query adds CGDO. Tests:
 `tests/devices/mos6/test_mos6_compare.cpp`.
+
+### Self-heating of the VDMOS and the diode
+
+The flag `thermal` with `Rthjc` (VDMOS) or `RTH0` (diode) adds the junction
+temperature to the unknowns. The third node of a D card is `tj` when the next
+token names a model. `tj` of a diode is the rise above the device temperature;
+`tj` and `tcase` of a VDMOS are temperatures in degrees Celsius.
+
+Operating points, DC sweeps and transients of n-channel devices and of diodes
+without `NS` and `ISR` agree with ngspice 47 to rounding (most are bit-identical).
+47 has these defects, which neospice does not copy:
+
+- **Diode AC and noise, heat capacitance.** `dioacld.c` stamps `CTH0` with the
+  value of the junction capacitor current, so 47's `v(tj)` does not fall with the
+  frequency. The same diode with `CTH0=0` and an external capacitor at `tj` gives
+  the right result in 47, and neospice matches it to 1e-9.
+- **Diode AC, `.tf`: temperature derivatives.** 47 uses the derivatives of the
+  Newton matrix, which leave out the knee currents and `TLEV=2` and mix the
+  sidewall branch (`RSW`) with the bottom junction. neospice uses the derivatives
+  of the DC equations. They match finite differences of 47's own DC solutions.
+- **Diode sidewall current with `NS` and recombination current with `ISR`.**
+  `dioload.c` keeps their thermal voltages at the device temperature. With `tj`
+  held at a rise of 60, 47 differs from its own isothermal result with `DTEMP=60`
+  by up to 55%; neospice matches the isothermal result.
+- **VDMOS AC, noise and `.tf`.** `vdmosacld.c` stamps the thermal feedback with
+  the wrong sign, so 47's AC at a frequency near zero differs from the slope of
+  its own DC solution, and `.tf` uses the approximate Newton matrix. neospice's AC
+  and `.tf` equal that slope. With `tj` held by a source the feedback does not
+  act and both agree.
+- **VDMOS `DTEMP`.** `vdmosload.c` tests only `TEMP` for the ambient temperature
+  of the network, so `DTEMP` has no effect with `thermal`. In neospice `DTEMP=40`
+  equals `TEMP` 40 degrees higher.
+- **VDMOS p-channel body diode.** `vdmosload.c` stamps the thermal terms of the
+  body diode without the polarity. The solution is right when the iteration
+  converges, but a p-channel device whose body diode heats it does not converge
+  in 47. neospice gives 47's result for the n-channel mirror image. The iterations
+  of p-channel devices therefore differ from 47, and their solutions agree within
+  the Newton tolerance.
+
+neospice keeps these approximations of 47, which also exist without `thermal`:
+the VDMOS output conductance leaves out the drain voltage in the quasi-saturation
+resistance and has the wrong sign for `LAMBDA` in reverse mode (1e-4 of an AC
+gain in the tests), and the change of the charges with the temperature is not in
+the AC matrix.
+
+Tests: `tests/devices/self_heating/test_self_heating_compare.cpp`.
 
 ### MES geometry
 
