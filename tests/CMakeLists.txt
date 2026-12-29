@@ -135,6 +135,7 @@ add_executable(neospice_tests
     unit/test_auto_bridge_compare.cpp
     unit/test_temp_card.cpp
     unit/test_control_card_values.cpp
+    unit/test_shunt_options.cpp
     unit/test_xspice_analog_tlines.cpp
     unit/test_xspice_analog_table_models.cpp
     unit/test_xspice_analog_spice2poly.cpp

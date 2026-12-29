@@ -165,6 +165,7 @@ public:
     int32_t extra_vars() const override { return 2; }  // two branch currents
     std::vector<int32_t> external_nodes() const override { return {p1p_, p1n_, p2p_, p2n_}; }
     void assign_branch_index(int32_t& next) override;
+    std::vector<int32_t> voltage_type_branches() const override { return {br1_, br2_}; }  // ltraset.c:176-184
     std::vector<std::string> output_currents() const override;
 
     // Transient support

@@ -213,6 +213,7 @@ GradientResult solve_gradient(Circuit& ckt, const std::vector<std::string>& outp
             device->evaluate(x,matrix,std::span<double>(rhs.data()+1,n));
         tls_one_based_eval_arrays = nullptr;
         for (int i : ckt.dead_node_indices()) matrix.add(pattern.offset(i,i),1.0);
+        ckt.load_node_shunts(matrix);
         NeoSolver solver;
         solver.symbolic(pattern);
         if (solver.numeric(pattern,matrix,ckt.options.diag_gmin)) throw std::runtime_error("Singular sensitivity Jacobian");
@@ -254,6 +255,7 @@ ACGradientResult solve_ac_gradient(Circuit& ckt, const std::vector<std::string>&
         auto& pattern = ckt.pattern();
         NumericMatrix conductance(pattern), capacitance(pattern);
         for (const auto& device : ckt.devices()) device->ac_stamp(xdc,conductance,capacitance);
+        ckt.load_node_shunts(conductance);
         const auto n = ckt.num_vars();
         std::vector<Complex> excitation(n);
         for (const auto& device : ckt.devices()) device->apply_ac_excitation(excitation,n);

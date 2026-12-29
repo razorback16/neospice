@@ -154,6 +154,9 @@ aborts.
 
 - An M card with `off=1`, or with 5 or 6 nodes on a 4-terminal MOS1 model.
 - A Q or M card with parentheses in a node token.
+- In default mode, a D card with an unlabeled area (`D1 a 0 dm 2`) whose model no
+  other card names. 47 removes the model as unused ("could not find a valid
+  modelname").
 - A bare unknown token after the value of an R, C or L card
   (`R1 a b 1k foo`; 47: "unknown parameter (foo)"). neospice checks only
   `key=value` keywords. Also a C card with its value before its model name.
@@ -267,10 +270,10 @@ neospice stops with an error. It never runs these with a different meaning.
 - **PSpice U-device translation** runs only for decks read through
   `NetlistParser::prepare()`, and a deck detected as PSpice without
   `-D ngbehavior=...` is translated as in `ps`. [Detail](#pspice-u-devices).
-- **XSPICE options without event instances.** neospice reads `ramptime`,
+- **XSPICE options without event instances.** neospice reads
   `xtrtol`, `convlimit`, `convstep` and `convabsstep` and does not apply
-  them; 47 applies them to every XSPICE device (`cktsopt.c:210-242`,
-  `dctran.c:220-221`). [Detail](#xspice-options-outside-event-circuits).
+  them; 47 applies them to every XSPICE device (`cktsopt.c:210-242`).
+  [Detail](#xspice-options-outside-event-circuits).
 - **Failed analyses.** The CLI writes no raw file; 47 keeps the partial plot
   (a `.dc` stopped at `maxopalter` keeps its header with `No. Points: 0` and
   the completed rows). [Detail](#failed-analyses).
@@ -407,9 +410,34 @@ An `.options` card (any card that starts with `.opt`) with a `{...}` value follo
   effect, because 47 then sets them from its `optran` defaults (`inp.c:1584`).
 
 Without braces, the last `.options` card that sets a value counts, and on one card
-the first of two values. `.temp` wins over every `.options temp`.
+the first of two values. `.temp` wins over every `.options temp`. Blanks around `=`
+and double quotes around a value do not count (`reltol = 1e-4`, `reltol="1e-4"`).
 
-Tests: `tests/unit/test_control_card_values.cpp`.
+Tests: `tests/unit/test_control_card_values.cpp`, `tests/unit/test_shunt_options.cpp`.
+
+### Shunt options, epsmin, ramptime and bypass
+
+- `rshunt` adds `1/rshunt` to the matrix diagonal of every voltage node, also of the
+  nodes inside devices and of the port equations of T and O lines, which 47 makes as
+  voltage nodes (`cktsetup.c:120-149`). It acts wherever 47 loads the full matrix: in
+  `.op`, `.dc`, `.tran`, OPtran, `.tf`, `.sens`, `.ac` and `.noise`. The shunts have no
+  noise. In `.pz` they act on the operating point only (`cktpzld.c`). A value of 1e-30
+  or less is ignored with 47's warning.
+- `cshunt` adds a capacitor `capac<n>shunt` from each node of the cards, subcircuit
+  nodes included, to ground (`inppas4.c`). Nodes inside devices and digital nodes get
+  none. The raw file has no vector for them. As in 47, only `.options` cards without
+  braces count (`eval_opt`, `inp.c:427-490`), and of several the first. 47 keeps the
+  value for every later deck of the same session (the front-end variable
+  `cshunt_value`); neospice applies it only to the deck with the card.
+- `epsmin` is the smallest `IS` of diode and VDMOS models. A diode `IKF`, `IKR` or `IKP`
+  below it is disabled. An `IS` with `TEMPER` is not limited, as with `altermod` in 47.
+- `ramptime` sets a breakpoint in every transient and ramps the initial conditions of
+  the `capacitoric` and `inductoric` code models. It does not ramp V, I and B sources:
+  47 compiles that code only with `XSPICE_EXP`, which its build does not define.
+- `bypass` other than 0 is ignored with one warning. neospice evaluates every device in
+  every iteration, which is 47's default, `bypass=0`.
+
+Tests: `tests/unit/test_shunt_options.cpp`.
 
 ### Third node and unlabeled number on a D card
 
@@ -2282,13 +2310,13 @@ XSPICE analog model. A deck with an analog code model on an `A` card uses all
 of them, with or without event instances.
 
 **Deviation:** in a deck whose only XSPICE devices come from a translation
-(`E`/`G` TABLE and FREQ, PSpice switches) neospice reads `ramptime`,
+(`E`/`G` TABLE and FREQ, PSpice switches) neospice reads
 `xtrtol`, `convlimit`, `convstep` and `convabsstep` and does not apply them
 (`SimOptions::event_options_active`, `src/core/types.hpp`): the lowered
-XSPICE analog devices keep the default input limit (0.25 and 0.1), there is
-no `ramptime` breakpoint or ramp, and `trtol` keeps its value. 47 applies them
-to every XSPICE device and sets the `ramptime` breakpoint in every transient
-(`dctran.c:220-221`, `xspice/cm/cm.c:509-522`). `maxopalter`, `maxevtiter`,
+XSPICE analog devices keep the default input limit (0.25 and 0.1) and `trtol`
+keeps its value. 47 applies them to every XSPICE device. `ramptime` acts in
+every transient
+([detail](#shunt-options-epsmin-ramptime-and-bypass)). `maxopalter`, `maxevtiter`,
 `noopalter` and `digital_delay_type` act only on event instances, in both.
 
 ### XSPICE part models

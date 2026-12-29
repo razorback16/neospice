@@ -118,6 +118,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_temp_card.cpp': CIRCUIT,
     'tests/unit/test_auto_bridge_compare.cpp': CIRCUIT,
     'tests/unit/test_control_card_values.cpp': CIRCUIT,
+    'tests/unit/test_shunt_options.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_tlines.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_table_models.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_spice2poly.cpp': CIRCUIT,

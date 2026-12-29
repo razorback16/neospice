@@ -334,6 +334,8 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         if ((saved_mode & MODETRANOP_BIT) && (saved_mode & MODEUIC_BIT))
             return NewtonResult{true, 0, 0.0, -1};
 
+        ckt.load_node_shunts(mat);
+
         // Hand the accumulated loads back to the zero-based vector the solver
         // takes.  One unconditional copy, versus the two-or-more the old
         // per-device convention switch performed on mixed circuits.

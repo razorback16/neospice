@@ -88,6 +88,7 @@ void VDMOSDevice::declare_internal_nodes(Circuit& ckt) {
             UCB_SPLICE_INSTANCE(VDMOS);
             // vdmosset.c defaults TNOM from CKTnomTemp at setup time.
             c.CKTnomTemp = ckt.options.tnom;
+            c.CKTepsmin = ckt.options.epsmin;
             int states = 0;
             int rc = VDMOSsetup(&m, model_, &c, &states);
             UCB_UNSPLICE_INSTANCE(VDMOS);

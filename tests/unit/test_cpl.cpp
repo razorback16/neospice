@@ -77,6 +77,13 @@ TEST(Cpl, TwoLines) {
                     ".ic v(a)=0.5 v(b)=0.2 v(c)=-0.1\n.tran 0.1n 20n uic"});
 }
 
+// `.param c` does not end or extend the list of the model parameter before c.
+TEST(Cpl, ParameterNamedLikeAModelParameter) {
+    for (const char* param : {".param r=1", ".param l=1", ".param g=1", ".param c=1n"})
+        expect_all("cpl and a parameter name\n" + kDrive + kPair + kModel + param + "\n",
+                   {".op", ".tran 0.1n 10n"});
+}
+
 // Transfer functions with a pair of conjugate poles.
 TEST(Cpl, ConjugatePoles) {
     expect_all("cpl conjugate poles\n" + kDrive + kPair +

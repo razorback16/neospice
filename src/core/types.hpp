@@ -29,6 +29,10 @@ struct SimOptions {
     double chgtol = 1e-14;   // charge tolerance for device LTE (ngspice default)
     double gmin   = 1e-12;
     double gshunt = 0.0;      // minimum shunt conductance on all nodes (ngspice CKTgshunt)
+    // 1/rshunt of `.options rshunt` (enh->rshunt_data.gshunt): CKTload and
+    // CKTacLoad add it to the diagonal of every voltage node. 0 is off.
+    double node_shunt = 0.0;
+    double epsmin = 1e-28;    // .options epsmin: smallest IS of D and VDMOS models
     double diag_gmin = 0.0;   // solver diagonal regularization (ngspice CKTdiagGmin), separate from device gmin
     bool equilibrate = false; // [3D] row/col matrix equilibration in NeoSolver (off => bit-identical baseline)
     double temp   = T_NOMINAL;
@@ -105,7 +109,7 @@ struct SimOptions {
     std::optional<int> maxopalter;   // OPT_EVT_MAX_OP_ALTER
     std::optional<int> maxevtiter;   // OPT_EVT_MAX_EVT_PASSES
     bool noopalter = false;          // OPT_ENH_NOOPALTER: op_alternate = FALSE
-    double ramptime = 0.0;           // OPT_ENH_RAMPTIME (enh->ramp.ramptime)
+    double ramptime = 0.0;           // OPT_ENH_RAMPTIME (enh->ramp.ramptime), read in every circuit
     bool convlimit = true;           // enh->conv_limit.enabled
     double convstep = 0.25;          // enh->conv_limit.step
     double convabsstep = 0.1;        // enh->conv_limit.abs_step

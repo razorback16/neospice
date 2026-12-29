@@ -72,6 +72,8 @@ Changes on `main` since 0.2.0.
 - Parameters that hold strings (`.param tab="0001"`), on X and `.subckt` cards
   and in the subcircuit body.
 - Parameter expressions on analysis cards (`.tran 1u {tt}`).
+- The options `rshunt`, `cshunt` and `epsmin`, and `ramptime` in circuits without event
+  instances, as in ngspice 47. `bypass` gives a warning that it is ignored.
 - The `.noise` points-per-summary value in raw files, with a vector for each
   noise generator of R, D, Q, J, Z, S, W, MOS1, MOS2, MOS3, MOS9, BSIM3 and
   VDMOS devices.
@@ -113,6 +115,9 @@ Changes on `main` since 0.2.0.
 - Parameter expressions are evaluated on `.options` cards, where they were ignored
   (`.options temp={t}` ran at 27 C). `.opt` cards are read, and `.temp` wins over
   `.options temp`.
+- `.options` values with blanks around `=` or in double quotes (`reltol = 1e-4`,
+  `method = gear`) are read; they were ignored without a message.
+- A CPL model is read when a `.param` has the name `r`, `l`, `g` or `c`; it was refused.
 - A `.param` with `TEMPER` and spaces outside braces
   (`.param g = 1 + (TEMPER/27 - 1)*{f}`) follows the temperature; it was evaluated
   at 27 C.

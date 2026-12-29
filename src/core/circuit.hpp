@@ -406,6 +406,11 @@ public:
     void stamp_dead_nodes(NumericMatrix& G) const {
         for (int32_t i : dead_nodes_) G.add(pattern_->offset(i, i), 1.0);
     }
+    /// The `.options rshunt` conductances (cktload.c:107-115, acan.c:441-448).
+    /// The list is empty without the option.
+    void load_node_shunts(NumericMatrix& mat) const {
+        for (MatrixOffset off : node_shunt_offsets_) mat.add(off, options.node_shunt);
+    }
 
     std::vector<std::string> node_names() const;
     std::vector<std::string> device_names() const;
@@ -561,6 +566,7 @@ private:
     std::vector<bool>                        early_branch_variables_;
     std::vector<bool>                        organic_diagonal_;
     std::vector<int32_t>                     dead_nodes_;
+    std::vector<MatrixOffset> node_shunt_offsets_;
     int32_t next_node_ = 0;
     int32_t num_vars_  = 0;
     int32_t num_states_ = 0;

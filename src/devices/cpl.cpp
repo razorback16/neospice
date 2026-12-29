@@ -87,7 +87,13 @@ CplModel to_cpl_model(const ModelCard& card) {
     convert_model_card_params<IfParm, IfValue>(card, model, kCplModelTable,
                                                static_cast<int>(std::size(kCplModelTable)),
                                                cpl_mparam, "CPL");
-    // INPgetValue, IF_REALVEC: every number up to the first other token.
+    // INPgetValue, IF_REALVEC: every number up to the first other token. A
+    // `.param` can have the name of a model parameter, which then reads as a
+    // number too.
+    const auto is_keyword = [](const std::string& text) {
+        return std::any_of(std::begin(kCplModelTable), std::end(kCplModelTable),
+                           [&](const auto& parm) { return text == parm.keyword; });
+    };
     const auto& tokens = card.tokens;
     for (std::size_t i = 0; i < tokens.size();) {
         const std::string& name = tokens[i++].text;
@@ -98,7 +104,7 @@ CplModel to_cpl_model(const ModelCard& card) {
                                                     : nullptr;
         if (values == nullptr) continue;
         values->clear();
-        while (i < tokens.size() && tokens[i].number) values->push_back(*tokens[i++].number);
+        while (i < tokens.size() && tokens[i].number && !is_keyword(tokens[i].text)) values->push_back(*tokens[i++].number);
     }
     return model;
 }
