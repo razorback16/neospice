@@ -5,6 +5,7 @@
 #include "parser/tokenizer.hpp"
 #include <algorithm>
 #include <cstdio>
+#include <unordered_set>
 
 namespace neospice {
 
@@ -42,6 +43,12 @@ std::unique_ptr<ParsedElement> parse_diode_element(
     }
     dd->model_name = tokens[model_at];
     dd->line_number = ctx.line_number;
+    // get_number_terminals (inpcom.c): in PSpice mode a D card without the
+    // word `thermal` has two nodes, and the next word is the model name.
+    if (dd->tj && ctx.ps_mode)
+        dd->model_name_found = std::any_of(tokens.begin(), tokens.end(), [](const std::string& t) {
+            return to_lower(t) == "thermal";
+        });
     // Instance parameters follow ngspice 47's DIOpTable (dio.c). Every value
     // goes through the SPICE number parser so scale suffixes are honored, and
     // each parameter records that it was given: ngspice 47 diosetup.c lets an
@@ -54,6 +61,10 @@ std::unique_ptr<ParsedElement> parse_diode_element(
                 dd->geom.off = true;
             } else if (flag == "thermal") {
                 dd->geom.thermal = true;
+            } else if (i > model_at + 1) {
+                // INPdevParse (inpdpar.c) reads an unlabeled number only
+                // directly after the model name.
+                ctx.error("Diode '" + dd->name + "': unknown parameter (" + tokens[i] + ")");
             } else {
                 // Unlabeled number after the model name: area factor
                 // (inp2d.c "waslead").
@@ -101,8 +112,19 @@ void resolve_diodes(
     Circuit& ckt, ParseContext& ctx)
 {
     std::unordered_map<std::string, std::unique_ptr<DIOModelCard>> dio_cards;
+    // inp_rem_unused_models (inpcom.c) drops a model that no card names where
+    // get_number_terminals expects the name; INP2D then finds no model.
+    std::unordered_set<std::string> found_models;
     for (const auto& elem : elements) {
         const auto& dd = static_cast<const ParsedDiode&>(*elem);
+        if (dd.model_name_found) found_models.insert(dd.model_name);
+    }
+    for (const auto& elem : elements) {
+        const auto& dd = static_cast<const ParsedDiode&>(*elem);
+        if (!found_models.count(dd.model_name))
+            throw ParseError("Line " + std::to_string(dd.line_number) + ": diode '" + dd.name +
+                "': could not find a valid modelname (in PSpice mode a third node needs the "
+                "flag thermal)");
         auto it = models.find(dd.model_name);
         if (it == models.end()) {
             throw ParseError("Line " + std::to_string(dd.line_number) +

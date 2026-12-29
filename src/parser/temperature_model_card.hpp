@@ -13,11 +13,31 @@
 namespace neospice {
 
 // The value com_altermod receives from inp_evaluate_temper (inp.c:2392),
-// which prints the result with "%g" before the model parameter is set.
+// which prints the result with "%g" before the model parameter is set. The
+// text is read with ft_numparse (numparse.c), whose rounding differs from
+// strtod in the last bit.
 inline double temper_altermod_value(double value) {
     char text[64];
     std::snprintf(text, sizeof text, "%g", value);
-    return std::strtod(text, nullptr);
+    if (!std::isfinite(value)) return value;
+    const char* p = text;
+    const bool negative = *p == '-';
+    if (negative) ++p;
+    const auto digits = [&p] {
+        double number = 0.0;
+        for (; *p >= '0' && *p <= '9'; ++p) number = number * 10.0 + (*p - '0');
+        return number;
+    };
+    double mantissa = digits();
+    if (*p == '.') {
+        const char* fraction = ++p;
+        const double numerator = digits();
+        mantissa += numerator * std::pow(10.0, static_cast<double>(fraction - p));
+    }
+    if (negative) mantissa = -mantissa;
+    if (*p != 'e') return mantissa;
+    const double exponent = std::strtod(p + 1, nullptr);
+    return mantissa * (exponent == 0.0 ? 1.0 : std::pow(10.0, exponent));
 }
 
 // A .model card of a device that neospice converts by hand (SW, CSW, R, C,

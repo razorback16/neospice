@@ -2682,6 +2682,43 @@ void NetlistParser::bridge_event_nodes(ParseState& state) {
     if (!state.a_refusal.empty()) refuse_event_instances(state);
 }
 
+// The TEMPER parameters of an A device's model. inp_evaluate_temper (inp.c)
+// sets them before each analysis and at each point of a .dc TEMP sweep through
+// com_altermod: doset (spiceif.c) rounds an integer or boolean, and MIFmParam
+// (mifmpara.c) keeps the value inside the limits of the ifspec.
+static void follow_temperature(Circuit& ckt, const xspice::AModel& model,
+                               event::MifInstance& instance) {
+    if (model.temperature_expressions.empty()) return;
+    auto holder = std::make_unique<ModelCardRuntime>();
+    holder->update_model_temperature = [spec = model.spec, name = model.name, &instance,
+                                        expressions = model.temperature_expressions](double celsius) {
+        const std::unordered_map<std::string, double> parameters{{"temper", celsius}};
+        for (auto it = expressions.rbegin(); it != expressions.rend(); ++it) {
+            const auto& info = spec->params[it->first];
+            double value =
+                temper_altermod_value(eval_temperature_expression(it->second, parameters));
+            if (!std::isfinite(value))
+                throw ParseError("Model '" + name + "': non-finite temperature expression for '" +
+                                 info.name + "'");
+            auto& element = instance.param[static_cast<std::size_t>(it->first)].element.at(0);
+            if (info.type == event::models::DataType::Real) {
+                if (info.has_lower_limit) value = std::max(value, info.lower_limit.rvalue_cmpp);
+                if (info.has_upper_limit) value = std::min(value, info.upper_limit.rvalue_cmpp);
+                element.rvalue = value;
+                continue;
+            }
+            int number = static_cast<int>(std::floor(value + 0.5));
+            if (info.type == event::models::DataType::Integer) {
+                if (info.has_lower_limit) number = std::max(number, info.lower_limit.ivalue);
+                if (info.has_upper_limit) number = std::min(number, info.upper_limit.ivalue);
+            }
+            element.ivalue = number;
+            element.bvalue = number != 0;
+        }
+    };
+    ckt.add_model_card(std::move(holder));
+}
+
 // EVTinit (spiceif.c:200-207) and the setup the event side needs before
 // the analysis: MIFsetup's parameter defaults, the hybrid devices, and the
 // run's file context (Infile_Path, NGSPICE_INPUT_DIR; event/run_files.hpp).
@@ -2692,6 +2729,8 @@ void NetlistParser::finish_event_side(ParseState& state,
     state.elaboration->kernel.set_files(event::RunFiles::capture(infile_path));
     state.elaboration->kernel.set_external_code_allowed(state.allow_external_code);
     state.elaboration->finish(state.ckt, state.a_models, state.a_instances, vars);
+    for (const auto& record : state.elaboration->instances())
+        follow_temperature(state.ckt, state.a_models.at(record.model_key), *record.mif);
     if (state.elaboration->kernel.counts().num_insts > 0)
         state.ckt.set_event_elaboration(state.elaboration);
 }
@@ -4123,11 +4162,13 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
         // kernel, which a later event A card shares; every port type the
         // ifspec allows.
         if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
-        state.ckt.add_device(XspiceAnalogModelDevice::create(
+        auto device = XspiceAnalogModelDevice::create(
             state.ckt, name,
             to_lower(event::mif_instance_name(name, line.designator_pos, line.name_groups)), inst,
             model, state.elaboration,
-            [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); }));
+            [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); });
+        follow_temperature(state.ckt, model, device->adapter().instance());
+        state.ckt.add_device(std::move(device));
         return;
     }
     if (xspice_analog::is_analog_model(code_model))
@@ -4185,6 +4226,8 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
         // numparam has replaced each {expr} (and 'expr', which
         // inp_change_quotes made {expr}) of the .model card with its value
         // before MIFgetMod reads the card.
+        // inp_parse_temper has taken each assignment with TEMPER off the card.
+        std::vector<std::pair<std::string, std::string>> temperature_expressions;
         if (card_text.find('{') != std::string::npos) {
             std::string out;
             for (std::size_t i = 0; i < card_text.size();) {
@@ -4200,6 +4243,21 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
                 const std::string group =
                     card_text.substr(i, std::min(end + 1, card_text.size()) - i);
                 try {
+                    std::string expression = subst_param_names(group, state.params);
+                    if (has_temperature_identifier(expression)) {
+                        eval_temperature_expression(expression, {{"temper", 27.0}});
+                        std::size_t equals = out.find_last_not_of(" \t");
+                        if (equals == std::string::npos || equals == 0 || out[equals] != '=')
+                            throw ParseError("TEMPER in a vector value");
+                        const std::size_t end_name = out.find_last_not_of(" \t", equals - 1) + 1;
+                        const std::size_t before = out.find_last_of(" \t(", end_name - 1);
+                        const std::size_t begin = before == std::string::npos ? 0 : before + 1;
+                        temperature_expressions.emplace_back(
+                            to_lower(out.substr(begin, end_name - begin)), std::move(expression));
+                        out.replace(begin, std::string::npos, " ");
+                        i = end + 1;
+                        continue;
+                    }
                     out += ' ' + format_numparam_value(eval_expression(group, state.params)) + ' ';
                 } catch (const std::exception& e) {
                     throw ParseError(where + ": A device '" + tokens[0] + "': model '" + model +
@@ -4213,6 +4271,18 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
             mit = state.a_models
                       .emplace(key, xspice::read_a_model(card_text, to_lower(model), *spec))
                       .first;
+            for (auto& [name, expression] : temperature_expressions)
+                for (int i = 0; i < spec->num_params; ++i) {
+                    if (name != spec->params[i].name) continue;
+                    if (spec->params[i].is_array ||
+                        spec->params[i].type == event::models::DataType::Complex ||
+                        spec->params[i].type == event::models::DataType::String ||
+                        spec->params[i].type == event::models::DataType::Pointer)
+                        throw xspice::ACardError("model '" + model + "': TEMPER expression for '" +
+                                                 name + "', which is not a scalar number");
+                    mit->second.temperature_expressions.emplace_back(i, std::move(expression));
+                    break;
+                }
         } catch (const xspice::ACardError& e) {
             throw ParseError(where + ": A device '" + tokens[0] + "': " + e.what());
         }
@@ -4319,6 +4389,149 @@ static void evaluate_semiconductor_values(ParseState& state) {
     }
 }
 
+namespace inp_tok {
+std::string number_aware(const std::string& s, std::size_t& p, bool gobble, bool utok);
+}
+
+// The words of a card after its name with each {...} replaced by its value, as
+// numparam writes it: a number with spaces around it.
+static std::string card_text_with_values(const TokenizedLine& line,
+                                         const std::unordered_map<std::string, double>& params) {
+    const auto fail = [&](const std::string& what) {
+        throw ParseError("Line " + std::to_string(line.line_number) + ": " + line.tokens[0] +
+                         ": " + what);
+    };
+    std::string out;
+    for (std::size_t k = 1; k < line.tokens.size(); ++k) {
+        const std::string& t = line.tokens[k];
+        out += ' ';
+        for (std::size_t i = 0; i < t.size();) {
+            if (t[i] != '{') {
+                out += t[i++];
+                continue;
+            }
+            std::size_t end = i;
+            for (int depth = 0; end < t.size(); ++end) {
+                if (t[end] == '{') ++depth;
+                else if (t[end] == '}' && --depth == 0) break;
+            }
+            if (end == t.size()) fail("no closing } in " + t.substr(i));
+            try {
+                out += ' ' + format_numparam_value(eval_expression(t.substr(i, end + 1 - i), params)) + ' ';
+            } catch (const std::exception& e) {
+                fail(e.what());
+            }
+            i = end + 1;
+        }
+    }
+    return out;
+}
+
+// The name of an .options card that read_braced_options has read.
+static const char* const kBracedOptions = ".braced_options";
+
+// An .options card with a {...} value. ngspice 47 inp_getopts leaves it in the
+// deck, and INPdoOpts (inpdoopt.c) reads it with the table OPTtbl (cktsopt.c)
+// alone: any other word, front-end variables included, fails the deck.
+static std::vector<std::string> read_braced_options(
+    const TokenizedLine& line, const std::unordered_map<std::string, double>& params) {
+    // r real, i integer, f flag, s string, u in the table but not implemented.
+    static const std::unordered_map<std::string, char> table = [] {
+        std::unordered_map<std::string, char> t;
+        const auto add = [&t](char kind, std::initializer_list<const char*> names) {
+            for (const char* name : names) t.emplace(name, kind);
+        };
+        add('r', {"ramptime", "convstep", "convabsstep", "rshunt", "cshunt", "gmin", "gshunt",
+                  "reltol", "abstol", "vntol", "trtol", "chgtol", "pivtol", "pivrel", "tnom",
+                  "temp", "gminfactor", "xmu", "defm", "defl", "defw", "minbreak", "defad",
+                  "defas", "absdv", "reldv", "epsmin", "klu_memgrow_factor", "ltereltol",
+                  "lteabstol", "ltetrtol"});
+        add('i', {"maxopalter", "maxevtiter", "itl1", "itl2", "itl4", "itl6", "srcsteps",
+                  "gminsteps", "maxord", "indverbosity", "bypass"});
+        add('f', {"noopalter", "convlimit", "autopartial", "noopiter", "oldlimit",
+                  "trytocompact", "badmos3", "keepopinfo", "copynodesets", "nodedamping",
+                  "noopac", "sparse", "klu", "newtrunc"});
+        add('s', {"method"});
+        add('u', {"itl3", "itl5", "acct", "list", "nomod", "nopage", "node", "opts", "numdgt",
+                  "cptime", "limtim", "limpts", "lvlcod", "lvltim"});
+        return t;
+    }();
+    // inp.c:1584 then calls com_optran, which sets these three from the optran
+    // command, before it applies the options of the cards without braces.
+    const auto optran_overwrites = [](const std::string& name) {
+        return name == "noopiter" || name == "gminsteps" || name == "srcsteps" || name == "itl6";
+    };
+    const std::string where = "Line " + std::to_string(line.line_number) + ": ";
+    const std::string text = card_text_with_values(line, params);
+    std::vector<std::string> out{kBracedOptions};
+    for (std::size_t p = 0; p < text.size();) {
+        const std::string name = to_lower(inp_tok::number_aware(text, p, true, false));
+        const auto entry = table.find(name);
+        if (entry == table.end()) {
+            if (name.find_first_not_of("0123456789.e+-") == std::string::npos) continue;
+            throw ParseError(where + "unknown option " + name);
+        }
+        switch (entry->second) {
+        case 'u':
+            throw ParseError(where + "option " + name + " is not implemented");
+        case 'f':  // INPgetValue reads no value for a flag
+            if (!optran_overwrites(name)) out.push_back(name);
+            break;
+        case 's': {
+            const std::string value = to_lower(inp_tok::number_aware(text, p, true, false));
+            if (value.compare(0, 4, "trap") != 0 && value != "gear")
+                throw ParseError(where + "can't set option " + name);
+            out.push_back(name + "=" + value);
+            break;
+        }
+        default: {
+            // INPevaluate: a word that is not a number is 0 and stays the next
+            // option name.
+            const std::size_t start = p;
+            std::string value = inp_tok::number_aware(text, p, false, true);
+            double number = 0.0;
+            try {
+                number = parse_spice_number(value);
+            } catch (const ParseError&) {
+                p = start;
+                value = "0";
+            }
+            if (entry->second == 'i')
+                value = std::to_string(static_cast<int>(std::floor(0.5 + number)));
+            if (!optran_overwrites(name)) out.push_back(name + "=" + value);
+        }
+        }
+    }
+    return out;
+}
+
+// A braced .options card goes in front of the others: 47 applies it (INPpas2) before .temp and before the options that
+// inp_getopts took from the cards without braces.
+static void evaluate_braced_options(ParseState& state) {
+    std::vector<TokenizedLine> braced_options;
+    std::erase_if(state.lines, [&](TokenizedLine& line) {
+        auto& tokens = line.tokens;
+        if (tokens.empty() || to_lower(tokens[0]).compare(0, 4, ".opt") != 0 ||
+            std::none_of(tokens.begin(), tokens.end(), [](const std::string& t) {
+                return t.find('{') != std::string::npos;
+            }))
+            return false;
+        tokens = read_braced_options(line, state.params);
+        braced_options.push_back(line);
+        return true;
+    });
+    state.lines.insert(state.lines.begin(), std::make_move_iterator(braced_options.begin()),
+                       std::make_move_iterator(braced_options.end()));
+}
+
+// The number of points of an .ac or .noise card (INPgetValue, IF_INTEGER).
+static int sweep_points(const std::string& token) {
+    const double value = std::floor(0.5 + parse_spice_number(token));
+    if (!(value > -2147483649.0 && value < 2147483648.0))
+        throw ParseError("Integer out of range: " + token);
+    return static_cast<int>(value);
+}
+
 // The random number state of the deck, made for its first random source.
 // ngspice 47 fills its pool of normal variates from the process id, even
 // under `.options seed=`. neospice takes the front-end variable `rndprocess`
@@ -4368,21 +4581,27 @@ static void set_random_waveform(ParseState& state, const ParsedSourceSpec& spec,
 // The readers of the analysis cards take plain numbers.
 static void evaluate_analysis_card_values(ParseState& state) {
     static const std::unordered_set<std::string> kCards = {
-        ".tran", ".ac", ".dc", ".noise", ".tf", ".pz", ".sens", ".temp"};
+        ".tran", ".ac", ".dc", ".noise", ".tf", ".pz", ".sens", ".temp", ".four", ".fourier"};
     for (auto& line : state.lines) {
-        if (line.tokens.empty() || !kCards.contains(to_lower(line.tokens[0]))) continue;
-        for (auto& token : line.tokens) {
-            if (token.size() < 3 || token.front() != '{' || token.back() != '}') continue;
-            char value[32];
-            // 47 pastes the number with 16 digits (double_to_string).
-            std::snprintf(value, sizeof value, "%.15e", eval_expression(token, state.params));
-            token = value;
+        auto& tokens = line.tokens;
+        if (tokens.empty() || !kCards.contains(to_lower(tokens[0])) ||
+            std::none_of(tokens.begin(), tokens.end(), [](const std::string& t) {
+                return t.find('{') != std::string::npos;
+            }))
+            continue;
+        std::istringstream words(card_text_with_values(line, state.params));
+        tokens.resize(1);
+        for (std::string word; words >> word;) {
+            while (!word.empty() && word.front() == ',') word.erase(0, 1);
+            while (!word.empty() && word.back() == ',') word.pop_back();
+            if (!word.empty()) tokens.push_back(word);
         }
     }
 }
 
 void NetlistParser::pass2_parse_elements(ParseState& state) {
     evaluate_semiconductor_values(state);
+    evaluate_braced_options(state);
     read_device_card_heads(state);
 
     // inp.c cktislinear: one card whose first letter is not r, l, c, i, v, e,
@@ -4788,6 +5007,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     // unused_library_card). The body keeps its indentation.
     CardCheckpoint checkpoint;
     evaluate_analysis_card_values(state);
+    // inp_spsource applies .temp after every .options card (inp.c:1193).
+    bool temp_card = false;
     // Instance names of the cards built so far. ngspice 47 INPpas2 hands every
     // element card to CKTcrtElt (spicelib/devices/cktcrte.c:30-36), which
     // looks the name up in the one name table of the circuit (DEVnameHash,
@@ -4864,7 +5085,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                     !std::isdigit(static_cast<unsigned char>(t[1]))));
                     };
                     bool defaulted = false;
-                    ac.npoints = parse_spice_int(tokens[2]);
+                    ac.npoints = sweep_points(tokens[2]);
                     if (ac.npoints < 1) {
                         defaulted = true;
                         ac.npoints = 10;
@@ -4931,11 +5152,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (mode == "oct") ncmd.mode = ACMode::OCT;
                 else if (mode == "lin") ncmd.mode = ACMode::LIN;
                 else { fprintf(stderr, "Warning: Line %d: Unknown noise sweep mode '%s' — skipping\n", line.line_number, tok(3).c_str()); continue; }
-                ncmd.npoints = parse_spice_int(tok(4));
+                ncmd.npoints = sweep_points(tok(4));
                 ncmd.fstart = parse_spice_number(tok(5));
                 ncmd.fstop = parse_spice_number(tok(6));
                 // dot_noise: an optional points-per-summary integer.
-                if (tokens.size() > 7 + shift) ncmd.pts_per_summary = parse_spice_int(tok(7));
+                if (tokens.size() > 7 + shift) ncmd.pts_per_summary = sweep_points(tok(7));
                 ckt.analyses.push_back(ncmd);
             } else if (first == ".dc") {
                 // .dc Vsrc1 start1 stop1 step1 [Vsrc2 start2 stop2 step2]
@@ -4967,9 +5188,15 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     continue;
                 }
                 ckt.analyses.push_back(dcmd);
-            } else if (first == ".options" || first == ".option") {
+            } else if (first.compare(0, 4, ".opt") == 0 || first == kBracedOptions) {
+                // inp_getopts stores the words of a card in reverse order, so
+                // of two values on one card without braces the first counts.
+                std::unordered_set<std::string> read;
                 for (size_t i = 1; i < tokens.size(); ++i) {
                     auto eq_pos = tokens[i].find('=');
+                    if (eq_pos != std::string::npos && first != kBracedOptions &&
+                        !read.insert(to_lower(tokens[i].substr(0, eq_pos))).second)
+                        continue;
                     if (eq_pos == std::string::npos) {
                         // Bare flag options (no '=' sign)
                         std::string flag = to_lower(tokens[i]);
@@ -5025,7 +5252,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             else if (key == "defad") ckt.options.defad = val;
                             else if (key == "defas") ckt.options.defas = val;
                             else if (key == "temp") {
-                                ckt.options.temp = val + 273.15;
+                                if (!temp_card) ckt.options.temp = val + 273.15;
                             } else if (key == "tnom") {
                                 ckt.options.tnom = val + 273.15;
                             } else if (key == "itl1") {
@@ -5100,6 +5327,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
             } else if (first == ".temp" || first.rfind(".temp=", 0) == 0) {
                 ckt.options.temp = read_temp_card(line, state.params) + 273.15;
+                temp_card = true;
             } else if (first == ".ic" || first == ".nodeset") {
                 // Read after every device card (apply_node_parm_cards).
                 state.node_parm_cards.push_back(line);
@@ -5917,7 +6145,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 auto error_fn = [&line](const std::string& msg) {
                     throw ParseError("Line " + std::to_string(line.line_number) + ": " + msg);
                 };
-                ParseContext parse_ctx{ckt, node_raw, models, line.line_number, error_fn};
+                ParseContext parse_ctx{ckt, node_raw, models, line.line_number, error_fn, state.ps_mode};
                 // A malformed semiconductor card must not become a valid
                 // circuit with that device silently omitted.
                 auto elem = handler->parse(tokens, parse_ctx);

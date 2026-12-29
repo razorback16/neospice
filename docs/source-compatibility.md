@@ -168,7 +168,11 @@ aborts.
 - A PSpice VSWITCH or ISWITCH with only one of `von`/`voff` or `ion`/`ioff`
   (47 aborts with SIGABRT; neospice reads it natively).
 - An unused `.model` of level 5 in PSpice mode.
-- A `.options` card with an unknown braced option (`.options foo={1}`).
+- A D card with an unlabeled area whose model no other card names
+  (`D1 a 0 dm 2`, and `D1 a 0 tj dm 2 thermal`). 47 takes the number for the model
+  name and drops the model, except in PSpice mode without `thermal`.
+- A `.dc` card with an incomplete second sweep (`.dc V1 0 1 .5 V2 0 1`). neospice
+  runs the first sweep.
 - A PSpice VSWITCH model in the top-level deck under `-D ngbehavior=ps`
   (without `a`): 47 translates PSpice cards only in included files there.
 
@@ -377,8 +381,40 @@ reading order). Tests: `TokenizerComments.*`, `TokenizerSourceFile.*`.
 
 As in ngspice 47, `.temp` takes an optional `=` and one number or one `{...}` or
 `'...'` parameter expression. Other text (`80c`, `80 90`, a parameter name without
-braces) gives a warning and 27 C. An undefined parameter is an error. A `{...}`
-value of `.options temp` is not evaluated yet and leaves the temperature at 27 C.
+braces) gives a warning and 27 C. An undefined parameter is an error.
+
+### Parameter expressions on analysis and .options cards
+
+`{...}` and `'...'` values on analysis cards are evaluated before the card is read,
+as numparam does in 47. Each group is one value, also in `{a}{b}` and `{a}, {b}`.
+An undefined parameter stops the run. `.ac` and `.noise` round their point count
+(2.5 is 3).
+
+An `.options` card (any card that starts with `.opt`) with a `{...}` value follows
+`INPdoOpts` (`inpdoopt.c`), as in 47:
+
+- It accepts only the names of the table in `cktsopt.c`. Every other word, also a
+  front-end variable such as `interp` or `scale`, stops the run, as do the names
+  that 47 lists as not implemented (`acct`, `list`, `node`).
+- It is applied before `.temp` and before the `.options` cards without braces,
+  whatever the order in the deck. Of two such cards the last value counts.
+- A flag is set whatever its value. `noopiter`, `gminsteps` and `srcsteps` have no
+  effect, because 47 then sets them from its `optran` defaults (`inp.c:1584`).
+
+Without braces, the last `.options` card that sets a value counts, and on one card
+the first of two values. `.temp` wins over every `.options temp`.
+
+Tests: `tests/unit/test_control_card_values.cpp`.
+
+### Third node and unlabeled number on a D card
+
+An unlabeled number is the area only directly after the model name;
+`D1 a 0 tj dm thermal 2` is refused with 47's "unknown parameter (2)".
+
+In PSpice mode 47 takes the word after two nodes for the model name of a D card
+without `thermal` (`get_number_terminals`, `inpcom.c:5283`). With a third node it
+misses the name, drops the model unless another card names it, and stops with
+"could not find a valid modelname". neospice does the same.
 
 ### Single-quoted expressions
 

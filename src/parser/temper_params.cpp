@@ -107,9 +107,14 @@ struct Assignment {
 
 // The assignments of a .param line, split as inp_split_multi_param_lines
 // splits them: a value runs to white space outside braces and parentheses,
-// or to a comma outside parentheses.
+// or to a comma outside parentheses. The value of a line with one assignment
+// runs to the end of the line.
 std::vector<Assignment> parse_assignments(const std::string& text) {
     std::vector<Assignment> out;
+    // inp_split_multi_param_lines leaves a line with one assignment whole.
+    const std::size_t only = find_assignment(text, 0);
+    const bool single = only != std::string::npos &&
+                        find_assignment(text, only + 1) == std::string::npos;
     std::size_t pos = 0;
     for (std::size_t eq; (eq = find_assignment(text, pos)) != std::string::npos;) {
         std::size_t key_end = eq;
@@ -127,8 +132,8 @@ std::vector<Assignment> parse_assignments(const std::string& text) {
         int braces = 0, parens = 0;
         while (end < text.size()) {
             const char c = text[end];
-            if (c == ',' && parens == 0) break;
-            if (is_space(c) && braces == 0 && parens == 0) break;
+            if (!single && c == ',' && parens == 0) break;
+            if (!single && is_space(c) && braces == 0 && parens == 0) break;
             if (c == '\'' || c == '"') {
                 const std::size_t close = text.find(c, end + 1);
                 end = close == std::string::npos ? text.size() : close + 1;
