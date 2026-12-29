@@ -1,5 +1,5 @@
 // The analog code models of ngspice 47, one line per model in the order of
-// xspice/icm/analog/modpath.lst and xspice/icm/xtradev/modpath.lst.
+// xspice/icm/analog, xtradev and tlines (modpath.lst).
 //
 //   XSPICE_ANALOG_MODEL(name, type, factory)  translated: `factory` is
 //       std::unique_ptr<event::EventModel> factory(), defined in the model's
@@ -47,3 +47,8 @@ XSPICE_ANALOG_MODEL("memristor", xspice_memristor, make_memristor)
 XSPICE_ANALOG_MODEL("sidiode", xspice_sidiode, make_sidiode)
 XSPICE_ANALOG_MODEL("pswitch", xspice_pswitch, make_pswitch)
 XSPICE_ANALOG_MODEL("seegen", xspice_seegenerator, make_seegen)
+XSPICE_ANALOG_MODEL("mlin", xspice_mlin, make_mlin)
+XSPICE_ANALOG_MODEL("tline", xspice_tline, make_tline)
+XSPICE_ANALOG_MODEL("cpline", xspice_cpline, make_cpline)
+XSPICE_ANALOG_MODEL("cpmlin", xspice_cpmlin, make_cpmlin)
+XSPICE_ANALOG_MODEL("msopen", xspice_msopen, make_msopen)
