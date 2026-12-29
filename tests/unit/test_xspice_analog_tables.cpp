@@ -58,13 +58,15 @@ struct DataFile {
     std::string path;
 };
 
+// The space at the end of the option line stops 47's reader at the end of the
+// string (xfer/cfunc.mod:69-89).
 const char kTwoPort[] =
-    "! comment\n# Hz S RI R 50\n! freq s11 s21 s12 s22\n"
+    "! comment\n# Hz S RI R 50 \n! freq s11 s21 s12 s22\n"
     "100 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8\n1000 0.2 0.1 0.9 -0.4 0.5 0.6 0.7 0.8\n"
     "10000 0.1 0.3 0.1 -0.8 0.5 0.6 0.7 0.8\n";
 
 const char kThreePort[] =
-    "# Hz S DB R 50\n100 -1 10 -2 20 -3 30\n -4 40 -5 50 -6 60\n -7 70 -8 80 -9 90\n"
+    "# Hz S DB R 50 \n100 -1 10 -2 20 -3 30\n -4 40 -5 50 -6 60\n -7 70 -8 80 -9 90\n"
     "2000 -2 10 -3 20 -4 30\n -5 40 -6 50 -7 60\n -8 70 -9 80 -1 90\n";
 
 std::string file_circuit(const std::string& two, const std::string& three) {

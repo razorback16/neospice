@@ -1717,8 +1717,10 @@ tests are `XspiceAnalogFunctions`, `XspiceAnalogState`, `XspiceAnalogTables`,
   and never uses it, so every file is read in Hz. neospice scales the
   frequencies. The same data written in Hz gives 47's result.
 - **`xfer`, option line of a Touchstone file** (69-89). 47 skips the character
-  after every word, so it reads the format of `# Hz RI R 50` as `I`. neospice
-  splits the line at white space. Both agree on `# Hz S RI R 50`.
+  after every word, so it reads the format of `# Hz RI R 50` as `I`. When the
+  last word ends the line, 47 goes past its end into uninitialized memory. neospice
+  splits the line at white space. Both agree on `# Hz S RI R 50` with a space at
+  the end.
 - **`aswitch` and `pswitch` in AC** (`icm/xtradev`). As for the PSpice
   [switches](#vswitch-and-iswitch-in-ac), neospice stamps the linearization of
   the DC model. That includes the `r_cntl_in` of `pswitch`, which 47 leaves
