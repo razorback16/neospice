@@ -138,6 +138,14 @@ public:
     const char* integrate(double integrand, double* integral, double* partial,
                           bool new_allowed) override;
     const char* converge(double* state) override;
+    double netlist_c() const override { return measure_c_ ? measure_c_(smp_[0][0].pos_node) : 0.0; }
+    double netlist_l() const override { return measure_l_ ? measure_l_(smp_[0][0].pos_node) : 0.0; }
+    // The netlist walks of cmmeters.c, which need the circuit's devices; the
+    // argument is the node equation (-1 for ground).
+    void set_netlist_meters(std::function<double(int32_t)> c, std::function<double(int32_t)> l) {
+        measure_c_ = std::move(c);
+        measure_l_ = std::move(l);
+    }
 
     // ---- the integrals and convergence items the model registered
     // The order, method and coefficients cm_static_integrate reads (CKTorder,
@@ -272,6 +280,8 @@ private:
     std::vector<std::ptrdiff_t> intgr_;
     std::vector<Conv> conv_;
     IntegratorState integ_;
+    std::function<double(int32_t)> measure_c_;
+    std::function<double(int32_t)> measure_l_;
 
     double* slot(int timepoint, int32_t local) const {
         return states_[timepoint] ? states_[timepoint] + base_ + local : nullptr;

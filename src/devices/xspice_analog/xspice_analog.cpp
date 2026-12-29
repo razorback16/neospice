@@ -1,7 +1,11 @@
 // The analog code models as MIF devices (see the header).
 #include "devices/xspice_analog/xspice_analog.hpp"
 
+#include "core/ckt_mode.hpp"
 #include "core/circuit.hpp"  // tls_integrator_ctx, Circuit
+#include "devices/capacitor.hpp"
+#include "devices/inductor.hpp"
+#include "devices/vsource.hpp"
 #include "event/elaborate.hpp"
 #include "parser/xspice_a_card.hpp"
 
@@ -249,7 +253,67 @@ XspiceAnalogModelDevice::XspiceAnalogModelDevice(std::string name, std::shared_p
     set_keep_alive(std::move(owned));
 }
 
+namespace {
+
+// cm_netlist_get_c and cm_netlist_get_l (ngspice 47 xspice/cm/cmmeters.c):
+// the elements at `node`, then those at the other end of every voltage
+// source at `node` that has no time function and the DC value 0. `elements`
+// and `sources` are in the order of 47's model and instance lists. An element
+// counts once for each match, also when both of its ends or two sources lead
+// to it; no other element is followed.
+template <class Element, class Add>
+void walk_netlist(const std::vector<const Element*>& elements,
+                  const std::vector<const VSource*>& sources, int32_t node, Add add) {
+    const auto add_at = [&](int32_t at) {
+        for (const Element* e : elements) {
+            const std::vector<int32_t> n = e->external_nodes();
+            if (at == n[0] || at == n[1]) add(*e);
+        }
+    };
+    add_at(node);
+    for (const VSource* v : sources) {
+        if (v->source_function() != SourceFunction::DC || v->dc_value() != 0.0) continue;
+        const std::vector<int32_t> n = v->external_nodes();
+        if (node == n[0])
+            add_at(n[1]);
+        else if (node == n[1])
+            add_at(n[0]);
+    }
+}
+
+template <class T>
+std::vector<const T*> devices_in_load_order(const Circuit& ckt) {
+    std::vector<const T*> out;
+    for (const Device* d : ckt.device_load_order())
+        if (const auto* t = dynamic_cast<const T*>(d)) out.push_back(t);
+    return out;
+}
+
+}  // namespace
+
 void XspiceAnalogModelDevice::declare_internal_nodes(Circuit& ckt) {
+    // The values are read in the INIT call, after the temperature update.
+    // CAPcapac and INDinduct do not include the multiplier M, as in 47.
+    if (ngspice_device_type() == NgspiceDeviceType::xspice_cmeter) {
+        adapter().set_netlist_meters(
+            [caps = devices_in_load_order<Capacitor>(ckt),
+             sources = devices_in_load_order<VSource>(ckt)](int32_t node) {
+                double c = 0.0;
+                walk_netlist(caps, sources, node, [&](const Capacitor& e) { c += e.capac(); });
+                return c;
+            },
+            nullptr);
+    } else if (ngspice_device_type() == NgspiceDeviceType::xspice_lmeter) {
+        adapter().set_netlist_meters(
+            nullptr, [inds = devices_in_load_order<Inductor>(ckt),
+                      sources = devices_in_load_order<VSource>(ckt)](int32_t node) {
+                double l = 1.0e12;
+                walk_netlist(inds, sources, node, [&](const Inductor& e) {
+                    l = 1.0 / ((1.0 / l) + (1.0 / e.induct()));
+                });
+                return l;
+            });
+    }
     // CKTfndBranch (mifsetup.c:368-377): the source of each %vnam input.
     for (std::size_t c = 0; c < owned_->vsource_name.size(); ++c)
         for (std::size_t p = 0; p < owned_->vsource_name[c].size(); ++p)
@@ -275,6 +339,16 @@ void XspiceAnalogModelDevice::evaluate(const std::vector<double>& voltages, Nume
         adapter().set_integrator(integ);
     }
     XspiceHybridDevice::evaluate(voltages, mat, rhs);
+    // MIFauto_partial clears g_mif_info.circuit.anal_init (mifload.c:733-739),
+    // which MIFload sets once for all instances of a type. In 47, with
+    // `.options autopartial`, every instance after the first of its type
+    // therefore keeps a stale state 0 and cannot register its integrals: the
+    // second of two equal integrators stays at its initial value. The flag is
+    // set again for the instances that follow.
+    const IntegratorCtx* ctx = tls_integrator_ctx;
+    if (kernel.mif().auto_partial.global && !pass_trailer() && ctx != nullptr &&
+        !(ctx->mode & MODEINITFLOAT_BIT))
+        kernel.mif().circuit.anal_init = true;
 }
 
 bool XspiceAnalogModelDevice::ac_stamp_freq(double omega, std::vector<double>& ax, int32_t /*nnz*/,

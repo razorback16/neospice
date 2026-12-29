@@ -49,6 +49,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/ngspice_vectors.hpp"
 #include "core/newton.hpp"
 #include "core/dc.hpp"
+#include "core/neo_solver.hpp"
 #include "core/solver_iface.hpp"
 #include "core/timestep.hpp"
 #include "core/tran_event_hooks.hpp"

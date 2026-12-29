@@ -42,6 +42,8 @@ public:
 
     /// Capacitance of all m devices together (capask.c CAP_CAP).
     double capacitance() const { return m_ * cap_eff_; }
+    /// CAPcapac: the capacitance of one device, without the multiplier M.
+    double capac() const { return cap_eff_; }
     double capacitance_nom() const { return cap_nom_; }
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }

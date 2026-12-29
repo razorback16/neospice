@@ -67,6 +67,7 @@
 // NOISE_FREQ, NOISE_DENSITY(i)         -> ctx.noise_freq(), ctx.noise_density(i)
 // mif_private->noise->registering      -> ctx.noise_registering()
 // cm_noise_add_source(name, c, p, type) -> ctx.noise_add_source(name, C, i, type)
+// cm_netlist_get_c(), cm_netlist_get_l() -> ctx.netlist_get_c(), ctx.netlist_get_l()
 // cm_irreversible                      -> not implemented (no in-scope model).
 // The analog state functions act on MifInstance::analog_state, which the
 // analog adapter (event/mif_analog_load.hpp) binds.
@@ -254,6 +255,10 @@ public:
     virtual const char* integrate(double integrand, double* integral, double* partial,
                                   bool new_allowed) = 0;
     virtual const char* converge(double* state) = 0;
+    // cm_netlist_get_c and cm_netlist_get_l (cmmeters.c): the capacitance or
+    // inductance at the positive node of the instance's first port.
+    virtual double netlist_c() const { return 0.0; }
+    virtual double netlist_l() const { return 0.0; }
 };
 
 // MIFinstance (mifdefs.h) as far as the event kernel and the models use it.
@@ -463,6 +468,9 @@ public:
     bool noise_registering() const { return noise_->registering; }
     double noise_freq() const { return noise_->freq; }
     double& noise_density(int i) { return noise_->density[static_cast<std::size_t>(i)]; }
+    // cm_netlist_get_c, cm_netlist_get_l (cmmeters.c)
+    double netlist_get_c() const { return inst_.analog_state ? inst_.analog_state->netlist_c() : 0.0; }
+    double netlist_get_l() const { return inst_.analog_state ? inst_.analog_state->netlist_l() : 0.0; }
     // cm_smooth_corner (cmutil.c)
     static void smooth_corner(double x_input, double x_center, double y_center, double domain,
                               double lower_slope, double upper_slope, double* y_output,
