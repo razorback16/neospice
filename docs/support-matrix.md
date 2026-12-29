@@ -60,6 +60,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_analysis_order_compare.cpp`
 - `tests/unit/test_behavioral_passive_compare.cpp`
 - `tests/unit/test_cktop_policy_compare.cpp`
+- `tests/unit/test_control_card_values.cpp`
 - `tests/unit/test_dc_sweep.cpp`
 - `tests/unit/test_dctran47_compare.cpp`
 - `tests/unit/test_dead_node_pin.cpp`

@@ -3864,8 +3864,168 @@ static void evaluate_semiconductor_values(ParseState& state) {
     }
 }
 
+namespace inp_tok {
+std::string number_aware(const std::string& s, std::size_t& p, bool gobble, bool utok);
+}
+
+// The words of a card after its name with each {...} replaced by its value, as
+// numparam writes it: a number with spaces around it.
+static std::string card_text_with_values(const TokenizedLine& line,
+                                         const std::unordered_map<std::string, double>& params) {
+    const auto fail = [&](const std::string& what) {
+        throw ParseError("Line " + std::to_string(line.line_number) + ": " + line.tokens[0] +
+                         ": " + what);
+    };
+    std::string out;
+    for (std::size_t k = 1; k < line.tokens.size(); ++k) {
+        const std::string& t = line.tokens[k];
+        out += ' ';
+        for (std::size_t i = 0; i < t.size();) {
+            if (t[i] != '{') {
+                out += t[i++];
+                continue;
+            }
+            std::size_t end = i;
+            for (int depth = 0; end < t.size(); ++end) {
+                if (t[end] == '{') ++depth;
+                else if (t[end] == '}' && --depth == 0) break;
+            }
+            if (end == t.size()) fail("no closing } in " + t.substr(i));
+            try {
+                out += ' ' + format_numparam_value(eval_expression(t.substr(i, end + 1 - i), params)) + ' ';
+            } catch (const std::exception& e) {
+                fail(e.what());
+            }
+            i = end + 1;
+        }
+    }
+    return out;
+}
+
+// The name of an .options card that read_braced_options has read.
+static const char* const kBracedOptions = ".braced_options";
+
+// An .options card with a {...} value. ngspice 47 inp_getopts leaves it in the
+// deck, and INPdoOpts (inpdoopt.c) reads it with the table OPTtbl (cktsopt.c)
+// alone: any other word, front-end variables included, fails the deck.
+static std::vector<std::string> read_braced_options(
+    const TokenizedLine& line, const std::unordered_map<std::string, double>& params) {
+    // r real, i integer, f flag, s string, u in the table but not implemented.
+    static const std::unordered_map<std::string, char> table = [] {
+        std::unordered_map<std::string, char> t;
+        const auto add = [&t](char kind, std::initializer_list<const char*> names) {
+            for (const char* name : names) t.emplace(name, kind);
+        };
+        add('r', {"ramptime", "convstep", "convabsstep", "rshunt", "cshunt", "gmin", "gshunt",
+                  "reltol", "abstol", "vntol", "trtol", "chgtol", "pivtol", "pivrel", "tnom",
+                  "temp", "gminfactor", "xmu", "defm", "defl", "defw", "minbreak", "defad",
+                  "defas", "absdv", "reldv", "epsmin", "klu_memgrow_factor", "ltereltol",
+                  "lteabstol", "ltetrtol"});
+        add('i', {"maxopalter", "maxevtiter", "itl1", "itl2", "itl4", "itl6", "srcsteps",
+                  "gminsteps", "maxord", "indverbosity", "bypass"});
+        add('f', {"noopalter", "convlimit", "autopartial", "noopiter", "oldlimit",
+                  "trytocompact", "badmos3", "keepopinfo", "copynodesets", "nodedamping",
+                  "noopac", "sparse", "klu", "newtrunc"});
+        add('s', {"method"});
+        add('u', {"itl3", "itl5", "acct", "list", "nomod", "nopage", "node", "opts", "numdgt",
+                  "cptime", "limtim", "limpts", "lvlcod", "lvltim"});
+        return t;
+    }();
+    // inp.c:1584 then calls com_optran, which sets these three from the optran
+    // command, before it applies the options of the cards without braces.
+    const auto optran_overwrites = [](const std::string& name) {
+        return name == "noopiter" || name == "gminsteps" || name == "srcsteps" || name == "itl6";
+    };
+    const std::string where = "Line " + std::to_string(line.line_number) + ": ";
+    const std::string text = card_text_with_values(line, params);
+    std::vector<std::string> out{kBracedOptions};
+    for (std::size_t p = 0; p < text.size();) {
+        const std::string name = to_lower(inp_tok::number_aware(text, p, true, false));
+        const auto entry = table.find(name);
+        if (entry == table.end()) {
+            if (name.find_first_not_of("0123456789.e+-") == std::string::npos) continue;
+            throw ParseError(where + "unknown option " + name);
+        }
+        switch (entry->second) {
+        case 'u':
+            throw ParseError(where + "option " + name + " is not implemented");
+        case 'f':  // INPgetValue reads no value for a flag
+            if (!optran_overwrites(name)) out.push_back(name);
+            break;
+        case 's': {
+            const std::string value = to_lower(inp_tok::number_aware(text, p, true, false));
+            if (value.compare(0, 4, "trap") != 0 && value != "gear")
+                throw ParseError(where + "can't set option " + name);
+            out.push_back(name + "=" + value);
+            break;
+        }
+        default: {
+            // INPevaluate: a word that is not a number is 0 and stays the next
+            // option name.
+            const std::size_t start = p;
+            std::string value = inp_tok::number_aware(text, p, false, true);
+            double number = 0.0;
+            try {
+                number = parse_spice_number(value);
+            } catch (const ParseError&) {
+                p = start;
+                value = "0";
+            }
+            if (entry->second == 'i')
+                value = std::to_string(static_cast<int>(std::floor(0.5 + number)));
+            if (!optran_overwrites(name)) out.push_back(name + "=" + value);
+        }
+        }
+    }
+    return out;
+}
+
+// numparam evaluates the {...} (and '...') values of the analysis and .options
+// cards before 47 reads the cards. A braced .options card goes in front of the
+// others: 47 applies it (INPpas2) before .temp and before the options that
+// inp_getopts took from the cards without braces.
+static void evaluate_control_cards(ParseState& state) {
+    std::vector<TokenizedLine> braced_options;
+    std::erase_if(state.lines, [&](TokenizedLine& line) {
+        auto& tokens = line.tokens;
+        if (tokens.empty() || tokens[0].empty() || tokens[0][0] != '.' ||
+            std::none_of(tokens.begin(), tokens.end(), [](const std::string& t) {
+                return t.find('{') != std::string::npos;
+            }))
+            return false;
+        const std::string head = to_lower(tokens[0]);
+        if (head.compare(0, 4, ".opt") == 0) {
+            tokens = read_braced_options(line, state.params);
+            braced_options.push_back(line);
+            return true;
+        }
+        if (head == ".tran" || head == ".dc" || head == ".ac" || head == ".noise" ||
+            head == ".four" || head == ".fourier") {
+            std::istringstream words(card_text_with_values(line, state.params));
+            tokens.resize(1);
+            for (std::string word; words >> word;) {
+                while (!word.empty() && word.front() == ',') word.erase(0, 1);
+                while (!word.empty() && word.back() == ',') word.pop_back();
+                if (!word.empty()) tokens.push_back(word);
+            }
+        }
+        return false;
+    });
+    state.lines.insert(state.lines.begin(), std::make_move_iterator(braced_options.begin()),
+                       std::make_move_iterator(braced_options.end()));
+}
+
+// The number of points of an .ac or .noise card (INPgetValue, IF_INTEGER).
+static int sweep_points(const std::string& token) {
+    const double value = std::floor(0.5 + parse_spice_number(token));
+    if (!(value > -2147483649.0 && value < 2147483648.0))
+        throw ParseError("Integer out of range: " + token);
+    return static_cast<int>(value);
+}
+
 void NetlistParser::pass2_parse_elements(ParseState& state) {
     evaluate_semiconductor_values(state);
+    evaluate_control_cards(state);
     read_device_card_heads(state);
 
     // inp.c cktislinear: one card whose first letter is not r, l, c, i, v, e,
@@ -4346,7 +4506,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                     !std::isdigit(static_cast<unsigned char>(t[1]))));
                     };
                     bool defaulted = false;
-                    ac.npoints = parse_spice_int(tokens[2]);
+                    ac.npoints = sweep_points(tokens[2]);
                     if (ac.npoints < 1) {
                         defaulted = true;
                         ac.npoints = 10;
@@ -4413,11 +4573,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 else if (mode == "oct") ncmd.mode = ACMode::OCT;
                 else if (mode == "lin") ncmd.mode = ACMode::LIN;
                 else { fprintf(stderr, "Warning: Line %d: Unknown noise sweep mode '%s' — skipping\n", line.line_number, tok(3).c_str()); continue; }
-                ncmd.npoints = parse_spice_int(tok(4));
+                ncmd.npoints = sweep_points(tok(4));
                 ncmd.fstart = parse_spice_number(tok(5));
                 ncmd.fstop = parse_spice_number(tok(6));
                 // dot_noise: an optional points-per-summary integer.
-                if (tokens.size() > 7 + shift) ncmd.pts_per_summary = parse_spice_int(tok(7));
+                if (tokens.size() > 7 + shift) ncmd.pts_per_summary = sweep_points(tok(7));
                 ckt.analyses.push_back(ncmd);
             } else if (first == ".dc") {
                 // .dc Vsrc1 start1 stop1 step1 [Vsrc2 start2 stop2 step2]
@@ -4449,7 +4609,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     continue;
                 }
                 ckt.analyses.push_back(dcmd);
-            } else if (first == ".options" || first == ".option") {
+            } else if (first.compare(0, 4, ".opt") == 0 || first == kBracedOptions) {
                 for (size_t i = 1; i < tokens.size(); ++i) {
                     auto eq_pos = tokens[i].find('=');
                     if (eq_pos == std::string::npos) {

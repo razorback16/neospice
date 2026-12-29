@@ -66,6 +66,11 @@ Changes on `main` since 0.2.0.
 
 ### Fixed
 
+- Parameter expressions are evaluated on `.tran`, `.dc`, `.ac`, `.noise` and `.four`
+  cards, where they were refused, and on `.options` cards, where they were ignored
+  (`.options temp={t}` ran at 27 C). `.opt` cards are read.
+- A number after a keyword of a D card, and in PSpice mode a third node without
+  `thermal`, are refused as in ngspice 47.
 - `.temp` with a parameter expression (`.temp {t}`) is evaluated; it was ignored
   without a message and the circuit ran at 27 C. Text that ngspice 47 does not
   accept (`.temp 80c`) gives its warning and 27 C.
