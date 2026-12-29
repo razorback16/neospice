@@ -49,7 +49,7 @@ std::vector<std::string> load_order(const std::string& netlist, bool psa = false
 
 // One instance of most native families neospice implements. ngspice 47
 // output (DEVices index, type, model, instance):
-//   1 ASRC b1; 2 BJT q1; 5 BSIM3 m6; 8 BSIM3v32 m10; 10 BSIM4 m7;
+//   1 ASRC b1; 2 BJT q1; 3 BSIM1 m12; 4 BSIM2 m13; 5 BSIM3 m6; 8 BSIM3v32 m10; 10 BSIM4 m7;
 //   13 BSIM4v7 m8; 17 Capacitor c2 c1; 18 CCCS f1; 19 CCVS h1;
 //   21 CSwitch w1; 22 Diode d2 d1; 29 Inductor l2 l1; 30 mutual k1;
 //   31 Isource i1; 32 JFET j1; 33 JFET2 j2; 35 MES z1; 37 Mos1 m1;
@@ -85,6 +85,8 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         "M9 n1 ng 0 vdmod\n"
         "M10 n1 ng 0 0 b32mod L=1u W=10u\n"
         "M11 n1 ng 0 0 m6mod\n"
+        "M12 n1 ng 0 0 b1mod\n"
+        "M13 n1 ng 0 0 b2mod\n"
         "Z1 n1 ng 0 mesmod\n"
         "E1 ne 0 n1 0 2\n"
         "G1 0 ng n1 0 1m\n"
@@ -113,6 +115,8 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         ".model m3mod NMOS(level=3 VTO=1)\n"
         ".model m9mod NMOS(level=9 VTO=1)\n"
         ".model m6mod NMOS(level=6 VTO=1)\n"
+        ".model b1mod NMOS(level=4 VFB=-1)\n"
+        ".model b2mod NMOS(level=5 VFB=-1)\n"
         ".model b3mod NMOS(level=49 version=3.3)\n"
         ".model b32mod NMOS(level=49 version=3.2.4)\n"
         ".model b4mod NMOS(level=14)\n"
@@ -123,7 +127,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         ".model cswmod CSW(IT=1m)\n"
         ".op\n.end\n";
     const std::vector<std::string> expected = {
-        "b1", "q1", "m6", "m10", "m7", "m8", "c2", "c1", "f1", "h1", "w1",
+        "b1", "q1", "m12", "m13", "m6", "m10", "m7", "m8", "c2", "c1", "f1", "h1", "w1",
         "d2", "d1", "l2", "l1", "k1", "i1", "j1", "j2", "z1", "m1", "m2",
         "m4", "m3", "m11", "m5", "rni", "rng", "rnb", "rb", "rf", "rh", "re", "rt",
         "r2", "r1", "s1", "t1", "q2", "g1", "e1", "v1", "m9"};

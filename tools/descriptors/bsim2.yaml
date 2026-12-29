@@ -1,0 +1,67 @@
+model:
+  ngspice_prefix: "B2"
+  neospice_name: "bsim2"
+  neospice_namespace: "bsim2"
+  instance_struct: "B2instance"
+  model_struct: "B2model"
+  instance_tag: "sBSIM2instance"
+  model_tag: "sBSIM2model"
+  cpp_instance: "B2Instance"
+  cpp_model: "B2Model"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "d", field: "B2dNode" }
+    - { name: "g", field: "B2gNode" }
+    - { name: "s", field: "B2sNode" }
+    - { name: "b", field: "B2bNode" }
+  state_count: 35
+  state_base_field: "B2states"
+  next_instance_field: "B2nextInstance"
+  instances_field: "B2instances"
+  next_model_field: "B2nextModel"
+  model_ptr_field: "B2modPtr"
+  name_field: "B2name"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "b2set.c"
+    load: "b2ld.c"
+    temp: "b2temp.c"
+    getic: "b2getic.c"
+    param: "b2par.c"
+    mpar: "b2mpar.c"
+    devsup: "b2.c"
+    convtest: "b2cvtest.c"
+    acld: "b2acld.c"
+    eval: "b2eval.c"
+    moscap: "b2moscap.c"
+  skip_files:
+    - "b2noi.c"
+    - "b2pzld.c"
+    - "b2ask.c"
+    - "b2mask.c"
+    - "b2bindCSC.c"
+    - "b2trunc.c"
+    - "bsim2init.c"
+  trunc_file: "b2trunc.c"
+  defines: []
+  cleanup_linked_lists:
+    - { field: "pSizeDependParamKnot", next_field: "pNext", deallocator: "delete_array" }
+  has_internal_nodes: true
+  setup_function: "B2setup"
+  temp_function: "B2temp"
+  load_function: "B2load"
+  geometry:
+    - { name: "W", field: "B2w", given: "B2wGiven", default: "5e-6" }
+    - { name: "L", field: "B2l", given: "B2lGiven", default: "5e-6" }
+    - { name: "AD", field: "B2drainArea", given: "B2drainAreaGiven", default: "0.0" }
+    - { name: "AS", field: "B2sourceArea", given: "B2sourceAreaGiven", default: "0.0" }
+    - { name: "PD", field: "B2drainPerimeter", given: "B2drainPerimeterGiven", default: "0.0" }
+    - { name: "PS", field: "B2sourcePerimeter", given: "B2sourcePerimeterGiven", default: "0.0" }
+    - { name: "NRD", field: "B2drainSquares", given: "B2drainSquaresGiven", default: "1.0" }
+    - { name: "NRS", field: "B2sourceSquares", given: "B2sourceSquaresGiven", default: "1.0" }
+    - { name: "M", field: "B2m", given: "B2mGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "nmos", flag_field: "B2type", flag_value: 1 }
+    - { spice_name: "pmos", flag_field: "B2type", flag_value: -1 }
+  charge_states: [12, 14, 16]

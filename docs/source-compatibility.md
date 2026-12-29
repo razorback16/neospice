@@ -56,6 +56,12 @@ for `pwrs`, the PSpice definition of the function.
   model whose name is a prefix of the last one; neospice checks every model
   once. Evidence: [device migration status](device-migration-status.md),
   BSIM4 row.
+- **BSIM1 noise.** `b1noi.c` uses the state-vector offsets of gm and cd as
+  their values, so 47's channel and flicker noise depend on the position of the
+  device in the state vector. neospice uses the state values. [Detail](#bsim1).
+- **BSIM2 noise.** `b2noi.c` has the BSIM1 defect: the state-vector offsets of
+  gm and cd are used as their values. neospice uses the state values.
+  [Detail](#bsim2).
 - **MOS6 `@m[cgd]` query.** `MOS6_CAPGD` in `mos6ask.c` adds the gate-source
   overlap factor (CGSO) to the gate-drain capacitance, a copy of the `CAPGS`
   case, while `MOS6load` charges the gate-drain overlap with CGDO. neospice
@@ -1320,6 +1326,75 @@ gain in the tests), and the change of the charges with the temperature is not in
 the AC matrix.
 
 Tests: `tests/devices/self_heating/test_self_heating_compare.cpp`.
+
+### BSIM1
+
+`LEVEL=4` NMOS and PMOS cards run the `bsim1` device (`DEVices` slot 3), the
+Berkeley short-channel IGFET model of 47 `spicelib/devices/bsim1`. The 47 deck
+`tests/bsim1/test.cir`, operating point, DC sweep (reverse mode, nested and
+`TEMP` sweeps), AC, transient (0/100 and 40/60 charge partition, Gear, UIC),
+`M`, `OFF`, `VDS`/`VGS`/`VBS`, model-card instance defaults and `.options scale`
+match 47 on the tested decks (DC and transient bit for bit, AC to about
+1e-16). `b1pzld.c` is the AC load with `s` in place of `jw`, so `.pz` uses the
+AC stamp; one deck gave poles within 1e-13 of 47 (no committed test). `b1temp.c` reads no temperature, so
+`.temp`, `TNOM` and `TEMP` change nothing in either program. `DEFW` and `DEFL`
+are not read (`b1set.c` defaults W and L to 5 um).
+
+`XPART` is a flag (`IF_FLAG`): 47 sets it when the name is present, whatever
+value follows, so `XPART=0` selects the same 0/100 channel charge partition as
+`XPART=1`. The `IC=` vector is declared `IF_VECTOR`, a type `INPgetValue`
+cannot read, so 47 stops an element line with `IC=` ("parameter value out of
+range or the wrong type") and neospice does the same; `VDS=`, `VGS=` and
+`VBS=` are separate parameters. A zero or negative effective length or width
+(`L - DL*1e-6`, `W - DW*1e-6`) stops the run in `b1temp.c`. The instance table
+lists input parameters only, so `@m1[gm]` does not exist; `w`, `as`, `ad`,
+`ps`, `pd`, `nrs` and `nrd` scale by `M`, and `vds`, `vgs` and `vbs` return the
+initial conditions. In PSpice mode (`ps`, `psa`) LEVEL=4 is kept and LEVEL=5
+stops with 47's EKV message.
+
+`b1noi.c` has a proven defect. `bsim1def.h` defines `B1gm` as `B1states+ 7`
+and `B1cd` as `B1states+ 4`; the noise routine writes
+`fabs(inst->B1gm * inst->B1m)` and `(double)inst->B1cd`, which expand to
+`fabs(inst->B1states+ 7 * inst->B1m)` and the state index plus 4. The channel
+noise `4kT * 2/3 * gm * m` and the flicker current of 47 therefore follow the
+number of states before the device, not its currents: the same deck with one
+more BSIM1 device ahead of the measured one gives another spectrum. neospice
+uses the state values gm and cd. The tests compare neospice with a 47 CLI built
+from the unmodified source with those two reads changed to
+`ckt->CKTstate0[inst->B1gm]` and `ckt->CKTstate0[inst->B1cd]`; the two agree to
+1e-9 and the stock CLI shows the dependence on the state offset. Not ported:
+the distortion routines (`b1disto.c`, `b1dset.c`; neospice has no `.disto`) and
+`b1mask.c` (no model query). Tests: `tests/devices/bsim1/test_bsim1_compare.cpp`.
+
+### BSIM2
+
+`LEVEL=5` NMOS and PMOS cards run the `bsim2` device (`DEVices` slot 4), the
+Berkeley short-channel IGFET model 2 of 47 `spicelib/devices/bsim2`. The 47
+deck `tests/bsim2/test.cir`, operating point, DC sweep (reverse mode, nested
+and `TEMP` sweeps), AC, transient (Gear, UIC), `M`, `OFF`, `VDS`/`VGS`/`VBS`,
+shared and distinct sizes (the size-dependent parameters of `b2temp.c`),
+model-card instance defaults and `.options scale` match 47 on the tested decks
+(DC and transient bit for bit, AC to about 1e-16). `b2pzld.c` is the AC load
+with `s` in place of `jw`, so `.pz` uses the AC stamp (no BSIM2 `.pz` test). The temperature is the
+`TEMP` parameter of the model card (`B2Vtm = 8.625e-5 * (TEMP + 273)` in
+`b2temp.c`); `.temp`, `TNOM` and the circuit temperature change nothing in
+either program. `DEFW` and `DEFL` are not read (`b2set.c` defaults W and L to
+5 um). The `ic` vector, the effective length and width checks, the instance
+table and the PSpice mode behave as for [BSIM1](#bsim1).
+
+`XPART` is a real parameter (`b2.c`) that `b2mpar.c` reads through the integer
+member of the value union (`value->iValue != 0`), so 47 sets the flag from the
+low word of the double. The flag is 0 or 1 and nothing in `b2eval.c` tells the
+two apart (its other cases need values above 1 or below 0, which the
+conversion never produces), so every `XPART` gives the same circuit.
+
+`b2noi.c` is `b1noi.c` under another prefix and has the same defect:
+`bsim2def.h` defines `B2gm` as `B2states+ 7` and `B2cd` as `B2states+ 4`, and
+the noise routine uses them as values. neospice uses the state values gm and
+cd, and the tests compare it with a 47 CLI whose `b2noi.c` reads
+`ckt->CKTstate0[inst->B2gm]` and `ckt->CKTstate0[inst->B2cd]`. 47 gives
+BSIM2 no distortion routine (`DEVdisto` is NULL). Not ported: `b2mask.c` (no
+model query). Tests: `tests/devices/bsim2/test_bsim2_compare.cpp`.
 
 ### MES geometry
 

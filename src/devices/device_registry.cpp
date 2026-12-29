@@ -116,6 +116,8 @@ void register_mos1(DeviceRegistry&);
 void register_mos3(DeviceRegistry&);
 void register_mos6(DeviceRegistry&);
 void register_mos9(DeviceRegistry&);
+void register_bsim1(DeviceRegistry&);
+void register_bsim2(DeviceRegistry&);
 void register_bsim3(DeviceRegistry&);
 void register_bsim3v0(DeviceRegistry&);
 void register_bsim3v1(DeviceRegistry&);
@@ -150,6 +152,8 @@ void DeviceRegistry::register_all() {
     register_mos3(*this);
     register_mos6(*this);
     register_mos9(*this);
+    register_bsim1(*this);
+    register_bsim2(*this);
     register_bsim3(*this);
     register_bsim3v0(*this);
     register_bsim3v1(*this);
