@@ -626,6 +626,8 @@ const LibraryTextCase kLibraryTextCases[] = {
      "mal formed resistor instance", "mal formed resistor instance"},
     {"y_prose", "Your model here", "model name is not found", "too few nodes",
      "model name is not found"},
+    {"p_prose", "please see the note", "Unable to find definition of model note",
+     "Unable to find definition of model note", "Unable to find definition of model note"},
 };
 
 // ngspice 47 produced no operating point for the deck.

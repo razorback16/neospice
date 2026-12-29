@@ -44,6 +44,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS6                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
+| P (CPL)               | V     | V        | V         | -   | -     | -   | -    | -   | -    |
 | U (URC)               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -125,7 +126,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 279 cells: **134 reference-verified**, 0 exercised only, 0 explicitly rejected, **145 with no coverage**.
+Of 288 cells: **137 reference-verified**, 0 exercised only, 0 explicitly rejected, **151 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -580,6 +581,29 @@ device does not appear as one. Known restrictions:
 | transient | `V` | `LTRAValidation.TransientReflectingLinesMatchNgspice47` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | ac | `V` | `LTRAValidation.ACFrequencyResponseAllLineTypes` | `tests/devices/ltra/test_ltra_compare.cpp` |
 
+#### P (CPL)
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Cpl.CardForms` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.ConjugatePoles` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.Dimensions` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.Subcircuit` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |
+| dc_op | `~` | `Cpl.RunsAreIndependent` | `tests/unit/test_cpl.cpp` |
+| dc_sweep | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| dc_sweep | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.CardForms` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.ConjugatePoles` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.Dimensions` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.Subcircuit` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |
+| transient | `~` | `Cpl.RunsAreIndependent` | `tests/unit/test_cpl.cpp` |
+
 #### U (URC)
 
 | Analysis | Tier | Test | File |
@@ -652,6 +676,7 @@ device does not appear as one. Known restrictions:
 
 | Analysis | Tier | Test | File |
 | --- | --- | --- | --- |
+| dc_op | `V` | `Txl.CardForms` | `tests/unit/test_txl.cpp` |
 | dc_op | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
 | dc_op | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
 | dc_op | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |

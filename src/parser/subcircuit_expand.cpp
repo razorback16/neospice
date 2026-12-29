@@ -188,6 +188,19 @@ int node_count_for_element(char elem_type) {
     }
 }
 
+/// The number of node tokens of a P card (coupled lines): every token between
+/// the name and the model, which stands before LEN or LENGTH or is the last
+/// token without '=' (devmodtranslate, ngspice 47 subckt.c).
+int cpl_terminal_count(const std::vector<std::string>& tokens) {
+    size_t end = 1;
+    while (end < tokens.size() && tokens[end].find('=') == std::string::npos) {
+        const std::string word = to_lower(tokens[end]);
+        if (word == "len" || word == "length") break;
+        ++end;
+    }
+    return end > 2 ? static_cast<int>(end) - 2 : 0;
+}
+
 /// Return the '=' in a device key=value token.  An equality operator inside
 /// a braced value (for example {L*if(flag==99,0,1)}) is not an assignment.
 size_t parameter_assignment_pos(const std::string& token) {
@@ -794,7 +807,8 @@ std::unordered_set<std::string> collect_internal_nodes(
             }
         } else {
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
-                                         : node_count_for_element(elem_type);
+                             : elem_type == 'p' ? cpl_terminal_count(line.tokens)
+                                                : node_count_for_element(elem_type);
             if (elem_type == 'u' && is_pspice_digital_primitive(line.tokens)) ncount = 0;
 
             // E/G POLY: only 2 output nodes, then POLY(N) + 2*N control node
@@ -1668,7 +1682,8 @@ std::vector<TokenizedLine> expand_instance(
                 reject_poly_without_left_paren(line);
 
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
-                                         : node_count_for_element(elem_type);
+                             : elem_type == 'p' ? cpl_terminal_count(line.tokens)
+                                                : node_count_for_element(elem_type);
 
             // A digital primitive stays as written for its diagnostic, unless
             // the card is a URC line with a node named like a primitive.

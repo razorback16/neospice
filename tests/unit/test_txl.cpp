@@ -211,6 +211,9 @@ TEST(Txl, CardForms) {
                                "\nrq q 0 1\nrs s 0 1\n"
                                ".model ym txl r=10 l=1e-8 g=0 c=1e-12 length=1 txl\n",
                            ".tran 0.1n 10n");
+    // The length as numparam writes it back into the card.
+    expect_all("txl length\n.param w=3\n" + kDrive + "y1 a 0 b 0 ym len={w}\n" + kLossy,
+               {".op", ".tran 0.1n 20n"});
 }
 
 TEST(Txl, RefusedCards) {

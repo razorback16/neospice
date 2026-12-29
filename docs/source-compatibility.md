@@ -114,9 +114,9 @@ for `pwrs`, the PSpice definition of the function.
 - **XSPICE `s_xfer`, `delay`, `filesource`, `pwlts`, `square`, `triangle` and
   `oneshot`.** 47 reads memory outside its arrays or keeps the state of an
   earlier analysis. [Detail](#xspice-analog-code-models).
-- **TXL lines.** Time overflow after 2.1 ms, a transient that does not start
-  from the operating point, history kept between runs and a wrong resistor
-  value. [Detail](#transmission-lines).
+- **TXL and CPL lines.** Time overflow after 2.1 ms, a transient that does not start
+  from the operating point, history kept between runs, a wrong resistor
+  value and a dropped `LEN`. [Detail](#transmission-lines).
 - **PWL with an odd value count.** The segment that ends at the last time
   reads the coefficient past the vector: 47 reads a heap size field there (a
   denormal); neospice reads 0.
@@ -140,6 +140,10 @@ aborts.
   Without `PARAMS` both accept. The corpus fixtures with such names
   (`siemens.lib`, `simid.lib`) fail in both for other reasons.
 - A deck that includes itself.
+- A P card with `LEN` and its value apart (`len 3`), or with parentheses
+  around its nodes. 47 counts its terminals wrong
+  (`get_number_terminals`, `frontend/inpcom.c`) and does not find the model.
+  Also a CPL model vector in parentheses (`r=(1 0 1)`).
 - An HFET1 Z card with `ic=`.
 - A PSpice VSWITCH or ISWITCH with only one of `von`/`voff` or `ion`/`ioff`
   (47 aborts with SIGABRT; neospice reads it natively).
@@ -157,9 +161,9 @@ neospice stops with an error. It never runs these with a different meaning.
   ([detail](#source-waveform-defaults-and-source-stepping)).
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
-- `.ac`, `.noise`, `.pz` and AC gradients of a circuit with a TXL line
+- `.ac`, `.noise`, `.pz` and AC gradients of a circuit with a TXL or CPL line
   ([detail](#transmission-lines)).
-- TEMPER expressions on LTRA, URC and TXL models, and an L card with a TEMPER expression
+- TEMPER expressions on LTRA, URC, TXL and CPL models, and an L card with a TEMPER expression
   in PSpice mode.
 - A model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
@@ -538,10 +542,9 @@ the whole deck for some such defects, neospice does not.
   `transil_ST.lib`).
 - Exceptions: a card neospice cannot simulate but 47 may build stays fatal
   everywhere, e.g. an XSPICE A card with its model, a PSpice digital
-  primitive, and an N or P card that names a defined `.model`. An N or
-  P card that names no defined `.model` cannot be built by 47 either
-  (`inp2n.c`, `inp2p.c`), so it is ignored like other
-  library text. X cards, `.include`/`.lib` failures and `.subckt`/`.ends`
+  primitive, and an N card that names a defined `.model`. An N card that
+  names no defined `.model` cannot be built by 47 either (`inp2n.c`), so it
+  is ignored like other library text. X cards, `.include`/`.lib` failures and `.subckt`/`.ends`
   defects follow the rules below.
 - A subcircuit body is used only when a reached X card instantiates it,
   directly or through other subcircuits. Nested definitions follow the same
@@ -655,7 +658,8 @@ PSpice mode the digital `U` cards of a subcircuit are translated first
 must give `R`, `L`, `G`, `C` and `LENGTH`. As in 47, `LEN` counts only as the
 first field after the model, the two ground nodes are not connected to the
 line, and `L` is at least 1e-12. A line with R/L below 5e5 and `G` below 0.01
-runs as a lossless line. With R/L above 1.6e10 the card becomes three pi
+runs as a lossless line. With R/L from 1.6e9 to 1.6e10 the card is a CPL
+device with one line, and above that it becomes three pi
 sections of resistors and capacitors. A step longer than the delay of a lossy
 line lowers the step limit of the run.
 `.ac`, `.noise`, `.pz` and AC gradients stop with an error, because 47 has no
@@ -673,6 +677,25 @@ an `.ac` without any AC source has a response in 47. `.op`, `.dc`, `.tf` and
   into the transient.
 - Each resistor of the three pi sections gets 3/(R*len) ohms
   (`inp2y.c`); neospice uses R*len/3.
+
+**CPL lines.** `P1 n1 .. nN gnd m1 .. mN gnd model [LEN=len]` with a `CPL`
+model couples N lines, 1 to 8. The model gives `R`, `L`, `G` and `C` per unit
+length as the upper triangle of a symmetric matrix, row by row, and `LENGTH`.
+As in 47, the number of fields before `LEN` or `LENGTH` gives N, the ground
+nodes are not connected to the lines, every entry of `R` is at least 1e-4, and
+`.op` and `.dc` see only the diagonal of `R`. A vector with fewer than
+N(N+1)/2 values and more than 8 lines are errors; 47 leaves its arrays there.
+Two lines without any coupling between them have no transfer function: both
+simulators stop a `.tran` with "Forbidden combination of model parameters".
+`.ac`, `.noise`, `.pz` and AC gradients stop with an error. 47 has no AC load
+for the device (`cplinit.c`), so the branch equations are empty: `.ac` ends
+with "matrix is singular", `.noise` with a failed assertion.
+The time overflow, the current convolution that starts at zero and the
+history that survives a run are the same defects as in TXL (`cplload.c`). Two
+more are not copied. `CPLdelete` (`cpldelete.c`) frees the node tree and keeps
+the pointer, so a second circuit with a CPL device in one process reads freed
+memory. `devmodtranslate` (`frontend/subckt.c`) drops `LEN` from a
+P card in a subcircuit, so 47 uses the length of the model there.
 
 #### Model VERSION and LEVEL selection
 

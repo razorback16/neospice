@@ -22,6 +22,7 @@ Changes on `main` since 0.2.0.
   `zener` on `A` cards.
 - The uniform RC line: a `U` card with a `URC` model.
 - The single lossy line: a `Y` card with a `TXL` model.
+- Coupled lossy lines: a `P` card with a `CPL` model, up to 8 lines.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
