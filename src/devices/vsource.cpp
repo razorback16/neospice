@@ -183,7 +183,8 @@ void VSource::apply_ac_excitation(std::vector<std::complex<double>>& ac_rhs,
     if (ac_mag_ != 0.0) {
         int32_t br = branch_idx_;
         if (br >= 0 && br < n) {
-            ac_rhs[br] = std::polar(ac_mag_, ac_phase_deg_ * (M_PI / 180.0));
+            // std::polar is undefined for a negative magnitude (NaN in libc++).
+            ac_rhs[br] = ac_mag_ * std::polar(1.0, ac_phase_deg_ * (M_PI / 180.0));
         }
     }
 }

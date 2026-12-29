@@ -203,7 +203,17 @@ const std::string kNoisy =
 
 } // namespace
 
-TEST(RandomSourcesCompare, TransientNoiseOfOneSource) {
+// neospice draws the numbers of glibc's rand() on every platform. ngspice draws
+// those of its C library, so the numbers are the same only with glibc.
+class RandomSourcesCompare : public ::testing::Test {
+    void SetUp() override {
+#ifndef __GLIBC__
+        GTEST_SKIP() << "ngspice uses another rand()";
+#endif
+    }
+};
+
+TEST_F(RandomSourcesCompare, TransientNoiseOfOneSource) {
     for (const std::string source :
          {"V1 1 0 DC 0 TRNOISE(1m 1n 0 0)", "V1 1 0 DC 0.5 TRNOISE(0 1n 1 1m)",
           "V1 1 0 trnoise 0.05 0.5n 1.7 0.05", "V1 1 0 DC TRNOISE(1m 1n 0.4 1m)",
@@ -213,7 +223,7 @@ TEST(RandomSourcesCompare, TransientNoiseOfOneSource) {
         expect_same(single(source, ".tran 1n 300n"));
 }
 
-TEST(RandomSourcesCompare, TransientRandomOfOneSource) {
+TEST_F(RandomSourcesCompare, TransientRandomOfOneSource) {
     for (const std::string name : {"V1", "I1"})
         for (const std::string values :
              {"(1 10n)", "(1 10n 5n 2 0.5)", "(2 10n 0 1 0.5)", "(3 7n 0 2 1)", "(4 9n 3n 3 1)",
@@ -221,13 +231,13 @@ TEST(RandomSourcesCompare, TransientRandomOfOneSource) {
             expect_same(single(name + " 1 0 TRRANDOM" + values, ".tran 1n 300n"));
 }
 
-TEST(RandomSourcesCompare, SourcesDrawInNgspiceOrder) {
+TEST_F(RandomSourcesCompare, SourcesDrawInNgspiceOrder) {
     expect_same(sources(".tran 1n 300n"));
     expect_same(sources(".tran 1n 300n uic"));
     expect_same(sources(".options method=gear\n.tran 1n 300n 100n 0.3n"));
 }
 
-TEST(RandomSourcesCompare, SubcircuitSourcesDrawInNgspiceOrder) {
+TEST_F(RandomSourcesCompare, SubcircuitSourcesDrawInNgspiceOrder) {
     expect_same(R"(subcircuits
 .subckt n a c ts=1n
 Vn a b trnoise(1m {ts} 0 0 3m 9n 20n)
@@ -243,7 +253,7 @@ R2 2 0 1k
 }
 
 // eval_opt: the first card with a valid seed decides, and the last one on it.
-TEST(RandomSourcesCompare, SeedOption) {
+TEST_F(RandomSourcesCompare, SeedOption) {
     for (const std::string options :
          {".options seed=9", ".options seed = 12 reltol=1e-4", ".options seed=12.7",
           ".options seed=9\n.options seed=11", ".options seed=0", ".options seed=abc\n.opt SEED=4",
@@ -255,12 +265,12 @@ TEST(RandomSourcesCompare, SeedOption) {
     EXPECT_THROW(Simulator().parse(braced), ParseError);
 }
 
-TEST(RandomSourcesCompare, NotrnoiseSilencesTrnoise) {
+TEST_F(RandomSourcesCompare, NotrnoiseSilencesTrnoise) {
     expect_same(sources(".options notrnoise\n.tran 1n 100n"));
     expect_same(sources(".options notrnoise=1\n.tran 1n 100n"));  // not a flag: no effect
 }
 
-TEST(RandomSourcesCompare, StaticAnalysesReadTheWaveformAtTimeZero) {
+TEST_F(RandomSourcesCompare, StaticAnalysesReadTheWaveformAtTimeZero) {
     expect_same(sources(".op"));
     expect_same(sources(".dc V1 0 1 0.1"));
     expect_same(sources(".dc V3 0 1 0.1"));
@@ -271,13 +281,13 @@ TEST(RandomSourcesCompare, StaticAnalysesReadTheWaveformAtTimeZero) {
 
 // OPtran accepts its points at time 0, where the RTS sources draw new times
 // and every source requests its breakpoints.
-TEST(RandomSourcesCompare, TransientOperatingPoint) {
+TEST_F(RandomSourcesCompare, TransientOperatingPoint) {
     const std::string options = ".options noopiter gminsteps=0 srcsteps=0\n.tran 1n 200n";
     expect_same(sources(options));
     expect_same(single("I1 0 1 TRNOISE(0 0 0 0 5u 18n 30n)\nD1 1 0 dm\n.model dm d", options));
 }
 
-TEST(RandomSourcesCompare, CircuitsWithCodeModelsAndEvents) {
+TEST_F(RandomSourcesCompare, CircuitsWithCodeModelsAndEvents) {
     expect_same(sources(R"(abr [b] [d1] adc
 .model adc adc_bridge(in_low=0.2 in_high=0.8)
 ainv d1 d2 inv
@@ -293,7 +303,7 @@ Ro o2 0 1k
 // keeps VSRCbreak_time between them, so its second transient misses the
 // breakpoints up to that time (a defect, docs/source-compatibility.md). Two
 // `tran` commands run the same analyses without it.
-TEST(RandomSourcesCompare, SecondTransientContinuesTheGenerator) {
+TEST_F(RandomSourcesCompare, SecondTransientContinuesTheGenerator) {
     const std::string raw = write_deck("") + ".control.raw";
     const auto ng = run_ngspice(kSources + ".control\ntran 2n 100n\nwrite " + raw +
                                     "\ntran 1n 200n\nset appendwrite\nwrite " + raw +
@@ -304,7 +314,7 @@ TEST(RandomSourcesCompare, SecondTransientContinuesTheGenerator) {
     expect_identical(neo, ng.plots, ng.output);
 }
 
-TEST(RandomSourcesCompare, RefusedInput) {
+TEST_F(RandomSourcesCompare, RefusedInput) {
     // A breakpoint in the past ends the run of both simulators.
     const auto deck = single("V1 1 0 TRRANDOM(1)", ".tran 1n 100n");
     const auto ng = run_ngspice(deck);

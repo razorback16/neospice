@@ -225,7 +225,7 @@ class Hicum2Variants : public ::testing::TestWithParam<Variant> {};
 }  // namespace
 
 TEST_P(Hicum2Variants, OperatingPoint) {
-    expect_match(variant_circuit(GetParam()), ".op", {1e-10, 1e-15});
+    expect_match(variant_circuit(GetParam(), "", kTight), ".op", {1e-10, 1e-15});
 }
 TEST_P(Hicum2Variants, DcSweep) {
     expect_match(variant_circuit(GetParam(), "", kTight), ".dc vb 0.2 1.1 0.02 vc 0 3 1",
@@ -263,7 +263,7 @@ TEST(Hicum2Compare, ExampleDecks) {
                  ".ac dec 100 1meg 800g", {1e-10, 1e-15});
     expect_match("hic2_tran\nvcc n2 0 2.5\nvin n1 0 pulse 0 50m 0 5p 5p 4n 8n\nrs n1 in 50\n"
                  "c1 in b 1n\nr1 n2 c 180\nr2 c b 5k\nq1 c b 0 0 hic\nc2 c out 100p\n"
-                 "r3 out 0 1k\n.ic v(c)=0.9\n.options method=gear\n" + model(),
+                 "r3 out 0 1k\n.ic v(c)=0.9\n.options method=gear reltol=1e-6\n" + model(),
                  ".tran 2p 20n", {1e-9, 1e-12});
     expect_match("hic2_noise\nvcc n4 0 26\nvin n1 0 ac 1\nccouple n1 b 1\nibias 0 b 100u\n"
                  "rload n4 c 1k noisy=0\nq1 c b 0 0 hic\n" + model(),

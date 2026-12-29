@@ -45,7 +45,7 @@ std::string replace(std::string text, const std::string& from, const std::string
 
 int open_descriptors() {
     int n = 0;
-    for ([[maybe_unused]] const auto& e : fs::directory_iterator("/proc/self/fd")) ++n;
+    for ([[maybe_unused]] const auto& e : fs::directory_iterator("/dev/fd")) ++n;
     return n;
 }
 

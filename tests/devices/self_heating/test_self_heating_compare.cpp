@@ -635,8 +635,12 @@ TEST(SelfHeating, RefusalsMatchNgspice47) {
     for (const auto& [deck, message] : decks) {
         SCOPED_TRACE(deck.substr(0, deck.find("\nV1")));
         const TempDeck file(deck);
-        bool reference_runs = true;
+        bool reference_runs = false;
         try {
+#ifdef __APPLE__
+            // 47 crashes in inp_rem_levels after this error, in the test process.
+            if (message == "exactly 5 nodes") throw std::runtime_error("not run");
+#endif
             NgspiceRunner ngspice;
             reference_runs = ngspice.run_dc(file.path).status.converged;
         } catch (const std::exception&) {

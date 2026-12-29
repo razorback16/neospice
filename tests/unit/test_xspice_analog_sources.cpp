@@ -461,8 +461,8 @@ TEST(XspiceAnalogSources, FileSourceFiles) {
     ::setenv("NGSPICE_INPUT_DIR", temp_dir().c_str(), 1);
     expect_same(transient(deck("Text.txt") + card), want);
     ::unsetenv("NGSPICE_INPUT_DIR");
-    // The case of a quoted name is kept.
-    expect_refused(deck(temp_dir() + "/text.txt") + card, "cannot open file");
+    // The case of a quoted name is kept (a default macOS volume ignores it).
+    if (!std::ifstream(temp_dir() + "/text.txt")) expect_refused(deck(temp_dir() + "/text.txt") + card, "cannot open file");
 
     // ngspice 47 reads a null pointer here.
     write_file("short.txt", "0 1 2\n1u 2\n2u 3 4\n");

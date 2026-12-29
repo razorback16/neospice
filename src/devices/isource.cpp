@@ -151,7 +151,8 @@ void ISource::apply_ac_excitation(std::vector<std::complex<double>>& ac_rhs,
                                   int32_t n) {
     if (ac_mag_ != 0.0) {
         // isrcacld.c: m * acReal and m * acImag.
-        auto exc = m_ * std::polar(ac_mag_, ac_phase_deg_ * (M_PI / 180.0));
+        // std::polar is undefined for a negative magnitude (NaN in libc++).
+        auto exc = m_ * (ac_mag_ * std::polar(1.0, ac_phase_deg_ * (M_PI / 180.0)));
         if (np_ >= 0 && np_ < n) ac_rhs[np_] -= exc;
         if (nn_ >= 0 && nn_ < n) ac_rhs[nn_] += exc;
     }

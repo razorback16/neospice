@@ -323,17 +323,21 @@ void ASRCDevice::evaluate(const std::vector<double>& voltages,
     fill_var_values(voltages);
 
     // rhs -= x0 * df/dx of ASRCload. 47 reads v(a,b) as v(a) - v(b), two
-    // variables of which b comes first: the parser calls
-    // PT_mkbnode("-", mkvnode(a), mkvnode(b)), and GCC evaluates the arguments
-    // from right to left.
+    // variables in the order in which the compiler evaluates the arguments of
+    // PT_mkbnode("-", mkvnode(a), mkvnode(b)): GCC takes b first, Clang a.
     const auto subtract = [&](double& sum, int i, double d) {
         if (expr_.var_refs()[i].kind != asrc::VarKind::DIFF_VOLTAGE) {
             sum -= var_values_[i] * d;
             return;
         }
         const int32_t a = var_indices_[i], b = var_indices2_[i];
+#ifdef __clang__
+        if (a >= 0) sum -= voltages[a] * d;
+        if (b >= 0) sum -= voltages[b] * -d;
+#else
         if (b >= 0) sum -= voltages[b] * -d;
         if (a >= 0) sum -= voltages[a] * d;
+#endif
     };
 
     // DDT uses analysis time/mode; IDT uses the integration timestep.
