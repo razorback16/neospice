@@ -107,6 +107,13 @@ std::string subst_param_names(
     const std::string& expr,
     const std::unordered_map<std::string, double>& params);
 
+/// subst_param_names on a behavioral expression outside its v(...) and i(...)
+/// probes. Node and device names in a probe are not parameters: ngspice 47
+/// inp_modify_exp (inpcom.c) copies a probe through its first ')'.
+std::string subst_params_outside_probes(
+    const std::string& expr,
+    const std::unordered_map<std::string, double>& params);
+
 /// True when a .param value has a brace other than one pair enclosing the
 /// whole value. ngspice 47 numparam rejects it ("Syntax error: letter [{]").
 bool numparam_value_has_inner_brace(const std::string& value);

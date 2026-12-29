@@ -172,6 +172,7 @@ comparison actually covers. Each was read rather than inferred.
 | --- | --- | --- | --- |
 | dc_op | `V` | `ASRCValidation.CurrentModeVCCS` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.MultiVariable` | `tests/devices/asrc/test_asrc_compare.cpp` |
+| dc_op | `V` | `ASRCValidation.NodeNamedAsParameter` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.NonlinearSquare` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.PwlExtrapolatesEndSegments` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `ASRCValidation.TempCoCurrentMode` | `tests/devices/asrc/test_asrc_compare.cpp` |

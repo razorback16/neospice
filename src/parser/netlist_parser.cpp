@@ -1551,34 +1551,6 @@ static void strip_enclosing_braces(std::string& text) {
     }
 }
 
-// subst_param_names applied to an ASRC expression outside its v(...) and
-// i(...) probes, whose node and device names are not parameters
-// (inp_modify_exp copies a probe through its first ')').
-static std::string subst_params_outside_probes(
-    const std::string& expr, const std::unordered_map<std::string, double>& params) {
-    std::string out;
-    std::string segment;
-    std::size_t i = 0;
-    while (i < expr.size()) {
-        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(expr[i])));
-        const bool after_identifier =
-            i > 0 && (std::isalnum(static_cast<unsigned char>(expr[i - 1])) || expr[i - 1] == '_');
-        if ((c == 'v' || c == 'i') && i + 1 < expr.size() && expr[i + 1] == '(' &&
-            !after_identifier) {
-            out += subst_param_names(segment, params);
-            segment.clear();
-            const std::size_t close = expr.find(')', i);
-            const std::size_t end = close == std::string::npos ? expr.size() : close + 1;
-            out.append(expr, i, end - i);
-            i = end;
-            continue;
-        }
-        segment += expr[i++];
-    }
-    out += subst_param_names(segment, params);
-    return out;
-}
-
 // ngspice 47 find_assignment (inpcom.c:874): the first '=' that is not part
 // of '==', '!=', '<=' or '>='.
 static std::size_t find_assignment(const std::string& text) {
@@ -1992,6 +1964,19 @@ static std::optional<FreqCard> freq_card_of(const TokenizedLine& line) {
     return parse_freq_card(join_tokens(tokens));
 }
 
+// "Exxx n1 n2 vol={expr}" and "Gxxx n1 n2 cur={expr}" are the forms inp_compat
+// writes for VALUE={expr} (inpcom.c:6210, 6490), and a netlist may use them
+// itself. Give them the VALUE spelling, so one reading serves both.
+static void vol_cur_to_value(std::vector<std::string>& tokens, char type) {
+    if (tokens.size() < 4) return;
+    const std::string word = to_lower(tokens[3].substr(0, 3));
+    if (word != (type == 'e' ? "vol" : "cur")) return;
+    const bool assigned = tokens[3].size() > 3
+        ? tokens[3][3] == '='
+        : tokens.size() > 4 && tokens[4].front() == '=';
+    if (assigned) tokens[3].replace(0, 3, "value");
+}
+
 static void poly_2g6_compat(std::vector<TokenizedLine>& lines) {
     for (auto& line : lines) {
         auto& tokens = line.tokens;
@@ -2001,6 +1986,7 @@ static void poly_2g6_compat(std::vector<TokenizedLine>& lines) {
         // replace_freq runs before inp_poly_2g6_compat and removes the card.
         if ((type == 'e' || type == 'g') && freq_card_of(line))
             continue;
+        if (type == 'e' || type == 'g') vol_cur_to_value(tokens, type);
         if (poly_2g6::classify(poly_2g6::walk_text(tokens), type) ==
             poly_2g6::Action::insert_poly)
             poly_2g6::insert_poly(tokens);
@@ -4691,7 +4677,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                const std::string& control, const char* what,
                                bool internal_node) {
         std::string ctrl_expr = expand_funcs(control, func_defs);
-        ctrl_expr = subst_param_names(ctrl_expr, state.params);
+        ctrl_expr = subst_params_outside_probes(ctrl_expr, state.params);
         asrc::CompiledExpression compiled;
         try {
             compiled = asrc::CompiledExpression::compile(ctrl_expr, state.ps_mode);
@@ -6384,7 +6370,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // values (subckt-internal E/G already do this via the expander;
                 // top-level E elements need it here too).
                 expr_str = expand_funcs(expr_str, func_defs);
-                expr_str = subst_param_names(expr_str, state.params);
+                expr_str = subst_params_outside_probes(expr_str, state.params);
 
                 // Compile the expression
                 asrc::CompiledExpression compiled;
@@ -6678,7 +6664,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
 
                 expr_str = expand_funcs(expr_str, func_defs);
-                expr_str = subst_param_names(expr_str, state.params);
+                expr_str = subst_params_outside_probes(expr_str, state.params);
 
                 asrc::CompiledExpression compiled;
                 try {

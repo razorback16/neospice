@@ -371,9 +371,9 @@ std::string quotes_to_braces(const std::string& token, bool& open) {
     return result;
 }
 
-// subst_param_names — bare-param substitution with dotted-hierarchical-name
-// guard — is shared from parser/expression.{hpp,cpp} (included above) so the
-// top-level E/G VALUE path and this subckt-expansion path stay in lockstep.
+// subst_param_names and subst_params_outside_probes come from
+// parser/expression.{hpp,cpp}, so the top-level E/G/B path and this path stay
+// in step.
 
 /// Check if a token looks like a parameter expression (contains braces or
 /// references a known parameter name).
@@ -503,7 +503,7 @@ void emit_abm_expr_tokens(
     if (joined.find('(') != std::string::npos) {
         joined = subst_expr_nodes(joined, subst_node, instance_prefix);
     }
-    joined = subst_param_names(joined, params);
+    joined = subst_params_outside_probes(joined, params);
 
     // Re-split into the same token structure the original tokenizer produced,
     // so the downstream E/G/B parser sees the keyword, the braced expression,

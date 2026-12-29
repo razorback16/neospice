@@ -1266,6 +1266,31 @@ std::string subst_param_names(
     return result;
 }
 
+std::string subst_params_outside_probes(
+    const std::string& expr, const std::unordered_map<std::string, double>& params) {
+    std::string out;
+    std::string segment;
+    std::size_t i = 0;
+    while (i < expr.size()) {
+        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(expr[i])));
+        const bool after_identifier =
+            i > 0 && (std::isalnum(static_cast<unsigned char>(expr[i - 1])) || expr[i - 1] == '_');
+        if ((c == 'v' || c == 'i') && i + 1 < expr.size() && expr[i + 1] == '(' &&
+            !after_identifier) {
+            out += subst_param_names(segment, params);
+            segment.clear();
+            const std::size_t close = expr.find(')', i);
+            const std::size_t end = close == std::string::npos ? expr.size() : close + 1;
+            out.append(expr, i, end - i);
+            i = end;
+            continue;
+        }
+        segment += expr[i++];
+    }
+    out += subst_param_names(segment, params);
+    return out;
+}
+
 void seed_expression_rng(std::uint64_t seed) {
     std::seed_seq words{static_cast<uint32_t>(seed), static_cast<uint32_t>(seed >> 32)};
     tls_rng.seed(words);

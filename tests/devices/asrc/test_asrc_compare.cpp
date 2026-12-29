@@ -128,6 +128,22 @@ TEST_F(ASRCValidation, NonlinearSquare) {
         << "V(out) should be V(in)^2 = 3^2 = 9.0";
 }
 
+// A name inside v(...) is a node even when a parameter has the same name, in
+// every behavioral source form and inside subcircuits (inp_modify_exp).
+TEST_F(ASRCValidation, NodeNamedAsParameter) {
+    const std::string path = std::string(TEST_CIRCUITS_DIR) + "/asrc_node_named_as_param.cir";
+    const DCResult ng = ngspice_->run_dc(path);
+    auto ckt = sim_.load(path);
+    const auto neo = sim_.run_dc(ckt);
+    // ngspice also lists the helper nodes of its E and G rewrites.
+    for (int i = 1; i <= 13; ++i) {
+        const std::string node = "v(o" + std::to_string(i) + ")";
+        EXPECT_NEAR(neo.node_voltages.at(node), ng.node_voltages.at(node), 1e-9) << node;
+    }
+    EXPECT_NEAR(neo.node_voltages.at("v(o2)"), 17.0, 1e-9);
+    EXPECT_NEAR(neo.node_voltages.at("v(o11)"), 13.0, 1e-9);
+}
+
 // ============================================================================
 // 4.  Trig Function — sin()
 //

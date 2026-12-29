@@ -1,0 +1,34 @@
+Node names that are also parameter names
+.param vcc=5 kk=2
+.param in=7
+VCC vcc 0 5
+VIN in 0 2
+B1 o1 0 V=V(vcc)*kk
+B2 o2 0 V={V(vcc)*kk+in}
+B3 o3 0 V=V(vcc,in)*kk
+B4 o4 0 I={V(vcc)*kk/1000}
+R4 o4 0 1k
+E5 o5 0 vol='V(vcc)*kk'
+E6 o6 0 VALUE={V(vcc,in)*vcc}
+E7 o7 0 VOL = {V(vcc)*kk}
+G8 o8 0 VALUE={V(vcc)*kk/1000}
+R8 o8 0 1k
+G9 o9 0 cur={V(vcc,in)*kk/1000}
+R9 o9 0 1k
+E10 o10 0 TABLE {V(vcc)*kk} = (0,0) (20,40)
+* The formal nodes of a subcircuit can have the names of parameters too.
+X11 vcc in o11 GAIN
+.subckt GAIN vcc vee o vcc=3 vee=4
+B1 o 0 V={V(vcc,vee)*vcc+vee}
+.ends
+X12 vcc in o12 STAGE
+.subckt STAGE vcc vee o
+E1 o 0 VALUE={V(vcc,vee)*vcc}
+.ends
+X13 vcc o13 LOAD
+.subckt LOAD vcc o
+G1 o 0 cur={V(vcc)*kk/1000}
+R1 o 0 1k
+.ends
+.op
+.end
