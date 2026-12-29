@@ -98,7 +98,8 @@ The uncommon local port is a convenience, not authentication. See
   Imported `.cir`, `.ckt`, `.sp` and `.txt` files open as text.
   Models and subcircuits must be inline. External includes, `.step` and `.control`
   blocks are unavailable. Arbitrary SPICE-to-schematic import is unavailable.
-- **Saving:** browser storage retains edits and themes.
+- **Saving:** browser storage retains edits and themes. A circuit joins the saved list when it
+  differs from the example it came from; opening or undoing back to the example does not save it.
   Export/import version 1 `.neospice.json` projects through the Project menu.
   Projects retain topology, geometry, models, analysis, initial voltages and probes.
   The menu also exports generated SPICE. Export backups to preserve work or move

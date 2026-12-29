@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import { GALLERY } from "../src/gallery";
+import { blankDocument } from "../src/model";
 const errors: string[] = [];
 test.beforeEach(async ({ page }) => {
   errors.length = 0;
@@ -46,10 +47,16 @@ async function connect(page: Page, a: string, b: string) {
 }
 async function project(page: Page) {
   await page.waitForTimeout(350);
-  return page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem("neospice-lab-v1")!);
-    return s.projects[s.current];
-  });
+  const { current, projects } = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("neospice-lab-v1")!),
+  );
+  // An unchanged circuit is stored only as the example, or blank, it equals.
+  return (
+    projects[current] ??
+    (current === "blank"
+      ? blankDocument()
+      : GALLERY.find((e) => e.id === current)!.document)
+  );
 }
 test("all gallery examples run, plots render, both themes work", async ({
   page,
@@ -221,9 +228,92 @@ test("build a divider, wire it, simulate, move, rotate, undo, and save", async (
   await expect(page.getByLabel("Circuit title")).toHaveValue("Browser divider");
   await expect(page.locator(".dc-table")).toContainText("2.5 V");
 });
+test("only edited circuits are saved, and opening one is not an edit", async ({
+  page,
+}) => {
+  const count = page.locator(".saved-link span");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const indicator = page.locator(".saved-indicator");
+  const untouched = async () => {
+    await expect(count).toHaveText("0");
+    await expect(undo).toBeDisabled();
+    await expect(indicator).toContainText("No changes");
+  };
+  await untouched();
+  for (const id of ["cmos-inverter", "rlc-resonator", "cmos-inverter"]) {
+    await page.getByTestId(`example-${id}`).click();
+    await expect(page.locator(".results-footer")).toContainText("samples");
+    await untouched();
+  }
+  // Selecting, and pressing without moving to another grid point, edit nothing.
+  const part = page.locator('[data-component="M1"] .component-hit');
+  await part.click({ force: true });
+  const b = (await part.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 2, b.y + b.height / 2);
+  await page.mouse.up();
+  await untouched();
+  // An untouched example or blank circuit reopens without being saved.
+  await page.reload();
+  await expect(page.getByTestId("example-cmos-inverter")).toHaveClass(/active/);
+  await untouched();
+  await page.getByRole("button", { name: "New circuit" }).click();
+  await untouched();
+  await page.reload();
+  await expect(page.getByLabel("Circuit title")).toHaveValue(
+    "Untitled circuit",
+  );
+  await untouched();
+  // A real edit is saved once; undoing it takes it off the list.
+  await page.getByRole("button", { name: "Examples", exact: true }).click();
+  await page.getByTestId("example-rc-filter").click();
+  await page.getByLabel("Circuit title").fill("My filter");
+  await expect(count).toHaveText("1");
+  await expect(indicator).toContainText("Saved locally");
+  await undo.click();
+  await untouched();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(count).toHaveText("1");
+  await page.getByTestId("example-rc-filter").click();
+  await expect(count).toHaveText("1");
+  await expect(undo).toBeDisabled();
+  await page.locator(".saved-link").click();
+  await page.locator(".saved-card").click();
+  await expect(page.getByLabel("Circuit title")).toHaveValue("My filter");
+  await expect(count).toHaveText("1");
+  await expect(undo).toBeDisabled();
+  await page.reload();
+  await expect(page.getByLabel("Circuit title")).toHaveValue("My filter");
+});
+test("unedited copies stored earlier are cleared from the saved list", async ({
+  page,
+}) => {
+  const copy = { ...GALLERY[1].document, id: "circuit_old" };
+  await page.evaluate(
+    (doc) =>
+      localStorage.setItem(
+        "neospice-lab-v1",
+        JSON.stringify({
+          current: doc.id,
+          projects: {
+            [doc.id]: doc,
+            circuit_mine: { ...doc, id: "circuit_mine", title: "Mine" },
+          },
+        }),
+      ),
+    copy,
+  );
+  await page.goto("./");
+  await expect(page.locator(".saved-link span")).toHaveText("1");
+  await expect(page.getByLabel("Circuit title")).toHaveValue(copy.title);
+  await page.locator(".saved-link").click();
+  await expect(page.locator(".saved-card")).toContainText("Mine");
+});
 test("netlist copies preserve schematic and surface parsing errors", async ({
   page,
 }) => {
+  await page.getByLabel("Circuit title").fill("My filter");
   const schematic = await project(page);
   await page.getByRole("button", { name: "Netlist", exact: true }).click();
   await expect(page.getByLabel("SPICE netlist")).toHaveAttribute(

@@ -18,6 +18,8 @@ import {
   validateText,
 } from "../src/netlist";
 import { splitWire } from "../src/Canvas";
+import { isChanged, sameDocument } from "../src/changes";
+import { reconcileProbes } from "../src/probes";
 import { routeWire } from "../src/layout";
 import { layoutProblems } from "./layout";
 const rc = () => clone(GALLERY[0].document);
@@ -341,4 +343,36 @@ test("a new wire goes around symbols, terminals and other nets", () => {
     routeWire(d, "R1.b", "R2.a", (r) => nets.byEndpoint.get(r)),
     [],
   );
+});
+
+test("only a real edit makes a circuit changed", () => {
+  const blank = blankDocument();
+  assert.equal(isChanged(blank), false);
+  assert.equal(isChanged({ ...blank, title: "Mine" }), true);
+  for (const { id, document } of GALLERY) {
+    const opened = { ...clone(document), id: "circuit_1" };
+    assert.equal(isChanged(opened), false, id);
+    // Stored and settled copies are still the example.
+    const stored = readDocument(
+      JSON.stringify(reconcileProbes(opened, opened)),
+    );
+    assert.equal(isChanged(stored), false, id);
+    assert.equal(sameDocument(stored, opened), true, id);
+    const moved = clone(opened);
+    moved.components[0].x += 20;
+    assert.equal(isChanged(moved), true, id);
+    const fewerProbes = clone(opened);
+    fewerProbes.probes.pop();
+    assert.equal(isChanged(fewerProbes), true, id);
+    const analysis = clone(opened);
+    analysis.analysis.mode = "dc";
+    assert.equal(isChanged(analysis), document.analysis.mode !== "dc", id);
+  }
+  const value = { ...rc(), id: "circuit_1" };
+  const resistor = value.components.find((c) => c.kind === "R")!;
+  const ohms = parseValue(resistor.props.value);
+  resistor.props.value = String(ohms);
+  assert.equal(isChanged(value), false);
+  resistor.props.value = String(ohms * 2);
+  assert.equal(isChanged(value), true);
 });

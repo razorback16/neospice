@@ -25,6 +25,8 @@ Notable changes per release. Dates are year-month-day.
 
 - A node with the name of a parameter works in every behavioral `B`, `E` and `G`
   source. The parameter's value replaced the node name, also in subcircuits.
+- Circuit Lab: opening a circuit no longer counts as an edit. Only changed circuits
+  join the saved list, and unedited copies saved earlier are removed from it.
 - Circuit Lab: frequency-axis labels, repeated trace colors, and labels and wires
   drawn over each other in the examples.
 

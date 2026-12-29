@@ -61,17 +61,25 @@ import {
   removeProbe,
   reconcileProbes,
 } from "./probes";
+import { isChanged, sameDocument } from "./changes";
 const STORAGE = "neospice-lab-v1";
+const BLANK = "blank";
+/** What to reopen: a saved circuit, or the example or blank circuit it equals. */
+const reopenId = (doc: CircuitDocument) =>
+  isChanged(doc) ? doc.id : (doc.exampleId ?? BLANK);
 function stored() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE) || "{}");
     const projects: Record<string, CircuitDocument> = {};
+    let current = raw.current as string | undefined;
     for (const [id, value] of Object.entries(raw.projects || {})) {
       try {
-        projects[id] = readDocument(JSON.stringify(value));
+        const doc = readDocument(JSON.stringify(value));
+        if (isChanged(doc)) projects[id] = doc;
+        else if (current === id) current = reopenId(doc);
       } catch {}
     }
-    return { projects, current: raw.current as string | undefined };
+    return { projects, current };
   } catch {
     return {
       projects: {} as Record<string, CircuitDocument>,
@@ -91,7 +99,12 @@ function initial() {
     ? current?.exampleId === example.id
       ? current
       : fromExample(example)
-    : (current ?? fromExample(GALLERY[0]));
+    : (current ??
+        (saved.current === BLANK
+          ? blankDocument()
+          : fromExample(
+              GALLERY.find((e) => e.id === saved.current) ?? GALLERY[0],
+            )));
 }
 const MODIFIER = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 const groupNames: Partial<Record<Kind, string>> = {
@@ -572,14 +585,19 @@ export default function App() {
   const projectsRef = useRef(savedProjects);
   const persist = useCallback((nextDocument: CircuitDocument) => {
     const projects = { ...projectsRef.current };
-    delete projects[nextDocument.id];
-    projects[nextDocument.id] = nextDocument;
+    const saved = projects[nextDocument.id];
+    if (!isChanged(nextDocument)) delete projects[nextDocument.id];
+    else if (!saved || !sameDocument(saved, nextDocument)) {
+      // The most recently edited circuit goes last.
+      delete projects[nextDocument.id];
+      projects[nextDocument.id] = nextDocument;
+    }
     projectsRef.current = projects;
     setSavedProjects(projects);
     try {
       localStorage.setItem(
         STORAGE,
-        JSON.stringify({ current: nextDocument.id, projects }),
+        JSON.stringify({ current: reopenId(nextDocument), projects }),
       );
       setStorageError("");
     } catch {
@@ -590,15 +608,13 @@ export default function App() {
   }, []);
   const commit = useCallback((next: CircuitDocument) => {
     next = reconcileProbes(docRef.current, next);
-    if (JSON.stringify(next) === JSON.stringify(docRef.current)) return;
+    if (sameDocument(next, docRef.current)) return;
     const previous = clone(docRef.current);
-    let electricalChange = previous.id !== next.id;
+    let electricalChange = true;
     try {
-      electricalChange ||=
+      electricalChange =
         compile(previous, false).text !== compile(next, false).text;
-    } catch {
-      electricalChange = true;
-    }
+    } catch {}
     setHistory((h) => [...h.slice(-99), previous]);
     setFuture([]);
     docRef.current = next;
@@ -653,7 +669,14 @@ export default function App() {
     clearTimeout(sliderTimer.current);
     sim.cancel();
     sim.clear();
-    change(next);
+    // Opening a circuit is not an edit: it starts with an empty undo history.
+    setHistory([]);
+    setFuture([]);
+    docRef.current = next;
+    persist(next);
+    setDoc(next);
+    revisionRef.current += 1;
+    setRevision(revisionRef.current);
     setSelected(null);
     setTool("select");
     setView(next.mode === "netlist" ? "netlist" : "schematic");
@@ -1201,9 +1224,18 @@ export default function App() {
           <div className="document-actions">
             <span
               className="saved-indicator"
-              title="Changes are saved on this device"
+              title={
+                savedProjects[doc.id]
+                  ? "Changes are saved on this device"
+                  : "Your changes will be saved on this device"
+              }
             >
-              <Check size={12} /> {storageError ? "Not saved" : "Saved locally"}
+              <Check size={12} />{" "}
+              {storageError
+                ? "Not saved"
+                : savedProjects[doc.id]
+                  ? "Saved locally"
+                  : "No changes"}
             </span>
             <button
               className="icon-button"
