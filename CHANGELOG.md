@@ -13,8 +13,8 @@ Changes on `main` since 0.2.0.
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
   AC, noise, transient, `.tf` and `.sens`.
 - The XSPICE analog code models `mult`, `divide`, `limit`, `climit`, `ilimit`,
-  `hyst`, `slew`, `int`, `d_dt`, `multi_input_pwl` and `astate` on `A` cards,
-  next to `gain` and `summer`, with 47's integration, truncation error and convergence
+  `hyst`, `slew`, `int`, `d_dt`, `pwl`, `multi_input_pwl`, `xfer`, `astate`,
+  `aswitch` and `pswitch` on `A` cards, next to `gain` and `summer`, with 47's integration, truncation error and convergence
   test for code-model states.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.

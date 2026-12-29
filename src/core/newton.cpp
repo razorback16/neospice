@@ -152,15 +152,15 @@ bool code_model_circuit_converged(const std::vector<Device*>& load_order,
     for (const Device* dev : load_order)
         if (dev->last_load_noncon() != 0) return false;
     for (std::size_t i = 0; i < load_order.size();) {
-        if (!load_order[i]->device_converged(solution)) return false;
-        if (!load_order[i]->is_code_model_device()) {
-            ++i;
-            continue;
-        }
         const NgspiceDeviceType type = load_order[i]->ngspice_device_type();
         bool ok = true;
-        for (; i < load_order.size() && load_order[i]->ngspice_device_type() == type; ++i)
-            ok = load_order[i]->code_model_conv_test(opts.reltol, opts.abstol, ok) && ok;
+        do {
+            Device* dev = load_order[i];
+            if (ok) ok = dev->device_converged(solution);
+            if (dev->is_code_model_device())
+                ok = dev->code_model_conv_test(opts.reltol, opts.abstol, ok) && ok;
+            ++i;
+        } while (i < load_order.size() && load_order[i]->ngspice_device_type() == type);
         if (!ok) return false;
     }
     return true;

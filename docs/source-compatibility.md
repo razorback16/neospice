@@ -95,8 +95,9 @@ for `pwrs`, the PSpice definition of the function.
 - **`real_to_v` ramp with `gain` other than 1.** 47 multiplies only the
   interpolation term by `gain` (`xspice/icm/xtraevt/real_to_v/cfunc.mod:47-48`)
   while the stored values are unscaled. [Detail](#real_to_v-gain).
-- **XSPICE `divide`, `mult`, `ilimit` and `multi_input_pwl`.** Each has a
-  wrong slope, range or missing test in one region
+- **XSPICE `divide`, `mult`, `ilimit`, `multi_input_pwl`, `xfer`, `aswitch` and
+  `pswitch`.** Each has a wrong slope, sign or range or an unused value in one
+  region or analysis
   ([detail](#xspice-analog-code-models)); neospice uses the consistent value.
 - **Binary raw file under `.options interp`.** 47 writes a stale row for
   every step it does not save (`frontend/outitf.c:1626`), so the file has
@@ -1712,7 +1713,8 @@ MIF loads: the same calls, states, truncation error and convergence test. With
 the trapezoidal rule every vector and time point of the tests equals 47's.
 
 Proven 47 defects, not copied (`xspice/icm/analog/<model>/cfunc.mod`). The
-tests are `XspiceAnalogFunctions` and `XspiceAnalogState`.
+tests are `XspiceAnalogFunctions`, `XspiceAnalogState`, `XspiceAnalogTables`
+and `XspiceAnalogSwitches`.
 
 - **`divide`, negative denominator inside the smoothing domain** (169-171).
   47 smooths with the slopes of the positive side (0 below the limit, 1 above
@@ -1737,14 +1739,25 @@ tests are `XspiceAnalogFunctions` and `XspiceAnalogState`.
   interpolates: the result equals 47's `and` or `or` with the `y` values in
   reverse order.
 
+- **`xfer`, frequency unit of a Touchstone file** (67-82). 47 finds the unit
+  and never uses it, so every file is read in Hz. neospice scales the
+  frequencies. The same data written in Hz gives 47's result.
+- **`xfer`, option line of a Touchstone file** (69-89). 47 skips the character
+  after every word, so it reads the format of `# Hz RI R 50` as `I`. neospice
+  splits the line at white space. Both agree on `# Hz S RI R 50`.
+- **`aswitch` and `pswitch` in AC** (`icm/xtradev`). As for the PSpice
+  [switches](#vswitch-and-iswitch-in-ac), neospice stamps the linearization of
+  the DC model. That includes the `r_cntl_in` of `pswitch`, which 47 leaves
+  out in AC. The results equal 47's for B sources of the same law.
+
 Copied from 47, because no consistent value follows from the source:
 
 - `climit` and `ilimit` take the derivative with respect to a limit from
   `cm_smooth_discontinuity` over half of the smoothing range, so the AC gain
   from a limit input is approximate inside it.
 - `multi_input_pwl` and `astate` set no AC gain; their AC output is zero.
-- `astate` starts with zero as the value at time 0, not with the operating
-  point.
+- `astate` with `astate_no` 2 or 3 gives zero until that many time points
+  exist.
 
 ### `.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE instances
 

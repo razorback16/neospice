@@ -90,6 +90,8 @@ claim and so contribute to no cell:
 - `tests/unit/test_xspice_analog_functions.cpp`
 - `tests/unit/test_xspice_analog_state.cpp`
 - `tests/unit/test_xspice_analog_support.cpp`
+- `tests/unit/test_xspice_analog_switches.cpp`
+- `tests/unit/test_xspice_analog_tables.cpp`
 - `tests/wasm/gallery_reference.cpp`
 
 So "of N cells" below counts only the rows present. It is not a

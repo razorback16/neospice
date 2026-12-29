@@ -31,20 +31,21 @@ XspiceHybridDevice::XspiceHybridDevice(std::string name, event::EventKernel& ker
                                        const event::EnhConvLimit* conv_limit)
     : Device(std::move(name)), type_(type), adapter_(kernel, inst, std::move(ports), conv_limit) {}
 
-// The type leader is the first device of its ngspice type in the load
-// order; the pass trailer is the last hybrid (see the header).
+// The type leader is the first MIF device of its ngspice type in the load
+// order; the pass trailer is the last hybrid (see the header). A device of
+// the type that is not one (XspicePwl of an E TABLE card) makes no MIFload.
 void XspiceHybridDevice::declare_internal_nodes(Circuit& ckt) {
     const std::vector<Device*>& order = ckt.device_load_order();
-    const Device* prev = nullptr;
+    const Device* prev_hybrid = nullptr;
     const Device* last_hybrid = nullptr;
     bool found = false;
     for (const Device* dev : order) {
         if (dev == this) {
             found = true;
-            type_leader_ = (prev == nullptr || prev->ngspice_device_type() != type_);
+            type_leader_ =
+                (prev_hybrid == nullptr || prev_hybrid->ngspice_device_type() != type_);
         }
-        if (dynamic_cast<const XspiceHybridDevice*>(dev)) last_hybrid = dev;
-        prev = dev;
+        if (dynamic_cast<const XspiceHybridDevice*>(dev)) prev_hybrid = last_hybrid = dev;
     }
     if (found) pass_trailer_ = (last_hybrid == this);
 }

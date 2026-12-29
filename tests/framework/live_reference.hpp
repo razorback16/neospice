@@ -9,10 +9,12 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <complex>
 #include <cstdio>
 #include <fstream>
 #include <string>
 #include <variant>
+#include <vector>
 
 namespace neospice::live {
 
@@ -113,6 +115,37 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
     } catch (const std::exception& e) {
         FAIL() << e.what();
     }
+}
+
+// The AC node voltages `nodes` of `circuit` in neospice against those of
+// `equivalent`, another circuit, in ngspice 47: for a model whose AC branch in
+// 47 has a proven defect.
+inline void expect_ac_equivalent(const std::string& circuit, const std::string& equivalent,
+                                 const std::string& analysis,
+                                 const std::vector<std::string>& nodes, double rel = 1e-9) {
+    const std::string path =
+        ::testing::TempDir() + "/neospice_live_eq_" + std::to_string(::getpid()) + ".cir";
+    {
+        std::ofstream f(path);
+        f << equivalent << analysis << "\n.end\n";
+    }
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_ac(path);
+    std::remove(path.c_str());
+    ASSERT_FALSE(expected.frequency.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.parse(circuit + analysis + "\n.end\n");
+    const auto run = sim.run(ckt);
+    ASSERT_TRUE(std::holds_alternative<ACResult>(run.analysis));
+    const auto& actual = std::get<ACResult>(run.analysis);
+    ASSERT_EQ(actual.frequency.size(), expected.frequency.size());
+    for (const std::string& node : nodes)
+        for (std::size_t i = 0; i < expected.frequency.size(); ++i) {
+            const auto e = expected.voltage(node)[i];
+            EXPECT_LE(std::abs(actual.voltage(node)[i] - e), rel * std::abs(e))
+                << node << " at " << expected.frequency[i] << ": " << actual.voltage(node)[i]
+                << " expected " << e;
+        }
 }
 
 }  // namespace neospice::live

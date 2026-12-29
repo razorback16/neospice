@@ -448,9 +448,8 @@ v1 c 0 1
 }
 
 // ---------------------------------------------------------------------------
-// A direct A card of an analog code model that the parser already builds for
-// a compatibility translation (pwl for E/G TABLE, xfer for E/G FREQ) uses
-// that device, and the deck matches ngspice 47.
+// A direct A card of pwl or xfer, the models that ngspice 47 writes for the
+// E/G TABLE and FREQ cards, matches ngspice 47.
 // ---------------------------------------------------------------------------
 namespace {
 
@@ -503,14 +502,14 @@ TEST(XspiceACardDirect, XferAcMatchesNgspice47) {
     EXPECT_FALSE(cmp.signals.empty());
 }
 
-TEST(XspiceACardDirect, UnsupportedPortTypeIsNamed) {
+TEST(XspiceACardDirect, Spice2polyIsRefused) {
     NetlistParser p;
     try {
-        p.parse("t\nv1 a 0 1\nr0 a 0 1k\na1 %i(a) b m\n.model m pwl(x_array=[0 1] "
-                "y_array=[0 1])\nr1 b 0 1k\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 [%vd(a 0)] %vd(b 0) m\n.model m spice2poly(coef=[0 1])\n"
+                "r1 b 0 1k\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("code model 'pwl'"), std::string::npos) << e.what();
-        EXPECT_NE(std::string(e.what()).find("'%i'"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("code model 'spice2poly'"), std::string::npos)
+            << e.what();
     }
 }

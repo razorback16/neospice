@@ -3614,15 +3614,12 @@ static bool is_spice_device_model_type(const std::string& type) {
 // parameters, and the connections. The parsed instance is kept in the
 // ParseState; a code model that neospice parses but cannot simulate stops the
 // run once every card is parsed (refuse_event_instances).
-// A direct A card of an analog code model that the parser already builds as
-// the translation of a PSpice or SPICE2 card (inpcom.c inp_compat: E/G TABLE
-// -> pwl, E/G FREQ -> xfer). The card has been read and checked as
-// MIF_INP2A and MIFgetMod do; the parameters still null take the ifspec
-// defaults (MIFsetup), and the instance becomes the same device the
-// translation builds. Port types and parameters outside what that device
-// models stop the deck with a message that names them. The other analog code
-// models become MIF devices (devices/xspice_analog/models.def); one without
-// a translation stops the deck.
+// A direct A card of an analog code model. The card has been read and checked
+// as MIF_INP2A and MIFgetMod do; the parameters still null take the ifspec
+// defaults (MIFsetup), and the instance becomes a MIF device
+// (devices/xspice_analog/models.def). A model without a translation stops the
+// deck. The devices that the E/G TABLE and FREQ cards and the PSpice switches
+// become are built elsewhere.
 static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
                                  const xspice::AInstance& inst, xspice::AModel model,
                                  const std::string& code_model, const std::string& where) {
@@ -3639,56 +3636,12 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
             if (std::string_view(model.spec->params[i].name) == pname) return model.params[i];
         throw std::logic_error(std::string("code model parameter ") + pname);
     };
-    const auto reals = [&](const char* pname) {
-        std::vector<double> v;
-        for (const auto& e : param(pname).element) v.push_back(e.rvalue);
-        return v;
-    };
-    const auto node = [&](const std::string& n) -> int32_t {
-        return n == "0" ? GROUND_INTERNAL : state.node_raw(n);
-    };
-    using event::models::PortType;
-    const auto voltage = [](PortType t) {
-        return t == PortType::Voltage || t == PortType::DiffVoltage;
-    };
-    const auto current = [](PortType t) {
-        return t == PortType::Current || t == PortType::DiffCurrent;
-    };
     if (state.hierarchical_designators.count(to_lower(name)) == 0 && line.designator_pos != 0)
         state.hierarchical_designators[to_lower(name)] = line.designator_pos;
 
-    if (code_model == "pwl") {
-        const xspice::APort& in = inst.conn[0].port[0];
-        const xspice::APort& out = inst.conn[1].port[0];
-        if (!voltage(in.type) || !voltage(out.type))
-            refuse("neospice models the pwl code model with a voltage input and a voltage "
-                   "output (%v, %vd), not the port types '%" + in.type_str + "' and '%" +
-                   out.type_str + "'");
-        std::vector<double> xs = reals("x_array"), ys = reals("y_array");
-        if (xs.size() != ys.size())
-            refuse("x_array and y_array differ in size");
-        state.ckt.add_device(std::make_unique<XspicePwl>(
-            name, node(in.pos_node), node(in.neg_node), node(out.pos_node), node(out.neg_node),
-            std::move(xs), std::move(ys), param("input_domain").element[0].rvalue,
-            param("fraction").element[0].bvalue, param("limit").element[0].bvalue));
-        return;
-    }
-    if (code_model == "xfer") {
-        const xspice::APort& in = inst.conn[0].port[0];
-        const xspice::APort& out = inst.conn[1].port[0];
-        if (!voltage(in.type) || !(voltage(out.type) || current(out.type)))
-            refuse("neospice models the xfer code model with a voltage input, not the port "
-                   "type '%" + in.type_str + "'");
-        if (!param("file").is_null)
-            refuse("the xfer table from a Touchstone file is not implemented");
-        if (param("span").element[0].ivalue != 3 || param("offset").element[0].ivalue != 1)
-            refuse("neospice models the xfer table with span=3 offset=1 only");
-        state.ckt.add_device(std::make_unique<XspiceXfer>(
-            name, node(in.pos_node), node(in.neg_node), node(out.pos_node), node(out.neg_node),
-            voltage(out.type), reals("table"), param("r_i").element[0].bvalue,
-            param("db").element[0].bvalue, param("rad").element[0].bvalue));
-        return;
-    }
+    // cm_pwl reads y_array over the length of x_array.
+    if (code_model == "pwl" && param("y_array").size < param("x_array").size)
+        refuse("y_array has fewer values than x_array");
     if (xspice_analog::has_translation(code_model)) {
         // MIFload instances (devices/xspice_analog) on the run's event
         // kernel, which a later event A card shares; every port type the
@@ -3701,14 +3654,11 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
             [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); }));
         return;
     }
-    if (xspice_analog::is_analog_model(code_model) && code_model != "aswitch" &&
-        code_model != "pswitch")
+    if (xspice_analog::is_analog_model(code_model))
         refuse("neospice does not implement the code model '" + code_model + "'");
-    // aswitch, pswitch, spice2poly: the devices model the fixed parameter
-    // sets the PSpice switch and POLY translations write, not a free card.
+    // spice2poly: its device models what the SPICE2 POLY translation writes.
     refuse("neospice builds the " + code_model +
-           " code model only as the translation of a PSpice or SPICE2 card, not from a "
-           "direct A card");
+           " code model only as the translation of a SPICE2 POLY card, not from a direct A card");
 }
 
 static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
