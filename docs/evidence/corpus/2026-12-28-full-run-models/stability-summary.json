@@ -1,0 +1,79 @@
+{
+  "run": "corpus-run-5c166a42",
+  "factor": 1.000001,
+  "fixtures": 67179,
+  "counts": [
+    {
+      "variant": "isolated_driven",
+      "state": "NO_REFERENCE",
+      "corpus_status": "BOTH_FAIL",
+      "n": 4590
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "NO_REFERENCE",
+      "corpus_status": "NEO_ONLY",
+      "n": 1987
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "STABLE",
+      "corpus_status": "MATCH",
+      "n": 25641
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "STABLE",
+      "corpus_status": "MISMATCH",
+      "n": 3
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "UNSTABLE",
+      "corpus_status": "MATCH",
+      "n": 135
+    },
+    {
+      "variant": "isolated_driven",
+      "state": "UNSTABLE",
+      "corpus_status": "MISMATCH",
+      "n": 5
+    },
+    {
+      "variant": "primary",
+      "state": "NO_REFERENCE",
+      "corpus_status": "BOTH_FAIL",
+      "n": 7895
+    },
+    {
+      "variant": "primary",
+      "state": "NO_REFERENCE",
+      "corpus_status": "NEO_ONLY",
+      "n": 2946
+    },
+    {
+      "variant": "primary",
+      "state": "NO_REFERENCE",
+      "corpus_status": "NEO_TRIVIAL",
+      "n": 1143
+    },
+    {
+      "variant": "primary",
+      "state": "STABLE",
+      "corpus_status": "MATCH",
+      "n": 22735
+    },
+    {
+      "variant": "primary",
+      "state": "STABLE",
+      "corpus_status": "MISMATCH",
+      "n": 3
+    },
+    {
+      "variant": "primary",
+      "state": "UNSTABLE",
+      "corpus_status": "MATCH",
+      "n": 96
+    }
+  ]
+}

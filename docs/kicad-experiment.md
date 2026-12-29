@@ -486,16 +486,22 @@ rather than becoming an unexplained corpus mismatch.
 
 Primary and driven outcomes are never pooled into one percentage.
 
-| Run | Variant | MATCH | MISMATCH | NEO_ONLY | NEO_TRIVIAL | NG_ONLY | BOTH_FAIL | In scope | Out of scope |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-12-14 (v2) | primary | 22,843 | 3 | 2,937 | 1,142 | 0 | 7,893 | 34,818 | 89 |
-| 2026-12-14 (v2) | driven | 25,755 | 23 | 1,994 | 0 | 1 | 4,588 | 32,361 | 89 |
-| 2026-10-28 | primary | 20,117 | 864 | 3,856 | 4,052 | 30 | 3,758 | 32,677 | 2,231 |
-| 2026-10-28 | driven | 22,773 | 779 | 5,339 | 0 | 59 | 1,270 | 30,220 | 2,231 |
-| checkpoint 36 | primary | 19,923 | 866 | 3,852 | 3,809 | 224 | 4,003 | 32,677 | 2,231 |
-| checkpoint 36 | driven | 22,340 | 781 | 5,324 | 0 | 493 | 1,282 | 30,220 | 2,231 |
+| Run | Variant | MATCH | KNOWN_DIFF | MISMATCH | NEO_ONLY | NEO_TRIVIAL | NG_ONLY | BOTH_FAIL | In scope | Out of scope |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-12-28 | primary | 22,831 | 3 | 0 | 2,946 | 1,143 | 0 | 7,895 | 34,818 | 89 |
+| 2026-12-28 | driven | 25,776 | 8 | 0 | 1,987 | 0 | 0 | 4,590 | 32,361 | 89 |
+| 2026-12-14 (v2) | primary | 22,843 | – | 3 | 2,937 | 1,142 | 0 | 7,893 | 34,818 | 89 |
+| 2026-12-14 (v2) | driven | 25,755 | – | 23 | 1,994 | 0 | 1 | 4,588 | 32,361 | 89 |
+| 2026-10-28 | primary | 20,117 | – | 864 | 3,856 | 4,052 | 30 | 3,758 | 32,677 | 2,231 |
+| 2026-10-28 | driven | 22,773 | – | 779 | 5,339 | 0 | 59 | 1,270 | 30,220 | 2,231 |
+| checkpoint 36 | primary | 19,923 | – | 866 | 3,852 | 3,809 | 224 | 4,003 | 32,677 | 2,231 |
+| checkpoint 36 | driven | 22,340 | – | 781 | 5,324 | 0 | 493 | 1,282 | 30,220 | 2,231 |
 
-- **2026-12-14 (v2)**: latest. Every case under the v2 scope. The
+- **2026-12-28**: latest, v2 scope, on macOS ARM64. The
+  [run record](evidence/corpus/2026-12-28-full-run-models/README.md) names each
+  known difference and compares the run with the one of 2026-12-14.
+- "–": the known differences of the run were not separated; MISMATCH holds them.
+- **2026-12-14 (v2)**: every case under the v2 scope, on Linux x86_64. The
   [run record](evidence/corpus/2026-12-14-full-run-v2/README.md) compares it
   with the run at the evidence tag, per fixture.
 - **2026-10-28**: 10 s timeout on a loaded host; development-only.
@@ -503,7 +509,7 @@ Primary and driven outcomes are never pooled into one percentage.
   its mismatches.
 - **Checkpoint 29**: [summary](evidence/joss/2026-09-11-checkpoint29-stage2-corpus-run47-summary.json)
   of the dated run.
-- The two older rows use the v1 scope (`pspice-digital-primitives-v1`), which
+- The two older runs use the v1 scope (`pspice-digital-primitives-v1`), which
   excluded every case with PSpice digital primitives. The
   [recomputation](evidence/corpus/2026-11-04-digital-scope/README.md) applies
   it to both runs without new simulation: 2,231 cases out of scope.

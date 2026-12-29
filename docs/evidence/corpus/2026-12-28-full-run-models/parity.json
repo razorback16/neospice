@@ -1,0 +1,404 @@
+{
+ "run": "corpus-run-5c166a42",
+ "refstab": "refstab-5c166a42",
+ "criteria": {
+  "external-code-models-v1": "An A instance whose last token names a visible d_process or d_cosim model. neospice starts an external program or loads a library only when the caller allows it.",
+  "verilog-a-devices-v1": "An N instance one of whose tokens names a visible .model card. ngspice 47 builds it from a loaded Verilog-A (OSDI) library (inppas2.c); neospice does not implement OSDI.",
+  "switch-control-not-v-source-v1": "A W instance whose controlling name is an E, H or B instance in the same scope. neospice supports only a V source as W control.",
+  "device-head-separators-v1": "An E, F, G or H card whose POLY reading by MIFgettok (enhtrans.c needs_translating, after the inp_poly_2g6_compat insertion) and fourth white-space field after the name and output nodes disagree; or a top-level R, C, L or model-device card whose name or node fields, read as ngspice 47 INPgetNetTok reads them, put zero or several fields in one white-space token, and whose model no card with one field per head token names (47 then finds the model by white-space tokens, inp_rem_unused_models). An S or W card with a PSpice VSWITCH or ISWITCH model that becomes a code model is exempt.",
+  "voltage-source-rf-port-v1": "A V instance with a PORTNUM, PWR or FREQ parameter token after its nodes. ngspice 47 builds an RF port (or replaces the waveform by the port source); neospice does not implement RF ports.",
+  "temperature-expression-model-v1": "An instance whose model gives LEVEL, T_MEASURED, T_ABS, T_REL_GLOBAL or T_REL_LOCAL as an expression of TEMPER, or an O instance whose LTRA model has any TEMPER expression. neospice evaluates neither."
+ },
+ "scope_note": "Each criterion holds when the expanded subcircuit hierarchy of the fixture (the deck, the files it includes, and every subcircuit body reachable through X instances) has such a card. The tests read only the input netlist and library text, with the PSpice compatibility mode the corpus runs ngspice 47 in (psa).",
+ "sha256": "008162fb093e183008d3a20a6c497fc0f538062a7d7c220ff1336c0454e2cd50",
+ "digital_scope_sha256": "0dc148453b6bfa9fb6b17cab84b21e553d550475e05ebc6d41efb0b646cbe54d",
+ "defects": [
+  {
+   "defect_id": "ngspice47-pwrs-negative-base",
+   "pattern": "(?i)\\bpwrs\\s*\\(",
+   "citation": "In PSpice mode ngspice 47 defines .func pwrs(x, a) { sgn(x) * pow(x, a) } (frontend/inpcompat.c:701). pow is PTpower (spicelib/parser/ptfuncs.c:69-88): for x < 0 it returns pow(x, round(a)) when a is an integer and 0 otherwise, so pwrs(-x, 1) = +|x| and pwrs(-x, 1.5) = 0. PSpice defines PWRS(x, y) = -|x|^y for x < 0 (PSpice User's Guide v10.2, Table 3-4). neospice evaluates the PSpice definition; with 47's form substituted it reproduces 47 on the tube.lib fixtures. pwr follows 47 in PSpice mode (pwr is pow there). Pinned by ParserPsaCompare.PwrsNegativeBaseIsPspiceNotNgspice47. Membership: any fixture whose reachable cards call pwrs."
+  }
+ ],
+ "variants": {
+  "isolated_driven": {
+   "status_counts": {
+    "BOTH_FAIL": 4590,
+    "MATCH": 25776,
+    "MISMATCH": 8,
+    "NEO_ONLY": 1987
+   },
+   "outcomes": {
+    "counts": {
+     "MATCH": 25776,
+     "KNOWN_DIFF": 8,
+     "MISMATCH": 0,
+     "NEO_ONLY": 1987,
+     "NEO_TRIVIAL": 0,
+     "NG_ONLY": 0,
+     "BOTH_FAIL": 4590
+    },
+    "known_diff_by_reason": {
+     "defect:ngspice47-pwrs-negative-base": 3,
+     "unstable-reference": 5
+    },
+    "known_diff": [
+     {
+      "reason": "defect:ngspice47-pwrs-negative-base",
+      "case_id": "case-v1-1e5d7b90f71665597e8ea4e21150dae733299198fbae6e9f32728f4bbc433d7a",
+      "identity": {
+       "file": "uncategorized/spice_complete/tube.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "6146",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "defect:ngspice47-pwrs-negative-base",
+      "case_id": "case-v1-6f9cd96d10c55a2750afdd5d62b9acce3e5bff5b01c3d8d4bb608a4dc6a72ab6",
+      "identity": {
+       "file": "uncategorized/spice_complete/tube.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "6l6",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "defect:ngspice47-pwrs-negative-base",
+      "case_id": "case-v1-a90f61c4bccc137f9865e035c53402c99ee3a4444edacfcd963e92b298b73fce",
+      "identity": {
+       "file": "uncategorized/spice_complete/tube.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "6kg6",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "unstable-reference",
+      "case_id": "case-v1-24a7d70336ca0d8e247be7be00186bc5875b928d927393d518d9dc3c05031888",
+      "identity": {
+       "file": "uncategorized/spice_complete/irf.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "irg4bc10ud_ir",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "unstable-reference",
+      "case_id": "case-v1-6b3941a82e1d1a7daf3e6fd0586d0905f4f1ee578cb7f53e2e91cd7e7347485b",
+      "identity": {
+       "file": "uncategorized/spice_complete/apexpwm.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "sa12_am",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "unstable-reference",
+      "case_id": "case-v1-7b6be66cefc4f40e5f83f10ac0e139a260229f711548e26abd7585e03cf209b4",
+      "identity": {
+       "file": "uncategorized/Bordodynovs Electronics Lib/sub/Infineon-RFTransistor-SPICE.lib-SM-v02_10-EN.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "bfp740",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "unstable-reference",
+      "case_id": "case-v1-a90486ea07441652a8ef2eea85c6872466f0837b40f9b9a555acb64da419d49c",
+      "identity": {
+       "file": "uncategorized/spice_complete/irf.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "irg4rc10ud_ir",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "unstable-reference",
+      "case_id": "case-v1-de94a6a462b38279f5587972e60a299872d3ebcaf664f71ee67123a2f4191433",
+      "identity": {
+       "file": "uncategorized/spice_complete/irf.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "irgbc30ud2_ir",
+       "occurrence": 1
+      }
+     }
+    ]
+   },
+   "parity_all": {
+    "match": 25776,
+    "compared": 25784,
+    "parity": 0.9996897300651567
+   },
+   "parity_by_bucket": {
+    "defect:ngspice47-pwrs-negative-base": {
+     "match": 6,
+     "compared": 9,
+     "parity": 0.6666666666666666
+    },
+    "stable": {
+     "match": 25635,
+     "compared": 25635,
+     "parity": 1.0
+    },
+    "unstable": {
+     "match": 135,
+     "compared": 140,
+     "parity": 0.9642857142857143
+    }
+   },
+   "criterion_hits_by_status": {},
+   "compared_fixtures_with_criterion_hits": 0,
+   "failures": [
+    {
+     "bucket": "defect:ngspice47-pwrs-negative-base",
+     "status": "MISMATCH",
+     "case_id": "case-v1-1e5d7b90f71665597e8ea4e21150dae733299198fbae6e9f32728f4bbc433d7a",
+     "identity": {
+      "file": "uncategorized/spice_complete/tube.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "6146",
+      "occurrence": 1
+     },
+     "defect": "ngspice47-pwrs-negative-base"
+    },
+    {
+     "bucket": "defect:ngspice47-pwrs-negative-base",
+     "status": "MISMATCH",
+     "case_id": "case-v1-6f9cd96d10c55a2750afdd5d62b9acce3e5bff5b01c3d8d4bb608a4dc6a72ab6",
+     "identity": {
+      "file": "uncategorized/spice_complete/tube.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "6l6",
+      "occurrence": 1
+     },
+     "defect": "ngspice47-pwrs-negative-base"
+    },
+    {
+     "bucket": "defect:ngspice47-pwrs-negative-base",
+     "status": "MISMATCH",
+     "case_id": "case-v1-a90f61c4bccc137f9865e035c53402c99ee3a4444edacfcd963e92b298b73fce",
+     "identity": {
+      "file": "uncategorized/spice_complete/tube.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "6kg6",
+      "occurrence": 1
+     },
+     "defect": "ngspice47-pwrs-negative-base"
+    },
+    {
+     "bucket": "unstable",
+     "status": "MISMATCH",
+     "case_id": "case-v1-24a7d70336ca0d8e247be7be00186bc5875b928d927393d518d9dc3c05031888",
+     "identity": {
+      "file": "uncategorized/spice_complete/irf.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "irg4bc10ud_ir",
+      "occurrence": 1
+     },
+     "defect": null
+    },
+    {
+     "bucket": "unstable",
+     "status": "MISMATCH",
+     "case_id": "case-v1-6b3941a82e1d1a7daf3e6fd0586d0905f4f1ee578cb7f53e2e91cd7e7347485b",
+     "identity": {
+      "file": "uncategorized/spice_complete/apexpwm.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "sa12_am",
+      "occurrence": 1
+     },
+     "defect": null
+    },
+    {
+     "bucket": "unstable",
+     "status": "MISMATCH",
+     "case_id": "case-v1-7b6be66cefc4f40e5f83f10ac0e139a260229f711548e26abd7585e03cf209b4",
+     "identity": {
+      "file": "uncategorized/Bordodynovs Electronics Lib/sub/Infineon-RFTransistor-SPICE.lib-SM-v02_10-EN.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "bfp740",
+      "occurrence": 1
+     },
+     "defect": null
+    },
+    {
+     "bucket": "unstable",
+     "status": "MISMATCH",
+     "case_id": "case-v1-a90486ea07441652a8ef2eea85c6872466f0837b40f9b9a555acb64da419d49c",
+     "identity": {
+      "file": "uncategorized/spice_complete/irf.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "irg4rc10ud_ir",
+      "occurrence": 1
+     },
+     "defect": null
+    },
+    {
+     "bucket": "unstable",
+     "status": "MISMATCH",
+     "case_id": "case-v1-de94a6a462b38279f5587972e60a299872d3ebcaf664f71ee67123a2f4191433",
+     "identity": {
+      "file": "uncategorized/spice_complete/irf.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "irgbc30ud2_ir",
+      "occurrence": 1
+     },
+     "defect": null
+    }
+   ],
+   "ng_only": {
+    "total": 0,
+    "explained": 0,
+    "by_criterion": {},
+    "unexplained": []
+   }
+  },
+  "primary": {
+   "status_counts": {
+    "BOTH_FAIL": 7895,
+    "MATCH": 22831,
+    "MISMATCH": 3,
+    "NEO_ONLY": 2946,
+    "NEO_TRIVIAL": 1143
+   },
+   "outcomes": {
+    "counts": {
+     "MATCH": 22831,
+     "KNOWN_DIFF": 3,
+     "MISMATCH": 0,
+     "NEO_ONLY": 2946,
+     "NEO_TRIVIAL": 1143,
+     "NG_ONLY": 0,
+     "BOTH_FAIL": 7895
+    },
+    "known_diff_by_reason": {
+     "defect:ngspice47-pwrs-negative-base": 3
+    },
+    "known_diff": [
+     {
+      "reason": "defect:ngspice47-pwrs-negative-base",
+      "case_id": "case-v1-1e5d7b90f71665597e8ea4e21150dae733299198fbae6e9f32728f4bbc433d7a",
+      "identity": {
+       "file": "uncategorized/spice_complete/tube.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "6146",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "defect:ngspice47-pwrs-negative-base",
+      "case_id": "case-v1-6f9cd96d10c55a2750afdd5d62b9acce3e5bff5b01c3d8d4bb608a4dc6a72ab6",
+      "identity": {
+       "file": "uncategorized/spice_complete/tube.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "6l6",
+       "occurrence": 1
+      }
+     },
+     {
+      "reason": "defect:ngspice47-pwrs-negative-base",
+      "case_id": "case-v1-a90f61c4bccc137f9865e035c53402c99ee3a4444edacfcd963e92b298b73fce",
+      "identity": {
+       "file": "uncategorized/spice_complete/tube.lib",
+       "kind": "subckt",
+       "scope": [],
+       "name": "6kg6",
+       "occurrence": 1
+      }
+     }
+    ]
+   },
+   "parity_all": {
+    "match": 22831,
+    "compared": 22834,
+    "parity": 0.9998686169746869
+   },
+   "parity_by_bucket": {
+    "defect:ngspice47-pwrs-negative-base": {
+     "match": 6,
+     "compared": 9,
+     "parity": 0.6666666666666666
+    },
+    "stable": {
+     "match": 22729,
+     "compared": 22729,
+     "parity": 1.0
+    },
+    "unstable": {
+     "match": 96,
+     "compared": 96,
+     "parity": 1.0
+    }
+   },
+   "criterion_hits_by_status": {
+    "device-head-separators-v1 BOTH_FAIL": 30
+   },
+   "compared_fixtures_with_criterion_hits": 0,
+   "failures": [
+    {
+     "bucket": "defect:ngspice47-pwrs-negative-base",
+     "status": "MISMATCH",
+     "case_id": "case-v1-1e5d7b90f71665597e8ea4e21150dae733299198fbae6e9f32728f4bbc433d7a",
+     "identity": {
+      "file": "uncategorized/spice_complete/tube.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "6146",
+      "occurrence": 1
+     },
+     "defect": "ngspice47-pwrs-negative-base"
+    },
+    {
+     "bucket": "defect:ngspice47-pwrs-negative-base",
+     "status": "MISMATCH",
+     "case_id": "case-v1-6f9cd96d10c55a2750afdd5d62b9acce3e5bff5b01c3d8d4bb608a4dc6a72ab6",
+     "identity": {
+      "file": "uncategorized/spice_complete/tube.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "6l6",
+      "occurrence": 1
+     },
+     "defect": "ngspice47-pwrs-negative-base"
+    },
+    {
+     "bucket": "defect:ngspice47-pwrs-negative-base",
+     "status": "MISMATCH",
+     "case_id": "case-v1-a90f61c4bccc137f9865e035c53402c99ee3a4444edacfcd963e92b298b73fce",
+     "identity": {
+      "file": "uncategorized/spice_complete/tube.lib",
+      "kind": "subckt",
+      "scope": [],
+      "name": "6kg6",
+      "occurrence": 1
+     },
+     "defect": "ngspice47-pwrs-negative-base"
+    }
+   ],
+   "ng_only": {
+    "total": 0,
+    "explained": 0,
+    "by_criterion": {},
+    "unexplained": []
+   }
+  }
+ }
+}

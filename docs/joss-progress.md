@@ -45,9 +45,8 @@ supported behavior. Final publication evidence must cover the selected release.
 ## Open numerical findings
 
 - **Corpus:** the [latest recorded run](kicad-experiment.md#recorded-experiments)
-  has 3 primary and 23 driven mismatches. The
-  [reference stability check](evidence/ieee-access/2026-11-11-reference-stability/README.md)
-  shows which reference results are reproducible.
+  has no unexplained mismatch. It has 3 primary and 8 driven
+  [known differences](evidence/corpus/2026-12-28-full-run-models/README.md#known-differences).
 - **Known differences:** every known difference from ngspice 47 is in
   [source compatibility](source-compatibility.md#known-differences-from-ngspice-47),
   and the unported parts of each device are in
