@@ -897,8 +897,8 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     // the transient's (dctran.c:161-164). Restored on every exit.
     const double saved_host_min_break = host.min_break;
 
-    const double op_step = opts.optran_step_for(true);
-    const double op_final = opts.optran_final_for(true);
+    const double op_step = opts.optran_step_time();
+    const double op_final = opts.optran_final_time();
     const int method = (opts.method == "gear") ? 1 : 0;
     // optran.c:363: CKTmaxStep = CKTstep = opstepsize.
     const double max_step = op_step;
@@ -1135,7 +1135,9 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
                 }
                 if (accept) {
                     accept_optran_step(ckt, optime, saved_time, min_break, solution);
-                    ckt.rotate_state();
+                    // The rotation of optran.c:657-661, not reached after the
+                    // last point: the analysis starts from its state0.
+                    if (!almost_equal_ulps(optime, op_final, 100)) ckt.rotate_state();
                     prev_prev_dt = prev_dt;
                     prev_dt = delta;
                     delta = proposed;
@@ -1196,8 +1198,8 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     // have failed.  Unlike diagonal pseudo-transient continuation, OPtran runs
     // the real transient companion models and returns the final transient state
     // as the operating point; it does not require a final singular DC solve.
-    const double op_step = opts.optran_step_for(false);
-    const double op_final = opts.optran_final_for(false);
+    const double op_step = opts.optran_step_time();
+    const double op_final = opts.optran_final_time();
     constexpr double kNewtonFailureDtFactor = 8.0;
     constexpr int kMaxOptranSteps = 200000;
 
@@ -1325,11 +1327,12 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
         // point.  Later candidates whose CKTtrunc proposal is below 90% of the
         // attempted interval are rejected and repeated from the last accepted
         // state; accepting them first changes the nonlinear trajectory.
-        // CKTtrunc permits at most 2x growth, then each device may reduce it.
+        // CKTtrunc permits at most 2x growth, then each device may reduce it;
+        // CKTmaxStep is applied at the top of the loop.
         // The first successful point jumps directly to optran.c's nextTime
         // label before CKTtrunc runs, so the second point uses the same delta.
         // Growth (up to 2x) starts only after that second successful solve.
-        double proposed = first_step ? dt : std::min(2.0 * dt, dt_max);
+        double proposed = first_step ? dt : 2.0 * dt;
         if (!first_step) {
             for (const auto& dev : ckt.devices()) {
                 proposed = std::min(
@@ -1348,7 +1351,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
             if (order == 1 && opts.maxord > 1) {
                 const int saved_order = ckt.integrator_ctx.order;
                 ckt.integrator_ctx.order = 2;
-                double order2_dt = std::min(2.0 * dt, dt_max);
+                double order2_dt = 2.0 * dt;
                 for (const auto& dev : ckt.devices()) {
                     order2_dt = std::min(
                         order2_dt,
@@ -1374,9 +1377,10 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
         step++;
 
         accept_optran_step(ckt, time, saved_time, min_break, solution);
-        // Match optran.c: CKTaccept() records the converged point into state0
-        // before the history pointers are rotated for the next candidate.
-        ckt.rotate_state();
+        // optran.c rotates the history when it starts the next point
+        // (optran.c:657-661) and returns before that after the last one, so
+        // the analysis starts from the last point's state0.
+        if (time < op_final - 1e-18) ckt.rotate_state();
 
         prev_prev_dt = prev_dt;
         prev_dt = dt;

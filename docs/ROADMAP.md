@@ -65,9 +65,6 @@ and its section on
 - **B sources that use `hertz`** in AC and noise. neospice refuses them; 47
   solves the operating point again at every frequency.
 - **`.disto`.** neospice ignores the card.
-- **Analog OPtran constants.** The default step and final time are 1 ulp off
-  47's `100 * 1e-9` and `10 * 1e-6`
-  ([impact](evidence/mixed-signal/optran-constants-analog-impact.json)).
 
 ### Measured performance
 

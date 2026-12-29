@@ -459,24 +459,19 @@ std::vector<std::string> optran_records(const std::vector<et::Record>& recs,
 }  // namespace
 
 // cp_init's 'optran 1 1 1 100n 10u 0' reads the step and the final time
-// with INPevaluate (optran.c:155, 160): mantissa * 10^exponent. The event
-// OPtran uses those values; the analog OPtran keeps the literals, one ulp off
-// (docs/source-compatibility.md). A set value is used by both.
+// with INPevaluate (optran.c:155, 160): mantissa * 10^exponent. Both
+// OPtrans use those values.
 TEST(OptranDefaults, AreTheValuesInpevaluateGives) {
     neospice::SimOptions opts;
-    EXPECT_EQ(opts.optran_step_for(true), 100 * 1e-9);
-    EXPECT_EQ(opts.optran_final_for(true), 10 * 1e-6);
+    EXPECT_EQ(opts.optran_step_time(), 100 * 1e-9);
+    EXPECT_EQ(opts.optran_final_time(), 10 * 1e-6);
     // The final time as the op_failure golden records it (brk1 of optran_plan).
-    EXPECT_EQ(opts.optran_final_for(true), 0x1.4f8b588e368fp-17);
-    EXPECT_NE(opts.optran_step_for(true), 100e-9);
-    EXPECT_EQ(opts.optran_step_for(false), 100e-9);
-    EXPECT_EQ(opts.optran_final_for(false), 10e-6);
+    EXPECT_EQ(opts.optran_final_time(), 0x1.4f8b588e368fp-17);
+    EXPECT_NE(opts.optran_step_time(), 100e-9);
     opts.optran_step = 1e-9;
     opts.optran_final = 2e-6;
-    for (bool event_circuit : {true, false}) {
-        EXPECT_EQ(opts.optran_step_for(event_circuit), 1e-9);
-        EXPECT_EQ(opts.optran_final_for(event_circuit), 2e-6);
-    }
+    EXPECT_EQ(opts.optran_step_time(), 1e-9);
+    EXPECT_EQ(opts.optran_final_time(), 2e-6);
 }
 
 // VSRCaccept and ISRCaccept take the TR and TF defaults from CKTstep at every

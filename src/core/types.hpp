@@ -74,16 +74,8 @@ struct SimOptions {
     bool optran = true;
     std::optional<double> optran_step;
     std::optional<double> optran_final;
-    // The OPtran step and final time of a circuit. The event OPtran uses the
-    // INPevaluate values above. The analog OPtran keeps the literals 100e-9
-    // and 10e-6, one ulp off (docs/source-compatibility.md, "OPtran default
-    // constants 1 ulp off (analog path)").
-    double optran_step_for(bool event_circuit) const {
-        return optran_step.value_or(event_circuit ? 100 * 1e-9 : 100e-9);
-    }
-    double optran_final_for(bool event_circuit) const {
-        return optran_final.value_or(event_circuit ? 10 * 1e-6 : 10e-6);
-    }
+    double optran_step_time() const { return optran_step.value_or(100 * 1e-9); }
+    double optran_final_time() const { return optran_final.value_or(10 * 1e-6); }
     std::string method = "trap"; // integration method: "trap" or "gear"
     bool verbose  = false;
     bool no_throw = false;           // if true, return partial result on non-convergence instead of throwing

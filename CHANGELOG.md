@@ -12,13 +12,11 @@ Changes on `main` since 0.2.0.
   `A` cards with 30 digital and 4 real-valued code models, analog/digital
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
   AC, noise, transient, `.tf` and `.sens`.
-- The XSPICE analog code models `mult`, `divide`, `limit`, `climit`, `ilimit`,
-  `hyst`, `slew`, `int`, `d_dt`, `pwl`, `multi_input_pwl`, `xfer`, `astate`,
-  `aswitch` and `pswitch` on `A` cards, next to `gain` and `summer`, with 47's integration, truncation error and convergence
-  test for code-model states.
-- The XSPICE analog code models `s_xfer`, `sine`, `square`, `triangle`,
-  `oneshot`, `delay`, `pwlts`, `filesource` and `ota` on `A` cards, and the
-  noise sources of `gain` and `ota` in `.noise`.
+- The XSPICE analog code models of ngspice 47 on `A` cards, with its integration,
+  truncation error, convergence test and noise sources: `gain`, `summer`, `mult`,
+  `divide`, `limit`, `climit`, `ilimit`, `hyst`, `slew`, `int`, `d_dt`, `pwl`,
+  `multi_input_pwl`, `xfer`, `s_xfer`, `sine`, `square`, `triangle`, `oneshot`,
+  `delay`, `pwlts`, `filesource`, `ota`, `astate`, `aswitch` and `pswitch`.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
@@ -39,6 +37,9 @@ Changes on `main` since 0.2.0.
 
 ### Changed
 
+- A transient whose operating point needs OPtran starts from the state of OPtran's
+  last point, as in ngspice 47; it started from an older one. OPtran takes 47's
+  default step and final time in every circuit.
 - The Gear coefficients come from the elimination of 47's `NIcomCof` and the terms
   are summed in its order. `method=gear` runs of the tested R, L, C, diode, BJT and
   MOSFET circuits equal 47's bit for bit.

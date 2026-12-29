@@ -20,7 +20,6 @@ Check with `scripts/analog-baseline-check.sh` after rebuilding `build/neospice`
 | `accepted-log-changes.json` | Decks whose logs may differ from the baseline (categories below) |
 | `accepted-outcome-changes.json` | Frozen successes whose outcome may differ (categories below) |
 | `success-to-failure.md` | The outcome changes of the UTF-8 check (594 successes that stop at the check, as in 47; three raw files that take 47's micro-sign values) and the log-only UTF-8 changes, with the ngspice 47 result of each |
-| `optran-constants-analog-impact.json` | The 993 baseline records that change if the analog OPtran took ngspice 47's default step and final time (`100 * 1e-9`, `10 * 1e-6`) instead of the literals it keeps, each with its ngspice 47 comparison. See "Results differ: neospice deviations not yet fixed" in `docs/source-compatibility.md` |
 | `d_hi-defect.md` | The plain-gate `$D_HI` reference defect |
 
 The frozen KiCad inputs are in `third_party/mixed-signal-baseline/kicad-inputs`

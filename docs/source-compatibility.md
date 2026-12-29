@@ -194,15 +194,6 @@ neospice stops with an error. It never runs these with a different meaning.
   name and the `--dump-stage expand` listing each match 47 only for one
   nesting layout (`i(v.x1.v.x2.v1)` in 47 against `i(v.x1.x2.v1)`).
   [Detail](#names-and-nodes-on-device-cards).
-- **Analog OPtran step proposals.** neospice clamps both truncation proposals
-  to the OPtran step; 47's `CKTtrunc` does not (`ckttrunc.c:53,223`,
-  `optran.c:773-790`). Only the order-2 promotion can differ.
-  [Detail](#operating-point-options).
-- **OPtran default constants 1 ulp off (analog path).** The analog OPtran
-  uses the literals `100e-9` and `10e-6`; 47 reads `100 * 1e-9` and
-  `10 * 1e-6` with INPevaluate (`optran.c:155,160`). Evidence:
-  `docs/evidence/mixed-signal/optran-constants-analog-impact.json`.
-  [Detail](#operating-point-options).
 - **Analog OPtran source breakpoints.** 47's OPtran runs the source accept at
   time 0 (`optran.c:449`, `vsrcacct.c:58-63,136-145`); the analog OPtran does
   not, so the transient starts without those breakpoints.
@@ -1475,34 +1466,9 @@ failed OPtran step is divided by 8 down to CKTdelmin, which is 0 except in
 the transient operating point (1e-11 times the `.tran` maximum step), and
 every OPtran step evaluates source waveforms, B-source `time` and T-line
 delays at time 0, because OPtran never advances CKTtime. The OPtran of
-circuits with event instances follows 47 in full. The analog OPtran
-(`transient_operating_point`) has these deviations:
+circuits with XSPICE instances follows 47 in full. The analog OPtran
+(`transient_operating_point`) takes the same steps. Two deviations remain:
 
-- **Step proposals.** It clamps both truncation proposals to the OPtran step
-  (`src/core/convergence.cpp:1334,1353`); 47's `CKTtrunc` does not
-  (`ckttrunc.c:53,223`, `optran.c:773-790`). The step taken is the same,
-  because the loop clamps it at the top; the difference shows only in the
-  order-2 promotion test when the step exceeds the OPtran step divided by
-  1.05, where 47 keeps order 2 and neospice drops to order 1. The analog
-  transient has no such clamp; its only clamp is the resume clamp
-  (`src/core/transient.cpp:368`, as `dctran.c:480`).
-- **Default constants 1 ulp off.** 47 reads the step and final time with
-  INPevaluate (`optran.c:155,160`), giving `100 * 1e-9` and `10 * 1e-6`. The
-  analog OPtran keeps the literals `100e-9` and `10e-6`
-  (`SimOptions::optran_step_for`, `src/core/types.hpp`); the event OPtran
-  uses 47's values, and a value set through the API is used by both. With
-  47's values, 993 records of the analog baseline change (991 KiCad
-  fixtures, `tests/circuits/jfet2_47_instance_temp.cir` and
-  `tests/circuits/vbic_delay_noise_pnp.cir`), each a deck whose operating
-  point comes from neospice's OPtran. Against 47 (`compare_kicad_models`
-  tolerances): 664 move closer (15 into tolerance, 5 still outside), 5 tie,
-  5 move farther (4 within tolerance before and after, 1 outside before and
-  after; in 3 of them 47 converges before OPtran, so neospice already took
-  another path), and 319 cannot be compared because 47 writes no values
-  (mostly varistor subcircuits on which 47 stops with "unknown subckt" and a
-  segmentation fault). One deck that fails in both changes only neospice's
-  residual line. Evidence:
-  [`optran-constants-analog-impact.json`](evidence/mixed-signal/optran-constants-analog-impact.json).
 - **Source breakpoints.** 47's OPtran calls `CKTaccept` at CKTtime 0
   (`optran.c:449`), and VSRCaccept and ISRCaccept add their breakpoints and
   next-request times to the transient's table, with TR and TF taken from the
@@ -1712,12 +1678,13 @@ neospice matches 47 bit for bit on both
 ### XSPICE analog code models
 
 An `A` card of an analog code model runs the translated model through 47's
-MIF loads: the same calls, states, truncation error and convergence test. With
-the trapezoidal rule every vector and time point of the tests equals 47's.
+MIF loads: the same calls, states, truncation error and convergence test. Every
+vector and time point of the tests equals 47's, with the trapezoidal rule and
+with Gear.
 
 Proven 47 defects, not copied (`xspice/icm/analog/<model>/cfunc.mod`). The
-tests are `XspiceAnalogFunctions`, `XspiceAnalogState`, `XspiceAnalogTables`
-and `XspiceAnalogSwitches`.
+tests are `XspiceAnalogFunctions`, `XspiceAnalogState`, `XspiceAnalogTables`,
+`XspiceAnalogSwitches` and `XspiceAnalogSources`.
 
 - **`divide`, negative denominator inside the smoothing domain** (169-171).
   47 smooths with the slopes of the positive side (0 below the limit, 1 above
@@ -1741,7 +1708,6 @@ and `XspiceAnalogSwitches`.
   set to 0 and never computed, so the output is a staircase. neospice
   interpolates: the result equals 47's `and` or `or` with the `y` values in
   reverse order.
-
 - **`xfer`, frequency unit of a Touchstone file** (67-82). 47 finds the unit
   and never uses it, so every file is read in Hz. neospice scales the
   frequencies. The same data written in Hz gives 47's result.
@@ -1752,6 +1718,23 @@ and `XspiceAnalogSwitches`.
   [switches](#vswitch-and-iswitch-in-ac), neospice stamps the linearization of
   the DC model. That includes the `r_cntl_in` of `pswitch`, which 47 leaves
   out in AC. The results equal 47's for B sources of the same law.
+
+The source models have these:
+
+| Model | 47 | neospice |
+| --- | --- | --- |
+| `s_xfer` with one denominator coefficient | Reads a null pointer and crashes | A gain of `gain * num/den` |
+| `s_xfer` with fewer `int_ic` values than integrators | Reads past the array | Ends the run with a message |
+| `delay` after `.op`, `.dc`, `.ac` or OPtran | Keeps the buffer and TSTEP of that analysis; TSTEP is 0 after the first three and 47 crashes | Sets the delay line up for the transient |
+| `delay` with more steps than `buffer_size` | Reads in front of the buffer | Ends the run with a message |
+| `filesource` after the last row | Reads uninitialized memory | The output is 0 |
+| `filesource` row with too few values | Reads a null pointer and crashes | Ends the run with the file name and line |
+| `pwlts` with `y_array` shorter than `x_array` | Reads past the array | Ends the run with a message |
+| `square`, `triangle`, `oneshot`, `delay` and `filesource` in a second `.tran` | Start with the phase, clock, samples or row the first one left | Each `.tran` gives the result of its card alone |
+
+`filesource` looks for a relative file name as 47 does, in the directory of the
+deck, then in `NGSPICE_INPUT_DIR`, then in the working directory, like the
+digital source models.
 
 Copied from 47, because no consistent value follows from the source:
 
@@ -1786,26 +1769,6 @@ Copied from 47, because no consistent value follows from the source:
   XSPICE event-driven instances is not supported yet").
 - **`.disto`.** neospice has no `.disto` analysis; the card is ignored for
   every circuit, with or without event instances.
-
-### XSPICE analog code models
-
-Proven 47 defects that neospice does not copy (paths under
-`xspice/icm/analog`):
-
-| Model | 47 | neospice |
-| --- | --- | --- |
-| `s_xfer` with one denominator coefficient | Reads a null pointer and crashes | A gain of `gain * num/den` |
-| `s_xfer` with fewer `int_ic` values than integrators | Reads past the array | Ends the run with a message |
-| `delay` after `.op`, `.dc`, `.ac` or OPtran | Keeps the buffer and TSTEP of that analysis; TSTEP is 0 after the first three and 47 crashes | Sets the delay line up for the transient |
-| `delay` with more steps than `buffer_size` | Reads in front of the buffer | Ends the run with a message |
-| `filesource` after the last row | Reads uninitialized memory | The output is 0 |
-| `filesource` row with too few values | Reads a null pointer and crashes | Ends the run with the file name and line |
-| `pwlts` with `y_array` shorter than `x_array` | Reads past the array | Ends the run with a message |
-| `square`, `triangle`, `oneshot`, `delay` and `filesource` in a second `.tran` | Start with the phase, clock, samples or row the first one left | Each `.tran` gives the result of its card alone |
-
-`filesource` looks for a relative file name as 47 does, in the directory of the
-deck, then in `NGSPICE_INPUT_DIR`, then in the working directory, like the
-digital source models. Tests: `XspiceAnalogSources.*`.
 
 ### XSPICE options outside event circuits
 

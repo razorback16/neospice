@@ -89,15 +89,18 @@ INSTANTIATE_TEST_SUITE_P(
         return name;
     });
 
-// Gear coefficients come from the elimination of NIcomCof (nicomcof.c) and the
-// terms are summed from the oldest charge (niinteg.c), so the times are equal
-// and the signals agree to the last digits. The closed form of order 2 gave
-// other time points.
-TEST(Dctran47Gear, TimesAreEqual) {
-    NgspiceRunner ngspice;
-    const auto path = circuit("dctran47_gear_exact.cir");
-    const auto reference = ngspice.run_transient(path);
-    ASSERT_FALSE(reference.time.empty()) << ngspice.diagnostics();
+// These decks equal 47's results in every time point and to the last digits of
+// every signal.
+// - gear_exact: the coefficients come from the elimination of NIcomCof
+//   (nicomcof.c) and the terms are summed from the oldest charge (niinteg.c).
+// - optran_start*: OPtran returns before it rotates the state history
+//   (optran.c:480-488, 657-661), so the transient starts from its last point.
+class Dctran47Exact : public Dctran47Compare {};
+
+TEST_P(Dctran47Exact, EqualsNgspice47) {
+    const auto path = circuit(GetParam());
+    const auto reference = ngspice_->run_transient(path);
+    ASSERT_FALSE(reference.time.empty()) << ngspice_->diagnostics();
     Simulator sim;
     auto ckt = sim.load(path);
     const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
@@ -105,6 +108,17 @@ TEST(Dctran47Gear, TimesAreEqual) {
     const auto cmp = compare_transient(reference, actual, {1e-14, 1e-24});
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    Decks, Dctran47Exact,
+    ::testing::Values("dctran47_gear_exact.cir", "dctran47_optran_start.cir",
+                      "dctran47_optran_start_code_model.cir"),
+    [](const ::testing::TestParamInfo<const char*>& info) {
+        std::string name = info.param;
+        name = name.substr(9, name.size() - 13);  // drop "dctran47_" and ".cir"
+        std::erase(name, '_');
+        return name;
+    });
 
 // A rejected or failed step leaves CKTrhsOld as NIiter left it: dctran.c
 // (668-912) restores neither CKTrhsOld nor CKTrhs, so the retry's first load
