@@ -62,6 +62,8 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     switch (type) {
     case T::asrc:      return 1;
     case T::bjt:       return 2;
+    case T::bsim1:     return 3;
+    case T::bsim2:     return 4;
     case T::bsim3:     return 5;
     case T::bsim3v0:   return 6;
     case T::bsim3v1:   return 7;

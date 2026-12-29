@@ -14,6 +14,8 @@
 #include "devices/mos9/mos9_model_card.hpp"
 #include "devices/bsim3/bsim3_device.hpp"
 #include "devices/bsim3/bsim3_model_card.hpp"
+#include "devices/bsim1/bsim1_device.hpp"
+#include "devices/bsim1/bsim1_model_card.hpp"
 #include "devices/bsim3v0/bsim3v0_device.hpp"
 #include "devices/bsim3v0/bsim3v0_model_card.hpp"
 #include "devices/bsim3v1/bsim3v1_device.hpp"
@@ -362,6 +364,7 @@ void resolve_mosfets(
 {
     // Resolve deferred MOSFETs.  Level dispatch:
     //   LEVEL=1           -> MOS1 (Shichman-Hodges)
+    //   LEVEL=4           -> BSIM1
     //   LEVEL=6           -> MOS6 (Sakurai-Newton n-th power law)
     //   LEVEL=9           -> MOS9 (Modified Level 3)
     //   LEVEL=8 or 49     -> BSIM3v3 (VERSION 3.0 BSIM3v0, 3.1 BSIM3v1, 3.2 BSIM3v32)
@@ -378,6 +381,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<MOS1ModelCard>> mos1_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS2ModelCard>> mos2_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS3ModelCard>> mos3_cards;
+    std::unordered_map<std::string, std::unique_ptr<BSIM1ModelCard>> bsim1_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS6ModelCard>> mos6_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS9ModelCard>> mos9_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM3ModelCard>> bsim3_cards;
@@ -627,6 +631,39 @@ void resolve_mosfets(
                 add(std::type_identity<BSIM3Device>{}, bsim3_cards, to_bsim3_card);
                 break;
             }
+        } else if (level == 4) {
+            // BSIM1 (Berkeley Short-Channel IGFET Model)
+            auto card_it = bsim1_cards.find(m.model_name);
+            if (card_it == bsim1_cards.end()) {
+                try {
+                    card_it = bsim1_cards.emplace(m.model_name,
+                                                  to_bsim1_card(it->second)).first;
+                } catch (const ParseError& e) {
+                    rethrow_at_line(e, m.line_number);
+                }
+            }
+            // b1.c lists `ic` as IF_VECTOR, a type INPgetValue does not read, so
+            // 47 stops an element line with IC= ("parameter value out of range
+            // or the wrong type"). VDS=, VGS= and VBS= are separate parameters.
+            if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given)
+                throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
+                                 m.name + "': ic: parameter value out of range or the wrong type");
+            BSIM1Device::Geom g;
+            g.W   = m.geom.W;
+            g.L   = m.geom.L;
+            g.AD  = m.geom.AD;
+            g.AS  = m.geom.AS;
+            g.PD  = m.geom.PD;
+            g.PS  = m.geom.PS;
+            g.NRD = m.geom.NRD;
+            g.NRS = m.geom.NRS;
+            g.M   = m.geom.M;
+            g.wGiven = m.wGiven;
+            g.lGiven = m.lGiven;
+            auto dev = BSIM1Device::make(m.name, m.nd, m.ng, m.ns, m.nb, g, *card_it->second);
+            dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
+            apply_mos_instance_options(*dev, *card_it->second, m);
+            ckt.add_device(std::move(dev));
         } else if (level == 6) {
             // MOS6 Sakurai-Newton n-th power law
             auto card_it = mos6_cards.find(m.model_name);
@@ -901,6 +938,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : mos3_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : bsim1_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : mos6_cards) {

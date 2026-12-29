@@ -41,7 +41,7 @@ RUN_TO_ANALYSIS = {
 # Device directories under tests/devices map to a display name. Devices with no
 # directory of their own are attributed through the fixtures their tests load.
 DEVICE_DIRS = {
-    'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim3': 'BSIM3',
+    'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim1': 'BSIM1', 'bsim3': 'BSIM3',
     'bsim3v0': 'BSIM3v0', 'bsim3v1': 'BSIM3v1', 'bsim3v32': 'BSIM3v32',
     'bsim4': 'BSIM4', 'bsim4v5': 'BSIM4v5', 'bsim4v6': 'BSIM4v6',
     'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
@@ -307,7 +307,14 @@ def rejection_spans(body: str):
 # by hand. A `V` here is real, but the note says what it does and does not
 # cover. The tool fails on an entry that no longer matches any test, so these
 # cannot rot, and fails on an unconfirmed comparison that is not listed.
-WEAK_COMPARISONS: dict[str, str] = {}
+WEAK_COMPARISONS: dict[str, str] = {
+    'Bsim1Compare.NoiseOf47FollowsTheStateOffset':
+        'ngspice 47 b1noi.c reads the state offsets `B1states+ 7` and `B1states+ 4` as gm '
+        'and cd, so its noise follows the position of the device in the state vector. '
+        'The test shows that with two decks; the BSIM1 spectra neospice is compared with '
+        'come from a 47 CLI whose b1noi.c reads the state values '
+        '(`Bsim1Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).',
+}
 
 NON_ASSERTING = []
 UNCOMPARED = []

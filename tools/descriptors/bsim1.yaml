@@ -1,0 +1,67 @@
+model:
+  ngspice_prefix: "B1"
+  neospice_name: "bsim1"
+  neospice_namespace: "bsim1"
+  instance_struct: "B1instance"
+  model_struct: "B1model"
+  instance_tag: "sBSIM1instance"
+  model_tag: "sBSIM1model"
+  cpp_instance: "B1Instance"
+  cpp_model: "B1Model"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "d", field: "B1dNode" }
+    - { name: "g", field: "B1gNode" }
+    - { name: "s", field: "B1sNode" }
+    - { name: "b", field: "B1bNode" }
+  state_count: 35
+  state_base_field: "B1states"
+  next_instance_field: "B1nextInstance"
+  instances_field: "B1instances"
+  next_model_field: "B1nextModel"
+  model_ptr_field: "B1modPtr"
+  name_field: "B1name"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "b1set.c"
+    load: "b1ld.c"
+    temp: "b1temp.c"
+    getic: "b1getic.c"
+    param: "b1par.c"
+    mpar: "b1mpar.c"
+    devsup: "b1.c"
+    convtest: "b1cvtest.c"
+    acld: "b1acld.c"
+    eval: "b1eval.c"
+    moscap: "b1moscap.c"
+  skip_files:
+    - "b1noi.c"
+    - "b1pzld.c"
+    - "b1ask.c"
+    - "b1mask.c"
+    - "b1disto.c"
+    - "b1dset.c"
+    - "b1bindCSC.c"
+    - "b1trunc.c"
+    - "bsim1init.c"
+  trunc_file: "b1trunc.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "B1setup"
+  temp_function: "B1temp"
+  load_function: "B1load"
+  geometry:
+    - { name: "W", field: "B1w", given: "B1wGiven", default: "5e-6" }
+    - { name: "L", field: "B1l", given: "B1lGiven", default: "5e-6" }
+    - { name: "AD", field: "B1drainArea", given: "B1drainAreaGiven", default: "0.0" }
+    - { name: "AS", field: "B1sourceArea", given: "B1sourceAreaGiven", default: "0.0" }
+    - { name: "PD", field: "B1drainPerimeter", given: "B1drainPerimeterGiven", default: "0.0" }
+    - { name: "PS", field: "B1sourcePerimeter", given: "B1sourcePerimeterGiven", default: "0.0" }
+    - { name: "NRD", field: "B1drainSquares", given: "B1drainSquaresGiven", default: "1.0" }
+    - { name: "NRS", field: "B1sourceSquares", given: "B1sourceSquaresGiven", default: "1.0" }
+    - { name: "M", field: "B1m", given: "B1mGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "nmos", flag_field: "B1type", flag_value: 1 }
+    - { spice_name: "pmos", flag_field: "B1type", flag_value: -1 }
+  charge_states: [12, 14, 16]
