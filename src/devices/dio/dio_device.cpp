@@ -119,6 +119,7 @@ void DIODevice::declare_internal_nodes(Circuit& ckt) {
             // diosetup.c defaults TNOM from CKTnomTemp and gates the
             // compatibility-only diode_rser/diode_cj0 defaults.
             c.CKTnomTemp = ckt.options.tnom;
+            c.CKTepsmin = ckt.options.epsmin;
             c.CKTpspiceCompat = ckt.options.pspice_compat;
             // diosetup.c reads the "scale" front-end variable.
             frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);

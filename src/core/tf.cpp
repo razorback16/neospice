@@ -45,6 +45,7 @@ static NumericMatrix operating_point_conductances(Circuit& ckt,
     for (Device* dev : ckt.device_load_order()) dev->evaluate(solution, G, rhs);
     G.clear();
     for (Device* dev : ckt.device_load_order()) dev->ac_stamp(solution, G, C);
+    ckt.load_node_shunts(G);
     return G;
 }
 

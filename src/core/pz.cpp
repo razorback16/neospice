@@ -162,6 +162,7 @@ PZResult solve_pz(Circuit& ckt,
         dev->ac_stamp(dc_solution, G, C);
     }
     ckt.stamp_dead_nodes(G);
+    // CKTpzLoad (cktpzld.c) has no `rshunt` conductances.
 
     // 4. Convert to dense column-major matrices (LAPACK format)
     std::vector<double> Gdense(n * n, 0.0);

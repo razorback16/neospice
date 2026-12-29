@@ -240,6 +240,7 @@ NoiseResult solve_noise(Circuit& ckt,
         }
     }
     ckt.stamp_dead_nodes(G);
+    ckt.load_node_shunts(G);
 
     // ---------------------------------------------------------------
     // 4c. Propagate simulation temperature to all devices so that

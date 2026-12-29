@@ -264,6 +264,6 @@ outputs, `.pz` of an event circuit, family bridges and
 PSpice digital I/O devices, among others.
 
 One difference lies outside the event path. In a deck without an event
-instance, `ramptime`, `xtrtol`, `convlimit`, `convstep` and `convabsstep` are
+instance, `xtrtol`, `convlimit`, `convstep` and `convabsstep` are
 not applied. ngspice 47 applies them to every XSPICE device. `autopartial`
 applies to `gain` and `summer`.

@@ -321,6 +321,9 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // CKTbreak: true, unless an OPtran with random sources has cleared it.
     bool ckt_break = ckt.integrator_ctx.ckt_break;
     ckt.integrator_ctx.ckt_break = false;
+    // dctran.c:217-221, for every circuit. 47 is built without XSPICE_EXP, so
+    // the V, I and B sources are not ramped.
+    if (ckt.options.ramptime > 0.0) breaks.set_break(ckt.options.ramptime, time);
     for (const double next : ckt.optran_breaks) breaks.set_break(next, time);
     bool firsttime = true;
     int order = 1;                  // CKTorder (dctran.c:304)

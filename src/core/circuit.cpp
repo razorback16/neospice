@@ -401,6 +401,17 @@ void Circuit::finalize() {
         dev->stamp_pattern(builder);
     }
 
+    // CKTsetup makes the diagonal of every voltage node, internal ones
+    // included, for `.options rshunt` (cktsetup.c:120-149).
+    std::vector<int32_t> shunted;
+    if (options.node_shunt != 0.0) {
+        for (int32_t i = 0; i < next_node_; ++i)
+            if (is_voltage_variable(i)) shunted.push_back(i);
+        for (const Device* dev : device_load_order_)
+            for (int32_t i : dev->voltage_type_branches()) shunted.push_back(i);
+        for (int32_t i : shunted) builder.add(i, i);
+    }
+
     // Record which diagonals are stamped by devices before adding structural
     // placeholders.  ngspice's LoadGmin only touches existing diagonal
     // elements, not later-created placeholders.
@@ -449,6 +460,8 @@ void Circuit::finalize() {
     for (const auto& [id, value] : ic) add_forced_diagonal(id);
 
     pattern_ = std::make_unique<SparsityPattern>(builder.build());
+    node_shunt_offsets_.clear();
+    for (int32_t i : shunted) node_shunt_offsets_.push_back(pattern_->offset(i, i));
 
     // 4. Assign offsets into the pattern for each device.
     for (Device* dev : device_load_order_) {

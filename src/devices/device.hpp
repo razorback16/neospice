@@ -224,6 +224,10 @@ public:
     /// Devices with extra_vars() > 0 override this to store their branch
     /// index and advance `next` by extra_vars().
     virtual void assign_branch_index(int32_t& /*next*/) {}
+
+    /// The branch variables that ngspice 47's setup makes with CKTmkVolt, as
+    /// voltage nodes. `.options rshunt` counts them.
+    virtual std::vector<int32_t> voltage_type_branches() const { return {}; }
     virtual std::vector<std::string> output_currents() const { return {}; }
 
     /// The current unknowns of a device with several of them (the lines O, Y

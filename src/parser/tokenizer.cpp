@@ -398,6 +398,23 @@ static bool should_skip_title(const std::string& netlist) {
     return false;
 }
 
+// `.options reltol = 1e-4`: the blanks around '=' do not count, as in ngspice
+// (inp_remove_ws). The readers of these cards take `name=value` as one token.
+static void join_option_values(std::vector<std::string>& tokens) {
+    if (tokens.size() < 3 || tokens[0].size() < 4 ||
+        !std::equal(tokens[0].begin(), tokens[0].begin() + 4, ".opt",
+                    [](unsigned char a, char b) { return std::tolower(a) == b; }))
+        return;
+    std::vector<std::string> out{tokens[0]};
+    for (std::size_t i = 1; i < tokens.size(); ++i) {
+        if (out.size() > 1 && (tokens[i].front() == '=' || out.back().back() == '='))
+            out.back() += tokens[i];
+        else
+            out.push_back(std::move(tokens[i]));
+    }
+    tokens = std::move(out);
+}
+
 std::vector<TokenizedLine> tokenize(const std::string& netlist, const TokenizeOptions& options,
                                     std::vector<SourceFile>* source_files) {
     std::vector<TokenizedLine> result;
@@ -422,6 +439,7 @@ std::vector<TokenizedLine> tokenize(const std::string& netlist, const TokenizeOp
     };
     auto flush = [&] {
         if (!current_is_comment && !current.tokens.empty()) {
+            join_option_values(current.tokens);
             if (!options.defer_card_rewrites) {
                 change_quotes(current.tokens);
                 regroup_param_parens(current.tokens);

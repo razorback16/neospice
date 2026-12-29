@@ -108,7 +108,12 @@ Other points:
 - The XSPICE options `maxopalter`, `maxevtiter`, `noopalter`, `ramptime`,
   `convlimit`, `convstep`, `convabsstep` and `autopartial`, and the
   variables `xtrtol` and `digital_delay_type`, apply to circuits with event
-  instances or analog code models.
+  instances or analog code models. `ramptime` also sets its breakpoint in
+  every other transient.
+- `.options` `rshunt` and `cshunt` add a resistor or a capacitor from each
+  node to ground; `epsmin` limits the diode and VDMOS saturation current;
+  `bypass` is ignored with a warning
+  ([detail](source-compatibility.md#shunt-options-epsmin-ramptime-and-bypass)).
 
 #### Not supported
 
@@ -187,9 +192,9 @@ Analog results follow 47's vector list:
   that loads the event models twice, and the `real_to_v` ramp with `gain`
   other than 1. See
   [proven 47 defects](source-compatibility.md#results-differ-proven-ngspice-47-defects-not-copied).
-- In a deck without event instances, the XSPICE options `ramptime`,
+- In a deck without event instances, the XSPICE options
   `xtrtol`, `convlimit`, `convstep` and `convabsstep` keep
-  neospice's analog handling (`ramptime` and `xtrtol` are ignored). 47
+  neospice's analog handling (`xtrtol` is ignored). 47
   applies them to every XSPICE device
   ([detail](source-compatibility.md#xspice-options-outside-event-circuits)).
 - When an analysis fails, the CLI writes no raw file. 47 keeps the plot it

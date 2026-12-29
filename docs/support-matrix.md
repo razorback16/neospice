@@ -92,6 +92,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_parallel_sweep.cpp`
 - `tests/unit/test_parser_psa_compare.cpp`
 - `tests/unit/test_rff70n06.cpp`
+- `tests/unit/test_shunt_options.cpp`
 - `tests/unit/test_subcircuit_expand.cpp`
 - `tests/unit/test_temp_card.cpp`
 - `tests/unit/test_ths4131.cpp`
@@ -647,6 +648,7 @@ comparison actually covers. Each was read rather than inferred.
 | dc_op | `V` | `Cpl.ConjugatePoles` | `tests/unit/test_cpl.cpp` |
 | dc_op | `V` | `Cpl.Dimensions` | `tests/unit/test_cpl.cpp` |
 | dc_op | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.ParameterNamedLikeAModelParameter` | `tests/unit/test_cpl.cpp` |
 | dc_op | `V` | `Cpl.Subcircuit` | `tests/unit/test_cpl.cpp` |
 | dc_op | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
 | dc_op | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |
@@ -657,6 +659,7 @@ comparison actually covers. Each was read rather than inferred.
 | transient | `V` | `Cpl.ConjugatePoles` | `tests/unit/test_cpl.cpp` |
 | transient | `V` | `Cpl.Dimensions` | `tests/unit/test_cpl.cpp` |
 | transient | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.ParameterNamedLikeAModelParameter` | `tests/unit/test_cpl.cpp` |
 | transient | `V` | `Cpl.Subcircuit` | `tests/unit/test_cpl.cpp` |
 | transient | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
 | transient | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |

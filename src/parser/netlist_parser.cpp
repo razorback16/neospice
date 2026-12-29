@@ -128,6 +128,26 @@ static void set_model_setup_order(ParseState& state, Device& dev, const std::str
     dev.set_ngspice_setup_order(it->second, state.next_setup_instance_order++);
 }
 
+// INPpas4 (inppas4.c): `.options cshunt` adds a capacitor of the default model
+// from each node of the deck to ground. Device-internal nodes do not exist yet.
+static void add_cshunt_capacitors(ParseState& state) {
+    if (state.cshunt == 0.0) return;
+    const int32_t nodes = state.ckt.num_nodes();
+    int added = 0;
+    for (int32_t i = 0; i < nodes; ++i) {
+        const std::string name = "capac" + std::to_string(i + 1) + "shunt";
+        if (state.ckt.find_device_ptr(name)) {
+            std::fprintf(stderr, "WARNING: non-cshunt instance %s already exists\n", name.c_str());
+            continue;
+        }
+        auto c = std::make_unique<Capacitor>(name, i, GROUND_INTERNAL, state.cshunt);
+        set_model_setup_order(state, *c, "c:");
+        state.ckt.add_device(std::move(c));
+        ++added;
+    }
+    std::fprintf(stderr, "Option cshunt: %d capacitors added with %g F each\n", added, state.cshunt);
+}
+
 static CardCheckpoint card_checkpoint(const ParseState& state) {
     CardCheckpoint cp;
     cp.nodes = state.ckt.num_nodes();
@@ -2509,6 +2529,7 @@ Circuit NetlistParser::build_circuit(
     pass1_collect_models_params(state);
     pass2_parse_elements(state);
     bridge_event_nodes(state);
+    add_cshunt_capacitors(state);
     pass3_resolve_deferred(state);
     refuse_event_instances(state);
     finish_event_side(state, infile_path);
@@ -5233,6 +5254,11 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     }
                     std::string key = to_lower(tokens[i].substr(0, eq_pos));
                     std::string val_str = tokens[i].substr(eq_pos + 1);
+                    // cp_lexer takes the quotes of "1e-4" away; eval_opt, which
+                    // reads cshunt, does not.
+                    if (val_str.size() > 2 && val_str.front() == '"' && val_str.back() == '"' &&
+                        key != "cshunt")
+                        val_str = val_str.substr(1, val_str.size() - 2);
                     // method is a string option; all others are numeric
                     if (key == "method") {
                         ckt.options.method = to_lower(val_str);
@@ -5294,6 +5320,29 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                                     else if (key == "convlimit") ckt.options.convlimit = true;
                                     else ckt.options.autopartial = true;
                                 }
+                            } else if (key == "rshunt") {
+                                // cktsopt.c OPT_ENH_RSHUNT
+                                if (val > 1.0e-30)
+                                    ckt.options.node_shunt = 1.0 / val;
+                                else
+                                    std::fprintf(stderr, "WARNING - Rshunt option too small.  Ignored.\n");
+                            } else if (key == "epsmin") {
+                                ckt.options.epsmin = val;
+                            } else if (key == "bypass") {
+                                if (std::floor(0.5 + val) != 0.0 && !state.bypass_warned) {
+                                    state.bypass_warned = true;
+                                    std::fprintf(stderr, "Warning: Option 'bypass' ignored: neospice "
+                                                 "evaluates every device in every iteration.\n");
+                                }
+                            } else if (key == "cshunt") {
+                                // eval_opt (inp.c:472-487) reads the cards
+                                // without braces, the first card last.
+                                if (first == kBracedOptions) continue;
+                                if (val <= 0)
+                                    std::fprintf(stderr, "Warning: Cannot convert 'option cshunt=%s' to "
+                                                 "capacitor value, skipped!\n", val_str.c_str());
+                                else if (state.cshunt == 0.0)
+                                    state.cshunt = val;
                             } else if (key == "ramptime") {
                                 ckt.options.ramptime = val;
                             } else if (key == "convstep" || key == "convabsstep") {

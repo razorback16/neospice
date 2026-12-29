@@ -58,6 +58,9 @@ struct ParseState {
 
     std::map<std::string, double> parameter_overrides;
 
+    double cshunt = 0.0;         // `.options cshunt`, 0 when not given
+    bool bypass_warned = false;  // the warning for `.options bypass` is out
+
     // Whether d_process and d_cosim may start (event/external_code.hpp).
     bool allow_external_code = false;
     // The `set` variables of the parser, or null.
