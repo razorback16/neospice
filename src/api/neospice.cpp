@@ -638,6 +638,7 @@ SimulationResult Simulator::run(Circuit& ckt) try {
         explicit JobScope(Circuit& circuit) : c(circuit) { c.begin_job(); }
         ~JobScope() { c.end_job(); }
     } job_scope{ckt};
+    ckt.restart_random_sources();
     SimulationResult result;
     for (const std::size_t index : ngspice47_job_order(ckt.analyses)) {
         const auto& cmd = ckt.analyses[index];

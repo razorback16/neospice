@@ -345,6 +345,13 @@ public:
         return {};
     }
 
+    /// The names ngspice 47 gives the generators of noise_sources(), in the
+    /// same order, as they follow the instance name in a noise summary
+    /// ("onoise_r1_thermal"). A device with more names than sources has no
+    /// noise from the last ones. Empty: neospice does not write a summary of
+    /// this device.
+    virtual std::span<const char* const> noise_generator_names() const { return {}; }
+
     /// Correlated noise source: two current noise sources with a phase
     /// relationship.  The combined output noise contribution is
     ///   S1*|H1|^2 + S2*|H2|^2 + 2*sqrt(S1*S2)*Re(conj(H1)*e^(j*phase)*H2)

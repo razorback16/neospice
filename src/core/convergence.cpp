@@ -175,17 +175,47 @@ void accept_optran_step(Circuit& ckt, double optime, double ckt_time,
 int accept_optran_source_breaks(const Circuit& ckt, event::AnalogServices& services,
                                 double ckt_time, double min_break, bool ckt_break,
                                 double op_step) {
+    const RandomWaveform::SetBreak set_break = [&](double t) { return services.set_break(t); };
     for (Device* dev : ckt.device_load_order()) {
         std::optional<double> next;
-        if (auto* vs = dynamic_cast<VSource*>(dev))
+        if (auto* vs = dynamic_cast<VSource*>(dev)) {
+            if (const int rc = vs->accept_random(ckt_time, min_break, set_break)) return rc;
             next = vs->accept_pulse_breakpoint(ckt_time, min_break, op_step);
-        else if (auto* is = dynamic_cast<ISource*>(dev))
+        } else if (auto* is = dynamic_cast<ISource*>(dev)) {
+            if (const int rc = is->accept_random(ckt_time, ckt_break, set_break)) return rc;
             next = is->accept_pulse_breakpoint(ckt_time, min_break, ckt_break, op_step);
+        }
         if (next) {
             if (const int rc = services.set_break(*next)) return rc;
         }
     }
     return 0;
+}
+
+// The same for an analog circuit with random sources: each point of OPtran is
+// accepted at a CKTtime of 0, where an RTS source draws new times. The
+// requested breakpoints reach the table of DCtran afterwards. A circuit
+// without random sources gets the same corners from DCtran's first point.
+void accept_optran_random_sources(Circuit& ckt, double ckt_time, double min_break,
+                                  double op_step) {
+    if (!ckt.random_generator()) return;
+    const RandomWaveform::SetBreak set_break = [&](double t) {
+        ckt.optran_breaks.push_back(t);
+        return 0;
+    };
+    bool& ckt_break = ckt.integrator_ctx.ckt_break;
+    for (Device* dev : ckt.device_load_order()) {
+        std::optional<double> next;
+        if (auto* vs = dynamic_cast<VSource*>(dev)) {
+            vs->accept_random(ckt_time, min_break, set_break);
+            next = vs->accept_pulse_breakpoint(ckt_time, min_break, op_step);
+        } else if (auto* is = dynamic_cast<ISource*>(dev)) {
+            is->accept_random(ckt_time, ckt_break, set_break);
+            next = is->accept_pulse_breakpoint(ckt_time, min_break, ckt_break, op_step);
+        }
+        if (next) ckt.optran_breaks.push_back(*next);
+    }
+    ckt_break = false;  // optran.c:466
 }
 
 void update_optran_source_time(Circuit& ckt, double t) {
@@ -1259,8 +1289,12 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     bool first_step = true;
     NewtonResult last_result;
 
+    accept_optran_random_sources(ckt, saved_time, min_break, op_step);
     for (int step = 0; step < kMaxOptranSteps && time < op_final - 1e-18; ) {
         dt = std::min(dt, dt_max);
+        // optran.c:582-586: CKTbreak for a step cut at the final time.
+        if (ckt.random_generator() && time + dt > op_final)
+            ckt.integrator_ctx.ckt_break = true;
         dt = std::min(dt, op_final - time);
         if (dt <= 0.0) break;
 
@@ -1377,6 +1411,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
         step++;
 
         accept_optran_step(ckt, time, saved_time, min_break, solution);
+        accept_optran_random_sources(ckt, saved_time, min_break, op_step);
         // optran.c rotates the history when it starts the next point
         // (optran.c:657-661) and returns before that after the last one, so
         // the analysis starts from the last point's state0.

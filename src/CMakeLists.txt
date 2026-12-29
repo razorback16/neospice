@@ -58,6 +58,8 @@ add_library(neospice_lib
     core/timestep.cpp
     devices/resistor.cpp
     devices/switch.cpp
+    devices/green_fft.cpp
+    devices/random_waveform.cpp
     devices/vsource.cpp
     devices/isource.cpp
     devices/vcvs.cpp
@@ -86,6 +88,7 @@ add_library(neospice_lib
     parser/model_cards.cpp
     parser/mos_binning.cpp
     parser/subcircuit_expand.cpp
+    parser/string_params.cpp
     parser/conditionals.cpp
     parser/meas_current.cpp
     parser/passive_compat.cpp

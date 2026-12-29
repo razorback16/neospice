@@ -511,15 +511,3 @@ TEST(SinExpSource, DefaultsComeFromPresenceAndEachTransient) {
     }
     EXPECT_EQ(checked, 6);
 }
-
-// ngspice 47 runs TRNOISE and TRRANDOM from its own random number
-// generators, which neospice does not reproduce, so neospice refuses them
-// instead of reading their values as a DC value.
-TEST(SinExpSource, RandomWaveformsAreRefused) {
-    NetlistParser parser;
-    for (const char* card : {"V1 a 0 DC 0 TRNOISE(1n 1u 0 0)", "I1 a 0 TRNOISE (0 0 0 0)",
-                             "V1 a 0 TRRANDOM(1 1u)", "I1 a 0 dc 1 trrandom(2 1u 0 1 0)"}) {
-        const std::string deck = std::string("random\n") + card + "\nR1 a 0 1\n.end\n";
-        EXPECT_THROW(parser.parse(deck), ParseError) << card;
-    }
-}

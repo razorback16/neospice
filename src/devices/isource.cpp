@@ -52,6 +52,11 @@ void ISource::set_am(AmParams p) {
     am_   = p;
 }
 
+void ISource::set_random(std::unique_ptr<RandomWaveform> w) {
+    func_ = SourceFunction::RANDOM;
+    random_ = std::move(w);
+}
+
 void ISource::resolve_defaults(double tstep, double tstop) {
     pwl_break_time_ = 0.0;
     tstop_ = tstop;
@@ -94,6 +99,13 @@ double ISource::value_at(double t) const {
 
     case SourceFunction::AM:
         return am_.value_at(t, am_tstop_);
+
+    case SourceFunction::RANDOM: {
+        // isrcload.c adds the DC value to TRNOISE and TRRANDOM.
+        double value = random_->value_at(t, tstop_);
+        if (dc_given_) value += dc_value_;
+        return value;
+    }
     }
     return dc_value_;
 }

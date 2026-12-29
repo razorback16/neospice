@@ -47,6 +47,14 @@ Changes on `main` since 0.2.0.
 - VDMOS AC and noise analysis.
 - Self-heating of the VDMOS and of the diode (instance flag `thermal`), with the
   optional nodes `tj` and `tcase` (VDMOS) and `tj` (diode), in every analysis.
+- The random source waveforms `TRNOISE` and `TRRANDOM` on V and I cards, with
+  the generators of ngspice 47 and `.options seed=`.
+- Parameters that hold strings (`.param tab="0001"`), on X and `.subckt` cards
+  and in the subcircuit body.
+- Parameter expressions on analysis cards (`.tran 1u {tt}`).
+- The `.noise` points-per-summary value in raw files, with a vector for each
+  noise generator of R, D, Q, J, Z, S, W, MOS1, MOS2, MOS3, MOS9, BSIM3 and
+  VDMOS devices.
 - Binned MOS models: an M card can name `nch` for models `nch.1`, `nch.2`, ...
   with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
 - The HiSIM_HV 1.x model (`HiSIMHV1`), used for LEVEL=73 with VERSION 1.1 or
@@ -92,6 +100,11 @@ Changes on `main` since 0.2.0.
   `Circuit.include`.
 - Expressions in braces on a top-level D, J, M, Q or Z card (`w={2*w0}`) are
   evaluated; they were refused as invalid numbers.
+- `ac=1`, `pulse=0 1 ...` and the same forms of the other source vectors, blanks
+  around `=` on top-level X cards, `&&` and `||` in B sources, and bare node
+  names on `.save` are read as in ngspice 47.
+- The BSIM3 3.3 flicker noise of `NOIMOD` 2, 3 and 6 uses ngspice 47's electron
+  charge; it was off by about 1e-9.
 - Unsupported input that was ignored is now refused with an error, for example
   `.control` blocks, unsupported model versions and unknown source parameters.
 - The brackets of a PSpice substrate node (`Q1 c b e [sub] model`) are removed

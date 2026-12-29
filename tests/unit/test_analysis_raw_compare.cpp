@@ -541,11 +541,13 @@ r2 b 0 1k
 .sens v(b)
 .end
 )", ".sens");
+    // A noise generator list that neospice does not name (BSIM4).
     expect_refused("noise_summary", R"(t
-v1 a 0 dc 0 ac 1
-r1 a b 1k
-r2 b 0 1k
-c1 b 0 1n
+v1 a 0 dc 1 ac 1
+v2 c 0 1
+r1 c b 1k
+m1 b a 0 0 nm w=1u l=0.1u
+.model nm nmos level=14 version=4.8.3
 .noise v(b) v1 dec 2 1k 1meg 1
 .end
 )", "points per summary");
@@ -557,6 +559,165 @@ r2 b 0 1k
 .tf v(b) v1
 .end
 )", ".save", false);
+}
+
+// String parameters. When the ngspice 47 library removes a circuit whose X cards
+// pass strings, del_attrib (xpressn.c) frees a value a second time and can stop
+// the process, so these comparisons run the CLI.
+const char* const kInputs = R"(v1 a1 0 pulse 1 0 0 1n 1n 0.5u 1u
+v2 a2 0 pulse 1 0 0 1n 1n 1u 2u
+v3 a3 0 pulse 1 0 0 1n 1n 2u 4u
+aadc [ a1 a2 a3 ] [ d1 d2 d3 ] adc
+.model adc adc_bridge in_low=0.5 in_high=0.5
+adac [ o1 o2 o3 ] [ y1 y2 y3 ] dac
+.model dac dac_bridge(out_low=0 out_high=1)
+r1 y1 0 1k
+r2 y2 0 1k
+r3 y3 0 1k
+)";
+
+// examples/numparam/strings.cir
+TEST(StringParametersCompare, StringParametersSelectLookupTables) {
+    expect_same_rawfile("strings_example", std::string(R"(strings
+.param and="0001" or="0111"
+.model l_and d_lut table_values=and
+aand [ d1 d2 ] o1 l_and
+xor d1 d2 o2 pgate table=or
+.subckt pgate 1 2 out table="0000"
+.model poly d_lut table_values=table
+ap [ 1 2 ] out poly
+.ends
+.param both=or{and}
+xboth d1 d2 d3 o3 pgate3 table=both
+.subckt pgate3 1 2 3 out table="00000000"
+.model poly3 d_lut table_values=table
+ap3 [ 1 2 3 ] out poly3
+.ends
+)") + kInputs + ".tran 0.1u 4.1u\n.end\n");
+}
+
+// The default of the .subckt card, a value handed down two levels, a string of
+// a body .param card and a numeric parameter next to it.
+TEST(StringParametersCompare, StringParametersPassThroughSubcircuits) {
+    expect_same_rawfile("strings_nested", std::string(R"(nested strings
+.param top="0110"
+.subckt gate 1 2 out table="0111" dly=1n
+.model lut d_lut(table_values={table} rise_delay={dly})
+a1 [ 1 2 ] out lut
+.ends
+.subckt outer 1 2 out t2="0000" d=2n
+.param local="1000"
+x1 1 2 out gate table={t2} dly={2*d}
+x2 1 2 unused gate table=local
+.ends
+x1 d1 d2 o1 gate
+x2 d1 d2 o2 outer t2="0001"
+x3 d1 d2 o3 outer t2={top} d=5n
+)") + kInputs + ".tran 0.1u 4.1u\n.end\n");
+}
+
+// examples/numparam/vector_param.cir
+TEST(StringParametersCompare, StringParameterHoldsAVector) {
+    expect_same_rawfile("strings_vector", std::string(R"(vector parameter
+.param default_vec="[1e-12 2e-12]"
+.subckt testcir in0 in1 outlut testpar = {default_vec}
+A_genlut [in0 in1] [outlut] genlut
+.model genlut d_genlut (
++ input_delay  = {testpar}
++ table_values = "0001")
+.ends testcir
+V_Vss vss 0 DC 3.3
+V_pulse sine 0 DC 0 SIN(0 1 1000)
+.param actual_vec="[1.3e-3 2e-3]"
+X_subckt no1 dss node3 testcir testpar={actual_vec}
+X_default no1 dss node4 testcir
+A_ADC [sine vss] [no1 dss] ADC
+.model ADC adc_bridge(in_low=0.7 in_high=0.71)
+A_DAC [node3 node4] [y3 y4] DAC
+.model DAC dac_bridge(out_low=0 out_high=1)
+R3 y3 0 1k
+R4 y4 0 1k
+)") + ".tran 20u 4m\n.end\n");
+}
+
+TEST(StringParametersCompare, StringParameterIsPastedIntoAnExpression) {
+    expect_same_rawfile("strings_expression", std::string(R"(text of an expression
+.param law="v(1)*2+1"
+V1 1 0 3
+B1 2 0 v={law}
+R1 2 0 1k
+)") + ".op\n.end\n");
+}
+
+// A points-per-summary value adds every noise generator of every device to both
+// noise plots, and the spectra keep only each such point.
+TEST(AnalysisRawCompare, NoiseSummaryOfEveryGenerator) {
+    expect_same_rawfile("noise_summary_r", R"(t
+v1 a 0 dc 0 ac 1
+r1 a b 1k
+r2 b 0 1k
+r3 b 0 1k noisy=0
+c1 b 0 1n
+.noise v(b) v1 dec 3 1k 1meg 1
+.end
+)");
+    expect_same_rawfile("noise_summary_every_third", R"(t
+i1 0 a dc 1m ac 1
+r1 a b 1k
+d1 b 0 dm
+.model dm d is=1e-14 rs=10 kf=1e-15 af=1
+.noise v(b) i1 dec 5 1k 1meg 3
+.end
+)");
+    expect_same_rawfile("noise_summary_switches", R"(t
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+s1 b c a 0 sw
+w1 c 0 v1 csw
+.model sw sw vt=0.5 ron=10
+.model csw csw it=1 ron=1 roff=1k
+.noise v(b) v1 dec 3 1k 1meg 1
+.end
+)");
+    expect_same_rawfile("noise_summary_one_point", R"(t
+v1 1 0 ac 1
+.subckt s a b
+r1 a c 1k
+q1 b c 0 qm
+.ends
+x1 1 2 s
+ib 0 1 1u
+vc 3 0 5
+rc 3 2 1k
+.model qm npn kf=1e-20 af=1 rb=10 rc=5 re=1
+.noise v(2) v1 lin 1 1k 1k 1
+.end
+)");
+    const std::string bias = R"(t
+vdd d0 0 3
+vg g0 0 dc 1.2 ac 1
+rg g0 g 100
+rl d0 d 1k
+rs s 0 50
+)";
+    const std::string end = "\n.noise v(d) vg dec 3 10 1meg 1\n.end\n";
+    for (const std::string level : {"1", "2", "3", "9"})
+        expect_same_rawfile("noise_summary_mos" + level,
+                            bias + "m1 d g s 0 mm w=10u l=1u\n.model mm nmos level=" + level +
+                                " vto=0.5 tox=20n rd=10 rs=5 kf=1e-25 af=1" + end);
+    // 47 evaluates the NOIMOD 2 flicker noise of BSIM3 3.0 273.15 K too hot
+    // (docs/device-migration-status.md), so 3.0 is compared with NOIMOD 1.
+    for (const std::string version : {"3.3.0", "3.2.4", "3.1", "3.0"})
+        expect_same_rawfile("noise_summary_bsim3_" + version,
+                            bias + "m1 d g s 0 mm w=10u l=1u nrd=1 nrs=1\n.model mm nmos level=8 "
+                                   "version=" + version + (version == "3.0" ? " noimod=1" : " noimod=2") +
+                                   " rsh=10 kf=1e-25 af=1" + end);
+    expect_same_rawfile("noise_summary_jfet",
+                        bias + "j1 d g s jm\n.model jm njf vto=-2 beta=1m rd=10 rs=5 kf=1e-18 af=1" +
+                            end);
+    expect_same_rawfile("noise_summary_vdmos",
+                        bias + "m1 d g s vm\n.model vm vdmos nchan vto=0.5 kp=1 rd=0.1 rs=0.05" +
+                            end);
 }
 
 TEST(AnalysisRawCompare, WriteRawRefusesSensWithoutTouchingTheFile) {

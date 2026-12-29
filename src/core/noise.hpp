@@ -98,8 +98,18 @@ struct NoiseResult {
     // not 47's.
     bool integration_exact = true;
     // .noise ... pts_per_summary != 0: 47 adds a vector per generator of every
-    // device.
-    bool per_device_summary = false;
+    // device and one for the device ("" after the instance name), and writes
+    // only every pts_per_summary-th point of the spectra.
+    struct Generator {
+        std::string name;             // "_r1_thermal", "_r1"; ".m1.rd" for BSIM3
+        std::vector<double> density;  // V^2/Hz at the output
+        double integrated_output = 0.0;
+        double integrated_input = 0.0;
+    };
+    int pts_per_summary = 0;
+    std::vector<Generator> generators;  // in ngspice 47's order
+    // Devices whose generators neospice cannot name as 47 does.
+    std::string unnamed_generators;
     // The deck has a .save card: 47's beginPlot then keeps only the saved
     // vectors of each plot (and fails a plot with none).
     bool save_given = false;

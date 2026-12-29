@@ -169,8 +169,8 @@ aborts.
 
 neospice stops with an error. It never runs these with a different meaning.
 
-- TRNOISE, TRRANDOM and EXTERNAL source waveforms, and a parameter named
-  `external` used as a source value
+- The EXTERNAL source waveform, and a parameter named `external` used as a
+  source value
   ([detail](#source-waveform-defaults-and-source-stepping)).
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
@@ -183,7 +183,8 @@ neospice stops with an error. It never runs these with a different meaning.
 - The LTspice table form `E1 n+ n- nc+ nc- table=(0,0 1,2)`: neospice stops
   with "VCVS 'E1' has invalid gain".
 - Raw plots neospice cannot write as 47 does: `.sens`, `.noise` with a
-  points-per-summary value, noise or `.pz` with a `.save` that does not name
+  points-per-summary value and a BSIM4, BSIMSOI, HiSIM, VBIC or XSPICE noise
+  source, noise or `.pz` with a `.save` that does not name
   `all`, and the integrated-noise plot of a device whose density comes from
   the adjoint or from correlated sources
   ([detail](#raw-plots-of-noise-tf-and-pz)).
@@ -194,13 +195,11 @@ neospice stops with an error. It never runs these with a different meaning.
 - `-D` and `--set` variables other than `ngbehavior`, the `ps_*` options of
   the U-device translator, the XSPICE event variables (`auto_bridge`,
   `auto_bridge_*`, `no_auto_bridge_family`, `digital_delay_type`, `xtrtol`,
-  `noisyxspice`), `wnflag` and `numdgt` (`cli/main.cpp`).
+  `noisyxspice`), `wnflag`, `notrnoise`, `numdgt` and neospice's own
+  `rndprocess` (`cli/main.cpp`).
 - The XSPICE models `d_process` and `d_cosim`, which start a program or load a
   library that the netlist names, unless the caller allows them
   ([detail](#d_process-and-d_cosim)).
-- XSPICE code models that neospice does not translate: "neospice does not
-  implement the code model '<name>'" ([Capabilities](capabilities.md) lists
-  the translated models).
 - `.pz` of a circuit with an XSPICE analog code model. 47 has no pole-zero
   load for code models (`DEVpzLoad` is null, `cmpp/writ_ifs.c`), so it solves
   a matrix without their equations.
@@ -276,7 +275,9 @@ neospice stops with an error. It never runs these with a different meaning.
 - Random functions (`gauss`, `agauss`, `unif`, `aunif`, the random sign of
   default-mode `limit`): neospice draws from its own generator. In PSpice
   mode 47 expands the `limit` macro as text, so a random argument is drawn
-  once per use there and once in neospice.
+  once per use there and once in neospice. In 47 the draws of `gauss` and
+  `agauss` also move the generator of the random sources, so a deck that uses
+  both gives other TRNOISE and TRRANDOM values than 47.
 - `.pz` root sets where 47's Muller search gives up ("Pole-zero iteration
   limit reached"): 47 writes fewer roots; neospice writes every root of the
   generalized eigenproblem.
@@ -580,6 +581,19 @@ the whole deck for some such defects, neospice does not.
   worked out: `u0={1.25u}` does not refer to a parameter `u`
   (`numparam/xpressn.c` fetchnumber). A `.param` may use one defined later in
   the same scope (Sborka.lib `coresat`).
+- A parameter can hold a string: `.param tab="0001"`, `x1 a b s table=tab`,
+  `.subckt s a b table="0000"`, and joined values such as `both=or{and}`
+  (`numparam/xpressn.c` string_expr). `{tab}`, or `tab` after `=`, is replaced
+  by the text without its quotes, for example a file name, a `d_lut` table, a
+  vector `[1n 2n]` or part of an expression. neospice does this before
+  subcircuit expansion. An X card inside a `.subckt` that is itself defined
+  inside another body cannot pass a string.
+- `.save out` is `.save v(out)`, and `.save v1#branch` is `.save i(v1)`
+  (`breakp2.c` copynode).
+- X-card assignments can have blanks around `=` (`rint = 7`).
+- The values of `.tran`, `.ac`, `.dc`, `.noise`, `.tf`, `.pz`, `.sens` and
+  `.temp` can be parameter expressions: `.tran 1u {tt}` or `.tran 1u 'tt'`.
+  Tests: `CardValuesCompare.*`.
 - A parameter named like a scale suffix (`f`, `p`, `n`, `u`, `m`, `k`, `g`,
   `t`, `meg`, `mil`, `a`) never replaces the suffix of a number. With
   `.param N=1`, `B1 n 0 V={N*1n}` is 1e-9, in B, E/G `VALUE`, `.param`,
@@ -1189,7 +1203,10 @@ V and I sources evaluate their waveforms as 47 `vsrcload.c` and
 - `(` `)` `,` separate tokens on V and I cards (`INPgetTok`, `INPgetUTok`,
   `inpgtok.c`): `DC(0.18)`, `DC (0.18)`, `(0.18)`, `AC(1)` and `AC(1,90)`
   read as `DC 0.18`, `0.18`, `AC 1` and `AC 1 90`. A waveform call keeps its
-  own list, and a `{..}` or `'..'` expression is not split.
+  own list, and a `{..}` or `'..'` expression is not split. `=` separates too:
+  `ac=1 90`, `ac = 1` and `pulse=0 1 1u`. `ac=(1 90)` and `pulse=(0 1)` stop
+  the deck, because `inp_fix_param_values` makes one expression of the group,
+  and so does a bare name (`ac=mag`; write `ac={mag}`).
 - A token that is not a parameter keyword stops the deck with
   `unknown parameter (<token>)` (`INPdevParse`, `inpdpar.c`). A bare number
   is the leading DC value only as the first token after the nodes, so
@@ -1223,8 +1240,6 @@ V and I sources evaluate their waveforms as 47 `vsrcload.c` and
 
 Refused with an error:
 
-- TRNOISE and TRRANDOM: 47 draws their values from its random generators
-  (`1-f-code.c`, `randnumb.c`), which neospice does not reproduce.
 - RF ports: a V card with `portnum`, `pwr` or `freq` is an RFSPICE port in
   47 (`vsrcset.c`, `vsrcload.c`, `vsrctemp.c`: a `z0` resistor and the port
   source; `pwr` and `freq` replace the waveform). `UnsupportedInputError`.
@@ -1236,6 +1251,48 @@ Tests: `SinExpSource.*`, `SourceStepping.*`,
 `NgspiceCompareTest.SinExpDefaultsFollowEachTransientLikeNgspice47`,
 `InputErrorParity.SourceWaveformsNeedTwoValues`,
 `InputErrorParity.ExternalSourceIsRejected`.
+
+### Random source waveforms
+
+`TRNOISE(NA TS NALPHA NAMP RTSAM RTSCAPT RTSEMT)` and
+`TRRANDOM(TYPE TS TD PARAM1 PARAM2)` on V and I cards give the values, the
+breakpoints and the time points of 47 bit for bit. The generators are those of
+the pinned build: a combined Tausworthe/LCG generator (`randnumb.c`) and the
+Wallace pool of normal variates (`wallace.c`, `WaGauss`).
+
+- **Start values.** 47 seeds everything from its process id with `srand` and
+  `rand`, and fills the Wallace pool, the source of white and 1/f noise, only
+  then. `.options seed=N` seeds the other generators again but leaves the pool,
+  so white and 1/f noise differ from run to run in 47 even with a seed.
+  neospice uses N for the process id too, or 1 without a seed, so a deck
+  always repeats. To reproduce a given 47 run, set the front-end variable
+  `rndprocess` to its process id (`-D rndprocess=1234` or
+  `Simulator::define_variable`).
+- **`rand`.** neospice computes the `rand` sequence of the GNU C library itself
+  on every platform and does not touch the `rand` of the process. A 47 built
+  on another C library has other start values and so other noise.
+- **Order.** Sources draw at the first load of a new time and at each accepted
+  point, current sources before voltage sources, the last card first. A
+  TRNOISE with RTSAM also draws when its card is read.
+- **Seed card.** The first `.options` card with a valid seed decides.
+  `seed=random` takes the present time. A value that is not a positive integer
+  is ignored with a warning; a card with braces and a seed is an error.
+- **Scope.** The generator belongs to one circuit. Each `Simulator::run`, each
+  `.step` point and each sweep or Monte Carlo sample starts it again from the
+  seed. Several analyses of one deck continue it, in run order, as in 47. Two
+  direct `run_transient` calls continue it as two `tran` commands do. A second
+  `.tran` card has the breakpoints of the first point on
+  ([detail](#analysis-order-and-state-between-analyses)).
+- **Static analyses.** In `.op`, `.dc` and `.ac` a source with a DC value uses
+  it; without one TRNOISE is 0 and TRRANDOM is PARAM2. In a transient the DC
+  value is added.
+- `.options notrnoise` or the variable `notrnoise` silences TRNOISE.
+
+An error, because the 47 run also fails: a breakpoint in the past, for example
+`TRRANDOM(1)` without a time step on a V card; no value at all (47 crashes); a
+negative TRNOISE time step (47 does not end).
+
+Tests: `RandomSourcesCompare.*`, `RandomSources.*`.
 
 ### Pulse arithmetic and first-period endpoint
 
@@ -1505,6 +1562,11 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
   correlated sources. VBIC noise follows the defect exclusions in
   [VBIC compatibility](vbic-compatibility.md), so a VBIC noise plot differs
   from 47's.
+  A points-per-summary value N adds the generators of each device, in 47's
+  device order, before the totals: `onoise_q1_rc` ... `onoise_q1` in the
+  spectra, `v(onoise_total_q1_rc)` and `v(inoise_total_q1_rc)` ... in the
+  integrated plot. The spectra then hold every N-th point only
+  (`noisean.c` prtSummary). Tests: `AnalysisRawCompare.NoiseSummaryOfEveryGenerator`.
 - **`.tf`** (`tfanal.c`): `Transfer Function` with `v(Transfer_function)`,
   `v(<input source>#Input_impedance)` and, for a voltage output,
   `v(output_impedance_at_V(<nodes>))` or, for a current output,
@@ -1547,7 +1609,8 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
 Refused with `UnsupportedInputError` before the file is created, because
 neospice cannot write the plot as 47 does: `.sens` (47 writes one vector for
 every instance and model parameter of every device, `sgen.c`), `.noise` with
-a points-per-summary value (a vector for every generator of every device),
+a points-per-summary value when a BSIM4, BSIMSOI, HiSIM, VBIC or XSPICE device
+makes noise,
 and noise or `.pz` with a `.save` that does not name `all` (`beginPlot` keeps
 only saved vectors; `.save all` keeps every one). `.pz` of an event circuit
 is refused when it runs

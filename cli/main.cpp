@@ -63,6 +63,9 @@ int main(int argc, char* argv[]) {
         "noisyxspice",
         // Whether NF divides W when a binned MOS model is chosen (inpgmod.c).
         "wnflag",
+        // Silences TRNOISE sources (1-f-code.c); the process id from which
+        // ngspice 47 would fill its pool of normal variates (wallace.c).
+        "notrnoise", "rndprocess",
         // cp_numdgt, the precision of --eprint (evtprint.c:379-383).
         "numdgt"};
     // auto_bridge_<...> (evtcheck_nodes.c:448-678) and family vcc names.

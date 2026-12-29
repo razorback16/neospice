@@ -4,6 +4,7 @@
 #include <functional>
 #include "parser/tokenizer.hpp"
 #include "parser/subcircuit.hpp"
+#include "parser/string_params.hpp"
 #include "parser/subcircuit_expand.hpp"
 #include "parser/conditionals.hpp"
 #include "parser/temper_params.hpp"
@@ -48,6 +49,8 @@
 #include <algorithm>
 #include <functional>
 #include <cctype>
+#include <chrono>
+#include <climits>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -745,6 +748,12 @@ struct ParsedSourceSpec {
     ExpParams exp;
     SffmParams sffm;
     AmParams am;
+    // TRNOISE and TRRANDOM calls in card order: each one draws, the last wins.
+    struct RandomCall {
+        bool trnoise;
+        std::vector<double> values;
+    };
+    std::vector<RandomCall> random;
 };
 
 // Parse POLY coefficients from tokens starting at idx.
@@ -883,6 +892,45 @@ static void split_inner_keyword(const std::vector<std::string>& group,
     for (std::string t; rs >> t;) out.push_back(t);
 }
 
+// INPgetTok ends the keyword of a vector parameter at '=' too, so `ac=1 90` and
+// `pulse = 0 1` read like `ac 1 90` and `pulse 0 1`. brace_assignment_values
+// has put braces around a value that starts with '('. numparam makes one
+// number of that group: `pulse=(0 1)` is an error.
+static std::vector<std::string> separate_vector_keywords(const std::vector<std::string>& raw,
+                                                         size_t start_idx) {
+    static const std::unordered_set<std::string> kKeywords = {
+        "ac",  "pulse", "sin", "sine",    "exp",      "pwl",
+        "sffm", "am",   "trnoise", "trrandom"};
+    std::vector<std::string> out(raw.begin(), raw.begin() + std::min(start_idx, raw.size()));
+    for (size_t i = start_idx; i < raw.size(); ++i) {
+        const size_t eq = raw[i].find('=');
+        const std::string key = to_lower(raw[i].substr(0, eq));
+        std::string value;
+        if (!kKeywords.contains(key) ||
+            (eq == std::string::npos && !(i + 1 < raw.size() && raw[i + 1].starts_with("=")))) {
+            out.push_back(raw[i]);
+            continue;
+        }
+        value = eq == std::string::npos ? raw[++i].substr(1) : raw[i].substr(eq + 1);
+        if (value.empty() && i + 1 < raw.size()) value = raw[++i];
+        if (value.starts_with("(") ||
+            (value.starts_with("{(") &&
+             value.find_first_of(key == "ac" ? " " : " ,") != std::string::npos))
+            throw ParseError("source parameter " + key + "=" + value + " cannot be evaluated");
+        const std::string name = value.substr(0, value.find_first_of("=("));
+        static const std::unordered_set<std::string> kOther = {
+            "dc", "acmag", "acphase", "r", "td", "distof1", "distof2", "m", "c",
+            "z0", "portnum", "pwr", "freq", "phase", "file", "external"};
+        if (!name.empty() && std::isalpha(static_cast<unsigned char>(name[0])) &&
+            !kKeywords.contains(to_lower(name)) && !kOther.contains(to_lower(name)))
+            throw ParseError("unknown parameter (" + to_lower(name) + ")");
+        out.push_back(key);
+        if (kKeywords.contains(to_lower(name))) --i;  // `ac= pulse=0 1`
+        else if (!value.empty()) out.push_back(value);
+    }
+    return out;
+}
+
 // ngspice 47 INPgetTok/INPgetUTok (inpgtok.c) skip '(' ')' ',' before a token
 // and end a token at them, so `DC(0.18)`, `DC (0.18)`, `(0.18)` and `AC(1,90)`
 // read like `DC 0.18`, `0.18` and `AC 1 90`. Split the tokens after the node
@@ -954,7 +1002,8 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                                    const std::unordered_map<std::string, double>* params = nullptr,
                                    bool current_source = false) {
     ParsedSourceSpec spec;
-    const std::vector<std::string> tokens = split_source_tokens(raw_tokens, start_idx);
+    const std::vector<std::string> tokens =
+        split_source_tokens(separate_vector_keywords(raw_tokens, start_idx), start_idx);
     size_t i = start_idx;
     const auto source_value = [&](const std::string& token) {
         if (params && (token.starts_with("{") || token.starts_with("'") ||
@@ -1062,20 +1111,25 @@ ParsedSourceSpec parse_source_spec(const std::vector<std::string>& raw_tokens, s
                 spec.ac_mag_given = true;
                 ac_number(spec.ac_phase, "AC phase");
             }
-        } else if (lower == "trnoise" || lower.starts_with("trnoise(") ||
-                   lower == "trrandom" || lower.starts_with("trrandom(") ||
-                   lower == "external") {
-            // ngspice 47 VSRC_TRNOISE / VSRC_TRRANDOM draw from its random
-            // number generators (1-f-code.c, randnumb.c), which neospice does
-            // not reproduce. VSRC_EXTERNAL reads a value from the host program
-            // through the shared-library callback and is an unknown parameter
-            // in the ngspice 47 CLI. Refuse each one rather than read its
-            // values as a DC value.
-            const auto open = lower.find('(');
-            std::string kind = open == std::string::npos ? lower : lower.substr(0, open);
-            std::transform(kind.begin(), kind.end(), kind.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-            throw ParseError("source waveform " + kind + " is not supported");
+        } else if (lower == "external") {
+            // VSRC_EXTERNAL reads a value from the host program through the
+            // shared-library callback and is an unknown parameter in the
+            // ngspice 47 CLI. Refuse it rather than read its values as a DC
+            // value.
+            throw ParseError("source waveform EXTERNAL is not supported");
+        } else if (is_waveform_call(lower, "trnoise") || is_waveform_call(lower, "trrandom")) {
+            // VSRC_TRNOISE, VSRC_TRRANDOM (vsrcpar.c, isrcpar.c). A missing
+            // second value, the time step, reads as 0. ngspice 47 crashes on
+            // an empty vector and does not end for a negative TRNOISE step.
+            const bool trnoise = is_waveform_call(lower, "trnoise");
+            auto vals = waveform_values();
+            if (vals.empty())
+                throw ParseError(std::string("source waveform ") +
+                                 (trnoise ? "TRNOISE" : "TRRANDOM") + " needs a value");
+            if (trnoise && vals.size() > 1 && vals[1] < 0)
+                throw ParseError("source waveform TRNOISE has a negative time step");
+            spec.func = SourceFunction::RANDOM;
+            spec.random.push_back({trnoise, std::move(vals)});
         } else if (is_waveform_call(lower, "pulse")) {
             // PULSE(...) — could be "PULSE(..." or "PULSE" "(" ...
             auto vals = waveform_values();
@@ -1553,6 +1607,16 @@ static void brace_assignment_values(std::vector<TokenizedLine>& lines) {
                 ++i;
             }
         }
+        // inp_check_syntax reads "ac=" on a V or I card before the braces: a
+        // word after it is not the magnitude but the next keyword.
+        if (type == 'v' || type == 'i')
+            for (std::size_t i = 3; i < tokens.size(); ++i)
+                if (tokens[i].size() > 3 && starts_ci(tokens[i], "ac=") &&
+                    std::isalpha(static_cast<unsigned char>(tokens[i][3]))) {
+                    tokens.insert(tokens.begin() + static_cast<std::ptrdiff_t>(i) + 1,
+                                  tokens[i].substr(3));
+                    tokens[i].erase(3);
+                }
         for (std::size_t i = 1; i < tokens.size(); ++i) {
             const std::size_t eq = find_assignment(tokens[i]);
             if (eq == std::string::npos || eq == 0 || eq + 1 == tokens[i].size()) continue;
@@ -2348,13 +2412,56 @@ static int wnflag_variable(const std::vector<TokenizedLine>& lines,
         .value_or(0);
 }
 
+// eval_opt (inp.c:430-475): the seed that `.options seed=` sets. inp_getopts
+// puts each card in front of the ones before it and leaves out a card with
+// '{', so the first card of the deck with a valid seed is the last one read
+// and decides.
+static std::optional<std::uint32_t> random_seed_option(const std::vector<TokenizedLine>& lines) {
+    std::optional<std::uint32_t> seed;
+    for (auto card = lines.rbegin(); card != lines.rend(); ++card) {
+        if (card->tokens.empty() || to_lower(card->tokens[0]).compare(0, 4, ".opt") != 0) continue;
+        std::string text;
+        for (const auto& t : card->tokens) {
+            if (!text.empty() && text.back() != '=' && t[0] != '=') text += ' ';
+            text += to_lower(t);
+        }
+        const auto at = text.find("seed=");
+        if (at == std::string::npos) continue;
+        // inp_getopts leaves such a card to INPdoOpts, which has no seed.
+        if (text.find('{') != std::string::npos)
+            throw ParseError("Line " + std::to_string(card->line_number) + ": unknown option seed");
+        const std::string token = text.substr(at + 5, text.find(' ', at) - at - 5);
+        if (token == "random") {
+            // The microseconds of the present time.
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            seed = static_cast<std::uint32_t>(
+                std::chrono::duration_cast<std::chrono::microseconds>(now).count() % 1000000);
+            continue;
+        }
+        const int value = static_cast<int>(std::strtol(token.c_str(), nullptr, 10));  // atoi
+        if (value > 0)
+            seed = static_cast<std::uint32_t>(value);
+        else
+            std::fprintf(stderr, "Warning: Cannot convert 'option seed=%s' to seed value, skipped!\n",
+                         token.c_str());
+    }
+    return seed;
+}
+
 Circuit NetlistParser::build_circuit(
     std::vector<TokenizedLine> lines,
-    const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
+    const std::unordered_map<std::string, SubcircuitDef>& given_defs,
     const std::string& title, SpiceDialect dialect,
     const std::optional<std::string>& infile_path) {
+    std::unordered_map<std::string, SubcircuitDef> pasted_defs;
+    if (has_string_params(lines, given_defs)) {
+        pasted_defs = given_defs;
+        paste_string_params(lines, pasted_defs);
+    }
     Circuit ckt;
-    ParseState state(ckt, subcircuit_defs);
+    ParseState state(ckt, pasted_defs.empty() ? given_defs : pasted_defs);
+    const auto& subcircuit_defs = state.subcircuit_defs;
+    state.variables = &variables_;
     state.parameter_overrides = parameter_overrides_;
     state.allow_external_code = allow_external_code_;
     state.lines = std::move(lines);
@@ -2375,6 +2482,9 @@ Circuit NetlistParser::build_circuit(
     resolve_scale_option(state.lines, subcircuit_defs, ckt.options);
     frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
     state.wnflag = wnflag_variable(state.lines, subcircuit_defs, variables_);
+    state.random_seed = random_seed_option(state.lines);
+    for (auto it = subcircuit_defs.begin(); !state.random_seed && it != subcircuit_defs.end(); ++it)
+        state.random_seed = random_seed_option(it->second.body);
 
     pass025_resolve_funcs_params(state);
     pass04_collect_globals(state);
@@ -2566,9 +2676,15 @@ void NetlistParser::finish_event_side(ParseState& state,
 std::vector<TokenizedLine> NetlistParser::expand_prepared(const PreparedNetlist& prepared) {
     // The first steps of build_circuit(), up to subcircuit expansion.
     Circuit ckt;
-    ParseState state(ckt, prepared.subcircuit_defs);
+    auto lines = prepared.lines;
+    std::unordered_map<std::string, SubcircuitDef> pasted_defs;
+    if (has_string_params(lines, prepared.subcircuit_defs)) {
+        pasted_defs = prepared.subcircuit_defs;
+        paste_string_params(lines, pasted_defs);
+    }
+    ParseState state(ckt, pasted_defs.empty() ? prepared.subcircuit_defs : pasted_defs);
     state.parameter_overrides = parameter_overrides_;
-    state.lines = prepared.lines;
+    state.lines = std::move(lines);
     state.dialect = prepared.dialect;
     state.ps_mode = ps_mode(prepared.dialect);
     state.xs_mode = force_xs_mode_.value_or(false);
@@ -2593,6 +2709,7 @@ void NetlistParser::pass0_extract_subcircuits(
     bool root_is_circuit) {
     {
         subcircuit_defs.clear();
+        join_quoted_tokens(lines);
         std::vector<TokenizedLine> remaining_lines;
         remaining_lines.reserve(lines.size());
 
@@ -3879,6 +3996,68 @@ static void evaluate_semiconductor_values(ParseState& state) {
     }
 }
 
+// The random number state of the deck, made for its first random source.
+// ngspice 47 fills its pool of normal variates from the process id, even
+// under `.options seed=`. neospice takes the front-end variable `rndprocess`
+// for that id, else the seed, else 1.
+static const std::shared_ptr<RandomGenerator>& random_generator(ParseState& state) {
+    if (!state.ckt.random_generator()) {
+        static const FrontEndVariables kNone;
+        const FrontEndVariables& vars = state.variables ? *state.variables : kNone;
+        const auto& seed = state.random_seed;
+        std::uint32_t process = seed.value_or(1);
+        if (const auto it = vars.find("rndprocess"); it != vars.end()) {
+            const FrontEndVariable& v = it->second;
+            if (v.type == FrontEndVariable::Type::Num)
+                process = static_cast<std::uint32_t>(v.num);
+            else if (v.type == FrontEndVariable::Type::String)
+                process = static_cast<std::uint32_t>(std::strtoul(v.str.c_str(), nullptr, 10));
+        }
+        auto generator = std::make_shared<RandomGenerator>(process);
+        if (seed) generator->seed(*seed);
+        std::vector<std::vector<std::string>> cards;
+        for (const auto& line : state.lines) {
+            if (line.tokens.empty() || to_lower(line.tokens[0]).compare(0, 4, ".opt") != 0) continue;
+            std::vector<std::string>& card = cards.emplace_back();
+            for (const auto& token : line.tokens) card.push_back(to_lower(token));
+        }
+        generator->notrnoise =
+            event::FrontEndLookup(vars, event::options_card_variables(cards)).get_bool("notrnoise");
+        state.ckt.set_random_generator(std::move(generator));
+    }
+    return state.ckt.random_generator();
+}
+
+template <class Source>
+static void set_random_waveform(ParseState& state, const ParsedSourceSpec& spec,
+                                Source& source) {
+    if (spec.random.empty()) return;
+    const auto& generator = random_generator(state);
+    std::unique_ptr<RandomWaveform> waveform;
+    for (const auto& call : spec.random)
+        waveform = call.trnoise ? RandomWaveform::trnoise(call.values, generator)
+                                : RandomWaveform::trrandom(call.values, generator);
+    generator->mark();
+    if (spec.func == SourceFunction::RANDOM) source.set_random(std::move(waveform));
+}
+
+// numparam (nupa_substitute) puts the value of a brace group into every card.
+// The readers of the analysis cards take plain numbers.
+static void evaluate_analysis_card_values(ParseState& state) {
+    static const std::unordered_set<std::string> kCards = {
+        ".tran", ".ac", ".dc", ".noise", ".tf", ".pz", ".sens", ".temp"};
+    for (auto& line : state.lines) {
+        if (line.tokens.empty() || !kCards.contains(to_lower(line.tokens[0]))) continue;
+        for (auto& token : line.tokens) {
+            if (token.size() < 3 || token.front() != '{' || token.back() != '}') continue;
+            char value[32];
+            // 47 pastes the number with 16 digits (double_to_string).
+            std::snprintf(value, sizeof value, "%.15e", eval_expression(token, state.params));
+            token = value;
+        }
+    }
+}
+
 void NetlistParser::pass2_parse_elements(ParseState& state) {
     evaluate_semiconductor_values(state);
     read_device_card_heads(state);
@@ -4285,6 +4464,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     // included file that cannot be built is taken back and ignored (see
     // unused_library_card). The body keeps its indentation.
     CardCheckpoint checkpoint;
+    evaluate_analysis_card_values(state);
     // Instance names of the cards built so far. ngspice 47 INPpas2 hands every
     // element card to CKTcrtElt (spicelib/devices/cktcrte.c:30-36), which
     // looks the name up in the one name table of the circuit (DEVnameHash,
@@ -4606,6 +4786,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                     std::string sig = to_lower(tokens[i]);
                     if (sig.empty()) continue;
                     if (sig == "all") { ckt.save_all = true; continue; }
+                    // copynode (breakp2.c): v(out) and the bare name out are
+                    // the same vector, and so are i(v1) and v1#branch.
+                    if (sig[0] != '@' && sig.find('(') == std::string::npos) {
+                        const auto branch = sig.rfind("#branch");
+                        sig = branch == std::string::npos ? "v(" + sig + ")"
+                                                          : "i(" + sig.substr(0, branch) + ")";
+                    }
                     // Normalize branch current names to ngspice format:
                     // i(x1.ehf) → i(e.x1.ehf) for hierarchical devices.
                     // Only an expanded device name qualifies: a top-level
@@ -5344,6 +5531,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             else if (spec.func == SourceFunction::EXP) vs->set_exp(spec.exp);
             else if (spec.func == SourceFunction::SFFM) vs->set_sffm(spec.sffm);
             else if (spec.func == SourceFunction::AM) vs->set_am(spec.am);
+            set_random_waveform(state, spec, *vs);
             ckt.add_device(std::move(vs));
 
         } else if (elem_type == 'i') {
@@ -5370,6 +5558,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
             else if (spec.func == SourceFunction::EXP) is->set_exp(spec.exp);
             else if (spec.func == SourceFunction::SFFM) is->set_sffm(spec.sffm);
             else if (spec.func == SourceFunction::AM) is->set_am(spec.am);
+            set_random_waveform(state, spec, *is);
             ckt.add_device(std::move(is));
 
         } else if (elem_type == 'd' || elem_type == 'm' ||

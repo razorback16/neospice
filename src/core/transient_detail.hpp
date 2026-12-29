@@ -282,6 +282,9 @@ struct CachedDevicePtrs {
     std::vector<TransmissionLine*> tline;
     std::vector<LossyTransmissionLine*> ltline;
     std::vector<const Device*> trunc;  // devices with an LTE timestep limit
+    // V and I sources in CKTaccept order, in a circuit with random sources
+    // only: they draw from one generator, so their order counts.
+    std::vector<Device*> ordered_sources;
 
     void build(Circuit& ckt) {
         for (auto& dev : ckt.devices()) {
@@ -294,6 +297,10 @@ struct CachedDevicePtrs {
             else if (auto* p = dynamic_cast<TransmissionLine*>(dev.get())) tline.push_back(p);
             else if (auto* p = dynamic_cast<LossyTransmissionLine*>(dev.get())) ltline.push_back(p);
         }
+        if (ckt.random_generator())
+            for (Device* dev : ckt.device_load_order())
+                if (dynamic_cast<VSource*>(dev) || dynamic_cast<ISource*>(dev))
+                    ordered_sources.push_back(dev);
     }
 };
 
@@ -355,16 +362,37 @@ inline void update_source_time(const CachedDevicePtrs& c, double t) {
 // `at_break` is ngspice's CKTbreak: true at t = 0 and when the accepted step
 // was cut to land on a breakpoint. ngspice 47 VSRCaccept ignores it;
 // ISRCaccept only schedules PULSE corners when it is set. Each request goes
-// through CKTsetBreak at the accepted time `t`.
-inline void accept_pulse_breakpoints(const CachedDevicePtrs& c, double t,
+// through CKTsetBreak at the accepted time `t`. Returns false when a random
+// source requests a breakpoint in the past, which ends the ngspice 47 run.
+inline bool accept_pulse_breakpoints(const CachedDevicePtrs& c, double t,
                                       BreakpointTable& breaks, double min_break,
                                       bool at_break) {
+    if (!c.ordered_sources.empty()) {
+        const RandomWaveform::SetBreak set_break = [&](double next) {
+            if (t > next && !almost_equal_ulps(next, t, 3)) return 1;
+            breaks.set_break(next, t);
+            return 0;
+        };
+        for (Device* dev : c.ordered_sources) {
+            std::optional<double> next;
+            if (auto* vs = dynamic_cast<VSource*>(dev)) {
+                if (vs->accept_random(t, min_break, set_break)) return false;
+                next = vs->accept_pulse_breakpoint(t, min_break);
+            } else if (auto* is = dynamic_cast<ISource*>(dev)) {
+                if (is->accept_random(t, at_break, set_break)) return false;
+                next = is->accept_pulse_breakpoint(t, min_break, at_break);
+            }
+            if (next) breaks.set_break(*next, t);
+        }
+        return true;
+    }
     for (auto* source : c.vsrc)
         if (const auto next = source->accept_pulse_breakpoint(t, min_break))
             breaks.set_break(*next, t);
     for (auto* source : c.isrc)
         if (const auto next = source->accept_pulse_breakpoint(t, min_break, at_break))
             breaks.set_break(*next, t);
+    return true;
 }
 
 inline void accept_step_on_devices(const CachedDevicePtrs& c, double t,

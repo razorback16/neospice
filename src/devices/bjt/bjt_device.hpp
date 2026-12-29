@@ -82,6 +82,10 @@ public:
 
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    std::span<const char* const> noise_generator_names() const override {
+        static constexpr const char* kNames[] = {"_rc", "_rb", "_re", "_ic", "_ib", "_1overf"};
+        return kNames;
+    }
     SoaResult check_soa(const std::vector<double>& solution) const override;
 
 private:

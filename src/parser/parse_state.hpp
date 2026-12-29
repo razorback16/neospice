@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/circuit.hpp"
+#include "parser/front_end_variables.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
 #include "parser/mos_binning.hpp"
@@ -56,6 +57,10 @@ struct ParseState {
 
     // Whether d_process and d_cosim may start (event/external_code.hpp).
     bool allow_external_code = false;
+    // The `set` variables of the parser, or null.
+    const FrontEndVariables* variables = nullptr;
+    // `.options seed=`, for the random sources.
+    std::optional<std::uint32_t> random_seed;
 
     // Expression/param state
     std::unordered_map<std::string, FuncDef> func_defs;

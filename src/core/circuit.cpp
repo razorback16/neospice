@@ -16,6 +16,8 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/ckt_mode.hpp"
 #include <cmath>
 #include "core/circuit_defs.hpp"  // DefinitionStore must be complete for defaulted dtor/move
+#include "devices/isource.hpp"
+#include "devices/vsource.hpp"
 #include "event/kernel.hpp"
 #include <algorithm>
 #include <cassert>
@@ -515,6 +517,25 @@ void Circuit::reset_state() {
     for (auto& dev : devices_) {
         dev->reset();
     }
+}
+
+static RandomWaveform* random_waveform_of(Device* dev) {
+    if (auto* vs = dynamic_cast<VSource*>(dev)) return vs->random_waveform();
+    if (auto* is = dynamic_cast<ISource*>(dev)) return is->random_waveform();
+    return nullptr;
+}
+
+void Circuit::restart_random_sources() {
+    if (!random_generator_) return;
+    random_generator_->rewind();
+    for (auto& dev : devices_)
+        if (RandomWaveform* w = random_waveform_of(dev.get())) w->restart();
+}
+
+void Circuit::setup_random_sources() {
+    if (!random_generator_) return;
+    for (auto& dev : devices_)
+        if (RandomWaveform* w = random_waveform_of(dev.get())) w->setup();
 }
 
 void Circuit::begin_job() {
