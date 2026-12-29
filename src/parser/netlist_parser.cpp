@@ -37,6 +37,7 @@
 #include "devices/xspice_analog/xspice_analog.hpp"
 #include "devices/xspice_xfer.hpp"
 #include "event/elaborate.hpp"
+#include "event/external_code.hpp"
 #include "event/models/registry.hpp"
 #include "parser/front_end_variables.hpp"
 #include "parser/freq_card.hpp"
@@ -2322,6 +2323,7 @@ Circuit NetlistParser::build_circuit(
     Circuit ckt;
     ParseState state(ckt, subcircuit_defs);
     state.parameter_overrides = parameter_overrides_;
+    state.allow_external_code = allow_external_code_;
     state.lines = std::move(lines);
     state.dialect = dialect;
     state.ps_mode = ps_mode(dialect);
@@ -2522,6 +2524,7 @@ void NetlistParser::finish_event_side(ParseState& state,
     if (!state.elaboration) return;
     const event::FrontEndLookup vars = event_variables(state, variables_);
     state.elaboration->kernel.set_files(event::RunFiles::capture(infile_path));
+    state.elaboration->kernel.set_external_code_allowed(state.allow_external_code);
     state.elaboration->finish(state.ckt, state.a_models, state.a_instances, vars);
     if (state.elaboration->kernel.counts().num_insts > 0)
         state.ckt.set_event_elaboration(state.elaboration);
@@ -3764,6 +3767,18 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
                               "') is not supported: neospice does not implement the code "
                               "model '" + code_model + "' yet. See docs/capabilities.md.";
         return;
+    }
+    // A model that starts a program or loads a library needs the caller's
+    // permission.
+    if (event::starts_external_code(code_model)) {
+        const std::string why =
+            event::external_code_refusal(code_model, state.allow_external_code);
+        if (!why.empty()) {
+            if (state.a_refusal.empty())
+                state.a_refusal = where + ": XSPICE A device '" + tokens[0] + "' (model '" + model +
+                                  "'): " + why + ". See docs/capabilities.md.";
+            return;
+        }
     }
     if (state.hierarchical_designators.count(to_lower(tokens[0])) == 0 && line.designator_pos != 0)
         state.hierarchical_designators[to_lower(tokens[0])] = line.designator_pos;

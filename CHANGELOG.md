@@ -9,7 +9,7 @@ Changes on `main` since 0.2.0.
 ### Added
 
 - Digital and mixed-signal simulation with ngspice 47's event semantics: XSPICE
-  `A` cards with 30 digital and 4 real-valued code models, analog/digital
+  `A` cards with 32 digital and 4 real-valued code models, analog/digital
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
   AC, noise, transient, `.tf` and `.sens`.
 - The XSPICE analog code models of ngspice 47 on `A` cards, with its integration,
@@ -20,6 +20,11 @@ Changes on `main` since 0.2.0.
 - The XSPICE part models `capacitoric`, `inductoric`, `core`, `lcouple`,
   `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and
   `zener` on `A` cards.
+- The XSPICE digital models `d_process` (an external program) and `d_cosim` (a
+  shared library, used for Verilog and VHDL blocks). Both are off by default:
+  allow them with `--allow-external-code`, or `set_allow_external_code` in C++
+  and Python.
+- `&&` and `||` in behavioral and parameter expressions.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC

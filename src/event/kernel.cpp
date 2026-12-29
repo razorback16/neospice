@@ -264,12 +264,25 @@ void EventKernel::init_limits() {
 // EVTsetup (evtsetup.c:96-135)
 int EventKernel::setup(std::string_view job_name) {
     if (counts_.num_insts == 0) return kOk;
+    release_instances();
     setup_queues();
     setup_data();
     setup_jobs(job_name);
     setup_load_ptrs();
     mif_.circuit.evt_step = 0.0;
     return kOk;
+}
+
+// MIFunsetup's callback block (mifsetup.c:562-579) for the instances that no
+// analog adapter owns.
+void EventKernel::release_instances() {
+    for (MifInstance* inst : inst_list_) {
+        if (inst->analog || !inst->callback) continue;
+        const auto callback = inst->callback;
+        inst->callback = nullptr;
+        callback(*inst, kMifCbDestroy);
+        inst->initialized = false;
+    }
 }
 
 // EVTunsetup (evtsetup.c:138-158)
@@ -1384,6 +1397,43 @@ void EventKernel::call_hybrids() {
     if (trace_)
         trace_->hybrids(*this, (i < num_hybrids) ? i + 1 : num_hybrids, num_hybrids,
                         (i < num_hybrids) ? hybrids_[static_cast<std::size_t>(i)] : nullptr);
+}
+
+// cm_irreversible (xspice/cm/cm.c:749-829): sets the instance's place and
+// moves it in, or adds it to, the hybrids table, which holds the hybrids
+// first and then the irreversible instances by falling place.
+//
+// Two instances with one place, the default of d_cosim, are a reference
+// defect: cm.c:819-821 warns and goes on without moving the entry, so the new
+// instance overwrites the first one and the last table entry is never set.
+// Here the new instance goes behind the other one.
+void EventKernel::irreversible(MifInstance& here, unsigned place) {
+    if (!mif_.circuit.init) {
+        add_diagnostic(true, here.name + ": Ignoring call to cm_irreversible(): not in INIT\n");
+        return;
+    }
+    if (here.irreversible != 0 || place == 0) {
+        if (here.irreversible != place)
+            add_diagnostic(true, here.name + ": Ignoring new value " + std::to_string(place) +
+                                     " in cm_irreversible()\n");
+        return;
+    }
+    here.irreversible = place;
+    // A hybrid goes in front of an instance with the same place.
+    const auto old = std::find(hybrids_.begin(), hybrids_.end(), &here);
+    const bool hybrid = old != hybrids_.end();
+    if (hybrid) hybrids_.erase(old);
+    auto at = hybrids_.end();
+    while (at != hybrids_.begin()) {
+        const unsigned value = (*(at - 1))->irreversible;
+        if (value == place)
+            add_diagnostic(true, "Warning: Duplicate value " + std::to_string(place) +
+                                     " in cm_irreversible() for instance " + here.name + ".\n");
+        if (value == 0 || value > place || (value == place && !hybrid)) break;
+        --at;
+    }
+    hybrids_.insert(at, &here);
+    counts_.num_hybrids = static_cast<int>(hybrids_.size());
 }
 
 // =========================================================== evtbackup.c

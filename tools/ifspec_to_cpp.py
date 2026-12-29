@@ -31,7 +31,7 @@ MODELS = [
     'd_open_c', 'd_open_e',
     'd_dff', 'd_jkff', 'd_dlatch', 'd_srlatch', 'd_tff', 'd_srff',
     'd_osc', 'd_source', 'd_state', 'd_ram', 'd_fdiv', 'd_pwm',
-    'd_lut', 'd_genlut',
+    'd_lut', 'd_genlut', 'd_process', 'd_cosim',
 ]
 
 

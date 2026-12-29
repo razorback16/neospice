@@ -566,7 +566,20 @@ BSIM4 4.8.3 (device bsim4, src/devices/bsim4/):
   framework.
 
 
-11. Third-Party Simulation Models
+11. Isotel d.o.o. — XSPICE d_process Code Model
+------------------------------------------------
+
+src/event/models/digital/d_process.cpp is translated from ngspice 47's
+src/xspice/icm/digital/d_process.
+
+  Copyright 2017-2018 Isotel d.o.o. http://www.isotel.eu
+  PROJECT http://isotel.eu/mixedsim
+
+  License: 3-clause BSD. The full text is at the top of the source file; its
+  conditions and disclaimer are those of the text in section 1.
+
+
+12. Third-Party Simulation Models
 ---------------------------------
 
 The vendor simulation-model files listed below are tracked in the repository

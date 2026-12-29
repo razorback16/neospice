@@ -107,6 +107,7 @@ add_library(neospice_lib
     event/eprint.cpp
     event/run_files.cpp
     event/cm_file.cpp
+    event/external_code.cpp
     event/models/digital/factory.cpp
     event/models/digital/adc_bridge.cpp
     event/models/digital/dac_bridge.cpp
@@ -138,6 +139,8 @@ add_library(neospice_lib
     event/models/digital/d_lut.cpp
     event/models/digital/d_genlut.cpp
     event/models/digital/d_pwm.cpp
+    event/models/digital/d_process.cpp
+    event/models/digital/d_cosim.cpp
     event/models/xtraevt/d_to_real.cpp
     event/models/xtraevt/real_delay.cpp
     event/models/xtraevt/real_gain.cpp
@@ -176,6 +179,7 @@ target_link_libraries(neospice_lib PUBLIC
     Threads::Threads
     PkgConfig::OPENBLAS
     ${SLEEF_LIBRARY}
+    ${CMAKE_DL_LIBS}
 )
 
 if(OpenMP_CXX_FOUND)

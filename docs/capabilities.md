@@ -76,7 +76,7 @@ departs from 47 on purpose is listed in
 | Input | Support |
 |---|---|
 | XSPICE `A` cards | Read with 47's grammar (port lists, `[ ]` vectors, `~`, `%` port types, `null`) and bound to their `.model` card. Errors use 47's messages. |
-| Digital code models (30) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`, `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`, `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut`, `d_pwm` |
+| Digital code models (32) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`, `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`, `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut`, `d_pwm`; when the caller allows them, `d_process` and `d_cosim` (see [below](#programs-and-libraries-that-a-netlist-names)) |
 | Real-valued code models (4) | `d_to_real`, `real_delay`, `real_gain`, `real_to_v` |
 | Analog code models | `gain`, `summer`, `mult`, `divide`, `limit`, `climit`, `ilimit`, `hyst`, `slew`, `int`, `d_dt`, `pwl`, `multi_input_pwl`, `xfer` (table or Touchstone file), `s_xfer`, `sine`, `square`, `triangle`, `oneshot`, `delay`, `pwlts`, `filesource`, `ota`, `astate`, `aswitch` and `pswitch` with every port type their interface allows, in circuits with or without event instances |
 | Analog part models | `capacitoric`, `inductoric`, `core`, `lcouple`, `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and `zener`, in circuits with or without event instances |
@@ -122,8 +122,9 @@ These stop with `UnsupportedInputError` unless noted:
 - The incremental AC re-solve of a circuit with event instances.
 - `.sens` of a circuit with event instances and an XSPICE instance that
   makes a branch equation (47 ends the process).
-- The code models `d_cosim` and `d_process`, and any other 47 code model
-  that neospice does not implement. A direct `A` card of `spice2poly` also
+- The code models `d_process` and `d_cosim` without the caller's
+  permission, and always on WebAssembly and Windows.
+- Any other 47 code model that neospice does not implement. A direct `A` card of `spice2poly` also
   stops with an error that names it.
 - Family bridges (`bridge_<family>_<type>_<dir>.subcir`, or any bridge deck
   that defines a subcircuit).
@@ -131,6 +132,29 @@ These stop with `UnsupportedInputError` unless noted:
   `N` card with `DGTLNET=` stops with `UnsupportedInputError`; an `O` card
   with `DGTLNET=` is read as a lossy line and fails to parse.
 - `.probe alli` with event nodes is a fatal error, as in 47.
+
+#### Programs and libraries that a netlist names
+
+`d_process` starts the program of its `process_file` and exchanges digital
+values with it over two pipes. `d_cosim` loads the shared library of its
+`simulation` parameter into the neospice process; ngspice's `vlnggen` script
+and its Icarus Verilog and GHDL adapters build or load such libraries for
+Verilog and VHDL blocks. A netlist with one of these models can run any code
+with your rights, so neospice refuses both by default. To run a netlist that
+you trust:
+
+| Interface | Permission |
+|---|---|
+| CLI | `--allow-external-code` |
+| C++ | `Simulator::set_allow_external_code(true)` before `load` or `parse` |
+| Python | `Simulator.set_allow_external_code(True)` before `load` or `parse` |
+
+Nothing in a netlist can give the permission. `src/event/cosim.h` declares the
+interface of a `d_cosim` library; it is binary compatible with ngspice 47's
+`ngspice/cosim.h`, so both simulators load the same file. Programs and
+libraries end with each analysis, also after an error. The differences from
+47 are in
+[source compatibility](source-compatibility.md#d_process-and-d_cosim).
 
 #### Reading event results
 

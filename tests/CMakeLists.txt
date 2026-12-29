@@ -129,6 +129,7 @@ add_executable(neospice_tests
     unit/test_xspice_analog_switches.cpp
     unit/test_xspice_analog_sources.cpp
     unit/test_xspice_analog_xtradev.cpp
+    unit/test_external_code.cpp
     unit/test_include.cpp
     unit/test_lib.cpp
     unit/test_pdk_integration.cpp
@@ -209,6 +210,16 @@ target_compile_definitions(neospice_tests PRIVATE
     TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits"
     NEOSPICE_CLI_PATH="${CMAKE_BINARY_DIR}/neospice"
 )
+
+# The program and the shared library of the d_process and d_cosim tests. They
+# use only event/cosim.h, so ngspice 47 runs the same files.
+add_executable(neospice_test_process external/process_program.cpp)
+add_library(neospice_test_cosim MODULE external/cosim_library.cpp)
+target_include_directories(neospice_test_cosim PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_dependencies(neospice_tests neospice_test_process neospice_test_cosim)
+target_compile_definitions(neospice_tests PRIVATE
+    NEOSPICE_TEST_PROCESS="$<TARGET_FILE:neospice_test_process>"
+    NEOSPICE_TEST_COSIM="$<TARGET_FILE:neospice_test_cosim>")
 
 # U-device translator golden test: gzip text goldens and the KiCad corpus.
 find_package(ZLIB)

@@ -106,6 +106,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_xspice_analog_functions.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_state.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_tables.cpp': CIRCUIT,
+    'tests/unit/test_external_code.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_switches.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_sources.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_xtradev.cpp': CIRCUIT,

@@ -102,6 +102,9 @@ for `pwrs`, the PSpice definition of the function.
 - **XSPICE `inductoric`, `lcouple`, `sidiode`, `memristor`, `core` and
   `seegen`.** AC gains with a wrong sign or slope, a `.dc` that divides by
   zero and two memory errors. [Detail](#xspice-part-models).
+- **XSPICE `d_cosim` and `d_process`.** Two `d_cosim` instances with the same
+  `irreversible` value crash 47, and 47 takes a short read from a program for an
+  error. [Detail](#d_process-and-d_cosim).
 - **`.options autopartial` with several instances of a code model.** 47 starts
   the integrals of the first instance only. [Detail](#xspice-part-models).
 - **Binary raw file under `.options interp`.** 47 writes a stale row for
@@ -175,6 +178,9 @@ neospice stops with an error. It never runs these with a different meaning.
   the U-device translator, the XSPICE event variables (`auto_bridge`,
   `auto_bridge_*`, `no_auto_bridge_family`, `digital_delay_type`, `xtrtol`,
   `noisyxspice`), `wnflag` and `numdgt` (`cli/main.cpp`).
+- The XSPICE models `d_process` and `d_cosim`, which start a program or load a
+  library that the netlist names, unless the caller allows them
+  ([detail](#d_process-and-d_cosim)).
 - XSPICE code models that neospice does not translate: "neospice does not
   implement the code model '<name>'" ([Capabilities](capabilities.md) lists
   the translated models).
@@ -1840,6 +1846,54 @@ Copied from 47:
 - `memristor` sets no partial in DC and that of the integral in a transient.
   An operating point does not converge when the source resistance is above the
   memristor's.
+
+### d_process and d_cosim
+
+Deviation: 47 starts the program or loads the library that the netlist names.
+neospice does so only when the caller allows it
+([how](capabilities.md#programs-and-libraries-that-a-netlist-names)), and never
+on WebAssembly and Windows.
+
+The path rules are 47's. `process_file` is used as given, relative to the
+working directory, without a `PATH` search; a name that ends in `|` stands for
+the named pipes `<name>_in` and `<name>_out`. `simulation` is tried as given
+and in `$NGSPICELIBDIR` (default `/usr/local/lib/ngspice`), then both with
+`.so` added.
+Both names keep their case only as described in [Letter case](#letter-case).
+The bytes on the pipes and the calls to the library equal 47's, with bit-equal
+times. Tests: `ExternalCode` (the same program and library in both simulators).
+
+Proven 47 defects, not copied:
+
+- **Two `d_cosim` instances with one `irreversible` value**, which is the
+  default. `cm_irreversible` warns but does not move the entry
+  (`xspice/cm/cm.c:819-821`), so the first instance is lost and the last table
+  entry is never set; 47 crashes. neospice warns and keeps both, in deck order.
+- **Start values of the `d_cosim` outputs.** The model compares each value from
+  the library with event storage that nothing has set: `cm_event_alloc` leaves
+  the bytes of a second block undefined (`xspice/cm/cmevt.c:132-138`). When 47
+  gets used memory there, an output that starts at 1 can stay at 0. neospice
+  starts from 0.
+- **An answer of a program that arrives in pieces.** 47 calls `read` once and
+  takes a short count for an error (`d_process/cfunc.mod:237`), though a pipe
+  may deliver fewer bytes. neospice reads the whole answer.
+
+Other differences:
+
+- A program and a library end with each analysis. 47 keeps the first ones open
+  when a deck has a second analysis, and starts new ones.
+- A program gets 5 seconds to end after its input is closed, then SIGTERM,
+  then SIGKILL. 47 does not wait for it.
+- A write to a program that has ended stops the run with an error. In 47 the
+  SIGPIPE signal ends the simulator.
+- A library that sets no `step` or no `in_fn` function stops the run with an
+  error. 47 calls the null pointer.
+- `d_process` sends an unknown input as a random 0 or 1. 47 seeds its random
+  numbers with the process number, neospice with a constant, so only
+  neospice repeats a run.
+
+A library with static data serves one instance at a time, in both simulators.
+Verilator's generated shim is one. Do not use it from parallel sweep threads.
 
 ### Automatic bridges
 

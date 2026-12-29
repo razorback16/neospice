@@ -64,6 +64,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_dctran47_compare.cpp`
 - `tests/unit/test_dead_node_pin.cpp`
 - `tests/unit/test_event_registry.cpp`
+- `tests/unit/test_external_code.cpp`
 - `tests/unit/test_gradient.cpp`
 - `tests/unit/test_input_error_parity.cpp`
 - `tests/unit/test_kicad_lm358_ns.cpp`

@@ -142,8 +142,8 @@ transient scope.
 | various/xspice_c3.cir | adc_bridge, d_nand, d_dff, d_to_real, real_gain, real_delay, real_to_v, analog `limit` | excluded: `limit`; it also has a `.control` block |
 | pll/f-p-det-d-sub.cir, pll/loop-filter*.cir, pll/vco_sub*.cir | d_and, d_dff, d_osc, bridges | subcircuit/include files, no analysis |
 | delta-sigma/counter-test.cir, mod1-ct-test.cir | adc_bridge | control-only analysis, include the subcircuit files |
-| d_process/*.cir | d_osc, d_and, d_process | excluded: `d_process` (external program) |
-| ghdl/, icarus_verilog/, verilator/ | d_cosim | excluded: `d_cosim` |
+| d_process/*.cir | d_osc, d_and, d_process | excluded: `d_process` (external program); covered by `tests/unit/test_external_code.cpp` |
+| ghdl/, icarus_verilog/, verilator/ | d_cosim | excluded: `d_cosim` needs the HDL tools; covered by `tests/unit/test_external_code.cpp` |
 | filesource/ | analog `filesource` | excluded: file input, analog only |
 | see/ | analog `seegen` model | excluded: analog code model, outside this phase |
 

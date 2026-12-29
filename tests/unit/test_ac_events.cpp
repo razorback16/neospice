@@ -427,7 +427,7 @@ TEST(SmallSignalNoise, SpectraMatchTheGolden) {
 // (mif/mifnoise.c:461-715); no in-scope code model declares one.
 TEST(SmallSignalNoise, NoCodeModelDeclaresNoiseParameters) {
     namespace m = event::models;
-    EXPECT_EQ(m::kCodeModelSpecCount, 34u);
+    EXPECT_EQ(m::kCodeModelSpecCount, 36u);
     for (std::size_t i = 0; i < m::kCodeModelSpecCount; ++i) {
         const m::CodeModelSpec& spec = *m::kCodeModelSpecs[i];
         for (int j = 0; j < spec.num_params; ++j)

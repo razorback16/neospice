@@ -125,6 +125,11 @@ int CallContext::analog_set_perm_bkpt(double time) {
     return kMifOk;
 }
 
+// cm_irreversible (cm.c:749-829)
+void CallContext::irreversible(unsigned place) {
+    kernel_.irreversible(*kernel_.mif().instance, place);
+}
+
 // cm_analog_alloc (cm.c:89-141): the block lives in the circuit state
 // vectors through the instance's analog adapter.
 void CallContext::analog_alloc(int tag, int bytes) {

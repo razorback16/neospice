@@ -38,6 +38,8 @@ namespace neospice::event::models::digital {
     X(d_lut) \
     X(d_genlut) \
     X(d_pwm) \
+    X(d_process) \
+    X(d_cosim) \
     X(d_to_real) \
     X(real_delay) \
     X(real_gain) \

@@ -54,6 +54,9 @@ struct ParseState {
 
     std::map<std::string, double> parameter_overrides;
 
+    // Whether d_process and d_cosim may start (event/external_code.hpp).
+    bool allow_external_code = false;
+
     // Expression/param state
     std::unordered_map<std::string, FuncDef> func_defs;
     std::unordered_map<std::string, double> global_params;
