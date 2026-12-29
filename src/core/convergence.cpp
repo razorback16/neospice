@@ -9,6 +9,7 @@ Copyright 1990 Regents of the University of California. All rights reserved.
 See NOTICE and CREDITS.md for full attribution.
 **********/
 
+#include "core/ni_comcof.hpp"
 #include "core/convergence.hpp"
 #include "core/circuit.hpp"
 #include "core/solver_iface.hpp"
@@ -233,11 +234,7 @@ void fill_optran_integrator_context(Circuit& ckt, double t, double dt,
         ckt.integrator_ctx.ag[2] = 0.0;
         ckt.integrator_ctx.xmu_ratio = ckt.integrator_ctx.ag[1];
     } else {
-        double h_old = prev_dt > 0.0 ? prev_dt : dt;
-        double sum = dt + h_old;
-        ckt.integrator_ctx.ag[0] = (2.0 * dt + h_old) / (dt * sum);
-        ckt.integrator_ctx.ag[1] = -(dt + h_old) / (dt * h_old);
-        ckt.integrator_ctx.ag[2] = dt / (h_old * sum);
+        gear_coefficients(ckt.integrator_ctx);
         ckt.integrator_ctx.xmu_ratio = 0.0;
     }
 }

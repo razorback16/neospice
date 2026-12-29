@@ -89,6 +89,23 @@ INSTANTIATE_TEST_SUITE_P(
         return name;
     });
 
+// Gear coefficients come from the elimination of NIcomCof (nicomcof.c) and the
+// terms are summed from the oldest charge (niinteg.c), so the times are equal
+// and the signals agree to the last digits. The closed form of order 2 gave
+// other time points.
+TEST(Dctran47Gear, TimesAreEqual) {
+    NgspiceRunner ngspice;
+    const auto path = circuit("dctran47_gear_exact.cir");
+    const auto reference = ngspice.run_transient(path);
+    ASSERT_FALSE(reference.time.empty()) << ngspice.diagnostics();
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto actual = std::get<TransientResult>(sim.run(ckt).analysis);
+    ASSERT_EQ(actual.time, reference.time);
+    const auto cmp = compare_transient(reference, actual, {1e-14, 1e-24});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
+}
+
 // A rejected or failed step leaves CKTrhsOld as NIiter left it: dctran.c
 // (668-912) restores neither CKTrhsOld nor CKTrhs, so the retry's first load
 // reads the last iterate of the rejected attempt. A B source reads its

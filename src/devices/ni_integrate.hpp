@@ -38,10 +38,13 @@ inline int ni_integrate(Ckt *ckt, double *geq, double *ceq,
         deriv = -s1[1] * ckt->CKTag[1]
               + ckt->CKTag[0] * (s0[0] - s1[0]);
     } else {
-        // Backward Euler (order 1) or Gear-2: pure coefficient sum.
-        deriv = ckt->CKTag[0] * s0[0];
-        if (order >= 1) deriv += ckt->CKTag[1] * s1[0];
+        // Backward Euler (order 1) or Gear: niinteg.c sums from the oldest
+        // charge to the present one under Gear; the backward Euler sum of two
+        // terms is the same in either order.
+        deriv = 0.0;
         if (order >= 2) deriv += ckt->CKTag[2] * (ckt->CKTstate2 + qcap)[0];
+        deriv += ckt->CKTag[1] * s1[0];
+        deriv += ckt->CKTag[0] * s0[0];
     }
     s0[1] = deriv;
 

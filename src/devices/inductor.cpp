@@ -103,9 +103,9 @@ void Inductor::evaluate(const std::vector<double>& voltages,
                 deriv = -state1_[1] * ic->ag[1]
                       + ic->ag[0] * (state0_[0] - state1_[0]);
             } else {
-                // Gear BDF-2
-                deriv = ic->ag[0] * state0_[0] + ic->ag[1] * state1_[0]
-                      + ic->ag[2] * state2_[0];
+                // Gear order 2, summed from the oldest state as niinteg.c does
+                deriv = ic->ag[2] * state2_[0] + ic->ag[1] * state1_[0]
+                      + ic->ag[0] * state0_[0];
             }
             state0_[1] = deriv;
 

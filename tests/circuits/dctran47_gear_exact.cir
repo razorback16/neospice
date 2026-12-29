@@ -1,0 +1,20 @@
+gear with a capacitor, an inductor, a diode, a BJT and a MOSFET
+V1 a 0 PULSE(0 3 1n 0.2n 0.2n 4n 10n)
+Vc vc 0 5
+R1 a b 50
+L1 b c 100n
+C1 c 0 5p
+R2 c 0 10k
+R3 a d 1k
+D1 d 0 dm
+R4 a e 10k
+R5 vc f 1k
+Q1 f e 0 qm
+R6 vc g 10k
+M1 g a 0 0 mm W=10u L=1u
+.model dm D(is=1e-14 cjo=2p tt=1n rs=5)
+.model qm NPN(bf=100 cje=1p cjc=1p tf=0.1n tr=1n rb=50)
+.model mm NMOS(LEVEL=8 VERSION=3.3)
+.options method=gear
+.tran 0.1n 20n
+.end

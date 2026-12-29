@@ -36,6 +36,9 @@ Changes on `main` since 0.2.0.
 
 ### Changed
 
+- The Gear coefficients come from the elimination of 47's `NIcomCof` and the terms
+  are summed in its order. `method=gear` runs of the tested R, L, C, diode, BJT and
+  MOSFET circuits equal 47's bit for bit.
 - The transient continues with the matrix of its operating point, and each
   analysis of a deck with that of the analysis before it (pivot order and
   fill-ins), as ngspice 47 does.

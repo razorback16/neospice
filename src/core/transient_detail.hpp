@@ -20,6 +20,7 @@
 #include "devices/asrc/asrc_device.hpp"
 #include "core/ckt_mode.hpp"
 #include "core/ngspice_vectors.hpp"
+#include "core/ni_comcof.hpp"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -244,19 +245,7 @@ inline void fill_integrator_context(Circuit& ckt, double time, const double* del
         ckt.integrator_ctx.ag[2] =  0.0;
         ckt.integrator_ctx.xmu_ratio = ckt.integrator_ctx.ag[1];
     } else {
-        // Variable-step Gear-2 (BDF2)
-        double h_old = delta_old[1];
-        if (h_old > 0.0) {
-            double sum = dt + h_old;
-            ckt.integrator_ctx.ag[0] =  (2.0 * dt + h_old) / (dt    * sum  );
-            ckt.integrator_ctx.ag[1] = -(dt + h_old)        / (dt    * h_old);
-            ckt.integrator_ctx.ag[2] =  dt                  / (h_old * sum  );
-        } else {
-            // Fallback to BE if prev_dt not yet set
-            ckt.integrator_ctx.ag[0] =  1.0 / dt;
-            ckt.integrator_ctx.ag[1] = -1.0 / dt;
-            ckt.integrator_ctx.ag[2] =  0.0;
-        }
+        gear_coefficients(ckt.integrator_ctx);
         ckt.integrator_ctx.xmu_ratio = 0.0;  // Gear: no previous-derivative term
     }
 }
