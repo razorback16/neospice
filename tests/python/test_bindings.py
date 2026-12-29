@@ -368,13 +368,13 @@ class TestSensResult:
 
 
 class TestSimulationResult:
-    @pytest.mark.parametrize("no_throw", [False, True])
-    def test_unsupported_vdmos_noise_raises(self, no_throw):
+    def test_vdmos_noise(self):
+        # ngspice 47: onoise_spectrum of the same deck, 1 kHz to 31.6 kHz.
+        expected = [4.27048372719987e-11, 4.27048372715039e-11,
+                    4.27048372665568e-11, 4.27048372170852e-11]
         sim = neospice.Simulator()
-        ckt = sim.load(os.path.join(CIRCUITS_DIR, "vdmos_nmos_noise.cir"))
-        ckt.options.no_throw = no_throw
-        with pytest.raises(RuntimeError, match="VDMOS.*not implemented"):
-            sim.run(ckt)
+        result = sim.run(sim.load(os.path.join(CIRCUITS_DIR, "vdmos_nmos_noise.cir")))
+        assert result.noise.output_noise_sqrt()[:4] == pytest.approx(expected, rel=1e-12)
 
     def test_run_returns_simulation_result(self):
         sim = neospice.Simulator()
