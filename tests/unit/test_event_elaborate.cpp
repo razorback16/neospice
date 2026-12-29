@@ -304,7 +304,8 @@ TEST(AutoBridge, LongCardIsFlushed) {
     EXPECT_EQ(d.cards[3].rfind("auto_adc3 [ node_with_a_rather_long_name_8 ", 0), 0u) << d.cards[3];
 }
 
-// The vcc of a bridge is the global .param vcc (evtcheck_nodes.c:556-569).
+// The vcc of a bridge outside subcircuits is the global .param vcc
+// (evtcheck_nodes.c:556-569).
 TEST(AutoBridge, GlobalVccParameter) {
     const Circuit c = parse_text(
         "t\n.param vcc=5\nva a 0 5\nr1 y 0 1k\na1 [a a] y n1\n.model n1 d_nand\n.op\n.end\n");

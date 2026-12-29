@@ -269,6 +269,7 @@ private:
                           [&](const auto& d) { return strings.count(d.first) != 0; });
             cards(body, strings, depth + 1);
             own.body = std::move(body);
+            own.string_params = strings;
             defs_.insert_or_assign(copy_name, std::move(own));
         }
         kept[at] = copy_name;
@@ -313,10 +314,11 @@ bool has_string_params(const std::vector<TokenizedLine>& lines, const Defs& defs
     });
 }
 
-void paste_string_params(std::vector<TokenizedLine>& lines, Defs& defs) {
+std::map<std::string, std::string> paste_string_params(std::vector<TokenizedLine>& lines, Defs& defs) {
     Strings strings;
     take_param_cards(lines, strings);
     Paster(defs).cards(lines, strings, 0);
+    return strings;
 }
 
 }  // namespace neospice

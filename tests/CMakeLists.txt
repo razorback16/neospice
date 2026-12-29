@@ -132,6 +132,7 @@ add_executable(neospice_tests
     unit/test_xspice_analog_sources.cpp
     unit/test_xspice_analog_xtradev.cpp
     unit/test_external_code.cpp
+    unit/test_auto_bridge_compare.cpp
     unit/test_temp_card.cpp
     unit/test_xspice_analog_tlines.cpp
     unit/test_xspice_analog_table_models.cpp

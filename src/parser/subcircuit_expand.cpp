@@ -1089,6 +1089,8 @@ using ModelScope = std::unordered_map<std::string, std::string>;
 /// @param chain            The X calls that lead to this body, this one last.
 /// @param def_levels       The chain level of every definition nested in an
 ///                         ancestor, by name (see name_groups_for).
+/// @param instance_scope   Receives this instance's own parameters, or null
+///                         (see expand_all_instances).
 std::vector<TokenizedLine> expand_instance(
     const std::string& instance_prefix,
     const SubcircuitDef& def,
@@ -1103,7 +1105,8 @@ std::vector<TokenizedLine> expand_instance(
     const ModelScope& scope_models,
     const std::unordered_map<std::string, ModelScope>& def_model_scopes,
     const std::vector<ChainLevel>& chain,
-    const DefLevels& def_levels) {
+    const DefLevels& def_levels,
+    InstanceParams* instance_scope) {
 
     if (depth > MAX_SUBCIRCUIT_DEPTH) {
         throw ParseError("Line " + std::to_string(line_number) +
@@ -1321,6 +1324,16 @@ std::vector<TokenizedLine> expand_instance(
             // evaluated is left undefined (resolve_params reports it), so a
             // use of it fails as an undefined parameter.
             params = resolve_params(body_raw, &params);
+        }
+        if (instance_scope) {
+            const auto keep = [&](const std::string& name) {
+                if (const auto it = params.find(name); it != params.end())
+                    instance_scope->numbers[instance_prefix + "." + name] = it->second;
+            };
+            for (const auto& [name, text] : def.default_params) keep(name);
+            for (const auto& [name, text] : body_raw) keep(name);
+            for (const auto& [name, text] : def.string_params)
+                instance_scope->strings[instance_prefix + "." + name] = text;
         }
     }
 
@@ -1671,7 +1684,7 @@ std::vector<TokenizedLine> expand_instance(
                                             scope == child_model_scopes.end()
                                                 ? no_enclosing_models : scope->second,
                                             child_model_scopes, sub_chain,
-                                            child_def_levels);
+                                            child_def_levels, instance_scope);
             result.insert(result.end(), expanded.begin(), expanded.end());
 
         } else {
@@ -2163,7 +2176,8 @@ std::vector<TokenizedLine> expand_all_instances(
     const std::vector<TokenizedLine>& lines,
     const std::unordered_map<std::string, SubcircuitDef>& all_defs,
     const std::unordered_map<std::string, double>& global_params,
-    const std::unordered_set<std::string>& global_nodes) {
+    const std::unordered_set<std::string>& global_nodes,
+    InstanceParams* instance_scope) {
 
     std::vector<TokenizedLine> result;
     result.reserve(lines.size());
@@ -2253,7 +2267,7 @@ std::vector<TokenizedLine> expand_all_instances(
                                             global_nodes, global_model_names,
                                             {}, {},
                                             {ChainLevel{static_cast<std::uint32_t>(x_name.size()), 0}},
-                                            {});
+                                            {}, instance_scope);
             result.insert(result.end(), expanded.begin(), expanded.end());
         } else {
             result.push_back(line);

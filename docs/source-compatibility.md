@@ -188,8 +188,6 @@ neospice stops with an error. It never runs these with a different meaning.
   `all`, and the integrated-noise plot of a device whose density comes from
   the adjoint or from correlated sources
   ([detail](#raw-plots-of-noise-tf-and-pz)).
-- A family bridge deck (`bridge_<family>_<type>_<dir>.subcir`, or any bridge
-  deck that defines a subcircuit) ([detail](#automatic-bridges)).
 - `.control` blocks: 47 runs the script in batch mode; neospice has no
   control-script interpreter.
 - `-D` and `--set` variables other than `ngbehavior`, the `ps_*` options of
@@ -255,10 +253,6 @@ neospice stops with an error. It never runs these with a different meaning.
   `xtrtol`, `convlimit`, `convstep` and `convabsstep` and does not apply
   them; 47 applies them to every XSPICE device (`cktsopt.c:210-242`,
   `dctran.c:220-221`). [Detail](#xspice-options-outside-event-circuits).
-- **Automatic bridge `vcc` and `family`.** 47 searches the subcircuits around
-  the bridged node (`evtcheck_nodes.c:91-102`); neospice reads only the
-  global `.param vcc` and the instances' `family`.
-  [Detail](#automatic-bridges).
 - **Failed analyses.** The CLI writes no raw file; 47 keeps the partial plot
   (a `.dc` stopped at `maxopalter` keeps its header with `No. Points: 0` and
   the completed rows). [Detail](#failed-analyses).
@@ -2156,20 +2150,11 @@ Verilator's generated shim is one. Do not use it from parallel sweep threads.
 
 A node that both event and analog cards use gets 47's automatic bridge
 (`xspice/evt/evtcheck_nodes.c`) with the same card names, order and variables.
-Two parts differ:
-
-- **`vcc` and `family` lookup (deviation).** 47 searches the subcircuits
-  around the most deeply nested XSPICE device on the node for the `vcc` (or
-  `auto_bridge_parm_<type>`) parameter and a string `family` parameter
-  (`evtcheck_nodes.c:91-102`). neospice reads only the global `.param` for
-  `vcc` (else 3.3 for a digital node), and a `family` only from the
-  connected instances, because a subcircuit's own parameters are gone after
-  expansion (`src/parser/netlist_parser.cpp`, `ctx.real_param` and
-  `ctx.string_param`).
-- **Family bridge decks (refused).** A family bridge
-  (`bridge_<family>_<type>_<dir>.subcir`), or any bridge deck that defines a
-  subcircuit, stops with `UnsupportedInputError` ("auto-bridge: the bridge
-  deck defines subcircuits"). neospice inserts code-model bridges only.
+`vcc` (or `auto_bridge_parm_<type>`) and the string `family` come from the
+subcircuits around the most deeply nested XSPICE device on the node, then from
+the global `.param`; `vcc` is 3.3 for a digital node without one. A family
+bridge is read from `bridge_<family>_<type>_<dir>.subcir` in the directory of
+the deck. Test: `AutoBridgeCompare`.
 
 ### Singular matrix warning
 

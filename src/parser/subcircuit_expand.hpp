@@ -22,6 +22,8 @@ constexpr int MAX_SUBCIRCUIT_DEPTH = 100;
 /// @param global_nodes   Node names declared via .global that should never be
 ///                       prefixed during subcircuit expansion (case-insensitive,
 ///                       stored as lowercase).
+/// @param instance_scope Receives the parameters of every instance; null when
+///                       nothing reads them.
 /// Is this tokenized card a PSpice digital primitive (U device)?
 /// Defined in netlist_parser.cpp beside the digital-primitive rejection.
 bool is_pspice_digital_primitive(const std::vector<std::string>& tokens);
@@ -75,7 +77,8 @@ std::vector<TokenizedLine> expand_all_instances(
     const std::vector<TokenizedLine>& lines,
     const std::unordered_map<std::string, SubcircuitDef>& all_defs,
     const std::unordered_map<std::string, double>& global_params = {},
-    const std::unordered_set<std::string>& global_nodes = {});
+    const std::unordered_set<std::string>& global_nodes = {},
+    InstanceParams* instance_scope = nullptr);
 
 /// Replace each {expression} in a value token by its number, as numparam does.
 /// A TEMPER expression, or one that does not evaluate, stays in braces.

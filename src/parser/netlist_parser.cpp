@@ -2454,12 +2454,14 @@ Circuit NetlistParser::build_circuit(
     const std::string& title, SpiceDialect dialect,
     const std::optional<std::string>& infile_path) {
     std::unordered_map<std::string, SubcircuitDef> pasted_defs;
+    std::map<std::string, std::string> strings;
     if (has_string_params(lines, given_defs)) {
         pasted_defs = given_defs;
-        paste_string_params(lines, pasted_defs);
+        strings = paste_string_params(lines, pasted_defs);
     }
     Circuit ckt;
     ParseState state(ckt, pasted_defs.empty() ? given_defs : pasted_defs);
+    state.string_params = std::move(strings);
     const auto& subcircuit_defs = state.subcircuit_defs;
     state.variables = &variables_;
     state.parameter_overrides = parameter_overrides_;
@@ -2582,16 +2584,23 @@ void NetlistParser::bridge_event_nodes(ParseState& state) {
             return false;
         }
     };
-    // nupa_get_param: neospice keeps the global (.param) values of the
-    // deck; a subcircuit's own parameters are gone after expansion.
+    // nupa_get_param: the .param values of the deck, and those of each
+    // subcircuit instance by their qualified name.
     ctx.real_param = [&](const std::string& name) -> std::optional<double> {
-        if (name.find('.') != std::string::npos) return std::nullopt;
-        auto it = state.params.find(name);
-        if (it == state.params.end()) return std::nullopt;
+        const auto& scope =
+            name.find('.') != std::string::npos ? state.instance_params.numbers : state.params;
+        auto it = scope.find(name);
+        if (it == scope.end()) return std::nullopt;
         return it->second;
     };
-    ctx.string_param = [](const std::string&) -> std::optional<std::string> {
-        return std::nullopt;
+    ctx.string_param = [&](const std::string& name) -> std::optional<std::string> {
+        const auto find = [&](const auto& scope) -> std::optional<std::string> {
+            const auto it = scope.find(name);
+            if (it == scope.end()) return std::nullopt;
+            return it->second;
+        };
+        return name.find('.') != std::string::npos ? find(state.instance_params.strings)
+                                                   : find(state.string_params);
     };
     ctx.file_exists = [&](const std::string& file) { return !resolve(file).empty(); };
     ctx.model_of = [&](const event::MifInstance& inst) -> const xspice::AModel* {
@@ -2622,12 +2631,12 @@ void NetlistParser::bridge_event_nodes(ParseState& state) {
     sub.dialect_ = state.dialect;
     const NumparamMode saved_mode = numparam_mode();
     PreparedNetlist bridge_deck = sub.prepare(text);
+    const std::vector<TokenizedLine> cards = bridge_deck.subcircuit_defs.empty()
+                                                 ? std::move(bridge_deck.lines)
+                                                 : sub.expand_prepared(bridge_deck);
     set_numparam_mode(saved_mode);
-    if (!bridge_deck.subcircuit_defs.empty())
-        throw UnsupportedInputError(
-            "auto-bridge: the bridge deck defines subcircuits; neospice inserts code-model "
-            "bridges only. See docs/capabilities.md.");
-    for (const auto& line : bridge_deck.lines) {
+    std::vector<TokenizedLine> elements;
+    for (const auto& line : cards) {
         if (line.tokens.empty()) continue;
         const std::string head = to_lower(line.tokens[0]);
         if (head[0] == '*') continue;
@@ -2647,15 +2656,14 @@ void NetlistParser::bridge_event_nodes(ParseState& state) {
             }
             continue;
         }
-        if (head[line.designator_pos] == 'a') {
-            parse_xspice_a_card(state, line);
-            continue;
-        }
-        throw UnsupportedInputError("Line " + std::to_string(line.line_number) +
-                                    ": auto-bridge card '" + line.tokens[0] +
-                                    "' is not supported: neospice inserts code-model bridges "
-                                    "only. See docs/capabilities.md.");
+        elements.push_back(line);
     }
+    // INPpas2 on the bridge deck.
+    state.lines.swap(elements);
+    pass2_parse_elements(state);
+    state.lines.swap(elements);
+    state.lines.insert(state.lines.end(), std::make_move_iterator(elements.begin()),
+                       std::make_move_iterator(elements.end()));
     if (!state.a_refusal.empty()) refuse_event_instances(state);
 }
 
@@ -2680,7 +2688,7 @@ std::vector<TokenizedLine> NetlistParser::expand_prepared(const PreparedNetlist&
     std::unordered_map<std::string, SubcircuitDef> pasted_defs;
     if (has_string_params(lines, prepared.subcircuit_defs)) {
         pasted_defs = prepared.subcircuit_defs;
-        paste_string_params(lines, pasted_defs);
+        (void)paste_string_params(lines, pasted_defs);
     }
     ParseState state(ckt, pasted_defs.empty() ? prepared.subcircuit_defs : pasted_defs);
     state.parameter_overrides = parameter_overrides_;
@@ -3095,8 +3103,20 @@ void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
     // After this step, `lines` contains no X elements.
     // Always call — even when subcircuit_defs is empty — so that X lines
     // referencing undefined subcircuits produce a proper ParseError.
+    // Only the automatic bridges of A cards read the instances' parameters.
+    const auto has_a_card = [](const std::vector<TokenizedLine>& lines) {
+        return std::any_of(lines.begin(), lines.end(), [](const TokenizedLine& line) {
+            return !line.tokens.empty() && !line.tokens[0].empty() &&
+                   (line.tokens[0][0] == 'a' || line.tokens[0][0] == 'A');
+        });
+    };
+    const bool keep_scope =
+        has_a_card(state.lines) ||
+        std::any_of(state.subcircuit_defs.begin(), state.subcircuit_defs.end(),
+                    [&](const auto& def) { return has_a_card(def.second.body); });
     state.lines = expand_all_instances(state.lines, state.subcircuit_defs,
-                                       state.global_params, state.global_nodes);
+                                       state.global_params, state.global_nodes,
+                                       keep_scope ? &state.instance_params : nullptr);
     // .if/.elseif/.else/.endif on the flattened deck, as ngspice 47 dotifeval
     // runs after subcircuit expansion. Top-level conditions use the top-level
     // parameters; expanded ones were substituted per instance.

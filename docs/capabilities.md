@@ -83,7 +83,7 @@ departs from 47 on purpose is listed in
 | Analog part models | `capacitoric`, `inductoric`, `core`, `lcouple`, `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and `zener`, in circuits with or without event instances |
 | Table and transmission-line models | `table2d` and `table3d` (data file read at the first call; looked up in the directory of the deck, then in `NGSPICE_INPUT_DIR`), and the microstrip and coupled-line models `mlin`, `tline`, `cpline`, `cpmlin` and `msopen`, in circuits with or without event instances. Defects of 47 that are not copied are in [Source compatibility](source-compatibility.md#xspice-table-and-transmission-line-models) |
 | PSpice `U` primitives | In PSpice mode (`ps`, `psa`), translated to XSPICE `A` cards as 47 does; see [PSpice U devices](source-compatibility.md#pspice-u-devices). Outside PSpice mode they are refused. |
-| Nodes shared by event and analog cards | 47's automatic bridge, with the same card names and order, `vcc` from the global `.param vcc` (else 3.3), and the `auto_bridge*` and `no_auto_bridge_family` variables |
+| Nodes shared by event and analog cards | 47's automatic bridge, with the same card names and order, `vcc` and `family` from the subcircuit parameters or the global `.param` (`vcc` else 3.3), family bridges from their `.subcir` file, and the `auto_bridge*` and `no_auto_bridge_family` variables |
 
 These run in `.op`, `.dc`, AC, noise, `.tran`, `.tf` and `.sens`, as 47
 runs them:
@@ -126,8 +126,6 @@ These stop with `UnsupportedInputError` unless noted:
   makes a branch equation (47 ends the process).
 - The code models `d_process` and `d_cosim` without the caller's
   permission, and always on WebAssembly and Windows.
-- Family bridges (`bridge_<family>_<type>_<dir>.subcir`, or any bridge deck
-  that defines a subcircuit).
 - PSpice digital interface devices, which 47 does not implement either: an
   `N` card with `DGTLNET=` stops with `UnsupportedInputError`; an `O` card
   with `DGTLNET=` is read as a lossy line and fails to parse.
@@ -195,9 +193,6 @@ Analog results follow 47's vector list:
   neospice's analog handling (`ramptime` and `xtrtol` are ignored). 47
   applies them to every XSPICE device
   ([detail](source-compatibility.md#xspice-options-outside-event-circuits)).
-- The automatic bridge reads `vcc` only from the global `.param vcc`. 47
-  also searches the subcircuits around the bridged node for `vcc` and
-  `family` ([detail](source-compatibility.md#automatic-bridges)).
 - When an analysis fails, the CLI writes no raw file. 47 keeps the plot it
   was writing: a `.dc` that stops at `maxopalter` keeps its header with
   `No. Points: 0` and the rows it completed

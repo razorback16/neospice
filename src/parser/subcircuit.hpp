@@ -1,5 +1,7 @@
 #pragma once
 #include "parser/tokenizer.hpp"
+#include <map>
+#include <unordered_map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,6 +26,16 @@ struct SubcircuitDef {
     // This definition is such a renamed redefinition. Its new name is not in
     // the add_subckt() list, so a call by that name gets no parameter values.
     bool renamed_redefinition = false;
+    // The string parameters its body sees (paste_string_params).
+    std::map<std::string, std::string> string_params;
+};
+
+// The parameters of the subcircuit instances by their qualified name
+// ("x1.x2.vcc"), as ngspice 47 keeps them in inst_symbols (xpressn.c,
+// dicostack_pop).
+struct InstanceParams {
+    std::unordered_map<std::string, double> numbers;
+    std::unordered_map<std::string, std::string> strings;
 };
 
 } // namespace neospice

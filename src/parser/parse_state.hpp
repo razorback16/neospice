@@ -65,6 +65,10 @@ struct ParseState {
     // Expression/param state
     std::unordered_map<std::string, FuncDef> func_defs;
     std::unordered_map<std::string, double> global_params;
+    // Kept in decks with A cards.
+    InstanceParams instance_params;
+    // The top-level string parameters.
+    std::map<std::string, std::string> string_params;
     std::unordered_map<std::string, double> params;
     std::unordered_set<std::string> global_nodes;
 

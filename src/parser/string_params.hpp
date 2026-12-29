@@ -7,6 +7,7 @@
 #include "parser/subcircuit.hpp"
 #include "parser/tokenizer.hpp"
 
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -23,8 +24,9 @@ bool has_string_params(const std::vector<TokenizedLine>& lines,
 
 /// Paste the string parameters into `lines` and into the definitions that see
 /// them. A definition called with string values gets a copy in `defs` for each
-/// set of values, and the X card names the copy.
-void paste_string_params(std::vector<TokenizedLine>& lines,
-                         std::unordered_map<std::string, SubcircuitDef>& defs);
+/// set of values, and the X card names the copy. Returns the top-level string
+/// parameters.
+std::map<std::string, std::string> paste_string_params(std::vector<TokenizedLine>& lines,
+    std::unordered_map<std::string, SubcircuitDef>& defs);
 
 }  // namespace neospice

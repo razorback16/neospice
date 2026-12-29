@@ -96,7 +96,8 @@ without a translation fails with an error that names the model.
   `.probe alli` with event nodes. A real node that an analog card also uses
   gets the bridge that the `auto_bridge_real_*` variables name; without one
   it stops with 47's `Can not insert bridge for mixed-type node`.
-- Family bridges (`bridge_<family>_*.subcir`) are not supported.
+- A family bridge (`bridge_<family>_*.subcir`) is expanded as a subcircuit
+  before its cards are read.
 
 ## Event kernel
 
