@@ -45,6 +45,7 @@ DEVICE_DIRS = {
     'bsim3v0': 'BSIM3v0', 'bsim3v1': 'BSIM3v1', 'bsim3v32': 'BSIM3v32',
     'bsim4': 'BSIM4', 'bsim4v5': 'BSIM4v5', 'bsim4v6': 'BSIM4v6',
     'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
+    'bsim3soipd': 'B3SOIPD', 'bsim3soifd': 'B3SOIFD', 'bsim3soidd': 'B3SOIDD',
     'dio': 'Diode', 'hfet1': 'HFET1', 'hfet2': 'HFET2', 'hicum2': 'HICUM L2',
     'hisim2': 'HiSIM2',
     'hisimhv': 'HiSIM_HV', 'hisimhv1': 'HiSIM_HV 1.x',

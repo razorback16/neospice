@@ -39,7 +39,8 @@ for interface in cli shared; do
         "${reference_root}/source/configure" \
             --prefix="${reference_root}/${interface}" \
             --without-x --with-readline=no --disable-debug \
-            "${options[@]}" CFLAGS='-O2 -g -ffp-contract=off'
+            "${options[@]}" CFLAGS='-O2 -g -ffp-contract=off' \
+            CXXFLAGS='-O2 -g -ffp-contract=off'
         make -j"${jobs}"
         make install
     ) > "${reference_root}/build-${interface}.log" 2>&1

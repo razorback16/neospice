@@ -76,6 +76,9 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::bsim4v5:   return 11;
     case T::bsim4v6:   return 12;
     case T::bsim4v7:   return 13;
+    case T::b3soipd:   return 14;
+    case T::b3soifd:   return 15;
+    case T::b3soidd:   return 16;
     case T::cap:       return 17;
     case T::cccs:      return 18;
     case T::ccvs:      return 19;

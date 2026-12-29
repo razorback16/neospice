@@ -1706,6 +1706,56 @@ M1 d g 0 0 0 0 t nm w=1u l=1u
 )");
 }
 
+// inp2m.c model_numnodes: the B3SOI devices take up to seven terminals, as
+// B4SOI does. tnodeout is an instance flag of B3SOIPD only (b3soipd.c;
+// b3soifd.c and b3soidd.c have no such parameter), and a flag takes no value.
+// The operating points leave out the device-internal nodes (m1#body), which
+// neospice does not report.
+TEST(InputErrorParity, B3soiTerminalsAndFlags) {
+    const auto match = [](const std::string& name, const std::string& text) {
+        const auto path = write_deck(name, text);
+        NgspiceRunner ngspice;
+        auto expected = ngspice.run_dc(path);
+        ASSERT_TRUE(expected.status.converged) << ngspice.diagnostics();
+        std::erase_if(expected.node_voltages,
+                      [](const auto& item) { return item.first.find('#') != std::string::npos; });
+        Simulator sim;
+        auto ckt = sim.load(path);
+        const auto actual = sim.run_dc(ckt);
+        ASSERT_TRUE(actual.status.converged);
+        const auto cmp = compare_dc(expected, actual, {1e-9, 1e-12});
+        EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
+    };
+    for (const int level : {57, 55, 56}) {
+        SCOPED_TRACE(level);
+        const std::string model = ".model nm nmos level=" + std::to_string(level) + " shmod=1 rth0=5\n";
+        const std::string head = "b3soi terminals\nVd d 0 1\nVg g 0 1\nV5 n5 0 0.1\nV6 n6 0 0\nV7 n7 0 -0.1\n";
+        for (const char* nodes : {"", " n5", " n5 n6", " n5 n6 n7"})
+            match("b3soi_nodes", head + "M1 d g 0 0" + nodes + " nm w=1u l=1u\n" + model + ".op\n.end\n");
+        // The instance tables have no temp, dtemp or delvto.
+        for (const char* key : {"temp=50", "dtemp=5", "delvto=0.1"}) {
+            const std::string name = std::string(key).substr(0, std::string(key).find('='));
+            expect_both_reject("b3soi_no_" + name, head + "M1 d g 0 0 nm w=1u l=1u " + key + "\n" + model + ".op\n.end\n",
+                               "unknown parameter (" + name + ")", "unknown parameter (" + name + ")");
+        }
+        // b3soi*par.c IC: one to five values.
+        match("b3soi_ic5", head + "M1 d g 0 0 nm w=1u l=1u ic=1,1,0,0,0\n" + model + ".op\n.end\n");
+        expect_both_reject("b3soi_ic6", head + "M1 d g 0 0 nm w=1u l=1u ic=1,1,0,0,0,0\n" + model + ".op\n.end\n",
+                           "no such parameter on this device or parameter is missing",
+                           "no such parameter on this device or parameter is missing");
+        const std::string tied = head + "M1 d g 0 0 n5 n6 n7 nm w=1u l=1u tnodeout" + "\n" + model + ".op\n.end\n";
+        if (level == 57) {
+            match("b3soi_tnodeout", tied);
+            expect_both_reject("b3soi_tnodeout_value",
+                               head + "M1 d g 0 0 n5 n6 n7 nm w=1u l=1u tnodeout=1\n" + model + ".op\n.end\n",
+                               "unknown parameter (1)", "unknown parameter (1)");
+        } else {
+            expect_both_reject("b3soi_no_tnodeout", tied, "unknown parameter (tnodeout)",
+                               "unknown parameter (tnodeout)");
+        }
+    }
+}
+
 // tnodeout is an IF_FLAG (b4soi.c): INPgetValue takes no value for it, so
 // INPdevParse reads "1" of tnodeout=1 as the next parameter and rejects it.
 TEST(InputErrorParity, TnodeoutFlagTakesNoValue) {

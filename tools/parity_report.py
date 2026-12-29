@@ -39,17 +39,12 @@ from digital_scope import (Definition, Scanner, _definition_includes, _top_level
                            is_instance_name, logical_cards, x_subckt_name)
 
 CRITERIA = {
-    'xspice-code-models-v1':
-        'An A instance whose last token names a visible .model card. neospice implements no '
-        'XSPICE code models and rejects every such card.',
-    'unimplemented-device-types-v1':
-        'An N, P, U or Y instance one of whose tokens names a visible .model card. ngspice 47 '
-        'builds these device types (inppas2.c); neospice does not implement them.',
-    'unimplemented-model-selection-v1':
-        'An M instance whose model is an NMOS/PMOS card that, after the PSpice-mode level remap '
-        'of inpcompat.c (LEVEL=6/7 to BSIM3v32, LEVEL=8 to BSIM4v5), selects an ngspice 47 '
-        'device neospice lacks: LEVEL 55, 56, '
-        '57 or 60.',
+    'external-code-models-v1':
+        'An A instance whose last token names a visible d_process or d_cosim model. neospice '
+        'starts an external program or loads a library only when the caller allows it.',
+    'verilog-a-devices-v1':
+        'An N instance one of whose tokens names a visible .model card. ngspice 47 builds it '
+        'from a loaded Verilog-A (OSDI) library (inppas2.c); neospice does not implement OSDI.',
     'switch-control-not-v-source-v1':
         'A W instance whose controlling name is an E, H or B instance in the same scope. '
         'neospice supports only a V source as W control.',
@@ -76,7 +71,6 @@ SCOPE_NOTE = ('Each criterion holds when the expanded subcircuit hierarchy of th
               'such a card. The tests read only the input netlist and library text, with the '
               'PSpice compatibility mode the corpus runs ngspice 47 in (psa).')
 _RF_PORT_PARAM = re.compile(r'(?i)^(portnum|pwr|freq)(=|$)')
-_LEVEL = re.compile(r'(?i)\blevel\s*=?\s*([0-9]+)')
 _TEMPER_SELECTOR = re.compile(r'(?i)\b(level|t_measured|t_abs|t_rel_global|t_rel_local)\s*=\s*\{[^}]*\btemper\b')
 _TEMPER = re.compile(r'(?i)\{[^}]*\btemper\b')
 
@@ -313,19 +307,6 @@ def net_tok_name(tok):
     return field or tok
 
 
-def model_selection_gap(kind, text, psa=True):
-    """Name of the ngspice 47 device a MOS card selects that neospice lacks, else None."""
-    if kind not in ('nmos', 'pmos'):
-        return None
-    m = _LEVEL.search(text)
-    level = int(m[1]) if m else 1
-    if psa and level in (6, 7, 8):
-        return None    # level=8 version=3.2.4 (BSIM3v32), level=14 version=4.5.0 (BSIM4v5)
-    if level in (55, 56, 57, 60):
-        return f'LEVEL={level}'
-    return None
-
-
 def reachable_rejections(root, psa=True, defect_patterns=None):
     """{criterion id: [evidence]} for every criterion with a reachable card, and the
     defect ids (from defect_patterns, {id: compiled regex}) whose pattern a reachable card matches."""
@@ -432,26 +413,16 @@ def reachable_rejections(root, psa=True, defect_patterns=None):
                     queue.extend(lookup(scope, name, 'children', global_defs) or [])
             elif letter == 'a' and len(tokens) >= 2:
                 model = lookup(scope, tokens[-1].lower(), 'models', global_models)
-                if model is not None:
-                    hit('xspice-code-models-v1', source=source, line=number, instance=tokens[0],
+                if model is not None and model[0] in ('d_process', 'd_cosim'):
+                    hit('external-code-models-v1', source=source, line=number, instance=tokens[0],
                         model=tokens[-1], model_type=model[0])
-            elif letter in 'npuy':
+            elif letter == 'n':
                 for token in tokens[1:]:
                     model = lookup(scope, token.lower(), 'models', global_models)
                     if model is not None:
-                        hit('unimplemented-device-types-v1', source=source, line=number,
+                        hit('verilog-a-devices-v1', source=source, line=number,
                             instance=tokens[0], model=token, model_type=model[0])
                         break
-            elif letter == 'm':
-                for token in tokens[4:9]:
-                    model = lookup(scope, token.lower(), 'models', global_models)
-                    if model is None:
-                        continue
-                    gap = model_selection_gap(model[0], model[1], psa)
-                    if gap:
-                        hit('unimplemented-model-selection-v1', source=source, line=number,
-                            instance=tokens[0], model=token, selects=gap)
-                    break
     for source, number, instance, letter, token, model in split_cards:
         if id(model) in named:
             continue

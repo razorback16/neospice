@@ -57,6 +57,10 @@ Changes on `main` since 0.2.0.
   noise has the BSIM1 defect in 47 and is handled the same way. `IC=` on an
   element line is refused, as in 47.
 - The BSIM3 3.0 and 3.1 models (`BSIM3v0`, `BSIM3v1`), used for VERSION 3.0 and 3.1.
+- The older SOI MOSFETs of ngspice 47: `B3SOIPD` (LEVEL=57, BSIMPD 2.2.3),
+  `B3SOIFD` (LEVEL=55, BSIMFD 2.1) and `B3SOIDD` (LEVEL=56, BSIMDD 2.1), with
+  four to seven terminals bound as `inp2m.c` binds them, self-heating with
+  `shmod=1`, `ic` vectors of up to five values, AC and noise.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6.

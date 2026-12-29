@@ -14,7 +14,7 @@ unmodified source. It preserves the release's runtime defaults. See
 [building](building.md) for online/offline setup and migration-test commands.
 
 Both builds use `--without-x --with-readline=no --disable-debug` and
-`CFLAGS='-O2 -g -ffp-contract=off'`. The shared build additionally uses
+`CFLAGS` and `CXXFLAGS` of `'-O2 -g -ffp-contract=off'` (HICUM2 is C++). The shared build additionally uses
 `--with-ngshared`.
 
 `-ffp-contract=off` stops the compiler fusing `a*b + c` into one

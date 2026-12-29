@@ -35,7 +35,8 @@ class Circuit;  // forward decl for declare_internal_nodes
 /// card, Q levels) is resolved per model card as 47 INPdomodel does.
 enum class NgspiceDeviceType {
     unknown,
-    asrc, bjt, bsim1, bsim2, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
+    asrc, bjt, bsim1, bsim2, bsim3, bsim3v0, bsim3v1, bsim3v32, b3soidd, b3soifd, b3soipd, b4soi,
+    bsim4, bsim4v5,
     bsim4v6, bsim4v7, cap, cccs, ccvs, cpl, csw, dio, hfeta, hfet2, hicum2, hsm2,
     hsmhv, hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mesa, mos1, mos2, mos3, mos6,
     mos9, res, soi3, sw, tra, txl, urc, vbic, vccs, vcvs, vsrc, vdmos,
