@@ -169,6 +169,17 @@ TEST(Txl, LongRun) {
     EXPECT_NEAR(r.voltages.at("v(a)").back(), t.voltages.at("v(a)").back(), 2e-3);
 }
 
+// OPtran has a step limit of its own; the transient that starts from it keeps
+// the limit of its .tran card, and the history of the line starts again.
+TEST(Txl, TransientAfterOptran) {
+    const std::string circuit = "txl after optran\n" + kDrive + "y1 a 0 b 0 ym\n" + kLossy;
+    const auto plain = transient(circuit + ".tran 0.1n 20n\n.end\n");
+    const auto optran = transient(circuit + ".options noopiter gminsteps=0 srcsteps=0\n"
+                                            ".tran 0.1n 20n\n.end\n");
+    EXPECT_EQ(optran.time, plain.time);
+    EXPECT_EQ(optran.voltages, plain.voltages);
+}
+
 // The C code keeps its state in static variables and in lists that outlive a
 // run. Here every run starts alone: a second one on the same circuit, one
 // after an operating point, and runs on other threads give the same result.
