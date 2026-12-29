@@ -47,6 +47,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | U (URC)               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| Y (TXL)               | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 
 ### What this table does not cover
 
@@ -124,7 +125,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 270 cells: **130 reference-verified**, 0 exercised only, 0 explicitly rejected, **140 with no coverage**.
+Of 279 cells: **134 reference-verified**, 0 exercised only, 0 explicitly rejected, **145 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -646,4 +647,29 @@ device does not appear as one. Known restrictions:
 | ac | `V` | `VDMOSValidation.AcCapacitancesAndBodyDiodeMatchNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | ac | `V` | `VDMOSValidation.AcSmallSignalMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | noise | `V` | `VDMOSValidation.NoiseMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+
+#### Y (TXL)
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.LossyLine` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.MosDriver` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.Subcircuit` | `tests/unit/test_txl.cpp` |
+| dc_op | `~` | `Txl.RunsAreIndependent` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.LossyLine` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.MosDriver` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.CardForms` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.LossyLine` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.MosDriver` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.Subcircuit` | `tests/unit/test_txl.cpp` |
+| transient | `~` | `Txl.RunsAreIndependent` | `tests/unit/test_txl.cpp` |
+| ac | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
 

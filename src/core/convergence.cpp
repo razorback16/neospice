@@ -95,6 +95,8 @@ void enable_optran_devices(Circuit& ckt, double dt, int method) {
             tl->set_transient(true);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
             ltl->set_transient(true);
+        } else {
+            dev->start_transient();
         }
     }
 }
@@ -902,6 +904,7 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     const int method = (opts.method == "gear") ? 1 : 0;
     // optran.c:363: CKTmaxStep = CKTstep = opstepsize.
     const double max_step = op_step;
+    ckt.integrator_ctx.max_step = max_step;
     const double delmin = ckt.integrator_ctx.delmin;
     const double min_break = opts.minbreak != 0.0 ? opts.minbreak : 10.0 * delmin;
     host.step = op_step;
@@ -1002,7 +1005,7 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
         if (almost_equal_ulps(optime, op_final, 100)) return finish(true, event::kOk);
 
         // resume (optran.c:497-600)
-        delta = std::min(delta, max_step);
+        delta = std::min(delta, ckt.integrator_ctx.max_step);
         if (almost_equal_ulps(optime, mif.breakpoint.last, 100)) order = 1;
         if (almost_equal_ulps(optime, opbreaks[0], 100) || opbreaks[0] - optime <= delmin) {
             order = 1;
@@ -1205,6 +1208,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
 
     const int method = (opts.method == "gear") ? 1 : 0;
     const double dt_max = op_step;
+    ckt.integrator_ctx.max_step = dt_max;
     // OPtran sets CKTmaxStep to its step but keeps the circuit's CKTdelmin:
     // 0 under .op, .dc, .ac, .tf and .pz, and 1e-11 * the .tran CKTmaxStep
     // in the transient operating point (IntegratorCtx::delmin).
@@ -1260,7 +1264,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     NewtonResult last_result;
 
     for (int step = 0; step < kMaxOptranSteps && time < op_final - 1e-18; ) {
-        dt = std::min(dt, dt_max);
+        dt = std::min(dt, ckt.integrator_ctx.max_step);
         dt = std::min(dt, op_final - time);
         if (dt <= 0.0) break;
 

@@ -75,6 +75,7 @@ add_library(neospice_lib
     devices/coupled_inductor.cpp
     devices/tline.cpp
     devices/ltra.cpp
+    devices/txl.cpp
     devices/urc.cpp
     devices/device_registry.cpp
     devices/mosfet_common.cpp

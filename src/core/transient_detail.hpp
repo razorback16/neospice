@@ -99,9 +99,9 @@ inline ExtractionSlots build_extraction_slots(const Circuit& ckt, int32_t num_no
         else if (auto* bs = dynamic_cast<const ASRCDevice*>(dev.get())) {
             if (bs->mode() == ASRCDevice::Mode::VOLTAGE)
                 add_slot(bs->branch_index(), dev->branch_current_key());
-        } else if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
-            for (const auto& [suffix, br] : ltra->published_port_currents())
-                add_slot(br, ltra->branch_current_key(suffix));
+        } else {
+            for (const auto& [suffix, br] : dev->published_port_currents())
+                add_slot(br, dev->branch_current_key(suffix));
         }
     }
     // The MIFsetup branches of the XSPICE MIF devices of an analog-only
@@ -135,6 +135,8 @@ inline void enable_transient_on_devices(Circuit& ckt, double tstep, bool use_gea
             tl->set_transient(true);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
             ltl->set_transient(true);
+        } else {
+            dev->start_transient();
         }
     }
 }

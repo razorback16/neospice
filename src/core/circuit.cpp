@@ -75,6 +75,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::cap:       return 17;
     case T::cccs:      return 18;
     case T::ccvs:      return 19;
+    case T::cpl:       return 20;
     case T::csw:       return 21;
     case T::dio:       return 22;
     case T::hfeta:     return 23;
@@ -97,6 +98,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::res:       return 42;
     case T::sw:        return 44;
     case T::tra:       return 45;
+    case T::txl:       return 46;
     case T::vbic:      return 47;
     case T::vccs:      return 48;
     case T::vcvs:      return 49;

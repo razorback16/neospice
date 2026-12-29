@@ -75,6 +75,7 @@ NoiseResult solve_noise(Circuit& ckt,
     // point at every frequency (noisean.c:373-413), for event circuits with
     // the AC analysis type still set (plan decision D5): refused for both.
     require_no_hertz_expressions(ckt, "Noise analysis");
+    require_ac_loads(ckt, "Noise analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
 

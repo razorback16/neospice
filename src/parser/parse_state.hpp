@@ -10,6 +10,7 @@
 #include "devices/asrc/asrc_device.hpp"
 #include "devices/asrc/expression_ast.hpp"
 #include "devices/device_registry.hpp"
+#include "devices/txl.hpp"
 #include "devices/urc.hpp"
 #include "devices/vcvs_nonlinear.hpp"
 #include <cstddef>
@@ -70,6 +71,7 @@ struct ParseState {
     std::unordered_map<std::string, CapacitorModel> cap_models;
     std::unordered_map<std::string, InductorModel> ind_models;
     std::unordered_map<std::string, UrcModel> urc_models;
+    std::unordered_map<std::string, std::shared_ptr<const TxlModel>> txl_models;
     // The live models of hand-converted cards with TEMPER expressions, by
     // device kind and model name; the circuit owns them.
     std::unordered_map<std::string, const void*> temperature_models;
@@ -196,6 +198,17 @@ struct ParseState {
         std::size_t designator_pos = 0;
     };
 
+    // A Y card with a TXL model (INP2Y).
+    struct DeferredTxl {
+        std::string name;
+        int32_t pos = -1, neg = -1;
+        double length = 0.0;
+        bool length_given = false;
+        std::shared_ptr<const TxlModel> model;
+        std::string model_name;
+        std::size_t designator_pos = 0;
+    };
+
     struct DeferredASRC {
         std::string name;
         int32_t np, nn;
@@ -229,6 +242,7 @@ struct ParseState {
     std::vector<DeferredCSwitch> deferred_cswitches;
     std::vector<DeferredLTRA> deferred_ltras;
     std::vector<DeferredUrc> deferred_urcs;
+    std::vector<DeferredTxl> deferred_txls;
     std::vector<DeferredASRC> deferred_asrcs;
 
     // XSPICE A cards (parser/xspice_a_card.hpp): the instances in card

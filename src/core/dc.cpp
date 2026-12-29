@@ -196,9 +196,9 @@ NewtonResult ckt_op(Circuit& ckt, ISolver& solver, std::vector<double>& solution
         return result;
     }
     // cktop.c:96-99. A selected OPtran fails only with E_TIMESTEP
-    // (optran.c:814-821; its CKTtrunc errors and the txl/cpl code 1111 have
-    // no neospice counterpart, and its CKTaccept asks for no breakpoint
-    // before CKTtime), so the "cause unrecorded"
+    // (optran.c:814-821; its CKTtrunc errors have no neospice counterpart,
+    // the TXL and CPL loads never return code 1111, and its CKTaccept asks
+    // for no breakpoint before CKTtime), so the "cause unrecorded"
     // branch (cktop.c:100-101) is not reached; a deselected OPtran returns
     // CKTop's earlier result and prints nothing. Only event runs report
     // ngspice's messages (cli/main.cpp prints their warnings); an analog
@@ -564,9 +564,8 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
             continue;
         }
         add_dc_current(dev->branch_index(), dev->branch_current_key());
-        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-            for (const auto& [suffix, br] : ltra->published_port_currents())
-                add_dc_current(br, ltra->branch_current_key(suffix));
+        for (const auto& [suffix, br] : dev->published_port_currents())
+            add_dc_current(br, dev->branch_current_key(suffix));
     }
 
     // Circuits with event instances or XSPICE MIF devices: the ngspice 47

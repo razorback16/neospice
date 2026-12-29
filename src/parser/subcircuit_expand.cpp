@@ -173,8 +173,8 @@ int node_count_for_element(char elem_type) {
             return 3;  // J has 3 node tokens (D G S)
         case 'z':
             return 3;  // Z (MESFET/HFET) has 3 node tokens (D G S)
-        case 't': case 'o':
-            return 4;  // T (transmission line) and O (LTRA) have 4 node tokens
+        case 't': case 'o': case 'y':
+            return 4;  // T (transmission line), O (LTRA) and Y (TXL) have 4 node tokens
         case 'u':
             return 3;  // U (uniform RC line): n1 n2 n-common
         case 's':

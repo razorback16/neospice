@@ -114,6 +114,9 @@ for `pwrs`, the PSpice definition of the function.
 - **XSPICE `s_xfer`, `delay`, `filesource`, `pwlts`, `square`, `triangle` and
   `oneshot`.** 47 reads memory outside its arrays or keeps the state of an
   earlier analysis. [Detail](#xspice-analog-code-models).
+- **TXL lines.** Time overflow after 2.1 ms, a transient that does not start
+  from the operating point, history kept between runs and a wrong resistor
+  value. [Detail](#transmission-lines).
 - **PWL with an odd value count.** The segment that ends at the last time
   reads the coefficient past the vector: 47 reads a heap size field there (a
   denormal); neospice reads 0.
@@ -154,7 +157,9 @@ neospice stops with an error. It never runs these with a different meaning.
   ([detail](#source-waveform-defaults-and-source-stepping)).
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
-- TEMPER expressions on LTRA and URC models, and an L card with a TEMPER expression
+- `.ac`, `.noise`, `.pz` and AC gradients of a circuit with a TXL line
+  ([detail](#transmission-lines)).
+- TEMPER expressions on LTRA, URC and TXL models, and an L card with a TEMPER expression
   in PSpice mode.
 - A model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
@@ -533,9 +538,9 @@ the whole deck for some such defects, neospice does not.
   `transil_ST.lib`).
 - Exceptions: a card neospice cannot simulate but 47 may build stays fatal
   everywhere, e.g. an XSPICE A card with its model, a PSpice digital
-  primitive, and an N, P or Y card that names a defined `.model`. An N, P or
-  Y card that names no defined `.model` cannot be built by 47 either
-  (`inp2n.c`, `inp2p.c`, `inp2y.c`), so it is ignored like other
+  primitive, and an N or P card that names a defined `.model`. An N or
+  P card that names no defined `.model` cannot be built by 47 either
+  (`inp2n.c`, `inp2p.c`), so it is ignored like other
   library text. X cards, `.include`/`.lib` failures and `.subckt`/`.ends`
   defects follow the rules below.
 - A subcircuit body is used only when a reached X card instantiates it,
@@ -625,6 +630,7 @@ deck that includes the text, so it is an error for all of them (as in
 on R, are accepted. `noisy` (or `noise`) on a constant R is honoured:
 `noisy=0` removes its noise sources, as in `resnoise.c`.
 
+<a id="transmission-lines"></a>
 **Transmission lines.** The T card reads 47's TRApTable keywords: `Z0` (or
 `ZO`), `TD`, `F`, `NL`, `V1`, `I1`, `V2`, `I2`, `IC=v1,i1,v2,i2`, `REL` and
 `ABS`. Another keyword fails with "unknown parameter (x)", an IC with more
@@ -644,6 +650,29 @@ its names, so raw files list the nodes `u1#hi1`, `u1#lo1` and so on as in 47.
 and another keyword (`M` included) fails with "unknown parameter (x)". In
 PSpice mode the digital `U` cards of a subcircuit are translated first
 ([PSpice U devices](#pspice-u-devices)); every other `U` card is a URC line.
+
+**TXL lines.** `Y1 n1 gnd n2 gnd model [LEN=len]` with a `TXL` model, which
+must give `R`, `L`, `G`, `C` and `LENGTH`. As in 47, `LEN` counts only as the
+first field after the model, the two ground nodes are not connected to the
+line, and `L` is at least 1e-12. A line with R/L below 5e5 and `G` below 0.01
+runs as a lossless line. With R/L above 1.6e10 the card becomes three pi
+sections of resistors and capacitors. A step longer than the delay of a lossy
+line lowers the step limit of the run.
+`.ac`, `.noise`, `.pz` and AC gradients stop with an error, because 47 has no
+small-signal model for the line: `TXLload` serves as the AC load and stamps
+the transient companion model and its source terms (`txlinit.c`), so
+an `.ac` without any AC source has a response in 47. `.op`, `.dc`, `.tf` and
+`.tran` match 47 except for these defects, which are not copied:
+
+- The time in picoseconds is an `int` (`txlload.c`) and overflows after 2.147 ms.
+- The delayed current and the current convolution start at zero, so a line
+  that carries a DC current leaves the operating point without any change of
+  its sources. neospice starts them from the DC current.
+- A pair of conjugate poles is started as two real poles.
+- The history survives into the next `.tran` of the deck, and from OPtran
+  into the transient.
+- Each resistor of the three pi sections gets 3/(R*len) ohms
+  (`inp2y.c`); neospice uses R*len/3.
 
 #### Model VERSION and LEVEL selection
 

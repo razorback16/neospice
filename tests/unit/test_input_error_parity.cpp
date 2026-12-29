@@ -624,10 +624,8 @@ const LibraryTextCase kLibraryTextCases[] = {
      "unknown parameter (coupling)", "invalid coupling coefficient"},
     {"r_prose", "Rated values at the time zero", "mal formed resistor instance",
      "mal formed resistor instance", "mal formed resistor instance"},
-    // A device type neospice does not implement, naming no .model: 47 cannot
-    // build it either.
     {"y_prose", "Your model here", "model name is not found", "too few nodes",
-     "has type 'y'"},
+     "model name is not found"},
 };
 
 // ngspice 47 produced no operating point for the deck.

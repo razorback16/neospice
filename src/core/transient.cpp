@@ -304,6 +304,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // CKTdelmin = 1e-11 * CKTmaxStep.
     const double max_step = transient_max_step(tstep, tstop, tstart, tmax,
                                                ckt.options.nostepsizelimit);
+    ckt.integrator_ctx.max_step = max_step;
     const double delmin = max_step * kMinTimeStepRatio;
     // CKTminBreak is `.options minbreak` (cktdojob.c). When it is zero the
     // XSPICE build sets it to 10*delmin (dctran.c:161-164).
@@ -371,7 +372,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     while (!finished) {
         // resume (dctran.c:536-659): limit the next delta once per accepted
         // point. The retry loop below never clamps again.
-        delta = std::min(delta, max_step);
+        delta = std::min(delta, ckt.integrator_ctx.max_step);
 
         // At a breakpoint, or indistinguishably close: cut the order and
         // limit delta to 0.1 times the smaller of the step saved before the

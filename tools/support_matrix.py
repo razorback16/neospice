@@ -53,7 +53,7 @@ DEVICE_DIRS = {
 }
 
 # Devices with reference coverage but no directory of their own.
-EXTRA_DEVICES = ['JFET', 'K (mutual inductance)', 'U (URC)']
+EXTRA_DEVICES = ['JFET', 'K (mutual inductance)', 'U (URC)', 'Y (TXL)']
 
 # Reference-calling test files outside tests/devices/. Every such file must be
 # listed here or the tool refuses to run, so a new reference test cannot quietly
@@ -88,6 +88,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_asrc_factor_compare.cpp': ['B (ASRC)'],
     'tests/unit/test_ltra47.cpp': ['O (LTRA)'],
     'tests/unit/test_urc.cpp': ['U (URC)'],
+    'tests/unit/test_txl.cpp': ['Y (TXL)'],
     'tests/unit/test_mos_element_params.cpp': ['MOS1', 'BSIM3', 'BSIM4v7', 'BSIMSOI'],
     'tests/unit/test_analysis_order_compare.cpp': CIRCUIT,
     'tests/unit/test_options_scale_compare.cpp': CIRCUIT,

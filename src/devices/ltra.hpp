@@ -210,7 +210,7 @@ public:
     // creates them with CKTmkVolt(..., "i1"/"i2") (ltraset.c:176,182) and
     // outputs them as <name>#i1 and <name>#i2. neospice keys them as currents.
     // Each entry is the name suffix and the branch variable.
-    std::vector<std::pair<std::string, int32_t>> published_port_currents() const {
+    std::vector<std::pair<std::string, int32_t>> published_port_currents() const override {
         return {{"#i1", br1_}, {"#i2", br2_}};
     }
     const LTRAModel& model() const { return *model_; }

@@ -54,6 +54,8 @@ PZResult solve_pz(Circuit& ckt,
             "PZ analysis of a circuit with XSPICE code models is not supported: ngspice 47 has "
             "no pole-zero load for them");
 
+    require_ac_loads(ckt, "PZ analysis");
+
     // PZinit (pzan.c:93-127) runs before the operating point.
     for (const auto& dev : ckt.devices()) {
         if (dynamic_cast<const TransmissionLine*>(dev.get()) ||
