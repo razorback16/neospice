@@ -2,6 +2,7 @@
 #include "api/neospice.hpp"
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <cstring>
 #include <complex>
@@ -401,10 +402,11 @@ static void check_plots_noise(const NoiseResult& result) {
             "Raw output of .noise with a .save card: ngspice 47 keeps only the saved "
             "vectors of the plot");
 
-    if (result.per_device_summary)
+    if (result.pts_per_summary != 0 && !result.unnamed_generators.empty())
         throw UnsupportedInputError(
             "Raw output of .noise with points per summary: ngspice 47 adds a vector for "
-            "every generator of every device");
+            "every noise generator, which neospice does not write for device '" +
+            result.unnamed_generators + "'");
     if (result.integrated_plot && !result.integration_exact)
         throw UnsupportedInputError(
             "Raw output of the integrated noise plot: ngspice 47 integrates each "
@@ -418,26 +420,44 @@ static void write_plots_noise(FILE* fp, const NoiseResult& result,
     if (result.keepopinfo_plot)
         write_plot_dc(fp, *result.keepopinfo_plot, title, "NOISE Operating Point");
     const std::size_t npoints = result.frequency.size();
-    std::vector<RawVar> vars{
-        {"frequency", "frequency", result.log_sweep},
-        {"onoise_spectrum", "voltage-density"},
-        {"inoise_spectrum", result.input_is_current ? "current-density" : "voltage-density"}};
-    write_plot_header(fp, title, "Noise Spectral Density Curves", false, vars, npoints);
+    std::vector<RawVar> vars{{"frequency", "frequency", result.log_sweep}};
+    for (const auto& g : result.generators) vars.push_back({"onoise" + g.name, "voltage-density"});
+    vars.push_back({"onoise_spectrum", "voltage-density"});
+    vars.push_back(
+        {"inoise_spectrum", result.input_is_current ? "current-density" : "voltage-density"});
+    // NOISEan sets prtSummary at every NStpsSm-th step and writes no other.
+    const std::size_t every =
+        result.pts_per_summary == 0
+            ? 1
+            : static_cast<std::size_t>(std::abs(static_cast<long>(result.pts_per_summary)));
+    write_plot_header(fp, title, "Noise Spectral Density Curves", false, vars,
+                      (npoints + every - 1) / every);
     const auto onoise = result.output_noise_sqrt();
     const auto inoise = result.input_noise_sqrt();
-    for (std::size_t i = 0; i < npoints; ++i) {
-        const double row[3] = {result.frequency[i], onoise[i], inoise[i]};
-        std::fwrite(row, sizeof(double), 3, fp);
+    std::vector<double> row;
+    for (std::size_t i = 0; i < npoints; i += every) {
+        row.assign(1, result.frequency[i]);
+        for (const auto& g : result.generators) row.push_back(std::sqrt(g.density[i]));
+        row.push_back(onoise[i]);
+        row.push_back(inoise[i]);
+        std::fwrite(row.data(), sizeof(double), row.size(), fp);
     }
     if (!result.integrated_plot) return;
-    std::vector<RawVar> totals{
-        {"v(onoise_total)", "voltage"},
-        {result.input_is_current ? "i(inoise_total)" : "v(inoise_total)",
-         result.input_is_current ? "current" : "voltage"}};
+    std::vector<RawVar> totals;
+    row.clear();
+    const auto add_total = [&](const std::string& suffix, double output, double input) {
+        totals.push_back({"v(onoise_total" + suffix + ")", "voltage"});
+        totals.push_back({(result.input_is_current ? "i(inoise_total" : "v(inoise_total") + suffix +
+                              ")",
+                          result.input_is_current ? "current" : "voltage"});
+        row.push_back(std::sqrt(output));
+        row.push_back(std::sqrt(input));
+    };
+    for (const auto& g : result.generators)
+        add_total(g.name, g.integrated_output, g.integrated_input);
+    add_total("", result.integrated_output, result.integrated_input);
     write_plot_header(fp, title, "Integrated Noise", false, totals, 1);
-    const double row[2] = {std::sqrt(result.integrated_output),
-                           std::sqrt(result.integrated_input)};
-    std::fwrite(row, sizeof(double), 2, fp);
+    std::fwrite(row.data(), sizeof(double), row.size(), fp);
 }
 
 // tfanal.c: "Transfer Function", three real vectors and no scale. The vector

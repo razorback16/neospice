@@ -23,6 +23,10 @@ public:
     /// ngspice 47 resnoise.c thermal and flicker noise.
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    std::span<const char* const> noise_generator_names() const override {
+        static constexpr const char* kNames[] = {"_thermal", "_1overf"};
+        return kNames;
+    }
 
     double resistance() const { return resistance_eff_; }
     double resistance_nom() const { return resistance_nom_; }

@@ -96,6 +96,7 @@ add_executable(neospice_tests
     unit/test_analysis_order_compare.cpp
     unit/test_analysis_raw_compare.cpp
     unit/test_random_sources_compare.cpp
+    unit/test_card_values_compare.cpp
     unit/test_noopac_compare.cpp
     unit/test_bsim4v7_ucb_setup.cpp
     unit/test_bsim4v7_shim_load_fields.cpp

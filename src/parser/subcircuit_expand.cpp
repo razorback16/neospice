@@ -1637,6 +1637,11 @@ std::vector<TokenizedLine> expand_instance(
                         sub_params[key] = instance_param_value(val_str, params, line.line_number);
                     }
                     i += 2;
+                } else if (line.tokens[i] != "=" && i + 1 < line.tokens.size() &&
+                           line.tokens[i + 1].size() > 1 && line.tokens[i + 1].front() == '=') {
+                    sub_params[to_lower(line.tokens[i])] = instance_param_value(
+                        line.tokens[i + 1].substr(1), params, line.line_number);
+                    ++i;
                 }
             }
 
@@ -2204,9 +2209,18 @@ std::vector<TokenizedLine> expand_all_instances(
             std::unordered_map<std::string, double> instance_params;
             for (size_t i = subckt_pos + 1; i < line.tokens.size(); ++i) {
                 auto eq_pos = line.tokens[i].find('=');
+                // inp_remove_ws (inpcom.c) drops the blanks around a '='.
+                std::string key;
+                if (eq_pos == std::string::npos && i + 1 < line.tokens.size() &&
+                    line.tokens[i + 1].starts_with("=")) {
+                    key = to_lower(line.tokens[i++]);
+                    eq_pos = 0;
+                } else if (eq_pos != std::string::npos) {
+                    key = to_lower(line.tokens[i].substr(0, eq_pos));
+                }
                 if (eq_pos != std::string::npos) {
-                    std::string key = to_lower(line.tokens[i].substr(0, eq_pos));
                     std::string val_str = line.tokens[i].substr(eq_pos + 1);
+                    if (val_str.empty() && i + 1 < line.tokens.size()) val_str = line.tokens[++i];
                     try {
                         instance_params[key] = parse_numparam_number(val_str);
                     } catch (const ParseError&) {

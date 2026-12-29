@@ -93,6 +93,10 @@ public:
     /// noise.
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    std::span<const char* const> noise_generator_names() const override {
+        static constexpr const char* kNames[] = {""};
+        return kNames;
+    }
     bool device_converged() const override {
         return model_.smooth ? !inputs_limited_ : !state_changed_;
     }
@@ -199,6 +203,10 @@ public:
     /// noise.
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    std::span<const char* const> noise_generator_names() const override {
+        static constexpr const char* kNames[] = {""};
+        return kNames;
+    }
     bool device_converged() const override {
         return model_.smooth ? !inputs_limited_ : !state_changed_;
     }

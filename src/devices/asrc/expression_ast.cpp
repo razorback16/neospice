@@ -312,7 +312,7 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_logical_or() {
         skip_ws();
         if (pos_ >= expr_.size()) break;
         if (expr_[pos_] == '|') {
-            ++pos_;
+            pos_ += expr_.compare(pos_, 2, "||") == 0 ? 2 : 1;
             auto rhs = parse_logical_xor();
             auto op = std::make_unique<ASTNode>();
             op->type = NodeType::LOGICAL_OR;
@@ -358,7 +358,7 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_logical_and() {
         skip_ws();
         if (pos_ >= expr_.size()) break;
         if (expr_[pos_] == '&') {
-            ++pos_;
+            pos_ += expr_.compare(pos_, 2, "&&") == 0 ? 2 : 1;
             auto rhs = parse_equality();
             auto op = std::make_unique<ASTNode>();
             op->type = NodeType::LOGICAL_AND;

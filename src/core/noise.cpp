@@ -27,6 +27,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include <complex>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace neospice {
 
@@ -270,7 +271,7 @@ NoiseResult solve_noise(Circuit& ckt,
     NoiseResult noise_result;
     noise_result.frequency = freqs;
     noise_result.input_is_current = input_is != nullptr;
-    noise_result.per_device_summary = pts_per_summary != 0;
+    noise_result.pts_per_summary = pts_per_summary;
     noise_result.keepopinfo_plot = std::move(keepopinfo_plot);
     noise_result.log_sweep = mode != ACMode::LIN;
     // noisean.c: a one-step LIN sweep, or equal start and stop, has no
@@ -301,6 +302,42 @@ NoiseResult solve_noise(Circuit& ckt,
             auto& row = noise_result.device_noise[to_lower(dev->name())];
             row.resize(freqs.size(), 0.0);
             device_rows[d] = &row;
+        }
+    }
+
+    // The summary vectors, by device type and then in load order (cktnoise.c).
+    // summary_at[d] is the index of the first vector of device d; its last one
+    // is the sum. A switch (swnoise.c) has one generator, named "", and no
+    // other vector.
+    constexpr std::size_t kNoSummary = static_cast<std::size_t>(-1);
+    const auto is_total = [](std::span<const char* const> names) {
+        return names.size() == 1 && names[0][0] == '\0';
+    };
+    const auto total_of = [&](std::span<const char* const> names) {
+        return is_total(names) ? 0 : names.size();
+    };
+    std::vector<std::size_t> summary_at(ckt.devices().size(), kNoSummary);
+    if (pts_per_summary != 0) {
+        std::unordered_map<const Device*, std::size_t> position;
+        for (std::size_t d = 0; d < ckt.devices().size(); ++d) position[ckt.devices()[d].get()] = d;
+        for (const Device* dev : ckt.device_load_order()) {
+            const std::size_t d = position.at(dev);
+            if (!device_rows[d]) continue;
+            const auto names = dev->noise_generator_names();
+            if (names.size() < dev->noise_sources(1.0, dc_solution).size() || names.empty() ||
+                !dev->correlated_noise_sources(1.0, dc_solution).empty()) {
+                if (noise_result.unnamed_generators.empty())
+                    noise_result.unnamed_generators = dev->name();
+                continue;
+            }
+            // branch_current_key() is i(<47's instance name>).
+            const std::string key = dev->branch_current_key();
+            const std::string name = (names[0][0] == '.' ? "." : "_") + key.substr(2, key.size() - 3);
+            summary_at[d] = noise_result.generators.size();
+            for (const char* suffix : names)
+                noise_result.generators.push_back({name + suffix, std::vector<double>(freqs.size())});
+            if (!is_total(names))
+                noise_result.generators.push_back({name, std::vector<double>(freqs.size())});
         }
     }
 
@@ -416,19 +453,36 @@ NoiseResult solve_noise(Circuit& ckt,
 
                 // 47 integrates every generator separately (resnoise.c).
                 const double ln_density = std::log(std::max(density, kMinLog));
+                double output_part = 0.0, input_part = 0.0;
                 if (freq_step != 0.0) {
-                    noise_result.integrated_output +=
-                        nintegrate(density, ln_density, history[source_index], freq_step,
-                                   ln_freq, ln_last_freq);
-                    noise_result.integrated_input +=
-                        nintegrate(density * inverse_gain_squared, ln_density + ln_gain_inverse,
-                                   history[source_index] + ln_gain_inverse, freq_step,
-                                   ln_freq, ln_last_freq);
+                    output_part = nintegrate(density, ln_density, history[source_index],
+                                             freq_step, ln_freq, ln_last_freq);
+                    input_part = nintegrate(density * inverse_gain_squared,
+                                            ln_density + ln_gain_inverse,
+                                            history[source_index] + ln_gain_inverse, freq_step,
+                                            ln_freq, ln_last_freq);
+                    noise_result.integrated_output += output_part;
+                    noise_result.integrated_input += input_part;
+                }
+                if (summary_at[d] != kNoSummary) {
+                    auto* first = &noise_result.generators[summary_at[d]];
+                    auto& own = first[source_index];
+                    auto& sum = first[total_of(dev->noise_generator_names())];
+                    own.density[fi] = density;
+                    own.integrated_output += output_part;
+                    own.integrated_input += input_part;
+                    if (&sum != &own) {
+                        sum.integrated_output += output_part;
+                        sum.integrated_input += input_part;
+                    }
                 }
                 history[source_index++] = ln_density;
             }
 
             total_output_noise += device_contribution;
+            if (summary_at[d] != kNoSummary)
+                noise_result.generators[summary_at[d] + total_of(dev->noise_generator_names())]
+                    .density[fi] = device_contribution;
 
             // Per-device breakdown
             if (device_rows[d]) (*device_rows[d])[fi] = device_contribution;
@@ -484,6 +538,8 @@ NoiseResult solve_noise(Circuit& ckt,
             if (density == 0.0) continue;
             // A density formed from the adjoint is not integrated per generator.
             noise_result.integration_exact = false;
+            if (noise_result.unnamed_generators.empty())
+                noise_result.unnamed_generators = ckt.devices()[d]->name();
             total_output_noise += density;
             (*device_rows[d])[fi] += density;
         }

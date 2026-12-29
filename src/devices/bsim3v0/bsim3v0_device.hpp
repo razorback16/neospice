@@ -81,6 +81,10 @@ public:
 
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    std::span<const char* const> noise_generator_names() const override {
+        static constexpr const char* kNames[] = {".rd", ".rs", ".id", ".1overf"};
+        return kNames;
+    }
 
     /// Set initial condition voltages on the underlying UCB instance.
     /// Called by the parser after make() when ic=VDS,VGS,VBS is present.

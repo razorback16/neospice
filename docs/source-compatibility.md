@@ -163,7 +163,8 @@ neospice stops with an error. It never runs these with a different meaning.
 - The LTspice table form `E1 n+ n- nc+ nc- table=(0,0 1,2)`: neospice stops
   with "VCVS 'E1' has invalid gain".
 - Raw plots neospice cannot write as 47 does: `.sens`, `.noise` with a
-  points-per-summary value, noise or `.pz` with a `.save` that does not name
+  points-per-summary value and a BSIM4, BSIMSOI, HiSIM, VBIC or XSPICE noise
+  source, noise or `.pz` with a `.save` that does not name
   `all`, and the integrated-noise plot of a device whose density comes from
   the adjoint or from correlated sources
   ([detail](#raw-plots-of-noise-tf-and-pz)).
@@ -553,6 +554,19 @@ the whole deck for some such defects, neospice does not.
   worked out: `u0={1.25u}` does not refer to a parameter `u`
   (`numparam/xpressn.c` fetchnumber). A `.param` may use one defined later in
   the same scope (Sborka.lib `coresat`).
+- A parameter can hold a string: `.param tab="0001"`, `x1 a b s table=tab`,
+  `.subckt s a b table="0000"`, and joined values such as `both=or{and}`
+  (`numparam/xpressn.c` string_expr). `{tab}`, or `tab` after `=`, is replaced
+  by the text without its quotes, for example a file name, a `d_lut` table, a
+  vector `[1n 2n]` or part of an expression. neospice does this before
+  subcircuit expansion. An X card inside a `.subckt` that is itself defined
+  inside another body cannot pass a string.
+- `.save out` is `.save v(out)`, and `.save v1#branch` is `.save i(v1)`
+  (`breakp2.c` copynode).
+- X-card assignments can have blanks around `=` (`rint = 7`).
+- The values of `.tran`, `.ac`, `.dc`, `.noise`, `.tf`, `.pz`, `.sens` and
+  `.temp` can be parameter expressions: `.tran 1u {tt}` or `.tran 1u 'tt'`.
+  Tests: `CardValuesCompare.*`.
 - A parameter named like a scale suffix (`f`, `p`, `n`, `u`, `m`, `k`, `g`,
   `t`, `meg`, `mil`, `a`) never replaces the suffix of a number. With
   `.param N=1`, `B1 n 0 V={N*1n}` is 1e-9, in B, E/G `VALUE`, `.param`,
@@ -1162,7 +1176,10 @@ V and I sources evaluate their waveforms as 47 `vsrcload.c` and
 - `(` `)` `,` separate tokens on V and I cards (`INPgetTok`, `INPgetUTok`,
   `inpgtok.c`): `DC(0.18)`, `DC (0.18)`, `(0.18)`, `AC(1)` and `AC(1,90)`
   read as `DC 0.18`, `0.18`, `AC 1` and `AC 1 90`. A waveform call keeps its
-  own list, and a `{..}` or `'..'` expression is not split.
+  own list, and a `{..}` or `'..'` expression is not split. `=` separates too:
+  `ac=1 90`, `ac = 1` and `pulse=0 1 1u`. `ac=(1 90)` and `pulse=(0 1)` stop
+  the deck, because `inp_fix_param_values` makes one expression of the group,
+  and so does a bare name (`ac=mag`; write `ac={mag}`).
 - A token that is not a parameter keyword stops the deck with
   `unknown parameter (<token>)` (`INPdevParse`, `inpdpar.c`). A bare number
   is the leading DC value only as the first token after the nodes, so
@@ -1403,6 +1420,11 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
   correlated sources. VBIC noise follows the defect exclusions in
   [VBIC compatibility](vbic-compatibility.md), so a VBIC noise plot differs
   from 47's.
+  A points-per-summary value N adds the generators of each device, in 47's
+  device order, before the totals: `onoise_q1_rc` ... `onoise_q1` in the
+  spectra, `v(onoise_total_q1_rc)` and `v(inoise_total_q1_rc)` ... in the
+  integrated plot. The spectra then hold every N-th point only
+  (`noisean.c` prtSummary). Tests: `AnalysisRawCompare.NoiseSummaryOfEveryGenerator`.
 - **`.tf`** (`tfanal.c`): `Transfer Function` with `v(Transfer_function)`,
   `v(<input source>#Input_impedance)` and, for a voltage output,
   `v(output_impedance_at_V(<nodes>))` or, for a current output,
@@ -1445,7 +1467,8 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
 Refused with `UnsupportedInputError` before the file is created, because
 neospice cannot write the plot as 47 does: `.sens` (47 writes one vector for
 every instance and model parameter of every device, `sgen.c`), `.noise` with
-a points-per-summary value (a vector for every generator of every device),
+a points-per-summary value when a BSIM4, BSIMSOI, HiSIM, VBIC or XSPICE device
+makes noise,
 and noise or `.pz` with a `.save` that does not name `all` (`beginPlot` keeps
 only saved vectors; `.save all` keeps every one). `.pz` of an event circuit
 is refused when it runs

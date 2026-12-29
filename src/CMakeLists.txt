@@ -88,6 +88,7 @@ add_library(neospice_lib
     parser/model_cards.cpp
     parser/mos_binning.cpp
     parser/subcircuit_expand.cpp
+    parser/string_params.cpp
     parser/conditionals.cpp
     parser/meas_current.cpp
     parser/passive_compat.cpp
