@@ -5,6 +5,8 @@
 // controlled sources.
 #include "framework/live_reference.hpp"
 
+#include <cstdio>
+#include <fstream>
 #include <string>
 
 using namespace neospice;
@@ -49,6 +51,26 @@ a3 [%vd(in 0) %id(ci2 0)] %vd(o3 0) p3
 r6 o3 0 1k
 )";
 
+// The noise analysis of `circuit` (a deck without its analysis card) against
+// ngspice 47.
+void expect_noise(const std::string& circuit, const std::string& card) {
+    SCOPED_TRACE(circuit.substr(0, circuit.find('\n')));
+    static int serial = 0;
+    const std::string path = ::testing::TempDir() + "/neospice_noise_" + std::to_string(::getpid()) +
+                             "_" + std::to_string(serial++) + ".cir";
+    std::ofstream(path) << circuit << card << "\n.end\n";
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_noise(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    std::remove(path.c_str());
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-13, 1e-30});
+    EXPECT_FALSE(cmp.signals.empty());
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
 }  // namespace
 
 TEST(XspiceSpice2poly, ACardMatchesNgspice47) {
@@ -83,4 +105,9 @@ r12 h1o 0 1k
     live::expect_match(deck, ".dc v1 -2 2 0.1");
     live::expect_match(deck, ".ac dec 5 1 1meg");
     live::expect_match(deck, ".tran 5u 1m");
+}
+
+TEST(XspiceSpice2poly, UicAndNoise) {
+    live::expect_match(kPoly, ".tran 5u 1m uic");
+    expect_noise(kPoly, ".noise v(o3) v1 dec 3 1k 1meg");
 }

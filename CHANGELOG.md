@@ -20,6 +20,9 @@ Changes on `main` since 0.2.0.
 - The XSPICE part models `capacitoric`, `inductoric`, `core`, `lcouple`,
   `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and
   `zener` on `A` cards.
+- The XSPICE `table2d` and `table3d` lookup-table models, the transmission-line
+  models `mlin`, `tline`, `cpline`, `cpmlin` and `msopen`, and `spice2poly` on
+  `A` cards. With them every code model of ngspice 47's analog libraries runs.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC

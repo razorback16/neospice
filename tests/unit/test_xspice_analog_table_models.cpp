@@ -199,6 +199,26 @@ a1 x y z o1 t1
 r3 o1 0 1k
 )";
 
+// The noise analysis of `circuit` (a deck without its analysis card) against
+// ngspice 47.
+void expect_noise(const std::string& circuit, const std::string& card) {
+    SCOPED_TRACE(circuit.substr(0, circuit.find('\n')));
+    static int serial = 0;
+    const std::string path = ::testing::TempDir() + "/neospice_noise_" + std::to_string(::getpid()) +
+                             "_" + std::to_string(serial++) + ".cir";
+    std::ofstream(path) << circuit << card << "\n.end\n";
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_noise(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    std::remove(path.c_str());
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-13, 1e-30});
+    EXPECT_FALSE(cmp.signals.empty());
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
 }  // namespace
 
 TEST(XspiceTable, Table2dMatchesNgspice47) { expect_all_analyses(with_files(kTable2d)); }
@@ -356,4 +376,13 @@ TEST(XspiceTable, BadFilesEndTheRun) {
                          "order=3"),
                    "ng=4 is too big");
     expect_refused(deck3(table("empty3.table", "")), "eno3 initialization failure.");
+}
+
+TEST(XspiceTable, UicNoiseAndTransferFunction) {
+    const std::string deck2d = with_files(kTable2d);
+    live::expect_match(deck2d, ".tran 5u 1m uic");
+    expect_noise(deck2d, ".noise v(o1) v1 dec 3 10 1meg");
+    const std::string deck3d = with_files(kTable3d);
+    live::expect_match(deck3d, ".tran 5u 1m uic");
+    expect_noise(deck3d, ".noise v(o1) v1 dec 3 10 1meg");
 }

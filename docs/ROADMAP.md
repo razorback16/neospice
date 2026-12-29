@@ -27,7 +27,7 @@ multi-domain scheduler and Verilog-A follow in the proposals below.
 | Incremental simulation | Checked component-value updates, per-circuit symbolic caches, DC/AC re-solves, and reuse counters | [Incremental simulation](incremental-simulation.md) |
 | Browser engine | Emscripten build, JavaScript API, TypeScript declarations, and Worker execution | [WebAssembly](webassembly.md) |
 | Circuit Lab | Schematic and SPICE editors, nine examples, DC/AC/transient plots, probes, saved projects, and CSV export | [Circuit Lab](circuit-lab.md) |
-| Digital and mixed-signal | XSPICE digital and real-valued code models, all 37 models of ngspice 47's analog and xtradev libraries, analog/digital bridges and PSpice `U` primitives in `.op`, `.dc`, AC, noise, transient, `.tf` and `.sens`; not implemented: `.control` outputs, `.pz` with code models, the table and transmission-line code models (`table2d`, `table3d`, `mlin`, `tline`, `cpline`, `cpmlin`, `msopen`), `d_process`, `d_cosim`, family bridges | [Capabilities](capabilities.md#digital-and-mixed-signal-simulation) |
+| Digital and mixed-signal | XSPICE digital and real-valued code models, all 45 code models of ngspice 47's spice2poly, analog, xtradev, table and tlines libraries, analog/digital bridges and PSpice `U` primitives in `.op`, `.dc`, AC, noise, transient, `.tf` and `.sens`; not implemented: `.control` outputs, `.pz` with code models, `d_process`, `d_cosim`, family bridges | [Capabilities](capabilities.md#digital-and-mixed-signal-simulation) |
 
 ## Near-term priorities
 

@@ -14,6 +14,8 @@
 #include "api/neospice.hpp"
 
 #include <cmath>
+#include <cstdio>
+#include <fstream>
 #include <string>
 #include <variant>
 
@@ -55,6 +57,26 @@ std::string cpmlin_deck(int model, int disp, int tranmodel = 0) {
 
 const std::string kCoupledPorts =
     "A1 %hd(p1 0) %hd(p2 0) %hd(p3 0) %hd(p4 0) %vd(p1 0) %vd(p2 0) %vd(p3 0) %vd(p4 0) ";
+
+// The noise analysis of `circuit` (a deck without its analysis card) against
+// ngspice 47.
+void expect_noise(const std::string& circuit, const std::string& card) {
+    SCOPED_TRACE(circuit.substr(0, circuit.find('\n')));
+    static int serial = 0;
+    const std::string path = ::testing::TempDir() + "/neospice_noise_" + std::to_string(::getpid()) +
+                             "_" + std::to_string(serial++) + ".cir";
+    std::ofstream(path) << circuit << card << "\n.end\n";
+    NgspiceRunner ngspice;
+    const auto expected = ngspice.run_noise(path);
+    Simulator sim;
+    auto ckt = sim.load(path);
+    const auto run = sim.run(ckt);
+    std::remove(path.c_str());
+    ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+    const auto cmp = compare_noise(expected, std::get<NoiseResult>(run.analysis), {1e-13, 1e-30});
+    EXPECT_FALSE(cmp.signals.empty());
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
 
 }  // namespace
 
@@ -194,4 +216,21 @@ TEST(XspiceTlines, SquaredPathsRun) {
     finite_ac(cpmlin_deck(0, 0));
     finite_ac(cpmlin_deck(1, 0));
     finite_ac(cpmlin_deck(0, 4));
+}
+
+TEST(XspiceTlines, UicAndNoise) {
+    const std::string tline =
+        "* tline\nV1 s 0 dc 1 ac 1 PULSE(0 1 1n 100p 100p 3n 8n)\nR1 s in 30\nR2 out 0 100\n"
+        "A1 %hd(in 0) %hd(out 0) %vd(in 0) %vd(out 0) T1\n.MODEL T1 TLINE(l=0.2 z=75 a=1.5)\n";
+    live::expect_match(tline, ".tran 20p 12n uic");
+    expect_noise(tline, ".noise v(out) V1 dec 3 1e6 1e9");
+    live::expect_match(mlin_tran(3, 5, 1, kMlinLine), ".tran 10p 5n uic");
+    expect_noise(mlin_deck(3, 5), ".noise v(out) V1 dec 3 1e8 1e10");
+    const std::string cpline =
+        "* cpline\nV1 s 0 dc 1 ac 1 PULSE(0 1 1n 10p 10p 980p)\nR2 p1 s 20\nR1 p4 0 50.0\n"
+        "R3 p3 0 90.0\nR4 p2 0 30.0\n" +
+        kCoupledPorts +
+        "CPLINE1\n.MODEL CPLINE1 CPLINE(ze=100 zo=50 l=60e-3 ere=1.5 ero=1.2 ae=1 ao=2)\n";
+    live::expect_match(cpline, ".tran 10p 4n uic");
+    expect_noise(cpline, ".noise v(p3) V1 dec 3 1e8 5e9");
 }
