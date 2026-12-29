@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -649,4 +650,90 @@ TEST(SelfHeating, RefusalsMatchNgspice47) {
             EXPECT_NE(std::string(e.what()).find(message), std::string::npos) << e.what();
         }
     }
+}
+
+namespace {
+
+// The operating point of `deck` in both simulators, or none where one stops.
+struct Outcome {
+    std::optional<DCResult> reference, actual;
+    std::string message;
+};
+
+Outcome run_both(const std::string& deck, bool pspice) {
+    Outcome out;
+    const TempDeck file(deck);
+    {
+        NgspiceRunner ngspice;
+        if (pspice) ngspice.command("set ngbehavior=ps");
+        try {
+            auto op = ngspice.run_dc(file.path);
+            if (op.status.converged) out.reference = std::move(op);
+        } catch (const std::exception&) {
+        }
+        if (pspice) ngspice.command("unset ngbehavior");
+    }
+    try {
+        Simulator sim;
+        if (pspice) sim.set_ngbehavior("ps");
+        auto ckt = sim.parse(deck);
+        out.actual = std::get<DCResult>(sim.run(ckt).analysis);
+    } catch (const std::exception& e) {
+        out.message = e.what();
+    }
+    return out;
+}
+
+void expect_same_outcome(const std::string& cards, bool pspice, const std::string& refusal) {
+    const std::string deck = "d card\n" + cards +
+                             "\nV1 a 0 0.5\nR9 tj 0 1k\n.model dm d is=1e-9 rth0=10\n.op\n.end\n";
+    SCOPED_TRACE(cards + (pspice ? "\nps" : ""));
+    const auto out = run_both(deck, pspice);
+    ASSERT_EQ(out.reference.has_value(), refusal.empty());
+    if (!refusal.empty()) {
+        EXPECT_FALSE(out.actual.has_value()) << "neospice accepts the card";
+        EXPECT_NE(out.message.find(refusal), std::string::npos) << out.message;
+        return;
+    }
+    ASSERT_TRUE(out.actual.has_value()) << out.message;
+    const auto cmp = compare_dc(*out.reference, *out.actual, kTol);
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+}
+
+}  // namespace
+
+// INPdevParse reads an unlabeled number, the area, only directly after the
+// model name.
+TEST(DiodeCard, NumberAfterAKeywordIsRefused) {
+    for (const bool pspice : {false, true}) {
+        const std::string user = "D2 a 0 dm\n";
+        for (const std::string card :
+             {"D1 a 0 tj dm thermal 2", "D1 a 0 dm thermal 2", "D1 a 0 dm off 2",
+              "D1 a 0 dm area=3 2", "D1 a 0 dm m=2 2", "D1 a 0 tj dm thermal 2 area=3",
+              "D1 a 0 dm 3 2"})
+            expect_same_outcome(user + card, pspice, "unknown parameter (2)");
+        for (const std::string card :
+             {"D1 a 0 dm 2", "D1 a 0 dm 2 off", "D1 a 0 dm 2 m=2", "D1 a 0 tj dm 2 thermal",
+              "D1 a 0 tj dm thermal area=2"})
+            expect_same_outcome(user + card, pspice, "");
+    }
+}
+
+// In PSpice mode get_number_terminals gives a D card without `thermal` two
+// nodes. A third node hides the model name, and 47 drops a model that no other
+// card names.
+TEST(DiodeCard, ThirdNodeInPspiceModeNeedsThermal) {
+    const std::string refusal = "could not find a valid modelname";
+    for (const std::string card :
+         {"D1 a 0 tj dm", "D1 a 0 tj dm area=2", "D1 a 0 tj dm 2", "D1 a 0 tj dm\nD2 a 0 tj dm",
+          "X1 a 0 tj s\nX2 a 0 tj s\n.subckt s p n t\nD1 p n t dm\n.ends",
+          "D1 a 0 tj dm\n.subckt s p n\nD1 p n dm\n.ends"}) {
+        expect_same_outcome(card, true, refusal);
+        if (card != "D1 a 0 tj dm 2") expect_same_outcome(card, false, "");
+    }
+    for (const std::string card :
+         {"D1 a 0 tj dm thermal", "D1 a 0 tj dm\nD2 a 0 dm", "D1 a 0 tj dm area=2\nD2 a 0 dm",
+          "D1 a 0 tj dm\nD2 a 0 tj dm thermal",
+          "D1 a 0 tj dm\nX1 a 0 s\n.subckt s p n\nD1 p n dm\n.ends"})
+        expect_same_outcome(card, true, "");
 }

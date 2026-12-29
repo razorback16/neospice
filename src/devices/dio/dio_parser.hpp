@@ -11,6 +11,8 @@ struct ParsedDiode : ParsedElement {
     DIODevice::Geom geom;
     double ic_vd = 0.0;
     bool ic_vd_given = false;
+    // ngspice 47 finds the model name on this card (get_number_terminals).
+    bool model_name_found = true;
 };
 
 std::unique_ptr<ParsedElement> parse_diode_element(

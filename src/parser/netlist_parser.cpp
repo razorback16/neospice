@@ -5370,7 +5370,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 auto error_fn = [&line](const std::string& msg) {
                     throw ParseError("Line " + std::to_string(line.line_number) + ": " + msg);
                 };
-                ParseContext parse_ctx{ckt, node_raw, models, line.line_number, error_fn};
+                ParseContext parse_ctx{ckt, node_raw, models, line.line_number, error_fn, state.ps_mode};
                 // A malformed semiconductor card must not become a valid
                 // circuit with that device silently omitted.
                 auto elem = handler->parse(tokens, parse_ctx);

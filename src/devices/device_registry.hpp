@@ -27,6 +27,7 @@ struct ParseContext {
     const std::unordered_map<std::string, ModelCard>& models;
     int line_number = 0;
     std::function<void(const std::string&)> error;
+    bool ps_mode = false;  // ngbehavior ps (newcompat.ps)
 };
 
 class DeviceRegistry {
