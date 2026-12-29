@@ -191,6 +191,7 @@ public:
 private:
     std::string expr_;
     std::vector<VarRef>& var_refs_;
+    bool keep_numbers_ = false;  // numbers keep all their digits
     bool ps_mode_ = false;
     size_t pos_ = 0;
 

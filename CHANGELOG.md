@@ -25,6 +25,8 @@ Changes on `main` since 0.2.0.
   allow them with `--allow-external-code`, or `set_allow_external_code` in C++
   and Python.
 - `&&` and `||` in behavioral and parameter expressions.
+- Behavioral sources round numbers and sums as ngspice 47 does, so long runs of
+  oscillators with formula-defined parts stay in phase with it.
 - Automatic bridges take `vcc` and `family` from the subcircuit around the node,
   and family bridges defined in a `.subcir` file.
 - The XSPICE `table2d` and `table3d` lookup-table models, the transmission-line

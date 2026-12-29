@@ -331,6 +331,29 @@ TEST_F(ASRCValidation, PwlExtrapolatesEndSegments) {
 // The operators && and || (inpptree.c), as in examples/xspice/ghdl/mc.cir
 // ============================================================================
 
+// inp_modify_exp writes numbers with 11 digits, d(x/c)/dx is c/c^2, and v(a,b)
+// adds its terms with b first: the runs are equal bit for bit.
+TEST_F(ASRCValidation, NumbersAndTermsRoundAsNgspice47) {
+    const std::string head = R"(source into an RC load
+v2 r2 0 dc 0.3
+v1 a 0 sin(0 1 1k)
+rs a b 100k
+rl b 0 7.3k
+c1 b 0 16n
+.param res=10k third={1/3}
+)";
+    for (const char* card : {
+             "B2 a b i = v(a,b)/10000.3",
+             "B2 a b i = 1.234567890123456m*v(a,b)",
+             "B2 a b i = 1m*tanh(3.14159265358979*v(a,b))",
+             "B2 a b i = 1m*third*v(a,b) + 1e-6*v(r2)",
+             "B2 a b i = -v(a,b)/7123.4",
+             "B2 a b i = pwl(v(a,b),-1,-1m,0,0,0.333333333333333,2m,1,3m)",
+             "R2 a b R = 'res + 0.033 * res*V(r2)'",
+         })
+        live::expect_match(head + card + "\n", ".tran 0.05m 5m", {1e-17, 1e-300});
+}
+
 TEST_F(ASRCValidation, DoubledLogicalOperators) {
     live::expect_match(R"(window comparator
 .param p={(2>1 && 3>2) ? 1.5 : 0.5}

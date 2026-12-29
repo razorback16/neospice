@@ -322,6 +322,20 @@ void ASRCDevice::evaluate(const std::vector<double>& voltages,
                           NumericMatrix& mat, std::span<double> rhs) {
     fill_var_values(voltages);
 
+    // rhs -= x0 * df/dx of ASRCload. 47 reads v(a,b) as v(a) - v(b), two
+    // variables of which b comes first: the parser calls
+    // PT_mkbnode("-", mkvnode(a), mkvnode(b)), and GCC evaluates the arguments
+    // from right to left.
+    const auto subtract = [&](double& sum, int i, double d) {
+        if (expr_.var_refs()[i].kind != asrc::VarKind::DIFF_VOLTAGE) {
+            sum -= var_values_[i] * d;
+            return;
+        }
+        const int32_t a = var_indices_[i], b = var_indices2_[i];
+        if (b >= 0) sum -= voltages[b] * -d;
+        if (a >= 0) sum -= voltages[a] * d;
+    };
+
     // DDT uses analysis time/mode; IDT uses the integration timestep.
     expr_.set_time(current_time_, tls_integrator_ctx &&
                    (tls_integrator_ctx->mode & MODETRAN_BIT));
@@ -376,7 +390,7 @@ void ASRCDevice::evaluate(const std::vector<double>& voltages,
             if (i == hertz_var_idx_) continue;
 
             double d = derivs_[i];
-            rhs_val -= d * var_values_[i];
+            subtract(rhs_val, i, d);
 
             switch (refs[i].kind) {
             case asrc::VarKind::NODE_VOLTAGE:
@@ -414,7 +428,7 @@ void ASRCDevice::evaluate(const std::vector<double>& voltages,
             if (i == hertz_var_idx_) continue;
 
             double d = derivs_[i];
-            companion -= d * var_values_[i];
+            subtract(companion, i, d);
 
             switch (refs[i].kind) {
             case asrc::VarKind::NODE_VOLTAGE:

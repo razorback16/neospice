@@ -165,6 +165,12 @@ bool try_fold_constant(const ASTNode* node, double& out, bool ps_mode) {
     }
 }
 
+// The text of format_numparam_value: d.ddddddddddddddde+dd with 15 decimals.
+bool is_numparam_value(const std::string& s) {
+    return s.size() >= 21 && s[1] == '.' && s.find_first_not_of("0123456789", 2) == 17 &&
+           s[17] == 'e';
+}
+
 // Marks the x/constant divisions whose derivative eval_node folds, and returns
 // how many gradient buffers eval_node needs below `node`.
 size_t prepare_tree(ASTNode* node, bool ps_mode) {
@@ -176,7 +182,7 @@ size_t prepare_tree(ASTNode* node, bool ps_mode) {
         double denom = 0.0;
         if (try_fold_constant(node->right.get(), denom, ps_mode)) {
             node->var_over_constant = true;
-            node->value = 1.0 / denom;
+            node->value = denom / std::pow(denom, 2.0);
         }
     }
     // The left operand uses the caller's buffer, the others one more each.
@@ -196,6 +202,12 @@ ExpressionParser::ExpressionParser(const std::string& expr,
 {
     // PSpice uses curly braces as expression delimiters interchangeably
     // with parentheses (e.g. LIMIT{x,0,1}, PWR({param},2)).
+    const std::size_t head = expr_.find_first_not_of(" \t{'\"");
+    if (head != std::string::npos) {
+        std::string word = expr_.substr(head, 4);
+        std::transform(word.begin(), word.end(), word.begin(), ::tolower);
+        keep_numbers_ = word == "pwl(";
+    }
     std::replace(expr_.begin(), expr_.end(), '{', '(');
     std::replace(expr_.begin(), expr_.end(), '}', ')');
     // Build initial var_map from any pre-existing var_refs
@@ -819,6 +831,15 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_number() {
 
     std::string numstr = expr_.substr(start, num_end - start);
     double val = parse_spice_number(numstr);
+    // inp_modify_exp (inpcom.c) writes the number back with "%18.10e", and the
+    // parser reads that text again. A parameter value comes from numparam with
+    // 15 decimals (format_numparam_value) and stays as it is, and so does an
+    // expression that starts with pwl( (inp_bsource_compat).
+    if (!keep_numbers_ && !is_numparam_value(numstr)) {
+        char text[40];
+        std::snprintf(text, sizeof text, "%.10e", val);
+        val = parse_spice_number(text);
+    }
 
     auto node = std::make_unique<ASTNode>();
     node->type = NodeType::CONSTANT;
@@ -1153,7 +1174,7 @@ double CompiledExpression::eval_node(const ASTNode* node, const double* var_valu
             }
             // ngspice constructs and compresses a separate symbolic derivative
             // tree.  For x/constant, dx/dx is fully constant-folded while
-            // PTfudge_factor is still zero, yielding exactly 1/constant rather
+            // PTfudge_factor is still zero, yielding constant/constant^2 rather
             // than constant/(constant^2 + runtime_fudge).
             if (node->var_over_constant) grad[node->left->var_idx] = node->value;
         }

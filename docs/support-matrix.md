@@ -174,6 +174,7 @@ comparison actually covers. Each was read rather than inferred.
 | dc_op | `V` | `ASRCValidation.VoltageDoublerDC` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | dc_op | `V` | `AsrcFactorCompare.OperatingPointMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
 | transient | `V` | `ASRCValidation.DoubledLogicalOperators` | `tests/devices/asrc/test_asrc_compare.cpp` |
+| transient | `V` | `ASRCValidation.NumbersAndTermsRoundAsNgspice47` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | transient | `V` | `AsrcFactorCompare.TransientOperatingPointSourceSteppingMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
 | ac | `V` | `ASRCValidation.ACGain` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | ac | `V` | `AsrcFactorCompare.AcMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
