@@ -106,6 +106,9 @@ for `pwrs`, the PSpice definition of the function.
 - **Imaginary part of the AC frequency.** 47 writes uninitialized memory
   (`cktacdum.c:26,33`); neospice writes 0.
   [Detail](#raw-plots-of-noise-tf-and-pz).
+- **XSPICE `s_xfer`, `delay`, `filesource`, `pwlts`, `square`, `triangle` and
+  `oneshot`.** 47 reads memory outside its arrays or keeps the state of an
+  earlier analysis. [Detail](#xspice-analog-code-models).
 - **PWL with an odd value count.** The segment that ends at the last time
   reads the coefficient past the vector: 47 reads a heap size field there (a
   denormal); neospice reads 0.
@@ -1783,6 +1786,26 @@ Copied from 47, because no consistent value follows from the source:
   XSPICE event-driven instances is not supported yet").
 - **`.disto`.** neospice has no `.disto` analysis; the card is ignored for
   every circuit, with or without event instances.
+
+### XSPICE analog code models
+
+Proven 47 defects that neospice does not copy (paths under
+`xspice/icm/analog`):
+
+| Model | 47 | neospice |
+| --- | --- | --- |
+| `s_xfer` with one denominator coefficient | Reads a null pointer and crashes | A gain of `gain * num/den` |
+| `s_xfer` with fewer `int_ic` values than integrators | Reads past the array | Ends the run with a message |
+| `delay` after `.op`, `.dc`, `.ac` or OPtran | Keeps the buffer and TSTEP of that analysis; TSTEP is 0 after the first three and 47 crashes | Sets the delay line up for the transient |
+| `delay` with more steps than `buffer_size` | Reads in front of the buffer | Ends the run with a message |
+| `filesource` after the last row | Reads uninitialized memory | The output is 0 |
+| `filesource` row with too few values | Reads a null pointer and crashes | Ends the run with the file name and line |
+| `pwlts` with `y_array` shorter than `x_array` | Reads past the array | Ends the run with a message |
+| `square`, `triangle`, `oneshot`, `delay` and `filesource` in a second `.tran` | Start with the phase, clock, samples or row the first one left | Each `.tran` gives the result of its card alone |
+
+`filesource` looks for a relative file name as 47 does, in the directory of the
+deck, then in `NGSPICE_INPUT_DIR`, then in the working directory, like the
+digital source models. Tests: `XspiceAnalogSources.*`.
 
 ### XSPICE options outside event circuits
 

@@ -16,6 +16,9 @@ Changes on `main` since 0.2.0.
   `hyst`, `slew`, `int`, `d_dt`, `pwl`, `multi_input_pwl`, `xfer`, `astate`,
   `aswitch` and `pswitch` on `A` cards, next to `gain` and `summer`, with 47's integration, truncation error and convergence
   test for code-model states.
+- The XSPICE analog code models `s_xfer`, `sine`, `square`, `triangle`,
+  `oneshot`, `delay`, `pwlts`, `filesource` and `ota` on `A` cards, and the
+  noise sources of `gain` and `ota` in `.noise`.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
