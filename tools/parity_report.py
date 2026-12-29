@@ -18,6 +18,12 @@ report gives MATCH / compared per variant over:
             static: a card reachable from the fixture matches the defect's
             pattern, whatever the fixture's outcome.
 
+The outcome table splits MISMATCH in two. KNOWN_DIFF is a MISMATCH whose fixture
+belongs to a listed 47 defect or whose reference result is UNSTABLE; both tests
+ignore the neospice result. Every other MISMATCH stays MISMATCH. Each KNOWN_DIFF
+is listed by name with its reason. The MATCH / compared counts do not change:
+a KNOWN_DIFF is still a compared fixture that does not match.
+
 Fixtures where only ngspice 47 produced a result (NG_ONLY) are split by the
 static criteria in CRITERIA. Each names an input construct that neospice
 rejects with an UnsupportedInputError because it does not implement the
@@ -442,6 +448,31 @@ def load_defects(path):
     return {e['defect_id']: re.compile(e['pattern']) for e in entries}, entries
 
 
+OUTCOMES = ('MATCH', 'KNOWN_DIFF', 'MISMATCH', 'NEO_ONLY', 'NEO_TRIVIAL', 'NG_ONLY', 'BOTH_FAIL')
+
+
+def known_reason(row):
+    """Why a MISMATCH is known, or None: the listed 47 defect, or an UNSTABLE reference."""
+    if row['status'] != 'MISMATCH':
+        return None
+    if row['defect']:
+        return f"defect:{row['defect']}"
+    return 'unstable-reference' if row['stability'] == 'UNSTABLE' else None
+
+
+def outcome_table(rows):
+    """Fixtures per outcome, with the known differences split from MISMATCH."""
+    counts = Counter('KNOWN_DIFF' if known_reason(r) else r['status'] for r in rows)
+    unknown = set(counts) - set(OUTCOMES)
+    if unknown:
+        raise ValueError(f'unknown status: {sorted(unknown)}')
+    known = [dict(reason=known_reason(r), case_id=r['case_id'], identity=r['identity'])
+             for r in rows if known_reason(r)]
+    return dict(counts={o: counts[o] for o in OUTCOMES},
+                known_diff_by_reason=dict(sorted(Counter(k['reason'] for k in known).items())),
+                known_diff=sorted(known, key=lambda k: (k['reason'], k['case_id'])))
+
+
 def rate(match, total):
     return dict(match=match, compared=total, parity=(match / total if total else None))
 
@@ -508,6 +539,7 @@ def main():
         nmatch = lambda rs: sum(r['status'] == 'MATCH' for r in rs)
         report['variants'][variant] = dict(
             status_counts=dict(sorted(statuses.items())),
+            outcomes=outcome_table(vrows),
             parity_all=rate(nmatch(compared), len(compared)),
             parity_by_bucket={k: rate(nmatch(v), len(v)) for k, v in sorted(buckets.items())},
             criterion_hits_by_status={f'{c} {st}': n for (c, st), n in sorted(hits.items())},
@@ -520,7 +552,9 @@ def main():
                          unexplained=[dict(case_id=r['case_id'], identity=r['identity']) for r in unexplained]))
     args.output.write_text(json.dumps(report, indent=2, default=str) + '\n')
     for variant, v in report['variants'].items():
-        print(variant, 'all', v['parity_all'])
+        print(variant, ' '.join(f'{k} {n}' for k, n in v['outcomes']['counts'].items()))
+        print('  known differences', v['outcomes']['known_diff_by_reason'])
+        print('  all', v['parity_all'])
         for k, b in v['parity_by_bucket'].items():
             print(' ', k, b)
         print('  NG_ONLY', v['ng_only']['total'], v['ng_only']['by_criterion'],

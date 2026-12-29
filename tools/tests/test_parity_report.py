@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from parity_report import ModelScanner, reachable_rejections  # noqa: E402
+from parity_report import ModelScanner, outcome_table, reachable_rejections  # noqa: E402
 
 
 def scan(tmp_path, deck, lib=None):
@@ -126,3 +126,18 @@ E1 b 0 p a 1e5 0
 """
     found = scan(tmp_path, '* t\n.include "lib.txt"\nX1 in out sub\n.op\n.end\n', lib)
     assert 'device-head-separators-v1' not in found
+
+
+def test_known_differences_are_split_from_mismatch():
+    def row(case, status, stability='STABLE', defect=None):
+        return dict(case_id=case, identity=None, status=status, stability=stability, defect=defect)
+
+    table = outcome_table([
+        row('a', 'MISMATCH', 'UNSTABLE'), row('b', 'MISMATCH', 'STABLE', 'pwrs'),
+        row('c', 'MISMATCH', 'UNSTABLE', 'pwrs'), row('d', 'MISMATCH'), row('e', 'MISMATCH', 'MISSING'),
+        # Only a MISMATCH can be a known difference.
+        row('f', 'MATCH', 'UNSTABLE'), row('g', 'MATCH', 'STABLE', 'pwrs'), row('h', 'NG_ONLY', 'UNSTABLE')])
+    assert table['counts'] == dict(MATCH=2, KNOWN_DIFF=3, MISMATCH=2, NEO_ONLY=0, NEO_TRIVIAL=0,
+                                   NG_ONLY=1, BOTH_FAIL=0)
+    assert table['known_diff_by_reason'] == {'defect:pwrs': 2, 'unstable-reference': 1}
+    assert [k['case_id'] for k in table['known_diff']] == ['b', 'c', 'a']

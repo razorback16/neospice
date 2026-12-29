@@ -15,7 +15,8 @@ Outcome categories per fixture:
 | Category | Meaning |
 | --- | --- |
 | MATCH | Both converge and all compared values agree |
-| MISMATCH | Both converge and values differ beyond tolerance |
+| KNOWN_DIFF | Both converge and values differ beyond tolerance, for a [known reason](#known-differences) |
+| MISMATCH | Both converge and values differ beyond tolerance, with no known reason |
 | NEO_ONLY | neospice converges, ngspice 47 fails |
 | NEO_TRIVIAL | As NEO_ONLY, but neospice's solution is unexcited (about 0) |
 | NG_ONLY | ngspice 47 converges, neospice fails |
@@ -394,7 +395,23 @@ The `ngbehavior` refusals (`hs`, `lt`, `ki`, `s3`, `eg`, `spe`) have no static
 criterion: they depend on the run command, and the corpus always runs
 `-D ngbehavior=psa`, so no fixture reaches them.
 
-A compared fixture is MATCH, MISMATCH, or NG_ONLY with no criterion. An
+### Known differences
+
+The runner records every difference as MISMATCH. The report moves a MISMATCH to
+KNOWN_DIFF for one of two reasons:
+
+- `defect:<id>`: the fixture belongs to a listed ngspice 47 defect;
+- `unstable-reference`: ngspice 47's own result for the fixture is UNSTABLE, so
+  the difference does not show which simulator is wrong.
+
+Both tests ignore the neospice result, and no fixture is moved by hand. The
+report lists each KNOWN_DIFF by name with its reason. A KNOWN_DIFF still counts
+as a compared fixture that does not match, so the split does not raise
+`MATCH / compared`.
+
+### Parity counts
+
+A compared fixture is MATCH, KNOWN_DIFF, MISMATCH, or NG_ONLY with no criterion. An
 unexplained NG_ONLY counts as a failure. The report gives
 `MATCH / compared` per variant over:
 
