@@ -8,6 +8,7 @@
 #include "api/neospice.hpp"
 #include "framework/ngspice_runner.hpp"
 #include "framework/comparator.hpp"
+#include "framework/live_reference.hpp"
 
 #include <cmath>
 #include <complex>
@@ -324,4 +325,20 @@ TEST_F(ASRCValidation, PwlExtrapolatesEndSegments) {
     auto cmp = compare_dc(ng_result, cs_result, {1e-6, 1e-12});
     EXPECT_TRUE(cmp.passed)
         << "Worst: " << cmp.worst_signal << " error: " << cmp.worst_error;
+}
+
+// ============================================================================
+// The operators && and || (inpptree.c), as in examples/xspice/ghdl/mc.cir
+// ============================================================================
+
+TEST_F(ASRCValidation, DoubledLogicalOperators) {
+    live::expect_match(R"(window comparator
+.param p={(2>1 && 3>2) ? 1.5 : 0.5}
+V1 in 0 SIN 0 5 1k
+B1 inside 0 V=(V(in) > -2 && V(in) < 2) ? 5 : 0
+B2 outside 0 V=V(in) < -2 || V(in) > 2 || V(in) == 1
+R1 inside 0 {p*1k}
+R2 outside 0 1k
+)",
+                       ".tran 5u 2m");
 }

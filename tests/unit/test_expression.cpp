@@ -21,6 +21,15 @@ static double eval(const std::string& expr,
 // ============================================================
 // Basic arithmetic
 // ============================================================
+TEST(Expression, DoubledLogicalOperators) {
+    // ngspice 47 numparam writes them doubled (xpressn.c).
+    EXPECT_EQ(eval("1&&0"), 0.0);
+    EXPECT_EQ(eval("2>1 && 3>2"), 1.0);
+    EXPECT_EQ(eval("0 || 2"), 1.0);
+    EXPECT_EQ(eval("0||0"), 0.0);
+    EXPECT_EQ(eval("1 && 0 || 1"), 1.0);
+}
+
 TEST(Expression, Addition) {
     EXPECT_DOUBLE_EQ(eval("1 + 2"), 3.0);
     EXPECT_DOUBLE_EQ(eval("1.5 + 2.5"), 4.0);

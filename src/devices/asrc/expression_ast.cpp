@@ -313,6 +313,8 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_logical_or() {
         if (pos_ >= expr_.size()) break;
         if (expr_[pos_] == '|') {
             ++pos_;
+            // '||' of ngspice's B source (inpptree.c, PTlex)
+            if (pos_ < expr_.size() && expr_[pos_] == '|') ++pos_;
             auto rhs = parse_logical_xor();
             auto op = std::make_unique<ASTNode>();
             op->type = NodeType::LOGICAL_OR;
@@ -359,6 +361,8 @@ std::unique_ptr<ASTNode> ExpressionParser::parse_logical_and() {
         if (pos_ >= expr_.size()) break;
         if (expr_[pos_] == '&') {
             ++pos_;
+            // '&&' of ngspice's B source (inpptree.c, PTlex)
+            if (pos_ < expr_.size() && expr_[pos_] == '&') ++pos_;
             auto rhs = parse_equality();
             auto op = std::make_unique<ASTNode>();
             op->type = NodeType::LOGICAL_AND;

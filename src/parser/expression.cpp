@@ -157,6 +157,7 @@ private:
         double left = parse_logical_and();
         while (peek() == '|') {
             ++pos_;
+            if (pos_ < expr_.size() && expr_[pos_] == '|') ++pos_;  // '||' (xpressn.c)
             double right = parse_logical_and();
             left = (left != 0.0 || right != 0.0) ? 1.0 : 0.0;
         }
@@ -167,6 +168,7 @@ private:
         double left = parse_equality();
         while (peek() == '&') {
             ++pos_;
+            if (pos_ < expr_.size() && expr_[pos_] == '&') ++pos_;  // '&&' (xpressn.c)
             double right = parse_equality();
             left = (left != 0.0 && right != 0.0) ? 1.0 : 0.0;
         }
