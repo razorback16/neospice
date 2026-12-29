@@ -864,6 +864,10 @@ as text at each level. A tolerance compare cannot see this, but OPtran of the
 SIOV varistor models (`siov.lib`) runs down to 1e-22 s steps, where the last
 bit decides the final state.
 
+- A number on a B card has 11 significant digits (`inp_modify_exp` writes it with
+  `%18.10e`), and `v(a,b)` enters the companion current as two terms in the order
+  of the compiler: GCC `b` first, Clang `a` first. neospice does the same, so its
+  runs equal those of an ngspice from the same kind of compiler bit for bit.
 - The B-source derivative of `log10(u)` is 47's `M_LOG10E / u` (`PTF_LOG10`
   in `inpptree.c`, divided by `PTdivide`), not `1 / (u * ln 10)`.
 - numparam reads a literal with `fetchnumber` (`xpressn.c`): `sscanf "%lG"`,

@@ -33,10 +33,12 @@ device models, and interactive design tools.
   function, sensitivity, pole-zero, Fourier/THD, and measurements. Transfer
   function, sensitivity, pole-zero and Fourier are implemented but not
   reference-verified per device.
-- **Devices:** passives, sources, switches, transmission lines, diodes, BJTs,
-  JFETs, MES/HFET models, MOS1/2/3/6/9, BSIM, HiSIM, and VDMOS. Only the `V`
-  cells of the generated [support matrix](docs/support-matrix.md) (125 of 261
-  device/analysis cells) are reference-verified against ngspice 47.
+- **Devices:** every device model of a default ngspice 47 build: passives,
+  sources, switches, lossless, lossy and coupled transmission lines, diodes,
+  BJTs (Gummel-Poon, VBIC, HICUM 2), JFETs, MESFETs and HFETs, MOS1/2/3/6/9,
+  BSIM1 to BSIM4, SOI MOSFETs, HiSIM, and VDMOS. The `V` cells of the generated
+  [support matrix](docs/support-matrix.md) (177 of 360 device/analysis cells)
+  are reference-verified against ngspice 47.
 - **Digital and mixed-signal:** XSPICE digital and analog code models,
   analog/digital bridges and PSpice `U` primitives with ngspice 47's event semantics
   ([details](docs/capabilities.md#digital-and-mixed-signal-simulation)).
