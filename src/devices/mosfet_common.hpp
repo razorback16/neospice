@@ -22,6 +22,7 @@ struct ParsedMosfet : ParsedElement {
     /// ngspice 47 VDMOS instance flag enabling self-heating (vdmosset.c:401,
     /// active only when the model also gives Rthjc).
     bool thermal_flag = false;
+    bool nb_given = false;  // false on a three-terminal VDMOS card
     /// Every element-line key that is not geometry or ic (TEMP, DTEMP, OFF,
     /// DELVTO, MULU0, ...), applied through the device's own ngspice
     /// parameter table after construction, as INPdevParse does. A level

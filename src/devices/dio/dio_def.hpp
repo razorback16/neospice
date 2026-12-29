@@ -189,6 +189,11 @@ struct DIOInstance {
     double DIOgcTt;
     double DIOdIrs_dT;
     double DIOdIrssw_dT;
+    /* neospice: sidewall power derivative, which ngspice 47 stores in
+     * DIOdIth_dVdio, and the currents of the MODEINITSMSIG pass */
+    double DIOdIth_dVdioSw;
+    double DIOsmsigCurrent;
+    double DIOsmsigCurrentSW;
     double DIOdIdio_dT;
     double DIOdIdioSW_dT;
 

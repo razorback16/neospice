@@ -283,6 +283,11 @@ void Circuit::mark_internal_node(int32_t idx) {
         internal_nodes_[idx] = true;
 }
 
+void Circuit::mark_current_variable(int32_t idx) {
+    if (idx >= 0 && idx < static_cast<int32_t>(early_branch_variables_.size()))
+        early_branch_variables_[idx] = true;
+}
+
 bool Circuit::is_internal_node(int32_t idx) const {
     if (idx < 0 || idx >= static_cast<int32_t>(internal_nodes_.size()))
         return false;

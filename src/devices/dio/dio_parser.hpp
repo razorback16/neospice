@@ -7,6 +7,7 @@ namespace neospice {
 struct ParsedDiode : ParsedElement {
     int32_t anode = GROUND_INTERNAL;
     int32_t cathode = GROUND_INTERNAL;
+    std::optional<int32_t> tj;  // self-heating node, the optional third terminal
     DIODevice::Geom geom;
     double ic_vd = 0.0;
     bool ic_vd_given = false;

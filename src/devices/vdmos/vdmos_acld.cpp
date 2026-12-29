@@ -29,13 +29,10 @@ auto &mat = *ckt->acmat;
     VDMOSInstance *here;
     int xnrm;
     int xrev;
-    double xgs, xcgT;
-    double xgd, xcdT;
-    double capgs, cgT;
-    double capgd, cdT;
-    double cTt, gTtt, gTtg, gTtdp, gTtsp;
-    double GmT;
-    double xcsT, xcTt;
+    double xgs;
+    double xgd;
+    double capgs;
+    double capgd;
 
     int selfheat;
 
@@ -52,28 +49,6 @@ auto &mat = *ckt->acmat;
                 xrev=0;
             }
 
-            if (here->VDMOSmode >= 0) {
-                GmT = model->VDMOStype * here->VDMOSgmT;
-                cgT  = model->VDMOStype * here->VDMOScgT;
-                cdT  = model->VDMOStype * here->VDMOScdT;
-                // Everything is computed for m parallel instances... so scale cthj accordingly
-                cTt = here->VDMOSm * model->VDMOScthj;
-                gTtg  = here->VDMOSgtempg;
-                gTtdp = here->VDMOSgtempd;
-                gTtt  = here->VDMOSgtempT;
-                gTtsp = - (gTtg + gTtdp);
-            } else {
-                GmT = -model->VDMOStype * here->VDMOSgmT;
-                cgT  = -model->VDMOStype * here->VDMOScgT;
-                cdT  = -model->VDMOStype * here->VDMOScdT;
-                // Everything is computed for m parallel instances... so scale cthj accordingly
-                cTt = - here->VDMOSm * model->VDMOScthj;
-                gTtg  = -here->VDMOSgtempg;
-                gTtdp = -here->VDMOSgtempd;
-                gTtt  = -here->VDMOSgtempT;
-                gTtsp = gTtg + gTtdp;
-            }
-
             /*
              *     VDMOS cap model parameters
              */
@@ -83,11 +58,6 @@ auto &mat = *ckt->acmat;
                       *(ckt->CKTstate0+here->VDMOScapgd));
             xgs = capgs * ckt->CKTomega;
             xgd = capgd * ckt->CKTomega;
-
-            xcgT = cgT * ckt->CKTomega;
-            xcdT = cdT * ckt->CKTomega;
-            xcsT = -(cgT + cdT) * ckt->CKTomega;
-            xcTt = cTt * ckt->CKTomega;
 
             /* body diode */
             double gspr, geq, xceq;
@@ -144,12 +114,46 @@ auto &mat = *ckt->acmat;
                 // Everything is computed for m parallel instances... so scale gthjc and gthja accordingly
                 double gthjc = here->VDMOSm / model->VDMOSrthjc;
                 double gthca = here->VDMOSm / model->VDMOSrthca;
-               mat.add(here->VDMOSDPtempPtr, GmT);
-               mat.add(here->VDMOSSPtempPtr, -GmT);
-               mat.add(here->VDMOSTemptempPtr, gTtt + gthjc);
-               mat.add(here->VDMOSTempgpPtr, gTtg);
-               mat.add(here->VDMOSTempdpPtr, gTtdp);
-               mat.add(here->VDMOSTempspPtr, gTtsp);
+
+               /* neospice: the linearization of the dissipated power and of the
+                * currents. ngspice 47 vdmosacld.c stamps the power of the channel
+                * with the wrong sign and leaves out the power of RD, RS and the
+                * body diode, and in reverse mode it makes the heat capacitance
+                * negative (docs/source-compatibility.md). */
+               double type = model->VDMOStype;
+               double GmT = type * here->VDMOSacdId_dT;
+               double Id = here->VDMOScd;
+               double Vds = *(ckt->CKTstate0 + here->VDMOSvds);
+               double gmf = xnrm * here->VDMOSgm;   /* controlled by vgs */
+               double gmr = xrev * here->VDMOSgm;   /* controlled by vgd */
+               /* derivatives of the channel power Id*Vds */
+               double pg = type * Vds * (gmf - gmr);
+               double pdp = type * (Id + Vds * (here->VDMOSgds + gmr));
+               double psp = -(pg + pdp);
+               double pd = 2 * here->VDMOSdrainConductance * here->VDMOSacVrd;
+               double ps = 2 * here->VDMOSsourceConductance * here->VDMOSacVrs;
+               double pb = 2 * gspr * here->VDMOSacVrb;
+               double vdio = *(ckt->CKTstate0 + here->VDIOvoltage);
+               double pdio = type * (*(ckt->CKTstate0 + here->VDIOcurrent) + vdio * geq);
+               double dIdio_dT = type * here->VDMOSacdIdio_dT;
+               double pT = Vds * here->VDMOSacdId_dT
+                         + here->VDMOSacVrd * here->VDMOSacdIrd_dT
+                         + here->VDMOSacVrs * here->VDMOSacdIrs_dT
+                         + here->VDMOSacVrb * here->VDMOSacdIrb_dT
+                         + vdio * here->VDMOSacdIdio_dT;
+
+               mat.add(here->VDMOSDPtempPtr, GmT - here->VDMOSacdIrd_dT);
+               mat.add(here->VDMOSSPtempPtr, -GmT - here->VDMOSacdIrs_dT);
+               mat.add(here->VDMOSDtempPtr, here->VDMOSacdIrd_dT - dIdio_dT);
+               mat.add(here->VDMOSStempPtr, here->VDMOSacdIrs_dT + here->VDMOSacdIrb_dT);
+               mat.add(here->VDIOPosPrimetempPtr, dIdio_dT - here->VDMOSacdIrb_dT);
+               mat.add(here->VDMOSTemptempPtr, gthjc - pT);
+               mat.add(here->VDMOSTempgpPtr, -pg);
+               mat.add(here->VDMOSTempdpPtr, -pdp + pd);
+               mat.add(here->VDMOSTempspPtr, -psp + ps);
+               mat.add(here->VDMOSTempdPtr, -pd + pdio);
+               mat.add(here->VDMOSTempsPtr, -ps - pb);
+               mat.add(here->VDIOTempposPrimePtr, -pdio + pb);
                mat.add(here->VDMOSTemptcasePtr, -gthjc);
                mat.add(here->VDMOSTcasetempPtr, -gthjc);
                mat.add(here->VDMOSTcasetcasePtr, gthjc + gthca);
@@ -159,10 +163,9 @@ auto &mat = *ckt->acmat;
                mat.add(here->VDMOSDevTtpPtr, 1.0);
                mat.add(here->VDMOSTpdevTPtr, 1.0);
 
-               mat.add_imag(here->VDMOSTemptempPtr, xcTt);
-               mat.add_imag(here->VDMOSDPtempPtr, xcdT);
-               mat.add_imag(here->VDMOSSPtempPtr, xcsT);
-               mat.add_imag(here->VDMOSGPtempPtr, xcgT);
+               // Everything is computed for m parallel instances... so scale cthj accordingly
+               mat.add_imag(here->VDMOSTemptempPtr,
+                            here->VDMOSm * model->VDMOScthj * ckt->CKTomega);
             }
             if ((here->VDIOqpNode > 0) && (model->VDIOsoftRevRecParam!=0) && (here->VDIOtTransitTime!=0)) {
                 /* QP subcircuit */

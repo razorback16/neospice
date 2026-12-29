@@ -30,6 +30,24 @@ static std::string to_lower(std::string s) {
     return s;
 }
 
+// The G matrix of an AC analysis at `solution`: a CKTload in MODEINITSMSIG,
+// then the real part of each device's AC load.
+static NumericMatrix operating_point_conductances(Circuit& ckt,
+                                                  const std::vector<double>& solution) {
+    NumericMatrix G(ckt.pattern()), C(ckt.pattern());
+    std::vector<double> rhs(ckt.num_vars(), 0.0);
+    ckt.integrator_ctx.options = &ckt.options;
+    ckt.integrator_ctx.mode = MODEAC_BIT | MODEINITSMSIG_BIT;
+    struct ContextGuard {
+        explicit ContextGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
+        ~ContextGuard() { tls_integrator_ctx = nullptr; }
+    } guard(ckt.integrator_ctx);
+    for (Device* dev : ckt.device_load_order()) dev->evaluate(solution, G, rhs);
+    G.clear();
+    for (Device* dev : ckt.device_load_order()) dev->ac_stamp(solution, G, C);
+    return G;
+}
+
 TFResult solve_tf(Circuit& ckt, const std::string& output_var,
                   const std::string& input_src) {
     auto t_start = std::chrono::steady_clock::now();
@@ -101,8 +119,21 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
     // 3. tfanal.c:140-156 calls SMPsolve on the factorization CKTop left
     //    behind: the matrix of the last Newton iteration with only the
     //    CKTdiagGmin of that iteration added.  The solver already holds that
-    //    factorization, so no Jacobian is rebuilt here.
+    //    factorization, so no Jacobian is rebuilt here, except for a circuit
+    //    with a device whose load matrix is not the derivative of its currents
+    //    (docs/source-compatibility.md).
     // ---------------------------------------------------------------
+    NeoSolver exact;
+    ISolver* factors = solver.get();
+    if (std::any_of(ckt.devices().begin(), ckt.devices().end(),
+                    [](const auto& dev) { return dev->approximate_jacobian(); })) {
+        const NumericMatrix G = operating_point_conductances(ckt, solution);
+        exact.symbolic(pattern);
+        if (exact.numeric(pattern, G))  // true when singular
+            throw SimulationError("TF: singular matrix", op_status);
+        factors = &exact;
+    }
+
     // ---------------------------------------------------------------
     // 4. Find the input source
     // ---------------------------------------------------------------
@@ -198,7 +229,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
         rhs1[insrc] += 1.0;
     }
 
-    solver->solve(rhs1);
+    factors->solve(rhs1);
 
     // Transfer function
     if (out_is_voltage) {
@@ -255,7 +286,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
         rhs2[out_branch] += 1.0;
     }
 
-    solver->solve(rhs2);
+    factors->solve(rhs2);
 
     // Output impedance
     if (out_is_voltage) {

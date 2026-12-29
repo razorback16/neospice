@@ -303,6 +303,7 @@ add_subdirectory(devices/hisimhv1)
 add_subdirectory(devices/mos_default_wl)
 add_subdirectory(devices/bsimsoi)
 add_subdirectory(devices/vdmos)
+add_subdirectory(devices/self_heating)
 
 # Required corpus regression; its PSpice mode stays in its own process.
 add_executable(test_rff70n06 unit/test_rff70n06.cpp framework/ngspice_runner.cpp)

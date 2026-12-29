@@ -36,11 +36,13 @@ public:
     };
 
     static std::unique_ptr<VDMOSDevice> make(
-        std::string name, int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_tj, int32_t n_tc,
+        std::string name, int32_t n_d, int32_t n_g, int32_t n_s,
+        std::optional<int32_t> n_tj, std::optional<int32_t> n_tc,
         const Geom& geom, VDMOSModelCard& shared_card);
 
     // Device interface
     void declare_internal_nodes(Circuit& ckt) override;
+    bool approximate_jacobian() const override { return self_heating(); }
     void stamp_pattern(SparsityBuilder& builder) const override;
     void set_uic_initial_conditions(double* rhs) override;
     void assign_offsets(const SparsityPattern& pattern) override;
@@ -68,6 +70,11 @@ public:
         double freq, const std::vector<double>& dc_solution) const override;
 
 private:
+    bool self_heating() const {
+        return inst_.VDMOSthermal && model_->VDMOSrthjcGiven;
+    }
+    void compute_thermal_derivatives(const std::vector<double>& voltages,
+                                     const NumericMatrix& pattern);
     void run_ac_load(UcbAcMatrix& target, double omega);
     explicit VDMOSDevice(std::string name) : Device(std::move(name)) {}
 
@@ -84,7 +91,7 @@ private:
 
     mutable bool temp_done_ = false;
     mutable int last_noncon_ = 0;
-    bool diode_conv_test(const double* rhs_old, int rhs_old_size) const;
+    bool diode_conv_test(double deldelTemp) const;
     bool last_diode_converged_ = true;
     double last_reltol_ = 1e-3;
     double last_abstol_ = 1e-12;

@@ -48,9 +48,10 @@ DIOModelCard::~DIOModelCard() = default;
 std::unique_ptr<DIODevice>
 DIODevice::make(std::string name,
         int32_t n_pos, int32_t n_neg,
-        const Geom& geom, DIOModelCard& shared_card) {
+        const Geom& geom, DIOModelCard& shared_card, std::optional<int32_t> n_tj) {
     std::unique_ptr<DIODevice> dev(new DIODevice(std::move(name)));
     dev->ext_nodes_ = {n_pos, n_neg};
+    if (n_tj) dev->ext_nodes_.push_back(*n_tj);
     dev->model_ = &shared_card.ucb;
 
     auto& inst = dev->inst_;
@@ -81,9 +82,9 @@ DIODevice::make(std::string name,
     inst.DIOwidthPoly = geom.wp;
     inst.DIOwidthPolyGiven = geom.wp_given ? 1 : 0;
     inst.DIOoff = geom.off ? 1 : 0;
-    // Self-heating (THERMAL) is rejected by the parser: no temperature node.
-    inst.DIOtempNode = 0;
-    inst.DIOthermal = 0;
+    // INP2D leaves -1 for a node the card does not name.
+    inst.DIOtempNode = n_tj ? neo_to_ucb(*n_tj) : -1;
+    inst.DIOthermal = geom.thermal ? 1 : 0;
     if (geom.temp) {
         inst.DIOtemp = *geom.temp + 273.15;
         inst.DIOtempGiven = 1;
@@ -102,7 +103,7 @@ DIODevice::make(std::string name,
 
     // Remember the widest real node index for ghost array sizing.
     int32_t widest = -1;
-    for (int32_t n : {n_pos, n_neg}) if (n > widest) widest = n;
+    for (int32_t n : dev->ext_nodes_) if (n > widest) widest = n;
     dev->max_neo_node_ = widest;
 
     return dev;
@@ -302,6 +303,67 @@ void DIODevice::evaluate(const std::vector<double>& voltages,
 }
 
 // ---------------------------------------------------------------------------
+// thermal_derivatives — temperature derivatives of the branch currents at the
+// operating point, for ac_stamp().
+//
+// The derivatives that dioload.c forms for its Newton matrix leave out terms
+// (docs/source-compatibility.md). A wrong matrix entry does not move the
+// solution of the Newton iteration, but it is the result of an AC analysis.
+// These are fourth-order central differences of the currents that DIOload
+// computes in its MODEINITSMSIG pass.
+// ---------------------------------------------------------------------------
+DIODevice::ThermalDerivatives DIODevice::thermal_derivatives(NumericMatrix& unused) {
+    ThermalDerivatives d;
+    std::vector<double> state(state0_ + state_base_, state0_ + state_base_ + DIOnumStates);
+    std::vector<double> nodes(static_cast<std::size_t>(max_neo_node_) + 2, 0.0);
+    const double delTemp = state[inst_.DIOdeltemp - state_base_];
+
+    Shim::Ckt ckt;
+    ckt.CKTmode = 0x10 | 0x800;  // MODEDCOP | MODEINITSMSIG
+    ckt.CKTorder = 1;
+    // No other simulation option changes the temperature derivatives.
+    const SimOptions defaults;
+    ckt.CKTgmin = defaults.gmin;
+    ckt.CKTabstol = defaults.abstol;
+    ckt.CKTvoltTol = defaults.vntol;
+    // DIOtempUpdate iterates the breakdown voltage to this tolerance.
+    ckt.CKTreltol = 1e-12;
+    ckt.CKTstate0 = ckt.CKTstate1 = ckt.CKTstate2 = state.data();
+    ckt.CKTrhs = ckt.CKTrhsOld = nodes.data();
+    ckt.mat = &unused;  // the MODEINITSMSIG pass loads no matrix
+
+    const int32_t base = inst_.DIOstate;
+    inst_.DIOstate = 0;
+    const auto load_at = [&](double temp) {
+        state[inst_.DIOdeltemp] = temp;
+        UCB_SPLICE_INSTANCE(DIO);
+        DIOload(model_, &ckt);
+        UCB_UNSPLICE_INSTANCE(DIO);
+    };
+    double dg = 0.0, dgsw = 0.0;
+    central_difference([&](double offset, double weight) {
+        load_at(delTemp + offset);
+        d.dIdio_dT += weight * inst_.DIOsmsigCurrent;
+        d.dIdioSw_dT += weight * inst_.DIOsmsigCurrentSW;
+        dg += weight * inst_.DIOtConductance;
+        dgsw += weight * inst_.DIOtConductanceSW;
+    });
+    // Leave the instance at its own temperature.
+    ckt.CKTreltol = defaults.reltol;
+    load_at(delTemp);
+    inst_.DIOstate = base;
+
+    if (inst_.DIOtConductance != 0.0)
+        d.vrs = inst_.DIOdIth_dVrs / (2.0 * inst_.DIOtConductance);
+    d.dIrs_dT = d.vrs * dg;
+    if (model_->DIOresistSWGiven && inst_.DIOtConductanceSW != 0.0) {
+        d.vrssw = inst_.DIOdIth_dVrssw / (2.0 * inst_.DIOtConductanceSW);
+        d.dIrssw_dT = d.vrssw * dgsw;
+    }
+    return d;
+}
+
+// ---------------------------------------------------------------------------
 // ac_stamp — ngspice 47 dioacld.c, split into G and C. The C entries are the
 // coefficients of j*omega in the reference's imaginary stamps.
 // ---------------------------------------------------------------------------
@@ -341,8 +403,35 @@ void DIODevice::ac_stamp(const std::vector<double>& /*voltages*/,
         add_G(inst_.DIOposSwPrimeNegPtr,        -geq);
         add_C(inst_.DIOposSwPrimeNegPtr,        -xceq);
     }
-    // Self-heating is rejected at parse time (no temperature node), so the
-    // dioacld.c selfheat block never applies.
+    if (self_heating()) {
+        // The heat capacitance is CTH0; dioacld.c uses the capacitor current
+        // of the last load, zero after an operating point. It also writes the
+        // bottom junction's terms into the sidewall branch
+        // (docs/source-compatibility.md).
+        const ThermalDerivatives d = thermal_derivatives(G);
+        const double dIth_dVrs = inst_.DIOdIth_dVrs;
+        const double dIth_dVdio = inst_.DIOdIth_dVdio;
+        double dIth_dT = d.vrs * d.dIrs_dT + s0[inst_.DIOvoltage] * d.dIdio_dT;
+        add_G(inst_.DIOtempPosPtr,      -dIth_dVrs);
+        add_G(inst_.DIOtempPosPrimePtr, -dIth_dVdio + dIth_dVrs);
+        add_G(inst_.DIOtempNegPtr,      dIth_dVdio);
+        add_G(inst_.DIOposTempPtr,      d.dIrs_dT);
+        add_G(inst_.DIOposPrimeTempPtr, d.dIdio_dT - d.dIrs_dT);
+        add_G(inst_.DIOnegTempPtr,      -d.dIdio_dT);
+        if (model_->DIOresistSWGiven) {
+            const double dIth_dVrssw = inst_.DIOdIth_dVrssw;
+            const double dIth_dVdioSw = inst_.DIOdIth_dVdioSw;
+            dIth_dT += d.vrssw * d.dIrssw_dT + s0[inst_.DIOvoltageSW] * d.dIdioSw_dT;
+            add_G(inst_.DIOtempPosPtr,        -dIth_dVrssw);
+            add_G(inst_.DIOtempPosSwPrimePtr, -dIth_dVdioSw + dIth_dVrssw);
+            add_G(inst_.DIOtempNegPtr,        dIth_dVdioSw);
+            add_G(inst_.DIOposTempPtr,        d.dIrssw_dT);
+            add_G(inst_.DIOposSwPrimeTempPtr, d.dIdioSw_dT - d.dIrssw_dT);
+            add_G(inst_.DIOnegTempPtr,        -d.dIdioSw_dT);
+        }
+        add_G(inst_.DIOtempTempPtr, -dIth_dT + 1 / model_->DIOrth0);
+        add_C(inst_.DIOtempTempPtr, model_->DIOcth0);
+    }
     if (inst_.DIOqpNode > 0 && model_->DIOsoftRevRecParam != 0 &&
         inst_.DIOtTransitTime != 0) {
         const double gdres = s0[inst_.DIOresConduct];
@@ -380,15 +469,16 @@ double DIODevice::compute_trunc(const IntegratorCtx& ctx,
 }
 
 // ---------------------------------------------------------------------------
-// conv_test — ngspice 47 dioconv.c. Self-heating is never active here, so
-// delTemp is zero.
+// conv_test — ngspice 47 dioconv.c.
 // ---------------------------------------------------------------------------
 bool DIODevice::conv_test(const double* rhs_old, int rhs_old_size,
                           const SimOptions& opts) const {
     if (!rhs_old || !state0_) return true;
 
     const double* s0 = state0_;
-    const double deldelTemp = 0.0 - s0[inst_.DIOdeltemp];
+    const double delTemp =
+        self_heating() ? rhs_value(rhs_old, rhs_old_size, inst_.DIOtempNode) : 0.0;
+    const double deldelTemp = delTemp - s0[inst_.DIOdeltemp];
     const double vd = rhs_value(rhs_old, rhs_old_size, inst_.DIOposPrimeNode) -
                       rhs_value(rhs_old, rhs_old_size, inst_.DIOnegNode);
     double delvd = vd - s0[inst_.DIOvoltage];
@@ -459,6 +549,7 @@ std::optional<double> DIODevice::query_param(const std::string& name) const {
     if (key == "wp") return inst_.DIOwidthPoly;
     if (key == "ic") return inst_.DIOinitCond;
     if (key == "off") return static_cast<double>(inst_.DIOoff);
+    if (key == "thermal") return static_cast<double>(inst_.DIOthermal);
     if (key == "temp") return inst_.DIOtemp - 273.15;
     if (key == "dtemp") return inst_.DIOdtemp;
 

@@ -54,16 +54,19 @@ public:
         double lm = 0.0, lp = 0.0, wm = 0.0, wp = 0.0;
         bool lm_given = false, lp_given = false, wm_given = false, wp_given = false;
         bool off = false;            // OFF: junction starts off (MODEINITJCT/INITFIX)
+        bool thermal = false;        // THERMAL: self-heating with a tj node and RTH0
         std::optional<double> temp;  // Instance temperature in degrees Celsius.
         std::optional<double> dtemp; // Offset from circuit/model temperature.
     };
 
     static std::unique_ptr<DIODevice> make(
         std::string name, int32_t n_pos, int32_t n_neg,
-        const Geom& geom, DIOModelCard& shared_card);
+        const Geom& geom, DIOModelCard& shared_card,
+        std::optional<int32_t> n_tj = std::nullopt);
 
     // Device interface
     void declare_internal_nodes(Circuit& ckt) override;
+    bool approximate_jacobian() const override { return self_heating(); }
     void stamp_pattern(SparsityBuilder& builder) const override;
     void set_uic_initial_conditions(double* rhs) override;
     void assign_offsets(const SparsityPattern& pattern) override;
@@ -108,6 +111,17 @@ private:
     mutable bool temp_done_ = false;
     mutable int last_noncon_ = 0;
     mutable bool last_conv_converged_ = true;
+
+    bool self_heating() const {
+        return inst_.DIOtempNode > 0 && inst_.DIOthermal && model_->DIOrth0Given;
+    }
+
+    struct ThermalDerivatives {
+        double vrs = 0.0, vrssw = 0.0;            // voltages of RS and RSW
+        double dIrs_dT = 0.0, dIrssw_dT = 0.0;    // currents of RS and RSW
+        double dIdio_dT = 0.0, dIdioSw_dT = 0.0;  // junction currents
+    };
+    ThermalDerivatives thermal_derivatives(NumericMatrix& unused);
 
     bool conv_test(const double* rhs_old, int rhs_old_size, const SimOptions& opts) const;
 

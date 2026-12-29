@@ -43,8 +43,12 @@ void register_dio(DeviceRegistry& reg) {
             given("wm", geom.wm, geom.wm_given);
             given("wp", geom.wp, geom.wp_given);
             if (auto it = params.find("off"); it != params.end()) geom.off = it->second != 0.0;
+            if (auto it = params.find("thermal"); it != params.end())
+                geom.thermal = it->second != 0.0;
+            std::optional<int32_t> tj;
+            if (nodes.size() > 2) tj = nodes[2];
             return DIODevice::make(std::string(name), nodes[0], nodes[1],
-                                   geom, *h->card);
+                                   geom, *h->card, tj);
         }
     });
 }

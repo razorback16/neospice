@@ -43,7 +43,8 @@ VDMOSModelCard::~VDMOSModelCard() = default;
 // ---------------------------------------------------------------------------
 std::unique_ptr<VDMOSDevice>
 VDMOSDevice::make(std::string name,
-        int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_tj, int32_t n_tc,
+        int32_t n_d, int32_t n_g, int32_t n_s,
+        std::optional<int32_t> n_tj, std::optional<int32_t> n_tc,
         const Geom& geom, VDMOSModelCard& shared_card) {
     std::unique_ptr<VDMOSDevice> dev(new VDMOSDevice(std::move(name)));
     dev->model_ = &shared_card.ucb;
@@ -56,8 +57,9 @@ VDMOSDevice::make(std::string name,
     inst.VDMOSdNode = neo_to_ucb(n_d);
     inst.VDMOSgNode = neo_to_ucb(n_g);
     inst.VDMOSsNode = neo_to_ucb(n_s);
-    inst.VDMOStempNode = neo_to_ucb(n_tj);
-    inst.VDMOStcaseNode = neo_to_ucb(n_tc);
+    // INP2M leaves -1 for a node the card does not name.
+    inst.VDMOStempNode = n_tj ? neo_to_ucb(*n_tj) : -1;
+    inst.VDMOStcaseNode = n_tc ? neo_to_ucb(*n_tc) : -1;
 
     // Geometry.
     inst.VDMOSm = geom.M;
@@ -69,7 +71,8 @@ VDMOSDevice::make(std::string name,
 
     // Remember the widest real node index for ghost array sizing.
     int32_t widest = -1;
-    for (int32_t n : {n_d, n_g, n_s, n_tj, n_tc}) if (n > widest) widest = n;
+    for (int32_t n : {n_d, n_g, n_s, n_tj.value_or(GROUND_INTERNAL),
+                      n_tc.value_or(GROUND_INTERNAL)}) if (n > widest) widest = n;
     dev->max_neo_node_ = widest;
 
     return dev;
@@ -91,6 +94,8 @@ void VDMOSDevice::declare_internal_nodes(Circuit& ckt) {
             return rc;
         },
         "VDMOSsetup", journal_, max_neo_node_);
+    // vdmosset.c makes the branch of the ambient source with CKTmkCur.
+    if (inst_.VDMOSvdevTbranch > 0) ckt.mark_current_variable(inst_.VDMOSvdevTbranch - 1);
     ghost_rhs_.clear();  // evaluate() lists the nodes again
 }
 
@@ -192,7 +197,7 @@ void VDMOSDevice::bind_ghost_nodes(int n_ghost) {
     for (int n : {inst_.VDMOSdNode, inst_.VDMOSgNode, inst_.VDMOSsNode,
                   inst_.VDMOStempNode, inst_.VDMOStcaseNode,
                   inst_.VDMOSdNodePrime, inst_.VDMOSsNodePrime,
-                  inst_.VDMOSgNodePrime, inst_.VDMOStNodePrime,
+                  inst_.VDMOSgNodePrime, inst_.VDMOStNodePrime, inst_.VDMOSvdevTbranch,
                   inst_.VDIOposPrimeNode, inst_.VDIOqpNode})
         if (n > 0 && n < n_ghost) ghost_nodes_.push_back(n);
     std::sort(ghost_nodes_.begin(), ghost_nodes_.end());
@@ -247,6 +252,7 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
         ckt.CKTabstol  = sim_opts->abstol;
         ckt.CKTvoltTol = sim_opts->vntol;
         ckt.CKTbypass  = 0;
+        ckt.CKTsrcFact = sim_opts->src_fact;
     }
     ckt.CKTnoncon  = 0;
 
@@ -290,7 +296,7 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
     last_noncon_ = ckt.CKTnoncon;
     last_reltol_ = sim_opts->reltol;
     last_abstol_ = sim_opts->abstol;
-    last_diode_converged_ = diode_conv_test(ckt.CKTrhsOld, n_ghost);
+    last_diode_converged_ = diode_conv_test(0.0);
 
     // Fold ghost rhs contributions back into the real rhs.
     for (int32_t k : ghost_nodes_) {
@@ -303,6 +309,12 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
 // vdmos_acld.cpp. ac_stamp() runs it at omega = 1: real parts into G and
 // imaginary parts into C (see devices/ucb_ac_matrix.hpp).
 // Every imaginary part in vdmosacld.c is a capacitance times omega.
+//
+// compute_thermal_derivatives() fills the temperature derivatives that the
+// self-heating terms of VDMOSacLoad use: fourth-order central differences of
+// the currents and conductances that VDMOSload computes in its MODEINITSMSIG
+// pass. The derivatives that vdmosload.c forms for its Newton matrix leave out
+// terms (docs/source-compatibility.md).
 // ---------------------------------------------------------------------------
 void VDMOSDevice::run_ac_load(UcbAcMatrix& target, double omega) {
     Shim::Ckt ckt;
@@ -314,9 +326,67 @@ void VDMOSDevice::run_ac_load(UcbAcMatrix& target, double omega) {
     UCB_UNSPLICE_INSTANCE(VDMOS);
 }
 
-void VDMOSDevice::ac_stamp(const std::vector<double>& /*voltages*/,
+void VDMOSDevice::compute_thermal_derivatives(const std::vector<double>& voltages,
+                                              const NumericMatrix& pattern) {
+    std::vector<double> state(state0_ + state_base_, state0_ + state_base_ + VDMOSnumStates);
+    std::vector<double> nodes(static_cast<std::size_t>(max_neo_node_) + 2, 0.0);
+    std::vector<double> rhs(nodes.size(), 0.0);
+    for (std::size_t k = 1; k < nodes.size() && k <= voltages.size(); ++k)
+        nodes[k] = voltages[k - 1];
+    NumericMatrix scratch = pattern;  // takes the stamps of the loads below
+    const double delTemp = state[inst_.VDMOSdelTemp - state_base_];
+
+    Shim::Ckt ckt;
+    ckt.CKTmode = 0x10 | 0x800;  // MODEDCOP | MODEINITSMSIG
+    ckt.CKTorder = 1;
+    // No other simulation option changes the temperature derivatives.
+    const SimOptions defaults;
+    ckt.CKTgmin = defaults.gmin;
+    ckt.CKTabstol = defaults.abstol;
+    ckt.CKTvoltTol = defaults.vntol;
+    // VDMOStempUpdate iterates the breakdown voltage to this tolerance.
+    ckt.CKTreltol = 1e-12;
+    ckt.CKTstate0 = ckt.CKTstate1 = ckt.CKTstate2 = state.data();
+    ckt.CKTrhs = rhs.data();
+    ckt.CKTrhsOld = nodes.data();
+    ckt.mat = &scratch;
+
+    const int32_t base = inst_.VDMOSstates;
+    inst_.VDMOSstates = 0;
+    const auto load_at = [&](double temp) {
+        state[inst_.VDMOSdelTemp] = temp;
+        UCB_SPLICE_INSTANCE(VDMOS);
+        VDMOSload(model_, &ckt);
+        UCB_UNSPLICE_INSTANCE(VDMOS);
+    };
+    double dcd = 0.0, dgd = 0.0, dgs = 0.0, dgb = 0.0, didio = 0.0;
+    central_difference([&](double offset, double weight) {
+        load_at(delTemp + offset);
+        dcd += weight * inst_.VDMOScd;
+        dgd += weight * inst_.VDMOSdrainConductance;
+        dgs += weight * inst_.VDMOSsourceConductance;
+        dgb += weight * inst_.VDIOtConductance;
+        didio += weight * inst_.VDIOsmsigCurrent;
+    });
+    // Leave the instance at its own temperature.
+    ckt.CKTreltol = defaults.reltol;
+    load_at(delTemp);
+    inst_.VDMOSstates = base;
+
+    inst_.VDMOSacVrd = nodes[inst_.VDMOSdNode] - nodes[inst_.VDMOSdNodePrime];
+    inst_.VDMOSacVrs = nodes[inst_.VDMOSsNode] - nodes[inst_.VDMOSsNodePrime];
+    inst_.VDMOSacVrb = nodes[inst_.VDMOSsNode] - nodes[inst_.VDIOposPrimeNode];
+    inst_.VDMOSacdId_dT = dcd;
+    inst_.VDMOSacdIrd_dT = inst_.VDMOSacVrd * dgd;
+    inst_.VDMOSacdIrs_dT = inst_.VDMOSacVrs * dgs;
+    inst_.VDMOSacdIrb_dT = inst_.VDMOSacVrb * dgb;
+    inst_.VDMOSacdIdio_dT = didio;
+}
+
+void VDMOSDevice::ac_stamp(const std::vector<double>& voltages,
                      NumericMatrix& G, NumericMatrix& C) {
     if (!state0_) return;
+    if (self_heating()) compute_thermal_derivatives(voltages, G);
     ucb_ac_stamp_split(G, C,
                        [this](UcbAcMatrix& target, double w) { run_ac_load(target, w); });
 }
@@ -362,14 +432,17 @@ double vdmos_rhs_value(const double* rhs, int size, int node) {
 
 } // namespace
 
-bool VDMOSDevice::diode_conv_test(const double* rhs_old, int rhs_old_size) const {
-    if (!rhs_old || !state0_ || !model_) return true;
-    // Self-heating is rejected at parse time, so deldelTemp is zero.
+bool VDMOSDevice::diode_conv_test(double deldelTemp) const {
+    if (!state0_ || !model_) return true;
+    // The arrays of the last load hold CKTrhsOld.
+    const double* rhs_old = ghost_voltages_.data();
+    const int rhs_old_size = static_cast<int>(ghost_voltages_.size());
     const double vd = model_->VDMOStype *
         (vdmos_rhs_value(rhs_old, rhs_old_size, inst_.VDIOposPrimeNode) -
          vdmos_rhs_value(rhs_old, rhs_old_size, inst_.VDMOSdNode));
     const double delvd = vd - state0_[inst_.VDIOvoltage];
-    const double cdhat = state0_[inst_.VDIOcurrent] + state0_[inst_.VDIOconduct] * delvd;
+    const double cdhat = state0_[inst_.VDIOcurrent] + state0_[inst_.VDIOconduct] * delvd +
+                         state0_[inst_.VDIOdIdio_dT] * deldelTemp;
     const double cd = state0_[inst_.VDIOcurrent];
     const double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(cd)) + last_abstol_;
     return !(std::abs(cdhat - cd) > tol);
@@ -394,12 +467,20 @@ bool VDMOSDevice::device_converged(const std::vector<double>& solution) const {
     const double delvds = vds - state0_[inst_.VDMOSvds];
     const double delvgd = vgd - vgdo;
 
+    const double deldelTemp =
+        self_heating() ? vdmos_solution_value(solution, inst_.VDMOStempNode) -
+                             state0_[inst_.VDMOSdelTemp]
+                       : 0.0;
+
     const double cdhat = (inst_.VDMOSmode >= 0)
-        ? inst_.VDMOScd - inst_.VDMOSgm * delvgs + inst_.VDMOSgds * delvds
-        : inst_.VDMOScd - inst_.VDMOSgm * delvgd + inst_.VDMOSgds * delvds;
+        ? inst_.VDMOScd - inst_.VDMOSgm * delvgs + inst_.VDMOSgds * delvds +
+              inst_.VDMOSgmT * deldelTemp
+        : inst_.VDMOScd - inst_.VDMOSgm * delvgd + inst_.VDMOSgds * delvds +
+              inst_.VDMOSgmT * deldelTemp;
     const double tol = last_reltol_ * std::max(std::abs(cdhat), std::abs(inst_.VDMOScd)) +
                        last_abstol_;
     if (std::abs(cdhat - inst_.VDMOScd) >= tol) return false;
+    if (self_heating()) return diode_conv_test(deldelTemp);
     return last_diode_converged_;
 }
 

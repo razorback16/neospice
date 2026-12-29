@@ -2059,6 +2059,38 @@ static void pspice_substrate_compat(std::vector<TokenizedLine>& lines, bool whol
     }
 }
 
+// ngspice 47 inp_vdmos_model (inpcom.c:8707-8766): in a deck with a VDMOS
+// model, the first M card that holds the word "thermal" needs a VDMOS model
+// name after five nodes, or no circuit is loaded. The cards after it are not
+// tested. The card is not tied to VDMOS: an M card of another model with that
+// text fails here as well.
+static void check_vdmos_thermal_card(const std::vector<TokenizedLine>& lines) {
+    std::vector<std::string> models;
+    for (const auto& line : lines)
+        if (line.tokens.size() > 2 && iequals(line.tokens[0], ".model") &&
+            to_lower(line.tokens[2]).compare(0, 5, "vdmos") == 0)
+            models.push_back(to_lower(line.tokens[1]));
+    if (models.empty()) return;
+    for (const auto& line : lines) {
+        const auto& tokens = line.tokens;
+        if (tokens.empty() || tokens[0].empty() || (tokens[0][0] != 'm' && tokens[0][0] != 'M'))
+            continue;
+        if (std::none_of(tokens.begin(), tokens.end(), [](const std::string& t) {
+                return to_lower(t).find("thermal") != std::string::npos;
+            }))
+            continue;
+        if (tokens.size() > 6) {
+            const std::string name = to_lower(tokens[6]);
+            for (const auto& model : models)
+                if (model.compare(0, name.size(), name) == 0) return;
+        }
+        throw ParseError("Line " + std::to_string(line.line_number) + ": '" + tokens[0] +
+                         "': we need exactly 5 nodes, drain, gate, source, tjunction, tcase, "
+                         "in the first VDMOS instance line with the thermal flag; no circuit "
+                         "loaded");
+    }
+}
+
 PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     PreparedNetlist prepared;
     prepared.infile_path = infile_path_;
@@ -2124,6 +2156,7 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     // inp_spsource runs inp_casefix on every card after inp_readall and
     // before subcircuit expansion (inp.c:813-817).
     casefix_cards(prepared.lines);
+    check_vdmos_thermal_card(prepared.lines);
     pass0_extract_subcircuits(prepared.lines, prepared.subcircuit_defs);
     return prepared;
 }

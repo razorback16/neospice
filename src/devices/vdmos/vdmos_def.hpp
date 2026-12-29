@@ -114,6 +114,13 @@ struct VDMOSInstance {
     double VDMOScdT;
     double VDMOScth;         /* current alias power */
 
+    /* neospice: operating-point values for the self-heating terms of the AC
+     * load (VDMOSDevice::compute_thermal_derivatives) */
+    double VDIOsmsigCurrent;    /* body-diode current of the MODEINITSMSIG pass */
+    double VDMOSacVrd, VDMOSacVrs, VDMOSacVrb;    /* voltages of RD, RS and RB */
+    double VDMOSacdId_dT;       /* dVDMOScd/dT */
+    double VDMOSacdIrd_dT, VDMOSacdIrs_dT, VDMOSacdIrb_dT, VDMOSacdIdio_dT;
+
 /*
  * naming convention:
  * x = vgs

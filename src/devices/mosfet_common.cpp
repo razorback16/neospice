@@ -161,6 +161,7 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
     m->ng          = ctx.node(tokens[2]);
     m->ns          = ctx.node(tokens[3]);
     m->nb          = three_terminals ? GROUND_INTERNAL : ctx.node(tokens[4]);
+    m->nb_given    = !three_terminals;
     m->line_number = ctx.line_number;
 
     // Detect 5- or 6-terminal M-cards by scanning forward from
@@ -274,7 +275,7 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
             else if (flag == "tnodeout") m->instance_options.emplace_back("tnodeout", 1.0);
             continue;  // bare token, no associated value
         }
-        if (key == "tnodeout") {
+        if (key == "tnodeout" || key == "thermal") {
             // IF_FLAG: INPgetValue consumes no value, so INPdevParse reads
             // the value as the next parameter name and rejects it.
             ctx.error("unknown parameter (" + valstr + ")");
@@ -424,34 +425,21 @@ void resolve_mosfets(
                     rethrow_at_line(e, m.line_number);
                 }
             }
-            // ngspice 47 activates self-heating exactly when the instance
-            // carries the `thermal` flag and the model gives Rthjc
-            // (vdmosset.c:401, vdmosload.c:87); otherwise it grounds Tj and
-            // Tcase, which the isothermal adapter below reproduces. neospice
-            // does not solve the thermal network, so the self-heating form must
-            // fail here rather than return a converged operating point with
-            // v(Tj) = v(Tcase) = 0 while ngspice reports the true junction and
-            // case temperatures.
-            if (m.thermal_flag && card_it->second->ucb.VDMOSrthjcGiven) {
-                throw ParseError(
-                    "Line " + std::to_string(m.line_number) + ": VDMOS '" +
-                    m.name + "': self-heating (instance flag 'thermal' with "
-                    "model Rthjc) is not implemented; see "
-                    "docs/vdmos-compatibility.md");
-            }
-
             VDMOSDevice::Geom vdmos_geom;
             vdmos_geom.M = m.geom.M;
             // ngspice VDMOS M-card node order: drain, gate, source, [Tj], [Tcase].
-            // Optional thermal terminals occupy nb/nsub in ParsedMosfet.
-            // Without self-heating ngspice grounds Tj and Tcase, so omitted and
-            // supplied thermal terminals alike are grounded here.
-            int32_t n_tj = m.nb;
-            int32_t n_tc = m.nsub_given ? m.nsub : GROUND_INTERNAL;
+            // Optional thermal terminals occupy nb/nsub in ParsedMosfet. The
+            // setup makes a node for a terminal the card omits when the
+            // instance has the `thermal` flag and the model gives Rthjc; without
+            // self-heating it grounds both.
+            std::optional<int32_t> n_tj, n_tc;
+            if (m.nb_given) n_tj = m.nb;
+            if (m.nsub_given) n_tc = m.nsub;
             auto dev = VDMOSDevice::make(m.name, m.nd, m.ng, m.ns, n_tj, n_tc,
                                          vdmos_geom, *card_it->second);
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
             apply_mos_instance_options(*dev, *card_it->second, m);
+            if (m.thermal_flag) (void)dev->set_instance_param("thermal", 1.0);
             // VDMOS IC is the vector (VDS, VGS) (vdmospar.c); a third entry is
             // rejected there.
             if (m.ic_vbs_given)

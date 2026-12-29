@@ -39,12 +39,22 @@ void label_columns(Result& r, Voltages& voltages, Currents& currents) {
     }
 }
 
+// The vectors of the nodes a device makes in its setup (m1#gate), which
+// neospice keeps private.
+template <class Map>
+void erase_internal_nodes(Map& voltages) {
+    std::erase_if(voltages, [](const auto& item) {
+        return item.first.find('#') != std::string::npos;
+    });
+}
+
 // `circuit` is a deck without its analysis card and .end; `analysis` is one
-// .op, .dc, .ac or .tran card (options cards may precede it). The time points
-// must be equal bit for bit and the vector names the same; `tol` bounds the
-// values. The title line of the messages names the deck.
+// .op, .dc, .ac, .tran or .noise card (options cards may precede it). The time
+// points must be equal bit for bit and the vector names the same; `tol` bounds
+// the values. `internal_nodes` false leaves the internal device nodes of the
+// reference out. The title line of the messages names the deck.
 inline void expect_match(const std::string& circuit, const std::string& analysis,
-                         Tolerance tol = {1e-12, 1e-18}) {
+                         Tolerance tol = {1e-12, 1e-18}, bool internal_nodes = true) {
     const std::string title = circuit.substr(0, circuit.find('\n')) + " / " + analysis;
     SCOPED_TRACE(title);
     static int serial = 0;
@@ -72,7 +82,8 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
     };
     try {
         if (kind == ".op") {
-            const auto expected = ngspice.run_dc(path);
+            auto expected = ngspice.run_dc(path);
+            if (!internal_nodes) erase_internal_nodes(expected.node_voltages);
             auto ckt = sim.load(path);
             const auto run = sim.run(ckt);
             ASSERT_TRUE(std::holds_alternative<DCResult>(run.analysis));
@@ -80,7 +91,8 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
             label_columns(actual, actual.node_voltages, actual.branch_currents);
             check(compare_dc(expected, actual, tol));
         } else if (kind == ".dc") {
-            const auto expected = ngspice.run_dc_sweep(path);
+            auto expected = ngspice.run_dc_sweep(path);
+            if (!internal_nodes) erase_internal_nodes(expected.voltages);
             ASSERT_FALSE(expected.sweep_values.empty()) << ngspice.diagnostics();
             auto ckt = sim.load(path);
             const auto run = sim.run(ckt);
@@ -90,7 +102,8 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
             EXPECT_EQ(actual.signal_names(), expected.signal_names());
             check(compare_dc_sweep(expected, actual, tol));
         } else if (kind == ".ac") {
-            const auto expected = ngspice.run_ac(path);
+            auto expected = ngspice.run_ac(path);
+            if (!internal_nodes) erase_internal_nodes(expected.voltages);
             ASSERT_FALSE(expected.frequency.empty()) << ngspice.diagnostics();
             auto ckt = sim.load(path);
             const auto run = sim.run(ckt);
@@ -100,7 +113,8 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
             EXPECT_EQ(actual.signal_names(), expected.signal_names());
             check(compare_ac(expected, actual, tol));
         } else if (kind == ".tran") {
-            const auto expected = ngspice.run_transient(path);
+            auto expected = ngspice.run_transient(path);
+            if (!internal_nodes) erase_internal_nodes(expected.voltages);
             ASSERT_FALSE(expected.time.empty()) << ngspice.diagnostics();
             auto ckt = sim.load(path);
             const auto run = sim.run(ckt);
@@ -110,6 +124,12 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
             ASSERT_EQ(actual.time, expected.time);
             EXPECT_EQ(actual.signal_names(), expected.signal_names());
             check(compare_transient(expected, actual, tol));
+        } else if (kind == ".noise") {
+            const auto expected = ngspice.run_noise(path);
+            auto ckt = sim.load(path);
+            const auto run = sim.run(ckt);
+            ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));
+            check(compare_noise(expected, std::get<NoiseResult>(run.analysis), tol));
         } else {
             FAIL() << "unknown analysis card " << kind;
         }
