@@ -28,10 +28,11 @@ repository's.
 - **neospice-only convergence aids come last.** They run after the reference
   cascade. In an event circuit, a result that only such an aid produced sets
   `SimStatus::neospice_only_aid`.
-- **Event path only when needed.** A circuit takes it only when its
-  elaborated form has an event instance. Unused digital subcircuits and the
-  analog code models (`gain`, `summer`, `pwl`, `xfer`) stay on the analog
-  path.
+- **Event path only when needed.** A circuit takes it when its elaborated form
+  has an event instance. A circuit with an analog code model on an `A` card
+  takes only the transient and OPtran loops of that path, for the breakpoints
+  the models set. Unused digital subcircuits, `E`/`G` TABLE and FREQ cards and
+  PSpice switches stay on the analog path.
 
 ## Layers
 
