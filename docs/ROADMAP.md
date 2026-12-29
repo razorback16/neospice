@@ -68,11 +68,9 @@ and its section on
 
 ### Measured performance
 
-The [recorded benchmark](performance-analysis.md) measures 2.36× against ngspice
-47 and 1.71× against ngspice 47 with KLU. Next steps:
+The [recorded benchmark](performance-analysis.md) measures version 0.3.0: 2.40× against ngspice
+47 and 1.76× against ngspice 47 with KLU. Next steps:
 
-- Repeat the paired benchmark for the release candidate. The recorded numbers
-  are for `cf883ba`.
 - Close the losses to KLU on diode-RC grids.
 - Stamp devices directly into the sparse matrix instead of an intermediate matrix.
 - Add a study mode that keeps the circuit between samples. Set-up per sample

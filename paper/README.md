@@ -6,10 +6,10 @@ versions and review statement, and funding. Do not submit while a marker
 remains, and do not fill one in by inference.
 
 The sections and metadata follow the
-[JOSS paper format](https://joss.readthedocs.io/en/latest/paper.html), rechecked
-on December 11, 2026 with the [submission requirements](https://joss.readthedocs.io/en/latest/submitting.html),
+[JOSS paper format](https://joss.readthedocs.io/en/latest/paper.html), checked on
+December 11, 2026 with the [submission requirements](https://joss.readthedocs.io/en/latest/submitting.html),
 [review criteria](https://joss.readthedocs.io/en/latest/review_criteria.html) and
-[AI policy](https://joss.theoj.org/about#ai-policy). The body has about 1,470
+[AI policy](https://joss.theoj.org/about#ai-policy). The body has about 1,650
 words; the limit is 1,750.
 
 ## Related publications
@@ -22,36 +22,42 @@ declaration before submission.
 
 ## Bibliography
 
-`paper.bib` has only cited entries. Every URL answered on December 11, 2026.
-DOIs were confirmed through Crossref on November 3, 2026. The entries for the
-Circuit Reference Suite and RSpice point to the commits that were inspected.
+`paper.bib` has only cited entries. DOIs were confirmed through Crossref on
+November 3, 2026. The entries for the Circuit Reference Suite and RSpice point to
+the commits that were inspected.
 
 ## Evidence for each claim
 
-Section 0 of the [claims ledger](ieee-access/claims.md) holds the measurements at
-the tag `ieee-access-evidence-2026-11-11` (`cf883ba`). `EV` below is
-`docs/evidence/ieee-access/`.
+The paper describes and measures version 0.3.0 (tag `v0.3.0`, `9b306f5`). `EV`
+below is [`docs/evidence/joss/2026-12-28-v0.3.0/`](../docs/evidence/joss/2026-12-28-v0.3.0/README.md).
 
 | Claim in the paper | Evidence |
 |---|---|
-| Circuit Reference Suite redistributes 209 neospice netlists, credited and hashed | Its commit `c9ef9d5`: `cases/neospice_tests_circuits` (194 `.cir`), `_circuits_paired` (14), `_goldens` (1). It has no neospice runner in `sims/`. |
-| RSpice has a `neospice` benchmark suite, the default of its paired command, and two MOS9 tests with neospice circuits | Its commit `5ede86f`: `tools/rspice-bench/README.md`, `src/population.rs` (34 workloads, op-amp substitute), `src/paired.rs`, `crates/rspice-core/tests/devices/mos9_native.rs`. It does not run the neospice engine. |
-| Bit-identical batches at 1 to 24 workers | `EV/2026-11-11-study-reproducibility/` (R1t) |
-| One transpose solve per output, and per frequency in AC | [Adjoint gradients](../docs/adjoint-gradients.md) |
-| Reuse of the symbolic factorization | [Incremental simulation](../docs/incremental-simulation.md) |
-| 24 ngspice sessions faster on an op-amp AC study | [Parallel studies](../docs/parallel-studies.md), 0.63× (S1). Measured at `906930c`, not at the tag; the paper gives no figure. |
-| Solver selection at 256 unknowns | [Sparse solver details](../docs/sparse-lu/implementation-details.md) |
-| 91% of committed lines for 19 device types are tool output | `EV/2026-11-11-provenance/` (P1t) |
-| 94 of 207 combinations verified | [Support matrix](../docs/support-matrix.md) (M1t). Recount if tests change. |
-| Gradients: 0.70 ms, 105×, 413×, 2.3e-10 | `EV/2026-11-11-adjoint-scaling/` (G1t) |
-| Repeated solves: 21×, 70×, 0.79× | `EV/2026-11-11-incremental-resolve/` (I2t) |
-| 2.36× over 42 workloads, 1.71× over 38 with KLU; slower on 2 and 5 | `EV/2026-11-11-benchmark/` (B1, B2) |
-| 32,677 cases (34,908 minus 2,231); 20,938 of 20,941; 23,541 of 23,558; 6,987 run by neither | `EV/2026-11-11-corpus/`, `EV/2026-11-11-reference-stability/`, `EV/2026-11-11-both-fail/` (C5, C6, C11) |
-| 2,362 cases that only neospice runs as shipped | `EV/2026-11-11-parse-robustness/` (N1t). 1,526 of them carry a warning. |
+| The code example runs, and the loop reuses the matrix structure | Run with the 0.3.0 wheel; `reuse_statistics()` reports one AC symbolic analysis. |
+| Bit-identical batches for any number of threads | `EV/reproducibility/`: 1 to 24 workers |
+| One transpose solve per output and frequency; scope of the gradients | [Adjoint gradients](../docs/adjoint-gradients.md) |
+| ngspice runs parallel simulations from several copies of the library | [ngspice parallel](https://ngspice.sourceforge.io/parallel.html) |
+| Xyce has adjoint DC, transient and AC sensitivities | Xyce Users' Guide 7.10, section 7.10 |
+| circulax defines circuits and components in Python | Its [README](https://github.com/gdsfactory/circulax), read December 28, 2026 |
+| Setup can dominate a short solve | [Parallel studies](../docs/parallel-studies.md#throughput-compared-with-ngspice-47): the op-amp AC study |
+| Pivoting for nonlinear operating points, fill-reducing order otherwise | [Sparse solver details](../docs/sparse-lu/implementation-details.md) |
+| 32 models, 91% unchanged translator output | `EV/translator/` |
+| 177 of 360 combinations | [Support matrix](../docs/support-matrix.md) |
+| 34,818 declarations; 25,776 of 25,784; 3 and 5 known differences; 4,590 solved by neither | [Corpus run](../docs/evidence/corpus/2026-12-28-full-run-models/README.md). No engine source changed between that run and the tag. |
+| Causes when neither program solves a circuit | [Classification at `cf883ba`](../docs/evidence/ieee-access/2026-11-11-both-fail/README.md) |
+| 1,795 parts that only neospice runs as shipped | The corpus run's `records.tsv.gz`: primary `NEO_ONLY` and driven `MATCH`, without the 11 cases where ngspice timed out |
+| Gradients | `EV/adjoint/` |
+| Repeated solves | `EV/incremental/` |
+| Single simulations, Figure 1b | `EV/benchmark-sparse/`, `EV/benchmark-klu/` |
+| Circuit Reference Suite redistributes 209 neospice netlists | Its commit `c9ef9d5`: `cases/neospice_tests_circuits` (194 `.cir`), `_circuits_paired` (14), `_goldens` (1). Its `sims/` has no neospice runner. |
+| RSpice recreates the benchmark workloads and uses them by default for paired timing | Its commit `5ede86f`: `tools/rspice-bench/README.md`, `src/population.rs`, `src/paired.rs`. It does not run the neospice engine. |
 | AI agents wrote essentially all of the software; the author's role | The author's statement in `ieee-access/main.tex`. The two papers must agree. |
 
-The ledger allows the parity figure on stable references (C8) only after an
-author decision. The paper does not use it.
+Draw Figure 1 again with:
+
+```sh
+python paper/figures/measurements.py docs/evidence/joss/2026-12-28-v0.3.0 paper/figures/measurements.pdf
+```
 
 ## Rendering
 
@@ -68,5 +74,5 @@ docker run --rm --network=none --cap-drop=ALL \
   openjournals/inara@sha256:a0414b8b72fd8923917ede614d340d98dc7aa3102aabc2e955e9c02a6100fd62
 ```
 
-The December 11, 2026 render gave five pages with every reference resolved. Its
-DOI, dates, editor and reviewer fields are renderer placeholders.
+The render resolves every reference. Its DOI, dates, editor and reviewer fields
+are placeholders of the renderer.

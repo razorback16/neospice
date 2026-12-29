@@ -1,10 +1,11 @@
 ---
-title: 'neospice: A SPICE circuit simulator as a C++ and Python library for parameter studies, gradients and repeated solves'
+title: 'neospice: A SPICE circuit simulator as a C++ and Python library'
 tags:
   - C++
   - Python
   - circuit simulation
   - SPICE
+  - mixed-signal simulation
   - sensitivity analysis
   - Monte Carlo
 authors:
@@ -14,7 +15,7 @@ authors:
 affiliations:
   - name: Carnegie Mellon University, United States
     index: 1
-date: 11 December 2026
+date: 28 December 2026
 bibliography: paper.bib
 ---
 
@@ -23,144 +24,165 @@ Only the author can supply these facts. Evidence for every claim: README.md. -->
 
 # Summary
 
-Engineers and researchers test an electronic circuit in simulation before they
-build it. The common language for this is SPICE: a text file, the netlist, lists
-the components, and manufacturers publish models of their parts in the same
-form. A simulator turns the netlist into a system of nonlinear differential
-equations [@ho1975mna; @nagel1975spice2] and computes its steady state, its
-response over time or frequency, and its noise.
+Electronic circuits are tested in simulation before they are built. The common
+language for this is SPICE: a text file, the netlist, lists the components of a
+circuit, and manufacturers publish models of their parts in the same form. A
+simulator turns the netlist into a system of nonlinear differential equations
+[@ho1975mna; @nagel1975spice2] and computes how the circuit behaves.
 
-`neospice` is an analog circuit simulator built as a library. A C++ or Python
-program loads a netlist or builds a circuit through an API, runs it, changes
-component values, runs it again, asks for derivatives, or distributes thousands
-of variants over the processor cores. The same engine has a command-line program
-and a WebAssembly build, which runs a schematic editor in the browser. It
-includes the Berkeley device models that manufacturer libraries are written for,
-from diodes and bipolar transistors to BSIM4 and BSIMSOI.
+`neospice` is a SPICE simulator in the form of a library, for programs that
+simulate a circuit many times while they change it. A C++ or Python program loads
+a netlist or builds a circuit in code, changes component values, computes
+derivatives, runs thousands of variants in parallel and reads the results as
+arrays. The engine handles analog, digital and mixed-signal circuits, from
+simple filters to the transistor models used in chip design. It installs with
+`pip`, has a command-line program and, compiled to WebAssembly, runs a schematic
+editor in the browser.
 
 # Statement of need
 
-Circuit simulation is increasingly a step inside a larger program. Yield
-estimation, design-space exploration, gradient-based sizing and the generation
-of training data each call a simulator thousands of times. The intended users
-are researchers and engineers who write such programs around analog circuits, and
-developers of simulation algorithms who need a compact engine to modify.
+Circuit simulation is often one step inside a larger program. Such a program
+estimates production yield, sizes a circuit with an optimizer or generates
+training data, and it simulates almost the same circuit thousands of times. SPICE
+programs grew from a different use: read one netlist, simulate it and write the
+results. They can be scripted, but the program around them has to manage sessions or
+processes, distribute the work and estimate derivatives by repeated simulation.
 
-These users need several circuits alive in one process, results that do not
-depend on how work is scheduled, repeated solves that keep what did not change,
-derivatives whose cost does not grow with the number of parameters, and failures
-that a program can detect. They also need the manufacturer models they already
-have, which are written for SPICE and PSpice. `neospice` provides these together:
+`neospice` is for researchers and engineers who write these programs, and for
+developers of simulation methods who need an engine that is small enough to
+change. The operations of such a loop are part of its interface:
 
-- `sweep` and `monte_carlo` parse a netlist once and run seeded batches on a
-  worker pool. Results are bit-identical from 1 to 24 workers on one platform.
-- `sensitivity` and `sensitivity_ac` return adjoint gradients
-  [@director1969adjoint]: one transpose solve per output, and per frequency for
-  linear AC circuits, for any number of component values.
-- `re_solve` reuses the symbolic factorization after a component value changes.
-- Every result carries a convergence status, and known unsupported devices and
-  analyses raise errors.
+```python
+sim = neospice.Simulator()
+circuit = sim.load("filter.cir")
+for value in candidates:
+    circuit.update_param("c1", value)
+    response = sim.re_solve_ac(circuit, ACMode.DEC, 10, 1e5, 1e7)
+
+gradient = sim.sensitivity_ac(circuit, ["v(out)"], ["l1", "c1"], [1e5, 1e6])
+batch = neospice.monte_carlo("filter.cir", variations, n=10_000, seed=1)
+```
+
+Each pass through the loop reuses the matrix structure of the pass before. The
+gradient comes from the adjoint method [@director1969adjoint]: one extra linear
+solve per output and frequency, however many components there are. The samples of
+a seeded batch run on all cores and are bit-identical for any number of threads
+on one platform. Results and samples carry their convergence status or error, so
+a program can detect a failed simulation.
 
 # State of the field
 
-ngspice [@ngspice47] is the maintained open-source descendant of SPICE3
-[@quarles1989] and has broad device and analysis coverage. It can be embedded as a
-shared library [@ngspice_shared], but it works through commands on one current
-circuit, and its documented route to parallel simulation from a host program is
-to load several copies of the library [@ngspice_parallel]. Xyce is designed for
-large parallel simulations [@xyce_users_guide] and has a C interface and Python
-wrappers [@xyce_interface]. Gnucap [@gnucap] and VACASK [@vacask] are
-independent C++ simulators. VACASK uses compiled Verilog-A models and its own
-input language. PySpice [@pyspice] and Qucs-S [@qucs_s] drive existing engines.
+ngspice [@ngspice47] is the maintained open-source descendant of Berkeley SPICE3
+[@quarles1989] and covers a wide range of devices, analyses and netlist dialects. It
+can be loaded as a shared library [@ngspice_shared], which takes commands for one
+current circuit; to run circuits in parallel, a program loads several copies of the
+library [@ngspice_parallel]. Xyce [@xyce_users_guide] targets very large circuits
+on parallel computers. It offers adjoint sensitivities for DC, AC and
+transient analysis and has C and Python interfaces [@xyce_interface]. Gnucap
+[@gnucap] and VACASK [@vacask] are independent C++ simulators; VACASK builds on
+compiled Verilog-A models and has its own input language. PySpice [@pyspice] and
+Qucs-S [@qucs_s] are front ends to existing engines. circulax [@circulax] is
+differentiable throughout because it is written in JAX. Its circuits and
+components are defined in Python instead of SPICE netlists.
 
-`neospice` is a separate engine because the features above belong to a
-simulator's core and not to its interface. Circuits that own all their state,
-factorizations that outlive an analysis, and access to the factored Jacobian for
-adjoint solves conflict with a program organized around one global circuit.
-Contributing them to ngspice would have meant restructuring it. The device models are a
-different matter: they are mature and widely trusted, so `neospice` translates
-them from the ngspice source and does not reinvent them. The cost of this choice
-is a smaller feature set. `neospice` has no Verilog-A compiler and no digital
-simulation yet, and users who need them should use the tools above.
+`neospice` combines two sides: it reads the SPICE and PSpice libraries that
+manufacturers publish, and it gives a program direct control over circuits, solver
+state and gradients. This control is a property of a simulator's core. It needs
+circuits that own all their state and matrix factorizations that outlive an
+analysis. ngspice is organized around global state, and adding this to it would have
+meant restructuring it. Xyce is built on the Trilinos libraries for parallel
+computers, which does not fit a small engine that installs with `pip` and runs in
+a browser. The device models are a different matter. They are mature and trusted, so
+`neospice` translates them from the ngspice source.
+
+Other tools remain the better choice for some work. `neospice` cannot compile
+Verilog-A models, which ngspice, Xyce and VACASK support, and it does not distribute
+one large circuit over many processors. Its gradients cover the operating point
+and linear AC circuits, with respect to component and source values. Transient
+gradients and derivatives of transistor model parameters are not available.
 
 # Software design
 
-**Circuits own their state.** A `Circuit` holds its devices, model cards, solver
-workspaces and random seed. After it is finalized its topology is fixed, and
-only checked value updates are allowed. This makes circuits independent across
-threads and makes reuse safe. The cost is memory and repeated work: each sample
-of a study expands its subcircuits again. For short solves this cost can dominate: in an AC
-study of an op-amp macromodel, 24 ngspice sessions that altered a loaded circuit
-were faster than 24 `neospice` workers.
+**A circuit owns its state.** A `Circuit` object holds its devices, models,
+solver workspace and random seed. Its topology is fixed after loading, and
+values change only through checked updates. Circuits can therefore run in
+separate threads without locks, and a solver can keep what it computed. The
+price is repeated setup: each sample of a batch expands its subcircuits again.
+When a single solve is short, this can take longer than changing a value in one
+circuit that is already loaded.
 
-**The solver follows the physics.** A nonlinear circuit can have several valid
-operating points, and the elimination order can decide which one Newton's method
-finds. Operating points of nonlinear circuits therefore use the pivoting strategy
-of SPICE3's Sparse 1.3 [@kundert_sparse]. Once the operating point is fixed, or
-when the circuit is linear, systems of 256 or more unknowns use a fill-reducing
-approximate minimum degree ordering [@amestoy1996amd; @amestoy2004amd837]. Large
-circuits gain speed without a silent change of solution.
+**The order of elimination can change the answer.** A nonlinear circuit can have
+several valid operating points, and the order in which the linear solver eliminates
+unknowns can decide which one Newton's method finds. `neospice` therefore finds
+operating points of nonlinear circuits with the pivoting strategy of SPICE3's Sparse 1.3
+[@kundert_sparse], so that this choice follows SPICE. Once the operating point is known, or when the
+circuit is linear, larger systems switch to a fill-reducing
+ordering
+[@amestoy1996amd; @amestoy2004amd837]. Large circuits gain
+speed there with little risk of landing on a different solution.
 
-**Models are translated, not rewritten.** A tool in the repository converts
-ngspice's C device code to C++ device classes. For the 19 device types it
-handles, 91% of the committed lines are its unchanged output, so each model can
-be traced to its source and updated with it.
+**Device models are translated by a tool.** The tool converts the C code of an
+ngspice device into a C++ class. In the 32 models that it can regenerate from
+ngspice 47, 91% of the lines are its unchanged output. Each model can be traced
+to its origin and updated with it, and a new device needs only a short
+description and the parts that the tool cannot derive.
 
-**Correctness is tested against an external reference.** Continuous integration
+**ngspice serves as the test reference.** Continuous integration
 builds a pinned ngspice 47 and compares operating points, sweeps, waveforms,
-frequency responses and noise with it. A support matrix generated from these
-tests states which device and analysis combinations are verified (94 of 207) and
-which are not. Transfer-function, pole-zero, Fourier and finite-difference
-sensitivity analyses have no per-device reference tests.
+frequency responses and noise with it. A table generated from the tests lists
+which device and analysis combinations are covered: 177 of 360. Analytical tests
+check behavior without ngspice. The
+transfer-function, pole-zero, Fourier and finite-difference sensitivity analyses
+have no such test for each device.
+
+A larger test uses real parts. The KiCad Spice Library [@kicad_spice_library]
+collects model files from many manufacturers. For each of 34,818 model
+declarations in it, a script writes a small test circuit, and both programs
+compute the operating point. Subcircuit models are also extracted from their file
+and driven by a source, because a part without a signal can agree trivially.
+Both programs solve 25,784 of these driven circuits, and 25,776 agree within 0.1%
+(plus 1 µV or 1 nA). Three of the other eight meet a known ngspice defect. In the
+remaining five, ngspice's own result moves past the tolerance, or fails, when
+component values change by one part in a million. Neither program solves 4,590
+driven circuits, mostly because the files use other dialects or are incomplete.
 
 # Research impact statement
 
-**Reuse by other simulator projects.** Two projects outside `neospice` already
-use its test and benchmark circuits. The Circuit Reference Suite
-[@circuit_reference_suite], a collection for comparing circuit simulators under
-equal conditions, redistributes 209 `neospice` netlists, credited and with file
-hashes, and runs simulators such as ngspice, Xyce and VACASK on circuits from
-its collection. RSpice [@rspice], a simulator written in Rust, has a benchmark
-suite named `neospice` that regenerates the shapes of our 34-workload benchmark,
-with a substitute for the op-amp models it cannot redistribute. It is the default
-suite of RSpice's paired timing command, and two RSpice device tests take their
-circuits from `neospice`. Both projects reuse the circuits and the workload
-design; neither runs the `neospice` engine.
+**What it makes practical.** We measured version 0.3.0 against ngspice 47 on an
+Apple M3 Ultra, with both programs running as libraries in one process
+(\autoref{fig:measurements}). The scripts and raw data are in the repository
+[@neospice_evidence].
+
+- *Gradients.* For a filter with 201 components, all derivatives at 21
+  frequencies take 0.69 ms. Finite differences in ngspice take 106 times as
+  long. The results agree with ngspice's own sensitivity analysis to 2.3e-10.
+- *Repeated solves.* After one resistor changes in a mesh of about 5,000
+  nodes, the new solution takes 4.3 ms, 67 times faster than in ngspice. For
+  a ladder of 1,000 diodes, which needs a new Newton iteration, `neospice` takes 13% longer.
+- *Single simulations.* `neospice` is faster on all 42 benchmark circuits, by 1.05
+  to 27 times and by 2.4 times in the geometric mean. With ngspice's optional KLU
+  solver [@davis2010klu] the mean is 1.8 times on the 38 circuits that qualify,
+  and `neospice` is slower on four of them, all grids of diodes and RC elements,
+  by up to a factor of two.
+- *Published libraries.* 1,795 parts of the KiCad library can be simulated from the
+  file as shipped, where ngspice stops with an error. Each gives the same result
+  in both programs once the part is extracted from the file.
+
+![Speed of neospice 0.3.0 compared with ngspice 47. (a) Time to compute the
+derivatives of a filter's output with respect to every component value. The
+ngspice `.sens` command also computes derivatives that were not requested. (b) Ratio
+of the median run times for 42 circuits, from 30 paired runs each.\label{fig:measurements}](figures/measurements.pdf)
+
+**Reuse by other projects.** Two projects outside `neospice` build on its circuits.
+The Circuit Reference Suite [@circuit_reference_suite], a collection for comparing
+simulators such as ngspice, Xyce and VACASK, redistributes 209 `neospice`
+netlists. RSpice [@rspice], a simulator written in Rust, recreates the workloads
+of our benchmark in its own benchmark tool and uses them by default for paired
+timing. Both reuse the circuits and not the engine.
 
 **AUTHOR TO COMPLETE: research use of the engine.** *State one research or
 engineering task in which the simulator was used, the analyses run, and the
 result, with a citation if one exists.*
-
-**Measured benefit.** All figures below come from one tagged revision, with
-scripts and raw data in the repository [@neospice_evidence], on an Apple M3 Ultra
-and against ngspice 47.
-
-- *Gradients.* For a filter with 201 component values, the adjoint AC gradient
-  took 0.70 ms. Finite differences in ngspice took 105 times as long, and its
-  `.sens` command, which also differentiates parameters that were not requested,
-  413 times. The gradients agree with `.sens` to 2.3e-10.
-- *Repeated solves.* After one resistor changes, re-solving resistor meshes of
-  about 1,000 and 5,000 nodes is 21 and 70 times faster than `alter` and a rerun
-  in ngspice. A diode ladder was slower (0.79 times).
-- *Single simulations.* Over 42 paired workloads the geometric-mean speedup is
-  2.36 over ngspice with its default solver; `neospice` was slower on two. With
-  ngspice's optional KLU solver [@davis2010klu] the speedup is 1.71 over the 38
-  workloads that qualified; `neospice` was slower on five, all grids of diodes
-  and RC elements, by up to about a factor of two.
-- *Manufacturer libraries.* We ran operating points for 32,677 model declarations
-  from the KiCad Spice Library [@kicad_spice_library], leaving out those that
-  need PSpice digital primitives. Where both simulators solved a library as
-  shipped, they agreed within 0.1% (plus 1 µV or 1 nA) on 20,938 of 20,941 cases.
-  Parts without a stimulus can agree trivially, so the subcircuits were also
-  isolated and driven: 23,541 of 23,558 agreed. In 2,362 further cases ngspice
-  stops on the library as shipped while `neospice` simulates the part, usually
-  with a warning about the skipped text; each agrees with ngspice once isolated.
-  Neither simulator runs 6,987 cases as shipped, chiefly because of other
-  dialects, the library's structure or missing definitions.
-
-The frozen corpus definition, the paired benchmark and the comparison harness are
-reusable by other simulator developers, as the two projects above show for the
-circuits.
 
 # AI usage disclosure
 
@@ -170,8 +192,8 @@ hand-written parts of the device models, most tests and the documentation. They
 also drafted this paper from the repository's records. The author set the goal,
 chose the reference simulator and made the architecture decisions, and
 spot-checked designs, key parts of the code and results. Correctness was checked
-by the tests and corpus comparisons against ngspice 47 described above, by
-analytical tests, and by fuzzing and sanitizer runs.
+by the comparisons with ngspice 47 described above, by analytical tests, and by
+fuzzing and sanitizer runs.
 
 **AUTHOR TO COMPLETE:** *models and versions with periods of use; and the review
 statement that JOSS requires, only as far as it is true.*

@@ -5,33 +5,31 @@ benchmark:
 
 | ngspice 47 solver | Workloads accepted | Geometric-mean speedup | neospice faster |
 |---|---:|---:|---:|
-| Sparse (default) | 42 of 42 | **2.36×** | 40 |
-| KLU (optional) | 38 of 42 | **1.71×** | 33 |
+| Sparse (default) | 42 of 42 | **2.40×** | 42 |
+| KLU (optional) | 38 of 42 | **1.76×** | 34 |
 
-The [November 11, 2026 run](evidence/ieee-access/2026-11-11-benchmark/README.md)
-measured commit `cf883ba` on an Apple M3 Ultra (macOS), with 30 measured pairs
+The [December 28, 2026 run](evidence/joss/2026-12-28-v0.3.0/README.md) measured version
+0.3.0 on an Apple M3 Ultra (macOS), with 30 measured pairs
 and three warmups per workload. Every pair must match ngspice's output within
 the documented thresholds; a failed pair disqualifies its workload. The four
 workloads rejected under KLU are three noise analyses, which ngspice does not
 support with KLU, and `op_ac_opa1632`, whose KLU output fails the checks.
 
 The result describes this population and this machine. It does not establish a
-universal speedup. Later engine work is not in these numbers.
+universal speedup.
 
 ## Where neospice is faster and slower
 
-- **Large linear circuits** gain most: up to 25.6× on `dc_mesh_141` and 23.0×
-  on `tran_rc_grid_48` against Sparse. AMD ordering gives the DC mesh gains, and
+- **Large linear circuits** gain most: 27× on `dc_mesh_141` and 24× on
+  `tran_rc_grid_48` against Sparse. AMD ordering gives the DC mesh gains, and
   cheaper refactorization the transient ones
   ([attribution runs](evidence/ieee-access/2026-11-03-speedup-attribution/README.md)).
-  Against KLU the same two workloads give 1.3× and 3.3×.
-- **Small circuits** (the divider, RC, RLC and pulse decks) run 1.8× to 6.3×
+  Against KLU the same two workloads give 1.3× and 3.4×.
+- **Small circuits** (the divider, RC, RLC and pulse decks) run 1.7× to 6.8×
   faster.
-- **Transistor-level transients** are close to parity: 1.03× to 1.23×, and
-  0.997× on `tran_bsim4_inv_chain_32`.
-- **Diode-RC grids** are the weak spot. `tran_diode_rc_grid_8` is 0.91× against
-  Sparse, and four of the five losses to KLU are the 24- and 48-node AC and
-  transient grids (0.48× to 0.87×).
+- **Transistor-level transients** gain least: 1.05× to 1.30×.
+- **Diode-RC grids** are the weak spot against KLU: the 24- and 48-node AC and
+  transient grids run at 0.48× to 0.96×.
 
 ## All workloads
 
@@ -40,57 +38,60 @@ cleanup. A ratio above 1 favors neospice.
 
 | Workload | neospice (ms) | ngspice 47 (ms) | Ratio, Sparse | Ratio, KLU |
 |---|---:|---:|---:|---:|
-| `dc_ths4131` | 0.3625 | 0.5044 | 1.39× | 1.48× |
-| `dc_divider` | 0.0375 | 0.0659 | 1.76× | 1.84× |
-| `ac_ths4131_10` | 0.5941 | 0.7746 | 1.30× | 1.54× |
-| `ac_ths4131_1000` | 22.4664 | 26.0308 | 1.16× | 1.64× |
-| `ac_rc` | 0.0466 | 0.1229 | 2.64× | 2.84× |
-| `tran_rc` | 0.3376 | 1.5919 | 4.72× | 4.80× |
-| `tran_rlc` | 0.3879 | 1.8779 | 4.84× | 5.37× |
-| `tran_pulse` | 0.1863 | 1.1675 | 6.27× | 6.49× |
-| `noise_divider` | 0.0603 | 0.1388 | 2.30× | rejected |
-| `sweep_divider` | 0.2536 | 0.9865 | 3.89× | 4.34× |
-| `op_ac_ths4131` | 0.5956 | 0.8685 | 1.46× | 1.74× |
-| `op_ac_opa1632` | 5.6977 | 7.1806 | 1.26× | rejected |
-| `dc_mesh_10` | 0.3138 | 0.5964 | 1.90× | 2.00× |
-| `dc_mesh_32` | 4.2298 | 18.6638 | 4.41× | 1.77× |
-| `dc_mesh_71` | 26.5280 | 315.0584 | 11.88× | 1.57× |
-| `dc_mesh_141` | 163.9446 | 4196.1089 | 25.59× | 1.26× |
-| `dc_diode_ladder_100` | 0.4030 | 0.7279 | 1.81× | 1.93× |
-| `dc_diode_ladder_1000` | 3.9523 | 6.8951 | 1.74× | 2.01× |
-| `dc_diode_ladder_5000` | 20.7085 | 35.4290 | 1.71× | 1.97× |
-| `dc_diode_ladder_20000` | 95.3141 | 160.1713 | 1.68× | 1.92× |
-| `ac_rc_grid_8` | 0.5539 | 0.8717 | 1.57× | 1.72× |
-| `tran_rc_grid_8` | 3.2222 | 6.2672 | 1.94× | 2.01× |
-| `ac_rc_grid_24` | 10.2109 | 23.0142 | 2.25× | 1.16× |
-| `tran_rc_grid_24` | 35.4275 | 280.2571 | 7.91× | 2.38× |
-| `ac_rc_grid_48` | 76.6541 | 300.3661 | 3.92× | 1.01× |
-| `tran_rc_grid_48` | 179.8434 | 4127.9519 | 22.95× | 3.26× |
-| `noise_rc_grid_24` | 14.7900 | 26.7177 | 1.81× | rejected |
-| `ac_diode_rc_grid_8` | 0.8649 | 1.2619 | 1.46× | 1.65× |
-| `tran_diode_rc_grid_8` | 12.9956 | 11.8351 | 0.91× | 0.98× |
-| `ac_diode_rc_grid_24` | 20.8455 | 33.3381 | 1.60× | 0.81× |
-| `tran_diode_rc_grid_24` | 157.8047 | 375.6181 | 2.38× | 0.87× |
-| `ac_diode_rc_grid_48` | 212.5069 | 399.0114 | 1.88× | 0.48× |
-| `tran_diode_rc_grid_48` | 1005.8860 | 4728.3695 | 4.70× | 0.81× |
-| `noise_diode_rc_grid_24` | 29.6907 | 40.5061 | 1.36× | rejected |
-| `tran_bsim4_inv_chain_8` | 75.5881 | 78.1398 | 1.03× | 1.06× |
-| `tran_bsim4_inv_chain_32` | 305.6855 | 304.8728 | 1.00× | 1.05× |
-| `tran_bsim3_inv_chain_8` | 51.7948 | 57.0334 | 1.10× | 1.14× |
-| `tran_bsim3_inv_chain_32` | 208.8477 | 216.6172 | 1.04× | 1.05× |
-| `op_ac_bsim4_opamp` | 0.1513 | 0.3899 | 2.58× | 2.79× |
-| `tran_bsim4_opamp` | 6.5795 | 7.8082 | 1.19× | 1.20× |
-| `op_ac_bsim3_opamp` | 0.2231 | 0.8052 | 3.61× | 3.59× |
-| `tran_bsim3_opamp` | 4.7589 | 5.8723 | 1.23× | 1.26× |
+| `dc_ths4131` | 0.3980 | 0.5305 | 1.33× | 1.42× |
+| `dc_divider` | 0.0385 | 0.0671 | 1.74× | 1.81× |
+| `ac_ths4131_10` | 0.6398 | 0.8139 | 1.27× | 1.52× |
+| `ac_ths4131_1000` | 22.6216 | 26.0750 | 1.15× | 1.65× |
+| `ac_rc` | 0.0473 | 0.1231 | 2.60× | 2.81× |
+| `tran_rc` | 0.3819 | 1.5766 | 4.13× | 5.06× |
+| `tran_rlc` | 0.4003 | 1.8714 | 4.68× | 5.84× |
+| `tran_pulse` | 0.1711 | 1.1597 | 6.78× | 7.18× |
+| `noise_divider` | 0.0585 | 0.1377 | 2.35× | rejected |
+| `sweep_divider` | 0.2162 | 0.9761 | 4.52× | 4.81× |
+| `op_ac_ths4131` | 0.5992 | 0.8626 | 1.44× | 1.73× |
+| `op_ac_opa1632` | 5.3965 | 7.1695 | 1.33× | rejected |
+| `dc_mesh_10` | 0.3186 | 0.5867 | 1.84× | 1.97× |
+| `dc_mesh_32` | 4.3239 | 18.6793 | 4.32× | 1.72× |
+| `dc_mesh_71` | 26.4669 | 314.7734 | 11.89× | 1.55× |
+| `dc_mesh_141` | 155.4323 | 4236.0770 | 27.25× | 1.32× |
+| `dc_diode_ladder_100` | 0.3815 | 0.7055 | 1.85× | 2.07× |
+| `dc_diode_ladder_1000` | 3.7506 | 6.8978 | 1.84× | 2.08× |
+| `dc_diode_ladder_5000` | 20.0612 | 36.3710 | 1.81× | 2.05× |
+| `dc_diode_ladder_20000` | 97.2359 | 159.4173 | 1.64× | 1.89× |
+| `ac_rc_grid_8` | 0.5664 | 0.8528 | 1.51× | 1.69× |
+| `tran_rc_grid_8` | 3.0841 | 6.2878 | 2.04× | 2.15× |
+| `ac_rc_grid_24` | 10.3824 | 22.7351 | 2.19× | 1.14× |
+| `tran_rc_grid_24` | 34.1017 | 281.0995 | 8.24× | 2.46× |
+| `ac_rc_grid_48` | 74.6980 | 299.5400 | 4.01× | 1.00× |
+| `tran_rc_grid_48` | 173.1273 | 4132.3778 | 23.87× | 3.36× |
+| `noise_rc_grid_24` | 15.0379 | 26.6192 | 1.77× | rejected |
+| `ac_diode_rc_grid_8` | 0.8480 | 1.2527 | 1.48× | 1.68× |
+| `tran_diode_rc_grid_8` | 11.4276 | 11.9655 | 1.05× | 1.12× |
+| `ac_diode_rc_grid_24` | 20.8213 | 33.3356 | 1.60× | 0.81× |
+| `tran_diode_rc_grid_24` | 142.5194 | 385.6402 | 2.71× | 0.96× |
+| `ac_diode_rc_grid_48` | 212.4890 | 396.9209 | 1.87× | 0.48× |
+| `tran_diode_rc_grid_48` | 958.3269 | 4752.9917 | 4.96× | 0.86× |
+| `noise_diode_rc_grid_24` | 29.6657 | 40.4817 | 1.36× | rejected |
+| `tran_bsim4_inv_chain_8` | 71.9460 | 78.5356 | 1.09× | 1.11× |
+| `tran_bsim4_inv_chain_32` | 290.5574 | 305.8523 | 1.05× | 1.09× |
+| `tran_bsim3_inv_chain_8` | 50.9830 | 57.1346 | 1.12× | 1.17× |
+| `tran_bsim3_inv_chain_32` | 202.5099 | 217.4284 | 1.07× | 1.09× |
+| `op_ac_bsim4_opamp` | 0.1498 | 0.3893 | 2.60× | 2.85× |
+| `tran_bsim4_opamp` | 6.3220 | 7.8033 | 1.23× | 1.27× |
+| `op_ac_bsim3_opamp` | 0.2324 | 0.8341 | 3.59× | 3.47× |
+| `tran_bsim3_opamp` | 4.5319 | 5.8734 | 1.30× | 1.37× |
 
 The headline is the geometric mean of the per-workload ratios, with equal weight
 per workload. Each column uses only its accepted workloads. The
-[evidence](evidence/ieee-access/2026-11-11-benchmark/README.md) has each phase's
+[evidence](evidence/joss/2026-12-28-v0.3.0/README.md) has each phase's
 medians and ranges, the manifest and the raw-sample hashes.
 
 ## Other recorded runs
 
-These runs are on an Intel Core Ultra 9 285K (Linux) with the first 34 of the 42
+The [November 11, 2026 run](evidence/ieee-access/2026-11-11-benchmark/README.md)
+on the same machine measured `cf883ba`: 2.36× against Sparse and 1.71× against KLU.
+
+The runs below are on an Intel Core Ultra 9 285K (Linux) with the first 34 of the 42
 workloads. The host, compiler and population differ from the run above, so the
 figures are not directly comparable.
 

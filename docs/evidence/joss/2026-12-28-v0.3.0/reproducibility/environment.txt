@@ -1,0 +1,73 @@
+label v0.3.0
+tag_sha 9b306f546d189b77a8a42e5bed6ea802ab422749
+dry_run 0
+date_utc 2026-12-29T06:52:37Z
+date_local 2026-12-28T22:52:37-0800
+== uname
+Darwin Subhagatos-Mac-Studio.local 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:05:42 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T6031 arm64
+== sw_vers
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+== cpu
+machdep.cpu.brand_string: Apple M3 Ultra
+hw.ncpu: 32
+hw.physicalcpu: 32
+hw.perflevel0.physicalcpu: 24
+hw.perflevel1.physicalcpu: 8
+hw.memsize: 274877906944
+== thermal/power
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+ Sleep On Power Button 1
+ networkoversleep     0
+ disksleep            10
+== git
+9b306f546d189b77a8a42e5bed6ea802ab422749
+status_lines        0
+== reference
+******
+** ngspice-47 : Circuit level simulation program
+** Compiled with KLU Direct Linear Solver
+** The U. C. Berkeley CAD Group
+** Copyright 1985-1994, Regents of the University of California.
+** Copyright 2001-2026, The ngspice team.
+** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html
+** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html
+******
+-rw-r--r--  1 subhagato  staff  13105136 Nov  9 13:34 /Users/subhagato/Codes/neospice/third_party/ngspice47-reference/ngspice-47.tar.gz
+894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f  /Users/subhagato/Codes/neospice/third_party/ngspice47-reference/ngspice-47.tar.gz
+== kicad library
+a8688952bcaab19f567bc4db237b60bde03ef310
+== toolchain
+Apple clang version 21.0.0 (clang-2100.5.3.3)
+Target: arm64-apple-darwin27.0.0
+cmake version 4.4.5
+1.13.2
+== python
+Python 3.13.18
+nanobind==3.1.0
+neospice @ file:///Users/subhagato/Codes/neospice-tag-v0.3.0
+numpy==2.6.0
+packaging==26.4
+pathspec==1.1.1
+scikit_build_core==1.2.1
+== env
+PATH=/Users/subhagato/Codes/neospice/third_party/ngspice47-reference/cli/bin:/opt/homebrew/opt/bison/bin:/opt/homebrew/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:/Users/subhagato/.cargo/bin
+SPICE_SCRIPTS=/Users/subhagato/Codes/neospice/third_party/ngspice47-reference/shared/share/ngspice/scripts
+== uptime
+22:52  up 17 days, 13:31, 3 users, load averages: 3.78 4.01 3.97
+== top cpu consumers
+  PID  %CPU COMM
+  744 192.3 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd
+ 9252   2.9 /System/Library/Frameworks/CoreSpotlight.framework/spotlightknowledged
+  344   1.9 /usr/libexec/configd
+15571   1.8 /Applications/Blender.app/Contents/MacOS/Blender
+21985   1.7 /opt/homebrew/bin/bash
+  372   1.6 /usr/libexec/opendirectoryd
+39839   1.4 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared
+  330   0.9 /usr/libexec/logd
+  397   0.8 /usr/sbin/notifyd
+  360   0.7 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds
+  544   0.5 /System/Library/CoreServices/Software Update.app/Contents/Resources/softwareupdated

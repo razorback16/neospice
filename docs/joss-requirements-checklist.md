@@ -57,7 +57,7 @@ Source: Submitting, "Pre-review screening criteria"; Review criteria,
 | Public for **more than six months** before submission, **with active development spanning that period**. | **Met; risk remains on development spread.** | **Author statement (2026-11-04):** the repository has been public since GitHub created it on 2026-04-18 17:59 UTC, so six months were completed on 2026-10-18. The April 15 date is the first local commit, made before the repository existed on GitHub. Third-party evidence: a star from a non-collaborator on 2026-05-02 23:03 UTC is the earliest proof of public visibility. Six months from that date ended on 2026-11-02. GitHub erases stars when a repository is made private, so the repository has stayed public since then. Commits fall in every month from May to October except July (gaps of 48 and 41 days). See [public history](joss-public-history.md). |
 | Development must not be "concentrated into a few days or weeks". JOSS checks commit distribution automatically. | **At risk.** | Commits per month on `main`: April 457, May 112, June 44, July 0, August 12, September 27, October 34, November 207. Half of the commits are from April, and about 87% of the source insertions made by early November predate May 3. Be ready to explain this to the editor (for example, mechanical translation with `tools/ngspice_migrate`). |
 | Evidence of research use, at least by the developers. Aspirational use is not sufficient. | **Not met (pending author).** | Two outside projects reuse the neospice circuits and benchmark design (see [paper evidence](../paper/README.md)). This is external reuse, but neither project runs the engine, and JOSS does not say whether such reuse satisfies the gate. The paper needs one research use of the engine from the author. JOSS accepts private use that is demonstrated to the editors. |
-| Good open-source practice. For a single author, *multiple* indicators: public commit history over time, tagged releases or a changelog, tests and CI, documentation, CONTRIBUTING, and support/governance expectations. | **Mostly met.** | Tags `v0.1.0` and `v0.2.0`, PyPI releases, [changelog](../CHANGELOG.md), test suites, documentation, and CONTRIBUTING with support and maintenance statements. Open: a green CI run on `main` (see [progress](joss-progress.md)), GitHub has no release objects, and PyPI 0.2.0 is older than the revision the paper measures. |
+| Good open-source practice. For a single author, *multiple* indicators: public commit history over time, tagged releases or a changelog, tests and CI, documentation, CONTRIBUTING, and support/governance expectations. | **Met.** | Tags up to `v0.3.0` with a GitHub release, PyPI releases, [changelog](../CHANGELOG.md), test suites with green CI on `main`, documentation, and CONTRIBUTING with support and maintenance statements. |
 | Iterative development over time, not one burst. | **At risk** (same evidence as the concentration gate). | Gaps: June 19 to August 7, then August 7 to September 17. |
 | Strong positive signal (not a gate): engagement beyond the authors. | **Improved.** | Reuse by the Circuit Reference Suite and RSpice. GitHub on December 11: 28 stars, 1 fork, 0 issues, 0 pull requests. |
 
@@ -88,14 +88,14 @@ Source: Review checklist; Review criteria.
 | Contribution and authorship | Pending author | Author list and contributions. See [author information](joss-author-information.md). |
 | Scope and significance | Pending author | Research use. |
 | Development timeline / open development / collaborative effort | At risk | See the gates above. |
-| Installation proceeds as documented | Partly met | The PyPI 0.2.0 wheel installs in a clean Python 3.12 venv and runs the README example (prints `5.0`). Checked November 3; this is not the 3fd9ca3 candidate. Independent tester pending. |
+| Installation proceeds as documented | Partly met | The PyPI 0.3.0 wheels install in clean environments on Linux x86_64 and macOS ARM64, and analog and mixed-signal circuits run. Independent tester pending. |
 | Functionality confirmed | Open | Open numerical findings in [progress](joss-progress.md). |
-| Performance claims confirmed | Evidence exists for `cf883ba` | `docs/evidence/ieee-access/2026-11-11-benchmark/`, with scripts and raw data. |
+| Performance claims confirmed | Evidence exists for 0.3.0 | [Measurements](evidence/joss/2026-12-28-v0.3.0/README.md), with scripts and raw data. |
 | Statement of need, dependencies, examples, API documentation | Met in documentation | README, `docs/building.md`, API guides. Recheck against the final candidate. |
 | Automated tests | Met | CTest and the Python suites in CI. |
 | Community guidelines: contribute / report issues / seek support | Met | [CONTRIBUTING](../CONTRIBUTING.md). |
 | Paper sections: Summary, Statement of need, State of the field (with build vs. contribute), Software design, Research impact statement, AI usage disclosure | Written | Three author facts are marked in `paper/paper.md`. |
-| Paper length 750–1,750 words; plain-text title | Met | About 1,470 words. |
+| Paper length 750–1,750 words; plain-text title | Met | About 1,650 words. |
 | References complete, proper citation syntax | Met | All entries are cited and resolve. |
 
 ## AI disclosure and human responsibilities

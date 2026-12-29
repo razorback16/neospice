@@ -12,7 +12,7 @@ ngspice. Build circuits through simple APIs, run parallel studies, and use the
 results in your design tools.
 
 It runs **about 2× faster than ngspice 47** on our 42-workload paired benchmark
-(2.36× geometric mean, and 1.71× against ngspice's optional KLU solver), with every
+(2.40× geometric mean, and 1.76× against ngspice's optional KLU solver), with every
 timed result checked against ngspice's output. [Benchmark details](#performance).
 
 [Try Circuit Lab](https://razorback16.github.io/neospice/) to draw and simulate
@@ -62,18 +62,18 @@ neospice combines typed APIs, parallel studies, and browser simulation in one pr
 | Parallel studies | Built-in sweeps and seeded Monte Carlo through one API | [Multiple library instances](https://ngspice.sourceforge.io/parallel.html) managed by a host application |
 | Interactive design | Circuit Lab runs locally in your browser | [CLI and control scripts](https://ngspice.sourceforge.io/ngspice-control-language-tutorial.html), plus external GUIs such as KiCad |
 | Device extensions | Modular C++20 device interface | [Compiled Verilog-A models through OSDI](https://ngspice.sourceforge.io/osdi.html) |
-| [Recorded benchmark](#performance) | **About 2× faster** (2.36× geometric mean across 42 workloads) | ngspice 47 reference timing |
+| [Recorded benchmark](#performance) | **About 2× faster** (2.40× geometric mean across 42 workloads) | ngspice 47 reference timing |
 
 ## Performance
 
-The [November 11, 2026 benchmark](docs/evidence/ieee-access/2026-11-11-benchmark/README.md)
-ran 30 paired samples per workload at commit `cf883ba` on an Apple M3 Ultra.
+The [December 28, 2026 benchmark](docs/evidence/joss/2026-12-28-v0.3.0/README.md)
+ran 30 paired samples per workload with version 0.3.0 on an Apple M3 Ultra.
 Every timed run must match ngspice's output within the documented error thresholds.
 
 | ngspice 47 solver | Workloads accepted | Geometric-mean speedup | neospice faster |
 |---|---:|---:|---:|
-| Sparse (default) | 42 of 42 | **2.36×** | 40 |
-| KLU (optional) | 38 of 42 | **1.71×** | 33 |
+| Sparse (default) | 42 of 42 | **2.40×** | 42 |
+| KLU (optional) | 38 of 42 | **1.76×** | 34 |
 
 neospice is slower on some circuits: against KLU, on diode-RC grids by up to
 about a factor of two. See [performance analysis](docs/performance-analysis.md)
