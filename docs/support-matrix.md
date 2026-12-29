@@ -20,6 +20,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | B (ASRC)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM1                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM2                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIM3v0               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3v1               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -124,7 +125,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 270 cells: **130 reference-verified**, 0 exercised only, 0 explicitly rejected, **140 with no coverage**.
+Of 279 cells: **135 reference-verified**, 0 exercised only, 0 explicitly rejected, **144 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -144,6 +145,7 @@ These are genuine `V` cells, but a `V` should not hide what the
 comparison actually covers. Each was read rather than inferred.
 
 - `Bsim1Compare.NoiseOf47FollowsTheStateOffset` (`tests/devices/bsim1/test_bsim1_compare.cpp`, ac, dc_op, dc_sweep, noise, transient): ngspice 47 b1noi.c reads the state offsets `B1states+ 7` and `B1states+ 4` as gm and cd, so its noise follows the position of the device in the state vector. The test shows that with two decks; the BSIM1 spectra neospice is compared with come from a 47 CLI whose b1noi.c reads the state values (`Bsim1Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).
+- `Bsim2Compare.NoiseOf47FollowsTheStateOffset` (`tests/devices/bsim2/test_bsim2_compare.cpp`, ac, dc_op, dc_sweep, noise, transient): ngspice 47 b2noi.c has the BSIM1 defect: it reads the state offsets `B2states+ 7` and `B2states+ 4` as gm and cd. The BSIM2 spectra neospice is compared with come from a 47 CLI whose b2noi.c reads the state values (`Bsim2Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).
 
 ### Model-form restrictions not visible as a cell
 
@@ -213,6 +215,20 @@ device does not appear as one. Known restrictions:
 | ac | `V` | `Bsim1Compare.NgspiceTestDeck` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
 | ac | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
 | noise | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+
+#### BSIM2
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| dc_op | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| dc_sweep | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| dc_sweep | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| transient | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| transient | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| ac | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| ac | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| noise | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
 
 #### BSIM3
 

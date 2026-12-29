@@ -26,9 +26,12 @@ Changes on `main` since 0.2.0.
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
 - The MOS6 model (LEVEL=6, `src/devices/mos6`). As in ngspice 47 it has no AC
   or noise routine.
-- The BSIM1 model (LEVEL=4, `src/devices/bsim1`), with AC, noise and `.pz`. 47's
+- The BSIM1 model (LEVEL=4, `src/devices/bsim1`), with AC and noise. 47's
   channel and flicker noise read two state-vector offsets as gm and cd; neospice
   uses the values. `IC=` on an element line is refused, as in 47.
+- The BSIM2 model (LEVEL=5, `src/devices/bsim2`), with AC and noise. Its
+  noise has the BSIM1 defect in 47 and is handled the same way. `IC=` on an
+  element line is refused, as in 47.
 - The BSIM3 3.0 and 3.1 models (`BSIM3v0`, `BSIM3v1`), used for VERSION 3.0 and 3.1.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.

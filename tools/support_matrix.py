@@ -41,7 +41,7 @@ RUN_TO_ANALYSIS = {
 # Device directories under tests/devices map to a display name. Devices with no
 # directory of their own are attributed through the fixtures their tests load.
 DEVICE_DIRS = {
-    'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim1': 'BSIM1', 'bsim3': 'BSIM3',
+    'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim1': 'BSIM1', 'bsim2': 'BSIM2', 'bsim3': 'BSIM3',
     'bsim3v0': 'BSIM3v0', 'bsim3v1': 'BSIM3v1', 'bsim3v32': 'BSIM3v32',
     'bsim4': 'BSIM4', 'bsim4v5': 'BSIM4v5', 'bsim4v6': 'BSIM4v6',
     'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
@@ -314,6 +314,11 @@ WEAK_COMPARISONS: dict[str, str] = {
         'The test shows that with two decks; the BSIM1 spectra neospice is compared with '
         'come from a 47 CLI whose b1noi.c reads the state values '
         '(`Bsim1Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).',
+    'Bsim2Compare.NoiseOf47FollowsTheStateOffset':
+        'ngspice 47 b2noi.c has the BSIM1 defect: it reads the state offsets `B2states+ 7` and '
+        '`B2states+ 4` as gm and cd. The BSIM2 spectra neospice is compared with come from a 47 '
+        'CLI whose b2noi.c reads the state values '
+        '(`Bsim2Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).',
 }
 
 NON_ASSERTING = []
