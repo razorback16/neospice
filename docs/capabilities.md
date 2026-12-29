@@ -78,7 +78,7 @@ departs from 47 on purpose is listed in
 | XSPICE `A` cards | Read with 47's grammar (port lists, `[ ]` vectors, `~`, `%` port types, `null`) and bound to their `.model` card. Errors use 47's messages. |
 | Digital code models (30) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`, `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`, `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut`, `d_pwm` |
 | Real-valued code models (4) | `d_to_real`, `real_delay`, `real_gain`, `real_to_v` |
-| Analog code models | `gain`, `summer`, `int`, `d_dt` and `limit` with every port type, in circuits with or without event instances; `pwl` and `xfer` with voltage ports (and a current output for `xfer`) |
+| Analog code models | `gain`, `summer`, `mult`, `divide`, `limit`, `climit`, `ilimit`, `hyst`, `slew`, `int`, `d_dt`, `multi_input_pwl` and `astate` with every port type, in circuits with or without event instances; `pwl` and `xfer` with voltage ports (and a current output for `xfer`) |
 | PSpice `U` primitives | In PSpice mode (`ps`, `psa`), translated to XSPICE `A` cards as 47 does; see [PSpice U devices](source-compatibility.md#pspice-u-devices). Outside PSpice mode they are refused. |
 | Nodes shared by event and analog cards | 47's automatic bridge, with the same card names and order, `vcc` from the global `.param vcc` (else 3.3), and the `auto_bridge*` and `no_auto_bridge_family` variables |
 

@@ -123,6 +123,8 @@ add_executable(neospice_tests
     unit/test_subcircuit_expand.cpp
     unit/test_xspice_a_card.cpp
     unit/test_xspice_analog_support.cpp
+    unit/test_xspice_analog_functions.cpp
+    unit/test_xspice_analog_state.cpp
     unit/test_include.cpp
     unit/test_lib.cpp
     unit/test_pdk_integration.cpp

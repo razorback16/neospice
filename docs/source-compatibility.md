@@ -95,6 +95,9 @@ for `pwrs`, the PSpice definition of the function.
 - **`real_to_v` ramp with `gain` other than 1.** 47 multiplies only the
   interpolation term by `gain` (`xspice/icm/xtraevt/real_to_v/cfunc.mod:47-48`)
   while the stored values are unscaled. [Detail](#real_to_v-gain).
+- **XSPICE `divide`, `mult`, `ilimit` and `multi_input_pwl`.** Each has a
+  wrong slope, range or missing test in one region
+  ([detail](#xspice-analog-code-models)); neospice uses the consistent value.
 - **Binary raw file under `.options interp`.** 47 writes a stale row for
   every step it does not save (`frontend/outitf.c:1626`), so the file has
   more rows than its `No. Points` header. neospice writes the saved points
@@ -1701,6 +1704,47 @@ The two `pll` examples of the ngspice tree start this way. With `noopalter`
 neospice matches 47 bit for bit on both
 (`tests/circuits/mixed_signal/tran/examples/*-noopalter_tran.cir`). Test:
 `EventTransient.UicStartsJunctionsFromTheInitialConditions`.
+
+### XSPICE analog code models
+
+An `A` card of an analog code model runs the translated model through 47's
+MIF loads: the same calls, states, truncation error and convergence test. With
+the trapezoidal rule every vector and time point of the tests equals 47's.
+
+Proven 47 defects, not copied (`xspice/icm/analog/<model>/cfunc.mod`). The
+tests are `XspiceAnalogFunctions` and `XspiceAnalogState`.
+
+- **`divide`, negative denominator inside the smoothing domain** (169-171).
+  47 smooths with the slopes of the positive side (0 below the limit, 1 above
+  it), so the quotient jumps at both ends of the domain. neospice mirrors the
+  positive side, which equals 47.
+- **`mult`, AC with an input that is zero at the operating point** (172). The AC
+  branch divides 0 by 0, and 47 writes NaN. neospice uses the product of the
+  other inputs.
+- **`ilimit`, `i_source_range` other than `i_sink_range`** (301). 47 bounds the
+  sourcing region with `i_source_range` and smooths it with `i_sink_range`.
+  With ranges of 2 mA and 0.1 mA and a limit of 10 mA the output falls from
+  8 mA to -1 mA. neospice smooths with `i_source_range`; with equal ranges the
+  results are 47's.
+- **`ilimit`, `r_out_source` other than `r_out_sink`** (216-223). The derivatives of
+  `(veq-vout)/r_out` use `veq` and `vout` alone. An `.op` with 0.5 V, 20 ohm
+  and a 1k load then gives 0.5 V in 47, which does not satisfy Kirchhoff's
+  current law; its own `.dc` gives 0.4902 V, as neospice does in both.
+- **`ilimit`, AC with one null power port** (406, 433). 47 writes a gain through the null
+  connection and ends with a segmentation fault. neospice runs.
+- **`multi_input_pwl`, `nand` and `nor`** (182-192). The slope of the reversed table is
+  set to 0 and never computed, so the output is a staircase. neospice
+  interpolates: the result equals 47's `and` or `or` with the `y` values in
+  reverse order.
+
+Copied from 47, because no consistent value follows from the source:
+
+- `climit` and `ilimit` take the derivative with respect to a limit from
+  `cm_smooth_discontinuity` over half of the smoothing range, so the AC gain
+  from a limit input is approximate inside it.
+- `multi_input_pwl` and `astate` set no AC gain; their AC output is zero.
+- `astate` starts with zero as the value at time 0, not with the operating
+  point.
 
 ### `.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE instances
 

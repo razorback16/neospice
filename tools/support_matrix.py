@@ -103,6 +103,8 @@ NON_DEVICE_FILES = {
     'tests/unit/test_xspice_a_card.cpp': CIRCUIT,
     'tests/unit/test_event_registry.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_support.cpp': CIRCUIT,
+    'tests/unit/test_xspice_analog_functions.cpp': CIRCUIT,
+    'tests/unit/test_xspice_analog_state.cpp': CIRCUIT,
 }
 
 TEST_RE = re.compile(r'^\s*TEST(_F|_P)?\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)',
