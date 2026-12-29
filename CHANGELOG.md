@@ -24,6 +24,10 @@ Changes on `main` since 0.2.0.
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
+- The MESA model (Z card, NMF/PMF `LEVEL` 2, 3 and 4, `src/devices/mesa`), with its
+  internal resistance nodes, `TD`, `TS` and `DTEMP`, and the frequency-dependent
+  output conductance of the AC load. As in ngspice 47 it has no noise routine.
+  A MESA element line rejects `IC=`, `TEMP=`, `AREA` and an unlabeled value, as 47 does.
 - The MOS6 model (LEVEL=6, `src/devices/mos6`). As in ngspice 47 it has no AC
   or noise routine.
 - The BSIM3 3.0 and 3.1 models (`BSIM3v0`, `BSIM3v1`), used for VERSION 3.0 and 3.1.

@@ -38,6 +38,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | JFET2                 | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | MES                   | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| MESA                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS1                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS2                  | V     | V        | -         | V   | V     | -   | -    | -   | -    |
 | MOS3                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -123,7 +124,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 261 cells: **125 reference-verified**, 0 exercised only, 0 explicitly rejected, **136 with no coverage**.
+Of 270 cells: **130 reference-verified**, 0 exercised only, 0 explicitly rejected, **140 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -489,6 +490,57 @@ device does not appear as one. Known restrictions:
 | ac | `V` | `MesValidation.AcWithCapacitancesAreaAndMultiplier` | `tests/devices/mes/test_mes_compare.cpp` |
 | ac | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | noise | `V` | `MesValidation.NoiseSpectraAcrossPolarityGeometryAndTemperature` | `tests/devices/mes/test_mes_compare.cpp` |
+
+#### MESA
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.ParameterQueries` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| noise | `V` | `Mesa.NoiseAnalysisMatches` | `tests/devices/mesa/test_mesa_compare.cpp` |
 
 #### MOS1
 

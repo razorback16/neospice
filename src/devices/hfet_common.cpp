@@ -5,6 +5,8 @@
 #include "devices/hfet2/hfet2_device.hpp"
 #include "devices/hfet2/hfet2_model_card.hpp"
 #include "devices/mes/mes_device.hpp"
+#include "devices/mesa/mesa_device.hpp"
+#include "devices/mesa/mesa_model_card.hpp"
 #include "devices/mes/mes_model_card.hpp"
 #include "parser/model_cards.hpp"
 #include "parser/tokenizer.hpp"
@@ -72,6 +74,7 @@ std::unique_ptr<ParsedElement> parse_hfet_element(
             } else if (key == "area") {
                 z->area = parse_spice_number(valstr); z->area_given = true;
             } else if (key == "ic") {
+                z->ic_vector_given = true;
                 std::vector<double> icvals;
                 size_t start = 0;
                 while (start < valstr.size()) {
@@ -89,6 +92,8 @@ std::unique_ptr<ParsedElement> parse_hfet_element(
                 z->ic_vgs = parse_spice_number(valstr); z->ic_vgs_given = true;
             } else if (key == "temp" || key == "dtemp") {
                 z->instance_options.emplace_back(key, parse_spice_number(valstr));
+            } else if (key == "td" || key == "ts") {
+                z->mesa_options.emplace_back(key, parse_spice_number(valstr));
             }
         } else {
             std::string lower = to_lower(tokens[i]);
@@ -115,6 +120,7 @@ void resolve_hfets(
 {
     // Resolve deferred Z elements (MES, HFET1, HFET2) by model LEVEL.
     std::unordered_map<std::string, std::unique_ptr<MESModelCard>> mes_cards;
+    std::unordered_map<std::string, std::unique_ptr<MESAModelCard>> mesa_cards;
     std::unordered_map<std::string, std::unique_ptr<HFETAModelCard>> hfet1_cards;
     std::unordered_map<std::string, std::unique_ptr<HFET2ModelCard>> hfet2_cards;
 
@@ -146,12 +152,6 @@ void resolve_hfets(
                 ? static_cast<int>(rounded) : 1;
             if (level < 0 || level > 99) level = 1;
         }
-        if (level >= 2 && level <= 4) {
-            throw ParseError("Line " + std::to_string(z.line_number) +
-                ": Z card '" + z.name + "': model '" + z.model_name + "' has LEVEL=" +
-                std::to_string(level) + ", which ngspice 47 simulates with the MESA "
-                "model; MESA is not implemented in neospice");
-        }
         if (level > 6) {
             throw ParseError("Line " + std::to_string(z.line_number) +
                 ": Z card '" + z.name + "': model '" + z.model_name + "' has LEVEL=" +
@@ -159,6 +159,58 @@ void resolve_hfets(
                 "1-4 and hfet levels 5-6");
         }
         const bool mes = level <= 1;
+        if (level >= 2 && level <= 4) {
+            // MESA (levels 2-4): its instance table has L, W, M, ICVDS, ICVGS,
+            // TD, TS, DTEMP and OFF. INP2Z hands an unlabeled leading value to
+            // AREA and the element line's IC= and TEMP= to the table, which
+            // lacks all three, so ngspice 47 rejects the card.
+            auto refuse = [&](const char* what) {
+                throw ParseError("Line " + std::to_string(z.line_number) + ": Z card '" +
+                    z.name + "': " + what + " (ngspice 47 rejects it for a MESA model "
+                    "of LEVEL=" + std::to_string(level) + ")");
+            };
+            if (z.area_given) refuse("no such parameter on this device (area)");
+            if (z.ic_vector_given) refuse("unknown parameter (ic)");
+            // MESA supports the N type only; setup reports any other type and
+            // sets NMF (mesasetup.c). An NHFET or PHFET card type is passed as
+            // an unrecognized parameter and leaves the type unset.
+            ModelCard card = it->second;
+            if (model_type != "nmf" && model_type != "pmf") {
+                fprintf(stderr, "Warning: Line %d: model '%s': unrecognized parameter (%s) - "
+                        "ignored for LEVEL=%d\n", z.line_number,
+                        z.model_name.c_str(), model_type.c_str(), level);
+                card.type = "pmf";
+            } else {
+                card.type = model_type;
+            }
+            auto card_it = mesa_cards.find(z.model_name);
+            if (card_it == mesa_cards.end()) {
+                try {
+                    card_it = mesa_cards.emplace(z.model_name, to_mesa_card(card)).first;
+                } catch (const ParseError& e) {
+                    fprintf(stderr, "Warning: Line %d: %s — skipping MESA '%s'\n",
+                            z.line_number, e.what(), z.name.c_str());
+                    continue;
+                }
+            }
+            MESADevice::Geom geom;
+            geom.length = z.length; geom.width = z.width; geom.m = z.m;
+            geom.length_given = z.length_given;
+            geom.width_given = z.width_given;
+            geom.m_given = z.m_given;
+            auto dev = MESADevice::make(z.name, z.nd, z.ng, z.ns, geom, *card_it->second);
+            dev->set_ngspice_setup_order(it->second.effective_setup_order(), z.parse_order);
+            if (z.ic_vds_given || z.ic_vgs_given) {
+                dev->set_ic(z.ic_vds, z.ic_vds_given, z.ic_vgs, z.ic_vgs_given);
+            }
+            apply_z_parameters(*dev, *card_it->second, z, false);
+            for (const auto& [key, value] : z.mesa_options)
+                if (!dev->set_instance_param(key, value))
+                    throw ParseError("Line " + std::to_string(z.line_number) + ": Z card '" +
+                                     z.name + "': unknown parameter (" + key + ")");
+            ckt.add_device(std::move(dev));
+            continue;
+        }
         // create_model passes the type name to the selected device as a flag
         // parameter. MES knows only nmf/pmf and HFET1/2 only nhfet/phfet; any
         // other name is "unrecognized parameter - ignored", which leaves the
@@ -254,6 +306,9 @@ void resolve_hfets(
         }
     }
     for (auto& [name, card] : mes_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : mesa_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : hfet1_cards) {

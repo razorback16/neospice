@@ -88,6 +88,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::jfet2:     return 33;
     case T::ltra:      return 34;
     case T::mes:       return 35;
+    case T::mesa:      return 36;
     case T::mos1:      return 37;
     case T::mos2:      return 38;
     case T::mos3:      return 39;

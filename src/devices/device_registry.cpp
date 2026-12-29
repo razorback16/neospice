@@ -130,6 +130,7 @@ void register_hisimhv(DeviceRegistry&);
 void register_hisimhv1(DeviceRegistry&);
 void register_hfet1(DeviceRegistry&);
 void register_hfet2(DeviceRegistry&);
+void register_mesa(DeviceRegistry&);
 void register_mes(DeviceRegistry&);
 void register_vdmos(DeviceRegistry&);
 
@@ -164,6 +165,7 @@ void DeviceRegistry::register_all() {
     register_hisimhv1(*this);
     register_hfet1(*this);
     register_hfet2(*this);
+    register_mesa(*this);
     register_mes(*this);
     register_vdmos(*this);
 

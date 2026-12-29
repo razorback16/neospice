@@ -60,6 +60,11 @@ for `pwrs`, the PSpice definition of the function.
   overlap factor (CGSO) to the gate-drain capacitance, a copy of the `CAPGS`
   case, while `MOS6load` charges the gate-drain overlap with CGDO. neospice
   reports the capacitance the model uses. [Detail](#mos6).
+- **MESA `INVERSE` carried to later instances.** `MESAload` declares `inverse`
+  once for the whole call (`mesaload.c:90`) and sets it when VDS < 0
+  (`mesaload.c:309-312`), but never clears it, so every later instance of the
+  call is evaluated with drain and source exchanged. neospice evaluates each
+  instance from the forward direction. [Detail](#mesa).
 - **`.options defas`.** `OPT_DEFAS` in `cktsopt.c:111-113` stores its value as
   the drain default, so 47 loses the source default and overwrites `defad`;
   neospice sets each area from its own option. A deck with `AD` and `AS` on
@@ -1257,6 +1262,63 @@ is absent. `mos6ask.c` multiplies every per-instance quantity by `M`, unlike
 `mos1ask.c`. 47's `@m[cgd]` adds CGSO instead of CGDO (see the proven defects
 above); neospice's `cgd` query adds CGDO. Tests:
 `tests/devices/mos6/test_mos6_compare.cpp`.
+
+### MESA
+
+A Z card whose NMF or PMF model has `LEVEL` 2, 3 or 4 is the MESA model
+(`inpdomod.c`), selected in `devices/hfet_common.cpp` as 47 does; `LEVEL` 0 and
+1 stay MES, 5 and 6 HFET1 and HFET2. Level 2 is the Ytterdal/Shur/Fjeldly
+model of `mesa1`, level 3 adds the second doping layer (`DU`, `NDU`, `TH`,
+`NDELTA`) and level 4 uses `EPSI` and `NMAX`.
+
+- **Instance table.** Only `L`, `W`, `M`, `ICVDS`, `ICVGS`, `TD`, `TS`, `DTEMP`
+  and `OFF` are instance parameters. 47 rejects `IC=`, `TEMP=`, `AREA=` and an
+  unlabeled leading value (`INP2Z` hands it to `AREA`) on a MESA element line;
+  neospice stops with a parse error for each.
+- **Temperatures.** `TD` and `TS` are in degrees Celsius. When they are not
+  given, `MESAsetup` sets them to `CKTtemp + DTEMP` at setup time, so a
+  `.dc temp` sweep moves the model but not the instance temperatures, while
+  `.temp` and `.options temp` before the run do. The model parameter `TF`
+  defaults to the setup temperature in the same way.
+- **Polarity.** MESA supports N type only. A PMF model, or an NHFET/PHFET card
+  of `LEVEL` 2 to 4, is reported ("Only nmf model type supported, set to nmf")
+  and runs as NMF.
+- **Internal nodes.** `RD`/`RS` (drain and source), `RG` (gate), `RI` and `RF`
+  (the two gate-channel nodes) create the internal nodes `MESAsetup` creates,
+  in its order; `RDI`, `RSI` and the temperature coefficients `RTC1`, `RTC2`
+  scale from the drain or source temperature as `mesatemp.c` does.
+- **AC.** With `DELFO` set the output conductance moves from `LAMBDA` to
+  `LAMBDAHF` around `FLO` (`mesaacl.c`), so the matrix depends on frequency;
+  neospice rebuilds it at each frequency, like HFET1 with `KAPPA`.
+- **No noise.** 47 registers no noise routine for MESA; the device adds no
+  source to a `.noise` analysis, in either program.
+- **Defect, not copied.** `MESAload` declares `inverse` at function scope
+  (`mesaload.c:90`) and sets it to TRUE when VDS < 0
+  (`mesaload.c:309-312`), but nothing sets it back to FALSE. The load covers
+  every MESA instance of the circuit in one call, so once an instance has
+  VDS < 0 in an iteration, each instance loaded after it in that call is
+  evaluated reversed: it gets VGD in place of VGS and the signs of its
+  current and capacitances flipped. The result depends on the instance order
+  and on the Newton path. Two instances in a deck whose depletion load loads
+  first (`tests/mesa/mesa.cir`, `mesa14.cir`) differ from neospice by up to
+  1e-13 relative in node voltages and 3e-10 relative in the gate current
+  (3e-17 A), because the load briefly sees VDS < 0 in early iterations. With
+  the defective path replicated, neospice reproduces both decks bit for bit.
+  neospice loads each instance on its own, so each starts forward. The tests
+  compare the same circuits in an order or topology where no instance loaded
+  earlier has VDS < 0 (`Mesa.NgspiceTestDecks`, `Mesa.SharedModelSeveralInstances`).
+- **Query.** `@z1[w]` multiplies `W` by `M`, as `mesaask.c` does, and the
+  current, conductance and charge queries scale by `M`. The charges
+  (`qgs`, `cqgs`, `qgd`, `cqgd`) come from the small-signal load; 47 runs it
+  after `.op` (`dcop.c:87`), so there they hold the capacitances, while after a
+  neospice `.op` they are 0. After `.ac` both agree.
+
+47's `tests/mesa` decks `mesa11`, `mesa13`, `mesa15`, `mesa21` and `mesgout`
+(its LEVEL 1 MES model) agree with neospice; `mesa` and `mesa14` agree up to
+the defect above. `mesa12.cir` and `mesa-12.cir` never finish in 47 (the
+transient operating point loops for more than 100 s); neospice reports that the
+operating point does not converge. Tests:
+`tests/devices/mesa/test_mesa_compare.cpp`.
 
 ### MES geometry
 

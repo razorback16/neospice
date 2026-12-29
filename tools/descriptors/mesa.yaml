@@ -1,0 +1,55 @@
+model:
+  ngspice_prefix: "MESA"
+  neospice_name: "mesa"
+  neospice_namespace: "mesa"
+  instance_struct: "MESAinstance"
+  model_struct: "MESAmodel"
+  instance_tag: "sMESAinstance"
+  model_tag: "sMESAmodel"
+  cpp_instance: "MESAInstance"
+  cpp_model: "MESAModel"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "drain", field: "MESAdrainNode" }
+    - { name: "gate", field: "MESAgateNode" }
+    - { name: "source", field: "MESAsourceNode" }
+  state_count: 20
+  state_base_field: "MESAstate"
+  charge_states: [10, 12]
+  next_instance_field: "MESAnextInstance"
+  instances_field: "MESAinstances"
+  next_model_field: "MESAnextModel"
+  model_ptr_field: "MESAmodPtr"
+  name_field: "MESAname"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "mesasetup.c"
+    load: "mesaload.c"
+    temp: "mesatemp.c"
+    getic: "mesagetic.c"
+    param: "mesaparam.c"
+    mpar: "mesamparam.c"
+    devsup: "mesa.c"
+    acld: "mesaacl.c"
+  skip_files:
+    - "mesaask.c"
+    - "mesabindCSC.c"
+    - "mesainit.c"
+    - "mesamask.c"
+    - "mesapzl.c"
+    - "mesatrunc.c"
+  trunc_file: "mesatrunc.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "MESAsetup"
+  temp_function: "MESAtemp"
+  load_function: "MESAload"
+  geometry:
+    - { name: "L", field: "MESAlength", given: "MESAlengthGiven", default: "1e-6" }
+    - { name: "W", field: "MESAwidth", given: "MESAwidthGiven", default: "20e-6" }
+    - { name: "m", field: "MESAm", given: "MESAmGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "nmf", flag_field: "MESAtype", flag_value: 1, has_type_given: false }
+    - { spice_name: "pmf", flag_field: "MESAtype", flag_value: -1, has_type_given: false }
+  spice_prefix: "Z"
