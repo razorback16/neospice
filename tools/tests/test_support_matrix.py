@@ -34,8 +34,8 @@ def test_self_heating_throw_is_not_read_as_an_analysis_rejection():
         assert not any('SelfHeating' in n for n, _ in states.get('X', [])), analysis
 
 
-def test_unsupported_noise_is_a_rejection_not_a_verification():
-    assert tier('VDMOS', 'noise', 'RejectsUnsupportedNoise') == 'X'
+def test_vdmos_noise_is_reference_verified():
+    assert tier('VDMOS', 'noise', 'NoiseMatchesNgspice47') == 'V'
 
 
 def test_vdmos_ac_is_reference_verified():
