@@ -304,6 +304,7 @@ add_subdirectory(devices/mos_default_wl)
 add_subdirectory(devices/bsimsoi)
 add_subdirectory(devices/bsim3soipd)
 add_subdirectory(devices/bsim3soifd)
+add_subdirectory(devices/bsim3soidd)
 add_subdirectory(devices/vdmos)
 
 # Required corpus regression; its PSpice mode stays in its own process.

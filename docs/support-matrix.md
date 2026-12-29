@@ -18,6 +18,9 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | Device                | dc_op | dc_sweep | transient | ac  | noise | tf  | sens | pz  | four |
 | --------------------- | ----- | -------- | --------- | --- | ----- | --- | ---- | --- | ---- |
 | B (ASRC)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
+| B3SOIDD               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| B3SOIFD               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| B3SOIPD               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIM3v0               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -123,7 +126,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 261 cells: **125 reference-verified**, 0 exercised only, 0 explicitly rejected, **136 with no coverage**.
+Of 288 cells: **140 reference-verified**, 0 exercised only, 0 explicitly rejected, **148 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -164,6 +167,90 @@ device does not appear as one. Known restrictions:
 | transient | `V` | `AsrcFactorCompare.TransientOperatingPointSourceSteppingMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
 | ac | `V` | `ASRCValidation.ACGain` | `tests/devices/asrc/test_asrc_compare.cpp` |
 | ac | `V` | `AsrcFactorCompare.AcMatchesNgspice47` | `tests/unit/test_asrc_factor_compare.cpp` |
+
+#### B3SOIDD
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `B3soiDd.BodyContactModelWithRbody` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_op | `V` | `B3soiDd.InitialConditionsWithUic` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_op | `V` | `B3soiDd.InstanceParametersOnTheModelLine` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_op | `V` | `B3soiDd.SelfHeating` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_op | `V` | `B3soiDd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_op | `V` | `B3soiDd.TerminalFormsOperatingPoint` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.BodyContactModelWithRbody` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.InitialConditionsWithUic` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.InstanceParametersOnTheModelLine` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.ModelSelectors` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.OutputCharacteristicDcSweep` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.SelfHeating` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.TemperatureAndMultiplierTransferCurve` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| dc_sweep | `V` | `B3soiDd.TemperatureSweep` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| transient | `V` | `B3soiDd.InitialConditionsWithUic` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| transient | `V` | `B3soiDd.SelfHeating` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| transient | `V` | `B3soiDd.SwitchingTransient` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| ac | `V` | `B3soiDd.ModelSelectors` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| ac | `V` | `B3soiDd.SelfHeating` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| ac | `V` | `B3soiDd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| ac | `V` | `B3soiDd.SmallSignalAc` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+| noise | `V` | `B3soiDd.Noise` | `tests/devices/bsim3soidd/test_bsim3soidd_compare.cpp` |
+
+#### B3SOIFD
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `B3soiFd.BodyContactModelWithRbody` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_op | `V` | `B3soiFd.InitialConditionsWithUic` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_op | `V` | `B3soiFd.InstanceParametersOnTheModelLine` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_op | `V` | `B3soiFd.SelfHeating` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_op | `V` | `B3soiFd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_op | `V` | `B3soiFd.TerminalFormsOperatingPoint` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.BodyContactModelWithRbody` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.InitialConditionsWithUic` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.InstanceParametersOnTheModelLine` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.ModelSelectors` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.OutputCharacteristicDcSweep` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.SelfHeating` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.TemperatureAndMultiplierTransferCurve` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| dc_sweep | `V` | `B3soiFd.TemperatureSweep` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| transient | `V` | `B3soiFd.InitialConditionsWithUic` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| transient | `V` | `B3soiFd.SelfHeating` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| transient | `V` | `B3soiFd.SwitchingTransient` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| ac | `V` | `B3soiFd.ModelSelectors` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| ac | `V` | `B3soiFd.SelfHeating` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| ac | `V` | `B3soiFd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| ac | `V` | `B3soiFd.SmallSignalAc` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+| noise | `V` | `B3soiFd.Noise` | `tests/devices/bsim3soifd/test_bsim3soifd_compare.cpp` |
+
+#### B3SOIPD
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `B3soiPd.BodyContactModelWithRbody` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_op | `V` | `B3soiPd.InitialConditionsWithUic` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_op | `V` | `B3soiPd.InstanceParametersOnTheModelLine` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_op | `V` | `B3soiPd.SelfHeating` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_op | `V` | `B3soiPd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_op | `V` | `B3soiPd.TerminalFormsOperatingPoint` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.BodyContactModelWithRbody` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.InitialConditionsWithUic` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.InstanceParametersOnTheModelLine` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.ModelSelectors` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.OutputCharacteristicDcSweep` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.SelfHeating` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.TemperatureAndMultiplierTransferCurve` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| dc_sweep | `V` | `B3soiPd.TemperatureSweep` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| transient | `V` | `B3soiPd.InitialConditionsWithUic` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| transient | `V` | `B3soiPd.SelfHeating` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| transient | `V` | `B3soiPd.SwitchingTransient` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| ac | `V` | `B3soiPd.ModelSelectors` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| ac | `V` | `B3soiPd.SelfHeating` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| ac | `V` | `B3soiPd.SeriesResistanceAndJunctionGeometry` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| ac | `V` | `B3soiPd.SmallSignalAc` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
+| noise | `V` | `B3soiPd.Noise` | `tests/devices/bsim3soipd/test_bsim3soipd_compare.cpp` |
 
 #### BJT (Gummel-Poon)
 

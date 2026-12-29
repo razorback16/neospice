@@ -8,7 +8,7 @@ File: b3soifdacld.c          98/5/01
 **********/
 
 /*
- * Revision 2.1  99/9/27 Pin Su 
+ * Revision 2.1  99/9/27 Pin Su
  * BSIMFD2.1 release
  */
 
@@ -57,19 +57,19 @@ FILE *fpdebug = NULL;
 double m;
 
     omega = ckt->CKTomega;
-    for (; model != NULL; model = B3SOIFDnextModel(model)) 
-    {    
+    for (; model != NULL; model = B3SOIFDnextModel(model))
+    {
 
       for (here = B3SOIFDinstances(model); here!= NULL;
-              here = B3SOIFDnextInstance(here)) 
-	 {	      
+              here = B3SOIFDnextInstance(here))
+	 {
 	      selfheat = (model->B3SOIFDshMod == 1) && (here->B3SOIFDrth0 != 0.0);
               if (here->B3SOIFDdebugMod > 2)
               {
                  fpdebug = fopen("b3soifdac.log", "a");
                  fprintf(fpdebug, ".......omega=%.5e\n", omega);
               }
-              if (here->B3SOIFDmode >= 0) 
+              if (here->B3SOIFDmode >= 0)
 	      {   Gm = here->B3SOIFDgm;
 		  Gmbs = here->B3SOIFDgmbs;
 	          Gme = here->B3SOIFDgme;
@@ -127,7 +127,7 @@ double m;
 
                   gppg = -here->B3SOIFDgbpgs;
                   gppdp = -here->B3SOIFDgbpds;
-             	  gppb = -here->B3SOIFDgbpbs;
+                  gppb = -here->B3SOIFDgbpbs;
                   gppe = -here->B3SOIFDgbpes;
                   gppp = -here->B3SOIFDgbpps;
                   gppT = -model->B3SOIFDtype * here->B3SOIFDgbpT;
@@ -143,7 +143,7 @@ double m;
                   sxpart = 0.6;
                   dxpart = 0.4;
 
-              } 
+              }
 	      else
 	      {   Gm = -here->B3SOIFDgm;
 		  Gmbs = -here->B3SOIFDgmbs;
@@ -305,8 +305,8 @@ double m;
                  mat.add_imag(here->B3SOIFDEtempPtr, m * xceT);
                  mat.add_imag(here->B3SOIFDGtempPtr, m * xcgT);
               }
-                                                               
- 
+
+
 if (here->B3SOIFDdebugMod > 3)
 {
 fprintf(fpdebug, "Cbg+Cbs+Cbe = %.5e; Cbd = %.5e;\n",

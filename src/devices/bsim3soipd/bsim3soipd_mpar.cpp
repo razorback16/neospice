@@ -12,7 +12,7 @@ Modified by Paolo Nenzi 2002
 **********/
 
 /*
- * Revision 2.2.3  02/3/5  Pin Su 
+ * Revision 2.2.3  02/3/5  Pin Su
  * BSIMPD2.2.3 release
  */
 
@@ -35,8 +35,8 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
 {
     B3SOIPDModel *mod = (B3SOIPDModel*)inMod;
     switch(param)
-    {  
- 
+    {
+
 	case  B3SOIPD_MOD_MOBMOD :
             mod->B3SOIPDmobMod = value->iValue;
             mod->B3SOIPDmobModGiven = TRUE;
@@ -105,12 +105,12 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
             mod->B3SOIPDa0 = value->rValue;
             mod->B3SOIPDa0Given = TRUE;
             break;
-        
+
         case B3SOIPD_MOD_AGS:
             mod->B3SOIPDags= value->rValue;
             mod->B3SOIPDagsGiven = TRUE;
             break;
-        
+
         case B3SOIPD_MOD_A1:
             mod->B3SOIPDa1 = value->rValue;
             mod->B3SOIPDa1Given = TRUE;
@@ -126,7 +126,7 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_KETA:
             mod->B3SOIPDketa = value->rValue;
             mod->B3SOIPDketaGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_NSUB:
             mod->B3SOIPDnsub = value->rValue;
             mod->B3SOIPDnsubGiven = TRUE;
@@ -199,35 +199,35 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
             mod->B3SOIPDw0 = value->rValue;
             mod->B3SOIPDw0Given = TRUE;
             break;
-        case  B3SOIPD_MOD_DVT0:               
+        case  B3SOIPD_MOD_DVT0:
             mod->B3SOIPDdvt0 = value->rValue;
             mod->B3SOIPDdvt0Given = TRUE;
             break;
-        case  B3SOIPD_MOD_DVT1:             
+        case  B3SOIPD_MOD_DVT1:
             mod->B3SOIPDdvt1 = value->rValue;
             mod->B3SOIPDdvt1Given = TRUE;
             break;
-        case  B3SOIPD_MOD_DVT2:             
+        case  B3SOIPD_MOD_DVT2:
             mod->B3SOIPDdvt2 = value->rValue;
             mod->B3SOIPDdvt2Given = TRUE;
             break;
-        case  B3SOIPD_MOD_DVT0W:               
+        case  B3SOIPD_MOD_DVT0W:
             mod->B3SOIPDdvt0w = value->rValue;
             mod->B3SOIPDdvt0wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_DVT1W:             
+        case  B3SOIPD_MOD_DVT1W:
             mod->B3SOIPDdvt1w = value->rValue;
             mod->B3SOIPDdvt1wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_DVT2W:             
+        case  B3SOIPD_MOD_DVT2W:
             mod->B3SOIPDdvt2w = value->rValue;
             mod->B3SOIPDdvt2wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_DROUT:             
+        case  B3SOIPD_MOD_DROUT:
             mod->B3SOIPDdrout = value->rValue;
             mod->B3SOIPDdroutGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_DSUB:             
+        case  B3SOIPD_MOD_DSUB:
             mod->B3SOIPDdsub = value->rValue;
             mod->B3SOIPDdsubGiven = TRUE;
             break;
@@ -278,47 +278,47 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_RDSW:
             mod->B3SOIPDrdsw = value->rValue;
             mod->B3SOIPDrdswGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_PRWG:
             mod->B3SOIPDprwg = value->rValue;
             mod->B3SOIPDprwgGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_PRWB:
             mod->B3SOIPDprwb = value->rValue;
             mod->B3SOIPDprwbGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_PRT:
             mod->B3SOIPDprt = value->rValue;
             mod->B3SOIPDprtGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_ETA0:
             mod->B3SOIPDeta0 = value->rValue;
             mod->B3SOIPDeta0Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_ETAB:
             mod->B3SOIPDetab = value->rValue;
             mod->B3SOIPDetabGiven = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PCLM:
             mod->B3SOIPDpclm = value->rValue;
             mod->B3SOIPDpclmGiven = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PDIBL1:
             mod->B3SOIPDpdibl1 = value->rValue;
             mod->B3SOIPDpdibl1Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PDIBL2:
             mod->B3SOIPDpdibl2 = value->rValue;
             mod->B3SOIPDpdibl2Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PDIBLB:
             mod->B3SOIPDpdiblb = value->rValue;
             mod->B3SOIPDpdiblbGiven = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PVAG:
             mod->B3SOIPDpvag = value->rValue;
             mod->B3SOIPDpvagGiven = TRUE;
-            break;                 
+            break;
         case  B3SOIPD_MOD_WR :
             mod->B3SOIPDwr = value->rValue;
             mod->B3SOIPDwrGiven = TRUE;
@@ -690,7 +690,7 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
 
 
 /* v2.0 release */
-        case  B3SOIPD_MOD_K1W1 :         
+        case  B3SOIPD_MOD_K1W1 :
             mod->B3SOIPDk1w1 = value->rValue;
             mod->B3SOIPDk1w1Given = TRUE;
             break;
@@ -921,27 +921,27 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
             mod->B3SOIPDlnlx = value->rValue;
             mod->B3SOIPDlnlxGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_LDVT0:               
+        case  B3SOIPD_MOD_LDVT0:
             mod->B3SOIPDldvt0 = value->rValue;
             mod->B3SOIPDldvt0Given = TRUE;
             break;
-        case  B3SOIPD_MOD_LDVT1:             
+        case  B3SOIPD_MOD_LDVT1:
             mod->B3SOIPDldvt1 = value->rValue;
             mod->B3SOIPDldvt1Given = TRUE;
             break;
-        case  B3SOIPD_MOD_LDVT2:             
+        case  B3SOIPD_MOD_LDVT2:
             mod->B3SOIPDldvt2 = value->rValue;
             mod->B3SOIPDldvt2Given = TRUE;
             break;
-        case  B3SOIPD_MOD_LDVT0W:               
+        case  B3SOIPD_MOD_LDVT0W:
             mod->B3SOIPDldvt0w = value->rValue;
             mod->B3SOIPDldvt0wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_LDVT1W:             
+        case  B3SOIPD_MOD_LDVT1W:
             mod->B3SOIPDldvt1w = value->rValue;
             mod->B3SOIPDldvt1wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_LDVT2W:             
+        case  B3SOIPD_MOD_LDVT2W:
             mod->B3SOIPDldvt2w = value->rValue;
             mod->B3SOIPDldvt2wGiven = TRUE;
             break;
@@ -984,11 +984,11 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_LKETA:
             mod->B3SOIPDlketa = value->rValue;
             mod->B3SOIPDlketaGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_LKETAS:
             mod->B3SOIPDlketas = value->rValue;
             mod->B3SOIPDlketasGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_LA1:
             mod->B3SOIPDla1 = value->rValue;
             mod->B3SOIPDla1Given = TRUE;
@@ -1000,15 +1000,15 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_LRDSW:
             mod->B3SOIPDlrdsw = value->rValue;
             mod->B3SOIPDlrdswGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_LPRWB:
             mod->B3SOIPDlprwb = value->rValue;
             mod->B3SOIPDlprwbGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_LPRWG:
             mod->B3SOIPDlprwg = value->rValue;
             mod->B3SOIPDlprwgGiven = TRUE;
-            break;                     
+            break;
         case  B3SOIPD_MOD_LWR :
             mod->B3SOIPDlwr = value->rValue;
             mod->B3SOIPDlwrGiven = TRUE;
@@ -1032,12 +1032,12 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_LETA0:
             mod->B3SOIPDleta0 = value->rValue;
             mod->B3SOIPDleta0Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_LETAB:
             mod->B3SOIPDletab = value->rValue;
             mod->B3SOIPDletabGiven = TRUE;
-            break;                 
-        case  B3SOIPD_MOD_LDSUB:             
+            break;
+        case  B3SOIPD_MOD_LDSUB:
             mod->B3SOIPDldsub = value->rValue;
             mod->B3SOIPDldsubGiven = TRUE;
             break;
@@ -1060,27 +1060,27 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_LPCLM:
             mod->B3SOIPDlpclm = value->rValue;
             mod->B3SOIPDlpclmGiven = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_LPDIBL1:
             mod->B3SOIPDlpdibl1 = value->rValue;
             mod->B3SOIPDlpdibl1Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_LPDIBL2:
             mod->B3SOIPDlpdibl2 = value->rValue;
             mod->B3SOIPDlpdibl2Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_LPDIBLB:
             mod->B3SOIPDlpdiblb = value->rValue;
             mod->B3SOIPDlpdiblbGiven = TRUE;
-            break;                 
-        case  B3SOIPD_MOD_LDROUT:             
+            break;
+        case  B3SOIPD_MOD_LDROUT:
             mod->B3SOIPDldrout = value->rValue;
             mod->B3SOIPDldroutGiven = TRUE;
             break;
         case B3SOIPD_MOD_LPVAG:
             mod->B3SOIPDlpvag = value->rValue;
             mod->B3SOIPDlpvagGiven = TRUE;
-            break;                 
+            break;
         case  B3SOIPD_MOD_LDELTA :
             mod->B3SOIPDldelta = value->rValue;
             mod->B3SOIPDldeltaGiven = TRUE;
@@ -1280,27 +1280,27 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
             mod->B3SOIPDwnlx = value->rValue;
             mod->B3SOIPDwnlxGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_WDVT0:               
+        case  B3SOIPD_MOD_WDVT0:
             mod->B3SOIPDwdvt0 = value->rValue;
             mod->B3SOIPDwdvt0Given = TRUE;
             break;
-        case  B3SOIPD_MOD_WDVT1:             
+        case  B3SOIPD_MOD_WDVT1:
             mod->B3SOIPDwdvt1 = value->rValue;
             mod->B3SOIPDwdvt1Given = TRUE;
             break;
-        case  B3SOIPD_MOD_WDVT2:             
+        case  B3SOIPD_MOD_WDVT2:
             mod->B3SOIPDwdvt2 = value->rValue;
             mod->B3SOIPDwdvt2Given = TRUE;
             break;
-        case  B3SOIPD_MOD_WDVT0W:               
+        case  B3SOIPD_MOD_WDVT0W:
             mod->B3SOIPDwdvt0w = value->rValue;
             mod->B3SOIPDwdvt0wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_WDVT1W:             
+        case  B3SOIPD_MOD_WDVT1W:
             mod->B3SOIPDwdvt1w = value->rValue;
             mod->B3SOIPDwdvt1wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_WDVT2W:             
+        case  B3SOIPD_MOD_WDVT2W:
             mod->B3SOIPDwdvt2w = value->rValue;
             mod->B3SOIPDwdvt2wGiven = TRUE;
             break;
@@ -1343,11 +1343,11 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_WKETA:
             mod->B3SOIPDwketa = value->rValue;
             mod->B3SOIPDwketaGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_WKETAS:
             mod->B3SOIPDwketas = value->rValue;
             mod->B3SOIPDwketasGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_WA1:
             mod->B3SOIPDwa1 = value->rValue;
             mod->B3SOIPDwa1Given = TRUE;
@@ -1359,15 +1359,15 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_WRDSW:
             mod->B3SOIPDwrdsw = value->rValue;
             mod->B3SOIPDwrdswGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_WPRWB:
             mod->B3SOIPDwprwb = value->rValue;
             mod->B3SOIPDwprwbGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_WPRWG:
             mod->B3SOIPDwprwg = value->rValue;
             mod->B3SOIPDwprwgGiven = TRUE;
-            break;                     
+            break;
         case  B3SOIPD_MOD_WWR :
             mod->B3SOIPDwwr = value->rValue;
             mod->B3SOIPDwwrGiven = TRUE;
@@ -1391,12 +1391,12 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_WETA0:
             mod->B3SOIPDweta0 = value->rValue;
             mod->B3SOIPDweta0Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_WETAB:
             mod->B3SOIPDwetab = value->rValue;
             mod->B3SOIPDwetabGiven = TRUE;
-            break;                 
-        case  B3SOIPD_MOD_WDSUB:             
+            break;
+        case  B3SOIPD_MOD_WDSUB:
             mod->B3SOIPDwdsub = value->rValue;
             mod->B3SOIPDwdsubGiven = TRUE;
             break;
@@ -1419,27 +1419,27 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_WPCLM:
             mod->B3SOIPDwpclm = value->rValue;
             mod->B3SOIPDwpclmGiven = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_WPDIBL1:
             mod->B3SOIPDwpdibl1 = value->rValue;
             mod->B3SOIPDwpdibl1Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_WPDIBL2:
             mod->B3SOIPDwpdibl2 = value->rValue;
             mod->B3SOIPDwpdibl2Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_WPDIBLB:
             mod->B3SOIPDwpdiblb = value->rValue;
             mod->B3SOIPDwpdiblbGiven = TRUE;
-            break;                 
-        case  B3SOIPD_MOD_WDROUT:             
+            break;
+        case  B3SOIPD_MOD_WDROUT:
             mod->B3SOIPDwdrout = value->rValue;
             mod->B3SOIPDwdroutGiven = TRUE;
             break;
         case B3SOIPD_MOD_WPVAG:
             mod->B3SOIPDwpvag = value->rValue;
             mod->B3SOIPDwpvagGiven = TRUE;
-            break;                 
+            break;
         case  B3SOIPD_MOD_WDELTA :
             mod->B3SOIPDwdelta = value->rValue;
             mod->B3SOIPDwdeltaGiven = TRUE;
@@ -1639,27 +1639,27 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
             mod->B3SOIPDpnlx = value->rValue;
             mod->B3SOIPDpnlxGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_PDVT0:               
+        case  B3SOIPD_MOD_PDVT0:
             mod->B3SOIPDpdvt0 = value->rValue;
             mod->B3SOIPDpdvt0Given = TRUE;
             break;
-        case  B3SOIPD_MOD_PDVT1:             
+        case  B3SOIPD_MOD_PDVT1:
             mod->B3SOIPDpdvt1 = value->rValue;
             mod->B3SOIPDpdvt1Given = TRUE;
             break;
-        case  B3SOIPD_MOD_PDVT2:             
+        case  B3SOIPD_MOD_PDVT2:
             mod->B3SOIPDpdvt2 = value->rValue;
             mod->B3SOIPDpdvt2Given = TRUE;
             break;
-        case  B3SOIPD_MOD_PDVT0W:               
+        case  B3SOIPD_MOD_PDVT0W:
             mod->B3SOIPDpdvt0w = value->rValue;
             mod->B3SOIPDpdvt0wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_PDVT1W:             
+        case  B3SOIPD_MOD_PDVT1W:
             mod->B3SOIPDpdvt1w = value->rValue;
             mod->B3SOIPDpdvt1wGiven = TRUE;
             break;
-        case  B3SOIPD_MOD_PDVT2W:             
+        case  B3SOIPD_MOD_PDVT2W:
             mod->B3SOIPDpdvt2w = value->rValue;
             mod->B3SOIPDpdvt2wGiven = TRUE;
             break;
@@ -1702,11 +1702,11 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_PKETA:
             mod->B3SOIPDpketa = value->rValue;
             mod->B3SOIPDpketaGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_PKETAS:
             mod->B3SOIPDpketas = value->rValue;
             mod->B3SOIPDpketasGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_MOD_PA1:
             mod->B3SOIPDpa1 = value->rValue;
             mod->B3SOIPDpa1Given = TRUE;
@@ -1718,15 +1718,15 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_PRDSW:
             mod->B3SOIPDprdsw = value->rValue;
             mod->B3SOIPDprdswGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_PPRWB:
             mod->B3SOIPDpprwb = value->rValue;
             mod->B3SOIPDpprwbGiven = TRUE;
-            break;                     
+            break;
         case B3SOIPD_MOD_PPRWG:
             mod->B3SOIPDpprwg = value->rValue;
             mod->B3SOIPDpprwgGiven = TRUE;
-            break;                     
+            break;
         case  B3SOIPD_MOD_PWR :
             mod->B3SOIPDpwr = value->rValue;
             mod->B3SOIPDpwrGiven = TRUE;
@@ -1750,12 +1750,12 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_PETA0:
             mod->B3SOIPDpeta0 = value->rValue;
             mod->B3SOIPDpeta0Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PETAB:
             mod->B3SOIPDpetab = value->rValue;
             mod->B3SOIPDpetabGiven = TRUE;
-            break;                 
-        case  B3SOIPD_MOD_PDSUB:             
+            break;
+        case  B3SOIPD_MOD_PDSUB:
             mod->B3SOIPDpdsub = value->rValue;
             mod->B3SOIPDpdsubGiven = TRUE;
             break;
@@ -1778,27 +1778,27 @@ B3SOIPDmParam(int param, Shim::IfValue *value, B3SOIPDModel *inMod)
         case B3SOIPD_MOD_PPCLM:
             mod->B3SOIPDppclm = value->rValue;
             mod->B3SOIPDppclmGiven = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PPDIBL1:
             mod->B3SOIPDppdibl1 = value->rValue;
             mod->B3SOIPDppdibl1Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PPDIBL2:
             mod->B3SOIPDppdibl2 = value->rValue;
             mod->B3SOIPDppdibl2Given = TRUE;
-            break;                 
+            break;
         case B3SOIPD_MOD_PPDIBLB:
             mod->B3SOIPDppdiblb = value->rValue;
             mod->B3SOIPDppdiblbGiven = TRUE;
-            break;                 
-        case  B3SOIPD_MOD_PDROUT:             
+            break;
+        case  B3SOIPD_MOD_PDROUT:
             mod->B3SOIPDpdrout = value->rValue;
             mod->B3SOIPDpdroutGiven = TRUE;
             break;
         case B3SOIPD_MOD_PPVAG:
             mod->B3SOIPDppvag = value->rValue;
             mod->B3SOIPDppvagGiven = TRUE;
-            break;                 
+            break;
         case  B3SOIPD_MOD_PDELTA :
             mod->B3SOIPDpdelta = value->rValue;
             mod->B3SOIPDpdeltaGiven = TRUE;

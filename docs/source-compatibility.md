@@ -577,8 +577,8 @@ the whole deck for some such defects, neospice does not.
 | Brace inside a `.param` formula, e.g. `.param b=2*{a}` | `numparam/xpressn.c` formula: "Syntax error: letter [{]" |
 | Unknown instance keyword on R, C, L, D or J, e.g. `L1 a b 1u Rser=1` | `parser/inpdpar.c` INPdevParse: "unknown parameter (rser)" |
 | Unknown or wrong-level key on an M card, e.g. `delvto=0.2` on a level-1 model or `sa=1u` on MOS1 | `parser/inpdpar.c` INPdevParse: "unknown parameter (delvto)"; every key a level's instance table has (`delvto`, `mulu0`, `delvt0`, `icvds`, ...) is applied |
-| M card with seven terminals on a model other than BSIMSOI | `parser/inp2m.c` model_numnodes: "too many nodes connected to instance" |
-| Flag keyword given a value, e.g. `tnodeout=1` on a BSIMSOI M card | `parser/inpgval.c`: IF_FLAG takes no value, so INPdevParse reads the value as a keyword: "unknown parameter (1)" |
+| M card with seven terminals on a model other than BSIMSOI, B3SOIPD, B3SOIFD or B3SOIDD | `parser/inp2m.c` model_numnodes: "too many nodes connected to instance" |
+| Flag keyword given a value, e.g. `tnodeout=1` on a BSIMSOI or B3SOIPD M card | `parser/inpgval.c`: IF_FLAG takes no value, so INPdevParse reads the value as a keyword: "unknown parameter (1)" |
 | B expression that does not parse or uses an unknown function | `inpptree.c`: "no such function" |
 | B card with a word where an instance parameter value goes, e.g. `m=abc`, or a parameter before `V=`/`I=` | `parser/inpdpar.c` INPdevParse: "unknown parameter (abc)"; `numparam`: "Undefined parameter [v]" |
 | `I()` in a B, E/G `value=` or TABLE expression naming no branch after the `inp_meas_current` rewrite, e.g. `max(0,I(R1))` or a top-level `I(x1.r1)` | `asrcset.c`: "unknown controlling source" |
@@ -1229,6 +1229,41 @@ kept, whichever is requested first.
 With this, the strict long-RC and RLC benchmark comparisons pass against 47
 with their original inputs and thresholds: the long RC output matches
 exactly, and the RLC worst normalized error is about 7.48e-12.
+
+### B3SOI terminals and body models
+
+`B3SOIPD` (LEVEL=57), `B3SOIFD` (LEVEL=55) and `B3SOIDD` (LEVEL=56) take
+`M d g s e [n5 [n6 [n7]]] model`. `inp2m.c` binds the terminals by position to the
+fields after `GENinstance`, and `b3soi*def.h` declares them in the order
+`dNode gNode sNode eNode bNodeExt tempNodeExt pNodeExt`, not the order of
+`B3SOI*names` ("Backgate", "", "Body", "Temp"). So the fifth node is the body
+(`bNodeExt`), the sixth the temperature node (`tempNodeExt`) and the seventh
+the body contact (`pNodeExt`). neospice binds them the same way. What each
+device then does with them (`b3soi*set.c`):
+
+| Device | Terminals | Result |
+|---|---|---|
+| B3SOIPD | four, five or six | `pNodeExt` is -1, so the body floats and the fifth and sixth node stay unconnected; the sixth is the temperature node when `shmod` = 1 and `rth0` is not 0 |
+| B3SOIPD | seven | body contact at the seventh node; with `rbody` = `rbsh` = 0 the body is that node (ideal tie), otherwise an internal body node; `tnodeout` and `shmod` = 1 use the sixth node as temperature node |
+| B3SOIFD, B3SOIDD | four | floating body (FD has no internal body node, DD has one) |
+| B3SOIFD, B3SOIDD | five or more | body tie at the fifth node: ideal with `rbody` = `rbsh` = 0, otherwise an internal body node |
+
+An unconnected terminal still creates its node. With `shmod` = 1 and a nonzero
+`rth0` the temperature node is internal (FD, DD) or the sixth node (PD, when it
+is given).
+
+B3SOIFD has no body resistor current (`Ibp` is 0 in `b3soifdld.c`). A nonideal
+body tie (`rbody` or `rbsh` above 0) leaves its internal body node without a
+conductance: 47 reports a singular matrix and ends with "YOU TURKEY! gNode is
+NaN" (`controlled_exit`), and neospice fails the operating point. For
+B3SOIDD with `rbsh` > 0 the operating point of 47 can take millions of
+iterations and end at a point that depends on where they stop; neospice
+matches it only to the convergence tolerance there.
+
+B3SOIFD and B3SOIDD have no `tnodeout` flag and no `frbody`, `nbc`, `nseg`,
+`pdbcp`, `psbcp`, `agbcp`, `aebcp` or `vbsusr` instance parameters: 47 rejects
+them with "unknown parameter". B3SOI instances take no `temp`, `dtemp` or
+`delvto` either.
 
 ### MOS6
 

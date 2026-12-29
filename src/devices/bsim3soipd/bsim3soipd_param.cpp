@@ -8,7 +8,7 @@ Modified by Paolo Nenzi 2002
 **********/
 
 /*
- * Revision 2.2.3  02/3/5  Pin Su 
+ * Revision 2.2.3  02/3/5  Pin Su
  * BSIMPD2.2.3 release
  */
 
@@ -47,7 +47,7 @@ B3SOIPDparam(int param, Shim::IfValue *value, B3SOIPDInstance *inst, Shim::IfVal
 	case B3SOIPD_M:
             here->B3SOIPDm = value->rValue;
             here->B3SOIPDmGiven = TRUE;
-            break;    
+            break;
         case B3SOIPD_AS:
             here->B3SOIPDsourceArea = value->rValue;
             here->B3SOIPDsourceAreaGiven = TRUE;

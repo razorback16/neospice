@@ -8,7 +8,7 @@ Modified by Paolo Nenzi 2002
 **********/
 
 /*
- * Revision 2.2.3  02/3/5  Pin Su 
+ * Revision 2.2.3  02/3/5  Pin Su
  * BSIMPD2.2.3 release
  */
 
@@ -57,14 +57,14 @@ double xcedb, xcesb;
 double m;
 
     omega = ckt->CKTomega;
-    for (; model != NULL; model = B3SOIPDnextModel(model)) 
-    {    
+    for (; model != NULL; model = B3SOIPDnextModel(model))
+    {
 
       for (here = B3SOIPDinstances(model); here!= NULL;
-              here = B3SOIPDnextInstance(here)) 
+              here = B3SOIPDnextInstance(here))
 	 {
               selfheat = (model->B3SOIPDshMod == 1) && (here->B3SOIPDrth0 != 0.0);
-              if (here->B3SOIPDmode >= 0) 
+              if (here->B3SOIPDmode >= 0)
 	      {   Gm = here->B3SOIPDgm;
 		  Gmbs = here->B3SOIPDgmbs;
                   GmT = model->B3SOIPDtype * here->B3SOIPDgmT;
@@ -113,7 +113,7 @@ double m;
                   gsspsp = - (gsspg + gsspdp + gsspb );
 
                   gppdp = 0;
-             	  gppb = -here->B3SOIPDgbpbs;
+                  gppb = -here->B3SOIPDgbpbs;
                   gppp = -here->B3SOIPDgbpps;
                   gppT = -model->B3SOIPDtype * here->B3SOIPDgbpT;
 
@@ -126,7 +126,7 @@ double m;
                   sxpart = 0.6;
                   dxpart = 0.4;
 
-              } 
+              }
 	      else
 	      {   Gm = -here->B3SOIPDgm;
 		  Gmbs = -here->B3SOIPDgmbs;
@@ -241,7 +241,7 @@ double m;
               xcbT  = cbT * omega;
 
               xcTt = cTt * omega;
-	      
+
 	      m = here->B3SOIPDm;
 
               mat.add_imag(here->B3SOIPDEdpPtr, m * xcedb);
@@ -286,8 +286,8 @@ double m;
                  mat.add_imag(here->B3SOIPDEtempPtr, m * xceT);
                  mat.add_imag(here->B3SOIPDGtempPtr, m * xcgT);
               }
-                                                               
- 
+
+
 
               mat.add(here->B3SOIPDEePtr, 0.0);
 
@@ -307,7 +307,7 @@ double m;
               mat.add(here->B3SOIPDBspPtr, m * gbbsp);
 	      mat.add(here->B3SOIPDBbPtr, m * gbbb);
               mat.add(here->B3SOIPDEbPtr, 0.0);
-              mat.add(here->B3SOIPDSPbPtr, -(m * Gmbs - gsspb)); 
+              mat.add(here->B3SOIPDSPbPtr, -(m * Gmbs - gsspb));
               mat.add(here->B3SOIPDDPbPtr, -(m * (-gddpb - Gmbs)));
 
               if (selfheat)

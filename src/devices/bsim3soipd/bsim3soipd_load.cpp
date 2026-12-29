@@ -13,7 +13,7 @@ Modified by Paolo Nenzi 2002
 **********/
 
 /*
- * Revision 2.2.3  02/3/5  Pin Su 
+ * Revision 2.2.3  02/3/5  Pin Su
  * BSIMPD2.2.3 release
  */
 
@@ -84,9 +84,9 @@ B3SOIPDlimit(double vnew, double vold, double limit, int *check)
     T0 = vnew - vold;
     T1 = fabs(T0);
     if (T1 > limit) {
-        if (T0 > 0.0) 
+        if (T0 > 0.0)
             vnew = vold + limit;
-        else 
+        else
             vnew = vold - limit;
 	*check = 1;
     }
@@ -156,7 +156,7 @@ double Theta0, dTheta0_dVb;
 double TempRatio, tmp1, tmp2, tmp3, tmp4;
 double DIBL_Sft, dDIBL_Sft_dVd, Lambda, dLambda_dVg;
 double a1;
- 
+
 double Vgsteff, dVgsteff_dVg, dVgsteff_dVd, dVgsteff_dVb, dVgsteff_dT;
 double Vdseff, dVdseff_dVg, dVdseff_dVd, dVdseff_dVb, dVdseff_dT;
 double VdseffCV, dVdseffCV_dVg, dVdseffCV_dVd, dVdseffCV_dVb;
@@ -174,12 +174,12 @@ double Vgst2Vtm, dVgst2Vtm_dT, VdsatCV, dVdsatCV_dVg, dVdsatCV_dVb;
 double Leff, Weff, dWeff_dVg, dWeff_dVb;
 double AbulkCV, dAbulkCV_dVb;
 double qgdo, qgso, cgdo, cgso;
- 
+
 double dxpart, sxpart;
- 
+
 struct b3soipdSizeDependParam *pParam;
 int ByPass, Check, ChargeComputationNeeded = 0, error;
- 
+
 double gbbsp, gbbdp, gbbg, gbbb, gbbp, gbbT;
 double gddpsp, gddpdp, gddpg, gddpb, gddpT;
 double gsspsp, gsspdp, gsspg, gsspb, gsspT;
@@ -227,7 +227,7 @@ double Qsub0 = 0.0, dQsub0_dVg, dQsub0_dVb, dQsub0_dVd;
 double Qac0 = 0.0, dQac0_dVb, dQac0_dVd;
 double Qe1 , dQe1_dVb, dQe1_dVe, dQe1_dT;
 double Ce1b ,Ce1e, Ce1T;
-double dQac0_dVrg, dQsub0_dVrg; 
+double dQac0_dVrg, dQsub0_dVrg;
 
 /*  for self-heating  */
 double vbi, vfbb, phi, sqrtPhi, Xdep0, jbjt, jdif, jrec, jtun, u0temp, vsattemp;
@@ -252,7 +252,7 @@ double NVtmf, NVtmr, dNVtmf_dT, dNVtmr_dT;
 double TempRatioMinus1;
 double Ahli, dAhli_dT;
 double WsTsi, WdTsi;
-double dPhiBSWG_dT, dcjsbs_dT, darg_dT = 0.0, ddT3_dVb_dT = 0.0;   
+double dPhiBSWG_dT, dcjsbs_dT, darg_dT = 0.0, ddT3_dVb_dT = 0.0;
 double dT7_dT, dT0_dT7, dT1_dT7, dT2_dT7;
 double CoxWLb, CoxWLcenb;
 double ExpVbsNVtm, dExpVbsNVtm_dVb, dExpVbsNVtm_dT;
@@ -298,7 +298,7 @@ double gigT;
 double m;
 
 for (; model != NULL; model = B3SOIPDnextModel(model))
-{    for (here = B3SOIPDinstances(model); here != NULL; 
+{    for (here = B3SOIPDinstances(model); here != NULL;
           here = B3SOIPDnextInstance(here))
      {
           Check = 0;
@@ -308,8 +308,8 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 
           if ((ckt->CKTmode & MODEINITSMSIG))
-	  {   
-              vs = *(ckt->CKTrhsOld + here->B3SOIPDsNodePrime);   
+	  {
+              vs = *(ckt->CKTrhsOld + here->B3SOIPDsNodePrime);
               if (!here->B3SOIPDvbsusrGiven) {
                  vbs = *(ckt->CKTstate0 + here->B3SOIPDvbs);
                  vb = *(ckt->CKTrhsOld + here->B3SOIPDbNode);
@@ -327,7 +327,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
               vg = *(ckt->CKTrhsOld + here->B3SOIPDgNode);
               vd = *(ckt->CKTrhsOld + here->B3SOIPDdNodePrime);
               vp = *(ckt->CKTrhsOld + here->B3SOIPDpNode);
-              ve = *(ckt->CKTrhsOld + here->B3SOIPDeNode);  
+              ve = *(ckt->CKTrhsOld + here->B3SOIPDeNode);
 
           }
 	  else if ((ckt->CKTmode & MODEINITTRAN))
@@ -368,7 +368,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 
 
-	      if ((vds == 0.0) && (vgs == 0.0) && (vbs == 0.0) && 
+	      if ((vds == 0.0) && (vgs == 0.0) && (vbs == 0.0) &&
 	         ((ckt->CKTmode & (MODETRAN | MODEAC|MODEDCOP |
 		   MODEDCTRANCURVE)) || (!(ckt->CKTmode & MODEUIC))))
 	      {   vbs = 0.0;
@@ -378,8 +378,8 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  vps = 0.0;
 	      }
 	  }
-	  else if ((ckt->CKTmode & (MODEINITJCT | MODEINITFIX)) && 
-		  (here->B3SOIPDoff)) 
+	  else if ((ckt->CKTmode & (MODEINITJCT | MODEINITFIX)) &&
+		  (here->B3SOIPDoff))
 	  {    delTemp = vps = vbs = vgs = vds = ves = 0.0;
                vg = vd = vs = vp = ve = 0.0;
 	  }
@@ -388,27 +388,27 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 #ifndef PREDICTOR
 	       if ((ckt->CKTmode & MODEINITPRED))
 	       {   xfact = ckt->CKTdelta / ckt->CKTdeltaOld[1];
-		   *(ckt->CKTstate0 + here->B3SOIPDvbs) = 
+		   *(ckt->CKTstate0 + here->B3SOIPDvbs) =
 			 *(ckt->CKTstate1 + here->B3SOIPDvbs);
 		   vbs = (1.0 + xfact)* (*(ckt->CKTstate1 + here->B3SOIPDvbs))
 			 - (xfact * (*(ckt->CKTstate2 + here->B3SOIPDvbs)));
-		   *(ckt->CKTstate0 + here->B3SOIPDvgs) = 
+		   *(ckt->CKTstate0 + here->B3SOIPDvgs) =
 			 *(ckt->CKTstate1 + here->B3SOIPDvgs);
 		   vgs = (1.0 + xfact)* (*(ckt->CKTstate1 + here->B3SOIPDvgs))
 			 - (xfact * (*(ckt->CKTstate2 + here->B3SOIPDvgs)));
-		   *(ckt->CKTstate0 + here->B3SOIPDves) = 
+		   *(ckt->CKTstate0 + here->B3SOIPDves) =
 			 *(ckt->CKTstate1 + here->B3SOIPDves);
 		   ves = (1.0 + xfact)* (*(ckt->CKTstate1 + here->B3SOIPDves))
 			 - (xfact * (*(ckt->CKTstate2 + here->B3SOIPDves)));
-		   *(ckt->CKTstate0 + here->B3SOIPDvps) = 
+		   *(ckt->CKTstate0 + here->B3SOIPDvps) =
 			 *(ckt->CKTstate1 + here->B3SOIPDvps);
 		   vps = (1.0 + xfact)* (*(ckt->CKTstate1 + here->B3SOIPDvps))
 			 - (xfact * (*(ckt->CKTstate2 + here->B3SOIPDvps)));
-		   *(ckt->CKTstate0 + here->B3SOIPDvds) = 
+		   *(ckt->CKTstate0 + here->B3SOIPDvds) =
 			 *(ckt->CKTstate1 + here->B3SOIPDvds);
 		   vds = (1.0 + xfact)* (*(ckt->CKTstate1 + here->B3SOIPDvds))
 			 - (xfact * (*(ckt->CKTstate2 + here->B3SOIPDvds)));
-		   *(ckt->CKTstate0 + here->B3SOIPDvbd) = 
+		   *(ckt->CKTstate0 + here->B3SOIPDvbd) =
 			 *(ckt->CKTstate0 + here->B3SOIPDvbs)
 			 - *(ckt->CKTstate0 + here->B3SOIPDvds);
 
@@ -434,14 +434,14 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			 here->B3SOIPDdeltemp)));
 
 /* v2.2.3 bug fix */
-                   *(ckt->CKTstate0 + here->B3SOIPDdeltemp) = 
+                   *(ckt->CKTstate0 + here->B3SOIPDdeltemp) =
                          *(ckt->CKTstate1 + here->B3SOIPDdeltemp);
 
 		   if (selfheat)
 		   {
 		       here->B3SOIPDphi = 2.0 * here->B3SOIPDvtm
 					* log(pParam->B3SOIPDnpeak /
-					       here->B3SOIPDni); 
+					       here->B3SOIPDni);
 		   }
 
 	       }
@@ -491,15 +491,15 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 	       delvgd = vgd - vgdo;
                delved = ved - vedo;
 
-	       if (here->B3SOIPDmode >= 0) 
-	       {   
+	       if (here->B3SOIPDmode >= 0)
+	       {
                    cdhat = here->B3SOIPDcd + (here->B3SOIPDgm-here->B3SOIPDgjdg) * delvgs
                          + (here->B3SOIPDgds - here->B3SOIPDgjdd) * delvds
                          + (here->B3SOIPDgmbs - here->B3SOIPDgjdb) * delvbs
 			 + (here->B3SOIPDgmT - here->B3SOIPDgjdT) * deldelTemp;
 	       }
 	       else
-	       {   
+	       {
                    cdhat = here->B3SOIPDcd + (here->B3SOIPDgm-here->B3SOIPDgjdg) * delvgd
                          - (here->B3SOIPDgds - here->B3SOIPDgjdd) * delvds
                          + (here->B3SOIPDgmbs - here->B3SOIPDgjdb) * delvbd
@@ -507,9 +507,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 	       }
 	       cbhat = here->B3SOIPDcb + here->B3SOIPDgbgs * delvgs
-		     + here->B3SOIPDgbbs * delvbs 
+		     + here->B3SOIPDgbbs * delvbs
                      + here->B3SOIPDgbds * delvds
-                     + here->B3SOIPDgbps * delvps 
+                     + here->B3SOIPDgbps * delvps
                      + here->B3SOIPDgbT * deldelTemp;
 
 #ifndef NOBYPASS
@@ -536,9 +536,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		   + ckt->CKTvoltTol*1e4)))
 	       if ((fabs(delvds) < (ckt->CKTreltol * MAX(fabs(vds),
 		   fabs(*(ckt->CKTstate0+here->B3SOIPDvds))) + ckt->CKTvoltTol)))
-	       if ((fabs(cdhat - here->B3SOIPDcd) < ckt->CKTreltol 
-		   * MAX(fabs(cdhat),fabs(here->B3SOIPDcd)) + ckt->CKTabstol)) 
-	       if ((fabs(cbhat - here->B3SOIPDcb) < ckt->CKTreltol 
+	       if ((fabs(cdhat - here->B3SOIPDcd) < ckt->CKTreltol
+		   * MAX(fabs(cdhat),fabs(here->B3SOIPDcd)) + ckt->CKTabstol))
+	       if ((fabs(cbhat - here->B3SOIPDcb) < ckt->CKTreltol
 		   * MAX(fabs(cbhat),fabs(here->B3SOIPDcb)) + ckt->CKTabstol) )
 	       {   /* bypass code */
 	           vbs = *(ckt->CKTstate0 + here->B3SOIPDvbs);
@@ -557,7 +557,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 	           vgb = vgs - vbs;
                    veb = ves - vbs;
 
-		   if ((ckt->CKTmode & (MODETRAN | MODEAC)) || 
+		   if ((ckt->CKTmode & (MODETRAN | MODEAC)) ||
 		      ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)))
 		   {   ByPass = 1;
 		       goto line755;
@@ -578,13 +578,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                           T0 = *(ckt->CKTstate0 + here->B3SOIPDvbd);
 
 
-		       if (vds >= 0.0) 
-		       {   
+		       if (vds >= 0.0)
+		       {
 		           vbs = B3SOIPDlimit(vbs, T0, 0.2, &Check);
 			   vbd = vbs - vds;
                            vb = model->B3SOIPDtype * vbs + vs;
-		       } else 
-		       {   
+		       } else
+		       {
 		           vbd = B3SOIPDlimit(vbd, T0, 0.2, &Check);
 			   vbs = vbd + vds;
                            vb = model->B3SOIPDtype * vbs + vd;
@@ -596,7 +596,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 /*  Calculate temperature dependent values for self-heating effect  */
 		  Temp = delTemp + ckt->CKTtemp;
-                  dTempRatio_dT = 1 / model->B3SOIPDtnom; 
+                  dTempRatio_dT = 1 / model->B3SOIPDtnom;
                   TempRatio = Temp * dTempRatio_dT;
 
 		  if (selfheat) {
@@ -624,7 +624,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          T0 = log(pParam->B3SOIPDnpeak / pParam->B3SOIPDnsub);
 		         vfbb = -model->B3SOIPDtype * Vtm * T0;
                          dvfbb_dT = -model->B3SOIPDtype * KboQ * T0;
-                      } 
+                      }
 		      else {
                          T0 = log(-pParam->B3SOIPDnpeak * pParam->B3SOIPDnsub / ni / ni);
 		         vfbb = -model->B3SOIPDtype * Vtm * T0;
@@ -651,11 +651,11 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       dT7_dT = model->B3SOIPDxbjt * dT4_dT / pParam->B3SOIPDndiode;
                       DEXP(T7, T0, dT0_dT7);
                       dT0_dT = dT0_dT7 * dT7_dT;
- 
+
                       if (model->B3SOIPDxbjt == model->B3SOIPDxdif) {
                          T1 = T0;
                          dT1_dT = dT0_dT;
-                      } 
+                      }
                       else {
                          T7 = model->B3SOIPDxdif * T4 / pParam->B3SOIPDndiode;
                          dT7_dT = model->B3SOIPDxdif * dT4_dT / pParam->B3SOIPDndiode;
@@ -667,18 +667,18 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       dT7_dT = model->B3SOIPDxrec * dT4_dT / pParam->B3SOIPDnrecf0;
                       DEXP(T7, T2, dT2_dT7);
                       dT2_dT = dT2_dT7 * dT7_dT;
- 
+
                       /* high level injection */
                       Ahli = pParam->B3SOIPDahli * T0;
                       dAhli_dT = pParam->B3SOIPDahli * dT0_dT;
- 
+
                       jbjt = pParam->B3SOIPDisbjt * T0;
                       jdif = pParam->B3SOIPDisdif * T1;
                       jrec = pParam->B3SOIPDisrec * T2;
                       djbjt_dT = pParam->B3SOIPDisbjt * dT0_dT;
                       djdif_dT = pParam->B3SOIPDisdif * dT1_dT;
                       djrec_dT = pParam->B3SOIPDisrec * dT2_dT;
- 
+
                       T7 = model->B3SOIPDxtun * T3;
                       dT7_dT = model->B3SOIPDxtun * T8;
                       DEXP(T7, T0, dT0_dT7);
@@ -716,7 +716,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       jtun = pParam->B3SOIPDjtun;
 
                       /* v2.2.2 bug fix */
-                      Ahli = pParam->B3SOIPDahli0; 
+                      Ahli = pParam->B3SOIPDahli0;
 
                       u0temp = pParam->B3SOIPDu0temp;
                       vsattemp = pParam->B3SOIPDvsattemp;
@@ -727,9 +727,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       dni_dT = dvbi_dT = dvfbb_dT = djbjt_dT = djdif_dT = 0.0;
                       djrec_dT = djtun_dT = du0temp_dT = dvsattemp_dT = 0.0;
                       drds0_dT = dua_dT = dub_dT = duc_dT = 0.0;
-                      dAhli_dT = 0; 
+                      dAhli_dT = 0;
 		  }
-		  
+
 		  /* TempRatio used for Vth and mobility */
 		  if (selfheat) {
 		      TempRatioMinus1 = Temp / model->B3SOIPDtnom - 1.0;
@@ -785,20 +785,20 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  Cbox = model->B3SOIPDcbox;
 		  K1 = pParam->B3SOIPDk1eff;
 
-		  ChargeComputationNeeded =  
+		  ChargeComputationNeeded =
 			 ((ckt->CKTmode & (MODEAC | MODETRAN | MODEINITSMSIG)) ||
 			 ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)))
 				 ? 1 : 0;
 
                   if (here->B3SOIPDdebugMod <0)
                      ChargeComputationNeeded = 1;
-                  
+
 
 
 
 /* Poly Gate Si Depletion Effect */
 		  T0 = pParam->B3SOIPDvfb + phi;
-		  if ((pParam->B3SOIPDngate > 1.e18) && (pParam->B3SOIPDngate < 1.e25) 
+		  if ((pParam->B3SOIPDngate > 1.e18) && (pParam->B3SOIPDngate < 1.e25)
 		       && (Vgs > T0))
 		  /* added to avoid the problem caused by ngate */
 		  {   T1 = 1.0e6 * Charge_q * EPSSI * pParam->B3SOIPDngate
@@ -810,7 +810,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      T6 = sqrt(T7 * T7 + 0.224);
 		      T5 = 1.12 - 0.5 * (T7 + T6);
 		      Vgs_eff = Vgs - T5;
-		      dVgs_eff_dVg = 1.0 - (0.5 - 0.5 / T4) * (1.0 + T7 / T6); 
+		      dVgs_eff_dVg = 1.0 - (0.5 - 0.5 / T4) * (1.0 + T7 / T6);
 		  }
 		  else
 		  {   Vgs_eff = Vgs;
@@ -855,7 +855,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   Vbseff = T0 - 0.5 * (T1 + T2);
                   dVbseff_dVb = 0.5 * (1.0 + T1 / T2) * dVbsh_dVb;
                   here->B3SOIPDvbseff = Vbs;
-            
+
                   /* Below all the variables refer to Vbseff */
                   if (dVbseff_dVb < 1e-20) {
                      dVbseff_dVb = 1e-20;
@@ -863,7 +863,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   }
                   else
                      dVbsh_dVb /= dVbseff_dVb;
- 
+
                   Phis = phi - Vbseff;
                   dPhis_dVb = -1;
                   sqrtPhis = sqrt(Phis);
@@ -874,15 +874,15 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 /* Vth Calculation */
 		  T3 = sqrt(Xdep);
-                  
+
 		  T0 = pParam->B3SOIPDdvt2 * Vbseff;
 		  if (T0 >= - 0.5)
 		  {   T1 = 1.0 + T0;
 		      T2 = pParam->B3SOIPDdvt2 ;
 		  }
-		  else /* Added to avoid any discontinuity problems caused by dvt2 */ 
+		  else /* Added to avoid any discontinuity problems caused by dvt2 */
 		  {   T4 = 1.0 / (3.0 + 8.0 * T0);
-		      T1 = (1.0 + 3.0 * T0) * T4; 
+		      T1 = (1.0 + 3.0 * T0) * T4;
 		      T2 = pParam->B3SOIPDdvt2 * T4 * T4 ;
 		  }
 		  lt1 = model->B3SOIPDfactor1 * T3 * T1;
@@ -893,9 +893,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  {   T1 = 1.0 + T0;
 		      T2 = pParam->B3SOIPDdvt2w ;
 		  }
-		  else /* Added to avoid any discontinuity problems caused by dvt2w */ 
+		  else /* Added to avoid any discontinuity problems caused by dvt2w */
 		  {   T4 = 1.0 / (3.0 + 8.0 * T0);
-		      T1 = (1.0 + 3.0 * T0) * T4; 
+		      T1 = (1.0 + 3.0 * T0) * T4;
 		      T2 = pParam->B3SOIPDdvt2w * T4 * T4 ;
 		  }
 		  ltw= model->B3SOIPDfactor1 * T3 * T1;
@@ -952,14 +952,14 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		       / (pParam->B3SOIPDweff + pParam->B3SOIPDw0);
 
 		  T3 = pParam->B3SOIPDeta0 + pParam->B3SOIPDetab * Vbseff;
-		  if (T3 < 1.0e-4) /* avoid  discontinuity problems caused by etab */ 
+		  if (T3 < 1.0e-4) /* avoid  discontinuity problems caused by etab */
 		  {   T9 = 1.0 / (3.0 - 2.0e4 * T3);
 		      T3 = (2.0e-4 - T3) * T9;
 		      T4 = T9 * T9 * pParam->B3SOIPDetab;
 		      dT3_dVb = T4 ;
 		  }
 		  else
-		  {   
+		  {
 		      dT3_dVb = pParam->B3SOIPDetab ;
 		  }
 		  DIBL_Sft = T3 * pParam->B3SOIPDtheta0vb0 * Vds;
@@ -970,21 +970,21 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   sqrtPhisExt = sqrtPhis - T9 * (Vbsh - Vbseff);
                   dsqrtPhisExt_dVb = dsqrtPhis_dVb - T9 * (dVbsh_dVb - 1);
 
-                  Vth = model->B3SOIPDtype * pParam->B3SOIPDvth0 + pParam->B3SOIPDk1eff 
-                      * (sqrtPhisExt - sqrtPhi) - pParam->B3SOIPDk2 
+                  Vth = model->B3SOIPDtype * pParam->B3SOIPDvth0 + pParam->B3SOIPDk1eff
+                      * (sqrtPhisExt - sqrtPhi) - pParam->B3SOIPDk2
                       * Vbseff- Delt_vth - DeltVthw +(pParam->B3SOIPDk3 + pParam->B3SOIPDk3b
                       * Vbseff) * tmp2 + DeltVthtemp - DIBL_Sft;
-                  here->B3SOIPDvon = Vth; 
+                  here->B3SOIPDvon = Vth;
 
-                  T6 = pParam->B3SOIPDk3b * tmp2 - pParam->B3SOIPDk2 
-                       + pParam->B3SOIPDkt2 * TempRatioMinus1;        
-                  dVth_dVb = pParam->B3SOIPDk1eff * dsqrtPhisExt_dVb 
+                  T6 = pParam->B3SOIPDk3b * tmp2 - pParam->B3SOIPDk2
+                       + pParam->B3SOIPDkt2 * TempRatioMinus1;
+                  dVth_dVb = pParam->B3SOIPDk1eff * dsqrtPhisExt_dVb
                            - dDelt_vth_dVb - dDeltVthw_dVb
-                           + T6 - dDIBL_Sft_dVb;  
+                           + T6 - dDIBL_Sft_dVb;
                   /*  this is actually dVth_dVbseff  */
 
                   dVth_dVd = -dDIBL_Sft_dVd;
-                  if (selfheat)  
+                  if (selfheat)
                      dVth_dT = dDeltVthtemp_dT - dDelt_vth_dT - dDeltVthw_dT;
                   else  dVth_dT = 0.0;
 
@@ -1004,7 +1004,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      }
                      Delt_vthzb = pParam->B3SOIPDdvt0 * Theta0zb * V0;
                      dDelt_vthzb_dT = pParam->B3SOIPDdvt0 * Theta0zb * dvbi_dT;
-      
+
                      T0 = -0.5 * pParam->B3SOIPDdvt1w * pParam->B3SOIPDweff * Leff / ltwzb;
                      if (T0 > -EXPL_THRESHOLD)
                      {   T1 = exp(T0);
@@ -1024,7 +1024,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                                    + T1 * TempRatioMinus1;
                      dDeltVthtempzb_dT = T1 / model->B3SOIPDtnom;
 
-                     Vthzb = model->B3SOIPDtype * pParam->B3SOIPDvth0 
+                     Vthzb = model->B3SOIPDtype * pParam->B3SOIPDvth0
                            - Delt_vthzb - DeltVthwzb + pParam->B3SOIPDk3 * tmp2
                            + DeltVthtempzb;
                      dVthzb_dT = dDeltVthtempzb_dT - dDelt_vthzb_dT - dDeltVthwzb_dT;
@@ -1050,7 +1050,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      dn_dVd = dT4_dVd;
 		  }
 		  else
-		   /* avoid  discontinuity problems caused by T4 */ 
+		   /* avoid  discontinuity problems caused by T4 */
 		  {   T0 = 1.0 / (3.0 + 8.0 * T4);
 		      n = (1.0 + 3.0 * T4) * T0;
 		      T0 *= T0;
@@ -1103,7 +1103,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      T1 = T10 * log(1.0 + ExpVgst);
 		      dT1_dVg = ExpVgst / (1.0 + ExpVgst);
 		      dT1_dVb = -dT1_dVg * (dVth_dVb + Vgst / n * dn_dVb)
-			      + T1 / n * dn_dVb; 
+			      + T1 / n * dn_dVb;
 		      dT1_dVd = -dT1_dVg * (dVth_dVd + Vgst / n * dn_dVd)
 			      + T1 / n * dn_dVd;
                       T3 = (1.0 / Temp);
@@ -1137,14 +1137,14 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          dVgsteff_dT = 0.0;
 		  }
 		  Vgst2Vtm = Vgsteff + 2.0 * Vtm;
-                  if (selfheat)  dVgst2Vtm_dT = 2.0 * dVtm_dT;  
+                  if (selfheat)  dVgst2Vtm_dT = 2.0 * dVtm_dT;
                   else  dVgst2Vtm_dT = 0.0;
 		  here->B3SOIPDVgsteff = Vgsteff; /* v2.2.3 bug fix */
 
 /* Calculate Effective Channel Geometry */
 		  T9 = sqrtPhis - sqrtPhi;
-		  Weff = pParam->B3SOIPDweff - (2.0 - here->B3SOIPDnbc) * (pParam->B3SOIPDdwg * Vgsteff 
-		       + pParam->B3SOIPDdwb * T9); 
+		  Weff = pParam->B3SOIPDweff - (2.0 - here->B3SOIPDnbc) * (pParam->B3SOIPDdwg * Vgsteff
+		       + pParam->B3SOIPDdwb * T9);
 		  dWeff_dVg = -(2.0 - here->B3SOIPDnbc) * pParam->B3SOIPDdwg;
 		  dWeff_dVb = -(2.0 - here->B3SOIPDnbc) * pParam->B3SOIPDdwb * dsqrtPhis_dVb;
 
@@ -1188,8 +1188,8 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
                      dAbulk0_dVb = dAbulk_dVg = dAbulk_dVb = 0.0;
                   }
-                  else { 
-                     T10 = pParam->B3SOIPDketa * Vbsh; 
+                  else {
+                     T10 = pParam->B3SOIPDketa * Vbsh;
                      if (T10 >= -0.9) {
                         T11 = 1.0 / (1.0 + T10);
                         dT11_dVb = -pParam->B3SOIPDketa * T11 * T11 * dVbsh_dVb;
@@ -1217,7 +1217,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         dT14_dVb = T10 * dT13_dVb;
                      }
 
-                     T10 = 0.5 * pParam->B3SOIPDk1eff 
+                     T10 = 0.5 * pParam->B3SOIPDk1eff
                          / sqrt(pParam->B3SOIPDphi + pParam->B3SOIPDketas);
                      T1 = T10 * T14;
                      dT1_dVb = T10 * dT14_dVb;
@@ -1232,15 +1232,15 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dT2_dVb = -T9 * tmp2 / tmp1 / Xdep * dXdep_dVb;
                      T6 = T5 * T5;
                      T7 = T5 * T6;
- 
+
                      Abulk0 = 1 + T1 * T2;
                      dAbulk0_dVb = T1 * dT2_dVb + T2 * dT1_dVb;
- 
+
                      T8 = pParam->B3SOIPDags * pParam->B3SOIPDa0 * T7;
                      dAbulk_dVg = -T1 * T8;
                      Abulk = Abulk0 + dAbulk_dVg * Vgsteff;
- 
-                     dAbulk_dVb = dAbulk0_dVb 
+
+                     dAbulk_dVb = dAbulk0_dVb
                                 - T8 * Vgsteff * (dT1_dVb + 3.0 * T1 * dT2_dVb / tmp2);
                   }
 
@@ -1268,7 +1268,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      dDenomi_dVd = dDenomi_dVg * 2 * dVth_dVd;
 		      dDenomi_dVb = dDenomi_dVg * 2 * dVth_dVb + uc * T3 ;
                       if (selfheat)
-                         dDenomi_dT = dDenomi_dVg * 2 * dVth_dT 
+                         dDenomi_dT = dDenomi_dVg * 2 * dVth_dT
                                     + (dua_dT + Vbseff * duc_dT
                                     + dub_dT * T3 ) * T3;
                       else
@@ -1299,7 +1299,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      dDenomi_dVg = (ua + 2.0 * ub * T3) * T2
 				  / model->B3SOIPDtox;
 		      dDenomi_dVd = dDenomi_dVg * 2.0 * dVth_dVd;
-		      dDenomi_dVb = dDenomi_dVg * 2.0 * dVth_dVb 
+		      dDenomi_dVb = dDenomi_dVg * 2.0 * dVth_dVb
 				  + uc * T4 ;
                       if (selfheat)
                          dDenomi_dT = dDenomi_dVg * 2.0 * dVth_dT
@@ -1312,7 +1312,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  if (T5 >= -0.8)
 		  {   Denomi = 1.0 + T5;
 		  }
-		  else /* Added to avoid the discontinuity problem caused by ua and ub*/ 
+		  else /* Added to avoid the discontinuity problem caused by ua and ub*/
 		  {   T9 = 1.0 / (7.0 + 10.0 * T5);
 		      Denomi = (0.6 + T5) * T9;
 		      T9 *= T9;
@@ -1333,7 +1333,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 /* Saturation Drain Voltage  Vdsat */
 		  WVCox = Weff * vsattemp * model->B3SOIPDcox;
-		  WVCoxRds = WVCox * Rds; 
+		  WVCoxRds = WVCox * Rds;
 
 /*                  dWVCoxRds_dT = WVCox * dRds_dT
                                  + Weff * model->B3SOIPDcox * Rds * dvsattemp_dT; */
@@ -1348,7 +1348,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dEsatL_dT = T0 * dueff_dT + EsatL / vsattemp * dvsattemp_dT;
                   else
                      dEsatL_dT = 0.0;
-	  
+
 		  /* Sqrt() */
 		  a1 = pParam->B3SOIPDa1;
 		  if (a1 == 0.0)
@@ -1387,9 +1387,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      T2 = Vgst2Vtm * T0;
 		      T3 = EsatL * Vgst2Vtm;
 		      Vdsat = T3 * T0;
-				   
+
 		      dT0_dVg = -(Abulk * dEsatL_dVg + EsatL * dAbulk_dVg + 1.0) * T1;
-		      dT0_dVd = -(Abulk * dEsatL_dVd) * T1; 
+		      dT0_dVd = -(Abulk * dEsatL_dVd) * T1;
 		      dT0_dVb = -(Abulk * dEsatL_dVb + EsatL * dAbulk_dVb) * T1;
                       if (selfheat)
 		         dT0_dT  = -(Abulk * dEsatL_dT + dVgst2Vtm_dT) * T1;
@@ -1409,28 +1409,28 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      T8 = Abulk * T9;
 		      T7 = Vgst2Vtm * T9;
 		      T6 = Vgst2Vtm * WVCoxRds;
-		      T0 = 2.0 * Abulk * (T9 - 1.0 + 1.0 / Lambda); 
+		      T0 = 2.0 * Abulk * (T9 - 1.0 + 1.0 / Lambda);
 		      dT0_dVg = 2.0 * (T8 * tmp2 - Abulk * tmp1
 			      + (2.0 * T9 + 1.0 / Lambda - 1.0) * dAbulk_dVg);
 /*		      dT0_dVb = 2.0 * (T8 * tmp3  this is equivalent to one below, but simpler
 			      + (2.0 * T9 + 1.0 / Lambda - 1.0) * dAbulk_dVg);  */
 		      dT0_dVb = 2.0 * (T8 * (2.0 / Abulk * dAbulk_dVb + tmp3)
 			      + (1.0 / Lambda - 1.0) * dAbulk_dVb);
-		      dT0_dVd = 0.0; 
+		      dT0_dVd = 0.0;
 
                       if (selfheat)
                       {
 
-                         if (Rds!=0.0) 
+                         if (Rds!=0.0)
 		            tmp4 = dRds_dT / Rds + dvsattemp_dT / vsattemp;
-                         else 
+                         else
                             tmp4 = dvsattemp_dT / vsattemp;
 
                          dT0_dT = 2.0 * T8 * tmp4;
                       } else tmp4 = dT0_dT = 0.0;
 
 		      T1 = Vgst2Vtm * (2.0 / Lambda - 1.0) + Abulk * EsatL + 3.0 * T7;
-		     
+
 		      dT1_dVg = (2.0 / Lambda - 1.0) - 2.0 * Vgst2Vtm * tmp1
 			      + Abulk * dEsatL_dVg + EsatL * dAbulk_dVg + 3.0 * (T9
 			      + T7 * tmp2 + T6 * dAbulk_dVg);
@@ -1491,9 +1491,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   else dT2_dT  = 0.0;
 
 		  Vdseff = Vdsat - 0.5 * (T1 + T2);
-		  dVdseff_dVg = dVdsat_dVg - 0.5 * (dT1_dVg + dT2_dVg); 
-		  dVdseff_dVd = dVdsat_dVd - 0.5 * (dT1_dVd + dT2_dVd); 
-		  dVdseff_dVb = dVdsat_dVb - 0.5 * (dT1_dVb + dT2_dVb); 
+		  dVdseff_dVg = dVdsat_dVg - 0.5 * (dT1_dVg + dT2_dVg);
+		  dVdseff_dVd = dVdsat_dVd - 0.5 * (dT1_dVd + dT2_dVd);
+		  dVdseff_dVb = dVdsat_dVb - 0.5 * (dT1_dVb + dT2_dVb);
                   if (selfheat)
 		     dVdseff_dT  = dVdsat_dT  - 0.5 * (dT1_dT  + dT2_dT);
                   else dVdseff_dT  = 0.0;
@@ -1510,12 +1510,12 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  T9 = WVCoxRds * Vgsteff;
 		  T8 = T9 / Vgst2Vtm;
 		  T0 = EsatL + Vdsat + 2.0 * T9 * tmp4;
-		 
+
 		  T7 = 2.0 * WVCoxRds * tmp4;
-		  dT0_dVg = dEsatL_dVg + dVdsat_dVg + T7 * (1.0 + tmp2 * Vgsteff) 
+		  dT0_dVg = dEsatL_dVg + dVdsat_dVg + T7 * (1.0 + tmp2 * Vgsteff)
                           - T8 * (Abulk * dVdsat_dVg - Abulk * Vdsat / Vgst2Vtm
-			  + Vdsat * dAbulk_dVg);   
-			  
+			  + Vdsat * dAbulk_dVg);
+
 		  dT0_dVb = dEsatL_dVb + dVdsat_dVb + T7 * tmp3 * Vgsteff
 			  - T8 * (dAbulk_dVb * Vdsat + Abulk * dVdsat_dVb);
 		  dT0_dVd = dEsatL_dVd + dVdsat_dVd - T8 * Abulk * dVdsat_dVd;
@@ -1525,16 +1525,16 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
                      if (Rds!=0.0)
 		        tmp4 = dRds_dT / Rds + dvsattemp_dT / vsattemp;
-                     else tmp4 = dvsattemp_dT / vsattemp;      
- 
+                     else tmp4 = dvsattemp_dT / vsattemp;
+
 		     dT0_dT  = dEsatL_dT + dVdsat_dT + T7 * tmp4 * Vgsteff
 			     - T8 * (Abulk * dVdsat_dT - Abulk * Vdsat * dVgst2Vtm_dT
 			     / Vgst2Vtm);
                   } else
                      dT0_dT = 0.0;
 
-		  T9 = WVCoxRds * Abulk; 
-		  T1 = 2.0 / Lambda - 1.0 + T9; 
+		  T9 = WVCoxRds * Abulk;
+		  T1 = 2.0 / Lambda - 1.0 + T9;
 		  dT1_dVg = -2.0 * tmp1 +  WVCoxRds * (Abulk * tmp2 + dAbulk_dVg);
 		  dT1_dVb = dAbulk_dVb * WVCoxRds + T9 * tmp3;
                   if (selfheat)
@@ -1553,10 +1553,10 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  if ((pParam->B3SOIPDpclm > 0.0) && (diffVds > 1.0e-10))
 		  {   T0 = 1.0 / (pParam->B3SOIPDpclm * Abulk * pParam->B3SOIPDlitl);
 		      dT0_dVb = -T0 / Abulk * dAbulk_dVb;
-		      dT0_dVg = -T0 / Abulk * dAbulk_dVg; 
-		      
+		      dT0_dVg = -T0 / Abulk * dAbulk_dVg;
+
 		      T2 = Vgsteff / EsatL;
-		      T1 = Leff * (Abulk + T2); 
+		      T1 = Leff * (Abulk + T2);
 		      dT1_dVg = Leff * ((1.0 - T2 * dEsatL_dVg) / EsatL + dAbulk_dVg);
 		      dT1_dVb = Leff * (dAbulk_dVb - T2 * dEsatL_dVb / EsatL);
 		      dT1_dVd = -T2 * dEsatL_dVd / Esat;
@@ -1640,7 +1640,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  }
 
 /* Calculate VA */
-		  
+
 		  T8 = pParam->B3SOIPDpvag / EsatL;
 		  T9 = T8 * Vgsteff;
 		  if (T9 > -0.9)
@@ -1667,7 +1667,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       else
 		         dT0_dT  = 0.0;
 		  }
-		
+
 		  tmp1 = VACLM * VACLM;
 		  tmp2 = VADIBL * VADIBL;
 		  tmp3 = VACLM + VADIBL;
@@ -1699,19 +1699,19 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  else  dbeta_dT  = 0.0;
 
 		  T0 = 1.0 - 0.5 * Abulk * Vdseff / Vgst2Vtm;
-		  dT0_dVg = -0.5 * (Abulk * dVdseff_dVg 
+		  dT0_dVg = -0.5 * (Abulk * dVdseff_dVg
 			  - Abulk * Vdseff / Vgst2Vtm + Vdseff * dAbulk_dVg) / Vgst2Vtm;
 		  dT0_dVd = -0.5 * Abulk * dVdseff_dVd / Vgst2Vtm;
 		  dT0_dVb = -0.5 * (Abulk * dVdseff_dVb + dAbulk_dVb * Vdseff)
 			  / Vgst2Vtm;
-		  if (selfheat)  
+		  if (selfheat)
                      dT0_dT  = -0.5 * (Abulk * dVdseff_dT
                              - Abulk * Vdseff / Vgst2Vtm * dVgst2Vtm_dT)
 			     / Vgst2Vtm;
 		  else dT0_dT = 0.0;
 
 		  fgche1 = Vgsteff * T0;
-		  dfgche1_dVg = Vgsteff * dT0_dVg + T0; 
+		  dfgche1_dVg = Vgsteff * dT0_dVg + T0;
 		  dfgche1_dVd = Vgsteff * dT0_dVd;
 		  dfgche1_dVb = Vgsteff * dT0_dVb;
 		  if (selfheat)  dfgche1_dT  = Vgsteff * dT0_dT;
@@ -1745,10 +1745,10 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
     verified them to be correct  */
 
 		  dIdl_dVg = (gche * dVdseff_dVg + T9 * dgche_dVg) / T0
-			   - Idl * gche / T0 * dRds_dVg ; 
-		  dIdl_dVd = (gche * dVdseff_dVd + T9 * dgche_dVd) / T0; 
-		  dIdl_dVb = (gche * dVdseff_dVb + T9 * dgche_dVb 
-			   - Idl * dRds_dVb * gche) / T0; 
+			   - Idl * gche / T0 * dRds_dVg ;
+		  dIdl_dVd = (gche * dVdseff_dVd + T9 * dgche_dVd) / T0;
+		  dIdl_dVb = (gche * dVdseff_dVb + T9 * dgche_dVb
+			   - Idl * dRds_dVb * gche) / T0;
 		  if (selfheat)
 		     dIdl_dT  = (gche * dVdseff_dT + T9 * dgche_dT
 			      - Idl * dRds_dT * gche) / T0;
@@ -1763,7 +1763,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			    - T9 * dVa_dVd) / Va;
 		  Gmb0 = T0 * dIdl_dVb - Idl * (dVdseff_dVb + T9 * dVa_dVb) / Va;
                   Gmc = 0.0;
-                  if (selfheat) 
+                  if (selfheat)
 		     GmT0 = T0 * dIdl_dT - Idl * (dVdseff_dT + T9 * dVa_dT) / Va;
                   else GmT0 = 0.0;
 
@@ -1800,13 +1800,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			Idgidl = T3 * T1 ;
 			Gdgidld  = T3 * dT1_dVd;
 			Gdgidlg  = T3 * dT1_dVg;
-		     } 
+		     }
 		  }
                   here->B3SOIPDigidl = Idgidl;
 
 		  /* For source side */
 		  T1 = (- Vgs_eff - pParam->B3SOIPDngidl) / T0;
-		  if ((pParam->B3SOIPDagidl <= 0.0) || (pParam->B3SOIPDbgidl <= 0.0) 
+		  if ((pParam->B3SOIPDagidl <= 0.0) || (pParam->B3SOIPDbgidl <= 0.0)
                         || (T1 <= 0.0))
 		  {   Isgidl = Gsgidlg = 0;
 		  }
@@ -1824,7 +1824,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			T3 = wdios * pParam->B3SOIPDagidl * MIN_EXPL;
 			Isgidl = T3 * T1 ;
 			Gsgidlg = T3 * dT1_dVg;
-		     } 
+		     }
 		  }
 
 /* calculate diode and BJT current */
@@ -1834,7 +1834,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   NVtm1 = Vtm * pParam->B3SOIPDndiode;
                   if (selfheat)
                      dNVtm1_dT = pParam->B3SOIPDndiode * dVtm_dT;
-                  else 
+                  else
                      dNVtm1_dT = 0;
 
                   T0 = Vbs / NVtm1;
@@ -1864,11 +1864,11 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dExpVbdNVtm_dT = T1 * dT0_dT;
                   else
                      dExpVbdNVtm_dT = 0;
-           
+
 		  /* Ibs1 / Ibd1 : diffusion current */
                   if (jdif == 0) {
                      Ibs1 = dIbs1_dVb = dIbs1_dT = Ibd1 = dIbd1_dVb = dIbd1_dVd = dIbd1_dT = 0;
-                  } 
+                  }
                   else {
                      T0 = WsTsi * jdif;
                      if (selfheat)
@@ -1879,7 +1879,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dIbs1_dVb = T0 * dExpVbsNVtm_dVb;
                      if (selfheat)
                         dIbs1_dT = T0 * dExpVbsNVtm_dT + (ExpVbsNVtm - 1) * dT0_dT;
-                     else  
+                     else
                         dIbs1_dT = 0;
 
                      T0 = WdTsi * jdif;
@@ -1892,28 +1892,28 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dIbd1_dVd = -dIbd1_dVb;
                      if (selfheat)
                         dIbd1_dT = T0 * dExpVbdNVtm_dT + (ExpVbdNVtm -1) * dT0_dT;
-                     else  
+                     else
                         dIbd1_dT = 0;
                   }
 
 		  /* Ibs2:recombination/trap-assisted tunneling current */
-                  NVtmf = 0.026 * pParam->B3SOIPDnrecf0 
+                  NVtmf = 0.026 * pParam->B3SOIPDnrecf0
                         * (1 + model->B3SOIPDntrecf * (TempRatio - 1));
                   NVtmr = 0.026 * pParam->B3SOIPDnrecr0 /* v2.2.2 bug fix */
                         * (1 + model->B3SOIPDntrecr * (TempRatio - 1));
                   if (selfheat) {
-                     dNVtmf_dT = pParam->B3SOIPDnrecf0 * 0.026 
+                     dNVtmf_dT = pParam->B3SOIPDnrecf0 * 0.026
                                * model->B3SOIPDntrecf * dTempRatio_dT;
                      dNVtmr_dT = pParam->B3SOIPDnrecr0 * 0.026 /* v2.2.2 bug fix */
                                * model->B3SOIPDntrecr * dTempRatio_dT;
                   }
-                  else  
+                  else
                      dNVtmf_dT = dNVtmr_dT = 0;
 
                   if (jrec == 0) {
                      Ibs2 = dIbs2_dVb = dIbs2_dT = 0;
                      Ibd2 = dIbd2_dVb = dIbd2_dVd = dIbd2_dT = 0;
-                  } 
+                  }
                   else {
                      /* forward bias */
                      T0 = Vbs / NVtmf;
@@ -1929,7 +1929,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
                      /* v2.2.3 bug fix */
                         T1 = 1e3;
-                        T0 = -Vbs / NVtmr * pParam->B3SOIPDvrec0 * T1; 
+                        T0 = -Vbs / NVtmr * pParam->B3SOIPDvrec0 * T1;
                         T11 = -exp(T0);
 
                         dT11_dVb = dT11_dT = 0;
@@ -2003,13 +2003,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   /* Ibs3/Ibd3:  recombination current in neutral body */
                   WTsi = pParam->B3SOIPDweff / here->B3SOIPDnseg * model->B3SOIPDtsi;
                   if (jbjt == 0.0)
-		  {  
+		  {
 		     Ibs3 = dIbs3_dVb = dIbs3_dVd = dIbs3_dT = 0.0;
 		     Ibd3 = dIbd3_dVb = dIbd3_dVd = dIbd3_dT = 0.0;
                      Ibsdif = dIbsdif_dVb = dIbsdif_dT = 0;
                      Ibddif = dIbddif_dVb = dIbddif_dVd = dIbddif_dT = 0;
 		     here->B3SOIPDic = Ic = Gcd = Gcb = GcT = 0.0;
-		  } 
+		  }
 		  else {
                      Ien = WTsi * jbjt * pParam->B3SOIPDlratio;
                      if (selfheat)
@@ -2037,7 +2037,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         else
                            dEhlisFactor_dT = 0;
                      }
-                       
+
                      /* high level injection of drain side */
                      if ((Ehlid = Ahli * (ExpVbdNVtm - 1)) < 1e-5) {
                         Ehlid = dEhlid_dVb = dEhlid_dVd = dEhlid_dT = 0;
@@ -2060,7 +2060,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         else
                            dEhlidFactor_dT = 0;
                      }
-                   
+
                      if ((T0 = (1 - pParam->B3SOIPDarfabjt)) < 1e-2) {
                         Ibs3 = dIbs3_dVb = dIbs3_dT = 0;
 
@@ -2136,12 +2136,12 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         dT0_dVb = 2.0 / pParam->B3SOIPDvearly;
                         dT0_dVd = -1.0 / pParam->B3SOIPDvearly;
 
-                        T1 = Ehlis + Ehlid; 
+                        T1 = Ehlis + Ehlid;
                         dT1_dVb = dEhlis_dVb + dEhlid_dVb;
                         dT1_dVd = dEhlid_dVd;
                         if (selfheat)
                            dT1_dT = dEhlis_dT + dEhlid_dT;
-                        else 
+                        else
                            dT1_dT = 0;
 
                         T3 = sqrt(T0 * T0 + 4 * T1);
@@ -2155,16 +2155,16 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         T2 = (T0 + T3) / 2.0;
                         dT2_dVb = (dT0_dVb + dT3_dVb) / 2.0;
                         dT2_dVd = (dT0_dVd + dT3_dVd) / 2.0;
-                        if (selfheat) 
+                        if (selfheat)
                            dT2_dT = dT3_dT /2.0;
                         else
                            dT2_dT = 0;
 
-                        if (T2 < .1) 
+                        if (T2 < .1)
                         {
                            E2ndFactor = 10.0;
                            dE2ndFactor_dVb = dE2ndFactor_dVd = dE2ndFactor_dT = 0;
-                        } 
+                        }
 
                         else {
                            E2ndFactor = 1.0 / T2;
@@ -2172,7 +2172,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                            dE2ndFactor_dVd = -E2ndFactor / T2 * dT2_dVd;
                            if (selfheat)
                               dE2ndFactor_dT = -E2ndFactor / T2 * dT2_dT;
-                           else 
+                           else
                               dE2ndFactor_dT = 0;
                         }
 
@@ -2181,16 +2181,16 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                            dT0_dT = pParam->B3SOIPDarfabjt * dIen_dT;
                         else
                            dT0_dT = 0;
-                        here->B3SOIPDic = Ic 
+                        here->B3SOIPDic = Ic
                                       = T0 * (ExpVbsNVtm - ExpVbdNVtm) * E2ndFactor;
-                        Gcb = dIc_dVb 
-                            = T0 * ((dExpVbsNVtm_dVb - dExpVbdNVtm_dVb) * E2ndFactor 
+                        Gcb = dIc_dVb
+                            = T0 * ((dExpVbsNVtm_dVb - dExpVbdNVtm_dVb) * E2ndFactor
                             + (ExpVbsNVtm - ExpVbdNVtm) * dE2ndFactor_dVb);
-                        Gcd = dIc_dVd 
-                            = T0 * (-dExpVbdNVtm_dVd * E2ndFactor 
+                        Gcd = dIc_dVd
+                            = T0 * (-dExpVbdNVtm_dVd * E2ndFactor
                             + (ExpVbsNVtm - ExpVbdNVtm) * dE2ndFactor_dVd);
-                        if (selfheat) 
-                           GcT = T0 * (dExpVbsNVtm_dT - dExpVbdNVtm_dT) * E2ndFactor 
+                        if (selfheat)
+                           GcT = T0 * (dExpVbsNVtm_dT - dExpVbdNVtm_dT) * E2ndFactor
                                + dT0_dT * (ExpVbsNVtm - ExpVbdNVtm) * E2ndFactor
                                + T0 * (ExpVbsNVtm - ExpVbdNVtm) * dE2ndFactor_dT;
                         else
@@ -2240,7 +2240,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
                         dIbd4_dVb = dIbd4_dT = 0;
                         dIbd4_dVd = 0;
-              
+
                      }
                      else {
                         T1 = 1 / (pParam->B3SOIPDvtun0 - Vbd);
@@ -2294,7 +2294,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         T0 = sqrt(T3 * T3 - 4.0 * DELTA_3 * Vfb);
                         dT0_dVg = 1.0/(2.0 * T0) * 2.0*T3 * dT3_dVg;
                         dT0_dVb = 0.5*(1.0/T0) * 2.0*T3 * dT3_dVb;
-                     } 
+                     }
                      else {
                         T0 = sqrt(T3 * T3 + 4.0 * DELTA_3 * Vfb);
                         dT0_dVg = 1.0/(2.0 * T0) * 2.0*T3 * dT3_dVg;
@@ -2320,10 +2320,10 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         dT0_dT = -dVgsteff_dT;
 
                      if (pParam->B3SOIPDk1eff == 0.0) {
-                        Voxdepinv = dVoxdepinv_dVg = dVoxdepinv_dVd = dVoxdepinv_dVb 
+                        Voxdepinv = dVoxdepinv_dVg = dVoxdepinv_dVd = dVoxdepinv_dVb
                                   = dVoxdepinv_dT = 0.0;
                      } else {
-                        if (T0 < 0.0) { 
+                        if (T0 < 0.0) {
                            T1 = T0/pParam->B3SOIPDk1eff;
                            dT1_dVg = dT0_dVg/pParam->B3SOIPDk1eff;
                            dT1_dVd = dT0_dVd/pParam->B3SOIPDk1eff;
@@ -2339,7 +2339,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                            dT1_dVg = T2 * dT0_dVg;
                            dT1_dVd = T2 * dT0_dVd;
                            dT1_dVb = T2 * dT0_dVb;
-                           if (selfheat) 
+                           if (selfheat)
                               dT1_dT = T2 * dT0_dT;
                          }
 
@@ -2415,7 +2415,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dT5_dVb = -T7 * dVox_dVb * T2 / T0 * (T4 + (T3 - T4 * Vox) / T0 * dT0_dVox);
                      if (selfheat)
                         dT5_dT = T7 * dT6_dT;
-          
+
                      Igb1 = T1 * Vgb * Vaux * T5;
                      dIgb1_dVg = T1 * (Vgb*Vaux*dT5_dVg + dVgb_dVg*Vaux*T5 +
                                  Vgb*T5*dVaux_dVg);
@@ -2496,7 +2496,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      if (selfheat)
                         dIgb2_dT = T1 * Vgb * (Vaux*dT5_dT + T5*dVaux_dT);
                      else dIgb2_dT = 0.0;
-            
+
 
 /* Igb1 dominates in inversion region, while Igb2 doninates in accumulation */
 /* v2.2.3 bug fix for residue at low Vgb */
@@ -2546,9 +2546,9 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   else {
                      Vdsatii0 = pParam->B3SOIPDvdsatii0 * (1 + model->B3SOIPDtii * (TempRatio-1.0))
                         - pParam->B3SOIPDlii / Leff;
-                     if (selfheat) 
+                     if (selfheat)
                         dVdsatii0_dT = pParam->B3SOIPDvdsatii0 * model->B3SOIPDtii * dTempRatio_dT;
-                     else 
+                     else
 			dVdsatii0_dT = 0;
 
                      /* Calculate VgsStep */
@@ -2574,7 +2574,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      dT3_dVd = - pParam->B3SOIPDsiid * T3 * T3;
 
                      VgsStep = T1 * T2 * T3;
-                     if (selfheat) 
+                     if (selfheat)
                         dVgsStep_dT = T1 * T3 * dT2_dT;
                      else dVgsStep_dT = 0;
                      Vdsatii = Vdsatii0 + VgsStep;
@@ -2592,18 +2592,18 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      {
                         T0 = 1e-5;
                         dT0_dVg = dT0_dVd = dT0_dVb = dT0_dT = 0.0;
-                     } 
+                     }
                      else
                      {
                         T1 = pParam->B3SOIPDbeta1 + 2 * pParam->B3SOIPDbeta0 * Vdiff;
                         dT0_dVg = T1 * dVdiff_dVg;
                         dT0_dVb = T1 * dVdiff_dVb;
                         dT0_dVd = T1 * dVdiff_dVd;
-                        if (selfheat)  
+                        if (selfheat)
                            dT0_dT = T1 * dVdiff_dT;
-                        else  
+                        else
                            dT0_dT = 0;
-                     } 
+                     }
 
                      if ((T0 < Vdiff / EXPL_THRESHOLD) && (Vdiff > 0.0)) {
                         Ratio = pParam->B3SOIPDalpha0 * MAX_EXPL;
@@ -2621,7 +2621,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         dRatio_dVd = T1 * (T0 * dVdiff_dVd - Vdiff * dT0_dVd);
                         if (selfheat)
                            dRatio_dT = T1 * (T0 * dVdiff_dT - Vdiff * dT0_dT);
-                        else  
+                        else
                            dRatio_dT = 0;
                      }
 
@@ -2634,13 +2634,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                      T0 = Ids + pParam->B3SOIPDfbjtii * Ic;
                      here->B3SOIPDiii = Iii = Ratio * T0;
                      Giig = Ratio * Gm + T0 * dRatio_dVg;
-                     Giib = Ratio * (Gmb + pParam->B3SOIPDfbjtii * Gcb) 
+                     Giib = Ratio * (Gmb + pParam->B3SOIPDfbjtii * Gcb)
                           + T0 * dRatio_dVb;
-                     Giid = Ratio * (Gds + pParam->B3SOIPDfbjtii * Gcd) 
+                     Giid = Ratio * (Gds + pParam->B3SOIPDfbjtii * Gcd)
                           + T0 * dRatio_dVd;
 
                      if (selfheat)
-                        GiiT = Ratio * (GmT + pParam->B3SOIPDfbjtii * GcT) 
+                        GiiT = Ratio * (GmT + pParam->B3SOIPDfbjtii * GcT)
                              + T0 * dRatio_dT;
                      else
                         GiiT = 0.0;
@@ -2649,7 +2649,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 	/* Current through body resistor */
 		  /* Current going out is +ve */
-		  if ((here->B3SOIPDbodyMod == 0) || (here->B3SOIPDbodyMod == 2)) 
+		  if ((here->B3SOIPDbodyMod == 0) || (here->B3SOIPDbodyMod == 2))
                   {
 		     Ibp = Gbpbs = Gbpps = 0.0;
 		  }
@@ -2665,7 +2665,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                         Gbpps = -T0 * dVbp_dVb;
                      } else
                      {
-		   	Gbpbs = 1.0 / (pParam->B3SOIPDrbody + here->B3SOIPDrbodyext);
+                        Gbpbs = 1.0 / (pParam->B3SOIPDrbody + here->B3SOIPDrbodyext);
 			Ibp = Vbp * Gbpbs;
 			Gbpps = - Gbpbs;
                      }
@@ -2686,16 +2686,16 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   here->B3SOIPDcd = Ids + Ic - Ibd + Iii + Idgidl;
                   here->B3SOIPDcb = Ibs + Ibd + Ibp - Iii - Idgidl - Isgidl - Igb;
 
-   		  here->B3SOIPDgds = Gds + Gcd;
-   		  here->B3SOIPDgm = Gm;
-   		  here->B3SOIPDgmbs = Gmb + Gcb;
+                  here->B3SOIPDgds = Gds + Gcd;
+                  here->B3SOIPDgm = Gm;
+                  here->B3SOIPDgmbs = Gmb + Gcb;
 		  if (selfheat)
 		      here->B3SOIPDgmT = GmT + GcT;
 		  else
 		      here->B3SOIPDgmT = 0.0;
 
-                  /*  note that sign is switched because power flows out 
-                      of device into the temperature node.  
+                  /*  note that sign is switched because power flows out
+                      of device into the temperature node.
                       Currently ommit self-heating due to bipolar current
                       because it can cause convergence problem*/
 
@@ -2703,8 +2703,8 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   here->B3SOIPDgtempb = -Gmb * Vds;
                   here->B3SOIPDgtempT = -GmT * Vds;
                   here->B3SOIPDgtempd = -Gds * Vds - Ids;
-		  here->B3SOIPDcth = - Ids * Vds - model->B3SOIPDtype * 
-                                  (here->B3SOIPDgtempg * Vgs + here->B3SOIPDgtempb * Vbs 
+		  here->B3SOIPDcth = - Ids * Vds - model->B3SOIPDtype *
+                                  (here->B3SOIPDgtempg * Vgs + here->B3SOIPDgtempb * Vbs
                                  + here->B3SOIPDgtempd * Vds)
                                  - here->B3SOIPDgtempT * delTemp;
 
@@ -2715,14 +2715,14 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  here->B3SOIPDgjdg = - (Giig + Gdgidlg);
 		  if (selfheat) here->B3SOIPDgjdT = GjdT - GiiT;
 		  else here->B3SOIPDgjdT = 0.0;
-		  here->B3SOIPDcjd = Ibd - Iii - Idgidl 
+		  here->B3SOIPDcjd = Ibd - Iii - Idgidl
 				 - (here->B3SOIPDgjdb * Vbs + here->B3SOIPDgjdd * Vds
 				 +  here->B3SOIPDgjdg * Vgs + here->B3SOIPDgjdT * delTemp);
 
 		  /*  Body current which flows into sourceprime node from the source of device  */
 
-   		  here->B3SOIPDgjsb = Gjsb;
-   		  here->B3SOIPDgjsd = Gjsd;
+                  here->B3SOIPDgjsb = Gjsb;
+                  here->B3SOIPDgjsd = Gjsd;
 		  here->B3SOIPDgjsg = - Gsgidlg;
 		  if (selfheat) here->B3SOIPDgjsT = GjsT;
 		  else here->B3SOIPDgjsT = 0.0;
@@ -2734,21 +2734,21 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 		  here->B3SOIPDgbbs = Giib - Gjsb - Gjdb - Gbpbs;
 		  here->B3SOIPDgbgs = Giig + Gdgidlg + Gsgidlg;
-   		  here->B3SOIPDgbds = Giid + Gdgidld - Gjsd - Gjdd;
+                  here->B3SOIPDgbds = Giid + Gdgidld - Gjsd - Gjdd;
 		  here->B3SOIPDgbps = - Gbpps;
 		  if (selfheat) here->B3SOIPDgbT = GiiT - GjsT - GjdT;
 		  else here->B3SOIPDgbT = 0.0;
 
 
 		  here->B3SOIPDcbody = Iii + Idgidl + Isgidl - Ibs - Ibd - Ibp + Igb
-				   - ( (here->B3SOIPDgbbs + dIgb_dVb) * Vbs 
+				   - ( (here->B3SOIPDgbbs + dIgb_dVb) * Vbs
                                      + (here->B3SOIPDgbgs + dIgb_dVg) * Vgs
-				     + (here->B3SOIPDgbds + dIgb_dVd) * Vds 
+				     + (here->B3SOIPDgbds + dIgb_dVd) * Vds
                                      + here->B3SOIPDgbps * Vps
 				     + (here->B3SOIPDgbT + dIgb_dT) * delTemp);
 
 
-                  here->B3SOIPDcgate = Igb 
+                  here->B3SOIPDcgate = Igb
                           - (dIgb_dVb * Vbs + dIgb_dVg * Vgs + dIgb_dVd * Vds + dIgb_dT * delTemp);
 
 
@@ -2771,10 +2771,10 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  {
 		       CoxWL  = model->B3SOIPDcox * (pParam->B3SOIPDweffCV / here->B3SOIPDnseg
 			      * pParam->B3SOIPDleffCV + here->B3SOIPDagbcp);
-                       CoxWLb = model->B3SOIPDfbody * model->B3SOIPDcox 
+                       CoxWLb = model->B3SOIPDfbody * model->B3SOIPDcox
                               * (pParam->B3SOIPDweffCV / here->B3SOIPDnseg
                               * pParam->B3SOIPDleffCVb + here->B3SOIPDagbcp);
- 
+
                        /* By using this Vgsteff,cv, discontinuity in moderate
                           inversion charges can be avoid. */
 
@@ -2789,13 +2789,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			   dVgsteff_dVg = T0 * dVgs_eff_dVg;
                            dVgsteff_dVb = T1 * dVbseff_dVb;
                            if (selfheat)
-			      dVgsteff_dT = -T0 * (dVth_dT + (Vgst - pParam->B3SOIPDdelvt) / Temp) 
+			      dVgsteff_dT = -T0 * (dVth_dT + (Vgst - pParam->B3SOIPDdelvt) / Temp)
                                           + Vgsteff / Temp;
                            else dVgsteff_dT  = 0.0;
-		       } 
+		       }
 
 		       if (model->B3SOIPDcapMod == 2)
-		       {   
+		       {
                           Vfb = Vth - phi - pParam->B3SOIPDk1eff * sqrtPhis + pParam->B3SOIPDdelvt;
                           dVfb_dVb = dVth_dVb - pParam->B3SOIPDk1eff * dsqrtPhis_dVb;
                           dVfb_dVd = dVth_dVd;
@@ -2869,13 +2869,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			  T0 = AbulkCV * VdseffCV;
 			  T1 = 12.0 * (Vgsteff - 0.5 * T0 + 1e-20);
 			  T2 = VdseffCV / T1;
-			  T3 = T0 * T2;      
+			  T3 = T0 * T2;
 			  T4 = (1.0 - 12.0 * T2 * T2 * AbulkCV);
 			  T5 = (6.0 * T0 * (4.0 * Vgsteff- T0) / (T1 * T1) - 0.5);
 			  T6 = 12.0 * T2 * T2 * Vgsteff;
 
 			  T7 = 1.0 - AbulkCV;
-			  qbulk = CoxWLb * T7 * (0.5 * VdseffCV - T3); 
+			  qbulk = CoxWLb * T7 * (0.5 * VdseffCV - T3);
 			  T4 = -T7 * (T4 - 1.0);
 			  T5 = -T7 * T5;
 			  T6 = -(T7 * T6 + (0.5 * VdseffCV - T3));
@@ -2898,7 +2898,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			  Cgg1 = CoxWL * (T4 + T5 * dVdseffCV_dVg);
 			  Cgd1 = CoxWL * T5 * dVdseffCV_dVd;
 			  Cgb1 = CoxWL * (T5 * dVdseffCV_dVb + T6 * dAbulkCV_dVb);
-	     
+
 			  /* Inversion charge partitioning into S / D */
 			  if (model->B3SOIPDxpart > 0.5)
 			  {   /* 0/100 Charge partition model */
@@ -2912,7 +2912,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			     Csg1 = CoxWL * (T4 + T5 * dVdseffCV_dVg);
 			     Csd1 = CoxWL * T5 * dVdseffCV_dVd;
 			     Csb1 = CoxWL * (T5 * dVdseffCV_dVb + T6 * dAbulkCV_dVb);
-				 
+
 			  }
 			  else if (model->B3SOIPDxpart < 0.5)
 			  {   /* 40/60 Charge partition model */
@@ -2942,7 +2942,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 			  }
 
 		          /* Backgate charge */
-		          CboxWL = pParam->B3SOIPDkb1 * model->B3SOIPDfbody * Cbox  
+		          CboxWL = pParam->B3SOIPDkb1 * model->B3SOIPDfbody * Cbox
                                  * (pParam->B3SOIPDweffCV / here->B3SOIPDnseg
                                  * pParam->B3SOIPDleffCVbg + here->B3SOIPDaebcp);
                           Qe1 = CboxWL * (Vesfb - Vbs);
@@ -2952,7 +2952,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                           else dQe1_dT = 0;
 
 			  qgate = qinv + Qac0 + Qsub0;
-   			  qbody = (qbulk - Qac0 - Qsub0 - Qe1);
+                          qbody = (qbulk - Qac0 - Qsub0 - Qe1);
 			  qsub = Qe1;
 			  qdrn = -(qgate + qsrc + qbody + qsub);
 
@@ -2963,11 +2963,11 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 			  Csg = Csg1 * dVgsteff_dVg;
 			  Csd = Csd1 + Csg1 * dVgsteff_dVd;
-   			  Csb = Csg1 * dVgsteff_dVb + Csb1 * dVbseff_dVb;
+                          Csb = Csg1 * dVgsteff_dVb + Csb1 * dVbseff_dVb;
                           if (selfheat) CsT = Csg1 * dVgsteff_dT;
                           else  CsT = 0.0;
- 
-			  Cgg = (Cgg1 + dQsub0_dVg) * dVgsteff_dVg 
+
+			  Cgg = (Cgg1 + dQsub0_dVg) * dVgsteff_dVg
                                 + dQac0_dVrg + dQsub0_dVrg;
 			  Cgd = (Cgg1 + dQsub0_dVg) * dVgsteff_dVd + Cgd1
                                 + dQac0_dVd + dQsub0_dVd;
@@ -2991,7 +2991,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 			  here->B3SOIPDcggb = Cgg ;
 			  here->B3SOIPDcgsb = - (Cgg  + Cgd  + Cgb);
-			  here->B3SOIPDcgdb = Cgd; 
+			  here->B3SOIPDcgdb = Cgd;
                           here->B3SOIPDcgT = CgT;
 
 			  here->B3SOIPDcbgb = Cbg;
@@ -3003,24 +3003,24 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 			  here->B3SOIPDceeb = Ce1e ;
                           here->B3SOIPDceT = dQe1_dT;
- 
+
 			  here->B3SOIPDcdgb = -(Cgg + Cbg + Csg);
 			  here->B3SOIPDcddb = -(Cgd + Cbd + Csd);
 			  here->B3SOIPDcdeb = 0;
                           here->B3SOIPDcdT = -(CgT + CbT + CsT) - dQe1_dT;
-			  here->B3SOIPDcdsb = (Cgg + Cgd + Cgb 
-					  + Cbg + Cbd + Cbb 
-					  + Csg + Csd + Csb) + Ce1b; 
+			  here->B3SOIPDcdsb = (Cgg + Cgd + Cgb
+					  + Cbg + Cbd + Cbb
+					  + Csg + Csd + Csb) + Ce1b;
 		      } /* End of if capMod == 2 */
 
                       else if (model->B3SOIPDcapMod == 3)
                       {
                          dVgsteff_dVb /= dVbseff_dVb;
- 
+
                          if (selfheat) {
-                            Vfbzb = Vthzb - phi - pParam->B3SOIPDk1eff * sqrtPhi 
+                            Vfbzb = Vthzb - phi - pParam->B3SOIPDk1eff * sqrtPhi
                                   + pParam->B3SOIPDdelvt;
-                            dVfbzb_dT = dVthzb_dT;      
+                            dVfbzb_dT = dVthzb_dT;
                          }
                          else {
                             Vfbzb = pParam->B3SOIPDvfbzb + pParam->B3SOIPDdelvt;
@@ -3048,7 +3048,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          Cox = 3.453133e-11 / (model->B3SOIPDtox - model->B3SOIPDdtoxcv);
                          CoxWL *= model->B3SOIPDtox/ (model->B3SOIPDtox - model->B3SOIPDdtoxcv);
                          CoxWLb *= model->B3SOIPDtox/ (model->B3SOIPDtox - model->B3SOIPDdtoxcv);
-                         Tox = 1.0e8 * (model->B3SOIPDtox - model->B3SOIPDdtoxcv); 
+                         Tox = 1.0e8 * (model->B3SOIPDtox - model->B3SOIPDdtoxcv);
 
                          T0 = (Vgs_eff - Vbseff - Vfbzb) / Tox;
                          dT0_dVg = dVgs_eff_dVg / Tox;
@@ -3080,7 +3080,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          T1 = 0.5 * (1.0 + V3 / V4);
                          dTcen_dVg *= T1;
                          dTcen_dVb *= T1;
-                         if (selfheat) 
+                         if (selfheat)
                             dTcen_dT *= T1;
                          else dTcen_dT = 0;
 
@@ -3131,7 +3131,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          dQsub0_dVd = -T2 * dVgsteff_dVd;
                          dQsub0_dVb = -T2 * (dVfbeff_dVb + 1 + dVgsteff_dVb)
                                     + QovCox * dCoxeff_dVb;
-                         if (selfheat) 
+                         if (selfheat)
                             dQsub0_dT = -T2 * (dVfbeff_dT + dVgsteff_dT)
                                       + dCoxWLcenb_dT * pParam->B3SOIPDk1eff * (T1 - T0);
                          else  dQsub0_dT = 0.0;
@@ -3166,7 +3166,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                              dTcen_dVb = dTcen_dVg * (4.0 * dVth_dVb + dVgsteff_dVb);
                              dTcen_dVg *= dVgsteff_dVg;
                              if (selfheat)
-                                dTcen_dT = -Tcen * T2 / T1 
+                                dTcen_dT = -Tcen * T2 / T1
                                          * (4.0 * (dVth_dT - dVfbzb_dT) + dVgsteff_dT);
                              else dTcen_dT = 0;
                          }
@@ -3293,7 +3293,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          }
 
                          /* Backgate charge */
-                         CboxWL = pParam->B3SOIPDkb1 * model->B3SOIPDfbody * Cbox 
+                         CboxWL = pParam->B3SOIPDkb1 * model->B3SOIPDfbody * Cbox
                                 * (pParam->B3SOIPDweffCV / here->B3SOIPDnseg
                                 * pParam->B3SOIPDleffCVbg + here->B3SOIPDaebcp);
                          Qe1 = CboxWL * (Vesfb - Vbs);
@@ -3328,7 +3328,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                          Csb *= dVbseff_dVb;
                          if (selfheat) CsT = Csg * dVgsteff_dT;
                          else  CsT = 0.0;
- 
+
                          here->B3SOIPDcggb = Cgg;
                          here->B3SOIPDcgsb = -(Cgg + Cgd + Cgb);
                          here->B3SOIPDcgdb = Cgd;
@@ -3361,7 +3361,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		   *  COMPUTE EQUIVALENT DRAIN CURRENT SOURCE
 		   */
 		  if (ChargeComputationNeeded)
-		  {   
+		  {
                       /* Intrinsic S/D junction charge */
 		      PhiBSWG = model->B3SOIPDGatesidewallJctPotential;
                       dPhiBSWG_dT = -model->B3SOIPDtpbswg;
@@ -3393,7 +3393,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      else {
 			 dT3_dVb = exp(-MJSWG * log(arg));
 
-                         if (selfheat) ddT3_dVb_dT = -MJSWG * dT3_dVb / arg * darg_dT; 
+                         if (selfheat) ddT3_dVb_dT = -MJSWG * dT3_dVb / arg * darg_dT;
                       }
 		      T3 = (1.0 - arg * dT3_dVb) * PhiBSWG / (1.0 - MJSWG);
 
@@ -3407,7 +3407,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       qjs = cjsbs * T3 + model->B3SOIPDtt * Ibsdif;
                       gcjsbs = cjsbs * dT3_dVb + model->B3SOIPDtt * dIbsdif_dVb;
 
-                      if (selfheat) 
+                      if (selfheat)
                          gcjsT = model->B3SOIPDtt * dIbsdif_dT + dcjsbs_dT * T3 + dT3_dT * cjsbs;
                       else  gcjsT = 0.0;
 
@@ -3467,7 +3467,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       T11 = model->B3SOIPDtype * (vds - ves);
                       /* T11 is vde without type conversion */
 
-                      if (model->B3SOIPDcsdmin != 0.0) 
+                      if (model->B3SOIPDcsdmin != 0.0)
                       {
 		         if ( ((pParam->B3SOIPDnsub > 0) && (model->B3SOIPDtype > 0)) ||
 		              ((pParam->B3SOIPDnsub < 0) && (model->B3SOIPDtype < 0)) )
@@ -3479,18 +3479,18 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		            else if (T10 < pParam->B3SOIPDsdt1)
 		            {  T0 = T10 - pParam->B3SOIPDvsdfb;
 			       T1 = T0 * T0;
-			       here->B3SOIPDqse = T0 * (here->B3SOIPDcsbox - 
+			       here->B3SOIPDqse = T0 * (here->B3SOIPDcsbox -
                                                 pParam->B3SOIPDst2 / 3 * T1) ;
 			       here->B3SOIPDgcse = here->B3SOIPDcsbox - pParam->B3SOIPDst2 * T1;
 		            }
 		            else if (T10 < pParam->B3SOIPDvsdth)
 		            {  T0 = T10 - pParam->B3SOIPDvsdth;
 			       T1 = T0 * T0;
-			       here->B3SOIPDqse = here->B3SOIPDcsmin * T10 + here->B3SOIPDst4 + 
+			       here->B3SOIPDqse = here->B3SOIPDcsmin * T10 + here->B3SOIPDst4 +
                                                 pParam->B3SOIPDst3 / 3 * T0 * T1;
-   			    here->B3SOIPDgcse = here->B3SOIPDcsmin + pParam->B3SOIPDst3 * T1;
+                            here->B3SOIPDgcse = here->B3SOIPDcsmin + pParam->B3SOIPDst3 * T1;
 		            }
-		            else 
+		            else
 		            {  here->B3SOIPDqse = here->B3SOIPDcsmin * T10 + here->B3SOIPDst4;
 			       here->B3SOIPDgcse = here->B3SOIPDcsmin;
 		            }
@@ -3502,18 +3502,18 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		            }
 		            else if (T10 < pParam->B3SOIPDsdt1)
 		            {  T0 = T10 - pParam->B3SOIPDvsdth;
-   			       T1 = T0 * T0;
-   			       here->B3SOIPDqse = T0 * (here->B3SOIPDcsmin - pParam->B3SOIPDst2 / 3 * T1) ;
+                               T1 = T0 * T0;
+                               here->B3SOIPDqse = T0 * (here->B3SOIPDcsmin - pParam->B3SOIPDst2 / 3 * T1) ;
 			       here->B3SOIPDgcse = here->B3SOIPDcsmin - pParam->B3SOIPDst2 * T1;
 		            }
 		            else if (T10 < pParam->B3SOIPDvsdfb)
 		            {  T0 = T10 - pParam->B3SOIPDvsdfb;
 			       T1 = T0 * T0;
-			       here->B3SOIPDqse = here->B3SOIPDcsbox * T10 + here->B3SOIPDst4 + 
+			       here->B3SOIPDqse = here->B3SOIPDcsbox * T10 + here->B3SOIPDst4 +
                                                 pParam->B3SOIPDst3 / 3 * T0 * T1;
 			       here->B3SOIPDgcse = here->B3SOIPDcsbox + pParam->B3SOIPDst3 * T1;
 		            }
-		            else 
+		            else
 		            {  here->B3SOIPDqse = here->B3SOIPDcsbox * T10 + here->B3SOIPDst4;
 			       here->B3SOIPDgcse = here->B3SOIPDcsbox;
 		            }
@@ -3528,18 +3528,18 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		            }
 		            else if (T11 < pParam->B3SOIPDsdt1)
 		            {  T0 = T11 - pParam->B3SOIPDvsdfb;
-   			       T1 = T0 * T0;
-   			       here->B3SOIPDqde = T0 * (here->B3SOIPDcdbox - pParam->B3SOIPDdt2 / 3 * T1) ;
+                               T1 = T0 * T0;
+                               here->B3SOIPDqde = T0 * (here->B3SOIPDcdbox - pParam->B3SOIPDdt2 / 3 * T1) ;
 			       here->B3SOIPDgcde = here->B3SOIPDcdbox - pParam->B3SOIPDdt2 * T1;
 		            }
 		            else if (T11 < pParam->B3SOIPDvsdth)
 		            {  T0 = T11 - pParam->B3SOIPDvsdth;
 			       T1 = T0 * T0;
-			       here->B3SOIPDqde = here->B3SOIPDcdmin * T11 + here->B3SOIPDdt4 + 
+			       here->B3SOIPDqde = here->B3SOIPDcdmin * T11 + here->B3SOIPDdt4 +
                                                 pParam->B3SOIPDdt3 / 3 * T0 * T1;
 			       here->B3SOIPDgcde = here->B3SOIPDcdmin + pParam->B3SOIPDdt3 * T1;
 		            }
-		            else 
+		            else
 		            {  here->B3SOIPDqde = here->B3SOIPDcdmin * T11 + here->B3SOIPDdt4;
 			       here->B3SOIPDgcde = here->B3SOIPDcdmin;
 		            }
@@ -3551,22 +3551,22 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		            }
 		            else if (T11 < pParam->B3SOIPDsdt1)
 		            {  T0 = T11 - pParam->B3SOIPDvsdth;
-   			       T1 = T0 * T0;
-   			       here->B3SOIPDqde = T0 * (here->B3SOIPDcdmin - pParam->B3SOIPDdt2 / 3 * T1) ;
+                               T1 = T0 * T0;
+                               here->B3SOIPDqde = T0 * (here->B3SOIPDcdmin - pParam->B3SOIPDdt2 / 3 * T1) ;
 			       here->B3SOIPDgcde = here->B3SOIPDcdmin - pParam->B3SOIPDdt2 * T1;
 		            }
 		            else if (T11 < pParam->B3SOIPDvsdfb)
 		            {  T0 = T11 - pParam->B3SOIPDvsdfb;
 			       T1 = T0 * T0;
-			       here->B3SOIPDqde = here->B3SOIPDcdbox * T11 + here->B3SOIPDdt4 + 
+			       here->B3SOIPDqde = here->B3SOIPDcdbox * T11 + here->B3SOIPDdt4 +
                                                 pParam->B3SOIPDdt3 / 3 * T0 * T1;
 			       here->B3SOIPDgcde = here->B3SOIPDcdbox + pParam->B3SOIPDdt3 * T1;
 		            }
-		            else 
+		            else
 		            {  here->B3SOIPDqde = here->B3SOIPDcdbox * T11 + here->B3SOIPDdt4;
 			       here->B3SOIPDgcde = here->B3SOIPDcdbox;
 		            }
-		         } 
+		         }
                       }
                       else {
                          here->B3SOIPDqse = here->B3SOIPDcsbox * T10;
@@ -3621,7 +3621,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  /* bulk and channel charge plus overlaps */
 
 		  if (!ChargeComputationNeeded)
-		      goto line850; 
+		      goto line850;
 #ifndef NOBYPASS
 	line755:
 #endif
@@ -3685,7 +3685,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      gcbgb = here->B3SOIPDcbgb * ag0;
 		      gcbdb = here->B3SOIPDcbdb * ag0;
 		      gcbsb = here->B3SOIPDcbsb * ag0;
-   		      gcbeb = here->B3SOIPDcbeb * ag0;
+                      gcbeb = here->B3SOIPDcbeb * ag0;
                       gcbT = model->B3SOIPDtype * here->B3SOIPDcbT * ag0;
 
 		      gcegb = (- pParam->B3SOIPDcgeo) * ag0;
@@ -3693,7 +3693,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      gcesb = (- here->B3SOIPDgcse) * ag0;
 		      gceeb = (here->B3SOIPDgcse + here->B3SOIPDgcde +
                                here->B3SOIPDceeb + pParam->B3SOIPDcgeo) * ag0;
- 
+
                       gceT = model->B3SOIPDtype * here->B3SOIPDceT * ag0;
 
                       gcTt = pParam->B3SOIPDcth * ag0;
@@ -3707,7 +3707,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      qge = pParam->B3SOIPDcgeo * vge;
 		      qgate += qgd + qgs + qge;
 		      qdrn += here->B3SOIPDqde - qgd;
-		      qsub -= qge + here->B3SOIPDqse + here->B3SOIPDqde; 
+		      qsub -= qge + here->B3SOIPDqse + here->B3SOIPDqde;
 		      qsrc = -(qgate + qbody + qdrn + qsub);
 		  }
 		  else
@@ -3720,11 +3720,11 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      gcdgb = -(here->B3SOIPDcggb + here->B3SOIPDcbgb + here->B3SOIPDcdgb
 			    + cgdo) * ag0;
 		      gcdsb = -(here->B3SOIPDcgdb + here->B3SOIPDcbdb + here->B3SOIPDcddb) * ag0;
-		      gcddb = (cgdo + here->B3SOIPDgcde - (here->B3SOIPDcgsb + here->B3SOIPDcbsb 
+		      gcddb = (cgdo + here->B3SOIPDgcde - (here->B3SOIPDcgsb + here->B3SOIPDcbsb
 			    + here->B3SOIPDcdsb)) * ag0;
 		      gcdeb = -(here->B3SOIPDgcde + here->B3SOIPDcbeb + here->B3SOIPDcdeb
 			    + here->B3SOIPDceeb) * ag0;
-                      gcdT = - model->B3SOIPDtype * (here->B3SOIPDcgT + here->B3SOIPDcbT 
+                      gcdT = - model->B3SOIPDtype * (here->B3SOIPDcgT + here->B3SOIPDcbT
                              + here->B3SOIPDcdT + here->B3SOIPDceT) * ag0;
 
 		      gcggb = (here->B3SOIPDcggb + cgdo + cgso + pParam->B3SOIPDcgeo) * ag0;
@@ -3745,7 +3745,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      gceeb = (here->B3SOIPDceeb + pParam->B3SOIPDcgeo +
 			       here->B3SOIPDgcse + here->B3SOIPDgcde) * ag0;
                       gceT = model->B3SOIPDtype * here->B3SOIPDceT * ag0;
-		     
+
                       gcTt = pParam->B3SOIPDcth * ag0;
 
 		      dxpart = 0.6;
@@ -3757,7 +3757,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      qge = pParam->B3SOIPDcgeo * vge;
 		      qgate += qgd + qgs + qge;
 		      qsrc = qdrn - qgs + here->B3SOIPDqse;
-		      qsub -= qge + here->B3SOIPDqse + here->B3SOIPDqde; 
+		      qsub -= qge + here->B3SOIPDqse + here->B3SOIPDqde;
 		      qdrn = -(qgate + qbody + qsrc + qsub);
 		  }
 
@@ -3770,7 +3770,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  *(ckt->CKTstate0 + here->B3SOIPDqg) = qgate;
 		  *(ckt->CKTstate0 + here->B3SOIPDqd) = qdrn;
                   *(ckt->CKTstate0 + here->B3SOIPDqb) = qbody;
-		  if ((model->B3SOIPDshMod == 1) && (here->B3SOIPDrth0!=0.0)) 
+		  if ((model->B3SOIPDshMod == 1) && (here->B3SOIPDrth0!=0.0))
                      *(ckt->CKTstate0 + here->B3SOIPDqth) = pParam->B3SOIPDcth * delTemp;
 
 
@@ -3780,7 +3780,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  }
 		  if (!ChargeComputationNeeded)
 		      goto line850;
-	       
+
 
 		  if (ckt->CKTmode & MODEINITTRAN)
 		  {   *(ckt->CKTstate1 + here->B3SOIPDqb) =
@@ -3794,7 +3794,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                       *(ckt->CKTstate1 + here->B3SOIPDqth) =
                             *(ckt->CKTstate0 + here->B3SOIPDqth);
 		  }
-	       
+
                   error = NIintegrate(ckt, &geq, &ceq,0.0,here->B3SOIPDqb);
                   if (error) return(error);
                   error = NIintegrate(ckt, &geq, &ceq, 0.0, here->B3SOIPDqg);
@@ -3803,12 +3803,12 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   if (error) return(error);
                   error = NIintegrate(ckt,&geq, &ceq, 0.0, here->B3SOIPDqe);
                   if (error) return(error);
-		  if ((model->B3SOIPDshMod == 1) && (here->B3SOIPDrth0!=0.0)) 
+		  if ((model->B3SOIPDshMod == 1) && (here->B3SOIPDrth0!=0.0))
                   {
                       error = NIintegrate(ckt, &geq, &ceq, 0.0, here->B3SOIPDqth);
                       if (error) return (error);
                   }
-		 
+
 		  goto line860;
 
 	line850:
@@ -3825,7 +3825,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  sxpart = (1.0 - (dxpart = (here->B3SOIPDmode > 0) ? 0.4 : 0.6));
 
 		  goto line900;
-		    
+
 	line860:
 		  /* evaluate equivalent charge current */
 
@@ -3838,26 +3838,26 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                   here->B3SOIPDcb += cqbody;
                   here->B3SOIPDcd += cqdrn;
 
-		  ceqqg = cqgate - gcggb * vgb + gcgdb * vbd + gcgsb * vbs 
+		  ceqqg = cqgate - gcggb * vgb + gcgdb * vbd + gcgsb * vbs
                           - gcgeb * veb - gcgT * delTemp;
 		  ceqqb = cqbody - gcbgb * vgb + gcbdb * vbd + gcbsb * vbs
 			  - gcbeb * veb - gcbT * delTemp;
-		  ceqqd = cqdrn - gcdgb * vgb + gcddb * vbd + gcdsb * vbs 
+		  ceqqd = cqdrn - gcdgb * vgb + gcddb * vbd + gcdsb * vbs
                           - gcdeb * veb - gcdT * delTemp;
 		  ceqqe = cqsub - gcegb * vgb + gcedb * vbd + gcesb * vbs
 			  - gceeb * veb - gceT * delTemp;;
                   ceqqth = cqtemp - gcTt * delTemp;
-	 
+
 		  if (ckt->CKTmode & MODEINITTRAN)
-		  {   *(ckt->CKTstate1 + here->B3SOIPDcqe) =  
+		  {   *(ckt->CKTstate1 + here->B3SOIPDcqe) =
 			    *(ckt->CKTstate0 + here->B3SOIPDcqe);
-		      *(ckt->CKTstate1 + here->B3SOIPDcqb) =  
+		      *(ckt->CKTstate1 + here->B3SOIPDcqb) =
 			    *(ckt->CKTstate0 + here->B3SOIPDcqb);
-		      *(ckt->CKTstate1 + here->B3SOIPDcqg) =  
+		      *(ckt->CKTstate1 + here->B3SOIPDcqg) =
 			    *(ckt->CKTstate0 + here->B3SOIPDcqg);
-		      *(ckt->CKTstate1 + here->B3SOIPDcqd) =  
+		      *(ckt->CKTstate1 + here->B3SOIPDcqd) =
 			    *(ckt->CKTstate0 + here->B3SOIPDcqd);
-		      *(ckt->CKTstate1 + here->B3SOIPDcqth) =  
+		      *(ckt->CKTstate1 + here->B3SOIPDcqth) =
 			    *(ckt->CKTstate0 + here->B3SOIPDcqth);
 		  }
 
@@ -3867,7 +3867,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 	line900:
 
                   m = here->B3SOIPDm;
-		  
+
 		  if (here->B3SOIPDmode >= 0)
 		  {   Gm = here->B3SOIPDgm;
 		      Gmbs = here->B3SOIPDgmbs;
@@ -3984,7 +3984,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		  }
 
 		   if (model->B3SOIPDtype < 0)
-		   {   
+		   {
 		       ceqbodcon = -ceqbodcon;
 		       ceqbody = -ceqbody;
                        ceqgate = -ceqgate;
@@ -4021,7 +4021,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      *(ckt->CKTrhs + here->B3SOIPDicNode) = FLOG(here->B3SOIPDic);
 		      *(ckt->CKTrhs + here->B3SOIPDibsNode) = FLOG(here->B3SOIPDibs);
 		      *(ckt->CKTrhs + here->B3SOIPDibdNode) = FLOG(here->B3SOIPDibd);
-		      *(ckt->CKTrhs + here->B3SOIPDiiiNode) = FLOG(here->B3SOIPDiii); 
+		      *(ckt->CKTrhs + here->B3SOIPDiiiNode) = FLOG(here->B3SOIPDiii);
                       *(ckt->CKTrhs + here->B3SOIPDigNode) = here->B3SOIPDig;
                       *(ckt->CKTrhs + here->B3SOIPDgiggNode) = here->B3SOIPDgigg;
                       *(ckt->CKTrhs + here->B3SOIPDgigdNode) = here->B3SOIPDgigd;
@@ -4054,13 +4054,13 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
                    mat.add(here->B3SOIPDGbPtr, -(m * (-gigb + gcggb + gcgdb + gcgsb + gcgeb)));
                    mat.add(here->B3SOIPDDPbPtr, -(m * (-gddpb - Gmbs + gcdgb + gcddb + gcdeb + gcdsb)));
 
-                   mat.add(here->B3SOIPDSPbPtr, -(m * (-gsspb + Gmbs + gcsgb + gcsdb + gcseb + gcssb + Gmin)));         
+                   mat.add(here->B3SOIPDSPbPtr, -(m * (-gsspb + Gmbs + gcsgb + gcsdb + gcseb + gcssb + Gmin)));
 
 
                    mat.add(here->B3SOIPDBePtr, m * gcbeb);
                    mat.add(here->B3SOIPDBgPtr, m * (-gigg + gcbgb + gbbg));
                    mat.add(here->B3SOIPDBdpPtr, (-gigd + gcbdb + gbbdp));
-                   mat.add(here->B3SOIPDBspPtr, m * (gcbsb + gbbsp - Gmin 
+                   mat.add(here->B3SOIPDBspPtr, m * (gcbsb + gbbsp - Gmin
                                          - gigs));
                    mat.add(here->B3SOIPDBbPtr, m * (-gigb + gbbb - gcbgb - gcbdb - gcbsb - gcbeb + Gmin));
 		   mat.add(here->B3SOIPDEePtr, m * gceeb);
@@ -4074,7 +4074,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 					 + here->B3SOIPDgds + gddpdp
 					 + RevSum + gcddb) + ckt->CKTgmin));
 		   mat.add(here->B3SOIPDDPspPtr, -(m * (-gddpsp + here->B3SOIPDgds + FwdSum - gcdsb)));
-					 
+
 		   mat.add(here->B3SOIPDDPdPtr, -(m * here->B3SOIPDdrainConductance));
 
 		   mat.add(here->B3SOIPDSPgPtr, m * (gcsgb - Gm + gsspg));
@@ -4102,7 +4102,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 		      mat.add(here->B3SOIPDPpPtr, m * gppp);
 		   }
 
-		   if (selfheat) 
+		   if (selfheat)
                    {
 		      mat.add(here->B3SOIPDDPtempPtr, m * (GmT + gddpT + gcdT));
 		      mat.add(here->B3SOIPDSPtempPtr, m * (-GmT + gsspT + gcsT));
@@ -4118,7 +4118,7 @@ for (; model != NULL; model = B3SOIPDnextModel(model))
 
 		   if (here->B3SOIPDdebugMod != 0)
 		   {
-		      mat.add(here->B3SOIPDVbsPtr, m * 1);  
+		      mat.add(here->B3SOIPDVbsPtr, m * 1);
 		      mat.add(here->B3SOIPDIdsPtr, m * 1);
 		      mat.add(here->B3SOIPDIcPtr, m * 1);
 		      mat.add(here->B3SOIPDIbsPtr, m * 1);

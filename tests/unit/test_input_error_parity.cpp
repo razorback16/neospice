@@ -1725,7 +1725,7 @@ TEST(InputErrorParity, B3soiTerminalsAndFlags) {
         const auto cmp = compare_dc(expected, actual, {1e-9, 1e-12});
         EXPECT_TRUE(cmp.passed) << name << ": " << cmp.worst_signal << ": " << cmp.worst_error;
     };
-    for (const int level : {57, 55}) {
+    for (const int level : {57, 55, 56}) {
         SCOPED_TRACE(level);
         const std::string model = ".model nm nmos level=" + std::to_string(level) + " shmod=1 rth0=5\n";
         const std::string head = "b3soi terminals\nVd d 0 1\nVg g 0 1\nV5 n5 0 0.1\nV6 n6 0 0\nV7 n7 0 -0.1\n";

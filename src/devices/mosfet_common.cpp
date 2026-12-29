@@ -32,6 +32,8 @@
 #include "devices/bsim3soipd/bsim3soipd_model_card.hpp"
 #include "devices/bsim3soifd/bsim3soifd_device.hpp"
 #include "devices/bsim3soifd/bsim3soifd_model_card.hpp"
+#include "devices/bsim3soidd/bsim3soidd_device.hpp"
+#include "devices/bsim3soidd/bsim3soidd_model_card.hpp"
 #include "devices/vdmos/vdmos_device.hpp"
 #include "devices/vdmos/vdmos_model_card.hpp"
 #include "devices/hisim2/hisim2_device.hpp"
@@ -426,6 +428,7 @@ void resolve_mosfets(
     //   LEVEL=10 or 58     -> BSIMSOI  (6-terminal SOI MOSFET)
     //   LEVEL=57           -> B3SOIPD (BSIMPD 2.2.3 partially depleted SOI)
     //   LEVEL=55           -> B3SOIFD (BSIMFD 2.1 fully depleted SOI)
+    //   LEVEL=56           -> B3SOIDD (BSIMDD 2.1 dynamically depleted SOI)
     std::unordered_map<std::string, std::unique_ptr<BSIM4ModelCard>> bsim4_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v5ModelCard>> bsim4v5_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v6ModelCard>> bsim4v6_cards;
@@ -445,6 +448,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<B4SOIModelCard>> bsimsoi_cards;
     std::unordered_map<std::string, std::unique_ptr<B3SOIPDModelCard>> b3soipd_cards;
     std::unordered_map<std::string, std::unique_ptr<B3SOIFDModelCard>> b3soifd_cards;
+    std::unordered_map<std::string, std::unique_ptr<B3SOIDDModelCard>> b3soidd_cards;
     std::unordered_map<std::string, std::unique_ptr<VDMOSModelCard>> vdmos_cards;
     std::unordered_map<std::string, int> mosfet_levels;
 
@@ -531,7 +535,8 @@ void resolve_mosfets(
         }
 
         // inp2m.c model_numnodes: only the SOI models take seven terminals.
-        if (m.ntemp_given && level != 10 && level != 58 && level != 57 && level != 55) {
+        if (m.ntemp_given && level != 10 && level != 58 && level != 57 && level != 55 &&
+            level != 56) {
             throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
                              m.name + "': too many nodes connected to instance");
         }
@@ -925,6 +930,8 @@ void resolve_mosfets(
             add_b3soi_device<B3SOIPDDevice>(m, it->second, b3soipd_cards, to_bsim3soipd_card, ckt);
         } else if (level == 55) {
             add_b3soi_device<B3SOIFDDevice>(m, it->second, b3soifd_cards, to_bsim3soifd_card, ckt);
+        } else if (level == 56) {
+            add_b3soi_device<B3SOIDDDevice>(m, it->second, b3soidd_cards, to_bsim3soidd_card, ckt);
         } else {
             const std::string text = "Line " + std::to_string(m.line_number) +
                                      ": Unsupported MOSFET LEVEL=" + std::to_string(level) +
@@ -932,8 +939,8 @@ void resolve_mosfets(
             if (level == 7)  // inpdomod.c: no MOS7 device in the binary
                 throw ParseError("Line " + std::to_string(m.line_number) +
                                  ": Device type MOS7 not available in this binary");
-            // Levels ngspice 47 builds (B3SOI, SOI3) that neospice lacks.
-            if (level == 56 || level == 60)
+            // A level ngspice 47 builds (SOI3) that neospice lacks.
+            if (level == 60)
                 throw UnsupportedInputError(text);
             throw ParseError(text);
         }
@@ -998,6 +1005,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : b3soifd_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : b3soidd_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : vdmos_cards) {

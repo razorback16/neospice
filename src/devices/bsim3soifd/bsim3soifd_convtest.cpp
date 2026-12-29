@@ -6,7 +6,7 @@ File: b3soifdcvtest.c          98/5/01
 **********/
 
 /*
- * Revision 2.1  99/9/27 Pin Su 
+ * Revision 2.1  99/9/27 Pin Su
  * BSIMFD2.1 release
  */
 
@@ -36,20 +36,20 @@ double cbd, cbhat, cbs, cd, cdhat, tol, vgd, vgdo, vgs;
     for (; model != NULL; model = B3SOIFDnextModel(model))
     {    /* loop through all the instances of the model */
          for (here = B3SOIFDinstances(model); here != NULL ;
-              here=B3SOIFDnextInstance(here)) 
-	 {	 
-	      vbs = model->B3SOIFDtype 
-		  * (*(ckt->CKTrhsOld+here->B3SOIFDbNode) 
+              here=B3SOIFDnextInstance(here))
+	 {
+	      vbs = model->B3SOIFDtype
+		  * (*(ckt->CKTrhsOld+here->B3SOIFDbNode)
 		  - *(ckt->CKTrhsOld+here->B3SOIFDsNodePrime));
               vgs = model->B3SOIFDtype
-		  * (*(ckt->CKTrhsOld+here->B3SOIFDgNode) 
+		  * (*(ckt->CKTrhsOld+here->B3SOIFDgNode)
 		  - *(ckt->CKTrhsOld+here->B3SOIFDsNodePrime));
               vds = model->B3SOIFDtype
-		  * (*(ckt->CKTrhsOld+here->B3SOIFDdNodePrime) 
+		  * (*(ckt->CKTrhsOld+here->B3SOIFDdNodePrime)
 		  - *(ckt->CKTrhsOld+here->B3SOIFDsNodePrime));
               vbd = vbs - vds;
               vgd = vgs - vds;
-              vgdo = *(ckt->CKTstate0 + here->B3SOIFDvgs) 
+              vgdo = *(ckt->CKTstate0 + here->B3SOIFDvgs)
 		   - *(ckt->CKTstate0 + here->B3SOIFDvds);
               delvbs = vbs - *(ckt->CKTstate0 + here->B3SOIFDvbs);
               delvbd = vbd - *(ckt->CKTstate0 + here->B3SOIFDvbd);
@@ -59,12 +59,12 @@ double cbd, cbhat, cbs, cd, cdhat, tol, vgd, vgdo, vgs;
 
               cd = here->B3SOIFDcd;
               if (here->B3SOIFDmode >= 0)
-	      {   cdhat = cd - here->B3SOIFDgjdb * delvbd 
+	      {   cdhat = cd - here->B3SOIFDgjdb * delvbd
 			+ here->B3SOIFDgmbs * delvbs + here->B3SOIFDgm * delvgs
 			+ here->B3SOIFDgds * delvds;
               }
 	      else
-	      {   cdhat = cd - (here->B3SOIFDgjdb - here->B3SOIFDgmbs) * delvbd 
+	      {   cdhat = cd - (here->B3SOIFDgjdb - here->B3SOIFDgmbs) * delvbd
 			- here->B3SOIFDgm * delvgd + here->B3SOIFDgds * delvds;
               }
 
@@ -77,14 +77,14 @@ double cbd, cbhat, cbs, cd, cdhat, tol, vgd, vgdo, vgs;
                   if (fabs(cdhat - cd) >= tol)
 		  {   ckt->CKTnoncon++;
                       return 0;
-                  } 
+                  }
                   cbs = here->B3SOIFDcjs;
                   cbd = here->B3SOIFDcjd;
-                  cbhat = cbs + cbd + here->B3SOIFDgjdb * delvbd 
+                  cbhat = cbs + cbd + here->B3SOIFDgjdb * delvbd
 		        + here->B3SOIFDgjsb * delvbs;
                   tol = ckt->CKTreltol * MAX(fabs(cbhat), fabs(cbs + cbd))
 		      + ckt->CKTabstol;
-                  if (fabs(cbhat - (cbs + cbd)) > tol) 
+                  if (fabs(cbhat - (cbs + cbd)) > tol)
 		  {   ckt->CKTnoncon++;
                       return 0;
                   }

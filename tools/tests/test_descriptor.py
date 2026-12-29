@@ -285,7 +285,7 @@ def test_model_types_and_charge_states_default_empty(tmp_path):
 
 @pytest.mark.parametrize(
     "name",
-    ["bjt", "bsim3", "bsim3soifd", "bsim3soipd", "bsim3v32", "bsim4", "bsim4v5", "bsim4v6", "bsim4v7", "bsimsoi", "dio",
+    ["bjt", "bsim3", "bsim3soidd", "bsim3soifd", "bsim3soipd", "bsim3v32", "bsim4", "bsim4v5", "bsim4v6", "bsim4v7", "bsimsoi", "dio",
      "hfet1", "hfet2", "hisim2", "hisimhv", "jfet2", "mes",
      "mos1", "mos2", "mos3", "mos6", "mos9", "vbic", "vdmos"],
 )

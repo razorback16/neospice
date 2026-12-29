@@ -75,7 +75,7 @@ struct B3SOIPDInstance {
     double B3SOIPDvtm;
     double B3SOIPDni;
     double B3SOIPDueff;
-    double B3SOIPDthetavth; 
+    double B3SOIPDthetavth;
     double B3SOIPDvon;
     double B3SOIPDvdsat;
     double B3SOIPDcgdo;
@@ -133,7 +133,7 @@ struct B3SOIPDInstance {
 
 
 /* v2.0 release */
-    double B3SOIPDnbc;   
+    double B3SOIPDnbc;
     double B3SOIPDnseg;
     double B3SOIPDpdbcp;
     double B3SOIPDpsbcp;
@@ -257,7 +257,7 @@ struct B3SOIPDInstance {
     unsigned B3SOIPDfrbodyGiven:  1;
 
 /* v2.0 release */
-    unsigned B3SOIPDnbcGiven :1;   
+    unsigned B3SOIPDnbcGiven :1;
     unsigned B3SOIPDnsegGiven :1;
     unsigned B3SOIPDpdbcpGiven :1;
     unsigned B3SOIPDpsbcpGiven :1;
@@ -397,28 +397,28 @@ struct b3soipdSizeDependParam
     double Rth0;
     double Cth0;
 
-    double B3SOIPDcdsc;           
-    double B3SOIPDcdscb;    
-    double B3SOIPDcdscd;       
-    double B3SOIPDcit;           
-    double B3SOIPDnfactor;      
-    double B3SOIPDvsat;         
-    double B3SOIPDat;         
-    double B3SOIPDa0;   
-    double B3SOIPDags;      
-    double B3SOIPDa1;         
-    double B3SOIPDa2;         
-    double B3SOIPDketa;     
-    double B3SOIPDnpeak;        
+    double B3SOIPDcdsc;
+    double B3SOIPDcdscb;
+    double B3SOIPDcdscd;
+    double B3SOIPDcit;
+    double B3SOIPDnfactor;
+    double B3SOIPDvsat;
+    double B3SOIPDat;
+    double B3SOIPDa0;
+    double B3SOIPDags;
+    double B3SOIPDa1;
+    double B3SOIPDa2;
+    double B3SOIPDketa;
+    double B3SOIPDnpeak;
     double B3SOIPDnsub;
-    double B3SOIPDngate;        
-    double B3SOIPDgamma1;      
-    double B3SOIPDgamma2;     
-    double B3SOIPDvbx;      
-    double B3SOIPDvbi;       
-    double B3SOIPDvbm;       
-    double B3SOIPDvbsc;       
-    double B3SOIPDxt;       
+    double B3SOIPDngate;
+    double B3SOIPDgamma1;
+    double B3SOIPDgamma2;
+    double B3SOIPDvbx;
+    double B3SOIPDvbi;
+    double B3SOIPDvbm;
+    double B3SOIPDvbsc;
+    double B3SOIPDxt;
     double B3SOIPDphi;
     double B3SOIPDlitl;
     double B3SOIPDk1;
@@ -430,14 +430,14 @@ struct b3soipdSizeDependParam
     double B3SOIPDk3b;
     double B3SOIPDw0;
     double B3SOIPDnlx;
-    double B3SOIPDdvt0;      
-    double B3SOIPDdvt1;      
-    double B3SOIPDdvt2;      
-    double B3SOIPDdvt0w;      
-    double B3SOIPDdvt1w;      
-    double B3SOIPDdvt2w;      
-    double B3SOIPDdrout;      
-    double B3SOIPDdsub;      
+    double B3SOIPDdvt0;
+    double B3SOIPDdvt1;
+    double B3SOIPDdvt2;
+    double B3SOIPDdvt0w;
+    double B3SOIPDdvt1w;
+    double B3SOIPDdvt2w;
+    double B3SOIPDdrout;
+    double B3SOIPDdsub;
     double B3SOIPDvth0;
     double B3SOIPDua;
     double B3SOIPDua1;
@@ -467,18 +467,18 @@ struct b3soipdSizeDependParam
     double B3SOIPDdt2;
     double B3SOIPDdt3;
     double B3SOIPDdelta;
-    double B3SOIPDrdsw;       
-    double B3SOIPDrds0;       
-    double B3SOIPDprwg;       
-    double B3SOIPDprwb;       
-    double B3SOIPDprt;       
-    double B3SOIPDeta0;         
-    double B3SOIPDetab;         
-    double B3SOIPDpclm;      
-    double B3SOIPDpdibl1;      
-    double B3SOIPDpdibl2;      
-    double B3SOIPDpdiblb;      
-    double B3SOIPDpvag;       
+    double B3SOIPDrdsw;
+    double B3SOIPDrds0;
+    double B3SOIPDprwg;
+    double B3SOIPDprwb;
+    double B3SOIPDprt;
+    double B3SOIPDeta0;
+    double B3SOIPDetab;
+    double B3SOIPDpclm;
+    double B3SOIPDpdibl1;
+    double B3SOIPDpdibl2;
+    double B3SOIPDpdiblb;
+    double B3SOIPDpvag;
     double B3SOIPDwr;
     double B3SOIPDdwg;
     double B3SOIPDdwb;
@@ -549,14 +549,14 @@ struct b3soipdSizeDependParam
     double B3SOIPDcgdo;
     double B3SOIPDcgeo;
 
-    double B3SOIPDu0temp;       
-    double B3SOIPDvsattemp;   
-    double B3SOIPDsqrtPhi;   
-    double B3SOIPDphis3;   
-    double B3SOIPDXdep0;          
-    double B3SOIPDsqrtXdep0;          
+    double B3SOIPDu0temp;
+    double B3SOIPDvsattemp;
+    double B3SOIPDsqrtPhi;
+    double B3SOIPDphis3;
+    double B3SOIPDXdep0;
+    double B3SOIPDsqrtXdep0;
     double B3SOIPDtheta0vb0;
-    double B3SOIPDthetaRout; 
+    double B3SOIPDthetaRout;
 
 
 /* v2.2 release */
@@ -610,29 +610,29 @@ struct B3SOIPDModel {
     int    B3SOIPDshMod;
     int    B3SOIPDbinUnit;
     int    B3SOIPDparamChk;
-    double B3SOIPDversion;             
-    double B3SOIPDtox;             
+    double B3SOIPDversion;
+    double B3SOIPDtox;
     double B3SOIPDdtoxcv; /* v2.2.3 */
-    double B3SOIPDcdsc;           
-    double B3SOIPDcdscb; 
-    double B3SOIPDcdscd;          
-    double B3SOIPDcit;           
-    double B3SOIPDnfactor;      
-    double B3SOIPDvsat;         
-    double B3SOIPDat;         
-    double B3SOIPDa0;   
-    double B3SOIPDags;      
-    double B3SOIPDa1;         
-    double B3SOIPDa2;         
-    double B3SOIPDketa;     
+    double B3SOIPDcdsc;
+    double B3SOIPDcdscb;
+    double B3SOIPDcdscd;
+    double B3SOIPDcit;
+    double B3SOIPDnfactor;
+    double B3SOIPDvsat;
+    double B3SOIPDat;
+    double B3SOIPDa0;
+    double B3SOIPDags;
+    double B3SOIPDa1;
+    double B3SOIPDa2;
+    double B3SOIPDketa;
     double B3SOIPDnsub;
-    double B3SOIPDnpeak;        
-    double B3SOIPDngate;        
-    double B3SOIPDgamma1;      
-    double B3SOIPDgamma2;     
-    double B3SOIPDvbx;      
-    double B3SOIPDvbm;       
-    double B3SOIPDxt;       
+    double B3SOIPDnpeak;
+    double B3SOIPDngate;
+    double B3SOIPDgamma1;
+    double B3SOIPDgamma2;
+    double B3SOIPDvbx;
+    double B3SOIPDvbm;
+    double B3SOIPDxt;
     double B3SOIPDk1;
     double B3SOIPDkt1;
     double B3SOIPDkt1l;
@@ -642,14 +642,14 @@ struct B3SOIPDModel {
     double B3SOIPDk3b;
     double B3SOIPDw0;
     double B3SOIPDnlx;
-    double B3SOIPDdvt0;      
-    double B3SOIPDdvt1;      
-    double B3SOIPDdvt2;      
-    double B3SOIPDdvt0w;      
-    double B3SOIPDdvt1w;      
-    double B3SOIPDdvt2w;      
-    double B3SOIPDdrout;      
-    double B3SOIPDdsub;      
+    double B3SOIPDdvt0;
+    double B3SOIPDdvt1;
+    double B3SOIPDdvt2;
+    double B3SOIPDdvt0w;
+    double B3SOIPDdvt1w;
+    double B3SOIPDdvt2w;
+    double B3SOIPDdrout;
+    double B3SOIPDdsub;
     double B3SOIPDvth0;
     double B3SOIPDua;
     double B3SOIPDua1;
@@ -661,17 +661,17 @@ struct B3SOIPDModel {
     double B3SOIPDute;
     double B3SOIPDvoff;
     double B3SOIPDdelta;
-    double B3SOIPDrdsw;       
+    double B3SOIPDrdsw;
     double B3SOIPDprwg;
     double B3SOIPDprwb;
-    double B3SOIPDprt;       
-    double B3SOIPDeta0;         
-    double B3SOIPDetab;         
-    double B3SOIPDpclm;      
-    double B3SOIPDpdibl1;      
-    double B3SOIPDpdibl2;      
+    double B3SOIPDprt;
+    double B3SOIPDeta0;
+    double B3SOIPDetab;
+    double B3SOIPDpclm;
+    double B3SOIPDpdibl1;
+    double B3SOIPDpdibl2;
     double B3SOIPDpdiblb;
-    double B3SOIPDpvag;       
+    double B3SOIPDpvag;
     double B3SOIPDwr;
     double B3SOIPDdwg;
     double B3SOIPDdwb;
@@ -716,7 +716,7 @@ struct B3SOIPDModel {
 
 
 /* v2.0 release */
-    double B3SOIPDk1w1;  
+    double B3SOIPDk1w1;
     double B3SOIPDk1w2;
     double B3SOIPDketas;
     double B3SOIPDdwbc;
@@ -816,9 +816,9 @@ struct B3SOIPDModel {
 
 /* Added for binning - START1 */
     /* Length Dependence */
-    double B3SOIPDlnpeak;        
+    double B3SOIPDlnpeak;
     double B3SOIPDlnsub;
-    double B3SOIPDlngate;        
+    double B3SOIPDlngate;
     double B3SOIPDlvth0;
     double B3SOIPDlk1;
     double B3SOIPDlk1w1;
@@ -829,58 +829,58 @@ struct B3SOIPDModel {
     double B3SOIPDlkb1;
     double B3SOIPDlw0;
     double B3SOIPDlnlx;
-    double B3SOIPDldvt0;      
-    double B3SOIPDldvt1;      
-    double B3SOIPDldvt2;      
-    double B3SOIPDldvt0w;      
-    double B3SOIPDldvt1w;      
-    double B3SOIPDldvt2w;      
+    double B3SOIPDldvt0;
+    double B3SOIPDldvt1;
+    double B3SOIPDldvt2;
+    double B3SOIPDldvt0w;
+    double B3SOIPDldvt1w;
+    double B3SOIPDldvt2w;
     double B3SOIPDlu0;
     double B3SOIPDlua;
     double B3SOIPDlub;
     double B3SOIPDluc;
-    double B3SOIPDlvsat;         
-    double B3SOIPDla0;   
-    double B3SOIPDlags;      
+    double B3SOIPDlvsat;
+    double B3SOIPDla0;
+    double B3SOIPDlags;
     double B3SOIPDlb0;
     double B3SOIPDlb1;
     double B3SOIPDlketa;
     double B3SOIPDlketas;
-    double B3SOIPDla1;         
-    double B3SOIPDla2;         
-    double B3SOIPDlrdsw;       
+    double B3SOIPDla1;
+    double B3SOIPDla2;
+    double B3SOIPDlrdsw;
     double B3SOIPDlprwb;
     double B3SOIPDlprwg;
     double B3SOIPDlwr;
-    double B3SOIPDlnfactor;      
+    double B3SOIPDlnfactor;
     double B3SOIPDldwg;
     double B3SOIPDldwb;
     double B3SOIPDlvoff;
-    double B3SOIPDleta0;         
-    double B3SOIPDletab;         
-    double B3SOIPDldsub;      
-    double B3SOIPDlcit;           
-    double B3SOIPDlcdsc;           
-    double B3SOIPDlcdscb; 
-    double B3SOIPDlcdscd;          
-    double B3SOIPDlpclm;      
-    double B3SOIPDlpdibl1;      
-    double B3SOIPDlpdibl2;      
-    double B3SOIPDlpdiblb;      
-    double B3SOIPDldrout;      
-    double B3SOIPDlpvag;       
+    double B3SOIPDleta0;
+    double B3SOIPDletab;
+    double B3SOIPDldsub;
+    double B3SOIPDlcit;
+    double B3SOIPDlcdsc;
+    double B3SOIPDlcdscb;
+    double B3SOIPDlcdscd;
+    double B3SOIPDlpclm;
+    double B3SOIPDlpdibl1;
+    double B3SOIPDlpdibl2;
+    double B3SOIPDlpdiblb;
+    double B3SOIPDldrout;
+    double B3SOIPDlpvag;
     double B3SOIPDldelta;
     double B3SOIPDlalpha0;
     double B3SOIPDlfbjtii;
     double B3SOIPDlbeta0;
     double B3SOIPDlbeta1;
-    double B3SOIPDlbeta2;         
-    double B3SOIPDlvdsatii0;     
-    double B3SOIPDllii;      
-    double B3SOIPDlesatii;     
-    double B3SOIPDlsii0;      
-    double B3SOIPDlsii1;       
-    double B3SOIPDlsii2;       
+    double B3SOIPDlbeta2;
+    double B3SOIPDlvdsatii0;
+    double B3SOIPDllii;
+    double B3SOIPDlesatii;
+    double B3SOIPDlsii0;
+    double B3SOIPDlsii1;
+    double B3SOIPDlsii2;
     double B3SOIPDlsiid;
     double B3SOIPDlagidl;
     double B3SOIPDlbgidl;
@@ -889,10 +889,10 @@ struct B3SOIPDModel {
     double B3SOIPDlndiode;
     double B3SOIPDlnrecf0;
     double B3SOIPDlnrecr0;
-    double B3SOIPDlisbjt;       
+    double B3SOIPDlisbjt;
     double B3SOIPDlisdif;
-    double B3SOIPDlisrec;       
-    double B3SOIPDlistun;       
+    double B3SOIPDlisrec;
+    double B3SOIPDlistun;
     double B3SOIPDlvrec0;
     double B3SOIPDlvtun0;
     double B3SOIPDlnbjt;
@@ -908,9 +908,9 @@ struct B3SOIPDModel {
     double B3SOIPDlmoin;
 
     /* Width Dependence */
-    double B3SOIPDwnpeak;        
+    double B3SOIPDwnpeak;
     double B3SOIPDwnsub;
-    double B3SOIPDwngate;        
+    double B3SOIPDwngate;
     double B3SOIPDwvth0;
     double B3SOIPDwk1;
     double B3SOIPDwk1w1;
@@ -921,58 +921,58 @@ struct B3SOIPDModel {
     double B3SOIPDwkb1;
     double B3SOIPDww0;
     double B3SOIPDwnlx;
-    double B3SOIPDwdvt0;      
-    double B3SOIPDwdvt1;      
-    double B3SOIPDwdvt2;      
-    double B3SOIPDwdvt0w;      
-    double B3SOIPDwdvt1w;      
-    double B3SOIPDwdvt2w;      
+    double B3SOIPDwdvt0;
+    double B3SOIPDwdvt1;
+    double B3SOIPDwdvt2;
+    double B3SOIPDwdvt0w;
+    double B3SOIPDwdvt1w;
+    double B3SOIPDwdvt2w;
     double B3SOIPDwu0;
     double B3SOIPDwua;
     double B3SOIPDwub;
     double B3SOIPDwuc;
-    double B3SOIPDwvsat;         
-    double B3SOIPDwa0;   
-    double B3SOIPDwags;      
+    double B3SOIPDwvsat;
+    double B3SOIPDwa0;
+    double B3SOIPDwags;
     double B3SOIPDwb0;
     double B3SOIPDwb1;
     double B3SOIPDwketa;
     double B3SOIPDwketas;
-    double B3SOIPDwa1;         
-    double B3SOIPDwa2;         
-    double B3SOIPDwrdsw;       
+    double B3SOIPDwa1;
+    double B3SOIPDwa2;
+    double B3SOIPDwrdsw;
     double B3SOIPDwprwb;
     double B3SOIPDwprwg;
     double B3SOIPDwwr;
-    double B3SOIPDwnfactor;      
+    double B3SOIPDwnfactor;
     double B3SOIPDwdwg;
     double B3SOIPDwdwb;
     double B3SOIPDwvoff;
-    double B3SOIPDweta0;         
-    double B3SOIPDwetab;         
-    double B3SOIPDwdsub;      
-    double B3SOIPDwcit;           
-    double B3SOIPDwcdsc;           
-    double B3SOIPDwcdscb; 
-    double B3SOIPDwcdscd;          
-    double B3SOIPDwpclm;      
-    double B3SOIPDwpdibl1;      
-    double B3SOIPDwpdibl2;      
-    double B3SOIPDwpdiblb;      
-    double B3SOIPDwdrout;      
-    double B3SOIPDwpvag;       
+    double B3SOIPDweta0;
+    double B3SOIPDwetab;
+    double B3SOIPDwdsub;
+    double B3SOIPDwcit;
+    double B3SOIPDwcdsc;
+    double B3SOIPDwcdscb;
+    double B3SOIPDwcdscd;
+    double B3SOIPDwpclm;
+    double B3SOIPDwpdibl1;
+    double B3SOIPDwpdibl2;
+    double B3SOIPDwpdiblb;
+    double B3SOIPDwdrout;
+    double B3SOIPDwpvag;
     double B3SOIPDwdelta;
     double B3SOIPDwalpha0;
     double B3SOIPDwfbjtii;
     double B3SOIPDwbeta0;
     double B3SOIPDwbeta1;
-    double B3SOIPDwbeta2;         
-    double B3SOIPDwvdsatii0;     
-    double B3SOIPDwlii;      
-    double B3SOIPDwesatii;     
-    double B3SOIPDwsii0;      
-    double B3SOIPDwsii1;       
-    double B3SOIPDwsii2;       
+    double B3SOIPDwbeta2;
+    double B3SOIPDwvdsatii0;
+    double B3SOIPDwlii;
+    double B3SOIPDwesatii;
+    double B3SOIPDwsii0;
+    double B3SOIPDwsii1;
+    double B3SOIPDwsii2;
     double B3SOIPDwsiid;
     double B3SOIPDwagidl;
     double B3SOIPDwbgidl;
@@ -981,10 +981,10 @@ struct B3SOIPDModel {
     double B3SOIPDwndiode;
     double B3SOIPDwnrecf0;
     double B3SOIPDwnrecr0;
-    double B3SOIPDwisbjt;       
+    double B3SOIPDwisbjt;
     double B3SOIPDwisdif;
-    double B3SOIPDwisrec;       
-    double B3SOIPDwistun;       
+    double B3SOIPDwisrec;
+    double B3SOIPDwistun;
     double B3SOIPDwvrec0;
     double B3SOIPDwvtun0;
     double B3SOIPDwnbjt;
@@ -1000,9 +1000,9 @@ struct B3SOIPDModel {
     double B3SOIPDwmoin;
 
     /* Cross-term Dependence */
-    double B3SOIPDpnpeak;        
+    double B3SOIPDpnpeak;
     double B3SOIPDpnsub;
-    double B3SOIPDpngate;        
+    double B3SOIPDpngate;
     double B3SOIPDpvth0;
     double B3SOIPDpk1;
     double B3SOIPDpk1w1;
@@ -1013,58 +1013,58 @@ struct B3SOIPDModel {
     double B3SOIPDpkb1;
     double B3SOIPDpw0;
     double B3SOIPDpnlx;
-    double B3SOIPDpdvt0;      
-    double B3SOIPDpdvt1;      
-    double B3SOIPDpdvt2;      
-    double B3SOIPDpdvt0w;      
-    double B3SOIPDpdvt1w;      
-    double B3SOIPDpdvt2w;      
+    double B3SOIPDpdvt0;
+    double B3SOIPDpdvt1;
+    double B3SOIPDpdvt2;
+    double B3SOIPDpdvt0w;
+    double B3SOIPDpdvt1w;
+    double B3SOIPDpdvt2w;
     double B3SOIPDpu0;
     double B3SOIPDpua;
     double B3SOIPDpub;
     double B3SOIPDpuc;
-    double B3SOIPDpvsat;         
-    double B3SOIPDpa0;   
-    double B3SOIPDpags;      
+    double B3SOIPDpvsat;
+    double B3SOIPDpa0;
+    double B3SOIPDpags;
     double B3SOIPDpb0;
     double B3SOIPDpb1;
     double B3SOIPDpketa;
     double B3SOIPDpketas;
-    double B3SOIPDpa1;         
-    double B3SOIPDpa2;         
-    double B3SOIPDprdsw;       
+    double B3SOIPDpa1;
+    double B3SOIPDpa2;
+    double B3SOIPDprdsw;
     double B3SOIPDpprwb;
     double B3SOIPDpprwg;
     double B3SOIPDpwr;
-    double B3SOIPDpnfactor;      
+    double B3SOIPDpnfactor;
     double B3SOIPDpdwg;
     double B3SOIPDpdwb;
     double B3SOIPDpvoff;
-    double B3SOIPDpeta0;         
-    double B3SOIPDpetab;         
-    double B3SOIPDpdsub;      
-    double B3SOIPDpcit;           
-    double B3SOIPDpcdsc;           
-    double B3SOIPDpcdscb; 
-    double B3SOIPDpcdscd;          
-    double B3SOIPDppclm;      
-    double B3SOIPDppdibl1;      
-    double B3SOIPDppdibl2;      
-    double B3SOIPDppdiblb;      
-    double B3SOIPDpdrout;      
-    double B3SOIPDppvag;       
+    double B3SOIPDpeta0;
+    double B3SOIPDpetab;
+    double B3SOIPDpdsub;
+    double B3SOIPDpcit;
+    double B3SOIPDpcdsc;
+    double B3SOIPDpcdscb;
+    double B3SOIPDpcdscd;
+    double B3SOIPDppclm;
+    double B3SOIPDppdibl1;
+    double B3SOIPDppdibl2;
+    double B3SOIPDppdiblb;
+    double B3SOIPDpdrout;
+    double B3SOIPDppvag;
     double B3SOIPDpdelta;
     double B3SOIPDpalpha0;
     double B3SOIPDpfbjtii;
     double B3SOIPDpbeta0;
     double B3SOIPDpbeta1;
-    double B3SOIPDpbeta2;         
-    double B3SOIPDpvdsatii0;     
-    double B3SOIPDplii;      
-    double B3SOIPDpesatii;     
-    double B3SOIPDpsii0;      
-    double B3SOIPDpsii1;       
-    double B3SOIPDpsii2;       
+    double B3SOIPDpbeta2;
+    double B3SOIPDpvdsatii0;
+    double B3SOIPDplii;
+    double B3SOIPDpesatii;
+    double B3SOIPDpsii0;
+    double B3SOIPDpsii1;
+    double B3SOIPDpsii2;
     double B3SOIPDpsiid;
     double B3SOIPDpagidl;
     double B3SOIPDpbgidl;
@@ -1073,10 +1073,10 @@ struct B3SOIPDModel {
     double B3SOIPDpndiode;
     double B3SOIPDpnrecf0;
     double B3SOIPDpnrecr0;
-    double B3SOIPDpisbjt;       
+    double B3SOIPDpisbjt;
     double B3SOIPDpisdif;
-    double B3SOIPDpisrec;       
-    double B3SOIPDpistun;       
+    double B3SOIPDpisrec;
+    double B3SOIPDpistun;
     double B3SOIPDpvrec0;
     double B3SOIPDpvtun0;
     double B3SOIPDpnbjt;
@@ -1104,7 +1104,7 @@ struct B3SOIPDModel {
     double B3SOIPDeg0;
 
     /* MCJ: move to size-dependent param. */
-    double B3SOIPDvtm;   
+    double B3SOIPDvtm;
     double B3SOIPDcox;
     double B3SOIPDcof1;
     double B3SOIPDcof2;
@@ -1113,14 +1113,14 @@ struct B3SOIPDModel {
     double B3SOIPDvcrit;
     double B3SOIPDfactor1;
 
-    double B3SOIPDoxideTrapDensityA;      
-    double B3SOIPDoxideTrapDensityB;     
-    double B3SOIPDoxideTrapDensityC;  
-    double B3SOIPDem;  
-    double B3SOIPDef;  
-    double B3SOIPDaf;  
-    double B3SOIPDkf;  
-    double B3SOIPDnoif;  
+    double B3SOIPDoxideTrapDensityA;
+    double B3SOIPDoxideTrapDensityB;
+    double B3SOIPDoxideTrapDensityC;
+    double B3SOIPDem;
+    double B3SOIPDef;
+    double B3SOIPDaf;
+    double B3SOIPDkf;
+    double B3SOIPDnoif;
 
     struct b3soipdSizeDependParam *pSizeDependParamKnot;
 
@@ -1168,7 +1168,7 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDagsGiven   :1;
     unsigned  B3SOIPDa1Given   :1;
     unsigned  B3SOIPDa2Given   :1;
-    unsigned  B3SOIPDketaGiven   :1;    
+    unsigned  B3SOIPDketaGiven   :1;
     unsigned  B3SOIPDnsubGiven   :1;
     unsigned  B3SOIPDnpeakGiven   :1;
     unsigned  B3SOIPDngateGiven   :1;
@@ -1186,14 +1186,14 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDk3bGiven   :1;
     unsigned  B3SOIPDw0Given   :1;
     unsigned  B3SOIPDnlxGiven   :1;
-    unsigned  B3SOIPDdvt0Given   :1;   
-    unsigned  B3SOIPDdvt1Given   :1;     
-    unsigned  B3SOIPDdvt2Given   :1;     
-    unsigned  B3SOIPDdvt0wGiven   :1;   
-    unsigned  B3SOIPDdvt1wGiven   :1;     
-    unsigned  B3SOIPDdvt2wGiven   :1;     
-    unsigned  B3SOIPDdroutGiven   :1;     
-    unsigned  B3SOIPDdsubGiven   :1;     
+    unsigned  B3SOIPDdvt0Given   :1;
+    unsigned  B3SOIPDdvt1Given   :1;
+    unsigned  B3SOIPDdvt2Given   :1;
+    unsigned  B3SOIPDdvt0wGiven   :1;
+    unsigned  B3SOIPDdvt1wGiven   :1;
+    unsigned  B3SOIPDdvt2wGiven   :1;
+    unsigned  B3SOIPDdroutGiven   :1;
+    unsigned  B3SOIPDdsubGiven   :1;
     unsigned  B3SOIPDvth0Given   :1;
     unsigned  B3SOIPDuaGiven   :1;
     unsigned  B3SOIPDua1Given   :1;
@@ -1204,18 +1204,18 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDu0Given   :1;
     unsigned  B3SOIPDuteGiven   :1;
     unsigned  B3SOIPDvoffGiven   :1;
-    unsigned  B3SOIPDrdswGiven   :1;      
-    unsigned  B3SOIPDprwgGiven   :1;      
-    unsigned  B3SOIPDprwbGiven   :1;      
-    unsigned  B3SOIPDprtGiven   :1;      
-    unsigned  B3SOIPDeta0Given   :1;    
-    unsigned  B3SOIPDetabGiven   :1;    
-    unsigned  B3SOIPDpclmGiven   :1;   
-    unsigned  B3SOIPDpdibl1Given   :1;   
-    unsigned  B3SOIPDpdibl2Given   :1;  
-    unsigned  B3SOIPDpdiblbGiven   :1;  
-    unsigned  B3SOIPDpvagGiven   :1;    
-    unsigned  B3SOIPDdeltaGiven  :1;     
+    unsigned  B3SOIPDrdswGiven   :1;
+    unsigned  B3SOIPDprwgGiven   :1;
+    unsigned  B3SOIPDprwbGiven   :1;
+    unsigned  B3SOIPDprtGiven   :1;
+    unsigned  B3SOIPDeta0Given   :1;
+    unsigned  B3SOIPDetabGiven   :1;
+    unsigned  B3SOIPDpclmGiven   :1;
+    unsigned  B3SOIPDpdibl1Given   :1;
+    unsigned  B3SOIPDpdibl2Given   :1;
+    unsigned  B3SOIPDpdiblbGiven   :1;
+    unsigned  B3SOIPDpvagGiven   :1;
+    unsigned  B3SOIPDdeltaGiven  :1;
     unsigned  B3SOIPDwrGiven   :1;
     unsigned  B3SOIPDdwgGiven   :1;
     unsigned  B3SOIPDdwbGiven   :1;
@@ -1245,7 +1245,7 @@ struct B3SOIPDModel {
 
 
 /* v2.0 release */
-    unsigned  B3SOIPDk1w1Given   :1;   
+    unsigned  B3SOIPDk1w1Given   :1;
     unsigned  B3SOIPDk1w2Given   :1;
     unsigned  B3SOIPDketasGiven  :1;
     unsigned  B3SOIPDdwbcGiven  :1;
@@ -1291,7 +1291,7 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDdelvtGiven  :1;
     unsigned  B3SOIPDdlbgGiven  :1;
 
-    
+
     /* CV model */
     unsigned  B3SOIPDcgslGiven   :1;
     unsigned  B3SOIPDcgdlGiven   :1;
@@ -1304,9 +1304,9 @@ struct B3SOIPDModel {
 
 /* Added for binning - START2 */
     /* Length Dependence */
-    unsigned  B3SOIPDlnpeakGiven   :1;        
+    unsigned  B3SOIPDlnpeakGiven   :1;
     unsigned  B3SOIPDlnsubGiven   :1;
-    unsigned  B3SOIPDlngateGiven   :1;        
+    unsigned  B3SOIPDlngateGiven   :1;
     unsigned  B3SOIPDlvth0Given   :1;
     unsigned  B3SOIPDlk1Given   :1;
     unsigned  B3SOIPDlk1w1Given   :1;
@@ -1317,58 +1317,58 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDlkb1Given   :1;
     unsigned  B3SOIPDlw0Given   :1;
     unsigned  B3SOIPDlnlxGiven   :1;
-    unsigned  B3SOIPDldvt0Given   :1;      
-    unsigned  B3SOIPDldvt1Given   :1;      
-    unsigned  B3SOIPDldvt2Given   :1;      
-    unsigned  B3SOIPDldvt0wGiven   :1;      
-    unsigned  B3SOIPDldvt1wGiven   :1;      
-    unsigned  B3SOIPDldvt2wGiven   :1;      
+    unsigned  B3SOIPDldvt0Given   :1;
+    unsigned  B3SOIPDldvt1Given   :1;
+    unsigned  B3SOIPDldvt2Given   :1;
+    unsigned  B3SOIPDldvt0wGiven   :1;
+    unsigned  B3SOIPDldvt1wGiven   :1;
+    unsigned  B3SOIPDldvt2wGiven   :1;
     unsigned  B3SOIPDlu0Given   :1;
     unsigned  B3SOIPDluaGiven   :1;
     unsigned  B3SOIPDlubGiven   :1;
     unsigned  B3SOIPDlucGiven   :1;
-    unsigned  B3SOIPDlvsatGiven   :1;         
-    unsigned  B3SOIPDla0Given   :1;   
-    unsigned  B3SOIPDlagsGiven   :1;      
+    unsigned  B3SOIPDlvsatGiven   :1;
+    unsigned  B3SOIPDla0Given   :1;
+    unsigned  B3SOIPDlagsGiven   :1;
     unsigned  B3SOIPDlb0Given   :1;
     unsigned  B3SOIPDlb1Given   :1;
     unsigned  B3SOIPDlketaGiven   :1;
     unsigned  B3SOIPDlketasGiven   :1;
-    unsigned  B3SOIPDla1Given   :1;         
-    unsigned  B3SOIPDla2Given   :1;         
-    unsigned  B3SOIPDlrdswGiven   :1;       
+    unsigned  B3SOIPDla1Given   :1;
+    unsigned  B3SOIPDla2Given   :1;
+    unsigned  B3SOIPDlrdswGiven   :1;
     unsigned  B3SOIPDlprwbGiven   :1;
     unsigned  B3SOIPDlprwgGiven   :1;
     unsigned  B3SOIPDlwrGiven   :1;
-    unsigned  B3SOIPDlnfactorGiven   :1;      
+    unsigned  B3SOIPDlnfactorGiven   :1;
     unsigned  B3SOIPDldwgGiven   :1;
     unsigned  B3SOIPDldwbGiven   :1;
     unsigned  B3SOIPDlvoffGiven   :1;
-    unsigned  B3SOIPDleta0Given   :1;         
-    unsigned  B3SOIPDletabGiven   :1;         
-    unsigned  B3SOIPDldsubGiven   :1;      
-    unsigned  B3SOIPDlcitGiven   :1;           
-    unsigned  B3SOIPDlcdscGiven   :1;           
-    unsigned  B3SOIPDlcdscbGiven   :1; 
-    unsigned  B3SOIPDlcdscdGiven   :1;          
-    unsigned  B3SOIPDlpclmGiven   :1;      
-    unsigned  B3SOIPDlpdibl1Given   :1;      
-    unsigned  B3SOIPDlpdibl2Given   :1;      
-    unsigned  B3SOIPDlpdiblbGiven   :1;      
-    unsigned  B3SOIPDldroutGiven   :1;      
-    unsigned  B3SOIPDlpvagGiven   :1;       
+    unsigned  B3SOIPDleta0Given   :1;
+    unsigned  B3SOIPDletabGiven   :1;
+    unsigned  B3SOIPDldsubGiven   :1;
+    unsigned  B3SOIPDlcitGiven   :1;
+    unsigned  B3SOIPDlcdscGiven   :1;
+    unsigned  B3SOIPDlcdscbGiven   :1;
+    unsigned  B3SOIPDlcdscdGiven   :1;
+    unsigned  B3SOIPDlpclmGiven   :1;
+    unsigned  B3SOIPDlpdibl1Given   :1;
+    unsigned  B3SOIPDlpdibl2Given   :1;
+    unsigned  B3SOIPDlpdiblbGiven   :1;
+    unsigned  B3SOIPDldroutGiven   :1;
+    unsigned  B3SOIPDlpvagGiven   :1;
     unsigned  B3SOIPDldeltaGiven   :1;
     unsigned  B3SOIPDlalpha0Given   :1;
     unsigned  B3SOIPDlfbjtiiGiven   :1;
     unsigned  B3SOIPDlbeta0Given   :1;
     unsigned  B3SOIPDlbeta1Given   :1;
-    unsigned  B3SOIPDlbeta2Given   :1;         
-    unsigned  B3SOIPDlvdsatii0Given   :1;     
-    unsigned  B3SOIPDlliiGiven   :1;      
-    unsigned  B3SOIPDlesatiiGiven   :1;     
-    unsigned  B3SOIPDlsii0Given   :1;      
-    unsigned  B3SOIPDlsii1Given   :1;       
-    unsigned  B3SOIPDlsii2Given   :1;       
+    unsigned  B3SOIPDlbeta2Given   :1;
+    unsigned  B3SOIPDlvdsatii0Given   :1;
+    unsigned  B3SOIPDlliiGiven   :1;
+    unsigned  B3SOIPDlesatiiGiven   :1;
+    unsigned  B3SOIPDlsii0Given   :1;
+    unsigned  B3SOIPDlsii1Given   :1;
+    unsigned  B3SOIPDlsii2Given   :1;
     unsigned  B3SOIPDlsiidGiven   :1;
     unsigned  B3SOIPDlagidlGiven   :1;
     unsigned  B3SOIPDlbgidlGiven   :1;
@@ -1377,10 +1377,10 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDlndiodeGiven   :1;
     unsigned  B3SOIPDlnrecf0Given   :1;
     unsigned  B3SOIPDlnrecr0Given   :1;
-    unsigned  B3SOIPDlisbjtGiven   :1;       
+    unsigned  B3SOIPDlisbjtGiven   :1;
     unsigned  B3SOIPDlisdifGiven   :1;
-    unsigned  B3SOIPDlisrecGiven   :1;       
-    unsigned  B3SOIPDlistunGiven   :1;       
+    unsigned  B3SOIPDlisrecGiven   :1;
+    unsigned  B3SOIPDlistunGiven   :1;
     unsigned  B3SOIPDlvrec0Given   :1;
     unsigned  B3SOIPDlvtun0Given   :1;
     unsigned  B3SOIPDlnbjtGiven   :1;
@@ -1396,9 +1396,9 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDlmoinGiven   :1;
 
     /* Width Dependence */
-    unsigned  B3SOIPDwnpeakGiven   :1;        
+    unsigned  B3SOIPDwnpeakGiven   :1;
     unsigned  B3SOIPDwnsubGiven   :1;
-    unsigned  B3SOIPDwngateGiven   :1;        
+    unsigned  B3SOIPDwngateGiven   :1;
     unsigned  B3SOIPDwvth0Given   :1;
     unsigned  B3SOIPDwk1Given   :1;
     unsigned  B3SOIPDwk1w1Given   :1;
@@ -1409,58 +1409,58 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDwkb1Given   :1;
     unsigned  B3SOIPDww0Given   :1;
     unsigned  B3SOIPDwnlxGiven   :1;
-    unsigned  B3SOIPDwdvt0Given   :1;      
-    unsigned  B3SOIPDwdvt1Given   :1;      
-    unsigned  B3SOIPDwdvt2Given   :1;      
-    unsigned  B3SOIPDwdvt0wGiven   :1;      
-    unsigned  B3SOIPDwdvt1wGiven   :1;      
-    unsigned  B3SOIPDwdvt2wGiven   :1;      
+    unsigned  B3SOIPDwdvt0Given   :1;
+    unsigned  B3SOIPDwdvt1Given   :1;
+    unsigned  B3SOIPDwdvt2Given   :1;
+    unsigned  B3SOIPDwdvt0wGiven   :1;
+    unsigned  B3SOIPDwdvt1wGiven   :1;
+    unsigned  B3SOIPDwdvt2wGiven   :1;
     unsigned  B3SOIPDwu0Given   :1;
     unsigned  B3SOIPDwuaGiven   :1;
     unsigned  B3SOIPDwubGiven   :1;
     unsigned  B3SOIPDwucGiven   :1;
-    unsigned  B3SOIPDwvsatGiven   :1;         
-    unsigned  B3SOIPDwa0Given   :1;   
-    unsigned  B3SOIPDwagsGiven   :1;      
+    unsigned  B3SOIPDwvsatGiven   :1;
+    unsigned  B3SOIPDwa0Given   :1;
+    unsigned  B3SOIPDwagsGiven   :1;
     unsigned  B3SOIPDwb0Given   :1;
     unsigned  B3SOIPDwb1Given   :1;
     unsigned  B3SOIPDwketaGiven   :1;
     unsigned  B3SOIPDwketasGiven   :1;
-    unsigned  B3SOIPDwa1Given   :1;         
-    unsigned  B3SOIPDwa2Given   :1;         
-    unsigned  B3SOIPDwrdswGiven   :1;       
+    unsigned  B3SOIPDwa1Given   :1;
+    unsigned  B3SOIPDwa2Given   :1;
+    unsigned  B3SOIPDwrdswGiven   :1;
     unsigned  B3SOIPDwprwbGiven   :1;
     unsigned  B3SOIPDwprwgGiven   :1;
     unsigned  B3SOIPDwwrGiven   :1;
-    unsigned  B3SOIPDwnfactorGiven   :1;      
+    unsigned  B3SOIPDwnfactorGiven   :1;
     unsigned  B3SOIPDwdwgGiven   :1;
     unsigned  B3SOIPDwdwbGiven   :1;
     unsigned  B3SOIPDwvoffGiven   :1;
-    unsigned  B3SOIPDweta0Given   :1;         
-    unsigned  B3SOIPDwetabGiven   :1;         
-    unsigned  B3SOIPDwdsubGiven   :1;      
-    unsigned  B3SOIPDwcitGiven   :1;           
-    unsigned  B3SOIPDwcdscGiven   :1;           
-    unsigned  B3SOIPDwcdscbGiven   :1; 
-    unsigned  B3SOIPDwcdscdGiven   :1;          
-    unsigned  B3SOIPDwpclmGiven   :1;      
-    unsigned  B3SOIPDwpdibl1Given   :1;      
-    unsigned  B3SOIPDwpdibl2Given   :1;      
-    unsigned  B3SOIPDwpdiblbGiven   :1;      
-    unsigned  B3SOIPDwdroutGiven   :1;      
-    unsigned  B3SOIPDwpvagGiven   :1;       
+    unsigned  B3SOIPDweta0Given   :1;
+    unsigned  B3SOIPDwetabGiven   :1;
+    unsigned  B3SOIPDwdsubGiven   :1;
+    unsigned  B3SOIPDwcitGiven   :1;
+    unsigned  B3SOIPDwcdscGiven   :1;
+    unsigned  B3SOIPDwcdscbGiven   :1;
+    unsigned  B3SOIPDwcdscdGiven   :1;
+    unsigned  B3SOIPDwpclmGiven   :1;
+    unsigned  B3SOIPDwpdibl1Given   :1;
+    unsigned  B3SOIPDwpdibl2Given   :1;
+    unsigned  B3SOIPDwpdiblbGiven   :1;
+    unsigned  B3SOIPDwdroutGiven   :1;
+    unsigned  B3SOIPDwpvagGiven   :1;
     unsigned  B3SOIPDwdeltaGiven   :1;
     unsigned  B3SOIPDwalpha0Given   :1;
     unsigned  B3SOIPDwfbjtiiGiven   :1;
     unsigned  B3SOIPDwbeta0Given   :1;
     unsigned  B3SOIPDwbeta1Given   :1;
-    unsigned  B3SOIPDwbeta2Given   :1;         
-    unsigned  B3SOIPDwvdsatii0Given   :1;     
-    unsigned  B3SOIPDwliiGiven   :1;      
-    unsigned  B3SOIPDwesatiiGiven   :1;     
-    unsigned  B3SOIPDwsii0Given   :1;      
-    unsigned  B3SOIPDwsii1Given   :1;       
-    unsigned  B3SOIPDwsii2Given   :1;       
+    unsigned  B3SOIPDwbeta2Given   :1;
+    unsigned  B3SOIPDwvdsatii0Given   :1;
+    unsigned  B3SOIPDwliiGiven   :1;
+    unsigned  B3SOIPDwesatiiGiven   :1;
+    unsigned  B3SOIPDwsii0Given   :1;
+    unsigned  B3SOIPDwsii1Given   :1;
+    unsigned  B3SOIPDwsii2Given   :1;
     unsigned  B3SOIPDwsiidGiven   :1;
     unsigned  B3SOIPDwagidlGiven   :1;
     unsigned  B3SOIPDwbgidlGiven   :1;
@@ -1469,10 +1469,10 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDwndiodeGiven   :1;
     unsigned  B3SOIPDwnrecf0Given   :1;
     unsigned  B3SOIPDwnrecr0Given   :1;
-    unsigned  B3SOIPDwisbjtGiven   :1;       
+    unsigned  B3SOIPDwisbjtGiven   :1;
     unsigned  B3SOIPDwisdifGiven   :1;
-    unsigned  B3SOIPDwisrecGiven   :1;       
-    unsigned  B3SOIPDwistunGiven   :1;       
+    unsigned  B3SOIPDwisrecGiven   :1;
+    unsigned  B3SOIPDwistunGiven   :1;
     unsigned  B3SOIPDwvrec0Given   :1;
     unsigned  B3SOIPDwvtun0Given   :1;
     unsigned  B3SOIPDwnbjtGiven   :1;
@@ -1488,9 +1488,9 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDwmoinGiven   :1;
 
     /* Cross-term Dependence */
-    unsigned  B3SOIPDpnpeakGiven   :1;        
+    unsigned  B3SOIPDpnpeakGiven   :1;
     unsigned  B3SOIPDpnsubGiven   :1;
-    unsigned  B3SOIPDpngateGiven   :1;        
+    unsigned  B3SOIPDpngateGiven   :1;
     unsigned  B3SOIPDpvth0Given   :1;
     unsigned  B3SOIPDpk1Given   :1;
     unsigned  B3SOIPDpk1w1Given   :1;
@@ -1501,58 +1501,58 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDpkb1Given   :1;
     unsigned  B3SOIPDpw0Given   :1;
     unsigned  B3SOIPDpnlxGiven   :1;
-    unsigned  B3SOIPDpdvt0Given   :1;      
-    unsigned  B3SOIPDpdvt1Given   :1;      
-    unsigned  B3SOIPDpdvt2Given   :1;      
-    unsigned  B3SOIPDpdvt0wGiven   :1;      
-    unsigned  B3SOIPDpdvt1wGiven   :1;      
-    unsigned  B3SOIPDpdvt2wGiven   :1;      
+    unsigned  B3SOIPDpdvt0Given   :1;
+    unsigned  B3SOIPDpdvt1Given   :1;
+    unsigned  B3SOIPDpdvt2Given   :1;
+    unsigned  B3SOIPDpdvt0wGiven   :1;
+    unsigned  B3SOIPDpdvt1wGiven   :1;
+    unsigned  B3SOIPDpdvt2wGiven   :1;
     unsigned  B3SOIPDpu0Given   :1;
     unsigned  B3SOIPDpuaGiven   :1;
     unsigned  B3SOIPDpubGiven   :1;
     unsigned  B3SOIPDpucGiven   :1;
-    unsigned  B3SOIPDpvsatGiven   :1;         
-    unsigned  B3SOIPDpa0Given   :1;   
-    unsigned  B3SOIPDpagsGiven   :1;      
+    unsigned  B3SOIPDpvsatGiven   :1;
+    unsigned  B3SOIPDpa0Given   :1;
+    unsigned  B3SOIPDpagsGiven   :1;
     unsigned  B3SOIPDpb0Given   :1;
     unsigned  B3SOIPDpb1Given   :1;
     unsigned  B3SOIPDpketaGiven   :1;
     unsigned  B3SOIPDpketasGiven   :1;
-    unsigned  B3SOIPDpa1Given   :1;         
-    unsigned  B3SOIPDpa2Given   :1;         
-    unsigned  B3SOIPDprdswGiven   :1;       
+    unsigned  B3SOIPDpa1Given   :1;
+    unsigned  B3SOIPDpa2Given   :1;
+    unsigned  B3SOIPDprdswGiven   :1;
     unsigned  B3SOIPDpprwbGiven   :1;
     unsigned  B3SOIPDpprwgGiven   :1;
     unsigned  B3SOIPDpwrGiven   :1;
-    unsigned  B3SOIPDpnfactorGiven   :1;      
+    unsigned  B3SOIPDpnfactorGiven   :1;
     unsigned  B3SOIPDpdwgGiven   :1;
     unsigned  B3SOIPDpdwbGiven   :1;
     unsigned  B3SOIPDpvoffGiven   :1;
-    unsigned  B3SOIPDpeta0Given   :1;         
-    unsigned  B3SOIPDpetabGiven   :1;         
-    unsigned  B3SOIPDpdsubGiven   :1;      
-    unsigned  B3SOIPDpcitGiven   :1;           
-    unsigned  B3SOIPDpcdscGiven   :1;           
-    unsigned  B3SOIPDpcdscbGiven   :1; 
-    unsigned  B3SOIPDpcdscdGiven   :1;          
-    unsigned  B3SOIPDppclmGiven   :1;      
-    unsigned  B3SOIPDppdibl1Given   :1;      
-    unsigned  B3SOIPDppdibl2Given   :1;      
-    unsigned  B3SOIPDppdiblbGiven   :1;      
-    unsigned  B3SOIPDpdroutGiven   :1;      
-    unsigned  B3SOIPDppvagGiven   :1;       
+    unsigned  B3SOIPDpeta0Given   :1;
+    unsigned  B3SOIPDpetabGiven   :1;
+    unsigned  B3SOIPDpdsubGiven   :1;
+    unsigned  B3SOIPDpcitGiven   :1;
+    unsigned  B3SOIPDpcdscGiven   :1;
+    unsigned  B3SOIPDpcdscbGiven   :1;
+    unsigned  B3SOIPDpcdscdGiven   :1;
+    unsigned  B3SOIPDppclmGiven   :1;
+    unsigned  B3SOIPDppdibl1Given   :1;
+    unsigned  B3SOIPDppdibl2Given   :1;
+    unsigned  B3SOIPDppdiblbGiven   :1;
+    unsigned  B3SOIPDpdroutGiven   :1;
+    unsigned  B3SOIPDppvagGiven   :1;
     unsigned  B3SOIPDpdeltaGiven   :1;
     unsigned  B3SOIPDpalpha0Given   :1;
     unsigned  B3SOIPDpfbjtiiGiven   :1;
     unsigned  B3SOIPDpbeta0Given   :1;
     unsigned  B3SOIPDpbeta1Given   :1;
-    unsigned  B3SOIPDpbeta2Given   :1;         
-    unsigned  B3SOIPDpvdsatii0Given   :1;     
-    unsigned  B3SOIPDpliiGiven   :1;      
-    unsigned  B3SOIPDpesatiiGiven   :1;     
-    unsigned  B3SOIPDpsii0Given   :1;      
-    unsigned  B3SOIPDpsii1Given   :1;       
-    unsigned  B3SOIPDpsii2Given   :1;       
+    unsigned  B3SOIPDpbeta2Given   :1;
+    unsigned  B3SOIPDpvdsatii0Given   :1;
+    unsigned  B3SOIPDpliiGiven   :1;
+    unsigned  B3SOIPDpesatiiGiven   :1;
+    unsigned  B3SOIPDpsii0Given   :1;
+    unsigned  B3SOIPDpsii1Given   :1;
+    unsigned  B3SOIPDpsii2Given   :1;
     unsigned  B3SOIPDpsiidGiven   :1;
     unsigned  B3SOIPDpagidlGiven   :1;
     unsigned  B3SOIPDpbgidlGiven   :1;
@@ -1561,10 +1561,10 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDpndiodeGiven   :1;
     unsigned  B3SOIPDpnrecf0Given   :1;
     unsigned  B3SOIPDpnrecr0Given   :1;
-    unsigned  B3SOIPDpisbjtGiven   :1;       
+    unsigned  B3SOIPDpisbjtGiven   :1;
     unsigned  B3SOIPDpisdifGiven   :1;
-    unsigned  B3SOIPDpisrecGiven   :1;       
-    unsigned  B3SOIPDpistunGiven   :1;       
+    unsigned  B3SOIPDpisrecGiven   :1;
+    unsigned  B3SOIPDpistunGiven   :1;
     unsigned  B3SOIPDpvrec0Given   :1;
     unsigned  B3SOIPDpvtun0Given   :1;
     unsigned  B3SOIPDpnbjtGiven   :1;
@@ -1593,14 +1593,14 @@ struct B3SOIPDModel {
     unsigned  B3SOIPDunitLengthGateSidewallJctCapGiven   :1;
     unsigned  B3SOIPDcsdeswGiven :1;
 
-    unsigned  B3SOIPDoxideTrapDensityAGiven  :1;         
-    unsigned  B3SOIPDoxideTrapDensityBGiven  :1;        
-    unsigned  B3SOIPDoxideTrapDensityCGiven  :1;     
-    unsigned  B3SOIPDemGiven  :1;     
-    unsigned  B3SOIPDefGiven  :1;     
-    unsigned  B3SOIPDafGiven  :1;     
-    unsigned  B3SOIPDkfGiven  :1;     
-    unsigned  B3SOIPDnoifGiven  :1;     
+    unsigned  B3SOIPDoxideTrapDensityAGiven  :1;
+    unsigned  B3SOIPDoxideTrapDensityBGiven  :1;
+    unsigned  B3SOIPDoxideTrapDensityCGiven  :1;
+    unsigned  B3SOIPDemGiven  :1;
+    unsigned  B3SOIPDefGiven  :1;
+    unsigned  B3SOIPDafGiven  :1;
+    unsigned  B3SOIPDkfGiven  :1;
+    unsigned  B3SOIPDnoifGiven  :1;
 
     unsigned  B3SOIPDLintGiven   :1;
     unsigned  B3SOIPDLlGiven   :1;
@@ -1660,7 +1660,7 @@ struct B3SOIPDModel {
 #define B3SOIPD_DEBUG  21
 
 /* v2.0 release */
-#define B3SOIPD_NBC    22  
+#define B3SOIPD_NBC    22
 #define B3SOIPD_NSEG   23
 #define B3SOIPD_PDBCP  24
 #define B3SOIPD_PSBCP  25
@@ -1676,8 +1676,8 @@ struct B3SOIPDModel {
 /* model parameters */
 #define B3SOIPD_MOD_CAPMOD          101
 #define B3SOIPD_MOD_NQSMOD          102
-#define B3SOIPD_MOD_MOBMOD          103    
-#define B3SOIPD_MOD_NOIMOD          104    
+#define B3SOIPD_MOD_MOBMOD          103
+#define B3SOIPD_MOD_NOIMOD          104
 #define B3SOIPD_MOD_SHMOD           105
 #define B3SOIPD_MOD_DDMOD           106
 
@@ -1693,14 +1693,14 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_A0              115
 #define B3SOIPD_MOD_A1              116
 #define B3SOIPD_MOD_A2              117
-#define B3SOIPD_MOD_KETA            118   
+#define B3SOIPD_MOD_KETA            118
 #define B3SOIPD_MOD_NSUB            119
 #define B3SOIPD_MOD_NPEAK           120
 #define B3SOIPD_MOD_NGATE           121
 #define B3SOIPD_MOD_GAMMA1          122
 #define B3SOIPD_MOD_GAMMA2          123
 #define B3SOIPD_MOD_VBX             124
-#define B3SOIPD_MOD_BINUNIT         125    
+#define B3SOIPD_MOD_BINUNIT         125
 
 #define B3SOIPD_MOD_VBM             126
 
@@ -1812,7 +1812,7 @@ struct B3SOIPDModel {
 
 
 /* v2.0 release */
-#define B3SOIPD_MOD_K1W1            239     
+#define B3SOIPD_MOD_K1W1            239
 #define B3SOIPD_MOD_K1W2            240
 #define B3SOIPD_MOD_KETAS           241
 #define B3SOIPD_MOD_DWBC            242
@@ -1877,7 +1877,7 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_LNSUB            302
 #define B3SOIPD_MOD_LNGATE           303
 #define B3SOIPD_MOD_LVTH0            304
-#define B3SOIPD_MOD_LK1              305     
+#define B3SOIPD_MOD_LK1              305
 #define B3SOIPD_MOD_LK1W1            306
 #define B3SOIPD_MOD_LK1W2            307
 #define B3SOIPD_MOD_LK2              308
@@ -1901,8 +1901,8 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_LAGS             326
 #define B3SOIPD_MOD_LB0              327
 #define B3SOIPD_MOD_LB1              328
-#define B3SOIPD_MOD_LKETA            329   
-#define B3SOIPD_MOD_LKETAS           330   
+#define B3SOIPD_MOD_LKETA            329
+#define B3SOIPD_MOD_LKETAS           330
 #define B3SOIPD_MOD_LA1              331
 #define B3SOIPD_MOD_LA2              332
 #define B3SOIPD_MOD_LRDSW            333
@@ -1968,7 +1968,7 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_WNSUB            402
 #define B3SOIPD_MOD_WNGATE           403
 #define B3SOIPD_MOD_WVTH0            404
-#define B3SOIPD_MOD_WK1              405     
+#define B3SOIPD_MOD_WK1              405
 #define B3SOIPD_MOD_WK1W1            406
 #define B3SOIPD_MOD_WK1W2            407
 #define B3SOIPD_MOD_WK2              408
@@ -1992,8 +1992,8 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_WAGS             426
 #define B3SOIPD_MOD_WB0              427
 #define B3SOIPD_MOD_WB1              428
-#define B3SOIPD_MOD_WKETA            429   
-#define B3SOIPD_MOD_WKETAS           430   
+#define B3SOIPD_MOD_WKETA            429
+#define B3SOIPD_MOD_WKETAS           430
 #define B3SOIPD_MOD_WA1              431
 #define B3SOIPD_MOD_WA2              432
 #define B3SOIPD_MOD_WRDSW            433
@@ -2059,7 +2059,7 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_PNSUB            502
 #define B3SOIPD_MOD_PNGATE           503
 #define B3SOIPD_MOD_PVTH0            504
-#define B3SOIPD_MOD_PK1              505     
+#define B3SOIPD_MOD_PK1              505
 #define B3SOIPD_MOD_PK1W1            506
 #define B3SOIPD_MOD_PK1W2            507
 #define B3SOIPD_MOD_PK2              508
@@ -2083,8 +2083,8 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_PAGS             526
 #define B3SOIPD_MOD_PB0              527
 #define B3SOIPD_MOD_PB1              528
-#define B3SOIPD_MOD_PKETA            529   
-#define B3SOIPD_MOD_PKETAS           530   
+#define B3SOIPD_MOD_PKETA            529
+#define B3SOIPD_MOD_PKETAS           530
 #define B3SOIPD_MOD_PA1              531
 #define B3SOIPD_MOD_PA2              532
 #define B3SOIPD_MOD_PRDSW            533
@@ -2178,10 +2178,10 @@ struct B3SOIPDModel {
 #define B3SOIPD_MOD_LWLC             847
 #define B3SOIPD_MOD_LLC              848
 #define B3SOIPD_MOD_LWC              849
-#define B3SOIPD_MOD_WWLC             850  
+#define B3SOIPD_MOD_WWLC             850
 #define B3SOIPD_MOD_WLC              851
 #define B3SOIPD_MOD_WWC              852
-#define B3SOIPD_MOD_DTOXCV           853 
+#define B3SOIPD_MOD_DTOXCV           853
 
 #define B3SOIPD_MOD_DWC              835
 #define B3SOIPD_MOD_DLC              836
@@ -2248,8 +2248,8 @@ struct B3SOIPDModel {
 
 
 extern void B3SOIPDevaluate(double,double,double,B3SOIPDInstance*,B3SOIPDModel*,
-        double*,double*,double*, double*, double*, double*, double*, 
-        double*, double*, double*, double*, double*, double*, double*, 
+        double*,double*,double*, double*, double*, double*, double*,
+        double*, double*, double*, double*, double*, double*, double*,
         double*, double*, double*, double*, Shim::Ckt *);
 extern int B3SOIPDdebug(B3SOIPDModel*, B3SOIPDInstance*, Shim::Ckt *, int);
 extern int B3SOIPDcheckModel(B3SOIPDModel*, B3SOIPDInstance*, Shim::Ckt *);

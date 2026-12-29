@@ -12,7 +12,7 @@ Modified by Paolo Nenzi 2002
 **********/
 
 /*
- * Revision 2.2.3  02/3/5  Pin Su 
+ * Revision 2.2.3  02/3/5  Pin Su
  * BSIMPD2.2.3 release
  */
 
@@ -58,20 +58,20 @@ const char * tmpName;
 /* Default value Processing for B3SOIPD MOSFET Models */
 
         if (!model->B3SOIPDtypeGiven)
-            model->B3SOIPDtype = NMOS;     
-        if (!model->B3SOIPDmobModGiven) 
+            model->B3SOIPDtype = NMOS;
+        if (!model->B3SOIPDmobModGiven)
             model->B3SOIPDmobMod = 1;
-        if (!model->B3SOIPDbinUnitGiven) 
+        if (!model->B3SOIPDbinUnitGiven)
             model->B3SOIPDbinUnit = 1;
-        if (!model->B3SOIPDparamChkGiven) 
+        if (!model->B3SOIPDparamChkGiven)
             model->B3SOIPDparamChk = 0;
-        if (!model->B3SOIPDcapModGiven) 
+        if (!model->B3SOIPDcapModGiven)
             model->B3SOIPDcapMod = 2;
-        if (!model->B3SOIPDnoiModGiven) 
+        if (!model->B3SOIPDnoiModGiven)
             model->B3SOIPDnoiMod = 1;
-        if (!model->B3SOIPDshModGiven) 
+        if (!model->B3SOIPDshModGiven)
             model->B3SOIPDshMod = 0;
-        if (!model->B3SOIPDversionGiven) 
+        if (!model->B3SOIPDversionGiven)
             model->B3SOIPDversion = 2.0;
         if (!model->B3SOIPDtoxGiven)
             model->B3SOIPDtox = 100.0e-10;
@@ -84,7 +84,7 @@ const char * tmpName;
         if (!model->B3SOIPDcdscGiven)
 	    model->B3SOIPDcdsc = 2.4e-4;   /* unit Q/V/m^2  */
         if (!model->B3SOIPDcdscbGiven)
-	    model->B3SOIPDcdscb = 0.0;   /* unit Q/V/m^2  */    
+	    model->B3SOIPDcdscb = 0.0;   /* unit Q/V/m^2  */
         if (!model->B3SOIPDcdscdGiven)
 	    model->B3SOIPDcdscd = 0.0;   /* unit Q/V/m^2  */
         if (!model->B3SOIPDcitGiven)
@@ -92,11 +92,11 @@ const char * tmpName;
         if (!model->B3SOIPDnfactorGiven)
 	    model->B3SOIPDnfactor = 1;
         if (!model->B3SOIPDvsatGiven)
-            model->B3SOIPDvsat = 8.0e4;    /* unit m/s */ 
+            model->B3SOIPDvsat = 8.0e4;    /* unit m/s */
         if (!model->B3SOIPDatGiven)
-            model->B3SOIPDat = 3.3e4;    /* unit m/s */ 
+            model->B3SOIPDat = 3.3e4;    /* unit m/s */
         if (!model->B3SOIPDa0Given)
-            model->B3SOIPDa0 = 1.0;  
+            model->B3SOIPDa0 = 1.0;
         if (!model->B3SOIPDagsGiven)
             model->B3SOIPDags = 0.0;
         if (!model->B3SOIPDa1Given)
@@ -122,31 +122,31 @@ const char * tmpName;
         if (!model->B3SOIPDkt2Given)
             model->B3SOIPDkt2 = 0.022;      /* No unit */
         if (!model->B3SOIPDk3Given)
-            model->B3SOIPDk3 = 0.0;      
+            model->B3SOIPDk3 = 0.0;
         if (!model->B3SOIPDk3bGiven)
-            model->B3SOIPDk3b = 0.0;      
+            model->B3SOIPDk3b = 0.0;
         if (!model->B3SOIPDw0Given)
-            model->B3SOIPDw0 = 2.5e-6;    
+            model->B3SOIPDw0 = 2.5e-6;
         if (!model->B3SOIPDnlxGiven)
-            model->B3SOIPDnlx = 1.74e-7;     
+            model->B3SOIPDnlx = 1.74e-7;
         if (!model->B3SOIPDdvt0Given)
-            model->B3SOIPDdvt0 = 2.2;    
+            model->B3SOIPDdvt0 = 2.2;
         if (!model->B3SOIPDdvt1Given)
-            model->B3SOIPDdvt1 = 0.53;      
+            model->B3SOIPDdvt1 = 0.53;
         if (!model->B3SOIPDdvt2Given)
-            model->B3SOIPDdvt2 = -0.032;   /* unit 1 / V */     
+            model->B3SOIPDdvt2 = -0.032;   /* unit 1 / V */
 
         if (!model->B3SOIPDdvt0wGiven)
-            model->B3SOIPDdvt0w = 0.0;    
+            model->B3SOIPDdvt0w = 0.0;
         if (!model->B3SOIPDdvt1wGiven)
-            model->B3SOIPDdvt1w = 5.3e6;    
+            model->B3SOIPDdvt1w = 5.3e6;
         if (!model->B3SOIPDdvt2wGiven)
-            model->B3SOIPDdvt2w = -0.032;   
+            model->B3SOIPDdvt2w = -0.032;
 
         if (!model->B3SOIPDdroutGiven)
-            model->B3SOIPDdrout = 0.56;     
+            model->B3SOIPDdrout = 0.56;
         if (!model->B3SOIPDdsubGiven)
-            model->B3SOIPDdsub = model->B3SOIPDdrout;     
+            model->B3SOIPDdsub = model->B3SOIPDdrout;
         if (!model->B3SOIPDvth0Given)
             model->B3SOIPDvth0 = (model->B3SOIPDtype == NMOS) ? 0.7 : -0.7;
         if (!model->B3SOIPDuaGiven)
@@ -158,170 +158,170 @@ const char * tmpName;
         if (!model->B3SOIPDub1Given)
             model->B3SOIPDub1 = -7.61e-18;     /* unit (m/V)**2 */
         if (!model->B3SOIPDucGiven)
-            model->B3SOIPDuc = (model->B3SOIPDmobMod == 3) ? -0.0465 : -0.0465e-9;   
+            model->B3SOIPDuc = (model->B3SOIPDmobMod == 3) ? -0.0465 : -0.0465e-9;
         if (!model->B3SOIPDuc1Given)
-            model->B3SOIPDuc1 = (model->B3SOIPDmobMod == 3) ? -0.056 : -0.056e-9;   
+            model->B3SOIPDuc1 = (model->B3SOIPDmobMod == 3) ? -0.056 : -0.056e-9;
         if (!model->B3SOIPDu0Given)
             model->B3SOIPDu0 = (model->B3SOIPDtype == NMOS) ? 0.067 : 0.025;
         if (!model->B3SOIPDuteGiven)
-	    model->B3SOIPDute = -1.5;    
+	    model->B3SOIPDute = -1.5;
         if (!model->B3SOIPDvoffGiven)
 	    model->B3SOIPDvoff = -0.08;
-        if (!model->B3SOIPDdeltaGiven)  
+        if (!model->B3SOIPDdeltaGiven)
            model->B3SOIPDdelta = 0.01;
         if (!model->B3SOIPDrdswGiven)
             model->B3SOIPDrdsw = 100;
         if (!model->B3SOIPDprwgGiven)
             model->B3SOIPDprwg = 0.0;      /* unit 1/V */
         if (!model->B3SOIPDprwbGiven)
-            model->B3SOIPDprwb = 0.0;      
+            model->B3SOIPDprwb = 0.0;
         if (!model->B3SOIPDprtGiven)
-            model->B3SOIPDprt = 0.0;      
+            model->B3SOIPDprt = 0.0;
         if (!model->B3SOIPDeta0Given)
-            model->B3SOIPDeta0 = 0.08;      /* no unit  */ 
+            model->B3SOIPDeta0 = 0.08;      /* no unit  */
         if (!model->B3SOIPDetabGiven)
-            model->B3SOIPDetab = -0.07;      /* unit  1/V */ 
+            model->B3SOIPDetab = -0.07;      /* unit  1/V */
         if (!model->B3SOIPDpclmGiven)
-            model->B3SOIPDpclm = 1.3;      /* no unit  */ 
+            model->B3SOIPDpclm = 1.3;      /* no unit  */
         if (!model->B3SOIPDpdibl1Given)
             model->B3SOIPDpdibl1 = .39;    /* no unit  */
         if (!model->B3SOIPDpdibl2Given)
-            model->B3SOIPDpdibl2 = 0.0086;    /* no unit  */ 
+            model->B3SOIPDpdibl2 = 0.0086;    /* no unit  */
         if (!model->B3SOIPDpdiblbGiven)
-            model->B3SOIPDpdiblb = 0.0;    /* 1/V  */ 
+            model->B3SOIPDpdiblb = 0.0;    /* 1/V  */
         if (!model->B3SOIPDpvagGiven)
-            model->B3SOIPDpvag = 0.0;     
-        if (!model->B3SOIPDwrGiven)  
+            model->B3SOIPDpvag = 0.0;
+        if (!model->B3SOIPDwrGiven)
             model->B3SOIPDwr = 1.0;
-        if (!model->B3SOIPDdwgGiven)  
+        if (!model->B3SOIPDdwgGiven)
             model->B3SOIPDdwg = 0.0;
-        if (!model->B3SOIPDdwbGiven)  
+        if (!model->B3SOIPDdwbGiven)
             model->B3SOIPDdwb = 0.0;
         if (!model->B3SOIPDb0Given)
             model->B3SOIPDb0 = 0.0;
-        if (!model->B3SOIPDb1Given)  
+        if (!model->B3SOIPDb1Given)
             model->B3SOIPDb1 = 0.0;
-        if (!model->B3SOIPDalpha0Given)  
+        if (!model->B3SOIPDalpha0Given)
             model->B3SOIPDalpha0 = 0.0;
 
-        if (!model->B3SOIPDcgslGiven)  
+        if (!model->B3SOIPDcgslGiven)
             model->B3SOIPDcgsl = 0.0;
-        if (!model->B3SOIPDcgdlGiven)  
+        if (!model->B3SOIPDcgdlGiven)
             model->B3SOIPDcgdl = 0.0;
-        if (!model->B3SOIPDckappaGiven)  
+        if (!model->B3SOIPDckappaGiven)
             model->B3SOIPDckappa = 0.6;
-        if (!model->B3SOIPDclcGiven)  
+        if (!model->B3SOIPDclcGiven)
             model->B3SOIPDclc = 0.1e-7;
-        if (!model->B3SOIPDcleGiven)  
+        if (!model->B3SOIPDcleGiven)
             model->B3SOIPDcle = 0.0;
-        if (!model->B3SOIPDtboxGiven)  
+        if (!model->B3SOIPDtboxGiven)
             model->B3SOIPDtbox = 3e-7;
-        if (!model->B3SOIPDtsiGiven)  
+        if (!model->B3SOIPDtsiGiven)
             model->B3SOIPDtsi = 1e-7;
-        if (!model->B3SOIPDxjGiven)  
+        if (!model->B3SOIPDxjGiven)
             model->B3SOIPDxj = model->B3SOIPDtsi;
-        if (!model->B3SOIPDrbodyGiven)  
+        if (!model->B3SOIPDrbodyGiven)
             model->B3SOIPDrbody = 0.0;
-        if (!model->B3SOIPDrbshGiven)  
+        if (!model->B3SOIPDrbshGiven)
             model->B3SOIPDrbsh = 0.0;
-        if (!model->B3SOIPDrth0Given)  
+        if (!model->B3SOIPDrth0Given)
             model->B3SOIPDrth0 = 0;
 
         if (!model->B3SOIPDcth0Given)
             model->B3SOIPDcth0 = 0;
 
-        if (!model->B3SOIPDagidlGiven)  
+        if (!model->B3SOIPDagidlGiven)
             model->B3SOIPDagidl = 0.0;
-        if (!model->B3SOIPDbgidlGiven)  
+        if (!model->B3SOIPDbgidlGiven)
             model->B3SOIPDbgidl = 0.0;
-        if (!model->B3SOIPDngidlGiven)  
+        if (!model->B3SOIPDngidlGiven)
             model->B3SOIPDngidl = 1.2;
-        if (!model->B3SOIPDndiodeGiven)  
+        if (!model->B3SOIPDndiodeGiven)
             model->B3SOIPDndiode = 1.0;
-        if (!model->B3SOIPDntunGiven)  
+        if (!model->B3SOIPDntunGiven)
             model->B3SOIPDntun = 10.0;
 
         if (!model->B3SOIPDnrecf0Given)
             model->B3SOIPDnrecf0 = 2.0;
         if (!model->B3SOIPDnrecr0Given)
             model->B3SOIPDnrecr0 = 10.0;
- 
-        if (!model->B3SOIPDisbjtGiven)  
+
+        if (!model->B3SOIPDisbjtGiven)
             model->B3SOIPDisbjt = 1e-6;
-        if (!model->B3SOIPDisdifGiven)  
+        if (!model->B3SOIPDisdifGiven)
             model->B3SOIPDisdif = 0.0;
-        if (!model->B3SOIPDisrecGiven)  
+        if (!model->B3SOIPDisrecGiven)
             model->B3SOIPDisrec = 1e-5;
-        if (!model->B3SOIPDistunGiven)  
+        if (!model->B3SOIPDistunGiven)
             model->B3SOIPDistun = 0.0;
-        if (!model->B3SOIPDxbjtGiven)  
+        if (!model->B3SOIPDxbjtGiven)
             model->B3SOIPDxbjt = 1;
 /*
-        if (!model->B3SOIPDxdifGiven)  
+        if (!model->B3SOIPDxdifGiven)
             model->B3SOIPDxdif = 1;
 */
         if (!model->B3SOIPDxdifGiven)
             model->B3SOIPDxdif = model->B3SOIPDxbjt;
 
-        if (!model->B3SOIPDxrecGiven)  
+        if (!model->B3SOIPDxrecGiven)
             model->B3SOIPDxrec = 1;
-        if (!model->B3SOIPDxtunGiven)  
+        if (!model->B3SOIPDxtunGiven)
             model->B3SOIPDxtun = 0;
-        if (!model->B3SOIPDttGiven)  
+        if (!model->B3SOIPDttGiven)
             model->B3SOIPDtt = 1e-12;
-        if (!model->B3SOIPDasdGiven)  
+        if (!model->B3SOIPDasdGiven)
             model->B3SOIPDasd = 0.3;
 
         /* unit degree celcius */
-        if (!model->B3SOIPDtnomGiven)  
-	    model->B3SOIPDtnom = ckt->CKTnomTemp; 
-        if (!model->B3SOIPDLintGiven)  
+        if (!model->B3SOIPDtnomGiven)
+	    model->B3SOIPDtnom = ckt->CKTnomTemp;
+        if (!model->B3SOIPDLintGiven)
            model->B3SOIPDLint = 0.0;
-        if (!model->B3SOIPDLlGiven)  
+        if (!model->B3SOIPDLlGiven)
            model->B3SOIPDLl = 0.0;
-        if (!model->B3SOIPDLlcGiven) 
+        if (!model->B3SOIPDLlcGiven)
            model->B3SOIPDLlc = 0.0; /* v2.2.3 */
-        if (!model->B3SOIPDLlnGiven)  
+        if (!model->B3SOIPDLlnGiven)
            model->B3SOIPDLln = 1.0;
-        if (!model->B3SOIPDLwGiven)  
+        if (!model->B3SOIPDLwGiven)
            model->B3SOIPDLw = 0.0;
-        if (!model->B3SOIPDLwcGiven) 
+        if (!model->B3SOIPDLwcGiven)
            model->B3SOIPDLwc = 0.0; /* v2.2.3 */
-        if (!model->B3SOIPDLwnGiven)  
+        if (!model->B3SOIPDLwnGiven)
            model->B3SOIPDLwn = 1.0;
-        if (!model->B3SOIPDLwlGiven)  
+        if (!model->B3SOIPDLwlGiven)
            model->B3SOIPDLwl = 0.0;
-        if (!model->B3SOIPDLwlcGiven) 
+        if (!model->B3SOIPDLwlcGiven)
            model->B3SOIPDLwlc = 0.0; /* v2.2.3 */
-        if (!model->B3SOIPDLminGiven)  
+        if (!model->B3SOIPDLminGiven)
            model->B3SOIPDLmin = 0.0;
-        if (!model->B3SOIPDLmaxGiven)  
+        if (!model->B3SOIPDLmaxGiven)
            model->B3SOIPDLmax = 1.0;
-        if (!model->B3SOIPDWintGiven)  
+        if (!model->B3SOIPDWintGiven)
            model->B3SOIPDWint = 0.0;
-        if (!model->B3SOIPDWlGiven)  
+        if (!model->B3SOIPDWlGiven)
            model->B3SOIPDWl = 0.0;
-        if (!model->B3SOIPDWlcGiven) 
+        if (!model->B3SOIPDWlcGiven)
            model->B3SOIPDWlc = 0.0; /* v2.2.3 */
-        if (!model->B3SOIPDWlnGiven)  
+        if (!model->B3SOIPDWlnGiven)
            model->B3SOIPDWln = 1.0;
-        if (!model->B3SOIPDWwGiven)  
+        if (!model->B3SOIPDWwGiven)
            model->B3SOIPDWw = 0.0;
-        if (!model->B3SOIPDWwcGiven) 
+        if (!model->B3SOIPDWwcGiven)
            model->B3SOIPDWwc = 0.0; /* v2.2.3 */
-        if (!model->B3SOIPDWwnGiven)  
+        if (!model->B3SOIPDWwnGiven)
            model->B3SOIPDWwn = 1.0;
-        if (!model->B3SOIPDWwlGiven)  
+        if (!model->B3SOIPDWwlGiven)
            model->B3SOIPDWwl = 0.0;
         if (!model->B3SOIPDWwlcGiven)
            model->B3SOIPDWwlc = 0.0; /* v2.2.3 */
-        if (!model->B3SOIPDWminGiven)  
+        if (!model->B3SOIPDWminGiven)
            model->B3SOIPDWmin = 0.0;
-        if (!model->B3SOIPDWmaxGiven)  
+        if (!model->B3SOIPDWmaxGiven)
            model->B3SOIPDWmax = 1.0;
-        if (!model->B3SOIPDdwcGiven)  
+        if (!model->B3SOIPDdwcGiven)
            model->B3SOIPDdwc = model->B3SOIPDWint;
-        if (!model->B3SOIPDdlcGiven)  
+        if (!model->B3SOIPDdlcGiven)
            model->B3SOIPDdlc = model->B3SOIPDLint;
 
 
@@ -363,7 +363,7 @@ const char * tmpName;
 
 
 /* v2.0 release */
-        if (!model->B3SOIPDk1w1Given) 
+        if (!model->B3SOIPDk1w1Given)
            model->B3SOIPDk1w1 = 0.0;
         if (!model->B3SOIPDk1w2Given)
            model->B3SOIPDk1w2 = 0.0;
@@ -996,7 +996,7 @@ const char * tmpName;
 				 - model->B3SOIPDcgdl ;
 	    }
 	    else
-	        model->B3SOIPDcgdo = 0.6 * model->B3SOIPDxj * model->B3SOIPDcox; 
+	        model->B3SOIPDcgdo = 0.6 * model->B3SOIPDxj * model->B3SOIPDcox;
 	}
         if (!model->B3SOIPDcgsoGiven)
 	{   if (model->B3SOIPDdlcGiven && (model->B3SOIPDdlc > 0.0))
@@ -1004,7 +1004,7 @@ const char * tmpName;
 				 - model->B3SOIPDcgsl ;
 	    }
 	    else
-	        model->B3SOIPDcgso = 0.6 * model->B3SOIPDxj * model->B3SOIPDcox; 
+	        model->B3SOIPDcgso = 0.6 * model->B3SOIPDxj * model->B3SOIPDcox;
 	}
 
         if (!model->B3SOIPDcgeoGiven)
@@ -1054,12 +1054,12 @@ const char * tmpName;
 
         /* loop through all the instances of the model */
         for (here = B3SOIPDinstances(model); here != NULL ;
-             here=B3SOIPDnextInstance(here)) 
+             here=B3SOIPDnextInstance(here))
 	{
             /* allocate a chunk of the state vector */
             here->B3SOIPDstates = *states;
             *states += B3SOIPDnumStates;
-	    
+
             /* perform the parameter defaulting */
             if (!here->B3SOIPDdrainAreaGiven)
                 here->B3SOIPDdrainArea = 0.0;
@@ -1099,9 +1099,9 @@ const char * tmpName;
                 here->B3SOIPDsourceSquares = 1;
             if (!here->B3SOIPDwGiven)
                 here->B3SOIPDw = 5e-6;
-		
+
 	    if (!here->B3SOIPDmGiven)
-                here->B3SOIPDm = 1;	
+                here->B3SOIPDm = 1;
 
 
 /* v2.0 release */
@@ -1122,46 +1122,46 @@ const char * tmpName;
                 here->B3SOIPDoff = 0;
 
             /* process drain series resistance */
-            if ((model->B3SOIPDsheetResistance > 0.0) && 
+            if ((model->B3SOIPDsheetResistance > 0.0) &&
                 (here->B3SOIPDdrainSquares > 0.0 ) &&
                 (here->B3SOIPDdNodePrime == 0))
 	    {   error = Shim::CKTmkVolt(ckt,&tmp,here->B3SOIPDname,"drain");
                 if(error) return(error);
                 here->B3SOIPDdNodePrime = tmp->number;
-		
+
 		 if (ckt->CKTcopyNodesets) {
                   if (Shim::CKTinst2Node(ckt,here,1,&tmpNode,&tmpName)==OK) {
                      if (tmpNode->nsGiven) {
-                       tmp->nodeset=tmpNode->nodeset; 
-                       tmp->nsGiven=tmpNode->nsGiven; 
+                       tmp->nodeset=tmpNode->nodeset;
+                       tmp->nsGiven=tmpNode->nsGiven;
                      }
                   }
                 }
-		
+
             }
 	    else
 	    {   here->B3SOIPDdNodePrime = here->B3SOIPDdNode;
             }
-                   
+
             /* process source series resistance */
-            if ((model->B3SOIPDsheetResistance > 0.0) && 
+            if ((model->B3SOIPDsheetResistance > 0.0) &&
                 (here->B3SOIPDsourceSquares > 0.0 ) &&
-                (here->B3SOIPDsNodePrime == 0)) 
+                (here->B3SOIPDsNodePrime == 0))
 	    {   error = Shim::CKTmkVolt(ckt,&tmp,here->B3SOIPDname,"source");
                 if(error) return(error);
                 here->B3SOIPDsNodePrime = tmp->number;
-		
+
 		 if (ckt->CKTcopyNodesets) {
                   if (Shim::CKTinst2Node(ckt,here,3,&tmpNode,&tmpName)==OK) {
                      if (tmpNode->nsGiven) {
-                       tmp->nodeset=tmpNode->nodeset; 
-                       tmp->nsGiven=tmpNode->nsGiven; 
+                       tmp->nodeset=tmpNode->nodeset;
+                       tmp->nsGiven=tmpNode->nsGiven;
                      }
                   }
                 }
-		
+
             }
-	    else 
+	    else
 	    {   here->B3SOIPDsNodePrime = here->B3SOIPDsNode;
             }
 
@@ -1182,7 +1182,7 @@ const char * tmpName;
                 error = Shim::CKTmkVolt(ckt,&tmp,here->B3SOIPDname,"Body");
                 if (error) return(error);
                 here->B3SOIPDbNode = tmp->number;
-                here->B3SOIPDpNode = 0; 
+                here->B3SOIPDpNode = 0;
                 here->B3SOIPDfloat = 1;
                 here->B3SOIPDbodyMod = 0;
             }
@@ -1205,7 +1205,7 @@ const char * tmpName;
                  }
                  else { /* 6-node body tie, bNode has been assigned */
                     if ((model->B3SOIPDrbody == 0.0) && (model->B3SOIPDrbsh == 0.0))
-                    { 
+                    {
                        printf("\n      Warning: model parameter rbody=0!\n");
                        model->B3SOIPDrbody = 1e0;
                        /* neospice runs this setup once per instance, which repeats the model
@@ -1226,7 +1226,7 @@ const char * tmpName;
                     if (error) return(error);
                     here->B3SOIPDbNode = tmp->number;
                     here->B3SOIPDtempNode = here->B3SOIPDpNode;
-                    here->B3SOIPDpNode = 0; 
+                    here->B3SOIPDpNode = 0;
                     here->B3SOIPDfloat = 1;
                     here->B3SOIPDbodyMod = 0;
                  }
@@ -1248,7 +1248,7 @@ const char * tmpName;
                    }
                    else {  /* 6 nodes & t-node */
                      if ((model->B3SOIPDrbody == 0.0) && (model->B3SOIPDrbsh == 0.0))
-                     { 
+                     {
                         printf("\n      Warning: model parameter rbody=0!\n");
                         model->B3SOIPDrbody = 1e0;
                         /* neospice runs this setup once per instance, which repeats the model
@@ -1284,7 +1284,7 @@ const char * tmpName;
                /* The real Vbs value */
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Vbs");
                if(error) return(error);
-               here->B3SOIPDvbsNode = tmp->number;   
+               here->B3SOIPDvbsNode = tmp->number;
 
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Ids");
                if(error) return(error);
@@ -1301,11 +1301,11 @@ const char * tmpName;
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Ibd");
                if(error) return(error);
                here->B3SOIPDibdNode = tmp->number;
-       
+
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Iii");
                if(error) return(error);
                here->B3SOIPDiiiNode = tmp->number;
-     
+
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Ig");
                if(error) return(error);
                here->B3SOIPDigNode = tmp->number;
@@ -1313,11 +1313,11 @@ const char * tmpName;
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Gigg");
                if(error) return(error);
                here->B3SOIPDgiggNode = tmp->number;
-               
+
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Gigd");
                if(error) return(error);
                here->B3SOIPDgigdNode = tmp->number;
-              
+
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Gigb");
                if(error) return(error);
                here->B3SOIPDgigbNode = tmp->number;
@@ -1333,7 +1333,7 @@ const char * tmpName;
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Ibp");
                if(error) return(error);
                here->B3SOIPDibpNode = tmp->number;
-       
+
                error = Shim::CKTmkVolt(ckt, &tmp, here->B3SOIPDname, "Cbb");
                if(error) return(error);
                here->B3SOIPDcbbNode = tmp->number;
@@ -1462,7 +1462,7 @@ const char * tmpName;
         }
     }
     return 0;
-}  
+}
 
 int
 B3SOIPDunsetup(
@@ -1471,7 +1471,7 @@ B3SOIPDunsetup(
 {
     B3SOIPDModel *model;
     B3SOIPDInstance *here;
- 
+
     for (model = inModel; model != NULL;
             model = B3SOIPDnextModel(model))
     {

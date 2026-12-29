@@ -322,7 +322,7 @@ TEST(DeviceLoadOrder, InterleavedModelsLoadModelByModel) {
 // The M and Z families 47 selects by level and VERSION prefix (inpdomod.c).
 // ngspice 47:
 //   6 BSIM3v0 m7; 7 BSIM3v1 m8; 8 BSIM3v32 m9; 9 B4SOI m3; 10 BSIM4 m6;
-//   11 BSIM4v5 m4; 12 BSIM4v6 m5; 14 B3SOIPD m11; 15 B3SOIFD m12;
+//   11 BSIM4v5 m4; 12 BSIM4v6 m5; 14 B3SOIPD m11; 15 B3SOIFD m12; 16 B3SOIDD m13;
 //   23 HFET1 z1; 24 HFET2 z2; 26 HiSIM2 m1;
 //   27 HiSIMHV1 m10; 28 HiSIMHV2 m2; 35 MES z3; 42 Resistor rng r1; 50 Vsource v1
 TEST(DeviceLoadOrder, LevelAndVersionSelectTheNgspice47Type) {
@@ -342,6 +342,7 @@ TEST(DeviceLoadOrder, LevelAndVersionSelectTheNgspice47Type) {
         "M6 n1 ng 0 0 b48 L=1u W=10u\n"
         "M11 n1 ng 0 0 sipd L=1u W=10u\n"
         "M12 n1 ng 0 0 sifd L=1u W=10u\n"
+        "M13 n1 ng 0 0 sidd L=1u W=10u\n"
         "M9 n1 ng 0 0 b32 L=1u W=10u\n"
         "Z1 n1 ng 0 hf1\n"
         "Z2 n1 ng 0 hf2\n"
@@ -352,6 +353,7 @@ TEST(DeviceLoadOrder, LevelAndVersionSelectTheNgspice47Type) {
         ".model soi NMOS(level=10)\n"
         ".model sipd NMOS(level=57)\n"
         ".model sifd NMOS(level=55)\n"
+        ".model sidd NMOS(level=56)\n"
         ".model b45 NMOS(level=14 version=4.5.0)\n"
         ".model b46 NMOS(level=14 version=4.6.5)\n"
         ".model b48 NMOS(level=14 version=4.8.2)\n"
@@ -363,7 +365,7 @@ TEST(DeviceLoadOrder, LevelAndVersionSelectTheNgspice47Type) {
         ".model mz NMF(level=1)\n"
         ".op\n.end\n";
     const std::vector<std::string> expected = {
-        "m7", "m8", "m9", "m3", "m6", "m4", "m5", "m11", "m12", "z1", "z2", "m1", "m10", "m2", "z3", "rng", "r1", "v1"};
+        "m7", "m8", "m9", "m3", "m6", "m4", "m5", "m11", "m12", "m13", "z1", "z2", "m1", "m10", "m2", "z3", "rng", "r1", "v1"};
     EXPECT_EQ(load_order(netlist), expected);
 }
 

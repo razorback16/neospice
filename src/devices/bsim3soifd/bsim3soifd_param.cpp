@@ -6,7 +6,7 @@ File: b3soifdpar.c          98/5/01
 **********/
 
 /*
- * Revision 2.1  99/9/27 Pin Su 
+ * Revision 2.1  99/9/27 Pin Su
  * BSIMFD2.1 release
  */
 
@@ -25,7 +25,7 @@ namespace neospice::bsim3soifd {
 using namespace Shim;
 
 int
-B3SOIFDparam(int param, Shim::IfValue *value, B3SOIFDInstance *inst, 
+B3SOIFDparam(int param, Shim::IfValue *value, B3SOIFDInstance *inst,
              Shim::IfValue *select)
 {
     B3SOIFDInstance *here = (B3SOIFDInstance*)inst;
@@ -44,7 +44,7 @@ B3SOIFDparam(int param, Shim::IfValue *value, B3SOIFDInstance *inst,
 	case B3SOIFD_M:
             here->B3SOIFDm = value->rValue;
             here->B3SOIFDmGiven = TRUE;
-            break;    
+            break;
         case B3SOIFD_AS:
             here->B3SOIFDsourceArea = value->rValue;
             here->B3SOIFDsourceAreaGiven = TRUE;
