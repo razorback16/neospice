@@ -3,6 +3,7 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <cmath>
+#include <optional>
 
 using emscripten::val;
 using namespace neospice;
@@ -29,6 +30,22 @@ template<class T> val js(const std::map<std::string,T>& values) {
 val status(const SimStatus& s) {
     auto value=val::object();value.set("converged",s.converged);value.set("iterations",s.iterations);
     value.set("elapsedSeconds",s.elapsed_seconds);value.set("warnings",js(s.warnings));return value;
+}
+// Digital event nodes: the retained state and strength changes of each node.
+// A state holds until the next entry; the first entry is the operating point.
+val digital(const std::optional<event::EventResult>& events) {
+    auto result=val::object();if(!events)return result;
+    for(const auto& node:events->nodes) {
+        if(!node.is_digital())continue;
+        auto time=val::array(),state=val::array(),strength=val::array();
+        for(std::size_t i=0;i<node.points.size();++i) {
+            const auto& point=node.points[i];
+            time.set(i,point.time);state.set(i,point.state);strength.set(i,point.strength);
+        }
+        auto entry=val::object();entry.set("time",time);entry.set("state",state);entry.set("strength",strength);
+        result.set(node.name,entry);
+    }
+    return result;
 }
 template<class T> std::vector<T> read_array(const val& values) {
     if (!val::global("Array").call<bool>("isArray",values)) throw std::invalid_argument("Expected an array");
@@ -66,6 +83,7 @@ public:
     val dc() {return checked([&]{
         auto result=simulator.re_solve(get());auto value=val::object();
         value.set("voltages",js(result.node_voltages));value.set("currents",js(result.branch_currents));
+        value.set("digital",digital(result.events));
         value.set("status",status(result.status));return value;
     });}
     val ac(const std::string& mode,int points,double start,double stop) {return checked([&]{
@@ -82,7 +100,8 @@ public:
         if(!std::isfinite(step)||!std::isfinite(stop)||step<=0||stop<=0)throw std::invalid_argument("Invalid transient time window");
         auto result=simulator.run_transient(get(),step,stop);auto value=val::object();
         value.set("time",js(result.time));value.set("voltages",js(result.voltages));
-        value.set("currents",js(result.currents));value.set("status",status(result.status));return value;
+        value.set("currents",js(result.currents));value.set("digital",digital(result.events));
+        value.set("status",status(result.status));return value;
     });}
     val sensitivity(const val& outputs,const val& parameters) {return checked([&]{
         auto result=simulator.sensitivity(get(),read_array<std::string>(outputs),read_array<std::string>(parameters));

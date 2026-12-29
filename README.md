@@ -46,8 +46,9 @@ device models, and interactive design tools.
   waveforms, `.step`, `.measure`, and SPICE raw output.
 - **Automation:** parallel sweeps, seeded Monte Carlo, DC adjoint gradients,
   linear AC gradients, and incremental DC/AC simulation.
-- **Circuit Lab:** schematic editing, nine example circuits, waveform plots,
-  voltage/current probes, parameter controls, saved projects, and CSV export.
+- **Circuit Lab:** schematic editing with analog and digital parts, eighteen example
+  circuits, waveform and logic plots, probes, parameter controls, saved projects,
+  and CSV export.
 
 See the [capabilities guide](docs/capabilities.md) for model and API details.
 

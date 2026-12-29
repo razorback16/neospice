@@ -69,21 +69,23 @@ The uncommon local port is a convenience, not authentication. See
 
 ## Using the workspace
 
-- **Examples:** open one of nine circuits as an editable local copy. Sliders
-  rerun the selected analysis after a short delay.
+- **Examples:** open one of eighteen circuits as an editable local copy. It runs
+  at once. Sliders rerun the selected analysis after a short delay.
 - **Components:** select a library part, then click or tap the canvas to place it.
   Dragging from the library also works. **Esc** cancels placement.
   Drag placed components to move them. The palette includes passives, sources,
-  ground, diodes, bipolar/MOS transistors, an ideal VCVS op-amp and a simplified comparator.
+  ground, diodes, bipolar/MOS transistors, a voltage-controlled switch, an ideal
+  VCVS op-amp, a simplified comparator, logic gates and a D flip-flop.
   The op-amp has no supply rails, saturation or bandwidth model.
 - **Wires:** click a terminal, optional bends, then another terminal.
   Click a wire while wiring to create a branch. Double-click a wire in Select
   mode to insert a junction. Crossings alone do not connect.
   Drag selected bends or add a routing handle in the inspector.
+  A new wire goes around symbols and other nets when the direct route is blocked.
   Ground symbols share node `0`. Matching labels connect globally.
 - **Properties:** select a component to edit values or models.
   Select a junction to edit its label or initial voltage.
-  Moving or rotating a component preserves connections. Deleting it removes attached wires.
+  Moving, rotating or flipping a component preserves connections. Deleting it removes attached wires.
 - **Simulation:** select DC, AC or transient settings in the analysis panel.
   These settings control execution. Textual directives do not run automatically.
   Errors appear directly, without substitute example results.
@@ -102,6 +104,21 @@ The uncommon local port is a convenience, not authentication. See
   The menu also exports generated SPICE. Export backups to preserve work or move
   between devices and origins. Each localhost, tunnel and Pages origin has separate storage.
 
+### Digital parts
+
+The gates, the inverter and the flip-flop are ngspice code models (`d_and`,
+`d_nand`, `d_or`, `d_nor`, `d_xor`, `d_inverter`, `d_dff`) with editable delays.
+Connect them to analog parts directly: the simulator adds the bridge.
+**Logic supply** in the circuit settings gives the high level of digital
+outputs. Digital inputs switch at half of it. The supply starts at 5 V.
+
+A net between digital parts only carries a logic state. Its wires have their own
+color, and its probe plots a logic trace in a lane below the analog traces.
+A net shared with analog parts has a voltage. Current probes need an analog net.
+An AC sweep has no logic traces.
+
+### Probes
+
 To add measurements, click a wire or use its **Plot voltage** and
 **Insert current probe** controls. Tap a wire to reveal them on touch screens.
 **Add signal** provides a searchable list before or after simulation.
@@ -116,14 +133,19 @@ Undo, saving and export preserve sensors and their direction.
 Trace chips also provide an **×** removal control.
 Existing measurements disappear from the wire menu and disable their Add signal entry.
 
-Keyboard: **V** select, **W** wire, **R** rotate, **Delete** remove,
+Keyboard: **V** select, **W** wire, **R** rotate, **F** flip, **Delete** remove,
 **Ctrl/Cmd+D** duplicate, **Ctrl/Cmd+Z** undo, **Ctrl/Cmd+Shift+Z** redo,
 **Ctrl/Cmd+Enter** run, **Esc** cancel. Scroll or use buttons to zoom.
 Pan moves the canvas. Phone layouts expose Library/Circuit/Settings tabs.
 
-## Comparator relaxation oscillator
+## Examples
 
-The ninth example adapts the [Python notebook](../examples/rc_relaxation_oscillator/rc_relaxation_oscillator.ipynb).
+| Group | Circuits |
+|---|---|
+| Analog | RC low-pass filter, RLC resonator, bridge rectifier, diode clipper, common-emitter amplifier, Sallen-Key filter, CMOS inverter, CMOS ring oscillator, comparator oscillator, differential pair, push-pull stage, triangle and square generator, buck converter |
+| Mixed-signal | Edge detector, counter with R-2R converter, 555-style timer, sigma-delta modulator, 2-bit flash ADC |
+
+The comparator oscillator adapts the [Python notebook](../examples/rc_relaxation_oscillator/rc_relaxation_oscillator.ipynb).
 It uses a 5 V supply, three 20 kΩ threshold/feedback resistors, a 6.8 kΩ timing
 resistor and a 100 pF capacitor. Timing resistance and capacitance are adjustable.
 
@@ -184,13 +206,19 @@ GALLERY_REFERENCE=../build/tests/neospice_gallery_reference \
 
 The reference executable compares actual WASM arrays with ngspice 47 using
 the same generated netlists and native comparison functions.
-RC, RLC, CMOS edge and oscillator checks retain their existing contracts.
-Other analog tolerances are fixed in `tests/wasm/gallery_reference.cpp`.
-Failures report per-signal errors.
-Reference comparisons use the default gallery analyses. The 36 slider endpoints
+The tolerances are fixed in `tests/wasm/gallery_reference.cpp`. Free-running
+oscillators are compared by period and amplitude. Each digital node must have
+the same states in the same order, with each change within 0.1 % of the
+simulated time. Failures report per-signal errors.
+Reference comparisons use the default gallery analyses. The 72 slider endpoints
 receive convergence checks only, without ngspice comparisons.
 
-Model tests check connectivity, serialization, initial conditions, imports and sensors.
+`test:gallery` also checks what each circuit must do from its component values:
+for example the period of the timer, the count and the voltage of the converter,
+and the code of the ADC.
+
+Model tests check connectivity, the gallery drawings (no overlapping wires, parts,
+labels or probes), wire routing, serialization, initial conditions, imports and sensors.
 Browser tests check editing, persistence, exports, error handling, cancellation,
 asset loading, themes, touch interactions and probes.
 Current-probe checks compare both directions in DC, AC and transient with

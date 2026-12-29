@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
+import { GALLERY } from "../src/gallery";
 const errors: string[] = [];
 test.beforeEach(async ({ page }) => {
   errors.length = 0;
@@ -52,19 +54,10 @@ async function project(page: Page) {
 test("all gallery examples run, plots render, both themes work", async ({
   page,
 }) => {
-  for (const id of [
-    "rc-filter",
-    "rlc-resonator",
-    "bridge-rectifier",
-    "diode-clipper",
-    "bjt-amplifier",
-    "active-filter",
-    "cmos-inverter",
-    "ring-oscillator",
-    "comparator-oscillator",
-  ]) {
+  for (const { id } of GALLERY) {
     await page.getByTestId(`example-${id}`).click();
-    await run(page);
+    await expect(page.locator(".results-footer")).toContainText("samples");
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.locator(".uplot canvas")).toBeVisible();
     const legend = await page.locator(".u-legend").boundingBox();
     const footer = await page.locator(".results-footer").boundingBox();
@@ -101,6 +94,75 @@ test("comparator oscillator exposes editable response and three distinct signals
   await expect(page.getByLabel("Output response", { exact: true })).toHaveValue(
     "10n",
   );
+});
+test("mixed-signal examples plot analog and logic traces", async ({ page }) => {
+  await expect(page.locator(".example-group")).toHaveText([
+    /analog/i,
+    /mixed-signal/i,
+  ]);
+  // An example runs when it is opened.
+  await page.getByTestId("example-counter-dac").click();
+  await expect(page.locator(".results-footer")).toContainText("samples");
+  expect((await project(page)).probes).toEqual([
+    "v(dac)",
+    "d(q2)",
+    "d(q1)",
+    "d(q0)",
+  ]);
+  await expect(page.locator(".u-legend")).toContainText("q2");
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: "test-results/mixed-desktop.png" });
+  const promise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export results as CSV" }).click();
+  const path = await (await promise).path();
+  const rows = (await readFile(path, "utf8")).trim().split("\n");
+  expect(rows[0]).toContain("q0");
+  for (const row of rows.slice(1, 50))
+    expect(row.trim().split(",").at(-1)).toMatch(/^[01]$/);
+  await page.getByRole("button", { name: "DC point", exact: true }).click();
+  await run(page);
+  await expect(page.locator(".dc-table")).toContainText("Logic");
+});
+test("build a logic circuit, flip a part, and probe a digital net", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "New circuit" }).click();
+  await place(page, "V", 160, 240);
+  await place(page, "NOT", 340, 200);
+  await place(page, "NOT", 540, 200);
+  await place(page, "R", 740, 200);
+  await place(page, "G", 160, 400);
+  await connect(page, "V1.p", "A1.a");
+  await connect(page, "A1.y", "A2.a");
+  await connect(page, "A2.y", "R1.a");
+  await connect(page, "R1.b", "G1.g");
+  await connect(page, "V1.n", "G1.g");
+  await page.keyboard.press("Escape");
+  await page
+    .locator('[data-component="A1"] .component-hit')
+    .click({ force: true });
+  await page.keyboard.press("f");
+  expect(
+    (await project(page)).components.find((c: any) => c.id === "A1").flip,
+  ).toBe(true);
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "DC point", exact: true }).click();
+  await run(page);
+  // The gate input is 5 V, so the net between the gates is low.
+  const between = await canvasPoint(page, 440, 200);
+  await page.mouse.move(between.x, between.y);
+  await expect(
+    page.getByRole("button", { name: "Insert current probe", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Plot logic state", exact: true })
+    .click();
+  await expect(page.locator(".dc-table")).toContainText("Logic 0");
+  const added = await project(page);
+  expect(added.probes.at(-1)).toMatch(/^d\(.+\)$/);
+  await page.reload();
+  await expect(page.locator(".dc-table")).toContainText("Logic 0");
 });
 test("DC, AC, transient settings and slider auto-run", async ({ page }) => {
   await page.getByRole("button", { name: "DC point", exact: true }).click();

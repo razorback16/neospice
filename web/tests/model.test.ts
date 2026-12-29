@@ -2,8 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GALLERY } from "../src/gallery";
 import {
+  blankDocument,
   clone,
   parseValue,
+  PARTS,
+  type Kind,
   readDocument,
   pinPosition,
   deleteSelection,
@@ -15,6 +18,8 @@ import {
   validateText,
 } from "../src/netlist";
 import { splitWire } from "../src/Canvas";
+import { routeWire } from "../src/layout";
+import { layoutProblems } from "./layout";
 const rc = () => clone(GALLERY[0].document);
 test("SPICE suffixes follow SPICE semantics, including milli vs mega", () => {
   assert.equal(parseValue("1M"), 0.001);
@@ -33,6 +38,10 @@ test("all gallery documents round-trip and compile deterministically", () => {
     assert.equal(compile(restored).text, compile(e.document).text);
     for (const wire of restored.wires) assert.notEqual(wire.from, wire.to);
   }
+});
+test("gallery schematics have no overlapping wires, parts, labels or probes", () => {
+  for (const e of GALLERY)
+    assert.deepEqual(layoutProblems(e.document), [], e.id);
 });
 test("electrical connectivity survives move and rotation", () => {
   const d = rc(),
@@ -303,4 +312,33 @@ test("probe drag stays on its net or current branch without changing the circuit
   assert.ok(currentProbeOnNet(sensed, wire.from));
   assert.ok(currentProbeOnNet(sensed, wire.to));
   assert.equal(currentProbeOnNet(sensed, "R1.b"), undefined);
+});
+
+test("a new wire goes around symbols, terminals and other nets", () => {
+  const d = blankDocument();
+  const part = (id: string, kind: Kind, x: number, y: number) =>
+    d.components.push({
+      id,
+      kind,
+      x,
+      y,
+      rotation: 0,
+      props: { ...PARTS[kind].defaults },
+    });
+  part("V1", "V", 160, 240);
+  part("R1", "R", 400, 200);
+  part("R2", "R", 600, 200);
+  part("G1", "G", 160, 400);
+  d.wires.push({ id: "w1", from: "V1.p", to: "R1.a", bends: [] });
+  d.wires.push({ id: "w2", from: "R1.b", to: "R2.a", bends: [] });
+  d.wires.push({ id: "w3", from: "V1.n", to: "G1.g", bends: [] });
+  const nets = connectivity(d);
+  const bends = routeWire(d, "R2.b", "G1.g", (r) => nets.byEndpoint.get(r));
+  d.wires.push({ id: "w4", from: "R2.b", to: "G1.g", bends });
+  assert.deepEqual(layoutProblems(d), []);
+  // A clear direct route has no bends.
+  assert.deepEqual(
+    routeWire(d, "R1.b", "R2.a", (r) => nets.byEndpoint.get(r)),
+    [],
+  );
 });

@@ -13,11 +13,21 @@ export type Kind =
   | "MP"
   | "OP"
   | "CMP"
+  | "SW"
+  | "NOT"
+  | "AND"
+  | "NAND"
+  | "OR"
+  | "NOR"
+  | "XOR"
+  | "DFF"
   | "G";
 export type Component = Point & {
   id: string;
   kind: Kind;
   rotation: number;
+  /** Mirrored top to bottom before the rotation. */
+  flip?: boolean;
   props: Record<string, string>;
 };
 export type Junction = Point & { id: string; label?: string; initial?: string };
@@ -51,14 +61,23 @@ export type CircuitDocument = {
   probes: string[];
   probeAnchors?: Record<string, ProbeAnchor>;
   probeColors?: Record<string, string>;
+  /** Supply voltage of the digital parts; their inputs switch at half of it. */
+  logicSupply?: string;
   text: string;
   exampleId?: string;
+};
+export type PinSpec = {
+  id: string;
+  x: number;
+  y: number;
+  digital?: boolean;
+  optional?: boolean;
 };
 export type PartSpec = {
   name: string;
   prefix: string;
   unit: string;
-  pins: { id: string; x: number; y: number }[];
+  pins: PinSpec[];
   defaults: Record<string, string>;
 };
 const passivePins = [
@@ -80,6 +99,17 @@ const mosPins = [
   { id: "s", x: 20, y: 40 },
   { id: "b", x: 40, y: 0 },
 ];
+const gate = (name: string): PartSpec => ({
+  name,
+  prefix: "A",
+  unit: "",
+  pins: [
+    { id: "a", x: -40, y: -20, digital: true },
+    { id: "b", x: -40, y: 20, digital: true },
+    { id: "y", x: 40, y: 0, digital: true },
+  ],
+  defaults: { delay: "10n" },
+});
 export const PARTS: Record<Kind, PartSpec> = {
   R: {
     name: "Resistor",
@@ -205,6 +235,47 @@ export const PARTS: Record<Kind, PartSpec> = {
     ],
     defaults: { value: "100", response: "5n" },
   },
+  SW: {
+    name: "Voltage-controlled switch",
+    prefix: "S",
+    unit: "",
+    pins: [
+      { id: "p", x: 0, y: -40 },
+      { id: "n", x: 0, y: 40 },
+      { id: "cp", x: -40, y: 0 },
+      { id: "cn", x: -40, y: 20, optional: true },
+    ],
+    defaults: { threshold: "2.5", ron: "0.1", roff: "10meg" },
+  },
+  NOT: {
+    name: "Inverter",
+    prefix: "A",
+    unit: "",
+    pins: [
+      { id: "a", x: -40, y: 0, digital: true },
+      { id: "y", x: 40, y: 0, digital: true },
+    ],
+    defaults: { delay: "10n" },
+  },
+  AND: gate("AND gate"),
+  NAND: gate("NAND gate"),
+  OR: gate("OR gate"),
+  NOR: gate("NOR gate"),
+  XOR: gate("XOR gate"),
+  DFF: {
+    name: "D flip-flop",
+    prefix: "A",
+    unit: "",
+    pins: [
+      { id: "d", x: -40, y: -20, digital: true },
+      { id: "clk", x: -40, y: 20, digital: true },
+      { id: "q", x: 40, y: -20, digital: true, optional: true },
+      { id: "qn", x: 40, y: 20, digital: true, optional: true },
+      { id: "set", x: 0, y: -40, digital: true, optional: true },
+      { id: "reset", x: 0, y: 40, digital: true, optional: true },
+    ],
+    defaults: { delay: "10n", initial: "0" },
+  },
   G: {
     name: "Ground",
     prefix: "G",
@@ -222,6 +293,9 @@ export const MODELS: Record<string, string> = {
   NMOS_GENERIC: ".model NMOS_GENERIC NMOS(LEVEL=1 VTO=0.7 KP=120u LAMBDA=0.02)",
   PMOS_GENERIC: ".model PMOS_GENERIC PMOS(LEVEL=1 VTO=-0.7 KP=60u LAMBDA=0.02)",
 };
+export const LOGIC_SUPPLY = "5";
+export const isDigital = (kind: Kind) =>
+  PARTS[kind].pins.some((pin) => pin.digital);
 export const defaultAnalysis: Analysis = {
   mode: "transient",
   step: "10u",
@@ -270,9 +344,10 @@ export function pinPosition(c: Component, pinId: string): Point {
   const pin = PARTS[c.kind].pins.find((p) => p.id === pinId);
   if (!pin) throw new Error(`Unknown terminal ${c.id}.${pinId}`);
   const angle = (c.rotation * Math.PI) / 180;
+  const y = c.flip ? -pin.y : pin.y;
   return {
-    x: c.x + Math.round(pin.x * Math.cos(angle) - pin.y * Math.sin(angle)),
-    y: c.y + Math.round(pin.x * Math.sin(angle) + pin.y * Math.cos(angle)),
+    x: c.x + Math.round(pin.x * Math.cos(angle) - y * Math.sin(angle)),
+    y: c.y + Math.round(pin.x * Math.sin(angle) + y * Math.cos(angle)),
   };
 }
 export function endpoint(doc: CircuitDocument, ref: string): Point {
@@ -416,6 +491,7 @@ export function readDocument(text: string): CircuitDocument {
     if (
       !Object.hasOwn(PARTS, c.kind) ||
       ![0, 90, 180, 270].includes(c.rotation) ||
+      (c.flip !== undefined && typeof c.flip !== "boolean") ||
       !c.props ||
       typeof c.props !== "object" ||
       !Object.values(c.props).every((v) => typeof v === "string")
@@ -472,7 +548,7 @@ export function readDocument(text: string): CircuitDocument {
     for (const [signal, anchor] of Object.entries(d.probeAnchors)) {
       const a = anchor as ProbeAnchor;
       if (
-        !/^v\([a-z0-9_]+\)$/.test(signal) ||
+        !/^[vd]\([a-z0-9_]+\)$/.test(signal) ||
         !a ||
         typeof a.ref !== "string" ||
         (a.wireId !== undefined && typeof a.wireId !== "string") ||
@@ -493,6 +569,7 @@ export function readDocument(text: string): CircuitDocument {
       ))
   )
     fail();
+  if (d.logicSupply !== undefined && typeof d.logicSupply !== "string") fail();
   if (
     !Object.entries(d.models).every(
       ([key, value]) =>

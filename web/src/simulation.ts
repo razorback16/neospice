@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Analysis } from "./model";
 export type Complex = { real: number; imag: number };
+/** The changes of a digital node; each state holds until the next entry. */
+export type DigitalTrace = {
+  time: number[];
+  state: string[];
+  strength: string[];
+};
 export type Result = {
   time?: number[];
   frequency?: number[];
   voltages: Record<string, number | number[] | Complex[]>;
   currents: Record<string, number | number[] | Complex[]>;
+  digital?: Record<string, DigitalTrace>;
   status: {
     converged: boolean;
     elapsedSeconds: number;
@@ -177,7 +184,8 @@ export function useSimulation() {
     pending.current = null;
     latest.current = ++id.current;
     setError("");
-    start();
+    // Only a new worker stops a simulation in progress.
+    if (running.current) start();
   }, [start]);
   return {
     ready,

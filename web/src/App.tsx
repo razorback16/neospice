@@ -38,6 +38,8 @@ import {
   clone,
   deleteSelection,
   engineering,
+  isDigital,
+  LOGIC_SUPPLY,
   parseValue,
   readDocument,
   uid,
@@ -91,11 +93,13 @@ function initial() {
       : fromExample(example)
     : (current ?? fromExample(GALLERY[0]));
 }
+const MODIFIER = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 const groupNames: Partial<Record<Kind, string>> = {
   R: "Passives",
   V: "Sources",
   D: "Semiconductors",
   OP: "Building blocks",
+  NOT: "Digital",
   G: "Connections",
 };
 function Field({
@@ -317,6 +321,68 @@ function Inspector({
             Simplified comparator with supply rails, a smooth switching curve,
             10 Ω output resistance, and a finite response time. Not a
             manufacturer device model.
+          </div>
+        </>
+      )}
+      {part.kind === "SW" && (
+        <>
+          <Field
+            label="Switching voltage"
+            value={p.threshold}
+            unit="V"
+            onChange={(v) => update("threshold", v)}
+          />
+          <div className="field-row">
+            <Field
+              label="On resistance"
+              value={p.ron}
+              unit="Ω"
+              onChange={(v) => update("ron", v)}
+            />
+            <Field
+              label="Off resistance"
+              value={p.roff}
+              unit="Ω"
+              onChange={(v) => update("roff", v)}
+            />
+          </div>
+          <div className="note">
+            Closed while V(cp) − V(cn) is above the switching voltage. An
+            unconnected cn terminal is grounded.
+          </div>
+        </>
+      )}
+      {isDigital(part.kind) && (
+        <>
+          <Field
+            label={
+              part.kind === "DFF"
+                ? "Clock-to-output delay"
+                : "Propagation delay"
+            }
+            value={p.delay}
+            unit="s"
+            onChange={(v) => update("delay", v)}
+          />
+          {part.kind === "DFF" && (
+            <label className="field">
+              <span>Initial state</span>
+              <select
+                value={p.initial}
+                onChange={(e) => update("initial", e.target.value)}
+              >
+                <option value="0">Q = 0</option>
+                <option value="1">Q = 1</option>
+              </select>
+            </label>
+          )}
+          <div className="note">
+            {part.kind === "DFF"
+              ? "Q takes the value of D at each rising clock edge. set and reset are active high; leave them open if unused. "
+              : ""}
+            Wire digital and analog parts together directly: the simulator
+            bridges them. Inputs switch at half the logic supply, and outputs
+            drive 0 V or the full supply.
           </div>
         </>
       )}
@@ -597,6 +663,7 @@ export default function App() {
   const loadExample = (e: Example) => {
     historyReplace(e.id);
     load(fromExample(e));
+    run();
   };
   function historyReplace(id: string) {
     window.history.replaceState(
@@ -610,7 +677,7 @@ export default function App() {
       const found = GALLERY.find(
         (e) => e.id === decodeURIComponent(location.hash.slice(1)),
       );
-      if (found) load(fromExample(found));
+      if (found) loadExample(found);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -642,11 +709,20 @@ export default function App() {
       (part.rotation + 90) % 360;
     change(next);
   };
+  const flip = () => {
+    if (!part) return;
+    const next = clone(doc);
+    const c = next.components.find((c) => c.id === part.id)!;
+    if (c.flip) delete c.flip;
+    else c.flip = true;
+    change(next);
+  };
   const duplicate = () => {
     if (!part) return;
     const next = clone(doc);
     const copy = addPart(next, part.kind, { x: part.x + 60, y: part.y + 60 });
     copy.rotation = part.rotation;
+    if (part.flip) copy.flip = true;
     copy.props = { ...part.props };
     next.components.push(copy);
     change(next);
@@ -695,7 +771,9 @@ export default function App() {
         e.preventDefault();
         remove();
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.toLowerCase() === "r") rotate();
+      if (e.key.toLowerCase() === "f") flip();
       if (e.key.toLowerCase() === "w") setTool("wire");
       if (e.key.toLowerCase() === "v") setTool("select");
     };
@@ -845,7 +923,7 @@ export default function App() {
         </span>
         <div className="header-actions">
           <span className="local-badge">
-            <span className="live-dot" /> Simulation is running in the broswer
+            <span className="live-dot" /> Runs in your browser
           </span>
           <button
             className="icon-button"
@@ -940,33 +1018,45 @@ export default function App() {
         <div className="library-scroll">
           {library === "examples" ? (
             <>
-              <div className="library-section-label">
-                A FEW GOOD STARTING POINTS <span>08</span>
-              </div>
-              {GALLERY.filter((e) =>
-                (e.title + " " + e.category)
-                  .toLowerCase()
-                  .includes(search.toLowerCase()),
-              ).map((e) => (
-                <button
-                  key={e.id}
-                  className={`example-card ${doc.exampleId === e.id ? "active" : ""}`}
-                  onClick={() => loadExample(e)}
-                  data-testid={`example-${e.id}`}
-                >
-                  <div className="example-top">
-                    <span className={`example-number ${e.accent}`}>
-                      {e.number}
-                    </span>
-                    <span className="example-category">{e.category}</span>
-                    {doc.exampleId === e.id && (
-                      <span className="example-active-dot" />
-                    )}
-                  </div>
-                  <strong>{e.title}</strong>
-                  <span className="example-description">{e.description}</span>
-                </button>
-              ))}
+              {(["analog", "mixed"] as const).map((group) => {
+                const found = GALLERY.filter(
+                  (e) =>
+                    e.group === group &&
+                    `${e.title} ${e.category}`
+                      .toLowerCase()
+                      .includes(search.toLowerCase()),
+                );
+                return found.length ? (
+                  <section className="example-group" key={group}>
+                    <div className="library-section-label">
+                      {group === "analog" ? "ANALOG" : "MIXED-SIGNAL"}{" "}
+                      <span>{String(found.length).padStart(2, "0")}</span>
+                    </div>
+                    {found.map((e) => (
+                      <button
+                        key={e.id}
+                        className={`example-card ${doc.exampleId === e.id ? "active" : ""}`}
+                        onClick={() => loadExample(e)}
+                        data-testid={`example-${e.id}`}
+                      >
+                        <div className="example-top">
+                          <span className={`example-number ${e.accent}`}>
+                            {e.number}
+                          </span>
+                          <span className="example-category">{e.category}</span>
+                          {doc.exampleId === e.id && (
+                            <span className="example-active-dot" />
+                          )}
+                        </div>
+                        <strong>{e.title}</strong>
+                        <span className="example-description">
+                          {e.description}
+                        </span>
+                      </button>
+                    ))}
+                  </section>
+                ) : null;
+              })}
             </>
           ) : library === "components" ? (
             <>
@@ -1215,7 +1305,7 @@ export default function App() {
                   <Play size={14} fill="currentColor" />
                 )}
                 {!sim.ready && !sim.error ? "Loading…" : "Run simulation"}
-                <kbd>⌘ ↵</kbd>
+                <kbd>{MODIFIER} ↵</kbd>
               </button>
             )}
           </div>
@@ -1296,6 +1386,7 @@ export default function App() {
               highlightedSignal={highlightedSignal}
               onHighlightSignal={setHighlightedSignal}
               onRotate={rotate}
+              onFlip={flip}
               onDuplicate={duplicate}
               onDelete={remove}
             />
@@ -1441,6 +1532,16 @@ export default function App() {
                 analysis={doc.analysis}
                 onChange={(analysis) => change({ ...doc, analysis })}
               />
+              {doc.mode === "schematic" &&
+                doc.components.some((c) => isDigital(c.kind)) && (
+                  <Field
+                    label="Logic supply"
+                    value={doc.logicSupply ?? LOGIC_SUPPLY}
+                    unit="V"
+                    onChange={(logicSupply) => change({ ...doc, logicSupply })}
+                    help="High level of the digital outputs. Digital inputs switch at half of it."
+                  />
+                )}
             </>
           )}
           {selected && (
@@ -1624,6 +1725,7 @@ export default function App() {
                 ["V", "Select"],
                 ["W", "Wire"],
                 ["R", "Rotate selection"],
+                ["F", "Flip selection"],
                 ["Delete", "Delete selection"],
                 ["Ctrl/⌘ Z", "Undo"],
                 ["Ctrl/⌘ Shift Z", "Redo"],

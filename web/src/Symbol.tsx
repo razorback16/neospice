@@ -1,5 +1,22 @@
 import type { Kind } from "./model";
-export function Symbol({ kind }: { kind: Kind }) {
+const GATES: Partial<Record<Kind, string>> = {
+  NOT: "M-40 0H-20M-20 -18V18L12 0ZM20 0H40",
+  AND: "M-40 -20H-22M-40 20H-22M-22 -27H2A27 27 0 0 1 2 27H-22ZM29 0H40",
+  NAND: "M-40 -20H-24M-40 20H-24M-24 -26H-4A26 26 0 0 1 -4 26H-24ZM30 0H40",
+  OR: "M-40 -20H-20M-40 20H-20M-25 -27H-8Q16 -27 29 0Q16 27 -8 27H-25Q-10 0 -25 -27ZM29 0H40",
+  NOR: "M-40 -20H-20M-40 20H-20M-25 -27H-12Q11 -27 22 0Q11 27 -12 27H-25Q-10 0 -25 -27ZM30 0H40",
+  XOR: "M-40 -20H-25M-40 20H-25M-19 -27H-6Q17 -27 29 0Q17 27 -6 27H-19Q-4 0 -19 -27ZM-27 -27Q-12 0 -27 27M29 0H40",
+};
+const BUBBLES: Partial<Record<Kind, number>> = { NOT: 16, NAND: 26, NOR: 26 };
+export function Symbol({
+  kind,
+  flip,
+  rotation = 0,
+}: {
+  kind: Kind;
+  flip?: boolean;
+  rotation?: number;
+}) {
   const lineProps = {
     fill: "none",
     stroke: "currentColor",
@@ -7,6 +24,17 @@ export function Symbol({ kind }: { kind: Kind }) {
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
   };
+  // Keep text upright when the part is rotated or flipped.
+  const text = (x: number, y: number, label: string) => (
+    <text
+      transform={`translate(${x} ${y}) ${flip ? "scale(1 -1) " : ""}rotate(${-rotation})`}
+      className="symbol-text"
+      textAnchor="middle"
+      dominantBaseline="central"
+    >
+      {label}
+    </text>
+  );
   return (
     <g {...lineProps}>
       {kind === "R" && (
@@ -58,6 +86,24 @@ export function Symbol({ kind }: { kind: Kind }) {
         </>
       )}
       {kind === "CMP" && <path d="M0 -40V-16M0 16V40M-8 5H-2V-5H5" />}
+      {kind === "SW" && (
+        <>
+          <path d="M0 -40V-17M0 17V40M0 14L-12 -14M-40 0H-8" />
+          <path d="M-40 20H-30" />
+          <circle cy="-16" r="2.5" fill="currentColor" />
+          <circle cy="16" r="2.5" fill="currentColor" />
+        </>
+      )}
+      {GATES[kind] && <path d={GATES[kind]} />}
+      {BUBBLES[kind] !== undefined && <circle cx={BUBBLES[kind]} r="4" />}
+      {kind === "DFF" && (
+        <>
+          <path d="M-40 -20H-28M-40 20H-28M28 -20H40M36 20H40M0 -40V-32M0 32V40M-28 -32H28V32H-28ZM-28 14L-19 20 -28 26" />
+          <circle cx="32" cy="20" r="4" />
+          {text(-18, -20, "D")}
+          {text(18, -20, "Q")}
+        </>
+      )}
       {kind === "G" && <path d="M0 0V12M-16 12H16M-10 19H10M-4 26H4" />}
     </g>
   );

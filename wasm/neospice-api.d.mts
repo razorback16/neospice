@@ -1,8 +1,11 @@
 export interface Complex { real: number; imag: number }
 export interface Status { converged: boolean; iterations: number; elapsedSeconds: number; warnings: string[] }
-export interface DCResult { voltages: Record<string, number>; currents: Record<string, number>; status: Status }
+/** A digital node's changes. Each entry holds until the next; the first is the operating point.
+ *  State: 0, 1 or U (unknown). Strength: s (strong), r (resistive), z (high impedance) or u (undetermined). */
+export interface DigitalTrace { time: number[]; state: string[]; strength: string[] }
+export interface DCResult { voltages: Record<string, number>; currents: Record<string, number>; digital: Record<string, DigitalTrace>; status: Status }
 export interface ACResult { frequency: number[]; voltages: Record<string, Complex[]>; currents: Record<string, Complex[]>; status: Status }
-export interface TransientResult { time: number[]; voltages: Record<string, number[]>; currents: Record<string, number[]>; status: Status }
+export interface TransientResult { time: number[]; voltages: Record<string, number[]>; currents: Record<string, number[]>; digital: Record<string, DigitalTrace>; status: Status }
 export interface GradientResult { outputs: string[]; parameters: string[]; values: number[]; jacobian: number[][]; adjointSolves: number; status: Status }
 export interface ACGradientResult { outputs: string[]; parameters: string[]; frequency: number[]; values: Complex[][]; jacobian: Complex[][][]; adjointSolves: number; status: Status }
 export interface ReuseStatistics { dcSymbolicAnalyses: number; acSymbolicAnalyses: number; dcRuns: number; acRuns: number }

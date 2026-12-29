@@ -8,8 +8,50 @@ import {
   signalColor,
   signalLabel,
   hasVoltageProbe,
+  isLogic,
 } from "./probes";
-import type { Complex, RunResult } from "./simulation";
+import type { Complex, DigitalTrace, RunResult } from "./simulation";
+/** Height of one logic lane, in pixels. */
+const LANE = 26;
+const stateText = (state: string) => (state === "U" ? "X" : state);
+/** The state of a digital node at each time; an entry holds until the next. */
+export function sampleLogic(trace: DigitalTrace, times: number[]): string[] {
+  let i = 0;
+  return times.map((t) => {
+    while (i + 1 < trace.time.length && trace.time[i + 1] <= t) i++;
+    return trace.state[i] ?? "U";
+  });
+}
+/** Adds the event times to the analog time points, in order and without repeats. */
+export function mergeTimes(times: number[], traces: DigitalTrace[]): number[] {
+  const last = times.at(-1) ?? 0;
+  const events = traces
+    .flatMap((t) => t.time)
+    .filter((t) => t > times[0] && t < last)
+    .sort((a, b) => a - b);
+  if (!events.length) return times;
+  const merged: number[] = [];
+  let e = 0;
+  for (const t of times) {
+    while (e < events.length && events[e] <= t) {
+      if (events[e] < t && events[e] !== merged.at(-1)) merged.push(events[e]);
+      e++;
+    }
+    merged.push(t);
+  }
+  return merged;
+}
+/** Analog values on merged times: exact at solved points, linear between them. */
+function onTimes(values: number[], from: number[], to: number[]): number[] {
+  if (from === to) return values;
+  let i = 0;
+  return to.map((t) => {
+    while (i + 1 < from.length && from[i + 1] <= t) i++;
+    if (from[i] === t || i + 1 === from.length) return values[i];
+    const f = (t - from[i]) / (from[i + 1] - from[i]);
+    return values[i] + f * (values[i + 1] - values[i]);
+  });
+}
 export function download(name: string, text: string, type = "text/plain") {
   const a = document.createElement("a");
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -75,20 +117,46 @@ export function Plot({
     };
   }, [showSignals]);
   const result = output?.result;
-  const maps = { ...result?.voltages, ...result?.currents };
-  const available = Object.keys(maps);
+  // The currents inside the automatic digital-to-analog bridges are not shown.
+  const maps = Object.fromEntries(
+    Object.entries({ ...result?.voltages, ...result?.currents }).filter(
+      ([key]) => !key.startsWith("i(auto_"),
+    ),
+  );
+  const digital: Record<string, DigitalTrace> = Object.fromEntries(
+    Object.entries(result?.digital ?? {}).map(([node, t]) => [`d(${node})`, t]),
+  );
+  const available = [...Object.keys(maps), ...Object.keys(digital)];
   const choices = doc.mode === "schematic" ? schematicSignals(doc) : available;
   const active = probes.filter((p) => available.includes(p));
-  const x = result?.time ?? result?.frequency ?? [];
+  const solved = result?.time ?? result?.frequency ?? [];
+  const lanes = active.filter(isLogic);
+  const x = mergeTimes(
+    solved,
+    lanes.map((key) => digital[key]),
+  );
+  const states: Record<string, string[]> = Object.fromEntries(
+    lanes.map((key) => [key, sampleLogic(digital[key], x)]),
+  );
   const arrays = active.map((key) => {
+    if (isLogic(key)) {
+      const base = lanes.length - 1 - lanes.indexOf(key);
+      return states[key].map(
+        (s) => base + (s === "0" ? 0.14 : s === "1" ? 0.8 : 0.47),
+      );
+    }
     const values = maps[key];
     if (!Array.isArray(values)) return [];
-    return values.map((v) =>
-      typeof v === "number"
-        ? v
-        : tab === "phase"
-          ? (Math.atan2(v.imag, v.real) * 180) / Math.PI
-          : 20 * Math.log10(Math.max(1e-30, Math.hypot(v.real, v.imag))),
+    return onTimes(
+      values.map((v) =>
+        typeof v === "number"
+          ? v
+          : tab === "phase"
+            ? (Math.atan2(v.imag, v.real) * 180) / Math.PI
+            : 20 * Math.log10(Math.max(1e-30, Math.hypot(v.real, v.imag))),
+      ),
+      solved,
+      x,
     );
   });
   useEffect(() => {
@@ -104,17 +172,82 @@ export function Plot({
     const dark = theme === "dark";
     const ink = dark ? "#899b99" : "#82908e";
     const grid = dark ? "#273431" : "#e8edeb";
+    const height = Math.max(90, (container.clientHeight || 220) - 30);
+    // Logic lanes take the lower part of the plot, analog traces the rest.
+    const analog = active.length > lanes.length;
+    const share = !lanes.length
+      ? 0
+      : analog
+        ? Math.min(0.5, (lanes.length * LANE) / Math.max(60, height - 58))
+        : 1;
+    const range = (_u: uPlot, min: number | null, max: number | null) => {
+      if (min === null || max === null) return [0, 1] as [number, number];
+      const [low, high] = uPlot.rangeNum(min, max, 0.1, true) as [
+        number,
+        number,
+      ];
+      return [high - (high - low) / (1 - share - (share ? 0.03 : 0)), high] as [
+        number,
+        number,
+      ];
+    };
+    // Hide analog ticks that fall into the logic lanes.
+    const inAnalogPart = (u: uPlot, splits: number[], scale: string) => {
+      const { min = 0, max = 1 } = u.scales[scale];
+      const floor = share ? min + (max - min) * (share + 0.02) : -Infinity;
+      return splits.map((v) => (v >= floor ? v : null));
+    };
+    const laneNames = (u: uPlot) => {
+      if (!lanes.length) return;
+      const { ctx, bbox } = u,
+        ratio = devicePixelRatio;
+      ctx.save();
+      ctx.font = `600 ${11 * ratio}px ui-monospace, monospace`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      lanes.forEach((key, i) => {
+        const y = u.valToPos(lanes.length - 1 - i + 0.47, "logic", true);
+        ctx.fillStyle = signalColor(doc, key);
+        ctx.fillText(
+          signalLabel(key).slice(0, 9),
+          bbox.left - 9 * ratio,
+          y,
+          62 * ratio,
+        );
+      });
+      if (analog) {
+        const y = u.valToPos(lanes.length, "logic", true);
+        ctx.strokeStyle = grid;
+        ctx.lineWidth = ratio;
+        ctx.beginPath();
+        ctx.moveTo(bbox.left, y);
+        ctx.lineTo(bbox.left + bbox.width, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    const unit = (key: string) => {
+      const current = key.startsWith("i(") || key === "current";
+      if (output?.mode !== "ac") return current ? "A" : "V";
+      return tab === "phase" ? "°" : current ? "dBA" : "dBV";
+    };
+    const scaleOf = (key: string) =>
+      isLogic(key) ? "logic" : key.startsWith("i(") ? "current" : "voltage";
+    const tick = (v: number | null, u: string) =>
+      v === null ? "" : engineering(v, u);
     const chartOptions: uPlot.Options = {
       width: container.clientWidth || 600,
-      height: Math.max(90, (container.clientHeight || 220) - 30),
+      height,
       pxAlign: 0,
-      padding: [20, 20, 0, 0],
+      padding: [16, 38, 0, 0],
+      hooks: { draw: [laneNames] },
       legend: { show: true, live: true },
       cursor: { drag: { x: true, y: false, setScale: true } },
       scales: {
         x: { time: false, ...(result.frequency ? { distr: 3, log: 10 } : {}) },
-        voltage: { auto: true },
-        current: { auto: true },
+        voltage: { auto: true, range },
+        current: { auto: true, range },
+        logic: { auto: false, range: [0, lanes.length / (share || 1)] },
       },
       series: [
         {
@@ -125,22 +258,17 @@ export function Plot({
           label: signalLabel(key),
           stroke: signalColor(doc, key),
           width: 1.8,
-          scale: key.startsWith("i(") ? "current" : "voltage",
+          scale: scaleOf(key),
           points: { show: false },
-          value: (_u: uPlot, v: number) =>
-            engineering(
-              v,
-              output?.mode === "ac"
-                ? tab === "phase"
-                  ? "°"
-                  : key.startsWith("i(")
-                    ? "dBA"
-                    : "dBV"
-                : key.startsWith("i(")
-                  ? "A"
-                  : "V",
-              4,
-            ),
+          ...(isLogic(key)
+            ? {
+                paths: uPlot.paths.stepped!({ align: 1 }),
+                value: (_u: uPlot, _v: number, _s: number, i: number | null) =>
+                  i === null ? "—" : stateText(states[key][i]),
+              }
+            : {
+                value: (_u: uPlot, v: number) => engineering(v, unit(key), 4),
+              }),
         })),
       ],
       axes: [
@@ -149,16 +277,13 @@ export function Plot({
           grid: { show: false },
           ticks: { show: true, stroke: grid },
           font: "13px ui-monospace, monospace",
+          space: 74,
           values: (_u, values) =>
-            values.map((v) => engineering(v, result.frequency ? "Hz" : "s")),
+            values.map((v) => tick(v, result.frequency ? "Hz" : "s")),
           size: 38,
         },
         ...(["voltage", "current"] as const)
-          .filter((scale) =>
-            active.some(
-              (k) => (k.startsWith("i(") ? "current" : "voltage") === scale,
-            ),
-          )
+          .filter((scale) => active.some((k) => scaleOf(k) === scale))
           .map((scale, i) => ({
             scale,
             side: (i === 0 ? 3 : 1) as 3 | 1,
@@ -167,22 +292,25 @@ export function Plot({
             ticks: { show: false },
             font: "13px ui-monospace, monospace",
             size: 72,
+            space: 26,
+            filter: (u: uPlot, splits: number[]) =>
+              inAnalogPart(u, splits, scale),
             values: (_u: uPlot, values: number[]) =>
-              values.map((v) =>
-                engineering(
-                  v,
-                  output?.mode === "ac"
-                    ? tab === "phase"
-                      ? "°"
-                      : scale === "current"
-                        ? "dBA"
-                        : "dBV"
-                    : scale === "current"
-                      ? "A"
-                      : "V",
-                ),
-              ),
+              values.map((v) => tick(v, unit(scale))),
           })),
+        // Without an analog axis, leave room for the lane names.
+        ...(analog
+          ? []
+          : [
+              {
+                scale: "logic",
+                side: 3 as const,
+                size: 72,
+                grid: { show: false },
+                ticks: { show: false },
+                values: (_u: uPlot, values: number[]) => values.map(() => ""),
+              },
+            ]),
       ],
     };
     const u = new uPlot(chartOptions, [x, ...arrays], container);
@@ -213,14 +341,18 @@ export function Plot({
   }, [highlightedSignal, output, probes.join("|")]);
   function csv() {
     if (!result) return;
-    const keys = available;
+    const keys = Object.keys(maps),
+      logic = Object.keys(digital);
     if (output?.mode === "dc") {
       download(
         "operating-point.csv",
         "signal,value,unit\n" +
-          keys
-            .map((k) => `${k},${maps[k]},${k.startsWith("i(") ? "A" : "V"}`)
-            .join("\n"),
+          [
+            ...keys.map(
+              (k) => `${k},${maps[k]},${k.startsWith("i(") ? "A" : "V"}`,
+            ),
+            ...logic.map((k) => `${k},${digital[k].state.at(-1)},logic`),
+          ].join("\n"),
         "text/csv",
       );
       return;
@@ -229,16 +361,24 @@ export function Plot({
     const header = [
       ac ? "frequency_Hz" : "time_s",
       ...keys.flatMap((k) => (ac ? [`${k}_real`, `${k}_imag`] : [k])),
+      ...logic,
     ];
-    const rows = x.map((value, i) =>
-      [
+    // Logic changes between two solved points get a row with empty analog cells.
+    const all = mergeTimes(solved, Object.values(digital));
+    const levels = logic.map((k) => sampleLogic(digital[k], all));
+    let i = 0;
+    const rows = all.map((value, row) => {
+      const point = solved[i] === value ? i++ : undefined;
+      return [
         value,
-        ...keys.flatMap((k) => {
-          const val = (maps[k] as (number | Complex)[])[i];
+        ...keys.flatMap<string | number>((k) => {
+          if (point === undefined) return ac ? ["", ""] : [""];
+          const val = (maps[k] as (number | Complex)[])[point];
           return typeof val === "number" ? [val] : [val.real, val.imag];
         }),
-      ].join(","),
-    );
+        ...levels.map((states) => states[row]),
+      ].join(",");
+    });
     download(
       "simulation.csv",
       [header.join(","), ...rows].join("\n"),
@@ -393,7 +533,13 @@ export function Plot({
                     }
                   />
                   <span>{signalLabel(key)}</span>
-                  <small>{key.startsWith("v(") ? "Voltage" : "Current"}</small>
+                  <small>
+                    {isLogic(key)
+                      ? "Logic"
+                      : key.startsWith("v(")
+                        ? "Voltage"
+                        : "Current"}
+                  </small>
                 </label>
               ))}
             {!choices.length && (
@@ -434,11 +580,13 @@ export function Plot({
                     {signalLabel(key)}
                   </td>
                   <td>
-                    {engineering(
-                      maps[key] as number,
-                      key.startsWith("i(") ? "A" : "V",
-                      6,
-                    )}
+                    {isLogic(key)
+                      ? `Logic ${stateText(digital[key].state.at(-1) ?? "U")}`
+                      : engineering(
+                          maps[key] as number,
+                          key.startsWith("i(") ? "A" : "V",
+                          6,
+                        )}
                   </td>
                 </tr>
               ))}
@@ -449,7 +597,9 @@ export function Plot({
         <>
           {active.length === 0 && (
             <div className="plot-empty">
-              Click a wire or choose “Add signal” to see its waveform.
+              {output.mode === "ac" && probes.some(isLogic)
+                ? "Logic states have no frequency response. Add a voltage or current, or run a transient."
+                : "Click a wire or choose “Add signal” to see its waveform."}
             </div>
           )}
           <div
@@ -464,7 +614,7 @@ export function Plot({
           {output
             ? output.mode === "dc"
               ? "DC operating point"
-              : `${x.length.toLocaleString()} samples · ${output.mode === "ac" ? "Frequency domain" : "Time domain"}`
+              : `${solved.length.toLocaleString()} samples · ${output.mode === "ac" ? "Frequency domain" : "Time domain"}`
             : "DC · AC · Transient"}
         </span>
         <span>

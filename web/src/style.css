@@ -25,6 +25,7 @@
   --accent-line: #aed5c3;
   --grid-dot: #cbd8ce;
   --wire: #7c9d92;
+  --digital: #8a86ad;
   --shadow: 0 8px 30px #274d3b0b;
   --danger: #b84748;
   --danger-bg: #fff0ed;
@@ -47,6 +48,7 @@
   --accent-line: #3e6e59;
   --grid-dot: #34493c;
   --wire: #658b78;
+  --digital: #8580ac;
   --shadow: 0 8px 30px #0002;
   --danger: #f39b96;
   --danger-bg: #372421;
@@ -810,6 +812,23 @@ kbd {
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
+}
+.wire.digital {
+  stroke: var(--digital);
+}
+.connection-dot {
+  fill: var(--wire);
+  pointer-events: none;
+}
+.symbol-text {
+  fill: currentColor;
+  stroke: none;
+  font:
+    600 13px ui-monospace,
+    monospace;
+}
+.example-group + .example-group {
+  margin-top: 24px;
 }
 .wire.probed {
   stroke: var(--accent);

@@ -41,6 +41,27 @@ circuit.dispose();
 circuit.dispose();
 assert.throws(() => circuit.dc(), /disposed/);
 near(dc.voltages['v(out)'], 1); // returned values own their data
+assert.deepEqual(tran.digital, {}); // an analog circuit has no digital nodes
+
+// A divide-by-two flip-flop: digital nodes, an automatic bridge and an analog load.
+const mixed = new api.Circuit(`Divider
+.param vcc=5
+V1 clk 0 PULSE(0 5 1u 10n 10n 1u 2u)
+A1 d clk null null q d ff
+R1 q out 1k
+C1 out 0 100p
+.model ff d_dff(clk_delay=10n ic=0)
+.end
+`);
+const start = mixed.dc();
+assert.equal(start.digital.q.state.at(-1), '0');
+assert.equal(start.digital.d.state.at(-1), '1');
+const divided = mixed.transient({step: 1e-8, stop: 8e-6});
+assert.deepEqual(divided.digital.q.state, ['0', '1', '0', '1', '0']);
+assert.ok(divided.digital.q.strength.every((s) => s === 's'));
+divided.digital.q.time.slice(1).forEach((t, i) => near(t, 1.0165e-6 + i * 2e-6, 5e-9));
+assert.ok(Math.max(...divided.voltages['v(out)']) > 4.99);
+mixed.dispose();
 assert.throws(() => new api.Circuit('Include\n.include model.lib\n.end\n'), /inline/);
 const failed = new api.Circuit('Conflict\nV1 out 0 1\nV2 out 0 2\nR1 out 0 1k\n.end\n');
 assert.throws(() => failed.dc(), /failed to converge/);

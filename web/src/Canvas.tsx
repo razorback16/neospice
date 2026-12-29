@@ -12,6 +12,7 @@ import {
   Minus,
   Maximize,
   RotateCw,
+  FlipVertical2,
   Copy,
   Trash2,
   ArrowLeftRight,
@@ -31,12 +32,23 @@ import {
   uid,
   engineering,
   type CircuitDocument,
+  type Component,
   type Kind,
   type Point,
   type Wire,
   type ProbeAnchor,
 } from "./model";
-import { connectivity } from "./netlist";
+import { connectivity, netClasses } from "./netlist";
+import {
+  connectionDots,
+  contentBox,
+  labelFor,
+  markerScaleFor,
+  routeWire,
+  tagBox,
+  tagWidth,
+  type Box,
+} from "./layout";
 import type { RunResult } from "./simulation";
 import {
   anchorFor,
@@ -44,6 +56,7 @@ import {
   voltageProbeOnNet,
   currentProbeOnNet,
   currentSignal,
+  isLogic,
   probePosition,
   signalColor,
   signalLabel,
@@ -90,6 +103,23 @@ function ProbeAction({
         <ArrowLeftRight x="-7" y="-7" width="14" height="14" />
       )}
       <title>{label}</title>
+    </g>
+  );
+}
+function PartLabel({ part }: { part: Component }) {
+  const l = labelFor(part);
+  return (
+    <g
+      className="component-label"
+      transform={`translate(${l.x} ${l.y})`}
+      textAnchor={l.anchor}
+    >
+      <text className="part-name">{l.name}</text>
+      {l.value && (
+        <text className="part-value" y="15">
+          {l.value}
+        </text>
+      )}
     </g>
   );
 }
@@ -163,23 +193,55 @@ export function splitWire(
   }
   return { doc: next, ref: id };
 }
-function bounds(doc: CircuitDocument) {
-  const points = [
-    ...doc.components,
-    ...doc.junctions,
-    ...doc.wires.flatMap((w) => w.bends),
-  ];
-  if (!points.length) return { x: 0, y: 0, w: 1000, h: 560 };
-  const left = Math.min(...points.map((p) => p.x)) - 110,
-    right = Math.max(...points.map((p) => p.x)) + 140,
-    top = Math.min(...points.map((p) => p.y)) - 100,
-    bottom = Math.max(...points.map((p) => p.y)) + 100;
-  return {
-    x: left,
-    y: top,
-    w: Math.max(640, right - left),
-    h: Math.max(360, bottom - top),
-  };
+const EMPTY = { x: 0, y: 0, w: 1000, h: 560 };
+const scaleFor = (size: { width: number; height: number }, view: Box) =>
+  Math.min(size.width / view.w, size.height / view.h);
+/** Show the whole circuit between the toolbar and the caption. */
+function fit(
+  doc: CircuitDocument,
+  size: { width: number; height: number },
+): Box {
+  const content = contentBox(doc);
+  if (!content || !doc.components.length) return EMPTY;
+  const narrow = size.width < 520,
+    top = narrow ? 54 : 62,
+    bottom = 50,
+    side = narrow ? 12 : 26;
+  let view: Box = content;
+  let scale = 1;
+  for (let pass = 0; pass < 3; pass++) {
+    const boxes = [content];
+    for (const signal of doc.probes)
+      try {
+        const anchor = anchorFor(doc, signal);
+        if (anchor)
+          boxes.push(
+            tagBox(
+              probePosition(doc, anchor),
+              signalLabel(signal),
+              markerScaleFor(scale),
+            ),
+          );
+      } catch {
+        // A probe on a removed net has no marker.
+      }
+    const x = Math.min(...boxes.map((b) => b.x)),
+      y = Math.min(...boxes.map((b) => b.y)),
+      w = Math.max(...boxes.map((b) => b.x + b.w)) - x,
+      h = Math.max(...boxes.map((b) => b.y + b.h)) - y;
+    scale = Math.min(
+      1.05,
+      Math.max(40, size.width - 2 * side) / w,
+      Math.max(40, size.height - top - bottom) / h,
+    );
+    view = {
+      x: x + w / 2 - size.width / scale / 2,
+      y: y + h / 2 - (size.height + top - bottom) / scale / 2,
+      w: size.width / scale,
+      h: size.height / scale,
+    };
+  }
+  return view;
 }
 export function Canvas({
   doc,
@@ -197,6 +259,7 @@ export function Canvas({
   highlightedSignal,
   onHighlightSignal,
   onRotate,
+  onFlip,
   onDuplicate,
   onDelete,
 }: {
@@ -215,6 +278,7 @@ export function Canvas({
   highlightedSignal: string | null;
   onHighlightSignal: (signal: string | null) => void;
   onRotate: () => void;
+  onFlip: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
@@ -277,32 +341,38 @@ export function Canvas({
         ? wire.to
         : wire.from;
     const net = nets?.byEndpoint.get(ref);
-    onHighlightSignal(net ? `v(${net})` : null);
+    onHighlightSignal(net ? signalOf(net) : null);
   };
-  const [view, setView] = useState(() => bounds(doc));
   const [canvasSize, setCanvasSize] = useState({ width: 1000, height: 560 });
+  const [view, setView] = useState(() => fit(doc, canvasSize));
+  // The document that the view was fitted to. A resize fits it again, but only
+  // until the first edit, zoom or pan: after that the view is the user's.
+  const fitted = useRef<CircuitDocument | null>(doc);
+  const latest = useRef(doc);
+  latest.current = doc;
+  const fitView = (size = canvasSize) => {
+    fitted.current = latest.current;
+    setView(fit(latest.current, size));
+  };
   useEffect(() => {
     const element = svg.current;
     if (!element) return;
-    const observer = new ResizeObserver(() =>
-      setCanvasSize({
+    const observer = new ResizeObserver(() => {
+      const size = {
         width: element.clientWidth,
         height: element.clientHeight,
-      }),
-    );
+      };
+      if (!size.width || !size.height) return;
+      setCanvasSize(size);
+      if (fitted.current === latest.current) fitView(size);
+    });
     observer.observe(element);
     return () => {
       observer.disconnect();
       clearTimeout(hoverTimer.current);
     };
   }, []);
-  const markerScale = Math.max(
-    1,
-    Math.min(
-      3,
-      0.9 / Math.min(canvasSize.width / view.w, canvasSize.height / view.h),
-    ),
-  );
+  const markerScale = markerScaleFor(scaleFor(canvasSize, view));
   const [start, setStart] = useState<string | null>(null),
     [bends, setBends] = useState<Point[]>([]),
     [cursor, setCursor] = useState<Point>({ x: 0, y: 0 });
@@ -324,7 +394,7 @@ export function Canvas({
   } | null>(null);
   useEffect(() => {
     cancelProbeDrag();
-    setView(bounds(doc));
+    fitView();
     setHoverWire(null);
     setActiveProbe(null);
     setStart(null);
@@ -372,6 +442,7 @@ export function Canvas({
       if (probeDrag.current) return;
       const p = point(e.clientX, e.clientY);
       const scale = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+      fitted.current = null;
       setView((v) => {
         const w = Math.max(200, Math.min(6000, v.w * scale)),
           ratio = w / v.w;
@@ -406,6 +477,9 @@ export function Canvas({
   try {
     nets = connectivity(doc);
   } catch {}
+  const classes = nets ? netClasses(doc, nets) : null;
+  const signalOf = (net: string) =>
+    `${classes?.get(net) === "digital" ? "d" : "v"}(${net})`;
   const wireEnd = (ref: string, updated = doc) => {
     if (!start) {
       setStart(ref);
@@ -415,19 +489,31 @@ export function Canvas({
     }
     if (ref !== start) {
       const next = clone(updated);
-      next.wires.push({ id: `w_${uid()}`, from: start, to: ref, bends });
+      let path = bends;
+      if (!path.length)
+        try {
+          const updatedNets = connectivity(next);
+          path = routeWire(next, start, ref, (r) =>
+            updatedNets.byEndpoint.get(r),
+          );
+        } catch {
+          // Two labels on one net: draw the direct route.
+        }
+      next.wires.push({ id: `w_${uid()}`, from: start, to: ref, bends: path });
       onChange(next);
     }
     setStart(null);
     setBends([]);
   };
-  const zoom = (factor: number) =>
+  const zoom = (factor: number) => {
+    fitted.current = null;
     setView((v) => ({
       x: v.x + (v.w * (1 - factor)) / 2,
       y: v.y + (v.h * (1 - factor)) / 2,
       w: Math.max(200, Math.min(6000, v.w * factor)),
       h: Math.max(120, Math.min(4000, v.h * factor)),
     }));
+  };
   const placePart = (kind: Kind, point: Point) => {
     const next = clone(doc);
     const component = addPart(next, kind, point);
@@ -443,6 +529,7 @@ export function Canvas({
     clearHover();
     setActiveProbe(null);
     if (tool === "pan" || e.button === 1) {
+      fitted.current = null;
       e.currentTarget.setPointerCapture(e.pointerId);
       drag.current = {
         mode: "pan",
@@ -578,9 +665,16 @@ export function Canvas({
       ? hoverTarget.to
       : hoverTarget.from);
   const hoverNet = hoverRef ? nets?.byEndpoint.get(hoverRef) : undefined;
-  const hoverSignal = `v(${hoverNet})`;
+  const hoverSignal = signalOf(hoverNet ?? "");
+  const hoverDigital = !!hoverNet && classes?.get(hoverNet) === "digital";
   const voltageAdded = !!hoverRef && !!voltageProbeOnNet(doc, hoverRef);
   const currentAdded = !!hoverRef && !!currentProbeOnNet(doc, hoverRef);
+  let dots: Point[] = [];
+  try {
+    dots = connectionDots(displayDoc, (ref) => nets?.byEndpoint.get(ref));
+  } catch {
+    // An incomplete drag has no connection dots.
+  }
   const selectedPart = doc.components.find((c) => c.id === selected);
   return (
     <div
@@ -618,6 +712,14 @@ export function Canvas({
               onClick={onRotate}
             >
               <RotateCw size={16} />
+            </button>
+            <button
+              className="icon-button"
+              title="Flip (F)"
+              aria-label="Flip component"
+              onClick={onFlip}
+            >
+              <FlipVertical2 size={16} />
             </button>
             <button
               className="icon-button"
@@ -733,16 +835,20 @@ export function Canvas({
           } catch {
             return null;
           }
-          const net = nets?.byEndpoint.get(w.from),
-            probed = doc.probes.includes(`v(${net})`);
+          const net = nets?.byEndpoint.get(w.from) ?? "",
+            digital = classes?.get(net) === "digital",
+            probe = [`v(${net})`, `d(${net})`].find((p) =>
+              doc.probes.includes(p),
+            );
+          const lit =
+            highlightedSignal === `v(${net})` ||
+            highlightedSignal === `d(${net})`;
           return (
             <g key={w.id}>
               <path
                 d={pathFor(points)}
-                className={`wire ${selected === w.id || hoverWire?.id === w.id || highlightedSignal === `v(${net})` ? "selected" : ""} ${probed ? "probed" : ""}`}
-                style={
-                  probed ? { stroke: signalColor(doc, `v(${net})`) } : undefined
-                }
+                className={`wire ${selected === w.id || hoverWire?.id === w.id || lit ? "selected" : ""} ${probe ? "probed" : ""} ${digital ? "digital" : ""}`}
+                style={probe ? { stroke: signalColor(doc, probe) } : undefined}
               />
               <path
                 d={pathFor(points)}
@@ -789,7 +895,11 @@ export function Canvas({
                       voltage !== "0" &&
                       !voltageProbeOnNet(doc, ref)
                     )
-                      onProbe(`v(${voltage})`, { ref, wireId: w.id, position });
+                      onProbe(signalOf(voltage), {
+                        ref,
+                        wireId: w.id,
+                        position,
+                      });
                   }
                 }}
                 onDoubleClick={(e) => {
@@ -803,7 +913,9 @@ export function Canvas({
                 <title>
                   {net === "0"
                     ? "Ground"
-                    : `V(${net}) · click to plot · hover for current probe`}
+                    : digital
+                      ? `Digital net ${net} · click to plot its logic state`
+                      : `V(${net}) · click to plot · hover for current probe`}
                 </title>
               </path>
               {selected === w.id &&
@@ -821,6 +933,15 @@ export function Canvas({
             </g>
           );
         })}
+        {dots.map((p) => (
+          <circle
+            key={`${p.x},${p.y}`}
+            className="connection-dot"
+            cx={p.x}
+            cy={p.y}
+            r="3.2"
+          />
+        ))}
         {displayDoc.junctions.map((j) => {
           const net = nets?.byEndpoint.get(j.id);
           const val =
@@ -886,31 +1007,11 @@ export function Canvas({
               rx="9"
             />
             <g transform={`translate(${c.x} ${c.y}) rotate(${c.rotation})`}>
-              <Symbol kind={c.kind} />
-            </g>
-            {c.kind !== "G" && (
-              <g
-                className="component-label"
-                transform={`translate(${c.x + (c.rotation % 180 === 90 || ["V", "I", "QN", "QP", "MN", "MP", "CMP"].includes(c.kind) ? 48 : 0)} ${c.y + (c.rotation % 180 === 90 || ["V", "I", "QN", "QP", "MN", "MP", "CMP"].includes(c.kind) ? -5 : -33)})`}
-                textAnchor={
-                  c.rotation % 180 === 90 ||
-                  ["V", "I", "QN", "QP", "MN", "MP", "CMP"].includes(c.kind)
-                    ? "start"
-                    : "middle"
-                }
-              >
-                <text className="part-name">{c.id}</text>
-                <text className="part-value" y="17">
-                  {c.props.value
-                    ? `${c.props.value}${PARTS[c.kind].unit ? " " + PARTS[c.kind].unit : ""}`
-                    : c.kind === "V" || c.kind === "I"
-                      ? c.props.wave === "dc"
-                        ? `${c.props.dc} ${PARTS[c.kind].unit}`
-                        : c.props.wave.toUpperCase()
-                      : c.props.model?.replace("_GENERIC", "")}
-                </text>
+              <g transform={c.flip ? "scale(1 -1)" : undefined}>
+                <Symbol kind={c.kind} flip={c.flip} rotation={c.rotation} />
               </g>
-            )}
+            </g>
+            {c.kind !== "G" && <PartLabel part={c} />}
             {PARTS[c.kind].pins.map((pin) => {
               const p = pinPosition(c, pin.id);
               return (
@@ -1016,7 +1117,7 @@ export function Canvas({
             );
           })}
         {doc.probes
-          .filter((signal) => signal.startsWith("v("))
+          .filter((signal) => /^[vd]\(/.test(signal))
           .map((signal) => {
             try {
               const anchor = anchorFor(displayDoc, signal);
@@ -1024,16 +1125,17 @@ export function Canvas({
               const p = probePosition(displayDoc, anchor),
                 color = signalColor(doc, signal),
                 label = signalLabel(signal);
-              const width = Math.max(54, label.length * 7 + 16);
+              const width = tagWidth(label),
+                logic = isLogic(signal);
               return (
                 <g
                   key={signal}
-                  className={`schematic-probe voltage-probe ${highlightedSignal === signal ? "highlighted" : ""} ${activeProbe === signal ? "probe-active" : ""}`}
+                  className={`schematic-probe voltage-probe ${logic ? "logic-probe" : ""} ${highlightedSignal === signal ? "highlighted" : ""} ${activeProbe === signal ? "probe-active" : ""}`}
                   style={{ color }}
                   data-probe={signal}
                   role="group"
                   tabIndex={0}
-                  aria-label={`Voltage probe ${label}`}
+                  aria-label={`${logic ? "Logic" : "Voltage"} probe ${label}`}
                   onPointerDown={(e) => beginProbeDrag(e, signal)}
                   onPointerEnter={() => {
                     clearHover();
@@ -1059,7 +1161,7 @@ export function Canvas({
                       y="-41"
                       width={width}
                       height="23"
-                      rx="6"
+                      rx={logic ? 1.5 : 6}
                     />
                     <text
                       className="probe-name"
@@ -1086,8 +1188,9 @@ export function Canvas({
                     />
                   </g>
                   <title>
-                    {label} · voltage relative to ground · drag along the net;
-                    hover to delete
+                    {label} ·{" "}
+                    {logic ? "logic state" : "voltage relative to ground"} ·
+                    drag along the net; hover to delete
                   </title>
                 </g>
               );
@@ -1132,7 +1235,7 @@ export function Canvas({
       {hoverWire &&
         hoverTarget &&
         tool === "select" &&
-        (!voltageAdded || !currentAdded) && (
+        (!voltageAdded || (!currentAdded && !hoverDigital)) && (
           <div
             className="wire-probe-actions wire-probe-picker"
             role="toolbar"
@@ -1143,8 +1246,8 @@ export function Canvas({
           >
             {!voltageAdded && (
               <button
-                aria-label="Plot voltage"
-                title="Plot voltage"
+                aria-label={hoverDigital ? "Plot logic state" : "Plot voltage"}
+                title={hoverDigital ? "Plot logic state" : "Plot voltage"}
                 disabled={!hoverNet || hoverNet === "0"}
                 onClick={() => {
                   onProbe(hoverSignal, {
@@ -1166,7 +1269,7 @@ export function Canvas({
                 </svg>
               </button>
             )}
-            {!currentAdded && (
+            {!currentAdded && !hoverDigital && (
               <button
                 aria-label="Insert current probe"
                 title="Insert current probe"
@@ -1238,7 +1341,7 @@ export function Canvas({
             className="icon-button"
             aria-label="Fit circuit"
             title="Fit circuit"
-            onClick={() => setView(bounds(doc))}
+            onClick={() => fitView()}
           >
             <Maximize size={15} />
           </button>

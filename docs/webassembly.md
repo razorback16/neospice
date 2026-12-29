@@ -80,6 +80,9 @@ Parse/simulation failures also become JavaScript errors with readable messages.
 TypeScript resolves `neospice-api.d.mts` beside the module.
 
 `transient({step, stop})` returns time/voltage/current arrays.
+`transient()` and `dc()` also return `digital`: for each digital node, the times
+at which it changes, its states (`0`, `1` or `U`) and its strengths. A state holds
+until the next entry. Circuits without digital parts give an empty object.
 `sensitivityAC(outputs, parameters, frequencies)` returns complex Jacobians for
 the [supported linear scope](adjoint-gradients.md). `setTemperature(celsius)`
 updates simulation temperature. `dc()` and `ac()` use the
@@ -93,7 +96,7 @@ updates simulation temperature. `dc()` and `ac()` use the
   No browser parallel sweeps, Monte Carlo wrapper, pole-zero, noise or raw-file
   interface is exposed. The full native API remains available separately.
 
-- Node smoke tests cover analytical values, DC/AC/transient, gradients, update
+- Node smoke tests cover analytical values, DC/AC/transient, digital states, gradients, update
   validation, ownership, failure handling and capability reporting.
   `tests/wasm/native_reference.py output.json` produces six native device
   comparisons. Pass that JSON as the third argument to `smoke.mjs`. These are

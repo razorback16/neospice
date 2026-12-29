@@ -7,7 +7,18 @@ import {
   type ProbeAnchor,
   type Wire,
 } from "./model";
-import { connectivity } from "./netlist";
+import { connectivity, netClasses } from "./netlist";
+import {
+  bodyBox,
+  fittedMarkerScale,
+  labelBox,
+  netLabelBox,
+  overlaps,
+  tagBox,
+  segmentBox,
+  segments,
+  type Box,
+} from "./layout";
 
 export const COLORS = [
   "#139b88",
@@ -22,11 +33,27 @@ export const currentSignal = (wire: Wire) =>
 export function signalLabel(signal: string) {
   return signal
     .replace(/^i\(v_probe(\d+)\)$/i, "I$1")
+    .replace(/^d\((.*)\)$/, "$1")
     .replace(/^v\(/, "V(")
     .replace(/^i\(/, "I(");
 }
+export const isLogic = (signal: string) => signal.startsWith("d(");
+/** The net of a voltage or logic signal. */
+const netOf = (signal: string) =>
+  /^[vd]\(/.test(signal) ? signal.slice(2, -1) : undefined;
+/** The signal that a click on a net plots: its logic state if it is digital. */
+export function netSignal(doc: CircuitDocument, net: string): string {
+  try {
+    const digital = netClasses(doc, connectivity(doc)).get(net) === "digital";
+    return `${digital ? "d" : "v"}(${net})`;
+  } catch {
+    return `v(${net})`;
+  }
+}
 export function signalColor(doc: CircuitDocument, signal: string): string {
   if (doc.probeColors?.[signal]) return doc.probeColors[signal];
+  const index = doc.probes.indexOf(signal);
+  if (index >= 0) return COLORS[index % COLORS.length];
   let hash = 0;
   for (const c of signal) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
   return COLORS[hash % COLORS.length];
@@ -96,9 +123,9 @@ export function anchorFor(
   signal: string,
 ): ProbeAnchor | undefined {
   if (doc.probeAnchors?.[signal]) return doc.probeAnchors[signal];
-  if (!signal.startsWith("v(") || doc.mode !== "schematic") return;
-  const net = signal.slice(2, -1),
-    nets = connectivity(doc);
+  const net = netOf(signal);
+  if (!net || doc.mode !== "schematic") return;
+  const nets = connectivity(doc);
   // Prefer an ordinary wire; voltage is measured on the chosen side of a sensor.
   const wire = doc.wires
     .filter((w) => !w.currentProbe && nets.byEndpoint.get(w.from) === net)
@@ -107,6 +134,53 @@ export function anchorFor(
   const ref = nets.members.get(net)?.[0];
   return ref ? { ref } : undefined;
 }
+/** A marker position on the net whose tag covers as little as possible. */
+export function clearAnchor(
+  doc: CircuitDocument,
+  signal: string,
+): ProbeAnchor | undefined {
+  const net = netOf(signal);
+  if (!net || doc.mode !== "schematic") return;
+  const nets = connectivity(doc);
+  const scale = fittedMarkerScale(doc);
+  const occupied: Box[] = [
+    ...doc.components.flatMap((c) => [bodyBox(c), labelBox(c)]),
+    ...doc.junctions.map(netLabelBox),
+    ...doc.probes
+      .filter((p) => p !== signal && netOf(p) && doc.probeAnchors?.[p])
+      .map((p) =>
+        tagBox(probePosition(doc, doc.probeAnchors![p]), signalLabel(p), scale),
+      ),
+  ].filter((b): b is Box => !!b);
+  const lines = doc.wires.map((w) => ({
+    net: nets.byEndpoint.get(w.from),
+    boxes: segments(doc, w.id).map((s) => segmentBox(s, 1)),
+  }));
+  let best = Infinity,
+    anchor: ProbeAnchor | undefined;
+  for (const wire of doc.wires) {
+    if (wire.currentProbe || nets.byEndpoint.get(wire.from) !== net) continue;
+    for (const position of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]) {
+      const p = wireLocation(doc, wire, position),
+        tag = tagBox(p, signalLabel(signal), scale);
+      const score =
+        4 * occupied.filter((b) => overlaps(tag, b)).length +
+        lines
+          .flatMap((l) => l.boxes.map((b) => ({ own: l.net === net, b })))
+          .filter(({ b }) => overlaps(tag, b))
+          .reduce((sum, { own }) => sum + (own ? 0.5 : 2), 0) +
+        Math.abs(position - 0.5) +
+        // A tag stands on a horizontal wire but lies along a vertical one.
+        (p.angle % 180 ? 0.6 : 0) +
+        40 / (40 + p.total);
+      if (score < best) {
+        best = score;
+        anchor = { ref: wire.from, wireId: wire.id, position };
+      }
+    }
+  }
+  return anchor ?? anchorFor(doc, signal);
+}
 export function addVoltageProbe(
   doc: CircuitDocument,
   signal: string,
@@ -114,8 +188,8 @@ export function addVoltageProbe(
 ) {
   const next = clone(doc);
   if (!next.probes.includes(signal)) next.probes.push(signal);
-  if (signal.startsWith("v(")) {
-    const a = anchor ?? anchorFor(next, signal);
+  if (netOf(signal)) {
+    const a = anchor ?? clearAnchor(next, signal);
     if (a) (next.probeAnchors ??= {})[signal] = a;
   }
   colorNewProbe(next, signal);
@@ -130,6 +204,12 @@ export function insertCurrentProbe(
     wire = next.wires.find((w) => w.id === wireId);
   if (!wire) throw Error("Select a wire to measure its current.");
   if (wire.currentProbe) return addVoltageProbe(next, currentSignal(wire));
+  const original = connectivity(next);
+  if (
+    netClasses(next, original).get(original.byEndpoint.get(wire.from)!) ===
+    "digital"
+  )
+    throw Error("A digital net carries a logic state, not a current.");
   let n = 1;
   while (
     next.components.some((c) => c.id.toLowerCase() === `v_probe${n}`) ||
@@ -186,9 +266,11 @@ export function reconcileProbes(
   if (previous.id !== document.id || document.mode !== "schematic")
     return document;
   const next = clone(document);
-  let nets: ReturnType<typeof connectivity>;
+  let nets: ReturnType<typeof connectivity>,
+    classes: ReturnType<typeof netClasses>;
   try {
     nets = connectivity(next);
+    classes = netClasses(next, nets);
   } catch {
     return next;
   }
@@ -197,7 +279,7 @@ export function reconcileProbes(
   const signals: string[] = [];
   for (const oldSignal of next.probes) {
     let signal = oldSignal;
-    if (oldSignal.startsWith("v(")) {
+    if (netOf(oldSignal)) {
       let anchor = next.probeAnchors?.[oldSignal];
       try {
         anchor ??= anchorFor(previous, oldSignal) ?? anchorFor(next, oldSignal);
@@ -219,7 +301,11 @@ export function reconcileProbes(
         } catch {}
       }
       if (!net || net === "0") continue;
-      signal = `v(${net})`;
+      // Follow the net when an edit makes it analog-only or digital-only.
+      const kind = classes.get(net);
+      const logic =
+        kind === "digital" || (kind === "mixed" && isLogic(oldSignal));
+      signal = `${logic ? "d" : "v"}(${net})`;
       if (anchor.wireId && !next.wires.some((w) => w.id === anchor!.wireId))
         anchor = { ref: anchor.ref };
       anchors[signal] = anchor;
@@ -245,10 +331,17 @@ export function probePosition(doc: CircuitDocument, anchor: ProbeAnchor) {
 export function schematicSignals(doc: CircuitDocument): string[] {
   if (doc.mode !== "schematic") return [];
   try {
-    const nets = connectivity(doc);
+    const nets = connectivity(doc),
+      classes = netClasses(doc, nets);
     return [...nets.members.keys()]
       .filter((n) => n !== "0")
-      .map((n) => `v(${n})`)
+      .flatMap((n) => {
+        const kind = classes.get(n);
+        return [
+          ...(kind === "digital" ? [] : [`v(${n})`]),
+          ...(kind === "analog" ? [] : [`d(${n})`]),
+        ];
+      })
       .concat(
         doc.components
           .filter((c) => ["V", "L", "OP"].includes(c.kind))
@@ -278,7 +371,7 @@ export function voltageProbeOnNet(doc: CircuitDocument, ref: string) {
       net = nets.byEndpoint.get(ref);
     if (!net) return undefined;
     return doc.probes.find((signal) => {
-      if (!signal.startsWith("v(")) return false;
+      if (!netOf(signal)) return false;
       const anchor = anchorFor(doc, signal);
       return anchor && nets.byEndpoint.get(anchor.ref) === net;
     });
@@ -287,12 +380,14 @@ export function voltageProbeOnNet(doc: CircuitDocument, ref: string) {
   }
 }
 export function hasVoltageProbe(doc: CircuitDocument, signal: string) {
-  if (!signal.startsWith("v(")) return false;
+  if (!netOf(signal)) return false;
   if (doc.probes.includes(signal)) return true;
+  if (isLogic(signal)) return false;
   if (doc.mode !== "schematic") return false;
   try {
     const ref = connectivity(doc).members.get(signal.slice(2, -1))?.[0];
-    return !!ref && !!voltageProbeOnNet(doc, ref);
+    const probe = ref && voltageProbeOnNet(doc, ref);
+    return !!probe && !isLogic(probe);
   } catch {
     return false;
   }

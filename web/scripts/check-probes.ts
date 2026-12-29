@@ -82,7 +82,7 @@ try {
         const voltages = Object.entries(result.voltages),
           currents = Object.entries(result.currents);
         const lines = [
-          `${mode} ${axis.length} ${voltages.length} ${currents.length}`,
+          `${mode} ${axis.length} ${voltages.length} ${currents.length} 0`,
         ];
         if (mode !== "dc") lines.push(axis.join(" "));
         for (const [name, values] of [...voltages, ...currents])

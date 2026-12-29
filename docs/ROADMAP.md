@@ -26,7 +26,7 @@ multi-domain scheduler and Verilog-A follow in the proposals below.
 | Gradients | DC adjoint Jacobians for R/C/L and independent-source values; linear AC complex derivatives | [Adjoint gradients](adjoint-gradients.md) |
 | Incremental simulation | Checked component-value updates, per-circuit symbolic caches, DC/AC re-solves, and reuse counters | [Incremental simulation](incremental-simulation.md) |
 | Browser engine | Emscripten build, JavaScript API, TypeScript declarations, and Worker execution | [WebAssembly](webassembly.md) |
-| Circuit Lab | Schematic and SPICE editors, nine examples, DC/AC/transient plots, probes, saved projects, and CSV export | [Circuit Lab](circuit-lab.md) |
+| Circuit Lab | Schematic and SPICE editors with digital parts, eighteen analog and mixed-signal examples, DC/AC/transient and logic plots, probes, saved projects, and CSV export | [Circuit Lab](circuit-lab.md) |
 | Digital and mixed-signal | every XSPICE code model of ngspice 47 (`d_process` and `d_cosim` only with the caller's permission), analog/digital bridges and PSpice `U` primitives in `.op`, `.dc`, AC, noise, transient, `.tf` and `.sens`; not implemented: `.control` outputs, `.pz` with code models | [Capabilities](capabilities.md#digital-and-mixed-signal-simulation) |
 
 ## Near-term priorities

@@ -2,6 +2,32 @@
 
 Notable changes per release. Dates are year-month-day.
 
+## Unreleased
+
+### Added
+
+- Circuit Lab: logic gates, a D flip-flop and a voltage-controlled switch, logic
+  probes and logic traces, and a flip command.
+- Circuit Lab: nine more examples. Four are analog (differential pair, push-pull
+  stage, triangle generator, buck converter) and five are mixed-signal (edge
+  detector, counter with R-2R converter, 555-style timer, sigma-delta modulator,
+  flash ADC).
+- WebAssembly: `dc()` and `transient()` return the states of digital nodes in
+  `digital`.
+- The `vol=` form of `E` sources and the `cur=` form of `G` sources.
+
+### Changed
+
+- Circuit Lab runs an example when it is opened, keeps the circuit clear of the
+  toolbar and the captions, and routes new wires around symbols and other nets.
+
+### Fixed
+
+- A node with the name of a parameter works in every behavioral `B`, `E` and `G`
+  source. The parameter's value replaced the node name, also in subcircuits.
+- Circuit Lab: frequency-axis labels, repeated trace colors, and labels and wires
+  drawn over each other in the examples.
+
 ## 0.3.0 (2026-12-28)
 
 Digital and mixed-signal simulation, and every device model of a default ngspice
