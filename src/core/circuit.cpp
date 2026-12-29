@@ -41,6 +41,10 @@ bool Circuit::has_event_instances() const {
     return event_kernel_ != nullptr && event_kernel_->counts().num_insts != 0;
 }
 
+bool Circuit::runs_xspice_blocks() const {
+    return event_kernel_ != nullptr && (has_code_model_devices_ || has_event_instances());
+}
+
 // Position of a device type in the ngspice 47 DEVices[] array, which
 // CKTsetup (cktsetup.c) and CKTload (cktload.c) walk in index order. The
 // native types take their static_devices[] index in
@@ -98,10 +102,31 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::vsrc:      return 50;
     case T::vdmos:     return 51;
     case T::xspice_spice2poly: return 52;   // spice2poly.cm
-    case T::xspice_gain:       return 56;   // analog.cm, modpath.lst line 4
-    case T::xspice_pwl:        return 64;   // analog.cm
-    case T::xspice_summer:     return 68;   // analog.cm, modpath.lst line 16
-    case T::xspice_xfer:       return 69;   // analog.cm
+    // analog.cm in xspice/icm/analog/modpath.lst order.
+    case T::xspice_climit:          return 53;
+    case T::xspice_divide:          return 54;
+    case T::xspice_d_dt:            return 55;
+    case T::xspice_gain:            return 56;
+    case T::xspice_hyst:            return 57;
+    case T::xspice_ilimit:          return 58;
+    case T::xspice_int:             return 59;
+    case T::xspice_limit:           return 60;
+    case T::xspice_mult:            return 61;
+    case T::xspice_multi_input_pwl: return 62;
+    case T::xspice_oneshot:         return 63;
+    case T::xspice_pwl:             return 64;
+    case T::xspice_sine:            return 65;
+    case T::xspice_slew:            return 66;
+    case T::xspice_square:          return 67;
+    case T::xspice_summer:          return 68;
+    case T::xspice_xfer:            return 69;
+    case T::xspice_s_xfer:          return 70;
+    case T::xspice_triangle:        return 71;
+    case T::xspice_file_source:     return 72;
+    case T::xspice_delay:           return 73;
+    case T::xspice_pwlts:           return 74;
+    case T::xspice_astate:          return 75;
+    case T::xspice_ota:             return 76;
     // digital.cm follows the 24 analog.cm models (xspice/icm/digital/
     // modpath.lst order: adc_bridge, dac_bridge, bidi_bridge, ...).
     case T::xspice_adc_bridge:  return 77;  // digital.cm
@@ -109,8 +134,20 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::xspice_bidi_bridge: return 79;  // digital.cm
     case T::xspice_d_osc:       return 94;  // digital.cm, modpath.lst line 18
     case T::xspice_d_pwm:       return 98;  // digital.cm
-    case T::xspice_aswitch:    return 109;  // xtradev.cm
-    case T::xspice_pswitch:    return 120;  // xtradev.cm
+    // xtradev.cm in xspice/icm/xtradev/modpath.lst order.
+    case T::xspice_aswitch:         return 109;
+    case T::xspice_capacitor:       return 110;
+    case T::xspice_cmeter:          return 111;
+    case T::xspice_core:            return 112;
+    case T::xspice_inductor:        return 113;
+    case T::xspice_lcouple:         return 114;
+    case T::xspice_lmeter:          return 115;
+    case T::xspice_potentiometer:   return 116;
+    case T::xspice_zener:           return 117;
+    case T::xspice_memristor:       return 118;
+    case T::xspice_sidiode:         return 119;
+    case T::xspice_pswitch:         return 120;
+    case T::xspice_seegenerator:    return 121;
     case T::xspice_real_to_v:   return 125; // xtraevt.cm
     case T::unknown:   break;
     }
@@ -159,6 +196,10 @@ void Circuit::rebuild_device_load_order() {
                              return a_instance > b_instance;
                          return a.index > b.index;
                      });
+
+    has_code_model_devices_ = std::any_of(
+        devices_.begin(), devices_.end(),
+        [](const auto& dev) { return dev->is_code_model_device(); });
 
     device_load_order_.clear();
     device_load_order_.reserve(ordered.size());
@@ -461,6 +502,9 @@ void Circuit::reset_state() {
 }
 
 void Circuit::begin_job() {
+    // CKTdoJob's CKTunsetup and CKTsetup (cktdojob.c) around the job.
+    if (has_code_model_devices_)
+        for (Device* dev : device_load_order_) dev->code_model_restart();
     in_job_ = true;
     job_matrix_ = false;
     job_uic_ = false;

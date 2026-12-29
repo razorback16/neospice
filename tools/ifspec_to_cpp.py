@@ -5,9 +5,8 @@ The grammar follows xspice/cmpp/ifs_lex.l and ifs_yacc.y, the tables carry the
 information cmpp emits in writ_ifs.c (MIFconnTable, MIFparamTable,
 MIFinst_varTable).  The generated file is src/event/models/ifspec_tables.cpp
 (--set digital, the default).  --set lowered writes
-src/parser/xspice_lowered_specs.cpp: the analog code models whose A cards the
-parser maps to its existing devices (pwl, xfer, aswitch, pswitch, spice2poly)
-or builds as MIF devices (gain, summer).
+src/parser/xspice_lowered_specs.cpp: spice2poly and the analog code models of
+xspice/icm/analog and xspice/icm/xtradev.
 
 Usage:
     ifspec_to_cpp.py [--ngspice-src DIR] [--set digital|lowered] [--out FILE]
@@ -36,19 +35,18 @@ MODELS = [
 ]
 
 
-# The analog code models that ngspice 47's compatibility translations write
-# and that neospice already simulates with its own devices, and the analog
-# code models the parser builds as MIF devices (gain, summer:
-# devices/xspice_analog), with their directory under src/xspice/icm.
-LOWERED_MODELS = [
-    ('pwl', 'analog/pwl'),
-    ('xfer', 'analog/xfer'),
-    ('aswitch', 'xtradev/aswitch'),
-    ('pswitch', 'xtradev/pswitch'),
-    ('spice2poly', 'spice2poly/icm_spice2poly'),
-    ('gain', 'analog/gain'),
-    ('summer', 'analog/summer'),
-]
+# The analog code models of ngspice 47: spice2poly.cm, then analog.cm and
+# xtradev.cm in modpath.lst order, with their directory under src/xspice/icm.
+# The parser builds an A card of one of them as a MIF device
+# (devices/xspice_analog) or refuses it while it has no translation; the
+# translations of PSpice and SPICE2 cards also read these tables.
+_ANALOG = ('climit divide d_dt gain hyst ilimit int limit mult multi_input_pwl oneshot pwl sine '
+           'slew square summer xfer s_xfer triangle file_source delay pwlts astate ota').split()
+_XTRADEV = ('aswitch capacitor cmeter core inductor lcouple lmeter potentiometer zener memristor '
+            'sidiode pswitch seegenerator').split()
+LOWERED_MODELS = ([('spice2poly', 'spice2poly/icm_spice2poly')] +
+                  [(m, 'analog/' + m) for m in _ANALOG] +
+                  [(m, 'xtradev/' + m) for m in _XTRADEV])
 LOWERED_OUT = REPO / 'src/parser/xspice_lowered_specs.cpp'
 
 

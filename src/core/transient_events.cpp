@@ -9,7 +9,9 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 // The event transient: ngspice 47 DCtran (spicelib/analysis/dctran.c) for a
-// circuit with XSPICE event instances. It is the analog loop of
+// circuit with XSPICE event instances or analog code models. Without event
+// instances the operating point is CKTop and the event calls find an empty
+// kernel; what remains is the breakpoints the code models set. It is the analog loop of
 // core/transient.cpp (solve_transient) with the XSPICE blocks of dctran.c
 // added at their sites through TranEventHooks (core/tran_event_hooks.hpp):
 //
@@ -271,10 +273,21 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
         for (auto& dev : ckt.devices()) dev->set_uic_initial_conditions(ckt_rhs.data());
     }
     const int uic_bit = uic ? MODEUIC_BIT : 0;
-    const event::EventOpResult op = event::event_op(
-        ckt, *dc_solver, solution, uic_bit | MODETRANOP_BIT | MODEINITJCT_BIT,
-        uic_bit | MODETRANOP_BIT | MODEINITFLOAT_BIT, true, op_status);
-    evt.op_save(false, 0.0);
+    // dctran.c:223-240: EVTop with event instances, else CKTop.
+    const bool has_events = ckt.has_event_instances();
+    event::EventOpResult op;
+    if (has_events) {
+        op = event::event_op(ckt, *dc_solver, solution,
+                             uic_bit | MODETRANOP_BIT | MODEINITJCT_BIT,
+                             uic_bit | MODETRANOP_BIT | MODEINITFLOAT_BIT, true, op_status);
+        evt.op_save(false, 0.0);
+    } else {
+        op.analog = ckt_op(ckt, *dc_solver, solution,
+                           uic_bit | MODETRANOP_BIT | MODEINITJCT_BIT,
+                           uic_bit | MODETRANOP_BIT | MODEINITFLOAT_BIT, op_status, nullptr, -1,
+                           &op.rc);
+        if (!op.analog.converged && op.rc == event::kOk) op.rc = event::kErrIterLim;
+    }
     ckt.integrator_ctx.delmin = 0.0;
     if (op.rc == event::kOk) total_newton_iters += op.analog.iterations;
 
@@ -288,6 +301,7 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
             status.warnings.push_back(evt.diagnostics()[i].text);
     };
     auto set_events = [&](int rc) {
+        if (!has_events) return;
         tran_result.events = event::make_event_result(evt, "tran");
         tran_result.events->rc = rc;
     };

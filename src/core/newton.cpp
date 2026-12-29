@@ -141,6 +141,31 @@ void load_nodeset_ic(const ForcedRows& forced, int mode, double src_fact,
     }
 }
 
+// The device part of NIiter's convergence test for a circuit with
+// code-model devices: CKTnoncon of the load must be zero, then CKTconvTest
+// (cktop.c) calls each type's DEVconvTest in DEVices[] order and stops after
+// the first type that leaves CKTnoncon nonzero. MIFconvTest makes the
+// registered values of every instance of its type the last values also when
+// one has failed (mifconvt.c), so a type is tested as a whole.
+bool code_model_circuit_converged(const std::vector<Device*>& load_order,
+                                  const std::vector<double>& solution, const SimOptions& opts) {
+    for (const Device* dev : load_order)
+        if (dev->last_load_noncon() != 0) return false;
+    for (std::size_t i = 0; i < load_order.size();) {
+        if (!load_order[i]->device_converged(solution)) return false;
+        if (!load_order[i]->is_code_model_device()) {
+            ++i;
+            continue;
+        }
+        const NgspiceDeviceType type = load_order[i]->ngspice_device_type();
+        bool ok = true;
+        for (; i < load_order.size() && load_order[i]->ngspice_device_type() == type; ++i)
+            ok = load_order[i]->code_model_conv_test(opts.reltol, opts.abstol, ok) && ok;
+        if (!ok) return false;
+    }
+    return true;
+}
+
 } // namespace
 
 NewtonWorkspace::NewtonWorkspace(const SparsityPattern& pattern)
@@ -492,7 +517,9 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         // Device-specific convergence check (e.g. BSIM4v7 current-based
         // convergence).  Only evaluated when node/branch convergence passed,
         // so it is purely additive — both must pass.
-        if (converged) {
+        if (converged && ckt.has_code_model_devices()) {
+            converged = code_model_circuit_converged(load_order, solution, opts);
+        } else if (converged) {
             for (const Device* dev : load_order) {
                 if (!dev->device_converged(solution)) {
                     converged = false;

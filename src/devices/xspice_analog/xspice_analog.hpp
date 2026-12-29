@@ -1,25 +1,27 @@
 #pragma once
 // XSPICE analog code models that run through MIFload (ngspice 47
-// xspice/icm/analog: gain, summer), built from a direct A card.
+// xspice/icm/analog and xspice/icm/xtradev), built from a direct A card.
+// models.def lists them; each translated model has its own file here.
 //
 // ngspice 47 loads such an instance with MIFload like any other MIF
 // instance: input convergence limiting, the model call, the partials as
 // controlled sources and, in AC, the AC gains (mifload.c:176-684). The
 // device is an XspiceHybridDevice, so it runs the same MIFsetup/MIFload
 // translation (event/mif_analog_load.hpp) on the run's event kernel and
-// takes its code model's DEVices[] slot (gain 56, summer 68: the order of
-// xspice/icm/analog/modpath.lst after spice2poly.cm's 52).
+// takes its code model's DEVices[] slot. It adds what only analog models
+// use: the AC load at every frequency, MIFtrunc and MIFconvTest.
 //
 // The instance has no event port, so EVTtermInsert never counts it
-// (num_insts, evttermi.c:191-224). In a circuit with event instances the
-// event drivers publish the analysis type (g_mif_info.circuit.anal_type)
-// through the kernel as dcop.c and dctran.c do. In a circuit without event
-// instances no event driver runs; the device publishes it from the analysis
-// itself: MIF_DC for every DC mode (dcop.c:40, dctran.c:174, dctrcurv.c:170,
-// acan.c:66), MIF_TRAN in MODETRAN (dctran.c:275), MIF_AC for the AC load
-// (acan.c:215, noisean.c:342).
+// (num_insts, evttermi.c:191-224). The drivers publish the analysis type
+// (g_mif_info.circuit.anal_type): the transient (core/transient_events.cpp)
+// and the small-signal analyses (event::publish_small_signal) in every
+// circuit with a MIF device, the other drivers in circuits with event
+// instances. In a circuit without event instances every load outside a
+// transient and an AC load is MIF_DC (dcop.c:40, dctrcurv.c:170, acan.c:66),
+// which the device publishes itself.
 #include "devices/xspice_hybrid/xspice_hybrid.hpp"
 
+#include <complex>
 #include <functional>
 #include <memory>
 #include <string>
@@ -38,13 +40,22 @@ struct AModel;
 
 namespace xspice_analog {
 
-// The translations (gain.cpp, summer.cpp).
-std::unique_ptr<event::EventModel> make_gain();
-std::unique_ptr<event::EventModel> make_summer();
+// The translations (models.def).
+#define XSPICE_ANALOG_MODEL(name, type, factory) std::unique_ptr<event::EventModel> factory();
+#define XSPICE_ANALOG_MODEL_MISSING(name, type)
+#include "devices/xspice_analog/models.def"
+#undef XSPICE_ANALOG_MODEL
+#undef XSPICE_ANALOG_MODEL_MISSING
 
 // The translated code model of `spice_model_name` (case-insensitive), or
-// null when it is not one of these analog models.
+// null when it is not an analog model or has no translation.
 std::unique_ptr<event::EventModel> make_model(std::string_view spice_model_name);
+// The device type of any model of models.def, translated or not (case-
+// insensitive); NgspiceDeviceType::unknown for another name.
+NgspiceDeviceType device_type_for(std::string_view spice_model_name);
+// Whether the model is in models.def, and whether it has a translation.
+bool is_analog_model(std::string_view spice_model_name);
+bool has_translation(std::string_view spice_model_name);
 
 }  // namespace xspice_analog
 
@@ -75,8 +86,20 @@ public:
     void declare_internal_nodes(Circuit& ckt) override;
     void evaluate(const std::vector<double>& voltages, NumericMatrix& mat,
                   std::span<double> rhs) override;
-    void ac_stamp(const std::vector<double>& voltages, NumericMatrix& G,
-                  NumericMatrix& C) override;
+    // CKTacLoad calls MIFload at every frequency (cktacld.c, mifload.c), so
+    // the whole AC load is in ac_stamp_freq and ac_stamp adds nothing.
+    void ac_stamp(const std::vector<double>&, NumericMatrix&, NumericMatrix&) override {}
+    bool ac_stamp_freq(double omega, std::vector<double>& ax, int32_t nnz,
+                       std::vector<std::complex<double>>& ac_rhs) override;
+
+    // MIFtrunc (miftrunc.c): the integrals of cm_analog_integrate.
+    bool has_trunc() const override { return true; }
+    double compute_trunc(const IntegratorCtx& ctx, const SimOptions& opts) const override;
+    bool code_model_conv_test(double reltol, double abstol, bool test) override {
+        return adapter().conv_test(reltol, abstol, test);
+    }
+    void code_model_restart() override { adapter().restart(); }
+    void reset() override { adapter().restart(); }
 
     // The branch of the voltage output (<name>#branch_<conn>_<port>), which
     // the result columns of an analog-only circuit name i(<name>) as ngspice
@@ -88,9 +111,6 @@ private:
     XspiceAnalogModelDevice(std::string name, std::shared_ptr<Owned> owned,
                             std::vector<std::vector<event::MifAnalogPort>> ports,
                             NgspiceDeviceType type, std::string model_key);
-    // No event instance: no event driver publishes the analysis type.
-    bool publishes_analysis() const;
-
     // Kept alive through set_keep_alive, which outlives the adapter.
     Owned* owned_ = nullptr;
     std::string model_key_;

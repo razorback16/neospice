@@ -166,6 +166,9 @@ neospice stops with an error. It never runs these with a different meaning.
 - XSPICE code models that neospice does not translate: "neospice does not
   implement the code model '<name>'" ([Capabilities](capabilities.md) lists
   the translated models).
+- `.pz` of a circuit with an XSPICE analog code model. 47 has no pole-zero
+  load for code models (`DEVpzLoad` is null, `cmpp/writ_ifs.c`), so it solves
+  a matrix without their equations.
 - `.pz` of a circuit with event-driven instances: "PZ analysis of a circuit
   with XSPICE event-driven instances is not supported yet". Every other
   analysis runs ([detail](#tf-sens-pz-and-disto-of-circuits-with-xspice-instances)).
@@ -1732,10 +1735,11 @@ neospice matches 47 bit for bit on both
 `cktdojob.c:81-90` read them. An unset `maxopalter` is the number of hybrid
 outputs plus one and an unset `maxevtiter` the number of outputs plus one
 (`EVTinit_limits`, `evtinit.c:350-370`). `autopartial` applies to every
-XSPICE analog model, including `gain` and `summer` in a deck without event
-instances.
+XSPICE analog model. A deck with an analog code model on an `A` card uses all
+of them, with or without event instances.
 
-**Deviation:** in a deck without event instances neospice reads `ramptime`,
+**Deviation:** in a deck whose only XSPICE devices come from a translation
+(`E`/`G` TABLE and FREQ, PSpice switches) neospice reads `ramptime`,
 `xtrtol`, `convlimit`, `convstep` and `convabsstep` and does not apply them
 (`SimOptions::event_options_active`, `src/core/types.hpp`): the lowered
 XSPICE analog devices keep the default input limit (0.25 and 0.1), there is

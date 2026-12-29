@@ -12,6 +12,9 @@ Changes on `main` since 0.2.0.
   `A` cards with 30 digital and 4 real-valued code models, analog/digital
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
   AC, noise, transient, `.tf` and `.sens`.
+- The XSPICE analog code models `int`, `d_dt` and `limit` on `A` cards, next to
+  `gain` and `summer`, with 47's integration, truncation error and convergence
+  test for code-model states.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC

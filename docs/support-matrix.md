@@ -87,6 +87,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_ths4131.cpp`
 - `tests/unit/test_tra47.cpp`
 - `tests/unit/test_xspice_a_card.cpp`
+- `tests/unit/test_xspice_analog_support.cpp`
 - `tests/wasm/gallery_reference.cpp`
 
 So "of N cells" below counts only the rows present. It is not a

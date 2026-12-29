@@ -863,8 +863,9 @@ NewtonResult variable_gain_homotopy(Circuit& ckt, ISolver& solver,
 
 namespace {
 
-// OPtran for a circuit with XSPICE event instances: optran.c:320-830 with
-// its XSPICE blocks. The control flow follows optran.c's labels (nextTime,
+// OPtran for a circuit with XSPICE event instances or code-model devices
+// (Circuit::runs_xspice_blocks): optran.c:320-830 with its XSPICE blocks.
+// The control flow follows optran.c's labels (nextTime,
 // resume and the retry loop) so that every event call happens at its site:
 // EVTaccept after each accepted point (optran.c:472-477), the time-0
 // EVTiter under noopalter and the dequeue loop with breakpoint cutting
@@ -1172,7 +1173,7 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
             // optran.c:847-848
             host.mode = ckt.integrator_ctx.mode;
             host.delta = delta;
-            evt.backup(optime + delta);
+            if (evt.counts().num_insts > 0) evt.backup(optime + delta);
         }
     }
 }
@@ -1185,7 +1186,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
     // optran.c:320: with OPtran deselected ('optran' with step size 0)
     // CKTop's earlier failure stands and nothing is changed.
     if (!opts.optran) return {false, 0, 0.0, -1};
-    if (ckt.has_event_instances())
+    if (ckt.runs_xspice_blocks())
         return transient_operating_point_events(ckt, solver, solution, opts, old_converged);
 
     const std::vector<double> entry_solution = solution;

@@ -69,6 +69,37 @@ bool ckt_load(Circuit& ckt, const std::vector<double>& rhs_old) {
 
 namespace {
 
+// The kernel of a circuit whose only MIF instances are analog.
+EventKernel* analog_only_kernel(const Circuit& ckt) {
+    return ckt.has_code_model_devices() && !ckt.has_event_instances() ? ckt.event_kernel()
+                                                                      : nullptr;
+}
+
+}  // namespace
+
+void publish_small_signal(Circuit& ckt, bool noise) {
+    EventKernel* kernel = analog_only_kernel(ckt);
+    if (!kernel) return;
+    kernel->mif().circuit.anal_init = true;
+    kernel->mif().circuit.anal_type = Analysis::Ac;
+    kernel->host().mode = ckt.job_uic_bit() | MODEAC_BIT | (noise ? MODEACNOISE_BIT : 0);
+    kernel->host().temp = ckt.options.temp;
+}
+
+std::size_t message_count(const Circuit& ckt) {
+    const EventKernel* kernel = analog_only_kernel(ckt);
+    return kernel ? kernel->diagnostics().size() : 0;
+}
+
+void append_messages(const Circuit& ckt, std::size_t first, SimStatus& status) {
+    const EventKernel* kernel = analog_only_kernel(ckt);
+    if (!kernel) return;
+    for (std::size_t i = first; i < kernel->diagnostics().size(); ++i)
+        status.warnings.push_back(kernel->diagnostics()[i].text);
+}
+
+namespace {
+
 // The CKTcircuit fields the event calls of EVTop read, from the analog
 // state now in ckt.
 void publish_host(EventKernel& kernel, const Circuit& ckt) {

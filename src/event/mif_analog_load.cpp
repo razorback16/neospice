@@ -1,10 +1,13 @@
 // Translated from ngspice 47 src/xspice/mif/mifsetup.c (MIFsetup),
 // src/xspice/mif/mifload.c (MIFload, MIFauto_partial),
-// src/xspice/mif/mifutil.c (MIFget_cntl_src_type) and src/xspice/cm/cm.c
-// (cm_analog_alloc, cm_analog_get_ptr).
+// src/xspice/mif/mifutil.c (MIFget_cntl_src_type), src/xspice/cm/cm.c
+// (cm_analog_alloc, cm_analog_get_ptr, cm_analog_integrate,
+// cm_static_integrate, cm_analog_converge), src/xspice/mif/miftrunc.c and
+// src/xspice/mif/mifconvt.c.
 // Public Domain - Georgia Tech Research Corporation (XSPICE).
 #include "event/mif_analog_load.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -21,11 +24,17 @@ constexpr long kModeInitJct = ckt_mode::kInitJct;
 constexpr long kModeInitTran = ckt_mode::kInitTran;
 constexpr long kModeInitPred = ckt_mode::kInitPred;
 
-void add(NumericMatrix& mat, MatrixOffset off, double val) {
-    if (off >= 0) mat.add(off, val);
+// Matrix values at re[k * stride] and im[k * stride] for pattern offset k.
+struct Values {
+    double* re;
+    double* im;
+    std::size_t stride;
+};
+void add(const Values& mat, MatrixOffset off, double val) {
+    if (off >= 0) mat.re[static_cast<std::size_t>(off) * mat.stride] += val;
 }
-void add_im(NumericMatrix* mat, MatrixOffset off, double val) {
-    if (mat && off >= 0) mat->add(off, val);
+void add_im(const Values& mat, MatrixOffset off, double val) {
+    if (mat.im && off >= 0) mat.im[static_cast<std::size_t>(off) * mat.stride] += val;
 }
 void add_rhs(std::span<double> rhs, int32_t eq, double val) {
     if (eq >= 0) rhs[static_cast<std::size_t>(eq)] += val;
@@ -158,6 +167,7 @@ MifAnalogLoad::MifAnalogLoad(EventKernel& kernel, MifInstance& inst,
 }
 
 MifAnalogLoad::~MifAnalogLoad() {
+    if (inst_.callback) inst_.callback(inst_, kMifCbDestroy);
     if (inst_.analog_state == this) inst_.analog_state = nullptr;
 }
 
@@ -475,6 +485,129 @@ void* MifAnalogLoad::get_ptr(int tag, int timepoint, const char*& errmsg) {
     return slot(timepoint, state->local);
 }
 
+std::ptrdiff_t MifAnalogLoad::state0_byte_index(const double* p) const {
+    const double* first = slot(0, 0);
+    if (first == nullptr) return -1;
+    const auto at = reinterpret_cast<std::uintptr_t>(p);
+    const auto base = reinterpret_cast<std::uintptr_t>(first);
+    const auto bytes = static_cast<std::uintptr_t>(num_states_) * sizeof(double);
+    if (at < base || at - base + sizeof(double) > bytes) return -1;
+    return static_cast<std::ptrdiff_t>(at - base);
+}
+
+double MifAnalogLoad::state_at(int timepoint, std::ptrdiff_t byte_index) const {
+    double v;
+    std::memcpy(&v, reinterpret_cast<const char*>(slot(timepoint, 0)) + byte_index, sizeof v);
+    return v;
+}
+
+// cm_analog_integrate (cm.c:244-320) with cm_static_integrate (cm.c:620-730).
+// ngspice accepts any address in state vector 0; here it must be one of the
+// instance's own states.
+const char* MifAnalogLoad::integrate(double integrand, double* integral, double* partial,
+                                     bool new_allowed) {
+    const std::ptrdiff_t byte_index = state0_byte_index(integral);
+    if (byte_index < 0)
+        return "ERROR - cm_analog_integrate() - Argument must be in state vector 0\n";
+    if (std::find(intgr_.begin(), intgr_.end(), byte_index) == intgr_.end()) {
+        if (!new_allowed)
+            return "ERROR - cm_analog_integrate() - New integral and not initialization pass\n";
+        intgr_.push_back(byte_index);
+        if (converge(integral) != nullptr)
+            return "ERROR - cm_analog_integrate() - Failure in cm_analog_converge() call\n";
+    }
+
+    const double* ag = integ_.ag;
+    double cur = 0.0;
+    double geq = ag[0];
+    if (integ_.gear) {
+        // cm.c:676-705: the highest order's term first. The state history
+        // holds states 0 to 3; CKTorder never exceeds 2.
+        for (int i = integ_.order; i >= 1; --i) cur += ag[i] * state_at(i, byte_index);
+    } else if (integ_.order == 1) {
+        cur = ag[1] * state_at(1, byte_index);
+    } else {
+        // cm.c:663-669: the trapezoidal rule from the last integral only.
+        cur = -0.5 * ag[0] * state_at(1, byte_index);
+        geq *= 0.5;
+    }
+    *integral = (integrand - cur) / geq;
+    *partial = 1.0 / geq;
+    return nullptr;
+}
+
+// cm_analog_converge (cm.c:333-397)
+const char* MifAnalogLoad::converge(double* state) {
+    const std::ptrdiff_t byte_index = state0_byte_index(state);
+    if (byte_index < 0)
+        return "ERROR - cm_analog_converge() - Argument must be in state vector 0\n";
+    for (const Conv& c : conv_)
+        if (c.byte_index == byte_index) return nullptr;
+    conv_.push_back({byte_index, 1.0e30});
+    return nullptr;
+}
+
+// MIFterr (miftrunc.c:113-243) for each integral of the instance.
+double MifAnalogLoad::trunc(const TruncInputs& in) const {
+    static constexpr double kGearCoeff[] = {.5,           .2222222222,   .1363636364,
+                                            .096,         .07299270073,  .05830903790};
+    static constexpr double kTrapCoeff[] = {.5, .08333333333};
+    double time_step = HUGE_VAL;
+    const int order = in.order;
+    for (std::ptrdiff_t byte_index : intgr_) {
+        const double s0 = state_at(0, byte_index);
+        const double s1 = state_at(1, byte_index);
+        const double volttol = in.abstol + in.reltol * std::fabs(s0 - s1) / in.delta;
+        double chargetol = std::max(std::fabs(s0), std::fabs(s1));
+        chargetol = in.reltol * std::max(chargetol, in.chgtol) / in.delta;
+        const double tol = std::max(volttol, chargetol);
+        double diff[8];
+        double deltmp[8];
+        for (int i = order + 1; i >= 0; i--) diff[i] = state_at(i, byte_index);
+        for (int i = 0; i <= order; i++) deltmp[i] = in.delta_old[i];
+        int j = order;
+        for (;;) {
+            for (int i = 0; i <= j; i++) diff[i] = (diff[i] - diff[i + 1]) / deltmp[i];
+            if (--j < 0) break;
+            for (int i = 0; i <= j; i++) deltmp[i] = deltmp[i + 1] + in.delta_old[i];
+        }
+        const double factor = in.gear ? kGearCoeff[order - 1] : kTrapCoeff[order - 1];
+        double del = in.trtol * tol / std::max(in.abstol, factor * std::fabs(diff[0]));
+        if (order == 2)
+            del = std::sqrt(del);
+        else if (order > 2)
+            del = std::exp(std::log(del) / order);
+        time_step = std::min(time_step, del);
+    }
+    return time_step;
+}
+
+// MIFconvTest (mifconvt.c:86-131)
+bool MifAnalogLoad::conv_test(double reltol, double abstol, bool test) {
+    bool ok = true;
+    for (Conv& c : conv_) {
+        const double value = state_at(0, c.byte_index);
+        if (test && ok) {
+            const double tol =
+                reltol * std::max(std::fabs(value), std::fabs(c.last_value)) + abstol;
+            if (std::fabs(value - c.last_value) > tol) ok = false;
+        }
+        c.last_value = value;
+    }
+    return ok;
+}
+
+void MifAnalogLoad::restart() {
+    for (Block& b : blocks_) b.allocated = false;
+    allocated_.clear();
+    intgr_.clear();
+    conv_.clear();
+    for (int t = 0; t < 4; ++t)
+        if (double* s = slot(t, 0)) std::fill_n(s, num_states_, 0.0);
+    if (inst_.callback) inst_.callback(inst_, kMifCbDestroy);
+    inst_.initialized = false;
+}
+
 void MifAnalogLoad::trace(CallContext& ctx, long mode, int pert) {
     if (EventTraceSink* sink = kernel_.trace_sink())
         sink->analog_call(kernel_, inst_, ctx.circuit(), mode, pert);
@@ -483,6 +616,16 @@ void MifAnalogLoad::trace(CallContext& ctx, long mode, int pert) {
 // MIFload for one instance (mifload.c:176-684).
 void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, NumericMatrix& mat,
                          std::span<double> rhs, NumericMatrix* imag) {
+    load_values(in, rhs_old, mat.data(), imag ? imag->data() : nullptr, 1, rhs);
+}
+
+void MifAnalogLoad::load_ac(const LoadInputs& in, std::vector<double>& ax) {
+    load_values(in, {}, ax.data(), ax.data() + 1, 2, {});
+}
+
+void MifAnalogLoad::load_values(const LoadInputs& in, std::span<const double> rhs_old, double* re,
+                                double* im, std::size_t stride, std::span<double> rhs) {
+    const Values mat{re, im, stride};
     MifInfo& mif = kernel_.mif();
     noncon_ = 0;
     const long mode = in.mode;
@@ -520,6 +663,10 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
     }
     circuit.call_type = CallType::Analog;
     circuit.temperature = in.temp - 273.15;
+    // cm_analog_ramp_factor (cm.c:577-607)
+    if (in.ramptime != 0.0 && (mode & (ckt_mode::kTranOp | ckt_mode::kTran)) &&
+        in.time < in.ramptime)
+        circuit.ramp_factor = in.time / in.ramptime;
     mif.circuit.call_type = CallType::Analog;
 
     // mifload.c:247-256
@@ -655,8 +802,8 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
             if (anal_type == Analysis::Ac) {
                 add(mat, c.o[0], -ac_gain.real());
                 add(mat, c.o[1], ac_gain.real());
-                add_im(imag, c.o[0], -ac_gain.imag());
-                add_im(imag, c.o[1], ac_gain.imag());
+                add_im(mat, c.o[0], -ac_gain.imag());
+                add_im(mat, c.o[1], ac_gain.imag());
             } else {
                 add(mat, c.o[0], -partial);
                 add(mat, c.o[1], partial);
@@ -667,8 +814,8 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
             if (anal_type == Analysis::Ac) {
                 add(mat, c.o[0], ac_gain.real());
                 add(mat, c.o[1], -ac_gain.real());
-                add_im(imag, c.o[0], ac_gain.imag());
-                add_im(imag, c.o[1], -ac_gain.imag());
+                add_im(mat, c.o[0], ac_gain.imag());
+                add_im(mat, c.o[1], -ac_gain.imag());
             } else {
                 add(mat, c.o[0], partial);
                 add(mat, c.o[1], -partial);
@@ -683,10 +830,10 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
                 add(mat, c.o[1], -ac_gain.real());
                 add(mat, c.o[2], -ac_gain.real());
                 add(mat, c.o[3], ac_gain.real());
-                add_im(imag, c.o[0], ac_gain.imag());
-                add_im(imag, c.o[1], -ac_gain.imag());
-                add_im(imag, c.o[2], -ac_gain.imag());
-                add_im(imag, c.o[3], ac_gain.imag());
+                add_im(mat, c.o[0], ac_gain.imag());
+                add_im(mat, c.o[1], -ac_gain.imag());
+                add_im(mat, c.o[2], -ac_gain.imag());
+                add_im(mat, c.o[3], ac_gain.imag());
             } else {
                 add(mat, c.o[0], partial);
                 add(mat, c.o[1], -partial);
@@ -700,7 +847,7 @@ void MifAnalogLoad::load(const LoadInputs& in, std::span<const double> rhs_old, 
         case MifCntlSrcType::Icvs:
             if (anal_type == Analysis::Ac) {
                 add(mat, c.o[0], -ac_gain.real());
-                add_im(imag, c.o[0], -ac_gain.imag());
+                add_im(mat, c.o[0], -ac_gain.imag());
             } else {
                 add(mat, c.o[0], -partial);
                 add_rhs(rhs, out.branch, -(partial * cntl_input));

@@ -1,12 +1,13 @@
-// The analog code models gain and summer as MIF devices (see the header).
+// The analog code models as MIF devices (see the header).
 #include "devices/xspice_analog/xspice_analog.hpp"
 
-#include "core/ckt_mode.hpp"
 #include "core/circuit.hpp"  // tls_integrator_ctx, Circuit
 #include "event/elaborate.hpp"
 #include "parser/xspice_a_card.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,12 +16,54 @@ namespace neospice {
 
 namespace xspice_analog {
 
-std::unique_ptr<event::EventModel> make_model(std::string_view spice_model_name) {
-    std::string name(spice_model_name);
-    for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (name == "gain") return make_gain();
-    if (name == "summer") return make_summer();
+namespace {
+
+struct ModelEntry {
+    const char* name;
+    NgspiceDeviceType type;
+    std::unique_ptr<event::EventModel> (*make)();  // null without a translation
+};
+
+constexpr ModelEntry kModels[] = {
+#define XSPICE_ANALOG_MODEL(name, type, factory) {name, NgspiceDeviceType::type, factory},
+#define XSPICE_ANALOG_MODEL_MISSING(name, type) {name, NgspiceDeviceType::type, nullptr},
+#include "devices/xspice_analog/models.def"
+#undef XSPICE_ANALOG_MODEL
+#undef XSPICE_ANALOG_MODEL_MISSING
+};
+
+const ModelEntry* find_model(std::string_view spice_model_name) {
+    for (const ModelEntry& m : kModels) {
+        const std::string_view name = m.name;
+        if (std::equal(name.begin(), name.end(), spice_model_name.begin(), spice_model_name.end(),
+                       [](char a, char b) {
+                           return a == static_cast<char>(
+                                           std::tolower(static_cast<unsigned char>(b)));
+                       }))
+            return &m;
+    }
     return nullptr;
+}
+
+}  // namespace
+
+std::unique_ptr<event::EventModel> make_model(std::string_view spice_model_name) {
+    const ModelEntry* m = find_model(spice_model_name);
+    return m && m->make ? m->make() : nullptr;
+}
+
+NgspiceDeviceType device_type_for(std::string_view spice_model_name) {
+    const ModelEntry* m = find_model(spice_model_name);
+    return m ? m->type : NgspiceDeviceType::unknown;
+}
+
+bool is_analog_model(std::string_view spice_model_name) {
+    return find_model(spice_model_name) != nullptr;
+}
+
+bool has_translation(std::string_view spice_model_name) {
+    const ModelEntry* m = find_model(spice_model_name);
+    return m && m->make;
 }
 
 }  // namespace xspice_analog
@@ -67,7 +110,7 @@ std::unique_ptr<XspiceAnalogModelDevice> XspiceAnalogModelDevice::create(
     const xspice::AInstance& a, const xspice::AModel& model,
     std::shared_ptr<event::Elaboration> elaboration,
     const std::function<int32_t(const std::string&)>& analog_node) {
-    const NgspiceDeviceType type = XspiceHybridDevice::device_type_for(model.type);
+    const NgspiceDeviceType type = xspice_analog::device_type_for(model.type);
     std::unique_ptr<event::EventModel> em = xspice_analog::make_model(model.type);
     if (!em || type == NgspiceDeviceType::unknown || !model.spec) return nullptr;
     const event::models::CodeModelSpec& spec = *model.spec;
@@ -197,10 +240,6 @@ XspiceAnalogModelDevice::XspiceAnalogModelDevice(std::string name, std::shared_p
     set_keep_alive(std::move(owned));
 }
 
-bool XspiceAnalogModelDevice::publishes_analysis() const {
-    return adapter().kernel().counts().num_insts == 0;
-}
-
 void XspiceAnalogModelDevice::declare_internal_nodes(Circuit& ckt) {
     // CKTfndBranch (mifsetup.c:368-377): the source of each %vnam input.
     for (std::size_t c = 0; c < owned_->vsource_name.size(); ++c)
@@ -214,18 +253,43 @@ void XspiceAnalogModelDevice::declare_internal_nodes(Circuit& ckt) {
 
 void XspiceAnalogModelDevice::evaluate(const std::vector<double>& voltages, NumericMatrix& mat,
                                        std::span<double> rhs) {
-    if (publishes_analysis()) {
-        const long mode = tls_integrator_ctx ? tls_integrator_ctx->mode : 0;
-        adapter().kernel().mif().circuit.anal_type =
-            (mode & MODETRAN_BIT) ? event::Analysis::Tran : event::Analysis::Dc;
+    // Without event instances and outside a transient, whose driver attaches
+    // the breakpoint services, no driver publishes the analysis type.
+    event::EventKernel& kernel = adapter().kernel();
+    if (kernel.counts().num_insts == 0 && kernel.analog_services() == nullptr)
+        kernel.mif().circuit.anal_type = event::Analysis::Dc;
+    if (const IntegratorCtx* ctx = tls_integrator_ctx) {
+        event::MifAnalogLoad::IntegratorState integ;
+        integ.order = ctx->order;
+        integ.gear = ctx->integrate_method == 1;
+        std::copy_n(ctx->ag, 7, integ.ag);
+        adapter().set_integrator(integ);
     }
     XspiceHybridDevice::evaluate(voltages, mat, rhs);
 }
 
-void XspiceAnalogModelDevice::ac_stamp(const std::vector<double>& voltages, NumericMatrix& G,
-                                       NumericMatrix& C) {
-    if (publishes_analysis()) adapter().kernel().mif().circuit.anal_type = event::Analysis::Ac;
-    XspiceHybridDevice::ac_stamp(voltages, G, C);
+bool XspiceAnalogModelDevice::ac_stamp_freq(double omega, std::vector<double>& ax, int32_t /*nnz*/,
+                                            std::vector<std::complex<double>>& /*ac_rhs*/) {
+    if (adapter().kernel().mif().circuit.anal_type != event::Analysis::Ac) return false;
+    event::MifAnalogLoad::LoadInputs in = ac_load_inputs();
+    in.omega = omega;  // CKTomega
+    adapter().load_ac(in, ax);
+    return true;
+}
+
+double XspiceAnalogModelDevice::compute_trunc(const IntegratorCtx& ctx,
+                                              const SimOptions& opts) const {
+    if (!adapter().has_integrals()) return HUGE_VAL;
+    event::MifAnalogLoad::TruncInputs in;
+    in.order = ctx.order;
+    in.gear = ctx.integrate_method == 1;
+    in.delta = ctx.delta;
+    std::copy_n(ctx.delta_old, 7, in.delta_old);
+    in.reltol = opts.reltol;
+    in.abstol = opts.abstol;
+    in.chgtol = opts.chgtol;
+    in.trtol = opts.trtol;
+    return adapter().trunc(in);
 }
 
 int32_t XspiceAnalogModelDevice::branch_index() const {

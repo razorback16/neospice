@@ -44,9 +44,16 @@ enum class NgspiceDeviceType {
     xspice_xfer,        // E/G FREQ
     xspice_aswitch,     // PSpice-mode ISWITCH
     xspice_pswitch,     // PSpice-mode VSWITCH
-    // XSPICE analog code models built from A cards (devices/xspice_analog).
-    xspice_gain,
-    xspice_summer,
+    // XSPICE analog code models built from A cards (devices/xspice_analog),
+    // analog.cm then xtradev.cm in modpath.lst order.
+    xspice_climit, xspice_divide, xspice_d_dt, xspice_gain, xspice_hyst,
+    xspice_ilimit, xspice_int, xspice_limit, xspice_mult,
+    xspice_multi_input_pwl, xspice_oneshot, xspice_sine, xspice_slew,
+    xspice_square, xspice_summer, xspice_s_xfer, xspice_triangle,
+    xspice_file_source, xspice_delay, xspice_pwlts, xspice_astate, xspice_ota,
+    xspice_capacitor, xspice_cmeter, xspice_core, xspice_inductor,
+    xspice_lcouple, xspice_lmeter, xspice_potentiometer, xspice_zener,
+    xspice_memristor, xspice_sidiode, xspice_seegenerator,
     // XSPICE hybrid code models (devices/xspice_hybrid).
     xspice_adc_bridge,
     xspice_dac_bridge,
@@ -140,6 +147,23 @@ public:
     /// an A instance, not off its static_devices[] slot, so retuning the slot
     /// for load-ordering reasons must not silently change the trtol rule.
     virtual bool is_xspice_a_device() const { return false; }
+
+    /// True for a device that ngspice 47 loads with MIFload and tests with
+    /// MIFconvTest (devices/xspice_hybrid, devices/xspice_analog). Its loads
+    /// follow the device load order (once per code-model type, once per
+    /// CKTload), and Newton runs its convergence test per type.
+    virtual bool is_code_model_device() const { return false; }
+    /// The device's part of MIFconvTest (mifconvt.c:86-131): tests the
+    /// states registered with cm_analog_converge against their last values
+    /// and makes the current values the last ones. `test` is false once an
+    /// earlier state of the same type has failed; the values still rotate.
+    /// Returns false when a tested state has not converged.
+    virtual bool code_model_conv_test(double /*reltol*/, double /*abstol*/, bool /*test*/) {
+        return true;
+    }
+    /// MIFunsetup and MIFsetup of a new job (CKTdoJob): the next load is the
+    /// INIT call again.
+    virtual void code_model_restart() {}
 
     /// Called by Circuit::finalize() before branch assignment and sparsity
     /// build. Devices that need internal MNA nodes (e.g. BSIM4 resistance

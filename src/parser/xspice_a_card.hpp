@@ -164,10 +164,11 @@ void apply_param_defaults(AModel& model, const std::vector<const AInstance*>& in
 // input that neospice cannot build.
 bool is_ngspice_code_model(std::string_view type);
 
-// The analog code models that ngspice 47's compatibility translations write
-// and that neospice simulates with its own devices (pwl, xfer, aswitch,
-// pswitch, spice2poly), generated into xspice_lowered_specs.cpp by
-// tools/ifspec_to_cpp.py --set lowered. Null for any other name.
+// The interface tables of spice2poly and of the analog code models
+// (xspice/icm/analog, xspice/icm/xtradev), generated into
+// xspice_lowered_specs.cpp by tools/ifspec_to_cpp.py --set lowered, whether
+// neospice translates the model or not (devices/xspice_analog/models.def).
+// Null for any other name.
 const CodeModelSpec* find_lowered_code_model(std::string_view type);
 extern const CodeModelSpec* const kLoweredCodeModelSpecs[];
 extern const std::size_t kLoweredCodeModelSpecCount;

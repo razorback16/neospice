@@ -3620,8 +3620,9 @@ static bool is_spice_device_model_type(const std::string& type) {
 // MIF_INP2A and MIFgetMod do; the parameters still null take the ifspec
 // defaults (MIFsetup), and the instance becomes the same device the
 // translation builds. Port types and parameters outside what that device
-// models stop the deck with a message that names them. The analog code
-// models gain and summer become MIF devices (devices/xspice_analog).
+// models stop the deck with a message that names them. The other analog code
+// models become MIF devices (devices/xspice_analog/models.def); one without
+// a translation stops the deck.
 static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
                                  const xspice::AInstance& inst, xspice::AModel model,
                                  const std::string& code_model, const std::string& where) {
@@ -3653,12 +3654,12 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
     const auto current = [](PortType t) {
         return t == PortType::Current || t == PortType::DiffCurrent;
     };
-    const xspice::APort& in = inst.conn[0].port[0];
-    const xspice::APort& out = inst.conn[1].port[0];
     if (state.hierarchical_designators.count(to_lower(name)) == 0 && line.designator_pos != 0)
         state.hierarchical_designators[to_lower(name)] = line.designator_pos;
 
     if (code_model == "pwl") {
+        const xspice::APort& in = inst.conn[0].port[0];
+        const xspice::APort& out = inst.conn[1].port[0];
         if (!voltage(in.type) || !voltage(out.type))
             refuse("neospice models the pwl code model with a voltage input and a voltage "
                    "output (%v, %vd), not the port types '%" + in.type_str + "' and '%" +
@@ -3673,6 +3674,8 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
         return;
     }
     if (code_model == "xfer") {
+        const xspice::APort& in = inst.conn[0].port[0];
+        const xspice::APort& out = inst.conn[1].port[0];
         if (!voltage(in.type) || !(voltage(out.type) || current(out.type)))
             refuse("neospice models the xfer code model with a voltage input, not the port "
                    "type '%" + in.type_str + "'");
@@ -3686,7 +3689,7 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
             param("db").element[0].bvalue, param("rad").element[0].bvalue));
         return;
     }
-    if (code_model == "gain" || code_model == "summer") {
+    if (xspice_analog::has_translation(code_model)) {
         // MIFload instances (devices/xspice_analog) on the run's event
         // kernel, which a later event A card shares; every port type the
         // ifspec allows.
@@ -3698,6 +3701,9 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
             [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); }));
         return;
     }
+    if (xspice_analog::is_analog_model(code_model) && code_model != "aswitch" &&
+        code_model != "pswitch")
+        refuse("neospice does not implement the code model '" + code_model + "'");
     // aswitch, pswitch, spice2poly: the devices model the fixed parameter
     // sets the PSpice switch and POLY translations write, not a free card.
     refuse("neospice builds the " + code_model +

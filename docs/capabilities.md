@@ -78,7 +78,7 @@ departs from 47 on purpose is listed in
 | XSPICE `A` cards | Read with 47's grammar (port lists, `[ ]` vectors, `~`, `%` port types, `null`) and bound to their `.model` card. Errors use 47's messages. |
 | Digital code models (30) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`, `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`, `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut`, `d_pwm` |
 | Real-valued code models (4) | `d_to_real`, `real_delay`, `real_gain`, `real_to_v` |
-| Analog code models | `gain` and `summer`; `pwl` and `xfer` with voltage ports (and a current output for `xfer`) |
+| Analog code models | `gain`, `summer`, `int`, `d_dt` and `limit` with every port type, in circuits with or without event instances; `pwl` and `xfer` with voltage ports (and a current output for `xfer`) |
 | PSpice `U` primitives | In PSpice mode (`ps`, `psa`), translated to XSPICE `A` cards as 47 does; see [PSpice U devices](source-compatibility.md#pspice-u-devices). Outside PSpice mode they are refused. |
 | Nodes shared by event and analog cards | 47's automatic bridge, with the same card names and order, `vcc` from the global `.param vcc` (else 3.3), and the `auto_bridge*` and `no_auto_bridge_family` variables |
 
@@ -106,7 +106,7 @@ Other points:
 - The XSPICE options `maxopalter`, `maxevtiter`, `noopalter`, `ramptime`,
   `convlimit`, `convstep`, `convabsstep` and `autopartial`, and the
   variables `xtrtol` and `digital_delay_type`, apply to circuits with event
-  instances.
+  instances or analog code models.
 
 #### Not supported
 
@@ -115,7 +115,7 @@ These stop with `UnsupportedInputError` unless noted:
 - `.control` blocks, and with them the event outputs that only they reach
   (`eprvcd` VCD files, `edisplay`, `esave`). Use `--events` or `--eprint`
   instead.
-- `.pz` of a circuit with event instances.
+- `.pz` of a circuit with event instances or analog code models.
 - AC and noise of a circuit with a `hertz`-dependent parameter (47 solves
   the operating point again at every frequency).
 - The incremental AC re-solve of a circuit with event instances.
@@ -153,7 +153,7 @@ Analog results follow 47's vector list:
 - The raw file uses 47's order and labels. 47 shortens a name at `#branch`,
   so two DAC outputs both appear as `i(auto_dac3)`. A purely digital `.op`
   writes a plot with no variables.
-- A circuit whose only code models are `gain` and `summer` also gets 47's
+- A circuit whose only code models are analog ones also gets 47's
   order and names: the output branch is `i(a1)`, and the current input of a
   `%i` or `%id` port is `v(a1#ibranch_0_0)`.
 

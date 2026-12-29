@@ -511,10 +511,18 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
                                   sim_status);
         }
     } else {
+        const std::size_t first_message = event::message_count(ckt);
         result = ckt_op(ckt, *solver, solution, uic_bit | MODEDCOP_BIT | MODEINITJCT_BIT,
                         uic_bit | MODEDCOP_BIT | MODEINITFLOAT_BIT, sim_status,
                         reuse ? reuse->dc_workspace.get() : nullptr, first_iter_mode);
         ckt.set_job_rhs_old(solution);
+        if (result.converged && ckt.has_code_model_devices()) {
+            // dcop.c:89-121: CKTload in MODEINITSMSIG before the dump. It
+            // calls the code models once more, which can keep state.
+            ckt.integrator_ctx.mode = uic_bit | MODEDCOP_BIT | MODEINITSMSIG_BIT;
+            event::ckt_load(ckt, solution);
+        }
+        event::append_messages(ckt, first_message, sim_status);
         if (!result.converged && !ckt.options.no_throw)
             throw SimulationError("DC operating point failed to converge", sim_status);
     }
@@ -656,6 +664,8 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
     std::vector<SweepLevel> levels = resolve_levels(ckt, params);
     const int nest_level = static_cast<int>(levels.size()) - 1;
 
+    const std::size_t first_message = event::message_count(ckt);
+
     std::vector<ASRCDevice*> asources = behavioral_sources(ckt);
     SourceTime saved_time{asources, ckt.integrator_ctx.current_time};
     RestoreSweep restore{levels, saved_time, ckt};
@@ -771,6 +781,7 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
 
     auto t_end = std::chrono::steady_clock::now();
     sweep_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
+    event::append_messages(ckt, first_message, sweep_result.status);
 
     return sweep_result;
 }

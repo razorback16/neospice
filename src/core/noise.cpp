@@ -208,9 +208,15 @@ NoiseResult solve_noise(Circuit& ckt,
             IntegratorCtxGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
             ~IntegratorCtxGuard()                      { tls_integrator_ctx = nullptr; }
         } guard(ckt.integrator_ctx);
-        for (auto& dev : ckt.devices()) {
-            dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+        if (ckt.has_code_model_devices()) {
+            // MIFload acts once per code-model type and once per CKTload.
+            for (Device* dev : ckt.device_load_order())
+                dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+        } else {
+            for (auto& dev : ckt.devices())
+                dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
         }
+        event::publish_small_signal(ckt, true);
     }
 
     // ---------------------------------------------------------------
@@ -319,8 +325,12 @@ NoiseResult solve_noise(Circuit& ckt,
         // Use the same frequency-dependent admittance as AC. Deterministic
         // AC-source amplitudes are excluded: noise gain uses its unit input
         // excitation and the adjoint uses a unit output excitation below.
-        for (auto& dev : ckt.devices())
-            dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
+        if (ckt.has_code_model_devices()) {
+            for (Device* dev : ckt.device_load_order())
+                dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
+        } else {
+            for (auto& dev : ckt.devices()) dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
+        }
 
         if (fi == 0) {
             solver->numeric_complex(pattern, ax);

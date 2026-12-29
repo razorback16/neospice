@@ -3,6 +3,7 @@
 #include "devices/xspice_hybrid/xspice_hybrid.hpp"
 
 #include "core/circuit.hpp"  // tls_integrator_ctx, Circuit
+#include "devices/xspice_analog/xspice_analog.hpp"
 
 #include <cctype>
 #include <cmath>
@@ -20,9 +21,7 @@ NgspiceDeviceType XspiceHybridDevice::device_type_for(std::string_view spice_mod
     if (name == "d_osc") return NgspiceDeviceType::xspice_d_osc;
     if (name == "d_pwm") return NgspiceDeviceType::xspice_d_pwm;
     if (name == "real_to_v") return NgspiceDeviceType::xspice_real_to_v;
-    if (name == "gain") return NgspiceDeviceType::xspice_gain;
-    if (name == "summer") return NgspiceDeviceType::xspice_summer;
-    return NgspiceDeviceType::unknown;
+    return xspice_analog::device_type_for(name);
 }
 
 XspiceHybridDevice::XspiceHybridDevice(std::string name, event::EventKernel& kernel,
@@ -103,7 +102,10 @@ event::MifAnalogLoad::LoadInputs XspiceHybridDevice::load_inputs() const {
         in.time = ctx->current_time;
         for (int i = 0; i < 7; ++i) in.delta_old[i] = ctx->delta_old[i];
         in.omega = 2.0 * M_PI * ctx->ac_freq;  // CKTomega; ac_freq is in hertz
-        if (ctx->options) in.temp = ctx->options->temp;
+        if (ctx->options) {
+            in.temp = ctx->options->temp;
+            in.ramptime = ctx->options->ramptime;
+        }
     }
     // CKTstep and CKTfinalTime (mifload.c:211-214): the event transient
     // publishes TSTEP and TSTOP, and OPtran its opstepsize as CKTstep
@@ -114,6 +116,16 @@ event::MifAnalogLoad::LoadInputs XspiceHybridDevice::load_inputs() const {
     in.final_time = host.final_time;
     in.type_leader = type_leader_;
     in.pass_trailer = pass_trailer_;
+    return in;
+}
+
+event::MifAnalogLoad::LoadInputs XspiceHybridDevice::ac_load_inputs() const {
+    event::MifAnalogLoad::LoadInputs in = load_inputs();
+    if (tls_integrator_ctx == nullptr) {
+        const event::HostState& host = adapter_.kernel().host();
+        in.mode = host.mode;
+        in.temp = host.temp;
+    }
     return in;
 }
 
@@ -147,12 +159,7 @@ void XspiceHybridDevice::evaluate(const std::vector<double>& voltages, NumericMa
 void XspiceHybridDevice::ac_stamp(const std::vector<double>& voltages, NumericMatrix& G,
                                   NumericMatrix& /*C*/) {
     if (adapter_.kernel().mif().circuit.anal_type != event::Analysis::Ac) return;
-    event::MifAnalogLoad::LoadInputs in = load_inputs();
-    if (tls_integrator_ctx == nullptr) {
-        const event::HostState& host = adapter_.kernel().host();
-        in.mode = host.mode;
-        in.temp = host.temp;
-    }
+    const event::MifAnalogLoad::LoadInputs in = ac_load_inputs();
     std::vector<double> rhs(voltages.size(), 0.0);
     adapter_.load(in, std::span<const double>(voltages.data(), voltages.size()), G,
                   std::span<double>(rhs.data(), rhs.size()));

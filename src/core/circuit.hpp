@@ -438,6 +438,13 @@ public:
     /// ckt->evt->counts.num_insts != 0: the circuit has event instances, so
     /// the analysis drivers make the XSPICE event calls.
     bool has_event_instances() const;
+    /// The circuit has a device that ngspice 47 loads with MIFload
+    /// (Device::is_code_model_device).
+    bool has_code_model_devices() const { return has_code_model_devices_; }
+    /// The transient analyses run the XSPICE blocks of DCtran and OPtran
+    /// (temporary breakpoints, the event calls): the circuit has event
+    /// instances or code-model devices.
+    bool runs_xspice_blocks() const;
 
     // Default construct / destruct / move defined in .cpp so that
     // ModelCardHolder's vtable is emitted in a single TU.
@@ -515,6 +522,7 @@ private:
 
     std::vector<std::unique_ptr<Device>> devices_;
     std::vector<Device*> device_load_order_;
+    bool has_code_model_devices_ = false;
     // Owns model card instances for the lifetime of the Circuit so
     // device non-owning model_ pointers stay valid.
     std::vector<std::unique_ptr<ModelCardHolder>> model_cards_;

@@ -101,9 +101,10 @@ double transient_max_step(double tstep, double tstop, double tstart, double tmax
 
 TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
                                 bool uic, double tstart, double tmax) {
-    // A circuit with XSPICE event instances runs the event transient
-    // (core/transient_events.cpp); the loop below is the analog one.
-    if (ckt.has_event_instances())
+    // A circuit with XSPICE event instances or code-model devices runs the
+    // transient with DCtran's XSPICE blocks (core/transient_events.cpp); the
+    // loop below is the analog one.
+    if (ckt.runs_xspice_blocks())
         return solve_transient_events(ckt, tstep, tstop, uic, tstart, tmax);
     auto t_start = std::chrono::steady_clock::now();
     int total_newton_iters = 0;

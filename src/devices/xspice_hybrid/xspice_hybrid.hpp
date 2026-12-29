@@ -31,8 +31,8 @@ namespace neospice {
 
 class XspiceHybridDevice : public Device {
 public:
-    // The device type of a hybrid code model by SPICE model name, or
-    // NgspiceDeviceType::unknown when the model is not a hybrid with a slot.
+    // The device type of a hybrid or analog code model by SPICE model name,
+    // or NgspiceDeviceType::unknown when the model has no analog side.
     static NgspiceDeviceType device_type_for(std::string_view spice_model_name);
 
     // `inst` must already be registered in `kernel` (EVTtermInsert) and must
@@ -44,6 +44,7 @@ public:
     NgspiceDeviceType ngspice_device_type() const override { return type_; }
     std::string device_type() const override { return "A"; }
     bool is_xspice_a_device() const override { return true; }
+    bool is_code_model_device() const override { return true; }
     bool is_nonlinear() const override { return true; }
 
     std::vector<int32_t> external_nodes() const override { return adapter_.analog_nodes(); }
@@ -108,6 +109,11 @@ public:
     // Keeps the owner of the kernel and the MifInstance (event/elaborate.hpp)
     // alive until the adapter is gone; declared before it, so released after.
     void set_keep_alive(std::shared_ptr<const void> owner) { keep_alive_ = std::move(owner); }
+
+protected:
+    // load_inputs() for a load of the AC analysis outside an integrator
+    // context: CKTmode and CKTtemp come from the kernel's host state.
+    event::MifAnalogLoad::LoadInputs ac_load_inputs() const;
 
 private:
     std::shared_ptr<const void> keep_alive_;

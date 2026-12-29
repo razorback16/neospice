@@ -7,6 +7,7 @@
 #include "devices/xspice_hybrid/xspice_hybrid.hpp"
 #include "event/models/digital/factory.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -737,7 +738,13 @@ void Elaboration::finish(Circuit& ckt, std::unordered_map<std::string, AModel>& 
 
     // EVTinit (spiceif.c:200-207, evtinit.c:82-121).
     kernel.init();
-    if (kernel.counts().num_insts == 0) return;
+    // The analog code models of a circuit without event instances read the
+    // same options and run on the same kernel.
+    const bool has_mif_device =
+        kernel.counts().num_insts != 0 ||
+        std::any_of(ckt.devices().begin(), ckt.devices().end(),
+                    [](const auto& dev) { return dev->is_code_model_device(); });
+    if (!has_mif_device) return;
 
     // Front-end variables the event code reads with cp_getvar: the gate
     // models' digital_delay_type (icm/dlmain.c:597-614, cm_getvar CP_NUM),

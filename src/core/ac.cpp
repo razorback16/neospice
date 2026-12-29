@@ -146,7 +146,10 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         // small-signal load runs on the zeroed solution vector.
         dc_solution.assign(n, 0.0);
     } else if (const auto* cached_op = ckt.operating_point();
-        cached_op && static_cast<int32_t>(cached_op->size()) == n) {
+        !ckt.has_code_model_devices() && cached_op &&
+        static_cast<int32_t>(cached_op->size()) == n) {
+        // A code model keeps state of its own, so its operating point is
+        // always solved again, as ACan does (acan.c:130-133).
         dc_solution = *cached_op;
     } else {
         auto dc = reuse ? re_solve_dc(ckt) : solve_dc(ckt);
@@ -188,9 +191,15 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
             IntegratorCtxGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
             ~IntegratorCtxGuard()                      { tls_integrator_ctx = nullptr; }
         } guard(ckt.integrator_ctx);
-        for (auto& dev : ckt.devices()) {
-            dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+        if (ckt.has_code_model_devices()) {
+            // MIFload acts once per code-model type and once per CKTload.
+            for (Device* dev : ckt.device_load_order())
+                dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+        } else {
+            for (auto& dev : ckt.devices())
+                dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
         }
+        event::publish_small_signal(ckt, false);
     }
 
     // 3. Build G and C matrices using the DC sparsity pattern
@@ -338,8 +347,10 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         }
 
         // Per-frequency device stamps (e.g. transmission line cross-port coupling)
-        for (auto& dev : ckt.devices()) {
-            dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
+        if (ckt.has_code_model_devices()) {
+            for (Device* dev : ckt.device_load_order()) dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
+        } else {
+            for (auto& dev : ckt.devices()) dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
         }
 
         if (fi == 0 && (!reuse || !reuse->ac_ready)) {

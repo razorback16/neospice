@@ -1,7 +1,8 @@
 // The analog side of a hybrid XSPICE instance: MIFsetup and MIFload of
 // ngspice 47 (xspice/mif/mifsetup.c, mifload.c) for one MifInstance, and the
 // analog state services of cm.c (cm_analog_alloc, cm_analog_get_ptr,
-// cm_analog_not_converged).
+// cm_analog_integrate, cm_analog_converge, cm_analog_not_converged), with
+// MIFtrunc and MIFconvTest on the states registered there.
 //
 // ngspice calls MIFload once per code-model type; it loops over the
 // instances of that type. neospice loads devices one by one, so one
@@ -32,6 +33,7 @@
 #include "event/kernel.hpp"
 #include "event/model.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -110,6 +112,7 @@ public:
         double step = 0.0;           // CKTstep
         double final_time = 0.0;     // CKTfinalTime
         double omega = 0.0;          // CKTomega
+        double ramptime = 0.0;       // ckt->enh->ramp.ramptime
         bool type_leader = true;
         bool pass_trailer = true;
     };
@@ -119,6 +122,10 @@ public:
     // imaginary parts to `imag` (dropped when it is null).
     void load(const LoadInputs& in, std::span<const double> rhs_old, NumericMatrix& mat,
               std::span<double> rhs, NumericMatrix* imag = nullptr);
+    // The same load of an AC analysis into an interleaved complex value
+    // array (re at 2k, im at 2k+1 of pattern offset k). Neither the previous
+    // solution nor the right-hand side takes part in an AC load.
+    void load_ac(const LoadInputs& in, std::vector<double>& ax);
 
     // CKTnoncon increments of the last load: inputs clipped by convergence
     // limiting and cm_analog_not_converged calls.
@@ -128,6 +135,37 @@ public:
     const char* alloc(int tag, int bytes) override;
     void* get_ptr(int tag, int timepoint, const char*& errmsg) override;
     void not_converged() override { ++noncon_; }
+    const char* integrate(double integrand, double* integral, double* partial,
+                          bool new_allowed) override;
+    const char* converge(double* state) override;
+
+    // ---- the integrals and convergence items the model registered
+    // The order, method and coefficients cm_static_integrate reads (CKTorder,
+    // CKTintegrateMethod, CKTag); set by the owner before a transient load.
+    struct IntegratorState {
+        int order = 1;
+        bool gear = false;
+        double ag[7] = {0, 0, 0, 0, 0, 0, 0};
+    };
+    void set_integrator(const IntegratorState& s) { integ_ = s; }
+    // MIFtrunc (xspice/mif/miftrunc.c) for the instance: the smallest step
+    // of its integrals, HUGE_VAL without one.
+    struct TruncInputs {
+        int order = 1;
+        bool gear = false;
+        double delta = 0.0;
+        double delta_old[7] = {0, 0, 0, 0, 0, 0, 0};
+        double reltol = 1e-3, abstol = 1e-12, chgtol = 1e-14, trtol = 7.0;
+    };
+    double trunc(const TruncInputs& in) const;
+    bool has_integrals() const { return !intgr_.empty(); }
+    // MIFconvTest (mifconvt.c:86-131) for the instance: see
+    // Device::code_model_conv_test.
+    bool conv_test(double reltol, double abstol, bool test);
+    // MIFunsetup (mifsetup.c:480-585) and the CKTsetup after it, for a new
+    // job: the model's state blocks, integrals and convergence items are
+    // released, its callback is called, and the next load is the INIT call.
+    void restart();
 
     // The local slot of a port's old input (-1 for non-analog inputs).
     int32_t old_input_slot(int conn, int port) const;
@@ -203,10 +241,27 @@ private:
     double* states_[4] = {nullptr, nullptr, nullptr, nullptr};
     int32_t base_ = 0;
     int noncon_ = 0;
+    // Mif_Intgr_t and Mif_Conv_t (mifdefs.h), with byte offsets from the
+    // instance's first state.
+    struct Conv {
+        std::ptrdiff_t byte_index;
+        double last_value;
+    };
+    std::vector<std::ptrdiff_t> intgr_;
+    std::vector<Conv> conv_;
+    IntegratorState integ_;
 
     double* slot(int timepoint, int32_t local) const {
         return states_[timepoint] ? states_[timepoint] + base_ + local : nullptr;
     }
+    // The offset of a pointer into state vector 0 of the instance, or -1.
+    std::ptrdiff_t state0_byte_index(const double* p) const;
+    double state_at(int timepoint, std::ptrdiff_t byte_index) const;
+    // The MIFload body on value arrays: entry k of the real part at
+    // re[k * stride], of the imaginary part at im[k * stride] (dropped when
+    // null).
+    void load_values(const LoadInputs& in, std::span<const double> rhs_old, double* re,
+                     double* im, std::size_t stride, std::span<double> rhs);
     void auto_partial(CallContext& ctx, long mode);
     void trace(CallContext& ctx, long mode, int pert);
 };

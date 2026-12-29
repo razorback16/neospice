@@ -55,9 +55,16 @@
 // cm_analog_get_ptr(tag, timepoint)    -> ctx.analog_get_ptr(tag, timepoint)
 // cm_analog_not_converged()            -> ctx.analog_not_converged()
 // cm_analog_auto_partial()             -> ctx.analog_auto_partial()
-// cm_smooth_discontinuity(...)         -> CallContext::smooth_discontinuity(...)
-// cm_irreversible / cm_analog_integrate / cm_analog_converge
-//                                      -> not implemented (no in-scope model).
+// cm_analog_integrate(x, y, partial)   -> ctx.analog_integrate(x, y, partial)
+// cm_analog_converge(state)            -> ctx.analog_converge(state)
+// cm_analog_ramp_factor()              -> ctx.analog_ramp_factor()
+// cm_smooth_corner, cm_smooth_discontinuity, cm_smooth_pwl, cm_climit_fcn,
+// cm_complex_set/add/subtract/multiply/divide
+//                                      -> static CallContext::smooth_corner(...) and so on,
+//                                         with std::complex<double> for Mif_Complex_t;
+//                                         climit_fcn and complex_divide are members, for
+//                                         their messages
+// cm_irreversible                      -> not implemented (no in-scope model).
 // The analog state functions act on MifInstance::analog_state, which the
 // analog adapter (event/mif_analog_load.hpp) binds.
 //
@@ -238,6 +245,12 @@ public:
     virtual void* get_ptr(int tag, int timepoint, const char*& errmsg) = 0;
     // cm_analog_not_converged (cm.c:649-652): CKTnoncon++.
     virtual void not_converged() = 0;
+    // cm_analog_integrate (cm.c:213-320) and cm_analog_converge (cm.c:333-
+    // 397) after their analysis-type test. Return the C error message or
+    // nullptr. `new_allowed` is g_mif_info.circuit.anal_init.
+    virtual const char* integrate(double integrand, double* integral, double* partial,
+                                  bool new_allowed) = 0;
+    virtual const char* converge(double* state) = 0;
 };
 
 // MIFinstance (mifdefs.h) as far as the event kernel and the models use it.
@@ -253,8 +266,9 @@ struct MifInstance {
     bool event_driven = false;        // has an event connection
     bool irreversible = false;        // cm_irreversible (not used before d_cosim)
     int inst_index = 0;               // MIFinit_inst sets 0 (mif_inp2.c:686)
-    // Mif_Callback_t: called with MIF_CB_DESTROY by MIFdestroy. Not used by
-    // the in-scope models; kept so translations can register one.
+    // Mif_Callback_t: called with kMifCbDestroy when the analog adapter ends
+    // (MIFdelete) and before a new job (MIFunsetup). A model that keeps its
+    // memory in MifInstVarData::storage or `svalue` needs none.
     void (*callback)(MifInstance&, int reason) = nullptr;
     // Analog state of a hybrid (here->state, cm.c:107-141), bound by the
     // analog adapter. Null for instances without one.
@@ -277,6 +291,9 @@ struct MifCircuitData {
     double t[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     double tstep = 0.0;
     double tstop = 0.0;
+    // Not in Mif_Circ_Data_t: the value cm_analog_ramp_factor returns in
+    // this load (cm.c:577-607), 1 without `.options ramptime`.
+    double ramp_factor = 1.0;
 };
 
 // enum param_vals of include/ngspice/inertial.h:12.
@@ -285,6 +302,8 @@ enum class InertialParam : int { Off = 0, On = 1, NotSet = 2 };
 // cmconstants / miftypes Mif_Status_t values returned by cm functions.
 constexpr int kMifOk = 0;
 constexpr int kMifError = 1;
+// MIF_CB_DESTROY (miftypes.h).
+constexpr int kMifCbDestroy = 1;
 
 class CallContext {
 public:
@@ -401,6 +420,39 @@ public:
     void analog_not_converged();
     // cm_analog_auto_partial (cm.c:696-699)
     void analog_auto_partial();
+    // cm_analog_integrate (cm.c:213-320): returns kMifOk or kMifError.
+    // `integral` must point into a block of analog_alloc at time point 0.
+    int analog_integrate(double integrand, double* integral, double* partial);
+    // cm_analog_converge (cm.c:333-397): returns kMifOk or kMifError.
+    int analog_converge(double* state);
+    // cm_analog_ramp_factor (cm.c:577-607)
+    double analog_ramp_factor() const { return circuit_.ramp_factor; }
+    // cm_smooth_corner (cmutil.c)
+    static void smooth_corner(double x_input, double x_center, double y_center, double domain,
+                              double lower_slope, double upper_slope, double* y_output,
+                              double* dy_dx);
+    // cm_smooth_pwl (cmutil.c); NaN when no segment holds x_input.
+    static double smooth_pwl(double x_input, const double* x, const double* y, int size,
+                             double input_domain, double* dout_din);
+    // cm_climit_fcn (cmutil.c); `percent` is the fraction flag.
+    void climit_fcn(double in, double in_offset, double cntl_upper, double cntl_lower,
+                    double lower_delta, double upper_delta, double limit_range, double gain,
+                    bool percent, double* out_final, double* pout_pin_final,
+                    double* pout_pcntl_lower_final, double* pout_pcntl_upper_final);
+    // cm_complex_set/add/subtract/multiply/divide (cmutil.c), written out so
+    // that the operations and their order are those of the C code.
+    static std::complex<double> complex_set(double real, double imag) { return {real, imag}; }
+    static std::complex<double> complex_add(std::complex<double> x, std::complex<double> y) {
+        return {x.real() + y.real(), x.imag() + y.imag()};
+    }
+    static std::complex<double> complex_subtract(std::complex<double> x, std::complex<double> y) {
+        return {x.real() - y.real(), x.imag() - y.imag()};
+    }
+    static std::complex<double> complex_multiply(std::complex<double> x, std::complex<double> y) {
+        return {(x.real() * y.real()) - (x.imag() * y.imag()),
+                (x.real() * y.imag()) + (x.imag() * y.real())};
+    }
+    std::complex<double> complex_divide(std::complex<double> x, std::complex<double> y);
     // cm_smooth_discontinuity (cmutil.c:134-177)
     static void smooth_discontinuity(double x_input, double x_lower, double y_lower,
                                      double x_upper, double y_upper, double* y_output,

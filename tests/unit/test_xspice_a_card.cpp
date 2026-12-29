@@ -241,10 +241,10 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
     EXPECT_EQ(c.event_kernel()->counts().num_insts, 2);
     // An untranslated one stops the deck once every card is parsed.
     try {
-        p.parse("t\nv1 a 0 1\na1 a y m\n.model m climit\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a y m\n.model m table2d\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("does not implement the code model 'climit'"),
+        EXPECT_NE(std::string(e.what()).find("does not implement the code model 'table2d'"),
                   std::string::npos)
             << e.what();
     }
@@ -253,10 +253,10 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
 TEST(XspiceACardParser, UntranslatedCodeModelIsNamed) {
     NetlistParser p;
     try {
-        p.parse("t\nv1 a 0 1\na1 a b g\n.model g climit\nr1 b 0 1k\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a b g\n.model g table2d\nr1 b 0 1k\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("code model 'climit'"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("code model 'table2d'"), std::string::npos) << e.what();
         EXPECT_NE(std::string(e.what()).find("does not implement the code model"), std::string::npos) << e.what();
     }
 }

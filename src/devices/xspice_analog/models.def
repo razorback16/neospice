@@ -1,0 +1,49 @@
+// The analog code models of ngspice 47, one line per model in the order of
+// xspice/icm/analog/modpath.lst and xspice/icm/xtradev/modpath.lst.
+//
+//   XSPICE_ANALOG_MODEL(name, type, factory)  translated: `factory` is
+//       std::unique_ptr<event::EventModel> factory(), defined in the model's
+//       own file in this directory.
+//   XSPICE_ANALOG_MODEL_MISSING(name, type)   no translation: an A card of
+//       the model is refused.
+//
+// `name` is Spice_Model_Name of ifspec.ifs, `type` the NgspiceDeviceType
+// (its DEVices[] index is in core/circuit.cpp). To add a model, write its
+// file and turn its MISSING line into a MODEL line.
+XSPICE_ANALOG_MODEL_MISSING("climit", xspice_climit)
+XSPICE_ANALOG_MODEL_MISSING("divide", xspice_divide)
+XSPICE_ANALOG_MODEL("d_dt", xspice_d_dt, make_d_dt)
+XSPICE_ANALOG_MODEL("gain", xspice_gain, make_gain)
+XSPICE_ANALOG_MODEL_MISSING("hyst", xspice_hyst)
+XSPICE_ANALOG_MODEL_MISSING("ilimit", xspice_ilimit)
+XSPICE_ANALOG_MODEL("int", xspice_int, make_int)
+XSPICE_ANALOG_MODEL("limit", xspice_limit, make_limit)
+XSPICE_ANALOG_MODEL_MISSING("mult", xspice_mult)
+XSPICE_ANALOG_MODEL_MISSING("multi_input_pwl", xspice_multi_input_pwl)
+XSPICE_ANALOG_MODEL_MISSING("oneshot", xspice_oneshot)
+XSPICE_ANALOG_MODEL_MISSING("pwl", xspice_pwl)
+XSPICE_ANALOG_MODEL_MISSING("sine", xspice_sine)
+XSPICE_ANALOG_MODEL_MISSING("slew", xspice_slew)
+XSPICE_ANALOG_MODEL_MISSING("square", xspice_square)
+XSPICE_ANALOG_MODEL("summer", xspice_summer, make_summer)
+XSPICE_ANALOG_MODEL_MISSING("xfer", xspice_xfer)
+XSPICE_ANALOG_MODEL_MISSING("s_xfer", xspice_s_xfer)
+XSPICE_ANALOG_MODEL_MISSING("triangle", xspice_triangle)
+XSPICE_ANALOG_MODEL_MISSING("filesource", xspice_file_source)
+XSPICE_ANALOG_MODEL_MISSING("delay", xspice_delay)
+XSPICE_ANALOG_MODEL_MISSING("pwlts", xspice_pwlts)
+XSPICE_ANALOG_MODEL_MISSING("astate", xspice_astate)
+XSPICE_ANALOG_MODEL_MISSING("ota", xspice_ota)
+XSPICE_ANALOG_MODEL_MISSING("aswitch", xspice_aswitch)
+XSPICE_ANALOG_MODEL_MISSING("capacitoric", xspice_capacitor)
+XSPICE_ANALOG_MODEL_MISSING("cmeter", xspice_cmeter)
+XSPICE_ANALOG_MODEL_MISSING("core", xspice_core)
+XSPICE_ANALOG_MODEL_MISSING("inductoric", xspice_inductor)
+XSPICE_ANALOG_MODEL_MISSING("lcouple", xspice_lcouple)
+XSPICE_ANALOG_MODEL_MISSING("lmeter", xspice_lmeter)
+XSPICE_ANALOG_MODEL_MISSING("potentiometer", xspice_potentiometer)
+XSPICE_ANALOG_MODEL_MISSING("zener", xspice_zener)
+XSPICE_ANALOG_MODEL_MISSING("memristor", xspice_memristor)
+XSPICE_ANALOG_MODEL_MISSING("sidiode", xspice_sidiode)
+XSPICE_ANALOG_MODEL_MISSING("pswitch", xspice_pswitch)
+XSPICE_ANALOG_MODEL_MISSING("seegen", xspice_seegenerator)

@@ -76,4 +76,15 @@ void refuse_event_analysis(const Circuit& ckt, const char* analysis);
 // discarded. Returns false when a device load failed.
 bool ckt_load(Circuit& ckt, const std::vector<double>& rhs_old);
 
+// ---- circuits with code-model devices and no event instances: the parts of
+// the XSPICE blocks the analog drivers need. No-ops for any other circuit.
+
+// acan.c:210-215, noisean.c:335-342: the code models see the AC analysis
+// type and the small-signal CKTmode in the loads that follow.
+void publish_small_signal(Circuit& ckt, bool noise);
+// The number of messages the kernel holds, and the messages from `first` on
+// appended to the warnings of `status`.
+std::size_t message_count(const Circuit& ckt);
+void append_messages(const Circuit& ckt, std::size_t first, SimStatus& status);
+
 }  // namespace neospice::event

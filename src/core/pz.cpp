@@ -47,6 +47,12 @@ PZResult solve_pz(Circuit& ckt,
     // PZan has no XSPICE block (pzan.c:17-80): the event kernel is not set
     // up for it here, so a circuit with event instances is refused.
     event::refuse_event_analysis(ckt, "PZ analysis");
+    // The code models have no DEVpzLoad (cmpp/writ_ifs.c:1100): ngspice 47
+    // leaves their equations empty and finds no root.
+    if (ckt.has_code_model_devices())
+        throw UnsupportedInputError(
+            "PZ analysis of a circuit with XSPICE code models is not supported: ngspice 47 has "
+            "no pole-zero load for them");
 
     // PZinit (pzan.c:93-127) runs before the operating point.
     for (const auto& dev : ckt.devices()) {

@@ -155,6 +155,195 @@ void CallContext::analog_not_converged() {
 // cm_analog_auto_partial (cm.c:696-699)
 void CallContext::analog_auto_partial() { kernel_.mif().auto_partial.local = true; }
 
+// cm_analog_integrate (cm.c:213-320)
+int CallContext::analog_integrate(double integrand, double* integral, double* partial) {
+    MifInfo& mif = kernel_.mif();
+    if (mif.circuit.anal_type != Analysis::Tran) {
+        mif.errmsg = "ERROR - cm_analog_integrate() - Called in non-transient analysis\n";
+        *partial = 0.0;
+        return kMifError;
+    }
+    const char* err =
+        inst_.analog_state
+            ? inst_.analog_state->integrate(integrand, integral, partial, mif.circuit.anal_init)
+            : "ERROR - cm_analog_integrate() - Integral must be memory allocated by "
+              "cm_analog_alloc()\n";
+    if (err) {
+        mif.errmsg = err;
+        *partial = 0.0;
+        return kMifError;
+    }
+    return kMifOk;
+}
+
+// cm_analog_converge (cm.c:333-397)
+int CallContext::analog_converge(double* state) {
+    const char* err = inst_.analog_state
+                          ? inst_.analog_state->converge(state)
+                          : "ERROR - cm_analog_converge() - Argument must be memory allocated by "
+                            "cm_analog_alloc()\n";
+    if (err) {
+        kernel_.mif().errmsg = err;
+        return kMifError;
+    }
+    return kMifOk;
+}
+
+// cm_smooth_corner (cmutil.c)
+void CallContext::smooth_corner(double x_input, double x_center, double y_center, double domain,
+                                double lower_slope, double upper_slope, double* y_output,
+                                double* dy_dx) {
+    double x_upper, y_upper, a, b, c, dy_dx_temp;
+
+    x_upper = x_center + domain;
+    y_upper = y_center + (upper_slope * domain);
+    a = ((upper_slope - lower_slope) / 4.0) * (1 / domain);
+    b = upper_slope - (2.0 * a * x_upper);
+    c = y_upper - (a * x_upper * x_upper) - (b * x_upper);
+
+    dy_dx_temp = 2.0 * a * x_input + b;
+
+    *y_output = a * x_input * x_input + b * x_input + c;
+    *dy_dx = dy_dx_temp;
+}
+
+// cm_smooth_pwl (cmutil.c)
+double CallContext::smooth_pwl(double x_input, const double* x, const double* y, int size,
+                               double input_domain, double* dout_din) {
+    double lower_seg, upper_seg, lower_slope, upper_slope, out;
+    double threshold_lower, threshold_upper;
+
+    if (x_input <= (x[1] + x[0]) / 2.0) {
+        *dout_din = (y[1] - y[0]) / (x[1] - x[0]);
+        out = *y + (x_input - *x) * *dout_din;
+        return out;
+    }
+    if (x_input >= (x[size - 2] + x[size - 1]) / 2.0) {
+        *dout_din = (y[size - 1] - y[size - 2]) / (x[size - 1] - x[size - 2]);
+        out = y[size - 1] + (x_input - x[size - 1]) * *dout_din;
+        return out;
+    }
+    // The upper midpoint test above bounds i + 1; ngspice's loop runs to
+    // size - 1 and reads x[size] there, which only a NaN input reaches.
+    for (int i = 1; i < size - 1; i++) {
+        if (x_input < (x[i] + x[i + 1]) / 2.0) {
+            lower_seg = (x[i] - x[i - 1]);
+            upper_seg = (x[i + 1] - x[i]);
+            if (lower_seg <= upper_seg)
+                input_domain = input_domain * lower_seg;
+            else
+                input_domain = input_domain * upper_seg;
+
+            threshold_lower = x[i] - input_domain;
+            threshold_upper = x[i] + input_domain;
+
+            if (x_input < threshold_lower) {
+                *dout_din = (y[i] - y[i - 1]) / lower_seg;
+                out = y[i] + (x_input - x[i]) * *dout_din;
+                return out;
+            }
+            if (x_input < threshold_upper) {
+                lower_slope = (y[i] - y[i - 1]) / lower_seg;
+                upper_slope = (y[i + 1] - y[i]) / upper_seg;
+                smooth_corner(x_input, x[i], y[i], input_domain, lower_slope, upper_slope, &out,
+                              dout_din);
+                return out;
+            }
+            *dout_din = (y[i + 1] - y[i]) / upper_seg;
+            out = y[i] + (x_input - x[i]) * *dout_din;
+            return out;
+        }
+    }
+    return NAN;
+}
+
+namespace {
+
+// printf from a code model. ngspice prints the text at every load; the
+// kernel keeps one copy of consecutive equal texts.
+void print_once(EventKernel& kernel, std::string text) {
+    if (!kernel.diagnostics().empty() && kernel.diagnostics().back().text == text) return;
+    kernel.add_diagnostic(false, std::move(text));
+}
+
+}  // namespace
+
+// cm_climit_fcn (cmutil.c)
+void CallContext::climit_fcn(double in, double in_offset, double cntl_upper, double cntl_lower,
+                             double lower_delta, double upper_delta, double limit_range,
+                             double gain, bool percent, double* out_final,
+                             double* pout_pin_final, double* pout_pcntl_lower_final,
+                             double* pout_pcntl_upper_final) {
+    double threshold_upper, threshold_lower, linear_range, out_lower_limit, out_upper_limit,
+        limited_out, out, pout_pin, pout_pcntl_lower, pout_pcntl_upper, junk;
+
+    out_lower_limit = cntl_lower + lower_delta;
+    out_upper_limit = cntl_upper - upper_delta;
+
+    if (percent) limit_range = limit_range * (out_upper_limit - out_lower_limit);
+
+    threshold_upper = out_upper_limit - limit_range;
+    threshold_lower = out_lower_limit + limit_range;
+    linear_range = threshold_upper - threshold_lower;
+
+    if (linear_range < 0.0)
+        print_once(kernel_,
+                   "\n**** ERROR ****\n* CLIMIT function linear range less than zero. *\n\n");
+
+    out = gain * (in_offset + in);
+
+    if (out < threshold_lower) {
+        pout_pcntl_upper = 0.0;
+        if (out > (out_lower_limit - limit_range)) {
+            smooth_corner(out, out_lower_limit, out_lower_limit, limit_range, 0.0, 1.0,
+                          &limited_out, &pout_pin);
+            pout_pin = gain * pout_pin;
+            smooth_discontinuity(out, out_lower_limit, 1.0, threshold_lower, 0.0,
+                                 &pout_pcntl_lower, &junk);
+        } else {
+            limited_out = out_lower_limit;
+            pout_pin = 0.0;
+            pout_pcntl_lower = 1.0;
+        }
+    } else {
+        if (out > threshold_upper) {
+            pout_pcntl_lower = 0.0;
+            if (out < (out_upper_limit + limit_range)) {
+                smooth_corner(out, out_upper_limit, out_upper_limit, limit_range, 1.0, 0.0,
+                              &limited_out, &pout_pin);
+                pout_pin = gain * pout_pin;
+                smooth_discontinuity(out, threshold_upper, 0.0, out_upper_limit, 1.0,
+                                     &pout_pcntl_upper, &junk);
+            } else {
+                limited_out = out_upper_limit;
+                pout_pin = 0.0;
+                pout_pcntl_upper = 1.0;
+            }
+        } else {
+            limited_out = out;
+            pout_pin = gain;
+            pout_pcntl_lower = 0.0;
+            pout_pcntl_upper = 0.0;
+        }
+    }
+
+    *out_final = limited_out;
+    *pout_pin_final = pout_pin;
+    *pout_pcntl_lower_final = pout_pcntl_lower;
+    *pout_pcntl_upper_final = pout_pcntl_upper;
+}
+
+// cm_complex_divide (cmutil.c)
+std::complex<double> CallContext::complex_divide(std::complex<double> x, std::complex<double> y) {
+    double mag_y_squared = (y.real() * y.real()) + (y.imag() * y.imag());
+    if (mag_y_squared < 1e-100) {
+        print_once(kernel_, "\nWARNING: cm_complex_divide() - divide by zero\n");
+        mag_y_squared = 1e-100;
+    }
+    return {((x.real() * y.real()) + (x.imag() * y.imag())) / mag_y_squared,
+            ((x.imag() * y.real()) - (y.imag() * x.real())) / mag_y_squared};
+}
+
 // cm_smooth_discontinuity (cmutil.c:134-177)
 void CallContext::smooth_discontinuity(double x_input, double x_lower, double y_lower,
                                        double x_upper, double y_upper, double* y_output,
