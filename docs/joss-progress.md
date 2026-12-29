@@ -37,9 +37,9 @@ supported behavior. Final publication evidence must cover the selected release.
 | Attribution | Open: residual risk | See the [audit](joss-attribution-audit.md). Closed on November 4: A1 BTF label, A2 Sparse 1.3 notice, A3 ngspice Modified BSD text, A4 wheel license file, A7 sdist agent files. Author decisions: A5 keep the vendor models with their notices for non-commercial testing (`NOTICE` §11); A6 no corpus archive. Open: six of the seven vendor files have no explicit redistribution grant (only `lm358_ns.lib` has one), and the wheel inventory must be rechecked per release (A4 follow-up). | User (A5 residual risk); engineering (A4 follow-up) |
 | Research use | Open | Supply one research use of the engine. Outside reuse of the circuits is documented in the paper. | User |
 | Eligibility | Met; development-spread risk remains | Author statement: public since GitHub creation on 2026-04-18 (six months completed 2026-10-18). Third-party evidence: public at least since 2026-05-02 23:03 UTC (first star) and never made private since (six months completed 2026-11-02). Risk: commit concentration (about 87% of source insertions before May 3), no July commits, no issues or PRs. See the [history audit](joss-public-history.md). | User (paper narrative on commit concentration) |
-| Open practice | One gap | GitHub has no release objects. The changelog and the support statement exist. | User |
-| Installation | Partly done | The PyPI 0.2.0 wheel installs in a clean venv and the README example prints `5.0`. Not yet done: an independent tester, and checks of the final candidate. | User (tester) |
-| Release | Open | A release that contains the measured revision: PyPI 0.2.0 is older. Author confirmations. | User |
+| Open practice | **Done** | The changelog, the support statement and a [GitHub release](https://github.com/razorback16/neospice/releases/tag/v0.3.0) exist. | — |
+| Installation | Partly done | The PyPI 0.3.0 wheels install in clean environments on Linux x86_64 and macOS ARM64, and analog and mixed-signal circuits run. Not yet done: an independent tester. | User (tester) |
+| Release | Partly done | PyPI 0.3.0 (tag `v0.3.0`) is newer than the measured revision `cf883ba`. Decide which version the paper cites. Author confirmations. | User |
 
 ## Open numerical findings
 
