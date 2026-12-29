@@ -341,7 +341,7 @@ the other reads.
   capacitor, MOS and level 3 diode instances as in 47 (see
   [source compatibility](source-compatibility.md#option-scale)). `.options DEFW`, `DEFL`, `DEFAD`,
   `DEFAS` and `DEFM` set the MOS1/2/3/6/9 fallback geometry. An absent `W` or `L` on a BSIM3,
-  BSIM3v32, BSIM4, BSIM4v5, BSIM4v6, BSIM4v7, BSIMSOI, HiSIM2 or HiSIM_HV instance stays ungiven, so the
+  BSIM4 (any version), BSIMSOI, HiSIM2 or HiSIM_HV instance stays ungiven, so the
   device setup default applies (5u and 5u; HiSIM_HV `L` 2u and `W` 5u) and
   `.options DEFW`/`DEFL` are not read, as in 47. See
   [model-card syntax](model-card-compatibility.md).

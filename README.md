@@ -34,7 +34,7 @@ device models, and interactive design tools.
   function, sensitivity, pole-zero and Fourier are implemented but not
   reference-verified per device.
 - **Devices:** passives, sources, switches, transmission lines, diodes, BJTs,
-  JFETs, MES/HFET models, MOS1/2/3/9, BSIM, HiSIM, and VDMOS. Only the `V`
+  JFETs, MES/HFET models, MOS1/2/3/6/9, BSIM, HiSIM, and VDMOS. Only the `V`
   cells of the generated [support matrix](docs/support-matrix.md) (100 of 216
   device/analysis cells) are reference-verified against ngspice 47.
 - **Digital and mixed-signal:** XSPICE digital code models, analog/digital
