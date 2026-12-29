@@ -25,6 +25,9 @@ Changes on `main` since 0.2.0.
   allow them with `--allow-external-code`, or `set_allow_external_code` in C++
   and Python.
 - `&&` and `||` in behavioral and parameter expressions.
+- The XSPICE `table2d` and `table3d` lookup-table models, the transmission-line
+  models `mlin`, `tline`, `cpline`, `cpmlin` and `msopen`, and `spice2poly` on
+  `A` cards. With them every code model of ngspice 47's analog libraries runs.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC

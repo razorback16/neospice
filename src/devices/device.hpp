@@ -55,6 +55,9 @@ enum class NgspiceDeviceType {
     xspice_capacitor, xspice_cmeter, xspice_core, xspice_inductor,
     xspice_lcouple, xspice_lmeter, xspice_potentiometer, xspice_zener,
     xspice_memristor, xspice_sidiode, xspice_seegenerator,
+    // table.cm and tlines.cm, which spinit loads after xtraevt.cm.
+    xspice_table2d, xspice_table3d, xspice_mlin, xspice_tline, xspice_cpline,
+    xspice_cpmlin, xspice_msopen,
     // XSPICE hybrid code models (devices/xspice_hybrid).
     xspice_adc_bridge,
     xspice_dac_bridge,

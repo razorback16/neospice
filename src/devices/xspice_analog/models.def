@@ -1,5 +1,5 @@
 // The analog code models of ngspice 47, one line per model in the order of
-// xspice/icm/analog/modpath.lst and xspice/icm/xtradev/modpath.lst.
+// xspice/icm/spice2poly, analog, xtradev, table and tlines (modpath.lst).
 //
 //   XSPICE_ANALOG_MODEL(name, type, factory)  translated: `factory` is
 //       std::unique_ptr<event::EventModel> factory(), defined in the model's
@@ -10,6 +10,7 @@
 // `name` is Spice_Model_Name of ifspec.ifs, `type` the NgspiceDeviceType
 // (its DEVices[] index is in core/circuit.cpp). To add a model, write its
 // file and turn its MISSING line into a MODEL line.
+XSPICE_ANALOG_MODEL("spice2poly", xspice_spice2poly, make_spice2poly)
 XSPICE_ANALOG_MODEL("climit", xspice_climit, make_climit)
 XSPICE_ANALOG_MODEL("divide", xspice_divide, make_divide)
 XSPICE_ANALOG_MODEL("d_dt", xspice_d_dt, make_d_dt)
@@ -47,3 +48,10 @@ XSPICE_ANALOG_MODEL("memristor", xspice_memristor, make_memristor)
 XSPICE_ANALOG_MODEL("sidiode", xspice_sidiode, make_sidiode)
 XSPICE_ANALOG_MODEL("pswitch", xspice_pswitch, make_pswitch)
 XSPICE_ANALOG_MODEL("seegen", xspice_seegenerator, make_seegen)
+XSPICE_ANALOG_MODEL("mlin", xspice_mlin, make_mlin)
+XSPICE_ANALOG_MODEL("tline", xspice_tline, make_tline)
+XSPICE_ANALOG_MODEL("cpline", xspice_cpline, make_cpline)
+XSPICE_ANALOG_MODEL("cpmlin", xspice_cpmlin, make_cpmlin)
+XSPICE_ANALOG_MODEL("msopen", xspice_msopen, make_msopen)
+XSPICE_ANALOG_MODEL("table2d", xspice_table2d, make_table2d)
+XSPICE_ANALOG_MODEL("table3d", xspice_table3d, make_table3d)

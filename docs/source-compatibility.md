@@ -119,6 +119,9 @@ for `pwrs`, the PSpice definition of the function.
 - **XSPICE `d_cosim` and `d_process`.** Two `d_cosim` instances with the same
   `irreversible` value crash 47, and 47 takes a short read from a program for an
   error. [Detail](#d_process-and-d_cosim).
+- **XSPICE `table3d` in AC, and the microstrip formulas of `mlin` and
+  `cpmlin`.** An AC gain stored for the wrong input, and five squares written
+  without parentheses. [Detail](#xspice-table-and-transmission-line-models).
 - **`.options autopartial` with several instances of a code model.** 47 starts
   the integrals of the first instance only. [Detail](#xspice-part-models).
 - **Binary raw file under `.options interp`.** 47 writes a stale row for
@@ -1893,6 +1896,61 @@ Copied from 47, because no consistent value follows from the source:
 - `multi_input_pwl` and `astate` set no AC gain; their AC output is zero.
 - `astate` with `astate_no` 2 or 3 gives zero until that many time points
   exist.
+
+### XSPICE table and transmission-line models
+
+`table2d`, `table3d`, `mlin`, `tline`, `cpline`, `cpmlin`, `msopen` and
+`spice2poly` run as MIF devices with 47's calls. Tests:
+`XspiceTable`, `XspiceTlines`, `XspiceSpice2poly`. The decks of
+`examples/xspice/table` and `examples/xspice/transmission_lines` (with their
+`.control` blocks replaced by the plain analyses) give 47's results bit for
+bit.
+
+Proven 47 defects, not copied (`xspice/icm/table/table3D/cfunc.mod`,
+`xspice/tlines/msline_common.c`):
+
+- **`table3d` in AC** (`table3D/cfunc.mod:428`). The third AC gain is
+  assigned to `iny`, a copy of the line above, so 47 loses the y gain and the
+  z input has none. neospice stores the z gain for `inz`. The test compares
+  with 47 on decks in which the ac source and the table axes are exchanged.
+- **Squares without parentheses** (`tline_common.h`: `sqr(x)` is `(x*x)`).
+  For a sum or difference as argument the expansion is another expression.
+  `sqr (er - 1)` is `er - 1*er - 1`, which is -1; `sqr (1 + 2 * log10 (1 +
+  W / h))` is `1 + 4 * log10 (1 + W / h)`. They occur in the Yamashita
+  dispersion (`mlin` and `msopen` with `disp=2`), in the Hammerstad
+  coupled-line formula (`cpmlin` with `model=0`, the default) and in three
+  places of the Kirschning-Jansen coupled dispersion (`cpmlin` with `disp=0`,
+  the default). neospice squares the sum. With 47's text in these five places
+  the results equal 47's bit for bit, so the two differ only there; with the
+  default parameters `cpmlin` differs from 47 by up to 2e-3 in AC, `mlin` with
+  `disp=2` by up to 6e-2. The other formulas use `sqr`, `cubic` and `quadr` on
+  products and quotients, where the expansion is the square up to rounding,
+  and are kept as written.
+
+Where 47 reads or writes outside its memory, neospice ends the run with a
+message (exit status 1):
+
+| Case | 47 | neospice |
+| --- | --- | --- |
+| Table with more data rows than the size line says | Writes past the row array, crashes | `Too many rows in file NAME.` |
+| `order` larger than the table allows (the first axis needs `order` values, the others `2*order-2`) | Segmentation fault while freeing | `ng=N is too big` or the allocation message of `sf_eno_init`, then `eno2 initialization failure.` |
+| File with fewer lines than the header, after the sizes have been read | Computes with arrays that have no values and fails with NaN | `Not enough data in file NAME` |
+
+`table2d` and `table3d` report a comment as the last line of the file as 47
+does ("Not enough data in file"); `table2d` then goes on without a table and
+leaves the output at 0, `table3d` ends the run. They look for a relative file
+name in the directory of the deck, then in `NGSPICE_INPUT_DIR`. The file name
+in the message of a table that is too small has no path, where 47 prints the
+path of its source file.
+
+`mlin` with `model=1` (Kirschning) and `msopen` with `model=1` have no
+quasi-static formula in 47 (the default impedance 50 and the substrate
+permittivity are used); neospice does the same. `cpmlin` with `model` 2 or 3
+uses the impedances 55.7 and 42.2 of 47's initialization.
+
+`spice2poly` on an `A` card uses its own translation of the code model;
+the POLY sources of `E`, `F`, `G` and `H` cards keep their devices. A circuit
+with both runs as 47 does (test `XspiceSpice2poly.ACardWithPolySources`).
 
 ### `.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE instances
 

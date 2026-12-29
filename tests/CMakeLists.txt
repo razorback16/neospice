@@ -131,6 +131,9 @@ add_executable(neospice_tests
     unit/test_xspice_analog_xtradev.cpp
     unit/test_external_code.cpp
     unit/test_temp_card.cpp
+    unit/test_xspice_analog_tlines.cpp
+    unit/test_xspice_analog_table_models.cpp
+    unit/test_xspice_analog_spice2poly.cpp
     unit/test_include.cpp
     unit/test_lib.cpp
     unit/test_pdk_integration.cpp

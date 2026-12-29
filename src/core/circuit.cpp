@@ -152,6 +152,14 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::xspice_pswitch:         return 120;
     case T::xspice_seegenerator:    return 121;
     case T::xspice_real_to_v:   return 125; // xtraevt.cm
+    // table.cm and tlines.cm in modpath.lst order.
+    case T::xspice_table2d:         return 126;
+    case T::xspice_table3d:         return 127;
+    case T::xspice_mlin:            return 128;
+    case T::xspice_tline:           return 129;
+    case T::xspice_cpline:          return 130;
+    case T::xspice_cpmlin:          return 131;
+    case T::xspice_msopen:          return 132;
     case T::unknown:   break;
     }
     return 1000;

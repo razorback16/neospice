@@ -239,25 +239,24 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
     EXPECT_TRUE(c.has_event_instances());
     ASSERT_NE(c.event_kernel(), nullptr);
     EXPECT_EQ(c.event_kernel()->counts().num_insts, 2);
-    // An untranslated one stops the deck once every card is parsed.
+    // A refused one stops the deck once every card is parsed.
     try {
-        p.parse("t\nv1 a 0 1\na1 a y m\n.model m table2d\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a y m\n.model m d_cosim\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("does not implement the code model 'table2d'"),
-                  std::string::npos)
+        EXPECT_NE(std::string(e.what()).find("this is off by default"), std::string::npos)
             << e.what();
     }
 }
 
-TEST(XspiceACardParser, UntranslatedCodeModelIsNamed) {
+TEST(XspiceACardParser, RefusedCodeModelIsNamed) {
     NetlistParser p;
     try {
-        p.parse("t\nv1 a 0 1\na1 a b g\n.model g table2d\nr1 b 0 1k\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 a b g\n.model g d_cosim\nr1 b 0 1k\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("code model 'table2d'"), std::string::npos) << e.what();
-        EXPECT_NE(std::string(e.what()).find("does not implement the code model"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("code model 'd_cosim'"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("this is off by default"), std::string::npos) << e.what();
     }
 }
 
@@ -502,14 +501,8 @@ TEST(XspiceACardDirect, XferAcMatchesNgspice47) {
     EXPECT_FALSE(cmp.signals.empty());
 }
 
-TEST(XspiceACardDirect, Spice2polyIsRefused) {
+TEST(XspiceACardDirect, Spice2polyRunsFromAnACard) {
     NetlistParser p;
-    try {
-        p.parse("t\nv1 a 0 1\na1 [%vd(a 0)] %vd(b 0) m\n.model m spice2poly(coef=[0 1])\n"
-                "r1 b 0 1k\n.op\n.end\n");
-        FAIL() << "expected an error";
-    } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("code model 'spice2poly'"), std::string::npos)
-            << e.what();
-    }
+    EXPECT_NO_THROW(p.parse("t\nv1 a 0 1\na1 [%vd(a 0)] %vd(b 0) m\n.model m spice2poly(coef=[0 1])\n"
+                            "r1 b 0 1k\n.op\n.end\n"));
 }
