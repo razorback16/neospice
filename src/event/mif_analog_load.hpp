@@ -167,6 +167,28 @@ public:
     // released, its callback is called, and the next load is the INIT call.
     void restart();
 
+    // ---- MIFnoise (xspice/mif/mifnoise.c), in event/mif_noise.cpp
+    // The positions of the reserved parameters in the code model's interface
+    // (find_noise_params), -1 when it does not have them.
+    struct NoiseParams {
+        int voltage = -1;       // noise_voltage
+        int current = -1;       // noise_current
+        int corner = -1;        // noise_corner
+        int exponent = -1;      // noise_exponent
+        int programmatic = -1;  // noise_programmatic
+        bool any() const { return voltage >= 0 || current >= 0 || programmatic >= 0; }
+    };
+    // One generator: a density (A^2/Hz, or V^2/Hz in a branch equation)
+    // between two equations, -1 for ground.
+    struct NoiseGenerator {
+        int32_t node1 = -1;
+        int32_t node2 = -1;
+        double density = 0.0;
+    };
+    // The generators of the instance at `freq` (hertz), in MIFnoise's order,
+    // without the "total" vectors. `temp` is CKTtemp.
+    std::vector<NoiseGenerator> noise(const NoiseParams& params, double freq, double temp) const;
+
     // The local slot of a port's old input (-1 for non-analog inputs).
     int32_t old_input_slot(int conn, int port) const;
 

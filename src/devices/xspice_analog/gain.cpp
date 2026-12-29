@@ -3,7 +3,8 @@
 // Public Domain - Georgia Tech Research Corporation (XSPICE).
 //
 // Analog only: input `in`, output `out`. No state, no static variables. The
-// noise parameters of ifspec.ifs are not read by cm_gain.
+// noise parameters of ifspec.ifs are read by MIFnoise (event/mif_noise.cpp),
+// not by cm_gain.
 #include "devices/xspice_analog/xspice_analog.hpp"
 #include "event/model.hpp"
 

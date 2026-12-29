@@ -100,6 +100,7 @@ struct XspiceAnalogModelDevice::Owned {
     std::shared_ptr<event::Elaboration> elaboration;
     std::unique_ptr<event::EventModel> model;
     event::MifInstance inst;
+    event::MifAnalogLoad::NoiseParams noise;
     // Per connection and port: the %vnam source name and the device found.
     std::vector<std::vector<std::string>> vsource_name;
     std::vector<std::vector<const Device*>> vsource;
@@ -180,6 +181,14 @@ std::unique_ptr<XspiceAnalogModelDevice> XspiceAnalogModelDevice::create(
             iv.element.resize(1);
         }
         inst.inst_var.push_back(std::move(iv));
+    }
+    for (int p = 0; p < spec.num_params; ++p) {  // find_noise_params (mifnoise.c:59-90)
+        const std::string_view name = spec.params[p].name;
+        if (name == "noise_voltage") owned->noise.voltage = p;
+        else if (name == "noise_current") owned->noise.current = p;
+        else if (name == "noise_corner") owned->noise.corner = p;
+        else if (name == "noise_exponent") owned->noise.exponent = p;
+        else if (name == "noise_programmatic") owned->noise.programmatic = p;
     }
     inst.analog = a.analog;
     inst.event_driven = a.event_driven;
@@ -290,6 +299,15 @@ double XspiceAnalogModelDevice::compute_trunc(const IntegratorCtx& ctx,
     in.chgtol = opts.chgtol;
     in.trtol = opts.trtol;
     return adapter().trunc(in);
+}
+
+std::vector<Device::NoiseSource> XspiceAnalogModelDevice::noise_sources(
+    double freq, const std::vector<double>& /*dc_solution*/) const {
+    std::vector<NoiseSource> sources;
+    if (!owned_->noise.any()) return sources;
+    for (const auto& g : adapter().noise(owned_->noise, freq, sim_temp()))
+        sources.push_back({g.node1, g.node2, g.density});
+    return sources;
 }
 
 int32_t XspiceAnalogModelDevice::branch_index() const {

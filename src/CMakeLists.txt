@@ -99,6 +99,7 @@ add_library(neospice_lib
     event/kernel.cpp
     event/model.cpp
     event/mif_analog_load.cpp
+    event/mif_noise.cpp
     event/event_op.cpp
     event/trace_writer.cpp
     event/elaborate.cpp

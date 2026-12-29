@@ -92,6 +92,12 @@ public:
     bool ac_stamp_freq(double omega, std::vector<double>& ax, int32_t nnz,
                        std::vector<std::complex<double>>& ac_rhs) override;
 
+    // MIFnoise (mifnoise.c): the reserved noise parameters and the sources of
+    // cm_noise_add_source. Runs in the noise analysis, after the drivers have
+    // published the small-signal analysis type.
+    std::vector<NoiseSource> noise_sources(double freq,
+                                           const std::vector<double>& dc_solution) const override;
+
     // MIFtrunc (miftrunc.c): the integrals of cm_analog_integrate.
     bool has_trunc() const override { return true; }
     double compute_trunc(const IntegratorCtx& ctx, const SimOptions& opts) const override;

@@ -64,6 +64,9 @@
 //                                         with std::complex<double> for Mif_Complex_t;
 //                                         climit_fcn and complex_divide are members, for
 //                                         their messages
+// NOISE_FREQ, NOISE_DENSITY(i)         -> ctx.noise_freq(), ctx.noise_density(i)
+// mif_private->noise->registering      -> ctx.noise_registering()
+// cm_noise_add_source(name, c, p, type) -> ctx.noise_add_source(name, C, i, type)
 // cm_irreversible                      -> not implemented (no in-scope model).
 // The analog state functions act on MifInstance::analog_state, which the
 // analog adapter (event/mif_analog_load.hpp) binds.
@@ -296,6 +299,31 @@ struct MifCircuitData {
     double ramp_factor = 1.0;
 };
 
+// Mif_Noise_Src_Type_t (miftypes.h:239-244): what a noise source of a model
+// drives at its port.
+enum class MifNoiseSource : int {
+    Current,     // a current between the port nodes
+    Voltage,     // a voltage in the port's branch equation
+    CurrentPos,  // a current from the positive node to ground
+    CurrentNeg   // a current from the negative node to ground
+};
+
+// Mif_Noise_Data_t (mifcmdat.h:399-410): what MIFnoise (event/mif_noise.cpp)
+// passes to a model call with Analysis::Noise.
+struct MifNoiseData {
+    struct Source {
+        std::string name;
+        int conn = -1;  // -1 for a connection or port that does not exist
+        int port = 0;
+        MifNoiseSource type = MifNoiseSource::Current;
+    };
+    bool registering = false;     // N_OPEN: the call lists the sources
+    std::vector<Source> sources;  // filled while registering
+    std::vector<double> density;  // N_CALC: NOISE_DENSITY(i)
+    double freq = 0.0;            // hertz
+    int next_index = 0;
+};
+
 // enum param_vals of include/ngspice/inertial.h:12.
 enum class InertialParam : int { Off = 0, On = 1, NotSet = 2 };
 
@@ -307,8 +335,10 @@ constexpr int kMifCbDestroy = 1;
 
 class CallContext {
 public:
-    CallContext(EventKernel& kernel, MifInstance& inst, const MifCircuitData& circuit)
-        : kernel_(kernel), inst_(inst), circuit_(circuit) {}
+    // `noise` is given in the calls of MIFnoise only.
+    CallContext(EventKernel& kernel, MifInstance& inst, const MifCircuitData& circuit,
+                MifNoiseData* noise = nullptr)
+        : kernel_(kernel), inst_(inst), circuit_(circuit), noise_(noise) {}
 
     EventKernel& kernel() { return kernel_; }
     MifInstance& instance() { return inst_; }
@@ -427,6 +457,12 @@ public:
     int analog_converge(double* state);
     // cm_analog_ramp_factor (cm.c:577-607)
     double analog_ramp_factor() const { return circuit_.ramp_factor; }
+    // cm_noise_add_source (cm.c:944-1010): the index of the source, -1
+    // outside a noise call.
+    int noise_add_source(const char* name, int conn, int port, MifNoiseSource type);
+    bool noise_registering() const { return noise_->registering; }
+    double noise_freq() const { return noise_->freq; }
+    double& noise_density(int i) { return noise_->density[static_cast<std::size_t>(i)]; }
     // cm_smooth_corner (cmutil.c)
     static void smooth_corner(double x_input, double x_center, double y_center, double domain,
                               double lower_slope, double upper_slope, double* y_output,
@@ -479,6 +515,7 @@ private:
     EventKernel& kernel_;
     MifInstance& inst_;
     MifCircuitData circuit_;
+    MifNoiseData* noise_ = nullptr;
 };
 
 }  // namespace neospice::event
