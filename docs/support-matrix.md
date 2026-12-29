@@ -31,6 +31,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | Diode                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HFET1                 | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | HFET2                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
+| HICUM L2              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM2                | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM_HV 1.x          | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -123,7 +124,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 261 cells: **125 reference-verified**, 0 exercised only, 0 explicitly rejected, **136 with no coverage**.
+Of 270 cells: **130 reference-verified**, 0 exercised only, 0 explicitly rejected, **140 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -389,6 +390,26 @@ device does not appear as one. Known restrictions:
 | dc_sweep | `V` | `HFET2Validation.NhfetIvCurveSweep` | `tests/devices/hfet2/test_hfet2_compare.cpp` |
 | transient | `V` | `HFET2Validation.NhfetTransientPulse` | `tests/devices/hfet2/test_hfet2_compare.cpp` |
 | ac | `V` | `HFET2Validation.NhfetAcSmallSignal` | `tests/devices/hfet2/test_hfet2_compare.cpp` |
+
+#### HICUM L2
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_op | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_op | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_sweep | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_sweep | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_sweep | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| transient | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| transient | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| transient | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| ac | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| ac | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| ac | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| noise | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| noise | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| noise | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
 
 #### HiSIM2
 

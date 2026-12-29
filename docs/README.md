@@ -29,7 +29,7 @@ Python, C++, the CLI, or JavaScript.
 - [ngspice 47 setup](ngspice47-reference.md) and [validation methods](validation-methods.md)
 - [Fuzzing the netlist front end](fuzzing.md)
 - [Model cards](model-card-compatibility.md) and [sources and frequency grids](source-compatibility.md)
-- [VBIC compatibility](vbic-compatibility.md) and [VDMOS compatibility](vdmos-compatibility.md)
+- [VBIC](vbic-compatibility.md), [HICUM](hicum2-compatibility.md) and [VDMOS](vdmos-compatibility.md) compatibility
 - [KiCad corpus experiment](kicad-experiment.md): method and latest results
 - Findings: [diode/CoolMOS](diode-coolmos-investigation.md),
   [RFF70N06](rff70n06-investigation.md), and [TLV3201](tlv3201-validation.md)

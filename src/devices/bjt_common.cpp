@@ -1,6 +1,8 @@
 #include "devices/bjt_common.hpp"
 #include "core/types.hpp"
 #include "devices/bjt/bjt_model_card.hpp"
+#include "devices/hicum2/hicum2_device.hpp"
+#include "devices/hicum2/hicum2_model_card.hpp"
 #include "devices/vbic/vbic_device.hpp"
 #include "devices/vbic/vbic_model_card.hpp"
 #include "parser/model_cards.hpp"
@@ -114,7 +116,7 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
         std::string key = to_lower(tok.substr(0, eq));
         std::string valstr = tok.substr(eq + 1);
         if (key == "ic") {
-            // ic=VBE,VCE
+            // ic=VBE,VCE (HICUM also takes VCS)
             std::vector<double> icvals;
             size_t start = 0;
             while (start < valstr.size()) {
@@ -126,6 +128,8 @@ std::unique_ptr<ParsedElement> parse_bjt_element(
             }
             if (icvals.size() >= 1) { q->ic_vbe = icvals[0]; q->ic_vbe_given = true; }
             if (icvals.size() >= 2) { q->ic_vce = icvals[1]; q->ic_vce_given = true; }
+            if (icvals.size() >= 3) { q->ic_vcs = icvals[2]; q->ic_vcs_given = true; }
+            q->ic_count = icvals.size();
             continue;
         }
         double val = parse_spice_number(valstr);
@@ -144,11 +148,13 @@ void resolve_bjts(
     const std::unordered_map<std::string, ModelCard>& models,
     Circuit& ckt, ParseContext& ctx)
 {
-    // Resolve deferred BJTs (Q-cards dispatch to BJT or VBIC based on LEVEL)
+    // Resolve deferred BJTs (Q-cards dispatch to BJT, VBIC or HICUM by LEVEL)
     // LEVEL=0, 1 (default), or 2         -> BJT (Gummel-Poon)
     // LEVEL=4 or LEVEL=9               -> VBIC
+    // LEVEL=8                          -> HICUM level 2
     std::unordered_map<std::string, std::unique_ptr<BJTModelCard>> bjt_cards;
     std::unordered_map<std::string, std::unique_ptr<VBICModelCard>> vbic_cards;
+    std::unordered_map<std::string, std::unique_ptr<HICUM2ModelCard>> hicum2_cards;
 
     for (const auto& elem : elements) {
         const auto& q = static_cast<const ParsedBJT&>(*elem);
@@ -170,17 +176,17 @@ void resolve_bjts(
                              q.model_name + "'");
         }
 
-        // Determine level: default=1 (BJT), 4 or 9 = VBIC
+        // Determine level: default=1 (BJT), 4 or 9 = VBIC, 8 = HICUM
         auto level_it = it->second.params.find("level");
         int level = (level_it == it->second.params.end()) ? 1
                     : model_level_value(level_it->second);
 
-        if (level != 0 && level != 1 && level != 2 && level != 4 && level != 9) {
+        if (level != 0 && level != 1 && level != 2 && level != 4 && level != 8 && level != 9) {
             throw ParseError("Line " + std::to_string(q.line_number) +
                              ": unsupported BJT model level " + std::to_string(level) +
                              " for '" + q.model_name + "'");
         }
-        if (q.nt_given && level != 4 && level != 9) {
+        if (q.nt_given && level != 4 && level != 8 && level != 9) {
             throw ParseError("Line " + std::to_string(q.line_number) + ": Q card '" +
                              q.name + "': too many nodes for this model type "
                              "(ngspice 47 INP2Q)");
@@ -218,6 +224,43 @@ void resolve_bjts(
             dev->set_ngspice_setup_order(it->second.effective_setup_order(), q.parse_order);
             if (q.ic_vbe_given || q.ic_vce_given) {
                 dev->set_ic(q.ic_vbe, q.ic_vbe_given, q.ic_vce, q.ic_vce_given);
+            }
+            ckt.add_device(std::move(dev));
+        } else if (level == 8) {
+            // HICUM level 2
+            // A model card that ngspice 47 rejects (hicum2mpar.c E_BADPARM,
+            // for example TYPE=) stops the parse, as in 47.
+            auto card_it = hicum2_cards.find(q.model_name);
+            if (card_it == hicum2_cards.end()) {
+                card_it = hicum2_cards.emplace(q.model_name,
+                                               to_hicum2_card(it->second)).first;
+            }
+            auto dev = HICUM2Device::make(q.name, q.nc, q.nb, q.ne, q.ns,
+                                          q.nt_given ? q.nt : GROUND_INTERNAL,
+                                          q.nt_given, *card_it->second);
+            // ngspice 47 INPdevParse: .model instance defaults, then the
+            // element-line parameters, then INP2Q's leading area.
+            auto apply = [&](const std::string& key, double value) {
+                if (!dev->set_instance_param(key, value)) {
+                    throw ParseError("Line " + std::to_string(q.line_number) + ": HICUM '" +
+                                     q.name + "': unknown parameter (" + key +
+                                     ") (ngspice 47 rejects it)");
+                }
+            };
+            for (const auto& [key, value] : card_it->second->instance_defaults)
+                apply(key, value);
+            for (const auto& [key, value] : q.instance_options)
+                apply(key, value);
+            if (q.leading_area_given) apply("area", q.leading_area);
+            dev->set_ngspice_setup_order(it->second.effective_setup_order(), q.parse_order);
+            if (q.ic_count > 3) {
+                throw ParseError("Line " + std::to_string(q.line_number) + ": HICUM '" +
+                                 q.name + "': IC takes at most VBE, VCE and VCS "
+                                 "(ngspice 47 rejects it)");
+            }
+            if (q.ic_count > 0) {
+                dev->set_ic(q.ic_vbe, q.ic_vbe_given, q.ic_vce, q.ic_vce_given,
+                            q.ic_vcs, q.ic_vcs_given);
             }
             ckt.add_device(std::move(dev));
         } else {
@@ -260,6 +303,9 @@ void resolve_bjts(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : vbic_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : hicum2_cards) {
         ckt.add_model_card(std::move(card));
     }
 }

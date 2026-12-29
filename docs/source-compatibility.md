@@ -68,6 +68,10 @@ for `pwrs`, the PSpice definition of the function.
   M). Evidence: [diode investigation](diode-coolmos-investigation.md).
 - **Two VBIC noise sources.** Evidence:
   [VBIC compatibility](vbic-compatibility.md).
+- **HICUM level 2.** The PNP polarity, one derivative at low current, `ITSS`
+  with `FLCOMP` below 2.3, the low temperature limit, the convergence test
+  with `FLSH=2`, the third `IC` value, one AC term and four queries.
+  Evidence: [HICUM compatibility](hicum2-compatibility.md).
 - **`$D_HI` input of a PSpice plain gate or gate array.** 47 leaves it an
   undriven node that reads unknown (`frontend/udevices.c:2562-2567`), so
   `NAND(3) A B $D_HI` gives 1 for A = B = 1; neospice ties it high, as 47's
