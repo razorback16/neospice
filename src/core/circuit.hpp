@@ -378,6 +378,10 @@ public:
     /// to 0 V, matching ngspice (whose per-node diagonal lets its direct solver
     /// resolve such nodes to 0 V instead of failing).  Valid after finalize().
     const std::vector<int32_t>& dead_node_indices() const { return dead_nodes_; }
+    /// The 1.0 that Newton stamps for these nodes, in a small-signal matrix.
+    void stamp_dead_nodes(NumericMatrix& G) const {
+        for (int32_t i : dead_nodes_) G.add(pattern_->offset(i, i), 1.0);
+    }
 
     std::vector<std::string> node_names() const;
     std::vector<std::string> device_names() const;
