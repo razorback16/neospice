@@ -100,7 +100,7 @@ private:
     std::size_t at3(int i, int j, int k) const {
         return static_cast<std::size_t>((i * dim_ + j) * dim_ + k);
     }
-    void reset();
+    void reset() override;
     void start(const std::vector<double>& voltages);
     void copy_state(State& to, const State& from);
     void update_cnv(double h);

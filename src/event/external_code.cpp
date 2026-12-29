@@ -14,7 +14,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+#include <crt_externs.h>
+#define environ (*_NSGetEnviron())  // a dylib has no environ symbol on macOS
+#else
 extern char** environ;
+#endif
 #endif
 
 namespace neospice::event {
@@ -96,21 +101,21 @@ class SigpipeBlock {
 public:
     SigpipeBlock() {
         sigset_t pending;
-        ::sigemptyset(&pending);
+        sigemptyset(&pending);
         ::sigpending(&pending);
-        was_pending_ = ::sigismember(&pending, SIGPIPE) == 1;
-        ::sigemptyset(&set_);
-        ::sigaddset(&set_, SIGPIPE);
+        was_pending_ = sigismember(&pending, SIGPIPE) == 1;
+        sigemptyset(&set_);
+        sigaddset(&set_, SIGPIPE);
         ::pthread_sigmask(SIG_BLOCK, &set_, &saved_);
     }
     ~SigpipeBlock() {
         const int saved_errno = errno;
         if (!was_pending_) {
             sigset_t pending;
-            ::sigemptyset(&pending);
+            sigemptyset(&pending);
             ::sigpending(&pending);
             int sig = 0;
-            if (::sigismember(&pending, SIGPIPE) == 1) ::sigwait(&set_, &sig);
+            if (sigismember(&pending, SIGPIPE) == 1) ::sigwait(&set_, &sig);
         }
         ::pthread_sigmask(SIG_SETMASK, &saved_, nullptr);
         errno = saved_errno;
@@ -152,8 +157,8 @@ ProgramLink::Start ProgramLink::start(const char* path, char* const argv[]) {
     posix_spawnattr_t attr;
     ::posix_spawnattr_init(&attr);
     sigset_t defaults;
-    ::sigemptyset(&defaults);
-    ::sigaddset(&defaults, SIGPIPE);
+    sigemptyset(&defaults);
+    sigaddset(&defaults, SIGPIPE);
     ::posix_spawnattr_setsigdefault(&attr, &defaults);
     ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGDEF);
     pid_t pid = 0;
