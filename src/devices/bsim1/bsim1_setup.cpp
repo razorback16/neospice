@@ -18,10 +18,10 @@ namespace neospice::bsim1 {
 using namespace Shim;
 
 int
-B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt, 
+B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
         int *states)
-        /* load the B1 device structure with those pointers needed later 
-         * for fast matrix loading 
+        /* load the B1 device structure with those pointers needed later
+         * for fast matrix loading
          */
 
 {
@@ -32,7 +32,7 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
 
     /*  loop through all the B1 device models */
     for( ; model != NULL; model = B1nextModel(model)) {
-    
+
 /* Default value Processing for B1 MOSFET Models */
         if( ! model->B1typeGiven) {
             model->B1type = NMOS;  /* NMOS */
@@ -329,9 +329,9 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
             if(!here->B1mGiven) {
                 here->B1m = 1.0;
             }
-            
+
             /* process drain series resistance */
-            if( (model->B1sheetResistance != 0) && 
+            if( (model->B1sheetResistance != 0) &&
                     (here->B1drainSquares != 0.0 ))
             {   if(here->B1dNodePrime == 0) {
                 error = Shim::CKTmkVolt(ckt,&tmp,here->B1name,"drain");
@@ -340,8 +340,8 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
                 if (ckt->CKTcopyNodesets) {
                   if (Shim::CKTinst2Node(ckt,here,1,&tmpNode,&tmpName)==OK) {
                      if (tmpNode->nsGiven) {
-                       tmp->nodeset=tmpNode->nodeset; 
-                       tmp->nsGiven=tmpNode->nsGiven; 
+                       tmp->nodeset=tmpNode->nodeset;
+                       tmp->nsGiven=tmpNode->nsGiven;
                      }
                   }
                 }
@@ -349,9 +349,9 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
             } else {
                     here->B1dNodePrime = here->B1dNode;
             }
-                   
+
             /* process source series resistance */
-            if( (model->B1sheetResistance != 0) && 
+            if( (model->B1sheetResistance != 0) &&
                     (here->B1sourceSquares != 0.0 )) {
                 if(here->B1sNodePrime == 0) {
                     error = Shim::CKTmkVolt(ckt,&tmp,here->B1name,"source");
@@ -360,8 +360,8 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
                     if (ckt->CKTcopyNodesets) {
                      if (Shim::CKTinst2Node(ckt,here,3,&tmpNode,&tmpName)==OK) {
                      if (tmpNode->nsGiven) {
-                       tmp->nodeset=tmpNode->nodeset; 
-                       tmp->nsGiven=tmpNode->nsGiven; 
+                       tmp->nodeset=tmpNode->nodeset;
+                       tmp->nsGiven=tmpNode->nsGiven;
                      }
                   }
                 }
@@ -369,7 +369,7 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
             } else  {
                 here->B1sNodePrime = here->B1sNode;
             }
-                   
+
         /* set Sparse Matrix Pointers */
 
 /* macro to make elements with built in test for out of memory */
@@ -404,7 +404,7 @@ B1setup(Shim::Matrix *matrix, B1Model *inModel, Shim::Ckt *ckt,
         }
     }
     return 0;
-}  
+}
 
 int
 B1unsetup(B1Model *inModel, Shim::Ckt *ckt)

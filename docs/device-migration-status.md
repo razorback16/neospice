@@ -9,6 +9,7 @@ which device/analysis combinations have reference tests.
 The native engine includes passives, independent and controlled sources,
 behavioral sources, switches, and transmission lines. Semiconductor adapters
 include diode, BJT, VBIC, JFET/JFET2, MES, HFET1/2, MOS1/2/3/6/9, BSIM1, BSIM2, BSIM3v32,
+include diode, BJT, VBIC, HICUM level 2, JFET/JFET2, MES, HFET1/2, MOS1/2/3/6/9, BSIM3v32,
 BSIM3, BSIM3v0, BSIM3v1, BSIM4, BSIM4v5, BSIM4v6, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV 1.x and 2.x, and VDMOS.
 
 A source directory does not certify every option or analysis.
@@ -169,6 +170,18 @@ temperature, no extra `M`). Instance parameters go through the 47 instance
 table, and the Q-card parser accepts the fifth (thermal) terminal as INP2Q
 does. Two `vbicnoise.c` defects are deliberately not copied; see
 [VBIC compatibility](vbic-compatibility.md).
+
+### HICUM level 2
+
+`src/devices/hicum2` is generated from the C sources of ngspice 47
+`src/spicelib/devices/hicum2` with `tools/ngspice_migrate`: setup, parameters,
+initial conditions, convergence test and AC load. `hicum2_load.cpp` and
+`hicum2_temp.cpp` are hand translations of `hicumL2.cpp` and
+`hicumL2temp.cpp`, which take derivatives with the dual numbers of
+`src/devices/hicum2/duals/dual` (cppduals, MPL-2.0). Only these two files
+include that header. The adapter ports `hicum2trunc.c`, `hicum2ask.c`,
+`hicum2noise.c` and `hicum2soachk.c`. The defects of 47 that are not copied
+are in [HICUM compatibility](hicum2-compatibility.md).
 
 ### Analysis files
 

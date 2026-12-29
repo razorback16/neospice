@@ -20,7 +20,7 @@ using namespace Shim;
 Shim::IfParm B1pTable[] = { /* parameters */
  IOP( "l",   BSIM1_L,      IF_REAL   , "Length"),
  IOP( "w",   BSIM1_W,      IF_REAL   , "Width"),
- IOP( "m",   BSIM1_M,      IF_REAL   , "Parallel Multiplier"), 
+ IOP( "m",   BSIM1_M,      IF_REAL   , "Parallel Multiplier"),
  IOP( "ad",  BSIM1_AD,     IF_REAL   , "Drain area"),
  IOP( "as",  BSIM1_AS,     IF_REAL   , "Source area"),
  IOP( "pd",  BSIM1_PD,     IF_REAL   , "Drain perimeter"),

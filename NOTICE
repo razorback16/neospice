@@ -718,3 +718,25 @@ Referenced, not shipped:
   relative path, and tests/reference_models.cmake downloads harprmos.lib at
   a pinned commit and hash at build time into the build tree. Neither
   vendor file is tracked or in the source distribution.
+
+
+13. HICUM Level 2 Model
+-----------------------
+
+  License: 3-clause BSD (as stated in the ngspice source files)
+  Model Author: (Copyright 1993-2024) Michael Schroter
+  Spice3 Implementation: 2019-2020 Dietmar Warning, Markus Müller,
+  Mario Krattenmacher
+
+  Device: hicum2
+
+  The device uses cppduals, a dual number class for automatic
+  differentiation:
+
+  File:    src/devices/hicum2/duals/dual (unmodified)
+  Holder:  (c)2019 Michael Tesch
+  Source:  https://gitlab.com/tesch1/cppduals, as distributed in ngspice 47
+           src/include/cppduals/duals/dual
+  License: Mozilla Public License 2.0. The text is in
+           THIRD_PARTY_LICENSES.txt. The MPL applies to this file only; the
+           source of the file is part of the neospice source distribution.

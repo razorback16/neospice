@@ -32,20 +32,20 @@ B2getic(B2Model *inModel, Shim::Ckt *ckt)
 
     for( ; model ; model = B2nextModel(model)) {
         for(here = B2instances(model); here ; here = B2nextInstance(here)) {
-        
+
             if(!here->B2icVBSGiven) {
-                here->B2icVBS = 
-                        *(ckt->CKTrhs + here->B2bNode) - 
+                here->B2icVBS =
+                        *(ckt->CKTrhs + here->B2bNode) -
                         *(ckt->CKTrhs + here->B2sNode);
             }
             if(!here->B2icVDSGiven) {
-                here->B2icVDS = 
-                        *(ckt->CKTrhs + here->B2dNode) - 
+                here->B2icVDS =
+                        *(ckt->CKTrhs + here->B2dNode) -
                         *(ckt->CKTrhs + here->B2sNode);
             }
             if(!here->B2icVGSGiven) {
-                here->B2icVGS = 
-                        *(ckt->CKTrhs + here->B2gNode) - 
+                here->B2icVGS =
+                        *(ckt->CKTrhs + here->B2gNode) -
                         *(ckt->CKTrhs + here->B2sNode);
             }
         }

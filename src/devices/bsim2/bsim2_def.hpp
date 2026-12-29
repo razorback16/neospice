@@ -172,7 +172,7 @@ struct B2Instance {
 #define B2qbs  B2states+ 33
 #define B2qbd  B2states+ 34
 
-#define B2numStates 35           
+#define B2numStates 35
 
 
 };
@@ -386,7 +386,7 @@ struct B2Model {       	/* model structure for a resistor */
     double B2unitAreaJctCap;
     double B2unitLengthSidewallJctCap;
     double B2defaultWidth;
-    double B2deltaLength; 
+    double B2deltaLength;
     double B2fNcoef;
     double B2fNexp;
     int B2channelChargePartitionFlag;
@@ -748,8 +748,8 @@ extern void B2mosCap(Shim::Ckt*, double, double, double, double[8],
         double*, double*, double*, double*);
 
 extern void B2evaluate(double,double,double,B2Instance*,B2Model*,
-        double*,double*,double*, double*, double*, double*, double*, 
-        double*, double*, double*, double*, double*, double*, double*, 
+        double*,double*,double*, double*, double*, double*, double*,
+        double*, double*, double*, double*, double*, double*, double*,
         double*, double*, double*, double*, Shim::Ckt *);
 
 // ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.

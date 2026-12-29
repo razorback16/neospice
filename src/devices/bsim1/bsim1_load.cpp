@@ -20,8 +20,8 @@ using namespace Shim;
 int
 B1load(B1Model *inModel, Shim::Ckt *ckt)
 
-        /* actually load the current value into the 
-         * sparse matrix previously provided 
+        /* actually load the current value into the
+         * sparse matrix previously provided
          */
 {
     B1Model *model = inModel;
@@ -139,13 +139,13 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
         /* loop through all the instances of the model */
         for (here = B1instances(model); here != NULL ;
                 here=B1nextInstance(here)) {
-        
+
             EffectiveLength=here->B1l - model->B1deltaL * 1.e-6;/* m */
             DrainArea = here->B1drainArea;
             SourceArea = here->B1sourceArea;
             DrainPerimeter = here->B1drainPerimeter;
             SourcePerimeter = here->B1sourcePerimeter;
-            if( (DrainSatCurrent=DrainArea*model->B1jctSatCurDensity) 
+            if( (DrainSatCurrent=DrainArea*model->B1jctSatCurDensity)
                     < 1e-15){
                 DrainSatCurrent = 1.0e-15;
             }
@@ -174,79 +174,79 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                 vds= model->B1type * here->B1icVDS;
                 vgs= model->B1type * here->B1icVGS;
                 vbs= model->B1type * here->B1icVBS;
-                if((vds==0) && (vgs==0) && (vbs==0) && 
-                        ((ckt->CKTmode & 
+                if((vds==0) && (vgs==0) && (vbs==0) &&
+                        ((ckt->CKTmode &
                         (MODETRAN|MODEAC|MODEDCOP|MODEDCTRANCURVE)) ||
                         (!(ckt->CKTmode & MODEUIC)))) {
                     vbs = -1;
                     vgs = vt0;
                     vds = 0;
                 }
-            } else if((ckt->CKTmode & (MODEINITJCT | MODEINITFIX) ) && 
+            } else if((ckt->CKTmode & (MODEINITJCT | MODEINITFIX) ) &&
                     (here->B1off)) {
                 vbs=vgs=vds=0;
             } else {
 #ifndef PREDICTOR
                 if((ckt->CKTmode & MODEINITPRED)) {
                     xfact=ckt->CKTdelta/ckt->CKTdeltaOld[1];
-                    *(ckt->CKTstate0 + here->B1vbs) = 
+                    *(ckt->CKTstate0 + here->B1vbs) =
                             *(ckt->CKTstate1 + here->B1vbs);
                     vbs = (1+xfact)* (*(ckt->CKTstate1 + here->B1vbs))
                             -(xfact * (*(ckt->CKTstate2 + here->B1vbs)));
-                    *(ckt->CKTstate0 + here->B1vgs) = 
+                    *(ckt->CKTstate0 + here->B1vgs) =
                             *(ckt->CKTstate1 + here->B1vgs);
                     vgs = (1+xfact)* (*(ckt->CKTstate1 + here->B1vgs))
                             -(xfact * (*(ckt->CKTstate2 + here->B1vgs)));
-                    *(ckt->CKTstate0 + here->B1vds) = 
+                    *(ckt->CKTstate0 + here->B1vds) =
                             *(ckt->CKTstate1 + here->B1vds);
                     vds = (1+xfact)* (*(ckt->CKTstate1 + here->B1vds))
                             -(xfact * (*(ckt->CKTstate2 + here->B1vds)));
-                    *(ckt->CKTstate0 + here->B1vbd) = 
+                    *(ckt->CKTstate0 + here->B1vbd) =
                             *(ckt->CKTstate0 + here->B1vbs)-
                             *(ckt->CKTstate0 + here->B1vds);
-                    *(ckt->CKTstate0 + here->B1cd) = 
+                    *(ckt->CKTstate0 + here->B1cd) =
                             *(ckt->CKTstate1 + here->B1cd);
-                    *(ckt->CKTstate0 + here->B1cbs) = 
+                    *(ckt->CKTstate0 + here->B1cbs) =
                             *(ckt->CKTstate1 + here->B1cbs);
-                    *(ckt->CKTstate0 + here->B1cbd) = 
+                    *(ckt->CKTstate0 + here->B1cbd) =
                             *(ckt->CKTstate1 + here->B1cbd);
-                    *(ckt->CKTstate0 + here->B1gm) = 
+                    *(ckt->CKTstate0 + here->B1gm) =
                             *(ckt->CKTstate1 + here->B1gm);
-                    *(ckt->CKTstate0 + here->B1gds) = 
+                    *(ckt->CKTstate0 + here->B1gds) =
                             *(ckt->CKTstate1 + here->B1gds);
-                    *(ckt->CKTstate0 + here->B1gmbs) = 
+                    *(ckt->CKTstate0 + here->B1gmbs) =
                             *(ckt->CKTstate1 + here->B1gmbs);
-                    *(ckt->CKTstate0 + here->B1gbd) = 
+                    *(ckt->CKTstate0 + here->B1gbd) =
                             *(ckt->CKTstate1 + here->B1gbd);
-                    *(ckt->CKTstate0 + here->B1gbs) = 
+                    *(ckt->CKTstate0 + here->B1gbs) =
                             *(ckt->CKTstate1 + here->B1gbs);
-                    *(ckt->CKTstate0 + here->B1cggb) = 
+                    *(ckt->CKTstate0 + here->B1cggb) =
                             *(ckt->CKTstate1 + here->B1cggb);
-                    *(ckt->CKTstate0 + here->B1cbgb) = 
+                    *(ckt->CKTstate0 + here->B1cbgb) =
                             *(ckt->CKTstate1 + here->B1cbgb);
-                    *(ckt->CKTstate0 + here->B1cbsb) = 
+                    *(ckt->CKTstate0 + here->B1cbsb) =
                             *(ckt->CKTstate1 + here->B1cbsb);
-                    *(ckt->CKTstate0 + here->B1cgdb) = 
+                    *(ckt->CKTstate0 + here->B1cgdb) =
                             *(ckt->CKTstate1 + here->B1cgdb);
-                    *(ckt->CKTstate0 + here->B1cgsb) = 
+                    *(ckt->CKTstate0 + here->B1cgsb) =
                             *(ckt->CKTstate1 + here->B1cgsb);
-                    *(ckt->CKTstate0 + here->B1cbdb) = 
+                    *(ckt->CKTstate0 + here->B1cbdb) =
                             *(ckt->CKTstate1 + here->B1cbdb);
-                    *(ckt->CKTstate0 + here->B1cdgb) = 
+                    *(ckt->CKTstate0 + here->B1cdgb) =
                             *(ckt->CKTstate1 + here->B1cdgb);
-                    *(ckt->CKTstate0 + here->B1cddb) = 
+                    *(ckt->CKTstate0 + here->B1cddb) =
                             *(ckt->CKTstate1 + here->B1cddb);
-                    *(ckt->CKTstate0 + here->B1cdsb) = 
+                    *(ckt->CKTstate0 + here->B1cdsb) =
                             *(ckt->CKTstate1 + here->B1cdsb);
                 } else {
 #endif /* PREDICTOR */
-                    vbs = model->B1type * ( 
+                    vbs = model->B1type * (
                         *(ckt->CKTrhsOld+here->B1bNode) -
                         *(ckt->CKTrhsOld+here->B1sNodePrime));
-                    vgs = model->B1type * ( 
+                    vgs = model->B1type * (
                         *(ckt->CKTrhsOld+here->B1gNode) -
                         *(ckt->CKTrhsOld+here->B1sNodePrime));
-                    vds = model->B1type * ( 
+                    vds = model->B1type * (
                         *(ckt->CKTrhsOld+here->B1dNodePrime) -
                         *(ckt->CKTrhsOld+here->B1sNodePrime));
 #ifndef PREDICTOR
@@ -254,7 +254,7 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
 #endif /* PREDICTOR */
                 vbd=vbs-vds;
                 vgd=vgs-vds;
-                vgdo = *(ckt->CKTstate0 + here->B1vgs) - 
+                vgdo = *(ckt->CKTstate0 + here->B1vgs) -
                     *(ckt->CKTstate0 + here->B1vds);
                 delvbs = vbs - *(ckt->CKTstate0 + here->B1vbs);
                 delvbd = vbd - *(ckt->CKTstate0 + here->B1vbd);
@@ -267,7 +267,7 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                         *(ckt->CKTstate0 + here->B1cd) -
                         *(ckt->CKTstate0 + here->B1gbd) * delvbd +
                         *(ckt->CKTstate0 + here->B1gmbs) * delvbs +
-                        *(ckt->CKTstate0 + here->B1gm) * delvgs + 
+                        *(ckt->CKTstate0 + here->B1gm) * delvgs +
                         *(ckt->CKTstate0 + here->B1gds) * delvds ;
                 } else {
                     cdhat=
@@ -327,8 +327,8 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                     gmbs = *(ckt->CKTstate0 + here->B1gmbs);
                     gbd = *(ckt->CKTstate0 + here->B1gbd);
                     gbs = *(ckt->CKTstate0 + here->B1gbs);
-                    if((ckt->CKTmode & (MODETRAN | MODEAC)) || 
-                            ((ckt->CKTmode & MODETRANOP) && 
+                    if((ckt->CKTmode & (MODETRAN | MODEAC)) ||
+                            ((ckt->CKTmode & MODETRANOP) &&
                             (ckt->CKTmode & MODEUIC))) {
                         cggb = *(ckt->CKTstate0 + here->B1cggb);
                         cgdb = *(ckt->CKTstate0 + here->B1cgdb);
@@ -373,7 +373,7 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                             CONSTvt0,vcrit,&Check); /* B1 test*/
                     vbs = vbd + vds;
                 }
-            } 
+            }
 
              /* determine DC current and derivatives */
             vbd = vbs - vds;
@@ -405,7 +405,7 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                 /* inverse mode */
                 here->B1mode = -1;
             }
-            /* call B1evaluate to calculate drain current and its 
+            /* call B1evaluate to calculate drain current and its
              * derivatives and charge and capacitances related to gate
              * drain, and bulk
              */
@@ -418,18 +418,18 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                     &qbulk,&qsrc,&cggb,&cgsb,&cgdb,&cbgb,&cbsb,&cbdb,&csgb,
                     &cssb,&csdb,&cdrain,&von,&vdsat,ckt);
             }
-          
-            here->B1von = model->B1type * von;
-            here->B1vdsat = model->B1type * vdsat;  
 
-        
+            here->B1von = model->B1type * von;
+            here->B1vdsat = model->B1type * vdsat;
+
+
 
             /*
              *  COMPUTE EQUIVALENT DRAIN CURRENT SOURCE
              */
             cd=here->B1mode * cdrain - cbd;
             if ((ckt->CKTmode & (MODETRAN | MODEAC | MODEINITSMSIG)) ||
-                    ((ckt->CKTmode & MODETRANOP ) && 
+                    ((ckt->CKTmode & MODETRANOP ) &&
                     (ckt->CKTmode & MODEUIC))) {
                 /*
                  *  charge storage elements
@@ -451,36 +451,36 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
                 MJSW = model->B1bulkJctSideGradingCoeff;
 
                 /* Source Bulk Junction */
-                if( vbs < 0 ) {  
+                if( vbs < 0 ) {
                     arg = 1 - vbs / PhiB;
                     argsw = 1 - vbs / PhiBSW;
                     sarg = exp(-MJ*log(arg));
                     sargsw = exp(-MJSW*log(argsw));
                     *(ckt->CKTstate0 + here->B1qbs) =
-                        PhiB * czbs * (1-arg*sarg)/(1-MJ) + PhiBSW * 
+                        PhiB * czbs * (1-arg*sarg)/(1-MJ) + PhiBSW *
                     czbssw * (1-argsw*sargsw)/(1-MJSW);
                     capbs = czbs * sarg + czbssw * sargsw ;
-                } else {  
+                } else {
                     *(ckt->CKTstate0+here->B1qbs) =
-                        vbs*(czbs+czbssw)+ vbs*vbs*(czbs*MJ*0.5/PhiB 
+                        vbs*(czbs+czbssw)+ vbs*vbs*(czbs*MJ*0.5/PhiB
                         + czbssw * MJSW * 0.5/PhiBSW);
                     capbs = czbs + czbssw + vbs *(czbs*MJ/PhiB+
                         czbssw * MJSW / PhiBSW );
                 }
 
                 /* Drain Bulk Junction */
-                if( vbd < 0 ) {  
+                if( vbd < 0 ) {
                     arg = 1 - vbd / PhiB;
                     argsw = 1 - vbd / PhiBSW;
                     sarg = exp(-MJ*log(arg));
                     sargsw = exp(-MJSW*log(argsw));
                     *(ckt->CKTstate0 + here->B1qbd) =
-                        PhiB * czbd * (1-arg*sarg)/(1-MJ) + PhiBSW * 
+                        PhiB * czbd * (1-arg*sarg)/(1-MJ) + PhiBSW *
                     czbdsw * (1-argsw*sargsw)/(1-MJSW);
                     capbd = czbd * sarg + czbdsw * sargsw ;
-                } else {  
+                } else {
                     *(ckt->CKTstate0+here->B1qbd) =
-                        vbd*(czbd+czbdsw)+ vbd*vbd*(czbd*MJ*0.5/PhiB 
+                        vbd*(czbd+czbdsw)+ vbd*vbd*(czbd*MJ*0.5/PhiB
                         + czbdsw * MJSW * 0.5/PhiBSW);
                     capbd = czbd + czbdsw + vbd *(czbd*MJ/PhiB+
                         czbdsw * MJSW / PhiBSW );
@@ -532,9 +532,9 @@ B1load(B1Model *inModel, Shim::Ckt *ckt)
 
             if((!(ckt->CKTmode & (MODETRAN | MODEAC))) &&
                     ((!(ckt->CKTmode & MODETRANOP)) ||
-                    (!(ckt->CKTmode & MODEUIC)))  && (!(ckt->CKTmode 
-                    &  MODEINITSMSIG))) goto line850; 
-#ifndef NOBYPASS         
+                    (!(ckt->CKTmode & MODEUIC)))  && (!(ckt->CKTmode
+                    &  MODEINITSMSIG))) goto line850;
+#ifndef NOBYPASS
 line755:
 #endif
             if( here->B1mode > 0 ) {
@@ -590,20 +590,20 @@ line755:
 			&qgate,&qbulk,
 			&qsrc,&qdrn);
             }
-             
+
             if(ByPass) goto line860;
             *(ckt->CKTstate0 + here->B1qg) = qgate;
-            *(ckt->CKTstate0 + here->B1qd) = qdrn -  
+            *(ckt->CKTstate0 + here->B1qd) = qdrn -
                     *(ckt->CKTstate0 + here->B1qbd);
-            *(ckt->CKTstate0 + here->B1qb) = qbulk +  
-                    *(ckt->CKTstate0 + here->B1qbd) +  
-                    *(ckt->CKTstate0 + here->B1qbs); 
+            *(ckt->CKTstate0 + here->B1qb) = qbulk +
+                    *(ckt->CKTstate0 + here->B1qbd) +
+                    *(ckt->CKTstate0 + here->B1qbs);
 
             /* store small signal parameters */
             if((!(ckt->CKTmode & (MODEAC | MODETRAN))) &&
                     (ckt->CKTmode & MODETRANOP ) && (ckt->CKTmode &
                     MODEUIC ))   goto line850;
-            if(ckt->CKTmode & MODEINITSMSIG ) {  
+            if(ckt->CKTmode & MODEINITSMSIG ) {
                 *(ckt->CKTstate0+here->B1cggb) = cggb;
                 *(ckt->CKTstate0+here->B1cgdb) = cgdb;
                 *(ckt->CKTstate0+here->B1cgsb) = cgsb;
@@ -612,14 +612,14 @@ line755:
                 *(ckt->CKTstate0+here->B1cbsb) = cbsb;
                 *(ckt->CKTstate0+here->B1cdgb) = cdgb;
                 *(ckt->CKTstate0+here->B1cddb) = cddb;
-                *(ckt->CKTstate0+here->B1cdsb) = cdsb;     
+                *(ckt->CKTstate0+here->B1cdsb) = cdsb;
                 *(ckt->CKTstate0+here->B1capbd) = capbd;
                 *(ckt->CKTstate0+here->B1capbs) = capbs;
 
                 goto line1000;
             }
-       
-            if(ckt->CKTmode & MODEINITTRAN ) { 
+
+            if(ckt->CKTmode & MODEINITTRAN ) {
                 *(ckt->CKTstate1+here->B1qb) =
                     *(ckt->CKTstate0+here->B1qb) ;
                 *(ckt->CKTstate1+here->B1qg) =
@@ -627,15 +627,15 @@ line755:
                 *(ckt->CKTstate1+here->B1qd) =
                     *(ckt->CKTstate0+here->B1qd) ;
             }
-       
-       
+
+
             error = NIintegrate(ckt,&geq,&ceq,0.0,here->B1qb);
             if(error) return(error);
             error = NIintegrate(ckt,&geq,&ceq,0.0,here->B1qg);
             if(error) return(error);
             error = NIintegrate(ckt,&geq,&ceq,0.0,here->B1qd);
             if(error) return(error);
-      
+
             goto line860;
 
 line850:
@@ -646,7 +646,7 @@ line850:
             gcggb = gcgdb = gcgsb = 0.0;
             gcbgb = gcbdb = gcbsb = 0.0;
             goto line900;
-            
+
 line860:
             /* evaluate equivalent charge current */
             cqgate = *(ckt->CKTstate0 + here->B1iqg);
@@ -656,12 +656,12 @@ line860:
             ceqqb = cqbulk - gcbgb * vgb + gcbdb * vbd + gcbsb * vbs;
             ceqqd = cqdrn - gcdgb * vgb + gcddb * vbd + gcdsb * vbs;
 
-            if(ckt->CKTmode & MODEINITTRAN ) {  
-                *(ckt->CKTstate1 + here->B1iqb) =  
+            if(ckt->CKTmode & MODEINITTRAN ) {
+                *(ckt->CKTstate1 + here->B1iqb) =
                     *(ckt->CKTstate0 + here->B1iqb);
-                *(ckt->CKTstate1 + here->B1iqg) =  
+                *(ckt->CKTstate1 + here->B1iqg) =
                     *(ckt->CKTstate0 + here->B1iqg);
-                *(ckt->CKTstate1 + here->B1iqd) =  
+                *(ckt->CKTstate1 + here->B1iqd) =
                     *(ckt->CKTstate0 + here->B1iqd);
             }
 
@@ -673,7 +673,7 @@ line900:
 
             ceqbs = model->B1type * (cbs-(gbs-ckt->CKTgmin)*vbs);
             ceqbd = model->B1type * (cbd-(gbd-ckt->CKTgmin)*vbd);
-     
+
             ceqqg = model->B1type * ceqqg;
             ceqqb = model->B1type * ceqqb;
             ceqqd =  model->B1type * ceqqd;
@@ -691,7 +691,7 @@ line900:
             *(ckt->CKTrhs + here->B1bNode) -= m * (ceqbs+ceqbd+ceqqb);
             *(ckt->CKTrhs + here->B1dNodePrime) +=
                     m * (ceqbd-cdreq-ceqqd);
-            *(ckt->CKTrhs + here->B1sNodePrime) += 
+            *(ckt->CKTrhs + here->B1sNodePrime) +=
                    m * (cdreq+ceqbs+ceqqg+ceqqb+ceqqd);
 
             /*

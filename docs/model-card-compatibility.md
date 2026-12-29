@@ -81,7 +81,7 @@ The absent-model and wrong-type controls also fail in ngspice 47.
 |---|---|
 | 0, 1, 2 | Classical BJT, matching ngspice 47. |
 | 4, 9 | VBIC. |
-| 8 | Unsupported. ngspice 47 selects HICUM2. |
+| 8 | HICUM level 2. See [HICUM scope](hicum2-compatibility.md). |
 | 12, 13 | Rejected without fallback. |
 
 Classical BJT Q-card keywords (AREA, AREAB, AREAC, M, TEMP, DTEMP, OFF, IC)

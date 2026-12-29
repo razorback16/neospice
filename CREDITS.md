@@ -74,6 +74,13 @@ The sparse solver stack (`src/solver/`, and `src/core/neo_solver.cpp`,
 
 See [NOTICE](NOTICE) for the full per-component copyright list.
 
+## HICUM level 2
+
+The HICUM level 2 model is by Michael Schroter. Its ngspice implementation,
+which `src/devices/hicum2` translates, is by Dietmar Warning, Markus Müller and
+Mario Krattenmacher. It uses the cppduals header by Michael Tesch
+(`src/devices/hicum2/duals/dual`, MPL-2.0).
+
 ## Libraries linked into the native build and the wheels
 
 These libraries are not part of the neospice source. Their license texts

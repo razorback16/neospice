@@ -17,7 +17,7 @@ namespace neospice::bsim1 {
 
 using namespace Shim;
 
-/* routine to calculate equivalent conductance and total terminal 
+/* routine to calculate equivalent conductance and total terminal
  * charges
  */
 
@@ -73,7 +73,7 @@ B1mosCap(
     *gcdsbPointer = cdsb * ag0;
     *gcsgbPointer = -(args[5] + cbgb + cdgb + args[1]) * ag0;
     *gcsdbPointer = -(args[6] + cbdb + cddb ) * ag0;
-    *gcssbPointer = (args[4] + args[1] - 
+    *gcssbPointer = (args[4] + args[1] -
         (args[7] + cbsb + cdsb )) * ag0;
     *gcggbPointer = (args[5] + args[0] +
         args[1] + args[2] ) * ag0;
@@ -82,7 +82,7 @@ B1mosCap(
     *gcbgbPointer = (cbgb - args[2]) * ag0;
     *gcbdbPointer = (cbdb - args[3]) * ag0;
     *gcbsbPointer = (cbsb - args[4]) * ag0;
- 
+
     /* compute total terminal charge */
     qgd = args[0] * vgd;
     qgs = args[1] * vgs;

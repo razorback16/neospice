@@ -64,7 +64,7 @@ auto &mat = *ckt->acmat;
     for( ; model != NULL; model = B1nextModel(model)) {
         for(here = B1instances(model); here!= NULL;
                 here = B1nextInstance(here)) {
-        
+
             if (here->B1mode >= 0) {
                 xnrm=1;
                 xrev=0;
@@ -103,7 +103,7 @@ auto &mat = *ckt->acmat;
             xcsgb = -(cggb + cbgb + cdgb + here->B1GSoverlapCap ) * omega;
             xcsdb = -(cgdb + cbdb + cddb) * omega;
             xcssb = (capbs + here->B1GSoverlapCap - (cgsb+cbsb+cdsb)) * omega;
-            xcggb = (cggb + here->B1GDoverlapCap + here->B1GSoverlapCap + 
+            xcggb = (cggb + here->B1GDoverlapCap + here->B1GSoverlapCap +
                     here->B1GBoverlapCap) * omega;
             xcgdb = (cgdb - here->B1GDoverlapCap ) * omega;
             xcgsb = (cgsb - here->B1GSoverlapCap) * omega;

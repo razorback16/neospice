@@ -20,8 +20,8 @@ using namespace Shim;
 /* ARGSUSED */
 int
 B1temp(B1Model *inModel, Shim::Ckt *ckt)
-        /* load the B1 device structure with those pointers needed later 
-         * for fast matrix loading 
+        /* load the B1 device structure with those pointers needed later
+         * for fast matrix loading
          */
 {
     B1Model *model = inModel;
@@ -37,7 +37,7 @@ B1temp(B1Model *inModel, Shim::Ckt *ckt)
 
     /*  loop through all the B1 device models */
     for( ; model != NULL; model = B1nextModel(model)) {
-    
+
 /* Default value Processing for B1 MOSFET Models */
         /* Some Limiting for Model Parameters */
         if( model->B1bulkJctPotential < 0.1)  {
@@ -54,7 +54,7 @@ B1temp(B1Model *inModel, Shim::Ckt *ckt)
         for (here = B1instances(model); here != NULL ;
                 here=B1nextInstance(here)) {
 
-            if( (EffChanLength = here->B1l - model->B1deltaL *1e-6 )<=0) { 
+            if( (EffChanLength = here->B1l - model->B1deltaL *1e-6 )<=0) {
                 Shim::report_error(Shim::ERR_FATAL,
                     "B1: mosfet %s, model %s: Effective channel length <=0",
                     model->B1modName, here->B1name);
@@ -72,21 +72,21 @@ B1temp(B1Model *inModel, Shim::Ckt *ckt)
 
             /* process drain series resistance */
             if( (here->B1drainConductance=model->B1sheetResistance *
-                    here->B1drainSquares) != 0.0 ) {   
+                    here->B1drainSquares) != 0.0 ) {
                 here->B1drainConductance = 1. / here->B1drainConductance ;
-            } 
-                   
+            }
+
             /* process source series resistance */
             if( (here->B1sourceConductance=model->B1sheetResistance *
-                    here->B1sourceSquares) != 0.0 ) { 
+                    here->B1sourceSquares) != 0.0 ) {
                 here->B1sourceConductance = 1. / here->B1sourceConductance ;
             }
-                   
+
             Leff = EffChanLength * 1.e6; /* convert into micron */
             Weff = EffChanWidth * 1.e6; /* convert into micron */
             CoxWoverL = Cox * Weff / Leff ; /* F/cm**2 */
 
-            here->B1vfb = model->B1vfb0 + 
+            here->B1vfb = model->B1vfb0 +
                 model->B1vfbL / Leff + model->B1vfbW / Weff;
             here->B1phi = model->B1phi0 +
                 model->B1phiL / Leff + model->B1phiW / Weff;
@@ -101,7 +101,7 @@ B1temp(B1Model *inModel, Shim::Ckt *ckt)
             here->B1etaD = model->B1etaD0 +
                 model->B1etaDl / Leff + model->B1etaDw / Weff;
             here->B1betaZero = model->B1mobZero;
-            here->B1betaZeroB = model->B1mobZeroB0 + 
+            here->B1betaZeroB = model->B1mobZeroB0 +
                 model->B1mobZeroBl / Leff + model->B1mobZeroBw / Weff;
             here->B1ugs = model->B1ugs0 +
                 model->B1ugsL / Leff + model->B1ugsW / Weff;
@@ -115,22 +115,22 @@ B1temp(B1Model *inModel, Shim::Ckt *ckt)
                 model->B1udsDL / Leff + model->B1udsDW / Weff;
             here->B1betaVdd = model->B1mobVdd0 +
                 model->B1mobVddl / Leff + model->B1mobVddw / Weff;
-            here->B1betaVddB = model->B1mobVddB0 + 
+            here->B1betaVddB = model->B1mobVddB0 +
                 model->B1mobVddBl / Leff + model->B1mobVddBw / Weff;
             here->B1betaVddD = model->B1mobVddD0 +
                 model->B1mobVddDl / Leff + model->B1mobVddDw / Weff;
-            here->B1subthSlope = model->B1subthSlope0 + 
+            here->B1subthSlope = model->B1subthSlope0 +
                 model->B1subthSlopeL / Leff + model->B1subthSlopeW / Weff;
             here->B1subthSlopeB = model->B1subthSlopeB0 +
                 model->B1subthSlopeBL / Leff + model->B1subthSlopeBW / Weff;
-            here->B1subthSlopeD = model->B1subthSlopeD0 + 
+            here->B1subthSlopeD = model->B1subthSlopeD0 +
                 model->B1subthSlopeDL / Leff + model->B1subthSlopeDW / Weff;
 
             if(here->B1phi < 0.1 ) here->B1phi = 0.1;
             if(here->B1K1 < 0.0) here->B1K1 = 0.0;
             if(here->B1K2 < 0.0) here->B1K2 = 0.0;
 
-            here->B1vt0 = here->B1vfb + here->B1phi + here->B1K1 * 
+            here->B1vt0 = here->B1vfb + here->B1phi + here->B1K1 *
                 sqrt(here->B1phi) - here->B1K2 * here->B1phi;
 
             here->B1von = here->B1vt0;  /* added for initialization*/
@@ -146,7 +146,7 @@ B1temp(B1Model *inModel, Shim::Ckt *ckt)
         }
     }
     return 0;
-}  
+}
 
 
 

@@ -48,6 +48,8 @@ Changes on `main` since 0.2.0.
   with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
 - The HiSIM_HV 1.x model (`HiSIMHV1`), used for LEVEL=73 with VERSION 1.1 or
   1.2.
+- The HICUM level 2 bipolar model (`src/devices/hicum2`), used for NPN and PNP
+  models with LEVEL=8, with self-heating, excess phase and noise.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.
 
@@ -80,6 +82,9 @@ Changes on `main` since 0.2.0.
 - `.temp` with a parameter expression (`.temp {t}`) is evaluated; it was ignored
   without a message and the circuit ran at 27 C. Text that ngspice 47 does not
   accept (`.temp 80c`) gives its warning and 27 C.
+- AC, noise and pole-zero analysis of a circuit with a node that no element uses,
+  for example the thermal node of a VBIC device without self-heating, stopped
+  with a singular matrix. The node is 0, as in ngspice 47.
 - `Circuit.D`, `Q`, `J` and `M` find the models of a file read with
   `Circuit.include`.
 - Expressions in braces on a top-level D, J, M, Q or Z card (`w={2*w0}`) are

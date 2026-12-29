@@ -20,8 +20,8 @@ using namespace Shim;
 int
 B1convTest(B1Model *inModel, Shim::Ckt *ckt)
 
-        /* actually load the current value into the 
-         * sparse matrix previously provided 
+        /* actually load the current value into the
+         * sparse matrix previously provided
          */
 {
     B1Model *model = inModel;
@@ -52,18 +52,18 @@ B1convTest(B1Model *inModel, Shim::Ckt *ckt)
         for (here = B1instances(model); here != NULL ;
                 here=B1nextInstance(here)) {
 
-            vbs = model->B1type * ( 
+            vbs = model->B1type * (
                 *(ckt->CKTrhsOld+here->B1bNode) -
                 *(ckt->CKTrhsOld+here->B1sNodePrime));
-            vgs = model->B1type * ( 
+            vgs = model->B1type * (
                 *(ckt->CKTrhsOld+here->B1gNode) -
                 *(ckt->CKTrhsOld+here->B1sNodePrime));
-            vds = model->B1type * ( 
+            vds = model->B1type * (
                 *(ckt->CKTrhsOld+here->B1dNodePrime) -
                 *(ckt->CKTrhsOld+here->B1sNodePrime));
             vbd=vbs-vds;
             vgd=vgs-vds;
-            vgdo = *(ckt->CKTstate0 + here->B1vgs) - 
+            vgdo = *(ckt->CKTstate0 + here->B1vgs) -
                 *(ckt->CKTstate0 + here->B1vds);
             delvbs = vbs - *(ckt->CKTstate0 + here->B1vbs);
             delvbd = vbd - *(ckt->CKTstate0 + here->B1vbd);
@@ -76,7 +76,7 @@ B1convTest(B1Model *inModel, Shim::Ckt *ckt)
                     *(ckt->CKTstate0 + here->B1cd) -
                     *(ckt->CKTstate0 + here->B1gbd) * delvbd +
                     *(ckt->CKTstate0 + here->B1gmbs) * delvbs +
-                    *(ckt->CKTstate0 + here->B1gm) * delvgs + 
+                    *(ckt->CKTstate0 + here->B1gm) * delvgs +
                     *(ckt->CKTstate0 + here->B1gds) * delvds ;
             } else {
                 cdhat=
@@ -100,11 +100,11 @@ B1convTest(B1Model *inModel, Shim::Ckt *ckt)
              */
             if ( (here->B1off == 0)  || (!(ckt->CKTmode & MODEINITFIX)) ){
                 tol=ckt->CKTreltol*MAX(fabs(cdhat),fabs(cd))+ckt->CKTabstol;
-                if (fabs(cdhat-cd) >= tol) { 
+                if (fabs(cdhat-cd) >= tol) {
                     ckt->CKTnoncon++;
 		    ckt->CKTtroubleElt = (B1Instance *) here;
                     return 0;
-                } 
+                }
                 tol=ckt->CKTreltol*MAX(fabs(cbhat),fabs(cbs+cbd))+
                     ckt->CKTabstol;
                 if (fabs(cbhat-(cbs+cbd)) > tol) {

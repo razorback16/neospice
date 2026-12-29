@@ -15,7 +15,7 @@ Author: 1985      Hong June Park, Thomas L. Quarles
 
     /* declarations for B1 MOSFETs */
 
-#define B1numStates 35           
+#define B1numStates 35
 
 /* information needed for each instance */
 
@@ -34,7 +34,7 @@ struct B1Instance {
     int B1sNodePrime; /* number of the internal source node of the mosfet */
 
     double B1l;   /* the length of the channel region */
-    double B1w;   /* the width of the channel region  */ 
+    double B1w;   /* the width of the channel region  */
     double B1m;   /* the parallel multiplier          */
     double B1drainArea;   /* the area of the drain diffusion */
     double B1sourceArea;  /* the area of the source diffusion */
@@ -376,7 +376,7 @@ struct B1Model {       /* model structure for a resistor */
     unsigned  B1unitLengthSidewallJctCapGiven   :1;
     unsigned  B1defaultWidthGiven   :1;
     unsigned  B1deltaLengthGiven   :1;
-    
+
     unsigned  B1fNcoefGiven :1;
     unsigned  B1fNexpGiven :1;
 

@@ -32,20 +32,20 @@ B1getic(B1Model *inModel, Shim::Ckt *ckt)
 
     for( ; model ; model = B1nextModel(model)) {
         for(here = B1instances(model); here ; here = B1nextInstance(here)) {
-        
+
             if(!here->B1icVBSGiven) {
-                here->B1icVBS = 
-                        *(ckt->CKTrhs + here->B1bNode) - 
+                here->B1icVBS =
+                        *(ckt->CKTrhs + here->B1bNode) -
                         *(ckt->CKTrhs + here->B1sNode);
             }
             if(!here->B1icVDSGiven) {
-                here->B1icVDS = 
-                        *(ckt->CKTrhs + here->B1dNode) - 
+                here->B1icVDS =
+                        *(ckt->CKTrhs + here->B1dNode) -
                         *(ckt->CKTrhs + here->B1sNode);
             }
             if(!here->B1icVGSGiven) {
-                here->B1icVGS = 
-                        *(ckt->CKTrhs + here->B1gNode) - 
+                here->B1icVGS =
+                        *(ckt->CKTrhs + here->B1gNode) -
                         *(ckt->CKTrhs + here->B1sNode);
             }
         }

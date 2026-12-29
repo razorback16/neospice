@@ -110,6 +110,7 @@ DeviceRegistry::element_parsers() const {
 void register_dio(DeviceRegistry&);
 void register_bjt(DeviceRegistry&);
 void register_vbic(DeviceRegistry&);
+void register_hicum2(DeviceRegistry&);
 void register_jfet(DeviceRegistry&);
 void register_jfet2(DeviceRegistry&);
 void register_mos1(DeviceRegistry&);
@@ -146,6 +147,7 @@ void DeviceRegistry::register_all() {
     register_dio(*this);
     register_bjt(*this);
     register_vbic(*this);
+    register_hicum2(*this);
     register_jfet(*this);
     register_jfet2(*this);
     register_mos1(*this);

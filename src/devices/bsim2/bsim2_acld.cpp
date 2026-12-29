@@ -65,7 +65,7 @@ auto &mat = *ckt->acmat;
     for( ; model != NULL; model = B2nextModel(model)) {
         for(here = B2instances(model); here!= NULL;
                 here = B2nextInstance(here)) {
-        
+
             if (here->B2mode >= 0) {
                 xnrm=1;
                 xrev=0;
@@ -106,7 +106,7 @@ auto &mat = *ckt->acmat;
             xcsdb = -(cgdb + cbdb + cddb) * omega;
             xcssb = (capbs + here->pParam->B2GSoverlapCap
 		  - (cgsb+cbsb+cdsb)) * omega;
-            xcggb = (cggb + here->pParam->B2GDoverlapCap 
+            xcggb = (cggb + here->pParam->B2GDoverlapCap
 		  + here->pParam->B2GSoverlapCap
 		  + here->pParam->B2GBoverlapCap) * omega;
             xcgdb = (cgdb - here->pParam->B2GDoverlapCap ) * omega;

@@ -51,7 +51,7 @@ std::vector<std::string> load_order(const std::string& netlist, bool psa = false
 // output (DEVices index, type, model, instance):
 //   1 ASRC b1; 2 BJT q1; 3 BSIM1 m12; 4 BSIM2 m13; 5 BSIM3 m6; 8 BSIM3v32 m10; 10 BSIM4 m7;
 //   13 BSIM4v7 m8; 17 Capacitor c2 c1; 18 CCCS f1; 19 CCVS h1;
-//   21 CSwitch w1; 22 Diode d2 d1; 29 Inductor l2 l1; 30 mutual k1;
+//   21 CSwitch w1; 22 Diode d2 d1; 25 HICUM2 q3; 29 Inductor l2 l1; 30 mutual k1;
 //   31 Isource i1; 32 JFET j1; 33 JFET2 j2; 35 MES z1; 37 Mos1 m1;
 //   38 Mos2 m2; 39 Mos3 m4 m3; 40 Mos6 m11; 41 Mos9 m5; 42 Resistor rni ... r1;
 //   44 Switch s1; 45 Tranline t1; 47 VBIC q2; 48 VCCS g1; 49 VCVS e1;
@@ -72,6 +72,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         "D2 vdd n1 dmod2\n"
         "Q1 n1 nb 0 qmod\n"
         "Q2 vdd nb 0 qvb\n"
+        "Q3 vdd nb 0 qhic\n"
         "J1 n1 ng 0 jmod\n"
         "J2 n1 ng 0 jmod2\n"
         "M1 n1 ng 0 0 m1mod\n"
@@ -108,6 +109,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         ".model dmod2 D(IS=2e-14)\n"
         ".model qmod NPN(BF=100)\n"
         ".model qvb NPN(level=4)\n"
+        ".model qhic NPN(level=8)\n"
         ".model jmod NJF(VTO=-2)\n"
         ".model jmod2 NJF(level=2 VTO=-2)\n"
         ".model m1mod NMOS(level=1 VTO=1)\n"
@@ -128,7 +130,7 @@ TEST(DeviceLoadOrder, NativeFamiliesFollowNgspice47DevicesArray) {
         ".op\n.end\n";
     const std::vector<std::string> expected = {
         "b1", "q1", "m12", "m13", "m6", "m10", "m7", "m8", "c2", "c1", "f1", "h1", "w1",
-        "d2", "d1", "l2", "l1", "k1", "i1", "j1", "j2", "z1", "m1", "m2",
+        "d2", "d1", "q3", "l2", "l1", "k1", "i1", "j1", "j2", "z1", "m1", "m2",
         "m4", "m3", "m11", "m5", "rni", "rng", "rnb", "rb", "rf", "rh", "re", "rt",
         "r2", "r1", "s1", "t1", "q2", "g1", "e1", "v1", "m9"};
     EXPECT_EQ(load_order(netlist), expected);

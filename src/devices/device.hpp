@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace neospice {
@@ -35,7 +36,7 @@ class Circuit;  // forward decl for declare_internal_nodes
 enum class NgspiceDeviceType {
     unknown,
     asrc, bjt, bsim1, bsim2, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
-    bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hsm2,
+    bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hicum2, hsm2,
     hsmhv, hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mos1, mos2, mos3, mos6, mos9,
     res, sw, tra, vbic, vccs, vcvs, vsrc, vdmos,
     // XSPICE code models the front end lowers cards to.
@@ -208,6 +209,11 @@ public:
                                std::vector<std::complex<double>>& /*ac_rhs*/) {
         return false;  // not handled; caller falls back to G + jwC
     }
+
+    /// Internal unknowns that are not voltages and whose matrix entries are
+    /// far from the size of the others, for the eigenvalue solution of .pz.
+    /// Each entry is a node and a power of two of the size of the unknown.
+    virtual std::vector<std::pair<int32_t, double>> small_unknowns() const { return {}; }
 
     virtual int32_t extra_vars() const { return 0; }
 

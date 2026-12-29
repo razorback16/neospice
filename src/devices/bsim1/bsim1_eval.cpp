@@ -169,8 +169,8 @@ B1evaluate(double vds, double vbs, double vgs, B1Instance *here, B1Model *model,
     } else {
         dUgsdVbs  =  here->B1ugsB;
     }
-    if((Uds  =  here->B1uds + here->B1udsB * vbs + 
-            here->B1udsD*(vds-Vdd)) <= 0 ) {    
+    if((Uds  =  here->B1uds + here->B1udsB * vbs +
+            here->B1udsD*(vds-Vdd)) <= 0 ) {
         Uds = 0.0;
         dUdsdVbs = dUdsdVds = 0.0;
     } else {
@@ -179,15 +179,15 @@ B1evaluate(double vds, double vbs, double vgs, B1Instance *here, B1Model *model,
         dUdsdVbs  =  here->B1udsB / Leff;
         dUdsdVds  =  here->B1udsD / Leff;
     }
-    Eta  =  here->B1eta + here->B1etaB * vbs + here->B1etaD * 
+    Eta  =  here->B1eta + here->B1etaB * vbs + here->B1etaD *
         (vds - Vdd);
-    if( Eta <= 0 ) {   
-        Eta  = 0; 
+    if( Eta <= 0 ) {
+        Eta  = 0;
         dEtadVds = dEtadVbs = 0.0 ;
     } else if ( Eta > 1 ) {
         Eta = 1;
         dEtadVds = dEtadVbs = 0;
-    } else { 
+    } else {
         dEtadVds  =  here->B1etaD;
         dEtadVbs  =  here->B1etaB;
     }
@@ -246,7 +246,7 @@ B1evaluate(double vds, double vbs, double vgs, B1Instance *here, B1Model *model,
     Beta = Beta0 / Arg ;
     dBetadVgs  =  - Beta * Ugs / Arg;
     dBetadVds  =  dBeta0dVds / Arg - dBetadVgs * dVthdVds ;
-    dBetadVbs  =  dBeta0dVbs / Arg + Beta * Ugs * dVthdVbs / Arg - 
+    dBetadVbs  =  dBeta0dVbs / Arg + Beta * Ugs * dVthdVbs / Arg -
         Beta * Vgs_Vth * dUgsdVbs / Arg;
 
     /*VdsSat  = MAX( Vgs_Vth / ( A + Uds * Vgs_Vth ),  0.0);*/
@@ -263,18 +263,18 @@ B1evaluate(double vds, double vbs, double vgs, B1Instance *here, B1Model *model,
         Argl2  =  Vgs_Vth - 0.5 * A * vds;
         DrainCurrent  =  Beta * Argl2 * vds / Argl1;
         gm  =  (dBetadVgs * Argl2 * vds + Beta * vds) / Argl1;
-        gds  =  (dBetadVds * Argl2 * vds + Beta * 
-            (Vgs_Vth - vds * dVthdVds - A * vds) - 
+        gds  =  (dBetadVds * Argl2 * vds + Beta *
+            (Vgs_Vth - vds * dVthdVds - A * vds) -
             DrainCurrent * (vds * dUdsdVds + Uds )) /  Argl1;
-        gmbs = (dBetadVbs * Argl2 * vds + Beta * vds * 
-            (- dVthdVbs - 0.5 * vds * dAdVbs ) - 
+        gmbs = (dBetadVbs * Argl2 * vds + Beta * vds *
+            (- dVthdVbs - 0.5 * vds * dAdVbs ) -
             DrainCurrent * vds * dUdsdVbs ) / Argl1;
-    } else {  
+    } else {
         /* Pinchoff (Saturation) Region */
         Args1  =  1. + 1. / Term1;
         dVcdVgs  =  Uds / A;
         dVcdVds  =  Vgs_Vth * dUdsdVds / A - dVcdVgs * dVthdVds;
-        dVcdVbs  =  ( Vgs_Vth * dUdsdVbs - Uds * 
+        dVcdVbs  =  ( Vgs_Vth * dUdsdVbs - Uds *
             (dVthdVbs + Vgs_Vth * dAdVbs / A ))/ A;
         dKdVc  =  0.5* Args1;
         dKdVgs  =  dKdVc * dVcdVgs;
@@ -283,11 +283,11 @@ B1evaluate(double vds, double vbs, double vgs, B1Instance *here, B1Model *model,
         Args2  =  Vgs_Vth / A / K;
         Args3  =  Args2 * Vgs_Vth;
         DrainCurrent  =  0.5 * Beta * Args3;
-        gm  =  0.5 * Args3 * dBetadVgs + Beta * Args2 - 
+        gm  =  0.5 * Args3 * dBetadVgs + Beta * Args2 -
             DrainCurrent * dKdVgs / K;
-        gds  =  0.5 * Args3 * dBetadVds - Beta * Args2 * dVthdVds - 
+        gds  =  0.5 * Args3 * dBetadVds - Beta * Args2 * dVthdVds -
             DrainCurrent * dKdVds / K;
-        gmbs  =  0.5 * dBetadVbs * Args3 - Beta * Args2 *dVthdVbs - 
+        gmbs  =  0.5 * dBetadVbs * Args3 - Beta * Args2 *dVthdVbs -
             DrainCurrent * (dAdVbs / A + dKdVbs / K );
     }
 
@@ -303,11 +303,11 @@ SubthresholdComputation:
  *                                                6/8/90                *
  *  Old 'if' statement:                                                 *
  *  if( (N0 >=  200) || (Vgs_Vth < Vcut ) || (Vgs_Vth > (-0.5*Vcut)))   */
-  
+
     if (N0 >=  200) {
         goto ChargeComputation;
     }
-    
+
     NB  =  here->B1subthSlopeB;
     ND  =  here->B1subthSlopeD;
     N  =  N0 + NB * vbs + ND * vds; /* subthreshold slope */
@@ -327,9 +327,9 @@ SubthresholdComputation:
 /*    if ( Temp3 > Ilimit ) Temp3=Ilimit;*/
     gm  =  gm + Temp1 * Iexp / ( N * CONSTvt0 );
     /* gds term has been modified to prevent blow up at Vds=0 */
-    gds = gds + Temp3 * ( -Wds / N / CONSTvt0 * (dVthdVds + 
+    gds = gds + Temp3 * ( -Wds / N / CONSTvt0 * (dVthdVds +
         Vgs_Vth * ND / N ) + Warg1 / CONSTvt0 );
-    gmbs  =  gmbs - Temp1 * Iexp * (dVthdVbs + Vgs_Vth * NB / N ) /  
+    gmbs  =  gmbs - Temp1 * Iexp * (dVthdVbs + Vgs_Vth * NB / N ) /
         ( N * CONSTvt0 );
 
 ChargeComputation:
@@ -340,11 +340,11 @@ ChargeComputation:
     if(gds < 0.0) gds = 0.0;
     if(gmbs < 0.0) gmbs = 0.0;
 
-    WLCox = model->B1Cox * 
-        (here->B1l - model->B1deltaL * 1.e-6) * 
+    WLCox = model->B1Cox *
+        (here->B1l - model->B1deltaL * 1.e-6) *
         (here->B1w - model->B1deltaW * 1.e-6) * 1.e4;   /* F */
 
-    if( ! ChargeComputationNeeded )  {  
+    if( ! ChargeComputationNeeded )  {
         qg  = 0;
         qd = 0;
         qb = 0;
@@ -377,12 +377,12 @@ ChargeComputation:
         Arg3 = vds - Arg1;
         Arg5 = Arg1 * Arg1;
         dVthdVbs =  - 0.5 * K1 / SqrtVpb;
-        dAdVbs = 0.5 * K1 * (0.5 * G / Vpb - 0.8364 * (1 -G) * (1 - G) ) / 
+        dAdVbs = 0.5 * K1 * (0.5 * G / Vpb - 0.8364 * (1 -G) * (1 - G) ) /
             SqrtVpb ;
         Ent = MAX(Arg2,1.0e-8);
         dEntdVds =  - 0.5 * A;
         dEntdVbs =  - dVthdVbs - 0.5 * vds * dAdVbs;
-        Vcom = Vgs_Vth * Vgs_Vth / 6.0 - 1.25e-1 * Arg1 * 
+        Vcom = Vgs_Vth * Vgs_Vth / 6.0 - 1.25e-1 * Arg1 *
             Vgs_Vth + 2.5e-2 * Arg5;
         VdsPinchoff = MAX( Vgs_Vth / A, 0.0);
         Vgb  =  vgs  -  vbs ;
@@ -405,7 +405,7 @@ ChargeComputation:
             goto finished;
         } else if ( vgs < Vth0 ){
             /* Subthreshold Region */
-            qg  =  0.5 * WLCox * K1 * K1 * (-1 + 
+            qg  =  0.5 * WLCox * K1 * K1 * (-1 +
                 sqrt(1 + 4 * Vgb_Vfb / (K1 * K1)));
             qb  =  -qg;
             qd  =  0.;
@@ -421,10 +421,10 @@ ChargeComputation:
             Argl2 = 1.0 - A;
             Argl3 = Arg1 * vds;
             /*Argl4 = Vcom/Ent/EntSquare;*/
-            if (Ent > 1.0e-8) {   
+            if (Ent > 1.0e-8) {
                 Argl5 = Arg1 / Ent;
-                /*Argl6 = Vcom/EntSquare;*/  
-            } else {   
+                /*Argl6 = Vcom/EntSquare;*/
+            } else {
                 Argl5 = 2.0;
                 Argl6 = 4.0 / 1.5e1;
             }
@@ -433,10 +433,10 @@ ChargeComputation:
             Argl9 = 0.125 * Argl5 * Argl5;
             qg = WLCox * (vgs - Vfb - Phi - 0.5 * vds + vds * Argl7);
             qb = WLCox * ( - Vth0 + Vfb + Phi + 0.5 * Arg3 - Arg3 * Argl7);
-            qd =  - WLCox * (0.5 * Vgs_Vth - 0.75 * Arg1 + 
+            qd =  - WLCox * (0.5 * Vgs_Vth - 0.75 * Arg1 +
                 0.125 * Arg1 * Argl5);
             cggb = WLCox * (1.0 - Argl3 / Argl1);
-            cgdb = WLCox * ( - 0.5 + Arg1 / Argl8 - Argl3 * dEntdVds / 
+            cgdb = WLCox * ( - 0.5 + Arg1 / Argl8 - Argl3 * dEntdVds /
                 Argl1);
             cgbb = WLCox * (vds * vds * dAdVbs * Ent - Argl3 * dEntdVbs) /
                 Argl1;
@@ -444,14 +444,14 @@ ChargeComputation:
             cbgb = WLCox * Argl3 * Argl2 / Argl1;
             cbdb = WLCox * Argl2 * (0.5 - Arg1 / Argl8 + Argl3 * dEntdVds /
                 Argl1);
-            cbbb =  - WLCox * (dVthdVbs + 0.5 * vds * dAdVbs + vds * 
-                vds * ((1.0 - 2.0 * A) * dAdVbs * Ent - Argl2 * 
+            cbbb =  - WLCox * (dVthdVbs + 0.5 * vds * dAdVbs + vds *
+                vds * ((1.0 - 2.0 * A) * dAdVbs * Ent - Argl2 *
                 A * dEntdVbs) / Argl1);
             cbsb =  - (cbgb + cbdb + cbbb);
             cdgb =  - WLCox * (0.5 - Argl9);
-            cddb = WLCox * (0.75 * A - 0.25 * A * Arg1 / Ent + 
+            cddb = WLCox * (0.75 * A - 0.25 * A * Arg1 / Ent +
                 Argl9 * dEntdVds);
-            cdbb = WLCox * (0.5 * dVthdVbs + vds * dAdVbs * 
+            cdbb = WLCox * (0.5 * dVthdVbs + vds * dAdVbs *
                 (0.75 - 0.25 * Argl5 ) + Argl9 * dEntdVbs);
             cdsb =  - (cdgb + cddb + cdbb);
             goto finished;
@@ -466,7 +466,7 @@ ChargeComputation:
             cgsb =  - (cggb + cgdb + cgbb);
             cbgb = WLCox * (Args1 - 1.0 / 3.0);
             cbdb = 0.0;
-            cbbb =  - WLCox * ((2.0 / 3.0 + Args1) * dVthdVbs  +  
+            cbbb =  - WLCox * ((2.0 / 3.0 + Args1) * dVthdVbs  +
                 Vgs_Vth * Args1 * dAdVbs / A);      /* Modified */
             cbsb =  - (cbgb + cbdb + cbbb);
             cdgb = 0.0;
@@ -497,7 +497,7 @@ ChargeComputation:
         VdsPinchoff = MAX( Vgs_Vth/A, 0.0);
         Vgb  =  vgs - vbs ;
         Vgb_Vfb  =  Vgb - Vfb;
-  
+
         if( Vgb_Vfb < 0) {           /* Accumulation Region */
             qg  =  WLCox * Vgb_Vfb;
             qb  =  - qg;
@@ -522,19 +522,19 @@ ChargeComputation:
             cbdb  =  cbsb = cdgb = cddb = cdsb = 0.0;
             goto finished;
         } else if ( vds < VdsPinchoff ) {      /* triode region */
-    
+
             Vgs_VthSquare = Vgs_Vth*Vgs_Vth;
             EntSquare = Ent*Ent;
             Argl1 = 1.2e1*EntSquare;
             Argl2 = 1.0-A;
             Argl3 = Arg1*vds;
             Argl4 = Vcom/Ent/EntSquare;
-            if (Ent > 1.0e-8) { 
+            if (Ent > 1.0e-8) {
                 Argl5 = Arg1/Ent;
-                Argl6 = Vcom/EntSquare;    
-            } else {   
+                Argl6 = Vcom/EntSquare;
+            } else {
                 Argl5 = 2.0;
-                Argl6 = 4.0/1.5e1;   
+                Argl6 = 4.0/1.5e1;
             }
             Argl7 = Argl5/1.2e1;
             Argl8 = 6.0*Ent;
@@ -561,7 +561,7 @@ ChargeComputation:
             cdsb = -(cdgb+cddb+cdbb);
             goto finished;
         } else if( vds >= VdsPinchoff ) {      /* saturation region */
-     
+
             Args1 = 1.0/(3.0*A);
             qg = WLCox*(vgs-Vfb-Phi-Vgs_Vth*Args1);
             qb = WLCox*(Vfb+Phi-Vth0+(1.0-A)*Vgs_Vth*Args1);
@@ -583,9 +583,9 @@ ChargeComputation:
     }
 
 finished:       /* returning Values to Calling Routine */
-       
+
     *gmPointer  =  MAX(gm,0.0);
-    *gdsPointer  =  MAX( gds, 0.0); 
+    *gdsPointer  =  MAX( gds, 0.0);
     *gmbsPointer  =  MAX(gmbs,0.0);
     *qgPointer  =  qg;
     *qbPointer  =  qb;
@@ -598,12 +598,12 @@ finished:       /* returning Values to Calling Routine */
     *cbsbPointer  =  cbsb;
     *cdgbPointer  =  cdgb;
     *cddbPointer  =  cddb;
-    *cdsbPointer  =  cdsb; 
+    *cdsbPointer  =  cdsb;
     *cdrainPointer  =  MAX(DrainCurrent,0.0);
     *vonPointer  =  Von;
     *vdsatPointer  =  VdsSat;
 
-}   
-      
+}
+
 
 } // namespace neospice::bsim1

@@ -345,7 +345,7 @@ TEST(BJTParser, WrongModelTypeCannotDropTheTransistor) {
 
 TEST(BJTParser, UnsupportedLevelsCannotFallBackToAnotherDevice) {
     NetlistParser parser;
-    for (int level : {8, 12, 13}) {
+    for (int level : {12, 13}) {
         SCOPED_TRACE(level);
         EXPECT_THROW(parser.parse("Unsupported BJT level\nVc c 0 5\nVb b 0 .65\n"
             "Q1 c b 0 QM\n.model QM NPN(LEVEL=" + std::to_string(level) +

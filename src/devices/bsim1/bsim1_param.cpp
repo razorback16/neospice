@@ -21,11 +21,11 @@ using namespace Shim;
 
 /* ARGSUSED */
 int
-B1param(int param, Shim::IfValue *value, B1Instance *inst, 
+B1param(int param, Shim::IfValue *value, B1Instance *inst,
         Shim::IfValue *select)
 {
     B1Instance *here = (B1Instance*)inst;
-    
+
     NG_IGNORE(select);
 
     switch (param) {
