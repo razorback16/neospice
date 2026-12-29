@@ -125,6 +125,9 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // Under UIC, ngspice NIiter performs one initial device load and skips
     // the DC solve. Otherwise establish the transient operating point.
     update_source_time(ckt, 0.0);
+    ckt.setup_random_sources();
+    ckt.optran_breaks.clear();
+    ckt.integrator_ctx.ckt_break = true;  // CKTbreak (dctran.c:195)
     ckt.set_job_uic(uic);
     // The operating point starts from the CKTrhsOld the previous analysis of
     // the job left.  Under UIC, NIiter swaps in CKTrhs instead, which CKTic
@@ -314,7 +317,10 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     BreakpointTable breaks;
     breaks.init(tstop, min_break);  // {0, final time} (dctran.c:146-153)
     double time = 0.0;              // CKTtime
-    bool ckt_break = true;          // CKTbreak (dctran.c:183)
+    // CKTbreak: true, unless an OPtran with random sources has cleared it.
+    bool ckt_break = ckt.integrator_ctx.ckt_break;
+    ckt.integrator_ctx.ckt_break = false;
+    for (const double next : ckt.optran_breaks) breaks.set_break(next, time);
     bool firsttime = true;
     int order = 1;                  // CKTorder (dctran.c:304)
     // CKTdeltaOld starts at CKTmaxStep (dctran.c:306-308).
@@ -359,7 +365,14 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     // point: CKTaccept schedules the first source corners with CKTbreak set,
     // then CKTbreak is cleared and the point is written. UIC has no solved
     // operating point and writes no t = 0 point.
-    accept_pulse_breakpoints(cached, time, breaks, min_break, ckt_break);
+    const auto fail_past_break = [&] {
+        return fail("breakpoint in the past",
+                    "a random source requests a breakpoint in the past, which also ends the "
+                    "ngspice 47 run",
+                    delta);
+    };
+    if (!accept_pulse_breakpoints(cached, time, breaks, min_break, ckt_break))
+        return fail_past_break();
     if (time > breaks[0]) breaks.clr_break();
     ckt_break = false;
     if (!uic && time >= tstart) store_point(time, solution);
@@ -503,7 +516,8 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
         // nextTime (dctran.c:355-447): accept the point.
         const double accepted_delta = delta_old[0];
         ckt.rotate_state();
-        accept_pulse_breakpoints(cached, time, breaks, min_break, ckt_break);
+        if (!accept_pulse_breakpoints(cached, time, breaks, min_break, ckt_break))
+            return fail_past_break();
         // traacct.c spaces the delay history by CKTminBreak.
         accept_step_on_devices(cached, time, solution, ckt.integrator_ctx, breaks, min_break);
         // A breakpoint the accepted time has passed is outdated.

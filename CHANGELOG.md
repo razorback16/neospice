@@ -9,7 +9,7 @@ Changes on `main` since 0.2.0.
 ### Added
 
 - Digital and mixed-signal simulation with ngspice 47's event semantics: XSPICE
-  `A` cards with 30 digital and 4 real-valued code models, analog/digital
+  `A` cards with 32 digital and 4 real-valued code models, analog/digital
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
   AC, noise, transient, `.tf` and `.sens`.
 - The XSPICE analog code models of ngspice 47 on `A` cards, with its integration,
@@ -20,12 +20,26 @@ Changes on `main` since 0.2.0.
 - The XSPICE part models `capacitoric`, `inductoric`, `core`, `lcouple`,
   `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and
   `zener` on `A` cards.
+- The XSPICE digital models `d_process` (an external program) and `d_cosim` (a
+  shared library, used for Verilog and VHDL blocks). Both are off by default:
+  allow them with `--allow-external-code`, or `set_allow_external_code` in C++
+  and Python.
+- `&&` and `||` in behavioral and parameter expressions.
+- The XSPICE `table2d` and `table3d` lookup-table models, the transmission-line
+  models `mlin`, `tline`, `cpline`, `cpmlin` and `msopen`, and `spice2poly` on
+  `A` cards. With them every code model of ngspice 47's analog libraries runs.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
 - The MOS6 model (LEVEL=6, `src/devices/mos6`). As in ngspice 47 it has no AC
   or noise routine.
+- The BSIM1 model (LEVEL=4, `src/devices/bsim1`), with AC and noise. 47's
+  channel and flicker noise read two state-vector offsets as gm and cd; neospice
+  uses the values. `IC=` on an element line is refused, as in 47.
+- The BSIM2 model (LEVEL=5, `src/devices/bsim2`), with AC and noise. Its
+  noise has the BSIM1 defect in 47 and is handled the same way. `IC=` on an
+  element line is refused, as in 47.
 - The BSIM3 3.0 and 3.1 models (`BSIM3v0`, `BSIM3v1`), used for VERSION 3.0 and 3.1.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.
@@ -33,10 +47,20 @@ Changes on `main` since 0.2.0.
 - VDMOS AC and noise analysis.
 - Self-heating of the VDMOS and of the diode (instance flag `thermal`), with the
   optional nodes `tj` and `tcase` (VDMOS) and `tj` (diode), in every analysis.
+- The random source waveforms `TRNOISE` and `TRRANDOM` on V and I cards, with
+  the generators of ngspice 47 and `.options seed=`.
+- Parameters that hold strings (`.param tab="0001"`), on X and `.subckt` cards
+  and in the subcircuit body.
+- Parameter expressions on analysis cards (`.tran 1u {tt}`).
+- The `.noise` points-per-summary value in raw files, with a vector for each
+  noise generator of R, D, Q, J, Z, S, W, MOS1, MOS2, MOS3, MOS9, BSIM3 and
+  VDMOS devices.
 - Binned MOS models: an M card can name `nch` for models `nch.1`, `nch.2`, ...
   with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
 - The HiSIM_HV 1.x model (`HiSIMHV1`), used for LEVEL=73 with VERSION 1.1 or
   1.2.
+- The HICUM level 2 bipolar model (`src/devices/hicum2`), used for NPN and PNP
+  models with LEVEL=8, with self-heating, excess phase and noise.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.
 
@@ -74,10 +98,18 @@ Changes on `main` since 0.2.0.
 - `.temp` with a parameter expression (`.temp {t}`) is evaluated; it was ignored
   without a message and the circuit ran at 27 C. Text that ngspice 47 does not
   accept (`.temp 80c`) gives its warning and 27 C.
+- AC, noise and pole-zero analysis of a circuit with a node that no element uses,
+  for example the thermal node of a VBIC device without self-heating, stopped
+  with a singular matrix. The node is 0, as in ngspice 47.
 - `Circuit.D`, `Q`, `J` and `M` find the models of a file read with
   `Circuit.include`.
 - Expressions in braces on a top-level D, J, M, Q or Z card (`w={2*w0}`) are
   evaluated; they were refused as invalid numbers.
+- `ac=1`, `pulse=0 1 ...` and the same forms of the other source vectors, blanks
+  around `=` on top-level X cards, `&&` and `||` in B sources, and bare node
+  names on `.save` are read as in ngspice 47.
+- The BSIM3 3.3 flicker noise of `NOIMOD` 2, 3 and 6 uses ngspice 47's electron
+  charge; it was off by about 1e-9.
 - Unsupported input that was ignored is now refused with an error, for example
   `.control` blocks, unsupported model versions and unknown source parameters.
 - The brackets of a PSpice substrate node (`Q1 c b e [sub] model`) are removed

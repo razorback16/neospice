@@ -66,9 +66,9 @@ TEST(ParserMosfet, Level1NmosCardInstantiatesMOS1Device) {
 
 TEST(ParserMosfet, UnsupportedLevelThrows) {
     const std::string netlist =
-        "* Unsupported LEVEL=5 probe\n"
+        "* Unsupported LEVEL=7 probe\n"
         "M1 d g s b M1MOD\n"
-        ".model M1MOD NMOS LEVEL=5 VT0=0.7\n"
+        ".model M1MOD NMOS LEVEL=7 VT0=0.7\n"
         ".end\n";
 
     NetlistParser p;

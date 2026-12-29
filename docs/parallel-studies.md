@@ -84,6 +84,8 @@ and results are reproducible across worker counts for the same build and input.
 C++ distribution implementations can differ between standard libraries, so
 cross-platform bitwise identity is not promised. Input job order is part of the
 seed mapping. The caller's expression RNG is not modified.
+TRNOISE and TRRANDOM sources do not use the job seed: every sample starts from
+the `.options seed=` of the netlist and sees the same noise.
 
 `summarize_samples` accepts explicit finite scalar values. Standard deviation
 uses `n-1` (zero for one sample). Yield counts values within inclusive limits.

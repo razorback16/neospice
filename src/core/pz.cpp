@@ -159,6 +159,7 @@ PZResult solve_pz(Circuit& ckt,
     for (auto& dev : ckt.devices()) {
         dev->ac_stamp(dc_solution, G, C);
     }
+    ckt.stamp_dead_nodes(G);
 
     // 4. Convert to dense column-major matrices (LAPACK format)
     std::vector<double> Gdense(n * n, 0.0);
@@ -182,6 +183,21 @@ PZResult solve_pz(Circuit& ckt,
         for (int col = 0; col < n; ++col) Gdense[col * n + branch] = 0.0;
         Gdense[branch * n + branch] = 1.0;
     }
+
+    // The unknown u = scale*u' and its equation divided by the scale: the same
+    // roots from a pencil whose entries are of comparable size.
+    for (auto& dev : ckt.devices())
+        for (const auto& [var, scale] : dev->small_unknowns()) {
+            if (var < 0 || var >= n) continue;
+            for (int row = 0; row < n; ++row) {
+                Gdense[var * n + row] *= scale;
+                Cdense[var * n + row] *= scale;
+            }
+            for (int col = 0; col < n; ++col) {
+                Gdense[col * n + var] /= scale;
+                Cdense[col * n + var] /= scale;
+            }
+        }
 
     PZResult result;
     result.type = type;

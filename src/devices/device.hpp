@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace neospice {
@@ -34,8 +35,8 @@ class Circuit;  // forward decl for declare_internal_nodes
 /// card, Q levels) is resolved per model card as 47 INPdomodel does.
 enum class NgspiceDeviceType {
     unknown,
-    asrc, bjt, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
-    bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hsm2,
+    asrc, bjt, bsim1, bsim2, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
+    bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hicum2, hsm2,
     hsmhv, hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mos1, mos2, mos3, mos6, mos9,
     res, sw, tra, vbic, vccs, vcvs, vsrc, vdmos,
     // XSPICE code models the front end lowers cards to.
@@ -54,6 +55,9 @@ enum class NgspiceDeviceType {
     xspice_capacitor, xspice_cmeter, xspice_core, xspice_inductor,
     xspice_lcouple, xspice_lmeter, xspice_potentiometer, xspice_zener,
     xspice_memristor, xspice_sidiode, xspice_seegenerator,
+    // table.cm and tlines.cm, which spinit loads after xtraevt.cm.
+    xspice_table2d, xspice_table3d, xspice_mlin, xspice_tline, xspice_cpline,
+    xspice_cpmlin, xspice_msopen,
     // XSPICE hybrid code models (devices/xspice_hybrid).
     xspice_adc_bridge,
     xspice_dac_bridge,
@@ -209,6 +213,11 @@ public:
         return false;  // not handled; caller falls back to G + jwC
     }
 
+    /// Internal unknowns that are not voltages and whose matrix entries are
+    /// far from the size of the others, for the eigenvalue solution of .pz.
+    /// Each entry is a node and a power of two of the size of the unknown.
+    virtual std::vector<std::pair<int32_t, double>> small_unknowns() const { return {}; }
+
     virtual int32_t extra_vars() const { return 0; }
 
     /// Assign the branch (extra MNA variable) index during finalize().
@@ -335,6 +344,13 @@ public:
         double /*freq*/, const std::vector<double>& /*dc_solution*/) const {
         return {};
     }
+
+    /// The names ngspice 47 gives the generators of noise_sources(), in the
+    /// same order, as they follow the instance name in a noise summary
+    /// ("onoise_r1_thermal"). A device with more names than sources has no
+    /// noise from the last ones. Empty: neospice does not write a summary of
+    /// this device.
+    virtual std::span<const char* const> noise_generator_names() const { return {}; }
 
     /// Correlated noise source: two current noise sources with a phase
     /// relationship.  The combined output noise contribution is

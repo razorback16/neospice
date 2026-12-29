@@ -1,4 +1,4 @@
-VDMOS N-channel noise capability check
+VDMOS N-channel noise
 .model DMOSN VDMOS (Vto=1.8772 Rd=50m Rs=60m Kp=12.5 Lambda=0.05)
 Vdd dd 0 12
 Rd dd d 1k

@@ -68,7 +68,7 @@
 // mif_private->noise->registering      -> ctx.noise_registering()
 // cm_noise_add_source(name, c, p, type) -> ctx.noise_add_source(name, C, i, type)
 // cm_netlist_get_c(), cm_netlist_get_l() -> ctx.netlist_get_c(), ctx.netlist_get_l()
-// cm_irreversible                      -> not implemented (no in-scope model).
+// cm_irreversible(place)               -> ctx.irreversible(place)
 // The analog state functions act on MifInstance::analog_state, which the
 // analog adapter (event/mif_analog_load.hpp) binds.
 //
@@ -272,10 +272,11 @@ struct MifInstance {
     bool initialized = false;
     bool analog = false;              // has an analog connection (mif_inp2.c:333-341)
     bool event_driven = false;        // has an event connection
-    bool irreversible = false;        // cm_irreversible (not used before d_cosim)
+    unsigned irreversible = 0;        // the place cm_irreversible gave, 0: none
     int inst_index = 0;               // MIFinit_inst sets 0 (mif_inp2.c:686)
     // Mif_Callback_t: called with kMifCbDestroy when the analog adapter ends
-    // (MIFdelete) and before a new job (MIFunsetup). A model that keeps its
+    // (MIFdelete) and before a new job (MIFunsetup); for an instance without
+    // analog ports, by EventKernel::release_instances. A model that keeps its
     // memory in MifInstVarData::storage or `svalue` needs none.
     void (*callback)(MifInstance&, int reason) = nullptr;
     // Analog state of a hybrid (here->state, cm.c:107-141), bound by the
@@ -447,6 +448,9 @@ public:
     // cm_analog_set_perm_bkpt (cm.c:468-483). With analog services attached
     // it writes the perm_bkpt trace record before the request.
     int analog_set_perm_bkpt(double time);
+    // cm_irreversible (cm.c:749-829): the instance gets a STEP_PENDING call
+    // at each accepted time step (EventKernel::call_hybrids).
+    void irreversible(unsigned place);
     // cm_analog_alloc (cm.c:89-141) on the instance's MifAnalogState.
     void analog_alloc(int tag, int bytes);
     // cm_analog_get_ptr (cm.c:155-193); nullptr on error.

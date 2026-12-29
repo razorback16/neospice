@@ -25,7 +25,7 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 
 ### Analysis entry points
 
-- **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. Reference-verified DC sweep cells exist for BJT, BSIM3, BSIM3v32, BSIM4, BSIM4v5, BSIM4v7, Diode, HFET2, HiSIM2, JFET, MES, MOS1/2/3/6, VBIC; the matrix has none for B, BSIMSOI, HFET1, HiSIM_HV, JFET2, K, MOS9 and O. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
+- **DC Operating Point** (.op) and **DC Sweep** (.dc): one or two distinct voltage sources, current sources, resistors or `TEMP` (in °C), swept as ngspice 47 `dctrcurv.c` does. Reference-verified DC sweep cells exist for BJT, BSIM1, BSIM2, BSIM3, BSIM3v32, BSIM4, BSIM4v5, BSIM4v7, Diode, HFET2, HiSIM2, JFET, MES, MOS1/2/3/6, VBIC; the matrix has none for B, BSIMSOI, HFET1, HiSIM_HV, JFET2, K, MOS9 and O. The first one varies fastest. Invalid ranges fail. Failed sweeps throw. With `no_throw`, they return `status.converged=false` and only successful points.
 - **Transient** (.tran) — adaptive timestepping with Trap/Gear-2/BE integration. The matrix has no reference-verified transient cell for HFET1, MOS2 and MOS9
 - **AC Small-Signal** (.ac) — DEC/OCT/LIN frequency sweeps with G/C matrix caching. NQS-compatible via per-frequency device hooks
 - **Noise** (.noise) — adjoint-method output/input-referred spectral density with correlated source support; the input source may be a V or an I source. Device noise sources are translated from the ngspice 47 `*noi.c` routines. Reference-verified noise cells exist only for BJT, BSIM3v32, BSIM4, BSIM4v5, Diode, HiSIM2, HiSIM_HV, JFET, MES, MOS1/2/3/9, VBIC and VDMOS. The matrix has none for B, BSIM3, BSIM4v7, BSIMSOI, HFET1/2, JFET2, K and O
@@ -40,15 +40,16 @@ adjoint gradients with ngspice 47 `.sens`. It does not cover finite-difference
 | Category | Devices |
 | --- | --- |
 | Passives | R (TC1/TC2/TCE, model TNOM, AC resistance `AC=`, sheet resistance with W/L and model R, thermal/flicker noise from `resnoise.c` with `NOISY`/`NOISE`, `LF`/`WF`/`EF` and the W/L noise area), C (model CAP or CJ/CJSW geometry, model TNOM), L (model IND or turns `NT` with the solenoid geometry, model TNOM), K (mutual: M from the temperature-processed inductances, mutual flux and UIC IC= in the inductor flux state). See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
-| Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM; bare `AC` is magnitude 1; I takes `M`). TRNOISE, TRRANDOM and EXTERNAL are refused with an error, as are the V port parameters PORTNUM, PWR and FREQ (RFSPICE ports). `-D ngbehavior=xs` reads the eighth PULSE value as a phase; modes hs, lt, ki, s3, eg and spe are refused (see [ngbehavior modes](source-compatibility.md#ngbehavior-modes)). See [source waveforms](source-compatibility.md#source-waveform-defaults-and-source-stepping) |
+| Sources | V, I (DC/PULSE/SIN/PWL/EXP/SFFM/AM/TRNOISE/TRRANDOM; bare `AC` is magnitude 1; I takes `M`). The random waveforms repeat with [`.options seed=`](source-compatibility.md#random-source-waveforms). EXTERNAL is refused with an error, as are the V port parameters PORTNUM, PWR and FREQ (RFSPICE ports). `-D ngbehavior=xs` reads the eighth PULSE value as a phase; modes hs, lt, ki, s3, eg and spe are refused (see [ngbehavior modes](source-compatibility.md#ngbehavior-modes)). See [source waveforms](source-compatibility.md#source-waveform-defaults-and-source-stepping) |
 | Dependent | E (VCVS), G (VCCS), F (CCCS), H (CCVS), with linear/POLY(N)/TABLE forms. E/G TABLE is lowered to the ngspice 47 topology: a linear E/G, a B source and an XSPICE `pwl` A device. E/G `FREQ {expr} [=] [MAG\|DB\|RAD\|DEG\|R_I] table` (Touchstone converters) is lowered as `replace_freq` does: an XSPICE `xfer` A device (DC and transient gain `table[0].real`, AC gain interpolated from the table), with a B source when the expression is not a node or `v(node[,node])`. As in 47, `inp_fix_param_values` braces a parenthesised first row that follows `=` and numparam reduces it to one value, which leaves a badly formed table and a zero output |
 | Behavioral | B (ASRC), expression derivatives, conditional `a ? b : c`, DDT, IDT, PWL, TABLE. `pwl()` outside its table extrapolates along the end segment and its derivative is that segment's slope, as `PTpwl` and `PTpwl_derivative` (`ptfuncs.c`) |
 | Switches | S (voltage), W (current), with the 47 hysteresis state machines, step truncation and AC state, `ON`/`OFF` initial state, the `gmin` default off conductance and the `swnoise.c`/`cswnoise.c` thermal noise of the present state. A PSpice ISWITCH with `ION`/`IOFF` is the XSPICE `aswitch` that 47 translates it to. See [native cards](source-compatibility.md#native-passive-source-and-switch-cards) |
 | Transmission lines | T (lossless, ngspice 47 TRA), O (LTRA: RC/RG/LC/RLC, `.options trytocompact`) |
 | Diode/BJT | Diode (levels 1 and 3, self-heating with `thermal`), Gummel-Poon BJT, VBIC (levels 4/9). See [VBIC scope](vbic-compatibility.md). |
+| Diode/BJT | Diode, Gummel-Poon BJT, VBIC (levels 4/9), HICUM level 2 version 2.4.0 (level 8). See [VBIC scope](vbic-compatibility.md) and [HICUM scope](hicum2-compatibility.md). |
 | JFET/MESFET/HFET | JFET, JFET2 (Parker-Skellern), MES, HFET1, HFET2. A Z card selects the device by `LEVEL`, as in ngspice 47: 1 (default) MES, 5 HFET1, 6 HFET2. Levels 2–4 (MESA) are not implemented and fail with an error |
 | MOS classics | MOS1, MOS2, MOS3, MOS6, MOS9 (levels 1/2/3/6/9). MOS6 (Sakurai-Newton n-th power law) has no AC or noise model in ngspice 47, so it adds nothing to an AC or noise matrix, as in 47; see [source compatibility](source-compatibility.md) |
-| BSIM bulk | BSIM3v0 (levels 8 and 49 with VERSION 3.0*), BSIM3v1 (VERSION 3.1*), BSIM3v32 (VERSION 3.2*), BSIM3 (VERSION default or 3.3), BSIM4 (levels 14 and 54 with no VERSION, VERSION default or 4.8*, BSIM4.8.3: mobMod 0 to 6, KETAC, GIDLCLAMP, IDOVVDSC, the `mult_i`, `mult_q` and `mult_fn` instance multipliers, AC NQS and correlated gate noise), BSIM4v5 (levels 14 and 54 with VERSION 4.0 to 4.5, BSIM4.5.0, AC NQS), BSIM4v6 (levels 14 and 54 with VERSION 4.6, BSIM4.6.4, AC NQS), BSIM4v7 (levels 14 and 54 with VERSION 4.7, AC NQS and correlated gate noise; the gate noise has no reference-verified noise cell). The VERSION prefix selects the implementation as ngspice 47 `inpdomod.c` does. Any other VERSION text stops with 47's `Device type BSIM3 version X not available in this binary` (BSIM4 likewise). In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6 or 7 is read as LEVEL=8 VERSION=3.2.4 (BSIM3v32) and LEVEL=8 as LEVEL=14 VERSION=4.5.0, which is BSIM4v5 |
+| BSIM bulk | BSIM2 (level 5: Berkeley short-channel IGFET model 2; the temperature is the `TEMP` parameter of the model card, the circuit temperature changes nothing, as in 47; its noise has the BSIM1 defect, see [source compatibility](source-compatibility.md#bsim2); `IC=` on an element line is refused as in 47; `.disto` does not exist for it in 47), BSIM1 (level 4: Berkeley short-channel IGFET model, no temperature dependence, as in 47; its noise reads gm and cd where 47 reads state offsets, see [source compatibility](source-compatibility.md#bsim1); `IC=` on an element line is refused as in 47; `.disto` is not implemented), BSIM3v0 (levels 8 and 49 with VERSION 3.0*), BSIM3v1 (VERSION 3.1*), BSIM3v32 (VERSION 3.2*), BSIM3 (VERSION default or 3.3), BSIM4 (levels 14 and 54 with no VERSION, VERSION default or 4.8*, BSIM4.8.3: mobMod 0 to 6, KETAC, GIDLCLAMP, IDOVVDSC, the `mult_i`, `mult_q` and `mult_fn` instance multipliers, AC NQS and correlated gate noise), BSIM4v5 (levels 14 and 54 with VERSION 4.0 to 4.5, BSIM4.5.0, AC NQS), BSIM4v6 (levels 14 and 54 with VERSION 4.6, BSIM4.6.4, AC NQS), BSIM4v7 (levels 14 and 54 with VERSION 4.7, AC NQS and correlated gate noise; the gate noise has no reference-verified noise cell). The VERSION prefix selects the implementation as ngspice 47 `inpdomod.c` does. Any other VERSION text stops with 47's `Device type BSIM3 version X not available in this binary` (BSIM4 likewise). In PSpice mode (`ps`, `psa`) a `.model` NMOS/PMOS card with LEVEL=6 or 7 is read as LEVEL=8 VERSION=3.2.4 (BSIM3v32) and LEVEL=8 as LEVEL=14 VERSION=4.5.0, which is BSIM4v5 |
 | MOS binning | An M card can name `nch` for BSIM3, BSIM4, HiSIM2 or HiSIM_HV models `nch.1`, `nch.2`, ... with `LMIN`, `LMAX`, `WMIN` and `WMAX`; `L` and `W` choose the model as in ngspice 47 ([rules](source-compatibility.md#binned-mos-models)) |
 | SOI/HiSIM | BSIMSOI (levels 10/58, four to seven terminals as 47's floating-body, body-tie and temperature-node forms, self-heating with `shmod=1`, the `tnodeout` flag), HiSIM2 2.8.0 (levels 61/68, depletion mode with `CODEP=1`, induced gate noise; HiSIM2 has a reference-verified noise cell, but the matrix does not isolate the induced gate noise term), HiSIM_HV 2.20 and HiSIM_HV 1.x (level 73; VERSION 2.0, 2.1, 2.2 or default selects 2.x, VERSION 1.1 or 1.2 selects 1.x as 47's `inpdomod.c` does; four to six terminals: substrate node, and the temperature node with `COSUBNODE=1`; self-heating, NQS). Any VERSION except default, 1.1, 1.2, 2.0, 2.1 and 2.2 stops with 47's `Device type HiSIMHV version X not available in this binary`. The stop happens only when an instance uses the model |
 
@@ -76,10 +77,11 @@ departs from 47 on purpose is listed in
 | Input | Support |
 |---|---|
 | XSPICE `A` cards | Read with 47's grammar (port lists, `[ ]` vectors, `~`, `%` port types, `null`) and bound to their `.model` card. Errors use 47's messages. |
-| Digital code models (30) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`, `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`, `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut`, `d_pwm` |
+| Digital code models (32) | `adc_bridge`, `dac_bridge`, `bidi_bridge`, `d_buffer`, `d_inverter`, `d_and`, `d_nand`, `d_or`, `d_nor`, `d_xor`, `d_xnor`, `d_tristate`, `d_pullup`, `d_pulldown`, `d_open_c`, `d_open_e`, `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_osc`, `d_source`, `d_state`, `d_ram`, `d_fdiv`, `d_lut`, `d_genlut`, `d_pwm`; when the caller allows them, `d_process` and `d_cosim` (see [below](#programs-and-libraries-that-a-netlist-names)) |
 | Real-valued code models (4) | `d_to_real`, `real_delay`, `real_gain`, `real_to_v` |
-| Analog code models | `gain`, `summer`, `mult`, `divide`, `limit`, `climit`, `ilimit`, `hyst`, `slew`, `int`, `d_dt`, `pwl`, `multi_input_pwl`, `xfer` (table or Touchstone file), `s_xfer`, `sine`, `square`, `triangle`, `oneshot`, `delay`, `pwlts`, `filesource`, `ota`, `astate`, `aswitch` and `pswitch` with every port type their interface allows, in circuits with or without event instances |
+| Analog code models | `gain`, `summer`, `mult`, `divide`, `limit`, `climit`, `ilimit`, `hyst`, `slew`, `int`, `d_dt`, `pwl`, `multi_input_pwl`, `xfer` (table or Touchstone file), `s_xfer`, `sine`, `square`, `triangle`, `oneshot`, `delay`, `pwlts`, `filesource`, `ota`, `astate`, `aswitch`, `pswitch` and `spice2poly` with every port type their interface allows, in circuits with or without event instances |
 | Analog part models | `capacitoric`, `inductoric`, `core`, `lcouple`, `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and `zener`, in circuits with or without event instances |
+| Table and transmission-line models | `table2d` and `table3d` (data file read at the first call; looked up in the directory of the deck, then in `NGSPICE_INPUT_DIR`), and the microstrip and coupled-line models `mlin`, `tline`, `cpline`, `cpmlin` and `msopen`, in circuits with or without event instances. Defects of 47 that are not copied are in [Source compatibility](source-compatibility.md#xspice-table-and-transmission-line-models) |
 | PSpice `U` primitives | In PSpice mode (`ps`, `psa`), translated to XSPICE `A` cards as 47 does; see [PSpice U devices](source-compatibility.md#pspice-u-devices). Outside PSpice mode they are refused. |
 | Nodes shared by event and analog cards | 47's automatic bridge, with the same card names and order, `vcc` from the global `.param vcc` (else 3.3), and the `auto_bridge*` and `no_auto_bridge_family` variables |
 
@@ -122,15 +124,37 @@ These stop with `UnsupportedInputError` unless noted:
 - The incremental AC re-solve of a circuit with event instances.
 - `.sens` of a circuit with event instances and an XSPICE instance that
   makes a branch equation (47 ends the process).
-- The code models `d_cosim` and `d_process`, and any other 47 code model
-  that neospice does not implement. A direct `A` card of `spice2poly` also
-  stops with an error that names it.
+- The code models `d_process` and `d_cosim` without the caller's
+  permission, and always on WebAssembly and Windows.
 - Family bridges (`bridge_<family>_<type>_<dir>.subcir`, or any bridge deck
   that defines a subcircuit).
 - PSpice digital interface devices, which 47 does not implement either: an
   `N` card with `DGTLNET=` stops with `UnsupportedInputError`; an `O` card
   with `DGTLNET=` is read as a lossy line and fails to parse.
 - `.probe alli` with event nodes is a fatal error, as in 47.
+
+#### Programs and libraries that a netlist names
+
+`d_process` starts the program of its `process_file` and exchanges digital
+values with it over two pipes. `d_cosim` loads the shared library of its
+`simulation` parameter into the neospice process; ngspice's `vlnggen` script
+and its Icarus Verilog and GHDL adapters build or load such libraries for
+Verilog and VHDL blocks. A netlist with one of these models can run any code
+with your rights, so neospice refuses both by default. To run a netlist that
+you trust:
+
+| Interface | Permission |
+|---|---|
+| CLI | `--allow-external-code` |
+| C++ | `Simulator::set_allow_external_code(true)` before `load` or `parse` |
+| Python | `Simulator.set_allow_external_code(True)` before `load` or `parse` |
+
+Nothing in a netlist can give the permission. `src/event/cosim.h` declares the
+interface of a `d_cosim` library; it is binary compatible with ngspice 47's
+`ngspice/cosim.h`, so both simulators load the same file. Programs and
+libraries end with each analysis, also after an error. The differences from
+47 are in
+[source compatibility](source-compatibility.md#d_process-and-d_cosim).
 
 #### Reading event results
 
@@ -289,6 +313,7 @@ and the model gives `Rthjc` (VDMOS) or `RTH0` (diode). See
 initialization. It does not permanently disable a transistor. Parser and
 registry values reach the BJT/VBIC adapters. Explicit ICs take precedence over
 OFF during VBIC UIC initialization. See [VBIC scope](vbic-compatibility.md).
+HICUM takes `IC=VBE,VCE,VCS`; see [HICUM scope](hicum2-compatibility.md).
 
 ### Transient behavior
 

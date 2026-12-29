@@ -560,11 +560,24 @@ public:
     const RunFiles& files() const { return files_; }
     void set_files(RunFiles files) { files_ = std::move(files); }
 
+    // Whether d_process and d_cosim may start (event/external_code.hpp), set
+    // by the parser from the caller's choice.
+    bool external_code_allowed() const { return external_code_allowed_; }
+    void set_external_code_allowed(bool allowed) { external_code_allowed_ = allowed; }
+
+    // The MIF_CB_DESTROY callback of every instance without analog ports, so
+    // that its next call is an INIT call: programs and libraries end here.
+    // setup() calls it before a new job, the Simulator at the end of a run,
+    // and the Elaboration when it is destroyed. (The analog adapter calls the
+    // callback of a hybrid.)
+    void release_instances();
+
     // ------------------------------------- services for the call context
     // EVTcreate_state is internal; these back cm_event_alloc/get_ptr.
     void event_alloc(MifInstance& here, int tag, int bytes);
     void* event_get_ptr(MifInstance& here, int tag, int timepoint);
     int event_queue(MifInstance& here, double time);
+    void irreversible(MifInstance& here, unsigned place);
     bool schedule_output(unsigned conn_index, unsigned port_index, double delay,
                          const EventValue& value);
     bool probe_node(unsigned conn_index, unsigned port_index, EventValue& value);
@@ -659,6 +672,7 @@ private:
 
     std::vector<Diagnostic> diagnostics_;
     RunFiles files_;
+    bool external_code_allowed_ = false;
 };
 
 // cm_cexit(code) (xspice/cm/cmutil.c:528-531) is controlled_exit(code)

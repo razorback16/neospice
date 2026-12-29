@@ -19,6 +19,8 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | --------------------- | ----- | -------- | --------- | --- | ----- | --- | ---- | --- | ---- |
 | B (ASRC)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM1                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM2                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | BSIM3v0               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3v1               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -31,6 +33,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | Diode                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HFET1                 | V     | -        | -         | V   | -     | -   | -    | -   | -    |
 | HFET2                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
+| HICUM L2              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM2                | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM_HV 1.x          | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -65,6 +68,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_dctran47_compare.cpp`
 - `tests/unit/test_dead_node_pin.cpp`
 - `tests/unit/test_event_registry.cpp`
+- `tests/unit/test_external_code.cpp`
 - `tests/unit/test_gradient.cpp`
 - `tests/unit/test_input_error_parity.cpp`
 - `tests/unit/test_kicad_lm358_ns.cpp`
@@ -91,10 +95,13 @@ claim and so contribute to no cell:
 - `tests/unit/test_xspice_a_card.cpp`
 - `tests/unit/test_xspice_analog_functions.cpp`
 - `tests/unit/test_xspice_analog_sources.cpp`
+- `tests/unit/test_xspice_analog_spice2poly.cpp`
 - `tests/unit/test_xspice_analog_state.cpp`
 - `tests/unit/test_xspice_analog_support.cpp`
 - `tests/unit/test_xspice_analog_switches.cpp`
+- `tests/unit/test_xspice_analog_table_models.cpp`
 - `tests/unit/test_xspice_analog_tables.cpp`
+- `tests/unit/test_xspice_analog_tlines.cpp`
 - `tests/unit/test_xspice_analog_xtradev.cpp`
 - `tests/wasm/gallery_reference.cpp`
 
@@ -125,7 +132,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 261 cells: **125 reference-verified**, 0 exercised only, 0 explicitly rejected, **136 with no coverage**.
+Of 288 cells: **140 reference-verified**, 0 exercised only, 0 explicitly rejected, **148 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -138,6 +145,14 @@ test passes to a comparator.
 | Device | Analysis | Widest relative tolerance |
 | --- | --- | --- |
 | none | none | every backing tolerance is at most 1e-3 |
+
+### Reference comparisons weaker than the tier conveys
+
+These are genuine `V` cells, but a `V` should not hide what the
+comparison actually covers. Each was read rather than inferred.
+
+- `Bsim1Compare.NoiseOf47FollowsTheStateOffset` (`tests/devices/bsim1/test_bsim1_compare.cpp`, ac, dc_op, dc_sweep, noise, transient): ngspice 47 b1noi.c reads the state offsets `B1states+ 7` and `B1states+ 4` as gm and cd, so its noise follows the position of the device in the state vector. The test shows that with two decks; the BSIM1 spectra neospice is compared with come from a 47 CLI whose b1noi.c reads the state values (`Bsim1Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).
+- `Bsim2Compare.NoiseOf47FollowsTheStateOffset` (`tests/devices/bsim2/test_bsim2_compare.cpp`, ac, dc_op, dc_sweep, noise, transient): ngspice 47 b2noi.c has the BSIM1 defect: it reads the state offsets `B2states+ 7` and `B2states+ 4` as gm and cd. The BSIM2 spectra neospice is compared with come from a 47 CLI whose b2noi.c reads the state values (`Bsim2Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).
 
 ### Backing tests
 
@@ -184,6 +199,34 @@ test passes to a comparator.
 | noise | `V` | `BJTJFETNoiseNgspiceTest.BJTCENoise` | `tests/unit/test_bjt_jfet_noise.cpp` |
 | noise | `V` | `BJTJFETNoiseNgspiceTest.JFETSourceFollowerNoise` | `tests/unit/test_bjt_jfet_noise.cpp` |
 | noise | `V` | `BJTValidation.NoiseHotMultiplierMatchesNgspice47` | `tests/devices/bjt/test_bjt_compare.cpp` |
+
+#### BSIM1
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim1Compare.NgspiceTestDeck` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| dc_op | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| dc_sweep | `V` | `Bsim1Compare.NgspiceTestDeck` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| dc_sweep | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| transient | `V` | `Bsim1Compare.NgspiceTestDeck` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| transient | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| ac | `V` | `Bsim1Compare.NgspiceTestDeck` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| ac | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+| noise | `V` | `Bsim1Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim1/test_bsim1_compare.cpp` |
+
+#### BSIM2
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| dc_op | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| dc_sweep | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| dc_sweep | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| transient | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| transient | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| ac | `V` | `Bsim2Compare.NgspiceTestDeck` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| ac | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
+| noise | `V` | `Bsim2Compare.NoiseOf47FollowsTheStateOffset` | `tests/devices/bsim2/test_bsim2_compare.cpp` |
 
 #### BSIM3
 
@@ -382,6 +425,26 @@ test passes to a comparator.
 | dc_sweep | `V` | `HFET2Validation.NhfetIvCurveSweep` | `tests/devices/hfet2/test_hfet2_compare.cpp` |
 | transient | `V` | `HFET2Validation.NhfetTransientPulse` | `tests/devices/hfet2/test_hfet2_compare.cpp` |
 | ac | `V` | `HFET2Validation.NhfetAcSmallSignal` | `tests/devices/hfet2/test_hfet2_compare.cpp` |
+
+#### HICUM L2
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_op | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_op | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_sweep | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_sweep | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| dc_sweep | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| transient | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| transient | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| transient | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| ac | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| ac | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| ac | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| noise | `V` | `Hicum2Compare.CardSelectionAndRefusals` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| noise | `V` | `Hicum2Compare.InstanceQueries` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
+| noise | `V` | `Hicum2Compare.PnpMirrorsNpnOfNgspice47` | `tests/devices/hicum2/test_hicum2_compare.cpp` |
 
 #### HiSIM2
 

@@ -95,6 +95,8 @@ add_executable(neospice_tests
     unit/test_cktop_policy_compare.cpp
     unit/test_analysis_order_compare.cpp
     unit/test_analysis_raw_compare.cpp
+    unit/test_random_sources_compare.cpp
+    unit/test_card_values_compare.cpp
     unit/test_noopac_compare.cpp
     unit/test_bsim4v7_ucb_setup.cpp
     unit/test_bsim4v7_shim_load_fields.cpp
@@ -129,8 +131,12 @@ add_executable(neospice_tests
     unit/test_xspice_analog_switches.cpp
     unit/test_xspice_analog_sources.cpp
     unit/test_xspice_analog_xtradev.cpp
+    unit/test_external_code.cpp
     unit/test_temp_card.cpp
     unit/test_control_card_values.cpp
+    unit/test_xspice_analog_tlines.cpp
+    unit/test_xspice_analog_table_models.cpp
+    unit/test_xspice_analog_spice2poly.cpp
     unit/test_include.cpp
     unit/test_lib.cpp
     unit/test_pdk_integration.cpp
@@ -211,6 +217,16 @@ target_compile_definitions(neospice_tests PRIVATE
     TEST_CIRCUITS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/circuits"
     NEOSPICE_CLI_PATH="${CMAKE_BINARY_DIR}/neospice"
 )
+
+# The program and the shared library of the d_process and d_cosim tests. They
+# use only event/cosim.h, so ngspice 47 runs the same files.
+add_executable(neospice_test_process external/process_program.cpp)
+add_library(neospice_test_cosim MODULE external/cosim_library.cpp)
+target_include_directories(neospice_test_cosim PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_dependencies(neospice_tests neospice_test_process neospice_test_cosim)
+target_compile_definitions(neospice_tests PRIVATE
+    NEOSPICE_TEST_PROCESS="$<TARGET_FILE:neospice_test_process>"
+    NEOSPICE_TEST_COSIM="$<TARGET_FILE:neospice_test_cosim>")
 
 # U-device translator golden test: gzip text goldens and the KiCad corpus.
 find_package(ZLIB)
@@ -296,8 +312,11 @@ add_subdirectory(devices/jfet)
 add_subdirectory(devices/jfet2)
 add_subdirectory(devices/mos3)
 add_subdirectory(devices/mos6)
+add_subdirectory(devices/bsim1)
+add_subdirectory(devices/bsim2)
 add_subdirectory(devices/mos9)
 add_subdirectory(devices/vbic)
+add_subdirectory(devices/hicum2)
 add_subdirectory(devices/bsim3v32)
 add_subdirectory(devices/hisim2)
 add_subdirectory(devices/hisimhv)

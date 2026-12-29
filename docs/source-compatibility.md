@@ -56,6 +56,12 @@ for `pwrs`, the PSpice definition of the function.
   model whose name is a prefix of the last one; neospice checks every model
   once. Evidence: [device migration status](device-migration-status.md),
   BSIM4 row.
+- **BSIM1 noise.** `b1noi.c` uses the state-vector offsets of gm and cd as
+  their values, so 47's channel and flicker noise depend on the position of the
+  device in the state vector. neospice uses the state values. [Detail](#bsim1).
+- **BSIM2 noise.** `b2noi.c` has the BSIM1 defect: the state-vector offsets of
+  gm and cd are used as their values. neospice uses the state values.
+  [Detail](#bsim2).
 - **MOS6 `@m[cgd]` query.** `MOS6_CAPGD` in `mos6ask.c` adds the gate-source
   overlap factor (CGSO) to the gate-drain capacitance, a copy of the `CAPGS`
   case, while `MOS6load` charges the gate-drain overlap with CGDO. neospice
@@ -72,6 +78,10 @@ for `pwrs`, the PSpice definition of the function.
   [Detail](#self-heating-of-the-vdmos-and-the-diode).
 - **Two VBIC noise sources.** Evidence:
   [VBIC compatibility](vbic-compatibility.md).
+- **HICUM level 2.** The PNP polarity, one derivative at low current, `ITSS`
+  with `FLCOMP` below 2.3, the low temperature limit, the convergence test
+  with `FLSH=2`, the third `IC` value, one AC term and four queries.
+  Evidence: [HICUM compatibility](hicum2-compatibility.md).
 - **`$D_HI` input of a PSpice plain gate or gate array.** 47 leaves it an
   undriven node that reads unknown (`frontend/udevices.c:2562-2567`), so
   `NAND(3) A B $D_HI` gives 1 for A = B = 1; neospice ties it high, as 47's
@@ -106,6 +116,12 @@ for `pwrs`, the PSpice definition of the function.
 - **XSPICE `inductoric`, `lcouple`, `sidiode`, `memristor`, `core` and
   `seegen`.** AC gains with a wrong sign or slope, a `.dc` that divides by
   zero and two memory errors. [Detail](#xspice-part-models).
+- **XSPICE `d_cosim` and `d_process`.** Two `d_cosim` instances with the same
+  `irreversible` value crash 47, and 47 takes a short read from a program for an
+  error. [Detail](#d_process-and-d_cosim).
+- **XSPICE `table3d` in AC, and the microstrip formulas of `mlin` and
+  `cpmlin`.** An AC gain stored for the wrong input, and five squares written
+  without parentheses. [Detail](#xspice-table-and-transmission-line-models).
 - **`.options autopartial` with several instances of a code model.** 47 starts
   the integrals of the first instance only. [Detail](#xspice-part-models).
 - **Binary raw file under `.options interp`.** 47 writes a stale row for
@@ -157,8 +173,8 @@ aborts.
 
 neospice stops with an error. It never runs these with a different meaning.
 
-- TRNOISE, TRRANDOM and EXTERNAL source waveforms, and a parameter named
-  `external` used as a source value
+- The EXTERNAL source waveform, and a parameter named `external` used as a
+  source value
   ([detail](#source-waveform-defaults-and-source-stepping)).
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
@@ -171,7 +187,8 @@ neospice stops with an error. It never runs these with a different meaning.
 - The LTspice table form `E1 n+ n- nc+ nc- table=(0,0 1,2)`: neospice stops
   with "VCVS 'E1' has invalid gain".
 - Raw plots neospice cannot write as 47 does: `.sens`, `.noise` with a
-  points-per-summary value, noise or `.pz` with a `.save` that does not name
+  points-per-summary value and a BSIM4, BSIMSOI, HiSIM, VBIC or XSPICE noise
+  source, noise or `.pz` with a `.save` that does not name
   `all`, and the integrated-noise plot of a device whose density comes from
   the adjoint or from correlated sources
   ([detail](#raw-plots-of-noise-tf-and-pz)).
@@ -182,10 +199,11 @@ neospice stops with an error. It never runs these with a different meaning.
 - `-D` and `--set` variables other than `ngbehavior`, the `ps_*` options of
   the U-device translator, the XSPICE event variables (`auto_bridge`,
   `auto_bridge_*`, `no_auto_bridge_family`, `digital_delay_type`, `xtrtol`,
-  `noisyxspice`), `wnflag` and `numdgt` (`cli/main.cpp`).
-- XSPICE code models that neospice does not translate: "neospice does not
-  implement the code model '<name>'" ([Capabilities](capabilities.md) lists
-  the translated models).
+  `noisyxspice`), `wnflag`, `notrnoise`, `numdgt` and neospice's own
+  `rndprocess` (`cli/main.cpp`).
+- The XSPICE models `d_process` and `d_cosim`, which start a program or load a
+  library that the netlist names, unless the caller allows them
+  ([detail](#d_process-and-d_cosim)).
 - `.pz` of a circuit with an XSPICE analog code model. 47 has no pole-zero
   load for code models (`DEVpzLoad` is null, `cmpp/writ_ifs.c`), so it solves
   a matrix without their equations.
@@ -261,7 +279,9 @@ neospice stops with an error. It never runs these with a different meaning.
 - Random functions (`gauss`, `agauss`, `unif`, `aunif`, the random sign of
   default-mode `limit`): neospice draws from its own generator. In PSpice
   mode 47 expands the `limit` macro as text, so a random argument is drawn
-  once per use there and once in neospice.
+  once per use there and once in neospice. In 47 the draws of `gauss` and
+  `agauss` also move the generator of the random sources, so a deck that uses
+  both gives other TRNOISE and TRRANDOM values than 47.
 - `.pz` root sets where 47's Muller search gives up ("Pole-zero iteration
   limit reached"): 47 writes fewer roots; neospice writes every root of the
   generalized eigenproblem.
@@ -593,6 +613,19 @@ the whole deck for some such defects, neospice does not.
   worked out: `u0={1.25u}` does not refer to a parameter `u`
   (`numparam/xpressn.c` fetchnumber). A `.param` may use one defined later in
   the same scope (Sborka.lib `coresat`).
+- A parameter can hold a string: `.param tab="0001"`, `x1 a b s table=tab`,
+  `.subckt s a b table="0000"`, and joined values such as `both=or{and}`
+  (`numparam/xpressn.c` string_expr). `{tab}`, or `tab` after `=`, is replaced
+  by the text without its quotes, for example a file name, a `d_lut` table, a
+  vector `[1n 2n]` or part of an expression. neospice does this before
+  subcircuit expansion. An X card inside a `.subckt` that is itself defined
+  inside another body cannot pass a string.
+- `.save out` is `.save v(out)`, and `.save v1#branch` is `.save i(v1)`
+  (`breakp2.c` copynode).
+- X-card assignments can have blanks around `=` (`rint = 7`).
+- The values of `.tran`, `.ac`, `.dc`, `.noise`, `.tf`, `.pz`, `.sens` and
+  `.temp` can be parameter expressions: `.tran 1u {tt}` or `.tran 1u 'tt'`.
+  Tests: `CardValuesCompare.*`.
 - A parameter named like a scale suffix (`f`, `p`, `n`, `u`, `m`, `k`, `g`,
   `t`, `meg`, `mil`, `a`) never replaces the suffix of a number. With
   `.param N=1`, `B1 n 0 V={N*1n}` is 1e-9, in B, E/G `VALUE`, `.param`,
@@ -1202,7 +1235,10 @@ V and I sources evaluate their waveforms as 47 `vsrcload.c` and
 - `(` `)` `,` separate tokens on V and I cards (`INPgetTok`, `INPgetUTok`,
   `inpgtok.c`): `DC(0.18)`, `DC (0.18)`, `(0.18)`, `AC(1)` and `AC(1,90)`
   read as `DC 0.18`, `0.18`, `AC 1` and `AC 1 90`. A waveform call keeps its
-  own list, and a `{..}` or `'..'` expression is not split.
+  own list, and a `{..}` or `'..'` expression is not split. `=` separates too:
+  `ac=1 90`, `ac = 1` and `pulse=0 1 1u`. `ac=(1 90)` and `pulse=(0 1)` stop
+  the deck, because `inp_fix_param_values` makes one expression of the group,
+  and so does a bare name (`ac=mag`; write `ac={mag}`).
 - A token that is not a parameter keyword stops the deck with
   `unknown parameter (<token>)` (`INPdevParse`, `inpdpar.c`). A bare number
   is the leading DC value only as the first token after the nodes, so
@@ -1236,8 +1272,6 @@ V and I sources evaluate their waveforms as 47 `vsrcload.c` and
 
 Refused with an error:
 
-- TRNOISE and TRRANDOM: 47 draws their values from its random generators
-  (`1-f-code.c`, `randnumb.c`), which neospice does not reproduce.
 - RF ports: a V card with `portnum`, `pwr` or `freq` is an RFSPICE port in
   47 (`vsrcset.c`, `vsrcload.c`, `vsrctemp.c`: a `z0` resistor and the port
   source; `pwr` and `freq` replace the waveform). `UnsupportedInputError`.
@@ -1249,6 +1283,48 @@ Tests: `SinExpSource.*`, `SourceStepping.*`,
 `NgspiceCompareTest.SinExpDefaultsFollowEachTransientLikeNgspice47`,
 `InputErrorParity.SourceWaveformsNeedTwoValues`,
 `InputErrorParity.ExternalSourceIsRejected`.
+
+### Random source waveforms
+
+`TRNOISE(NA TS NALPHA NAMP RTSAM RTSCAPT RTSEMT)` and
+`TRRANDOM(TYPE TS TD PARAM1 PARAM2)` on V and I cards give the values, the
+breakpoints and the time points of 47 bit for bit. The generators are those of
+the pinned build: a combined Tausworthe/LCG generator (`randnumb.c`) and the
+Wallace pool of normal variates (`wallace.c`, `WaGauss`).
+
+- **Start values.** 47 seeds everything from its process id with `srand` and
+  `rand`, and fills the Wallace pool, the source of white and 1/f noise, only
+  then. `.options seed=N` seeds the other generators again but leaves the pool,
+  so white and 1/f noise differ from run to run in 47 even with a seed.
+  neospice uses N for the process id too, or 1 without a seed, so a deck
+  always repeats. To reproduce a given 47 run, set the front-end variable
+  `rndprocess` to its process id (`-D rndprocess=1234` or
+  `Simulator::define_variable`).
+- **`rand`.** neospice computes the `rand` sequence of the GNU C library itself
+  on every platform and does not touch the `rand` of the process. A 47 built
+  on another C library has other start values and so other noise.
+- **Order.** Sources draw at the first load of a new time and at each accepted
+  point, current sources before voltage sources, the last card first. A
+  TRNOISE with RTSAM also draws when its card is read.
+- **Seed card.** The first `.options` card with a valid seed decides.
+  `seed=random` takes the present time. A value that is not a positive integer
+  is ignored with a warning; a card with braces and a seed is an error.
+- **Scope.** The generator belongs to one circuit. Each `Simulator::run`, each
+  `.step` point and each sweep or Monte Carlo sample starts it again from the
+  seed. Several analyses of one deck continue it, in run order, as in 47. Two
+  direct `run_transient` calls continue it as two `tran` commands do. A second
+  `.tran` card has the breakpoints of the first point on
+  ([detail](#analysis-order-and-state-between-analyses)).
+- **Static analyses.** In `.op`, `.dc` and `.ac` a source with a DC value uses
+  it; without one TRNOISE is 0 and TRRANDOM is PARAM2. In a transient the DC
+  value is added.
+- `.options notrnoise` or the variable `notrnoise` silences TRNOISE.
+
+An error, because the 47 run also fails: a breakpoint in the past, for example
+`TRRANDOM(1)` without a time step on a V card; no value at all (47 crashes); a
+negative TRNOISE time step (47 does not end).
+
+Tests: `RandomSourcesCompare.*`, `RandomSources.*`.
 
 ### Pulse arithmetic and first-period endpoint
 
@@ -1325,8 +1401,10 @@ without `NS` and `ISR` agree with ngspice 47 to rounding (most are bit-identical
   held at a rise of 60, 47 differs from its own isothermal result with `DTEMP=60`
   by up to 55%; neospice matches the isothermal result.
 - **VDMOS AC, noise and `.tf`.** `vdmosacld.c` stamps the thermal feedback with
-  the wrong sign, and `.tf` uses the approximate Newton matrix. With `tj` held by a source the feedback does not act and both
-  agree. neospice matches finite differences of 47's own DC solutions.
+  the wrong sign, so 47's AC at a frequency near zero differs from the slope of
+  its own DC solution, and `.tf` uses the approximate Newton matrix. neospice's AC
+  and `.tf` equal that slope. With `tj` held by a source the feedback does not
+  act and both agree.
 - **VDMOS `DTEMP`.** `vdmosload.c` tests only `TEMP` for the ambient temperature
   of the network, so `DTEMP` has no effect with `thermal`. In neospice `DTEMP=40`
   equals `TEMP` 40 degrees higher.
@@ -1344,6 +1422,75 @@ gain in the tests), and the change of the charges with the temperature is not in
 the AC matrix.
 
 Tests: `tests/devices/self_heating/test_self_heating_compare.cpp`.
+
+### BSIM1
+
+`LEVEL=4` NMOS and PMOS cards run the `bsim1` device (`DEVices` slot 3), the
+Berkeley short-channel IGFET model of 47 `spicelib/devices/bsim1`. The 47 deck
+`tests/bsim1/test.cir`, operating point, DC sweep (reverse mode, nested and
+`TEMP` sweeps), AC, transient (0/100 and 40/60 charge partition, Gear, UIC),
+`M`, `OFF`, `VDS`/`VGS`/`VBS`, model-card instance defaults and `.options scale`
+match 47 on the tested decks (DC and transient bit for bit, AC to about
+1e-16). `b1pzld.c` is the AC load with `s` in place of `jw`, so `.pz` uses the
+AC stamp; one deck gave poles within 1e-13 of 47 (no committed test). `b1temp.c` reads no temperature, so
+`.temp`, `TNOM` and `TEMP` change nothing in either program. `DEFW` and `DEFL`
+are not read (`b1set.c` defaults W and L to 5 um).
+
+`XPART` is a flag (`IF_FLAG`): 47 sets it when the name is present, whatever
+value follows, so `XPART=0` selects the same 0/100 channel charge partition as
+`XPART=1`. The `IC=` vector is declared `IF_VECTOR`, a type `INPgetValue`
+cannot read, so 47 stops an element line with `IC=` ("parameter value out of
+range or the wrong type") and neospice does the same; `VDS=`, `VGS=` and
+`VBS=` are separate parameters. A zero or negative effective length or width
+(`L - DL*1e-6`, `W - DW*1e-6`) stops the run in `b1temp.c`. The instance table
+lists input parameters only, so `@m1[gm]` does not exist; `w`, `as`, `ad`,
+`ps`, `pd`, `nrs` and `nrd` scale by `M`, and `vds`, `vgs` and `vbs` return the
+initial conditions. In PSpice mode (`ps`, `psa`) LEVEL=4 is kept and LEVEL=5
+stops with 47's EKV message.
+
+`b1noi.c` has a proven defect. `bsim1def.h` defines `B1gm` as `B1states+ 7`
+and `B1cd` as `B1states+ 4`; the noise routine writes
+`fabs(inst->B1gm * inst->B1m)` and `(double)inst->B1cd`, which expand to
+`fabs(inst->B1states+ 7 * inst->B1m)` and the state index plus 4. The channel
+noise `4kT * 2/3 * gm * m` and the flicker current of 47 therefore follow the
+number of states before the device, not its currents: the same deck with one
+more BSIM1 device ahead of the measured one gives another spectrum. neospice
+uses the state values gm and cd. The tests compare neospice with a 47 CLI built
+from the unmodified source with those two reads changed to
+`ckt->CKTstate0[inst->B1gm]` and `ckt->CKTstate0[inst->B1cd]`; the two agree to
+1e-9 and the stock CLI shows the dependence on the state offset. Not ported:
+the distortion routines (`b1disto.c`, `b1dset.c`; neospice has no `.disto`) and
+`b1mask.c` (no model query). Tests: `tests/devices/bsim1/test_bsim1_compare.cpp`.
+
+### BSIM2
+
+`LEVEL=5` NMOS and PMOS cards run the `bsim2` device (`DEVices` slot 4), the
+Berkeley short-channel IGFET model 2 of 47 `spicelib/devices/bsim2`. The 47
+deck `tests/bsim2/test.cir`, operating point, DC sweep (reverse mode, nested
+and `TEMP` sweeps), AC, transient (Gear, UIC), `M`, `OFF`, `VDS`/`VGS`/`VBS`,
+shared and distinct sizes (the size-dependent parameters of `b2temp.c`),
+model-card instance defaults and `.options scale` match 47 on the tested decks
+(DC and transient bit for bit, AC to about 1e-16). `b2pzld.c` is the AC load
+with `s` in place of `jw`, so `.pz` uses the AC stamp (no BSIM2 `.pz` test). The temperature is the
+`TEMP` parameter of the model card (`B2Vtm = 8.625e-5 * (TEMP + 273)` in
+`b2temp.c`); `.temp`, `TNOM` and the circuit temperature change nothing in
+either program. `DEFW` and `DEFL` are not read (`b2set.c` defaults W and L to
+5 um). The `ic` vector, the effective length and width checks, the instance
+table and the PSpice mode behave as for [BSIM1](#bsim1).
+
+`XPART` is a real parameter (`b2.c`) that `b2mpar.c` reads through the integer
+member of the value union (`value->iValue != 0`), so 47 sets the flag from the
+low word of the double. The flag is 0 or 1 and nothing in `b2eval.c` tells the
+two apart (its other cases need values above 1 or below 0, which the
+conversion never produces), so every `XPART` gives the same circuit.
+
+`b2noi.c` is `b1noi.c` under another prefix and has the same defect:
+`bsim2def.h` defines `B2gm` as `B2states+ 7` and `B2cd` as `B2states+ 4`, and
+the noise routine uses them as values. neospice uses the state values gm and
+cd, and the tests compare it with a 47 CLI whose `b2noi.c` reads
+`ckt->CKTstate0[inst->B2gm]` and `ckt->CKTstate0[inst->B2cd]`. 47 gives
+BSIM2 no distortion routine (`DEVdisto` is NULL). Not ported: `b2mask.c` (no
+model query). Tests: `tests/devices/bsim2/test_bsim2_compare.cpp`.
 
 ### MES geometry
 
@@ -1447,6 +1594,11 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
   correlated sources. VBIC noise follows the defect exclusions in
   [VBIC compatibility](vbic-compatibility.md), so a VBIC noise plot differs
   from 47's.
+  A points-per-summary value N adds the generators of each device, in 47's
+  device order, before the totals: `onoise_q1_rc` ... `onoise_q1` in the
+  spectra, `v(onoise_total_q1_rc)` and `v(inoise_total_q1_rc)` ... in the
+  integrated plot. The spectra then hold every N-th point only
+  (`noisean.c` prtSummary). Tests: `AnalysisRawCompare.NoiseSummaryOfEveryGenerator`.
 - **`.tf`** (`tfanal.c`): `Transfer Function` with `v(Transfer_function)`,
   `v(<input source>#Input_impedance)` and, for a voltage output,
   `v(output_impedance_at_V(<nodes>))` or, for a current output,
@@ -1489,7 +1641,8 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
 Refused with `UnsupportedInputError` before the file is created, because
 neospice cannot write the plot as 47 does: `.sens` (47 writes one vector for
 every instance and model parameter of every device, `sgen.c`), `.noise` with
-a points-per-summary value (a vector for every generator of every device),
+a points-per-summary value when a BSIM4, BSIMSOI, HiSIM, VBIC or XSPICE device
+makes noise,
 and noise or `.pz` with a `.save` that does not name `all` (`beginPlot` keeps
 only saved vectors; `.save all` keeps every one). `.pz` of an event circuit
 is refused when it runs
@@ -1839,6 +1992,61 @@ Copied from 47, because no consistent value follows from the source:
 - `astate` with `astate_no` 2 or 3 gives zero until that many time points
   exist.
 
+### XSPICE table and transmission-line models
+
+`table2d`, `table3d`, `mlin`, `tline`, `cpline`, `cpmlin`, `msopen` and
+`spice2poly` run as MIF devices with 47's calls. Tests:
+`XspiceTable`, `XspiceTlines`, `XspiceSpice2poly`. The decks of
+`examples/xspice/table` and `examples/xspice/transmission_lines` (with their
+`.control` blocks replaced by the plain analyses) give 47's results bit for
+bit.
+
+Proven 47 defects, not copied (`xspice/icm/table/table3D/cfunc.mod`,
+`xspice/tlines/msline_common.c`):
+
+- **`table3d` in AC** (`table3D/cfunc.mod:428`). The third AC gain is
+  assigned to `iny`, a copy of the line above, so 47 loses the y gain and the
+  z input has none. neospice stores the z gain for `inz`. The test compares
+  with 47 on decks in which the ac source and the table axes are exchanged.
+- **Squares without parentheses** (`tline_common.h`: `sqr(x)` is `(x*x)`).
+  For a sum or difference as argument the expansion is another expression.
+  `sqr (er - 1)` is `er - 1*er - 1`, which is -1; `sqr (1 + 2 * log10 (1 +
+  W / h))` is `1 + 4 * log10 (1 + W / h)`. They occur in the Yamashita
+  dispersion (`mlin` and `msopen` with `disp=2`), in the Hammerstad
+  coupled-line formula (`cpmlin` with `model=0`, the default) and in three
+  places of the Kirschning-Jansen coupled dispersion (`cpmlin` with `disp=0`,
+  the default). neospice squares the sum. With 47's text in these five places
+  the results equal 47's bit for bit, so the two differ only there; with the
+  default parameters `cpmlin` differs from 47 by up to 2e-3 in AC, `mlin` with
+  `disp=2` by up to 6e-2. The other formulas use `sqr`, `cubic` and `quadr` on
+  products and quotients, where the expansion is the square up to rounding,
+  and are kept as written.
+
+Where 47 reads or writes outside its memory, neospice ends the run with a
+message (exit status 1):
+
+| Case | 47 | neospice |
+| --- | --- | --- |
+| Table with more data rows than the size line says | Writes past the row array, crashes | `Too many rows in file NAME.` |
+| `order` larger than the table allows (the first axis needs `order` values, the others `2*order-2`) | Segmentation fault while freeing | `ng=N is too big` or the allocation message of `sf_eno_init`, then `eno2 initialization failure.` |
+| File with fewer lines than the header, after the sizes have been read | Computes with arrays that have no values and fails with NaN | `Not enough data in file NAME` |
+
+`table2d` and `table3d` report a comment as the last line of the file as 47
+does ("Not enough data in file"); `table2d` then goes on without a table and
+leaves the output at 0, `table3d` ends the run. They look for a relative file
+name in the directory of the deck, then in `NGSPICE_INPUT_DIR`. The file name
+in the message of a table that is too small has no path, where 47 prints the
+path of its source file.
+
+`mlin` with `model=1` (Kirschning) and `msopen` with `model=1` have no
+quasi-static formula in 47 (the default impedance 50 and the substrate
+permittivity are used); neospice does the same. `cpmlin` with `model` 2 or 3
+uses the impedances 55.7 and 42.2 of 47's initialization.
+
+`spice2poly` on an `A` card uses its own translation of the code model;
+the POLY sources of `E`, `F`, `G` and `H` cards keep their devices. A circuit
+with both runs as 47 does (test `XspiceSpice2poly.ACardWithPolySources`).
+
 ### `.tf`, `.sens`, `.pz` and `.disto` of circuits with XSPICE instances
 
 - **`.tf`.** `TFan` calls `CKTop` and has no XSPICE block
@@ -1927,6 +2135,54 @@ Copied from 47:
 - `memristor` sets no partial in DC and that of the integral in a transient.
   An operating point does not converge when the source resistance is above the
   memristor's.
+
+### d_process and d_cosim
+
+Deviation: 47 starts the program or loads the library that the netlist names.
+neospice does so only when the caller allows it
+([how](capabilities.md#programs-and-libraries-that-a-netlist-names)), and never
+on WebAssembly and Windows.
+
+The path rules are 47's. `process_file` is used as given, relative to the
+working directory, without a `PATH` search; a name that ends in `|` stands for
+the named pipes `<name>_in` and `<name>_out`. `simulation` is tried as given
+and in `$NGSPICELIBDIR` (default `/usr/local/lib/ngspice`), then both with
+`.so` added.
+Both names keep their case only as described in [Letter case](#letter-case).
+The bytes on the pipes and the calls to the library equal 47's, with bit-equal
+times. Tests: `ExternalCode` (the same program and library in both simulators).
+
+Proven 47 defects, not copied:
+
+- **Two `d_cosim` instances with one `irreversible` value**, which is the
+  default. `cm_irreversible` warns but does not move the entry
+  (`xspice/cm/cm.c:819-821`), so the first instance is lost and the last table
+  entry is never set; 47 crashes. neospice warns and keeps both, in deck order.
+- **Start values of the `d_cosim` outputs.** The model compares each value from
+  the library with event storage that nothing has set: `cm_event_alloc` leaves
+  the bytes of a second block undefined (`xspice/cm/cmevt.c:132-138`). When 47
+  gets used memory there, an output that starts at 1 can stay at 0. neospice
+  starts from 0.
+- **An answer of a program that arrives in pieces.** 47 calls `read` once and
+  takes a short count for an error (`d_process/cfunc.mod:237`), though a pipe
+  may deliver fewer bytes. neospice reads the whole answer.
+
+Other differences:
+
+- A program and a library end with each analysis. 47 keeps the first ones open
+  when a deck has a second analysis, and starts new ones.
+- A program gets 5 seconds to end after its input is closed, then SIGTERM,
+  then SIGKILL. 47 does not wait for it.
+- A write to a program that has ended stops the run with an error. In 47 the
+  SIGPIPE signal ends the simulator.
+- A library that sets no `step` or no `in_fn` function stops the run with an
+  error. 47 calls the null pointer.
+- `d_process` sends an unknown input as a random 0 or 1. 47 seeds its random
+  numbers with the process number, neospice with a constant, so only
+  neospice repeats a run.
+
+A library with static data serves one instance at a time, in both simulators.
+Verilator's generated shim is one. Do not use it from parallel sweep threads.
 
 ### Automatic bridges
 

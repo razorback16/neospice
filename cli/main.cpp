@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
         std::cerr << "Usage: neospice <netlist.cir> [-o output.raw] [--split] "
                      "[-D name[=value]] [--set name[=value]] "
                      "[--dump-stage translate|expand|autobridge] [--events events.json] [--event-trace trace.jsonl] "
-                     "[--eprint node[,node...]]\n";
+                     "[--eprint node[,node...]] [--allow-external-code]\n";
         return 1;
     }
 
@@ -39,6 +39,9 @@ int main(int argc, char* argv[]) {
     // --event-trace: the run's event trace (the ngspice 47 event-trace
     // format, event/trace_writer.hpp) as JSONL. Event circuits only.
     std::string event_trace_path;
+    // --allow-external-code: d_process may start its program and d_cosim load
+    // its shared library (Simulator::set_allow_external_code).
+    bool allow_external_code = false;
     bool split = false;
     // Front-end variables in command-line order: -D name=value is ngspice's
     // command-line definition (a string), --set name=value a `set` line of
@@ -60,6 +63,9 @@ int main(int argc, char* argv[]) {
         "noisyxspice",
         // Whether NF divides W when a binned MOS model is chosen (inpgmod.c).
         "wnflag",
+        // Silences TRNOISE sources (1-f-code.c); the process id from which
+        // ngspice 47 would fill its pool of normal variates (wallace.c).
+        "notrnoise", "rndprocess",
         // cp_numdgt, the precision of --eprint (evtprint.c:379-383).
         "numdgt"};
     // auto_bridge_<...> (evtcheck_nodes.c:448-678) and family vcc names.
@@ -83,6 +89,8 @@ int main(int argc, char* argv[]) {
             eprint_nodes = std::move(nodes);
         } else if (arg == "--event-trace" && i + 1 < argc) {
             event_trace_path = argv[++i];
+        } else if (arg == "--allow-external-code") {
+            allow_external_code = true;
         } else if (arg == "--split") {
             split = true;
         } else if ((arg == "-D" || arg == "--set") && i + 1 < argc) {
@@ -132,6 +140,7 @@ int main(int argc, char* argv[]) {
     try {
         using Clock = std::chrono::high_resolution_clock;
         neospice::Simulator sim;
+        sim.set_allow_external_code(allow_external_code);
         for (const auto& [is_set, kv] : variables) {
             if (is_set) sim.set_command(kv);
             else sim.define_variable(kv);
@@ -188,6 +197,11 @@ int main(int argc, char* argv[]) {
             throw;
         }
         auto t_sim = Clock::now();
+        // What the models with external code reported, for example a library
+        // that d_cosim could not load: ngspice 47 goes on after it.
+        if (allow_external_code && event_circuit)
+            for (const auto& d : ckt.event_kernel()->diagnostics())
+                (d.to_stderr ? std::cerr : std::cout) << d.text << std::flush;
 
         if (std::holds_alternative<std::monostate>(result.analysis) && !result.step) {
             std::cerr << "No analysis commands found in netlist\n";

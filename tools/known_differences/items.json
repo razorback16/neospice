@@ -421,7 +421,8 @@
  },
  {
   "id": "trnoise",
-  "desc": "TRNOISE source (neospice refuses on purpose)",
+  "desc": "TRNOISE source",
+  "random": true,
   "source": "wf-notes:299",
   "deck": "trnoise.cir",
   "mode": "default",
@@ -808,7 +809,8 @@
  },
  {
   "id": "trrandom",
-  "desc": "TRRANDOM source (neospice refuses on purpose)",
+  "desc": "TRRANDOM source",
+  "random": true,
   "source": "wf-notes:299",
   "deck": "trrandom.cir",
   "mode": "default",

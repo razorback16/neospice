@@ -16,6 +16,8 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/ckt_mode.hpp"
 #include <cmath>
 #include "core/circuit_defs.hpp"  // DefinitionStore must be complete for defaulted dtor/move
+#include "devices/isource.hpp"
+#include "devices/vsource.hpp"
 #include "event/kernel.hpp"
 #include <algorithm>
 #include <cassert>
@@ -62,6 +64,8 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     switch (type) {
     case T::asrc:      return 1;
     case T::bjt:       return 2;
+    case T::bsim1:     return 3;
+    case T::bsim2:     return 4;
     case T::bsim3:     return 5;
     case T::bsim3v0:   return 6;
     case T::bsim3v1:   return 7;
@@ -78,6 +82,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::dio:       return 22;
     case T::hfeta:     return 23;
     case T::hfet2:     return 24;
+    case T::hicum2:    return 25;
     case T::hsm2:      return 26;
     case T::hsmhv:     return 27;
     case T::hsmhv2:    return 28;
@@ -149,6 +154,14 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::xspice_pswitch:         return 120;
     case T::xspice_seegenerator:    return 121;
     case T::xspice_real_to_v:   return 125; // xtraevt.cm
+    // table.cm and tlines.cm in modpath.lst order.
+    case T::xspice_table2d:         return 126;
+    case T::xspice_table3d:         return 127;
+    case T::xspice_mlin:            return 128;
+    case T::xspice_tline:           return 129;
+    case T::xspice_cpline:          return 130;
+    case T::xspice_cpmlin:          return 131;
+    case T::xspice_msopen:          return 132;
     case T::unknown:   break;
     }
     return 1000;
@@ -504,6 +517,25 @@ void Circuit::reset_state() {
     for (auto& dev : devices_) {
         dev->reset();
     }
+}
+
+static RandomWaveform* random_waveform_of(Device* dev) {
+    if (auto* vs = dynamic_cast<VSource*>(dev)) return vs->random_waveform();
+    if (auto* is = dynamic_cast<ISource*>(dev)) return is->random_waveform();
+    return nullptr;
+}
+
+void Circuit::restart_random_sources() {
+    if (!random_generator_) return;
+    random_generator_->rewind();
+    for (auto& dev : devices_)
+        if (RandomWaveform* w = random_waveform_of(dev.get())) w->restart();
+}
+
+void Circuit::setup_random_sources() {
+    if (!random_generator_) return;
+    for (auto& dev : devices_)
+        if (RandomWaveform* w = random_waveform_of(dev.get())) w->setup();
 }
 
 void Circuit::begin_job() {

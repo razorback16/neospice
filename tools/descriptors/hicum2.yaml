@@ -1,0 +1,58 @@
+# HICUM level 2 (ngspice 47 src/spicelib/devices/hicum2). The load and
+# temperature routines, hicumL2.cpp and hicumL2temp.cpp, are C++ and are
+# translated by hand; the generator covers the C sources listed below.
+model:
+  ngspice_prefix: "HICUM"
+  neospice_name: "hicum2"
+  neospice_namespace: "hicum2"
+  instance_struct: "HICUMinstance"
+  model_struct: "HICUMmodel"
+  instance_tag: "sHICUMinstance"
+  model_tag: "sHICUMmodel"
+  cpp_instance: "HICUMInstance"
+  cpp_model: "HICUMModel"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "coll", field: "HICUMcollNode" }
+    - { name: "base", field: "HICUMbaseNode" }
+    - { name: "emit", field: "HICUMemitNode" }
+    - { name: "subs", field: "HICUMsubsNode" }
+  state_count: 126
+  state_base_field: "HICUMstate"
+  next_instance_field: "HICUMnextInstance"
+  instances_field: "HICUMinstances"
+  next_model_field: "HICUMnextModel"
+  model_ptr_field: "HICUMmodPtr"
+  name_field: "HICUMname"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "hicum2setup.c"
+    convtest: "hicum2conv.c"
+    acld: "hicum2acld.c"
+    getic: "hicum2getic.c"
+    param: "hicum2param.c"
+    mpar: "hicum2mpar.c"
+    devsup: "hicum2.c"
+  skip_files:
+    - "hicumL2.cpp"
+    - "hicumL2temp.cpp"
+    - "hicum2ask.c"
+    - "hicum2bindCSC.c"
+    - "hicum2init.c"
+    - "hicum2mask.c"
+    - "hicum2noise.c"
+    - "hicum2pzld.c"
+    - "hicum2soachk.c"
+    - "hicum2trunc.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "HICUMsetup"
+  temp_function: "HICUMtemp"
+  load_function: "HICUMload"
+  geometry:
+    - { name: "area", field: "HICUMarea", given: "HICUMareaGiven", default: "1.0" }
+    - { name: "m", field: "HICUMm", given: "HICUMmGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "npn", flag_field: "HICUMtype", flag_value: 1 }
+    - { spice_name: "pnp", flag_field: "HICUMtype", flag_value: -1 }

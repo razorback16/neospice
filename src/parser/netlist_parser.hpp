@@ -98,6 +98,10 @@ public:
     /// replace it with ngdirname of the path they read.
     void set_input_dir(std::optional<std::string> dir) { infile_path_ = std::move(dir); }
 
+    /// Whether the circuit may start the program of a d_process model and load
+    /// the library of a d_cosim model (event/external_code.hpp).
+    void set_allow_external_code(bool allow) { allow_external_code_ = allow; }
+
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs() const {
         return subcircuit_defs_;
     }
@@ -137,6 +141,7 @@ private:
     std::optional<bool> force_hs_mode_;
     std::optional<bool> force_xs_mode_;
     FrontEndVariables variables_;
+    bool allow_external_code_ = false;
     // The UTF-8 check of the file being read (read_and_resolve_includes);
     // null otherwise.
     Utf8SyntaxCheck* utf8_check_ = nullptr;

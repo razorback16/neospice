@@ -218,6 +218,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
             dev->ac_stamp(dc_solution, G, C);
         }
     }
+    ckt.stamp_dead_nodes(G);
 
     // 4. Build AC excitation vector (complex RHS)
     std::vector<std::complex<double>> ac_rhs(n, {0.0, 0.0});

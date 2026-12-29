@@ -156,7 +156,7 @@ A model instance has an event side and, for a hybrid, an analog adapter.
   keeping statement order and floating-point expressions. Parameter
   defaults, limits and port rules come from the interface tables.
 
-The 34 event models:
+The 36 event models:
 
 | Group | Models |
 |---|---|
@@ -165,6 +165,7 @@ The 34 event models:
 | Sequential and memory | `d_dff`, `d_jkff`, `d_tff`, `d_srff`, `d_dlatch`, `d_srlatch`, `d_fdiv`, `d_ram` |
 | Tables | `d_lut`, `d_genlut` |
 | File input | `d_source`, `d_state` |
+| External code | `d_process`, `d_cosim` |
 | Real-valued | `d_to_real`, `real_delay`, `real_gain` (and the hybrid `real_to_v`) |
 
 `dac_bridge`, `d_osc` and `d_pwm` set breakpoints (`cm.c:427-483`,
@@ -176,6 +177,18 @@ The 34 event models:
 `d_source` also retries `NGSPICE_INPUT_DIR` itself. API text input has a deck
 directory only when the caller names one. `cm_cexit` prints its messages and
 ends the run with exit status 1, as `controlled_exit` does.
+
+`d_process` and `d_cosim` start code that the netlist names
+(`src/event/external_code.hpp`). The caller must allow it: the parser refuses
+the card otherwise, and the kernel's `external_code_allowed()` is checked again
+in the INIT call. `d_cosim` runs its library only on accepted time steps. It
+calls `cm_irreversible` (`cm.c:749-829`), which adds it to the hybrid table
+behind the hybrids, so `call_hybrids` gives it a STEP_PENDING call; there it
+replays its queued inputs, and it asks for a temporary breakpoint when the
+library produced an output inside the step. `release_instances()` calls the
+MIF_CB_DESTROY callback at the start of a job, at the end of every `Simulator`
+analysis and when the circuit is destroyed; it ends the program or unloads the
+library.
 
 ## Analysis drivers
 
@@ -246,7 +259,7 @@ lines and `set` variables both reach them, as with 47's `cp_getvar`.
 ## Not implemented
 
 [Capabilities](capabilities.md) lists the refused inputs: `.control` event
-outputs, `.pz` of an event circuit, `d_process`, `d_cosim`, family bridges and
+outputs, `.pz` of an event circuit, family bridges and
 PSpice digital I/O devices, among others.
 
 One difference lies outside the event path. In a deck without an event

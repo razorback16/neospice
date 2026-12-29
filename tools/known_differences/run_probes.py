@@ -8,7 +8,7 @@ SILENT (both run and a signal differs), LENIENT (47 rejects, neospice runs),
 NEO_FAILS (47 runs, neospice refuses), BOTH_REJECT, and 47_DEFECT (a SILENT or
 LENIENT probe whose item cites a proven ngspice 47 defect).
 """
-import argparse, json, os, re, struct, subprocess, sys, time
+import argparse, json, os, re, struct, subprocess, sys
 KD = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument('--neospice', required=True)
@@ -70,12 +70,15 @@ def vecs(plot):
     return d
 
 def run(cmd, timeout=180):
-    t = time.time()
+    """Exit status, output and process id of a command."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         errors="replace", cwd=KD)
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, errors="replace", cwd=KD)
-        return p.returncode, p.stdout + p.stderr, time.time() - t
+        o, e = p.communicate(timeout=timeout)
+        return p.returncode, o + e, p.pid
     except subprocess.TimeoutExpired:
-        return 124, 'TIMEOUT', time.time() - t
+        p.kill(); p.communicate()
+        return 124, 'TIMEOUT', p.pid
 
 NGBAD = re.compile(r'unable to find definition|not available as an intrinsic|repeat start time|Mismatch of|include statement failed|incomplete or empty|timestep too small|run simulation\(s\) aborted|Error on line|fatal error|no data saved|could not be simulated|doAnalyses|Fatal|unknown subckt|Undefined parameter|unknown parameter|could not find a valid modelname|too many nodes|no such function|Error:', re.I)
 
@@ -89,8 +92,10 @@ for it in items:
     ngraw = os.path.join(out, it['id'] + '.ng.raw'); neoraw = os.path.join(out, it['id'] + '.neo.raw')
     for f in (ngraw, neoraw):
         if os.path.exists(f): os.remove(f)
-    rc1, o1, _ = run([NG, '-n', '-b'] + modeflags(it['mode']) + ['-r', ngraw, deck])
-    rc2, o2, _ = run([NEO, deck] + modeflags(it['mode']) + ['-o', neoraw])
+    rc1, o1, pid = run([NG, '-n', '-b'] + modeflags(it['mode']) + ['-r', ngraw, deck])
+    # The random sources of 47 start from its process id.
+    rnd = ['-D', 'rndprocess=%d' % pid] if it.get('random') else []
+    rc2, o2, _ = run([NEO, deck] + modeflags(it['mode']) + rnd + ['-o', neoraw])
     ngp = read_raw(ngraw); neop = read_raw(neoraw)
     ng_ok = bool(ngp) and ngp[-1]['npts'] > 0 and not NGBAD.search(o1)
     ng_partial = bool(ngp) and NGBAD.search(o1) is not None

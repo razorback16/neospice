@@ -496,10 +496,8 @@ BSIM3Device::noise_sources(double freq,
     const double gdpr = inst.BSIM3drainConductance;
     const double gspr = inst.BSIM3sourceConductance;
 
-    if (gdpr > 0.0)
-        sources.push_back({dp_neo, d_neo, fourKT * gdpr * m});
-    if (gspr > 0.0)
-        sources.push_back({sp_neo, s_neo, fourKT * gspr * m});
+    sources.push_back({dp_neo, d_neo, fourKT * gdpr * m});
+    sources.push_back({sp_neo, s_neo, fourKT * gspr * m});
 
     // -----------------------------------------------------------------------
     // 2. Channel thermal noise (noiMod dependent)
@@ -547,8 +545,7 @@ BSIM3Device::noise_sources(double freq,
       }
     }
 
-    if (channel_noise > 0.0)
-        sources.push_back({dp_neo, sp_neo, channel_noise});
+    sources.push_back({dp_neo, sp_neo, channel_noise});
 
     // -----------------------------------------------------------------------
     // 3. Flicker (1/f) noise
@@ -593,7 +590,6 @@ BSIM3Device::noise_sources(double freq,
             }
 
             double EffFreq = std::pow(freq, model->BSIM3ef);
-            const double CHARGE_Q = 1.60217663e-19;
             double T1 = CHARGE_Q * CHARGE_Q * 8.62e-5 * cd * sim_temp_ * inst.BSIM3ueff;
             double T2 = 1.0e8 * EffFreq * inst.BSIM3Abulk * model->BSIM3cox * Lnoi2;
             double N0 = model->BSIM3cox * inst.BSIM3Vgsteff / CHARGE_Q;

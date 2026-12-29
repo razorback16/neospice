@@ -102,32 +102,40 @@ std::vector<AcceptDevice> accept_devices(const Circuit& ckt) {
 // CKTaccept's source breakpoint requests (accept_pulse_breakpoints), each
 // through CKTsetBreak at the accepted time, which the hooks publish as
 // CKTtime.
-void accept_pulse_breakpoints_evt(const std::vector<AcceptDevice>& devs, double t,
-                                  TranEventHooks& hooks, double min_break, bool at_break) {
+// Returns the CKTsetBreak error of a random source, else 0.
+int accept_pulse_breakpoints_evt(const std::vector<AcceptDevice>& devs, double t,
+                                 TranEventHooks& hooks, double min_break, bool at_break) {
+    const RandomWaveform::SetBreak set_break = [&](double next) { return hooks.set_break(next); };
     for (const AcceptDevice& d : devs) {
         if (d.vsrc) {
+            if (const int rc = d.vsrc->accept_random(t, min_break, set_break)) return rc;
             if (const auto next = d.vsrc->accept_pulse_breakpoint(t, min_break))
                 hooks.set_break(*next);
         } else if (d.isrc) {
+            if (const int rc = d.isrc->accept_random(t, at_break, set_break)) return rc;
             if (const auto next = d.isrc->accept_pulse_breakpoint(t, min_break, at_break))
                 hooks.set_break(*next);
         }
     }
+    return 0;
 }
 
 // CKTaccept at an accepted point after t = 0: accept_pulse_breakpoints and
 // accept_step_on_devices in CKTaccept's order, every breakpoint through the
-// hooks.
-void accept_step_evt(const std::vector<AcceptDevice>& devs, const CachedDevicePtrs& c, double t,
-                     const std::vector<double>& solution, const IntegratorCtx& ctx,
-                     TranEventHooks& hooks, double min_break, bool at_break) {
+// hooks. Returns the CKTsetBreak error of a random source, else 0.
+int accept_step_evt(const std::vector<AcceptDevice>& devs, const CachedDevicePtrs& c, double t,
+                    const std::vector<double>& solution, const IntegratorCtx& ctx,
+                    TranEventHooks& hooks, double min_break, bool at_break) {
     for (auto* cap : c.caps) cap->accept_step_from_solution(solution);
     for (auto* ind : c.inds) ind->accept_step_from_solution(solution);
+    const RandomWaveform::SetBreak set_break = [&](double next) { return hooks.set_break(next); };
     for (const AcceptDevice& d : devs) {
         if (d.vsrc) {
+            if (const int rc = d.vsrc->accept_random(t, min_break, set_break)) return rc;
             if (const auto next = d.vsrc->accept_pulse_breakpoint(t, min_break))
                 hooks.set_break(*next);
         } else if (d.isrc) {
+            if (const int rc = d.isrc->accept_random(t, at_break, set_break)) return rc;
             if (const auto next = d.isrc->accept_pulse_breakpoint(t, min_break, at_break))
                 hooks.set_break(*next);
         } else if (d.tline) {
@@ -148,6 +156,7 @@ void accept_step_evt(const std::vector<AcceptDevice>& devs, const CachedDevicePt
             for (auto* ltl : c.ltline) ltl->compact_history();
     }
     for (auto* asrc : c.asrc) asrc->expression().accept_idt();
+    return 0;
 }
 
 // The trace writer's CKTnoncon while it is attached to this run: the
@@ -246,6 +255,7 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     // breakpoints and next-request times carry into the transient
     // (vsrcacct.c:136-145, VSRCbreak_time).
     resolve_source_defaults(ckt, tstep, tstop);
+    ckt.setup_random_sources();
     update_source_time(ckt, 0.0);
     ckt.set_job_uic(uic);
     std::vector<double> solution =
@@ -483,7 +493,14 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     // nextTime at t = 0 (dctran.c:355-425): CKTaccept, the outdated
     // breakpoint, the dump and EVTaccept.
     evt.host().time = time;
-    accept_pulse_breakpoints_evt(accept_list, time, hooks, min_break, ckt_break);
+    const auto fail_past_break = [&](int rc) {
+        return fail("breakpoint in the past",
+                    "a random source requests a breakpoint in the past, which also ends the "
+                    "ngspice 47 run",
+                    delta, rc);
+    };
+    if (const int rc = accept_pulse_breakpoints_evt(accept_list, time, hooks, min_break, ckt_break))
+        return fail_past_break(rc);
     if (time > breaks[0]) hooks.clr_break();
     ckt_break = false;
     if (!uic && time >= tstart) store_point(time, solution);
@@ -658,8 +675,9 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
         const double accepted_delta = delta_old[0];
         ckt.rotate_state();
         evt.host().time = time;
-        accept_step_evt(accept_list, cached, time, solution, ckt.integrator_ctx, hooks, min_break,
-                        ckt_break);
+        if (const int rc = accept_step_evt(accept_list, cached, time, solution, ckt.integrator_ctx,
+                                           hooks, min_break, ckt_break))
+            return fail_past_break(rc);
         if (time > breaks[0]) hooks.clr_break();
 
         for (std::size_t d = 0; d < ckt.devices().size(); ++d) {

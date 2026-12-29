@@ -214,6 +214,16 @@ public:
     void define_variable(const std::string& assignment);
     const FrontEndVariables& variables() const { return variables_; }
 
+    /// Allow the code models d_process, which starts the program that the
+    /// netlist names, and d_cosim, which loads the shared library that it
+    /// names, in circuits that this Simulator loads or parses from now on.
+    /// Off by default: such a circuit then stops with UnsupportedInputError.
+    /// ngspice 47 always allows both. A netlist cannot switch it on. Turn it
+    /// on only for netlists you trust: the program or library runs with the
+    /// rights of this process. Never available on WebAssembly and Windows.
+    void set_allow_external_code(bool allow) { allow_external_code_ = allow; }
+    bool allow_external_code() const { return allow_external_code_; }
+
     /// The ngspice 47 `eprint <nodes>` command: the text
     /// EVTprint prints for the event results of the run's last analysis with
     /// event results (eprint_events). Without such results (an analog
@@ -299,6 +309,7 @@ private:
     std::optional<bool> hs_mode_override_;
     std::optional<bool> xs_mode_override_;
     FrontEndVariables variables_;
+    bool allow_external_code_ = false;
     void configure_parser(NetlistParser& parser) const;
 };
 

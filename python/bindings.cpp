@@ -347,6 +347,10 @@ NB_MODULE(_core, m) {
         .def("set_ngbehavior", &Simulator::set_ngbehavior)
         .def("define_variable", &Simulator::define_variable)
         .def("set_command", &Simulator::set_command)
+        .def("set_allow_external_code", &Simulator::set_allow_external_code, nb::arg("allow"),
+             "Allow the code models d_process (starts a program that the netlist names) and "
+             "d_cosim (loads a shared library that it names). Off by default; turn it on only "
+             "for netlists you trust.")
         .def("run_dc", &Simulator::run_dc)
         .def("re_solve", &Simulator::re_solve)
         .def("re_solve_ac", &Simulator::re_solve_ac)

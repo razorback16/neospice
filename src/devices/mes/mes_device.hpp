@@ -65,6 +65,10 @@ public:
 
     std::vector<NoiseSource> noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
+    std::span<const char* const> noise_generator_names() const override {
+        static constexpr const char* kNames[] = {"_rd", "_rs", "_id", "_1overf"};
+        return kNames;
+    }
 
     void set_ic(double vds, bool vds_given, double vgs, bool vgs_given);
 

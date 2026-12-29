@@ -84,6 +84,16 @@ struct JobGmin {
     ~JobGmin() { options.gmin = task_gmin; }
 };
 
+// The programs and libraries that the circuit's code models started
+// (d_process, d_cosim) end with the run, also when it ends with an exception.
+struct ExternalCodeRun {
+    Circuit& circuit;
+    explicit ExternalCodeRun(Circuit& c) : circuit(c) {}
+    ~ExternalCodeRun() {
+        if (circuit.has_event_instances()) circuit.event_kernel()->release_instances();
+    }
+};
+
 // The newest result of one analysis type among the analyses a run produced.
 template <typename Result>
 const Result* newest_result(const SimulationResult& result) {
@@ -181,6 +191,7 @@ void Simulator::configure_parser(NetlistParser& parser) const {
     parser.set_force_hs_mode(hs_mode_override_);
     parser.set_force_xs_mode(xs_mode_override_);
     parser.set_variables(variables_);
+    parser.set_allow_external_code(allow_external_code_);
 }
 
 void Simulator::set_variable(const std::string& name, const FrontEndVariable& value) {
@@ -446,6 +457,7 @@ Circuit Simulator::parse_with_input_dir(const std::string& netlist_text,
 
 DCResult Simulator::run_dc(Circuit& ckt) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     auto result = solve_dc(ckt);
     apply_save_filter(result, saved_signals(ckt));
@@ -456,6 +468,7 @@ DCResult Simulator::run_dc(Circuit& ckt) try {
 
 DCResult Simulator::re_solve(Circuit& ckt) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     auto result = neospice::re_solve_dc(ckt);
     apply_save_filter(result,saved_signals(ckt));
     return result;
@@ -464,6 +477,7 @@ DCResult Simulator::re_solve(Circuit& ckt) try {
 }
 ACResult Simulator::re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double fstart, double fstop) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     auto result = neospice::re_solve_ac(ckt,mode,npoints,fstart,fstop);
     apply_save_filter(result,saved_signals(ckt));
     return result;
@@ -474,6 +488,7 @@ ACResult Simulator::re_solve_ac(Circuit& ckt, ACMode mode, int npoints, double f
 DCSweepResult Simulator::run_dc_sweep(Circuit& ckt,
                                       const std::vector<DCSweepParam>& params) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     auto result = solve_dc_sweep(ckt, params);
     apply_save_filter(result, saved_signals(ckt));
@@ -484,6 +499,7 @@ DCSweepResult Simulator::run_dc_sweep(Circuit& ckt,
 
 TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop);
     apply_save_filter(result, saved_signals(ckt));
@@ -495,6 +511,7 @@ TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tsto
 ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
                            int npoints, double fstart, double fstop) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop);
     apply_save_filter(result, saved_signals(ckt));
@@ -506,6 +523,7 @@ ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
 TransientResult Simulator::run_transient(Circuit& ckt, double tstep, double tstop,
                                          const TransientOptions& opts) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     auto result = solve_transient(ckt, tstep, tstop, opts);
     apply_save_filter(result, saved_signals(ckt));
@@ -518,6 +536,7 @@ ACResult Simulator::run_ac(Circuit& ckt, ACMode mode,
                            int npoints, double fstart, double fstop,
                            const ACOptions& opts) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     auto result = solve_ac(ckt, mode, npoints, fstart, fstop, opts);
     apply_save_filter(result, saved_signals(ckt));
@@ -531,6 +550,7 @@ NoiseResult Simulator::run_noise(Circuit& ckt, const std::string& output_node,
                                  ACMode mode,
                                  int npoints, double fstart, double fstop) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     return solve_noise(ckt, output_node, input_src, mode, npoints, fstart, fstop);
 } catch (const event::RunTerminated& exit) {
@@ -540,6 +560,7 @@ NoiseResult Simulator::run_noise(Circuit& ckt, const std::string& output_node,
 TFResult Simulator::run_tf(Circuit& ckt, const std::string& output_var,
                            const std::string& input_src) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     return solve_tf(ckt, output_var, input_src);
 } catch (const event::RunTerminated& exit) {
@@ -548,6 +569,7 @@ TFResult Simulator::run_tf(Circuit& ckt, const std::string& output_var,
 
 SensResult Simulator::run_sens(Circuit& ckt, const std::string& output_var) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     return solve_sens(ckt, output_var);
 } catch (const event::RunTerminated& exit) {
@@ -557,6 +579,7 @@ SensResult Simulator::run_sens(Circuit& ckt, const std::string& output_var) try 
 GradientResult Simulator::sensitivity(Circuit& ckt, const std::vector<std::string>& outputs,
                                       const std::vector<std::string>& parameters) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     return solve_gradient(ckt, outputs, parameters);
 } catch (const event::RunTerminated& exit) {
     throw_run_terminated(exit);
@@ -565,6 +588,7 @@ GradientResult Simulator::sensitivity(Circuit& ckt, const std::vector<std::strin
 ACGradientResult Simulator::sensitivity_ac(Circuit& ckt, const std::vector<std::string>& outputs,
     const std::vector<std::string>& parameters, const std::vector<double>& frequencies) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     return solve_ac_gradient(ckt, outputs, parameters, frequencies);
 } catch (const event::RunTerminated& exit) {
     throw_run_terminated(exit);
@@ -601,6 +625,7 @@ static std::vector<std::size_t> ngspice47_job_order(const std::vector<AnalysisCo
 
 SimulationResult Simulator::run(Circuit& ckt) try {
     ckt.finalize_if_needed();
+    ExternalCodeRun external_code{ckt};
     JobGmin job_gmin{ckt.options};
     if (!ckt.step_commands.empty()) {
         return run_step_sweep(ckt);
@@ -613,6 +638,7 @@ SimulationResult Simulator::run(Circuit& ckt) try {
         explicit JobScope(Circuit& circuit) : c(circuit) { c.begin_job(); }
         ~JobScope() { c.end_job(); }
     } job_scope{ckt};
+    ckt.restart_random_sources();
     SimulationResult result;
     for (const std::size_t index : ngspice47_job_order(ckt.analyses)) {
         const auto& cmd = ckt.analyses[index];

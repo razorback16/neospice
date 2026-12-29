@@ -41,11 +41,12 @@ RUN_TO_ANALYSIS = {
 # Device directories under tests/devices map to a display name. Devices with no
 # directory of their own are attributed through the fixtures their tests load.
 DEVICE_DIRS = {
-    'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim3': 'BSIM3',
+    'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim1': 'BSIM1', 'bsim2': 'BSIM2', 'bsim3': 'BSIM3',
     'bsim3v0': 'BSIM3v0', 'bsim3v1': 'BSIM3v1', 'bsim3v32': 'BSIM3v32',
     'bsim4': 'BSIM4', 'bsim4v5': 'BSIM4v5', 'bsim4v6': 'BSIM4v6',
     'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
-    'dio': 'Diode', 'hfet1': 'HFET1', 'hfet2': 'HFET2', 'hisim2': 'HiSIM2',
+    'dio': 'Diode', 'hfet1': 'HFET1', 'hfet2': 'HFET2', 'hicum2': 'HICUM L2',
+    'hisim2': 'HiSIM2',
     'hisimhv': 'HiSIM_HV', 'hisimhv1': 'HiSIM_HV 1.x',
     'jfet': 'JFET', 'jfet2': 'JFET2', 'ltra': 'O (LTRA)', 'mes': 'MES',
     'mos1': 'MOS1', 'mos2': 'MOS2', 'mos3': 'MOS3', 'mos6': 'MOS6', 'mos9': 'MOS9',
@@ -106,11 +107,15 @@ NON_DEVICE_FILES = {
     'tests/unit/test_xspice_analog_functions.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_state.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_tables.cpp': CIRCUIT,
+    'tests/unit/test_external_code.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_switches.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_sources.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_xtradev.cpp': CIRCUIT,
     'tests/unit/test_temp_card.cpp': CIRCUIT,
     'tests/unit/test_control_card_values.cpp': CIRCUIT,
+    'tests/unit/test_xspice_analog_tlines.cpp': CIRCUIT,
+    'tests/unit/test_xspice_analog_table_models.cpp': CIRCUIT,
+    'tests/unit/test_xspice_analog_spice2poly.cpp': CIRCUIT,
 }
 
 TEST_RE = re.compile(r'^\s*TEST(_F|_P)?\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)',
@@ -308,7 +313,19 @@ def rejection_spans(body: str):
 # by hand. A `V` here is real, but the note says what it does and does not
 # cover. The tool fails on an entry that no longer matches any test, so these
 # cannot rot, and fails on an unconfirmed comparison that is not listed.
-WEAK_COMPARISONS: dict[str, str] = {}
+WEAK_COMPARISONS: dict[str, str] = {
+    'Bsim1Compare.NoiseOf47FollowsTheStateOffset':
+        'ngspice 47 b1noi.c reads the state offsets `B1states+ 7` and `B1states+ 4` as gm '
+        'and cd, so its noise follows the position of the device in the state vector. '
+        'The test shows that with two decks; the BSIM1 spectra neospice is compared with '
+        'come from a 47 CLI whose b1noi.c reads the state values '
+        '(`Bsim1Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).',
+    'Bsim2Compare.NoiseOf47FollowsTheStateOffset':
+        'ngspice 47 b2noi.c has the BSIM1 defect: it reads the state offsets `B2states+ 7` and '
+        '`B2states+ 4` as gm and cd. The BSIM2 spectra neospice is compared with come from a 47 '
+        'CLI whose b2noi.c reads the state values '
+        '(`Bsim2Compare.NoiseMatchesTheReferenceWithTheStateOffsetsReplacedByGmAndCd`).',
+}
 
 NON_ASSERTING = []
 UNCOMPARED = []

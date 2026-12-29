@@ -64,6 +64,7 @@ TEST(EventRegistry, AllInScopeModelsPresentAndTranslatedAsFactoryHas) {
         "d_pullup", "d_pulldown", "d_open_c", "d_open_e", "d_dff", "d_jkff",
         "d_dlatch", "d_srlatch", "d_tff", "d_srff", "d_osc", "d_source",
         "d_state", "d_ram", "d_fdiv", "d_pwm", "d_lut", "d_genlut",
+        "d_process", "d_cosim",
         // appended xtraevt models (icm/xtraevt/modpath.lst)
         "d_to_real", "real_delay", "real_gain", "real_to_v"};
     EXPECT_EQ(kCodeModelSpecCount, sizeof(names) / sizeof(names[0]));
@@ -215,7 +216,7 @@ TEST(AnalogCodeModels, GainAndSummerTablesAndTranslations) {
     EXPECT_EQ(XspiceHybridDevice::device_type_for("summer"), NgspiceDeviceType::xspice_summer);
     EXPECT_NE(neospice::xspice_analog::make_model("GAIN"), nullptr);
     EXPECT_NE(neospice::xspice_analog::make_model("summer"), nullptr);
-    EXPECT_EQ(neospice::xspice_analog::make_model("spice2poly"), nullptr);
+    EXPECT_NE(neospice::xspice_analog::make_model("spice2poly"), nullptr);
 }
 
 // cm_gain and cm_summer (cfunc.mod:114-129, 113-149) through a CallContext:

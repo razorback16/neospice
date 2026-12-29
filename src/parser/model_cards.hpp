@@ -119,6 +119,8 @@ struct BSIM4v7ModelCard;
 struct MOS1ModelCard;
 struct MOS2ModelCard;
 struct MOS3ModelCard;
+struct BSIM1ModelCard;
+struct BSIM2ModelCard;
 struct MOS6ModelCard;
 struct MOS9ModelCard;
 struct BSIM3ModelCard;
@@ -129,6 +131,7 @@ struct BJTModelCard;
 struct JFETModelCard;
 struct DIOModelCard;
 struct VBICModelCard;
+struct HICUM2ModelCard;
 struct HFET2ModelCard;
 
 std::unique_ptr<BSIM4v5ModelCard> to_bsim4v5_card(const ModelCard& card);
@@ -137,6 +140,8 @@ std::unique_ptr<BSIM4v7ModelCard> to_bsim4v7_card(const ModelCard& card);
 std::unique_ptr<MOS1ModelCard> to_mos1_card(const ModelCard& card);
 std::unique_ptr<MOS2ModelCard> to_mos2_card(const ModelCard& card);
 std::unique_ptr<MOS3ModelCard> to_mos3_card(const ModelCard& card);
+std::unique_ptr<BSIM1ModelCard> to_bsim1_card(const ModelCard& card);
+std::unique_ptr<BSIM2ModelCard> to_bsim2_card(const ModelCard& card);
 std::unique_ptr<MOS6ModelCard> to_mos6_card(const ModelCard& card);
 std::unique_ptr<MOS9ModelCard> to_mos9_card(const ModelCard& card);
 std::unique_ptr<BSIM3ModelCard> to_bsim3_card(const ModelCard& card);
@@ -147,6 +152,7 @@ std::unique_ptr<BJTModelCard> to_bjt_card(const ModelCard& card);
 std::unique_ptr<JFETModelCard> to_jfet_card(const ModelCard& card);
 std::unique_ptr<DIOModelCard> to_dio_card(const ModelCard& card);
 std::unique_ptr<VBICModelCard> to_vbic_card(const ModelCard& card);
+std::unique_ptr<HICUM2ModelCard> to_hicum2_card(const ModelCard& card);
 std::unique_ptr<HFET2ModelCard> to_hfet2_card(const ModelCard& card);
 
 } // namespace neospice

@@ -50,6 +50,10 @@ ngspice, the maintained SPICE3F5 descendant used as the reference
 implementation, is credited to Paolo Nenzi, Holger Vogt, Dietmar Warning, and
 the ngspice maintainers.
 
+The random source waveforms (`src/devices/random_waveform.cpp`) follow ngspice's
+transient noise code by Holger Vogt. Their FFT (`src/devices/green_fft.cpp`) is
+translated from the public-domain library of John Green.
+
 ## Sparse solver lineage
 
 The sparse solver stack (`src/solver/`, and `src/core/neo_solver.cpp`,
@@ -73,6 +77,13 @@ The sparse solver stack (`src/solver/`, and `src/core/neo_solver.cpp`,
   `btf.cpp`.
 
 See [NOTICE](NOTICE) for the full per-component copyright list.
+
+## HICUM level 2
+
+The HICUM level 2 model is by Michael Schroter. Its ngspice implementation,
+which `src/devices/hicum2` translates, is by Dietmar Warning, Markus Müller and
+Mario Krattenmacher. It uses the cppduals header by Michael Tesch
+(`src/devices/hicum2/duals/dual`, MPL-2.0).
 
 ## Libraries linked into the native build and the wheels
 

@@ -145,6 +145,7 @@ AutoBridgeDeck generate_auto_bridges(const EventKernel& kernel, const AutoBridge
 class Elaboration : public std::enable_shared_from_this<Elaboration> {
 public:
     Elaboration();
+    ~Elaboration() { kernel.release_instances(); }
     Elaboration(const Elaboration&) = delete;
     Elaboration& operator=(const Elaboration&) = delete;
 
