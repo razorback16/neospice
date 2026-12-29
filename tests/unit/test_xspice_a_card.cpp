@@ -241,7 +241,7 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
     EXPECT_EQ(c.event_kernel()->counts().num_insts, 2);
     // A refused one stops the deck once every card is parsed.
     try {
-        p.parse("t\nv1 a 0 1\na1 a y m\n.model m d_cosim\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 [a] [y] m\n.model m d_cosim simulation=\"x.so\"\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
         EXPECT_NE(std::string(e.what()).find("this is off by default"), std::string::npos)
@@ -252,7 +252,7 @@ TEST(XspiceACardParser, DigitalInstanceIsElaboratedAfterEveryCardBinds) {
 TEST(XspiceACardParser, RefusedCodeModelIsNamed) {
     NetlistParser p;
     try {
-        p.parse("t\nv1 a 0 1\na1 a b g\n.model g d_cosim\nr1 b 0 1k\n.op\n.end\n");
+        p.parse("t\nv1 a 0 1\na1 [a] [b] g\n.model g d_cosim simulation=\"x.so\"\nr1 b 0 1k\n.op\n.end\n");
         FAIL() << "expected an error";
     } catch (const UnsupportedInputError& e) {
         EXPECT_NE(std::string(e.what()).find("code model 'd_cosim'"), std::string::npos) << e.what();
