@@ -1602,11 +1602,19 @@ TEST(InputErrorParity, Bsim3UnknownVersionIsFatalWhenUsed) {
                        "Device type BSIM4 version 4.9 not available in this binary");
 }
 
-TEST(InputErrorParity, Bsim3v0AndV1VersionsAreRefusedAsUnsupported) {
-    expect_47_runs_neospice_unsupported(
-        "b3v0", mos_version_deck(".model nm NMOS level=49 version=3.0"), "BSIM3v0");
-    expect_47_runs_neospice_unsupported(
-        "b3v1", mos_version_deck(".model nm NMOS level=8 version=3.1"), "BSIM3v1");
+// inpdomod.c:271-289 tests the prefixes 3.0, 3.1, 3.2 and then "default" or
+// 3.3 in turn, and the last match wins.
+TEST(InputErrorParity, Bsim3v0AndV1VersionsMatchNgspice47) {
+    for (const std::string version : {"3.0", "3.0.0", "3.00", "3.0a"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        expect_both_match("b3v0", mos_version_deck(".model nm NMOS level=49 version=" + version));
+    }
+    expect_both_match("b3v0_l8", mos_version_deck(".model nm NMOS level=8 version=3.0"));
+    for (const std::string version : {"3.1", "3.1.0", "3.10", "3.1a"}) {
+        SCOPED_TRACE("VERSION=" + version);
+        expect_both_match("b3v1", mos_version_deck(".model nm NMOS level=49 version=" + version));
+    }
+    expect_both_match("b3v1_l8", mos_version_deck(".model nm NMOS level=8 version=3.1"));
 }
 
 TEST(InputErrorParity, Bsim4v6VersionsMatchNgspice47) {

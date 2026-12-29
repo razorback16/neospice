@@ -144,8 +144,7 @@ neospice stops with an error. It never runs these with a different meaning.
 - A B source that uses `hertz` in `.ac`.
 - TEMPER expressions on LTRA models, and an L card with a TEMPER expression
   in PSpice mode.
-- HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), BSIM3 `VERSION` 3.0 and 3.1,
-  and any other model `VERSION` or `LEVEL` that
+- HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), and any other model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
 - The ngbehavior modes `hs`, `lt`, `ki`, `s3`, `eg` and `spe`
   ([detail](#ngbehavior-modes)).
@@ -637,9 +636,12 @@ use linear interpolation and compact its history, as `ltrasetup.c` and
 `inpdomod.c` picks the BSIM3, BSIM4 and HiSIM_HV implementation from the
 prefix of the model's VERSION text, only when an instance uses the model.
 
-- VERSION 3.0 and 3.1 (BSIM3v0, BSIM3v1) select devices
-  neospice does not have: `UnsupportedInputError` starting
-  `Unsupported model VERSION` and naming the device.
+- LEVEL 8 and 49 test the prefixes 3.0, 3.1, 3.2 and then "default" anywhere
+  in the text or 3.3 in turn, and the last match wins (`inpdomod.c:271-289`).
+  3.0 selects BSIM3v0 and 3.1 BSIM3v1. Their model tables lack `acm`, `xl`,
+  `xw`, `litl` and the 3.2 parameters (BSIM3v0 also `version`, `paramchk`
+  and the sidewall gate junction parameters), so those are "unrecognized
+  parameter" warnings. BSIM3v1 reads `VERSION` as a number.
 - A VERSION 47 does not map stops with 47's "Device type BSIM3 (BSIM4,
   HiSIMHV) version X not available in this binary". An unused model card is
   ignored, as in 47.

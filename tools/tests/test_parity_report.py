@@ -17,7 +17,7 @@ def test_model_selection_follows_psa_level_remap_and_version_prefix():
     assert model_selection_gap('nmos', '.model a nmos level=14 version=4.5') is None
     assert model_selection_gap('nmos', '.model a nmos level=8 vto=1', psa=False) is None
     assert model_selection_gap('nmos', '.model a nmos level=7 version=3.1') is None
-    assert model_selection_gap('nmos', '.model a nmos (level=49 version=3.1)') == 'BSIM3v1'
+    assert model_selection_gap('nmos', '.model a nmos (level=49 version=3.0)') is None
     assert model_selection_gap('nmos', '.model a nmos level=49 version=3.3') is None
     assert model_selection_gap('pmos', '.model a pmos level=14 version=4.6.5') is None
     assert model_selection_gap('pmos', '.model a pmos level=54') is None
@@ -45,7 +45,7 @@ def test_model_must_resolve_and_m_card_uses_its_model(tmp_path):
     deck = """* t
 A1 a b nosuchmodel
 M1 d g 0 0 old
-.model old nmos level=49 version=3.1
+.model old nmos level=55
 Y1 a b ymod
 .model ymod txl
 .op
@@ -53,7 +53,7 @@ Y1 a b ymod
 """
     found = scan(tmp_path, deck)
     assert 'xspice-code-models-v1' not in found
-    assert found['unimplemented-model-selection-v1'][0]['selects'] == 'BSIM3v1'
+    assert found['unimplemented-model-selection-v1'][0]['selects'] == 'LEVEL=55'
     assert found['unimplemented-device-types-v1'][0]['instance'] == 'Y1'
 
 

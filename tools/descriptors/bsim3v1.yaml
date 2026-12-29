@@ -1,0 +1,64 @@
+model:
+  ngspice_prefix: "BSIM3v1"
+  neospice_name: "bsim3v1"
+  neospice_namespace: "bsim3v1"
+  instance_struct: "BSIM3v1instance"
+  model_struct: "BSIM3v1model"
+  instance_tag: "sBSIM3v1instance"
+  model_tag: "sBSIM3v1model"
+  cpp_instance: "BSIM3v1Instance"
+  cpp_model: "BSIM3v1Model"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "d", field: "BSIM3v1dNode" }
+    - { name: "g", field: "BSIM3v1gNode" }
+    - { name: "s", field: "BSIM3v1sNode" }
+    - { name: "b", field: "BSIM3v1bNode" }
+  state_count: 18
+  state_base_field: "BSIM3v1states"
+  next_instance_field: "BSIM3v1nextInstance"
+  instances_field: "BSIM3v1instances"
+  next_model_field: "BSIM3v1nextModel"
+  model_ptr_field: "BSIM3v1modPtr"
+  name_field: "BSIM3v1name"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "b3v1set.c"
+    load: "b3v1ld.c"
+    temp: "b3v1temp.c"
+    getic: "b3v1getic.c"
+    check: "b3v1check.c"
+    param: "b3v1par.c"
+    mpar: "b3v1mpar.c"
+    devsup: "b3v1.c"
+    convtest: "b3v1cvtest.c"
+    acld: "b3v1acld.c"
+  skip_files:
+    - "b3v1noi.c"
+    - "b3v1pzld.c"
+    - "b3v1ask.c"
+    - "b3v1mask.c"
+    - "b3v1bindCSC.c"
+    - "b3v1trunc.c"
+    - "bsim3v1init.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "BSIM3v1setup"
+  temp_function: "BSIM3v1temp"
+  load_function: "BSIM3v1load"
+  cleanup_linked_lists:
+    - { field: "pSizeDependParamKnot", next_field: "pNext", deallocator: "delete_array" }
+  geometry:
+    - { name: "W", field: "BSIM3v1w", given: "BSIM3v1wGiven", default: "1e-6", always_given: true }
+    - { name: "L", field: "BSIM3v1l", given: "BSIM3v1lGiven", default: "1e-7", always_given: true }
+    - { name: "AD", field: "BSIM3v1drainArea", given: "BSIM3v1drainAreaGiven", default: "0.0" }
+    - { name: "AS", field: "BSIM3v1sourceArea", given: "BSIM3v1sourceAreaGiven", default: "0.0" }
+    - { name: "PD", field: "BSIM3v1drainPerimeter", given: "BSIM3v1drainPerimeterGiven", default: "0.0" }
+    - { name: "PS", field: "BSIM3v1sourcePerimeter", given: "BSIM3v1sourcePerimeterGiven", default: "0.0" }
+    - { name: "NRD", field: "BSIM3v1drainSquares", given: "BSIM3v1drainSquaresGiven", default: "0.0" }
+    - { name: "NRS", field: "BSIM3v1sourceSquares", given: "BSIM3v1sourceSquaresGiven", default: "0.0" }
+    - { name: "M", field: "BSIM3v1m", given: "BSIM3v1mGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "nmos", flag_field: "BSIM3v1type", flag_value: 1 }
+    - { spice_name: "pmos", flag_field: "BSIM3v1type", flag_value: -1 }

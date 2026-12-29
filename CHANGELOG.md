@@ -18,6 +18,7 @@ Changes on `main` since 0.2.0.
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
 - The MOS6 model (LEVEL=6, `src/devices/mos6`). As in ngspice 47 it has no AC
   or noise routine.
+- The BSIM3 3.0 and 3.1 models (`BSIM3v0`, `BSIM3v1`), used for VERSION 3.0 and 3.1.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6. A VERSION 4.6 card
@@ -53,6 +54,8 @@ Changes on `main` since 0.2.0.
   before subcircuit expansion and only in PSpice mode, as in ngspice 47.
 - Noise analysis starts from the pivot order of the operating point, as AC and
   ngspice 47 do. Ill-conditioned circuits lost digits of the gain.
+- A BSIM3 VERSION text that holds "default" and starts with 3.1 or 3.2 now
+  selects BSIM3 (3.3), as in ngspice 47, not BSIM3v0, BSIM3v1 or BSIM3v32.
 - A BSIM4 4.8 model with a fatal parameter now stops the run, as in ngspice 47.
 - Eight defects found by fuzzing.
 

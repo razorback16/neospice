@@ -42,7 +42,8 @@ RUN_TO_ANALYSIS = {
 # directory of their own are attributed through the fixtures their tests load.
 DEVICE_DIRS = {
     'asrc': 'B (ASRC)', 'bjt': 'BJT (Gummel-Poon)', 'bsim3': 'BSIM3',
-    'bsim3v32': 'BSIM3v32', 'bsim4': 'BSIM4', 'bsim4v5': 'BSIM4v5', 'bsim4v6': 'BSIM4v6',
+    'bsim3v0': 'BSIM3v0', 'bsim3v1': 'BSIM3v1', 'bsim3v32': 'BSIM3v32',
+    'bsim4': 'BSIM4', 'bsim4v5': 'BSIM4v5', 'bsim4v6': 'BSIM4v6',
     'bsim4v7': 'BSIM4v7', 'bsimsoi': 'BSIMSOI',
     'dio': 'Diode', 'hfet1': 'HFET1', 'hfet2': 'HFET2', 'hisim2': 'HiSIM2',
     'hisimhv': 'HiSIM_HV', 'jfet': 'JFET', 'jfet2': 'JFET2', 'ltra': 'O (LTRA)', 'mes': 'MES',

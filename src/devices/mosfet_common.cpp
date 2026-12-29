@@ -14,6 +14,10 @@
 #include "devices/mos9/mos9_model_card.hpp"
 #include "devices/bsim3/bsim3_device.hpp"
 #include "devices/bsim3/bsim3_model_card.hpp"
+#include "devices/bsim3v0/bsim3v0_device.hpp"
+#include "devices/bsim3v0/bsim3v0_model_card.hpp"
+#include "devices/bsim3v1/bsim3v1_device.hpp"
+#include "devices/bsim3v1/bsim3v1_model_card.hpp"
 #include "devices/bsim3v32/bsim3v32_device.hpp"
 #include "devices/bsim3v32/bsim3v32_model_card.hpp"
 #include "devices/bsim4/bsim4_model_card.hpp"
@@ -47,27 +51,30 @@ namespace {
     throw ParseError(text);
 }
 
+} // namespace
+
 // ngspice 47 INPdomodel (inpdomod.c:271-289, cases 8 and 49) picks the BSIM3
-// implementation by the prefix of the VERSION text: 3.0 BSIM3v0, 3.1 BSIM3v1,
-// 3.2 BSIM3v32, "default" or 3.3 BSIM3 (v3.3). Any other text is "Device
-// type BSIM3 version %s not available in this binary". Returns true for
-// BSIM3v32. neospice has no BSIM3v0 or BSIM3v1 device.
-bool bsim3_selects_v32(const ModelCard& card, int line) {
+// implementation by the prefix of the VERSION text. It tests the prefixes in
+// turn and the last match wins: 3.0 BSIM3v0, 3.1 BSIM3v1, 3.2 BSIM3v32, then
+// "default" anywhere in the text or 3.3 BSIM3 (v3.3). No match is "Device
+// type BSIM3 version %s not available in this binary".
+Bsim3Kind select_bsim3(const ModelCard& card, int line) {
     const std::string version = ngspice_model_version(card);
     auto has = [&](const char* p) { return version.rfind(p, 0) == 0; };
-    if (has("3.0") || has("3.1")) {
-        throw UnsupportedInputError(
-            "Line " + std::to_string(line) + ": Unsupported model VERSION: model '" + card.name +
-            "' VERSION=" + version + " selects " + (has("3.0") ? "BSIM3v0" : "BSIM3v1") +
-            " in ngspice 47, which neospice does not implement");
+    bool found = false;
+    Bsim3Kind kind = Bsim3Kind::v33;
+    if (has("3.0")) { kind = Bsim3Kind::v0;  found = true; }
+    if (has("3.1")) { kind = Bsim3Kind::v1;  found = true; }
+    if (has("3.2")) { kind = Bsim3Kind::v32; found = true; }
+    if (version.find("default") != std::string::npos || has("3.3")) {
+        kind = Bsim3Kind::v33;
+        found = true;
     }
-    if (has("3.2")) return true;
-    if (version.find("default") != std::string::npos || has("3.3")) return false;
-    throw ParseError("Line " + std::to_string(line) + ": Device type BSIM3 version " + version +
-                     " not available in this binary");
+    if (!found)
+        throw ParseError("Line " + std::to_string(line) + ": Device type BSIM3 version " +
+                         version + " not available in this binary");
+    return kind;
 }
-
-} // namespace
 
 // ngspice 47 INPdomodel (inpdomod.c:297-314, cases 14 and 54): VERSION 4.0 to
 // 4.5 select BSIM4v5, 4.6 BSIM4v6, 4.7 BSIM4v7, "default" or 4.8 BSIM4 (4.8.x).
@@ -341,7 +348,7 @@ void resolve_mosfets(
     //   LEVEL=1           -> MOS1 (Shichman-Hodges)
     //   LEVEL=6           -> MOS6 (Sakurai-Newton n-th power law)
     //   LEVEL=9           -> MOS9 (Modified Level 3)
-    //   LEVEL=8 or 49     -> BSIM3v3
+    //   LEVEL=8 or 49     -> BSIM3v3 (VERSION 3.0 BSIM3v0, 3.1 BSIM3v1, 3.2 BSIM3v32)
     //   LEVEL=14 or 54    -> BSIM4 (VERSION default or 4.8),
     //                        BSIM4v7 (4.7), BSIM4v6 (4.6) or BSIM4v5 (4.0 to 4.5)
     //   LEVEL=61 or 68    -> HiSIM2
@@ -357,6 +364,8 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<MOS6ModelCard>> mos6_cards;
     std::unordered_map<std::string, std::unique_ptr<MOS9ModelCard>> mos9_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM3ModelCard>> bsim3_cards;
+    std::unordered_map<std::string, std::unique_ptr<BSIM3v0ModelCard>> bsim3v0_cards;
+    std::unordered_map<std::string, std::unique_ptr<BSIM3v1ModelCard>> bsim3v1_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM3v32ModelCard>> bsim3v32_cards;
     std::unordered_map<std::string, std::unique_ptr<HSM2ModelCard>> hisim2_cards;
     std::unordered_map<std::string, std::unique_ptr<HSMHVModelCard>> hisimhv_cards;
@@ -552,35 +561,31 @@ void resolve_mosfets(
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 8 || level == 49) {
-            // BSIM3 — dispatch to v3.2x or v3.3 by the VERSION prefix, as
-            // inpdomod.c does. (In PSpice mode a LEVEL=6 or 7 card is
-            // rewritten to LEVEL=8 VERSION=3.2.4 when the card is read.)
-            const bool use_v32 = bsim3_selects_v32(it->second, m.line_number);
-
-            if (use_v32) {
-                auto card_it = bsim3v32_cards.find(m.model_name);
-                if (card_it == bsim3v32_cards.end()) {
+            // BSIM3 — dispatch to v3.0, v3.1, v3.2x or v3.3 by the VERSION
+            // prefix, as inpdomod.c does. (In PSpice mode a LEVEL=6 or 7 card
+            // is rewritten to LEVEL=8 VERSION=3.2.4 when the card is read.)
+            auto add = [&]<typename Dev>(std::type_identity<Dev>, auto& cards, auto to_card) {
+                auto card_it = cards.find(m.model_name);
+                if (card_it == cards.end()) {
                     try {
-                        card_it = bsim3v32_cards.emplace(m.model_name,
-                                                          to_bsim3v32_card(it->second)).first;
+                        card_it = cards.emplace(m.model_name, to_card(it->second)).first;
                     } catch (const ParseError& e) {
                         rethrow_at_line(e, m.line_number);
                     }
                 }
-                BSIM3v32Device::Geom g32;
-                g32.W   = m.geom.W;
-                g32.L   = m.geom.L;
-                g32.AD  = m.geom.AD;
-                g32.AS  = m.geom.AS;
-                g32.PD  = m.geom.PD;
-                g32.PS  = m.geom.PS;
-                g32.NRD = m.geom.NRD;
-                g32.NRS = m.geom.NRS;
-                g32.M   = m.geom.M;
-                g32.wGiven = m.wGiven;
-                g32.lGiven = m.lGiven;
-                auto dev = BSIM3v32Device::make(m.name, m.nd, m.ng, m.ns, m.nb,
-                                                 g32, *card_it->second);
+                typename Dev::Geom g;
+                g.W   = m.geom.W;
+                g.L   = m.geom.L;
+                g.AD  = m.geom.AD;
+                g.AS  = m.geom.AS;
+                g.PD  = m.geom.PD;
+                g.PS  = m.geom.PS;
+                g.NRD = m.geom.NRD;
+                g.NRS = m.geom.NRS;
+                g.M   = m.geom.M;
+                g.wGiven = m.wGiven;
+                g.lGiven = m.lGiven;
+                auto dev = Dev::make(m.name, m.nd, m.ng, m.ns, m.nb, g, *card_it->second);
                 dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
                 if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
                     dev->set_ic(m.ic_vds, m.ic_vds_given,
@@ -589,38 +594,20 @@ void resolve_mosfets(
                 }
                 apply_mos_instance_options(*dev, *card_it->second, m);
                 ckt.add_device(std::move(dev));
-            } else {
-                auto card_it = bsim3_cards.find(m.model_name);
-                if (card_it == bsim3_cards.end()) {
-                    try {
-                        card_it = bsim3_cards.emplace(m.model_name,
-                                                      to_bsim3_card(it->second)).first;
-                    } catch (const ParseError& e) {
-                        rethrow_at_line(e, m.line_number);
-                    }
-                }
-                BSIM3Device::Geom g3;
-                g3.W   = m.geom.W;
-                g3.L   = m.geom.L;
-                g3.AD  = m.geom.AD;
-                g3.AS  = m.geom.AS;
-                g3.PD  = m.geom.PD;
-                g3.PS  = m.geom.PS;
-                g3.NRD = m.geom.NRD;
-                g3.NRS = m.geom.NRS;
-                g3.M   = m.geom.M;
-                g3.wGiven = m.wGiven;
-                g3.lGiven = m.lGiven;
-                auto dev = BSIM3Device::make(m.name, m.nd, m.ng, m.ns, m.nb,
-                                             g3, *card_it->second);
-                dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
-                if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
-                    dev->set_ic(m.ic_vds, m.ic_vds_given,
-                                m.ic_vgs, m.ic_vgs_given,
-                                m.ic_vbs, m.ic_vbs_given);
-                }
-                apply_mos_instance_options(*dev, *card_it->second, m);
-                ckt.add_device(std::move(dev));
+            };
+            switch (select_bsim3(it->second, m.line_number)) {
+            case Bsim3Kind::v0:
+                add(std::type_identity<BSIM3v0Device>{}, bsim3v0_cards, to_bsim3v0_card);
+                break;
+            case Bsim3Kind::v1:
+                add(std::type_identity<BSIM3v1Device>{}, bsim3v1_cards, to_bsim3v1_card);
+                break;
+            case Bsim3Kind::v32:
+                add(std::type_identity<BSIM3v32Device>{}, bsim3v32_cards, to_bsim3v32_card);
+                break;
+            case Bsim3Kind::v33:
+                add(std::type_identity<BSIM3Device>{}, bsim3_cards, to_bsim3_card);
+                break;
             }
         } else if (level == 6) {
             // MOS6 Sakurai-Newton n-th power law
@@ -896,6 +883,12 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : bsim3_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : bsim3v0_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : bsim3v1_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : bsim3v32_cards) {

@@ -45,6 +45,15 @@ void resolve_mosfets(
 
 void register_mosfet_parser(DeviceRegistry& reg);
 
+/// The BSIM3 devices of ngspice 47.
+enum class Bsim3Kind { v0, v1, v32, v33 };
+
+/// The device that ngspice 47 INPdomodel selects by the VERSION prefix of a
+/// LEVEL 8 or 49 card: BSIM3v0 (3.0), BSIM3v1 (3.1), BSIM3v32 (3.2) or BSIM3
+/// (absent, "default" or 3.3). Any other text is a ParseError reported at
+/// `line`.
+Bsim3Kind select_bsim3(const ModelCard& card, int line);
+
 /// The BSIM4 devices of ngspice 47 that neospice has.
 enum class Bsim4Kind { v5, v6, v7, v48 };
 

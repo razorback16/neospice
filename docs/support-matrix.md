@@ -20,6 +20,8 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | B (ASRC)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | BJT (Gummel-Poon)     | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
+| BSIM3v0               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| BSIM3v1               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM3v32              | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM4                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | BSIM4v5               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -113,7 +115,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 234 cells: **110 reference-verified**, 0 exercised only, 0 explicitly rejected, **124 with no coverage**.
+Of 252 cells: **120 reference-verified**, 0 exercised only, 0 explicitly rejected, **132 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -202,6 +204,27 @@ device does not appear as one. Known restrictions:
 | ac | `V` | `BSIM3Validation.AcNqsFollowsFrequencyLikeNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | ac | `V` | `BSIM3Validation.Acm3GeoJunctionsAcMatchesNgspice47` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
 | ac | `V` | `BSIM3Validation.NMOS_CS_Amplifier_AC` | `tests/devices/bsim3/test_bsim3_compare.cpp` |
+
+#### BSIM3v0
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim3v0Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v0/test_bsim3v0_compare.cpp` |
+| dc_sweep | `V` | `Bsim3v0Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v0/test_bsim3v0_compare.cpp` |
+| transient | `V` | `Bsim3v0Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v0/test_bsim3v0_compare.cpp` |
+| ac | `V` | `Bsim3v0Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v0/test_bsim3v0_compare.cpp` |
+| noise | `V` | `Bsim3v0Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v0/test_bsim3v0_compare.cpp` |
+
+#### BSIM3v1
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Bsim3v1Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v1/test_bsim3v1_compare.cpp` |
+| dc_op | `~` | `Bsim3v1Device.FatalParameterCheckStopsTheRun` | `tests/devices/bsim3v1/test_bsim3v1_device.cpp` |
+| dc_sweep | `V` | `Bsim3v1Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v1/test_bsim3v1_compare.cpp` |
+| transient | `V` | `Bsim3v1Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v1/test_bsim3v1_compare.cpp` |
+| ac | `V` | `Bsim3v1Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v1/test_bsim3v1_compare.cpp` |
+| noise | `V` | `Bsim3v1Compare.PmosTemperatureDcSweep` | `tests/devices/bsim3v1/test_bsim3v1_compare.cpp` |
 
 #### BSIM3v32
 
