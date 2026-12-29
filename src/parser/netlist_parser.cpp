@@ -3817,6 +3817,39 @@ static void refuse_event_instances(const ParseState& state) {
 
 // numparam evaluates the braces of a top-level D, J, M, Q or Z card before the
 // card is parsed. Subcircuit expansion has done so for the other cards.
+// The temperature of a .temp card in degrees Celsius (inp.c inp_spsource): an
+// optional '=' and one number, which numparam has put in the place of a {...}
+// or '...' expression. strtod reads it, so there is no scale factor and no
+// second value: anything else gives a warning and 27 C.
+static double read_temp_card(const TokenizedLine& line,
+                             const std::unordered_map<std::string, double>& params) {
+    std::string text = line.tokens[0].substr(5);
+    for (std::size_t i = 1; i < line.tokens.size(); ++i) text += ' ' + line.tokens[i];
+    const auto trim = [&text] {
+        text.erase(0, std::min(text.find_first_not_of(" \t"), text.size()));
+        text.erase(text.find_last_not_of(" \t") + 1);
+    };
+    trim();
+    if (!text.empty() && text[0] == '=') {
+        text.erase(0, 1);
+        trim();
+    }
+    if (text.size() >= 2 && ((text.front() == '{' && text.back() == '}') ||
+                             (text.front() == '\'' && text.back() == '\''))) {
+        try {
+            return eval_expression(text.substr(1, text.size() - 2), params);
+        } catch (const std::exception& e) {
+            throw ParseError("Line " + std::to_string(line.line_number) + ": .temp: " + e.what());
+        }
+    }
+    char* end = nullptr;
+    const double value = std::strtod(text.c_str(), &end);
+    if (*end == '\0') return value;
+    std::fprintf(stderr, "Warning: Could not set temperature to %s\n   Set to default 27 C instead.\n",
+                 text.c_str());
+    return 27.0;
+}
+
 static void evaluate_semiconductor_values(ParseState& state) {
     for (auto& line : state.lines) {
         if (line.tokens.empty() || line.designator_pos >= line.tokens[0].size()) continue;
@@ -4547,12 +4580,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         }
                     }
                 }
-            } else if (first == ".temp") {
-                if (tokens.size() >= 2) {
-                    try {
-                        ckt.options.temp = parse_spice_number(tokens[1]) + 273.15;
-                    } catch (...) {}
-                }
+            } else if (first == ".temp" || first.rfind(".temp=", 0) == 0) {
+                ckt.options.temp = read_temp_card(line, state.params) + 273.15;
             } else if (first == ".ic" || first == ".nodeset") {
                 // Read after every device card (apply_node_parm_cards).
                 state.node_parm_cards.push_back(line);
