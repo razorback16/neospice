@@ -19,6 +19,9 @@ struct ParsedMosfet : ParsedElement {
     // Instance initial conditions from ic=VDS,VGS,VBS
     double ic_vds = 0.0, ic_vgs = 0.0, ic_vbs = 0.0;
     bool ic_vds_given = false, ic_vgs_given = false, ic_vbs_given = false;
+    /// The fourth and fifth ic values (the B3SOI devices take VES and VPS).
+    double ic_ves = 0.0, ic_vps = 0.0;
+    bool ic_ves_given = false, ic_vps_given = false;
     /// ngspice 47 VDMOS instance flag enabling self-heating (vdmosset.c:401,
     /// active only when the model also gives Rthjc).
     bool thermal_flag = false;

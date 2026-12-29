@@ -22,7 +22,8 @@ def test_model_selection_follows_psa_level_remap_and_version_prefix():
     assert model_selection_gap('pmos', '.model a pmos level=14 version=4.6.5') is None
     assert model_selection_gap('pmos', '.model a pmos level=54') is None
     assert model_selection_gap('nmos', '.model a nmos level=73 version=1.20') is None
-    assert model_selection_gap('nmos', '.model a nmos level=57') == 'LEVEL=57'
+    assert model_selection_gap('nmos', '.model a nmos level=57') is None
+    assert model_selection_gap('nmos', '.model a nmos level=55') == 'LEVEL=55'
     assert model_selection_gap('npn', '.model a npn level=8') is None
 
 

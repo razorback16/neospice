@@ -1,0 +1,73 @@
+model:
+  ngspice_prefix: "B3SOIPD"
+  neospice_name: "bsim3soipd"
+  neospice_namespace: "bsim3soipd"
+  instance_struct: "B3SOIPDinstance"
+  model_struct: "B3SOIPDmodel"
+  instance_tag: "sB3SOIPDinstance"
+  model_tag: "sB3SOIPDmodel"
+  cpp_instance: "B3SOIPDInstance"
+  cpp_model: "B3SOIPDModel"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "d", field: "B3SOIPDdNode" }
+    - { name: "g", field: "B3SOIPDgNode" }
+    - { name: "s", field: "B3SOIPDsNode" }
+    - { name: "e", field: "B3SOIPDeNode" }
+    - { name: "b", field: "B3SOIPDbNodeExt" }
+    - { name: "t", field: "B3SOIPDtempNodeExt" }
+    - { name: "p", field: "B3SOIPDpNodeExt" }
+  state_count: 25
+  state_base_field: "B3SOIPDstates"
+  next_instance_field: "B3SOIPDnextInstance"
+  instances_field: "B3SOIPDinstances"
+  next_model_field: "B3SOIPDnextModel"
+  model_ptr_field: "B3SOIPDmodPtr"
+  name_field: "B3SOIPDname"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "b3soipdset.c"
+    load: "b3soipdld.c"
+    temp: "b3soipdtemp.c"
+    getic: "b3soipdgetic.c"
+    check: "b3soipdcheck.c"
+    mpar: "b3soipdmpar.c"
+    param: "b3soipdpar.c"
+    devsup: "b3soipd.c"
+    convtest: "b3soipdcvtest.c"
+    acld: "b3soipdacld.c"
+  skip_files:
+    - "b3soipdnoi.c"
+    - "b3soipdpzld.c"
+    - "b3soipdask.c"
+    - "b3soipdmask.c"
+    - "b3soipdbindCSC.c"
+    - "b3soipdtrunc.c"
+    - "b3soipdinit.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "B3SOIPDsetup"
+  temp_function: "B3SOIPDtemp"
+  load_function: "B3SOIPDload"
+  cleanup_linked_lists:
+    - { field: "pSizeDependParamKnot", next_field: "pNext" }
+  ac_load_file: "b3soipdacld.c"
+  trunc_file: "b3soipdtrunc.c"
+  ac_load_function: "B3SOIPDacLoad"
+  noise_file: "b3soipdnoi.c"
+  levels: [57]
+  spice_prefix: "M"
+  geometry:
+    - { name: "W",   field: "B3SOIPDw",                given: "B3SOIPDwGiven",                default: "5e-6",  always_given: true }
+    - { name: "L",   field: "B3SOIPDl",                given: "B3SOIPDlGiven",                default: "5e-6",  always_given: true }
+    - { name: "M",   field: "B3SOIPDm",                given: "B3SOIPDmGiven",                default: "1.0",   always_given: true }
+    - { name: "AD",  field: "B3SOIPDdrainArea",         given: "B3SOIPDdrainAreaGiven",         default: "0.0" }
+    - { name: "AS",  field: "B3SOIPDsourceArea",        given: "B3SOIPDsourceAreaGiven",        default: "0.0" }
+    - { name: "PD",  field: "B3SOIPDdrainPerimeter",    given: "B3SOIPDdrainPerimeterGiven",    default: "0.0" }
+    - { name: "PS",  field: "B3SOIPDsourcePerimeter",   given: "B3SOIPDsourcePerimeterGiven",   default: "0.0" }
+    - { name: "NRD", field: "B3SOIPDdrainSquares",      given: "B3SOIPDdrainSquaresGiven",      default: "0.0" }
+    - { name: "NRS", field: "B3SOIPDsourceSquares",     given: "B3SOIPDsourceSquaresGiven",     default: "0.0" }
+  model_types:
+    - { spice_name: "nmos", flag_field: "B3SOIPDtype", flag_value: 1 }
+    - { spice_name: "pmos", flag_field: "B3SOIPDtype", flag_value: -1 }

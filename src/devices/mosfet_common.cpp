@@ -28,6 +28,8 @@
 #include "devices/bsim4v7/bsim4v7_model_card.hpp"
 #include "devices/bsimsoi/bsimsoi_device.hpp"
 #include "devices/bsimsoi/bsimsoi_model_card.hpp"
+#include "devices/bsim3soipd/bsim3soipd_device.hpp"
+#include "devices/bsim3soipd/bsim3soipd_model_card.hpp"
 #include "devices/vdmos/vdmos_device.hpp"
 #include "devices/vdmos/vdmos_model_card.hpp"
 #include "devices/hisim2/hisim2_device.hpp"
@@ -295,6 +297,8 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
             if (icvals.size() >= 1) { m->ic_vds = icvals[0]; m->ic_vds_given = true; }
             if (icvals.size() >= 2) { m->ic_vgs = icvals[1]; m->ic_vgs_given = true; }
             if (icvals.size() >= 3) { m->ic_vbs = icvals[2]; m->ic_vbs_given = true; }
+            if (icvals.size() >= 4) { m->ic_ves = icvals[3]; m->ic_ves_given = true; }
+            if (icvals.size() >= 5) { m->ic_vps = icvals[4]; m->ic_vps_given = true; }
             continue;
         }
         if (valstr.empty()) continue;
@@ -353,6 +357,46 @@ void apply_mos_instance_options(Dev& dev, const ModelCardRuntime& card, const Pa
         }
     }
 }
+
+// The B3SOI devices (LEVEL 55, 56, 57). inp2m.c binds the fifth, sixth and
+// seventh terminal by position; the device maps them as b3soi*def.h
+// declares the fields.
+template <typename Dev, typename Card, typename ToCard>
+void add_b3soi_device(const ParsedMosfet& m, const ModelCard& model_card,
+                      std::unordered_map<std::string, std::unique_ptr<Card>>& cards,
+                      ToCard to_card, Circuit& ckt) {
+    auto card_it = cards.find(m.model_name);
+    if (card_it == cards.end()) {
+        try {
+            card_it = cards.emplace(m.model_name, to_card(model_card)).first;
+        } catch (const ParseError& e) {
+            rethrow_at_line(e, m.line_number);
+        }
+    }
+    typename Dev::Geom g;
+    g.W = m.geom.W;   g.wGiven = m.wGiven;
+    g.L = m.geom.L;   g.lGiven = m.lGiven;
+    g.M = m.geom.M;
+    g.AD = m.geom.AD; g.AS = m.geom.AS;
+    g.PD = m.geom.PD; g.PS = m.geom.PS;
+    g.NRD = m.geom.NRD; g.NRS = m.geom.NRS;
+    constexpr int32_t absent = Dev::ABSENT_NODE;
+    auto dev = Dev::make(m.name, m.nd, m.ng, m.ns, m.nb,
+                         m.nsub_given ? m.nsub : absent,
+                         m.nbulk_given ? m.npnode : absent,
+                         m.ntemp_given ? m.ntemp : absent,
+                         g, *card_it->second);
+    dev->set_ngspice_setup_order(model_card.effective_setup_order(), m.parse_order);
+    if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
+        dev->set_ic(m.ic_vds, m.ic_vds_given,
+                    m.ic_vgs, m.ic_vgs_given,
+                    m.ic_vbs, m.ic_vbs_given);
+    }
+    if (m.ic_ves_given || m.ic_vps_given)
+        dev->set_ic_ves_vps(m.ic_ves, m.ic_ves_given, m.ic_vps, m.ic_vps_given);
+    apply_mos_instance_options(*dev, *card_it->second, m);
+    ckt.add_device(std::move(dev));
+}
 } // anonymous namespace
 
 void resolve_mosfets(
@@ -371,6 +415,7 @@ void resolve_mosfets(
     //   LEVEL=73           -> HiSIM_HV 2.x (VERSION default, 2.0 to 2.2) or
     //                        HiSIM_HV 1.x (1.1, 1.2): 5-terminal high-voltage MOSFET
     //   LEVEL=10 or 58     -> BSIMSOI  (6-terminal SOI MOSFET)
+    //   LEVEL=57           -> B3SOIPD (BSIMPD 2.2.3 partially depleted SOI)
     std::unordered_map<std::string, std::unique_ptr<BSIM4ModelCard>> bsim4_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v5ModelCard>> bsim4v5_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v6ModelCard>> bsim4v6_cards;
@@ -388,6 +433,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<HSMHVModelCard>> hisimhv_cards;
     std::unordered_map<std::string, std::unique_ptr<HSMHV1ModelCard>> hisimhv1_cards;
     std::unordered_map<std::string, std::unique_ptr<B4SOIModelCard>> bsimsoi_cards;
+    std::unordered_map<std::string, std::unique_ptr<B3SOIPDModelCard>> b3soipd_cards;
     std::unordered_map<std::string, std::unique_ptr<VDMOSModelCard>> vdmos_cards;
     std::unordered_map<std::string, int> mosfet_levels;
 
@@ -474,7 +520,7 @@ void resolve_mosfets(
         }
 
         // inp2m.c model_numnodes: only the SOI models take seven terminals.
-        if (m.ntemp_given && level != 10 && level != 58) {
+        if (m.ntemp_given && level != 10 && level != 58 && level != 57) {
             throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
                              m.name + "': too many nodes connected to instance");
         }
@@ -864,6 +910,8 @@ void resolve_mosfets(
             }
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
+        } else if (level == 57) {
+            add_b3soi_device<B3SOIPDDevice>(m, it->second, b3soipd_cards, to_bsim3soipd_card, ckt);
         } else {
             const std::string text = "Line " + std::to_string(m.line_number) +
                                      ": Unsupported MOSFET LEVEL=" + std::to_string(level) +
@@ -872,7 +920,7 @@ void resolve_mosfets(
                 throw ParseError("Line " + std::to_string(m.line_number) +
                                  ": Device type MOS7 not available in this binary");
             // Levels ngspice 47 builds (B3SOI, SOI3) that neospice lacks.
-            if (level == 55 || level == 56 || level == 57 || level == 60)
+            if (level == 55 || level == 56 || level == 60)
                 throw UnsupportedInputError(text);
             throw ParseError(text);
         }
@@ -931,6 +979,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : bsimsoi_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : b3soipd_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : vdmos_cards) {
