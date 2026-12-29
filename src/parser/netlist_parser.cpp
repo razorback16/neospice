@@ -4859,23 +4859,23 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 // comment text.  ngspice 47 simulates these under
                 // `ngbehavior=psa`, so dropping the card silently returns an
                 // analog operating point for a circuit that is missing its
-                // devices -- 441 corpus cases did exactly that.  neospice does
-                // not implement digital simulation, so the deck is rejected.
+                // devices.  In PSpice mode the U cards were translated to A
+                // cards before this point (parser/udevices), so one that is
+                // still here is rejected.
                 // The keyword test leaves other `u` cards to the general
                 // rejection below.
                 if (elem_type == 'n' && has_digital_net_attribute(tokens)) {
                     throw UnsupportedInputError(
                         "Line " + std::to_string(line.line_number) +
                         ": digital interface device '" + tokens[0] +
-                        "' is not supported; neospice has no digital simulation "
-                        "engine. See docs/capabilities.md.");
+                        "' (PSpice N device) is not supported. See docs/capabilities.md.");
                 }
                 if (elem_type == 'u' && is_digital_primitive_card(tokens)) {
                     throw UnsupportedInputError(
                         "Line " + std::to_string(line.line_number) +
                         ": digital primitive '" + tokens[0] + "' (" + tokens[1] +
-                        ") is not supported; neospice has no digital simulation "
-                        "engine. See docs/capabilities.md.");
+                        ") is read only in PSpice compatibility mode (ngbehavior ps or psa). "
+                        "See docs/capabilities.md.");
                 }
                 // An XSPICE A device: ngspice 47 MIF_INP2A (mif_inp2.c).
                 if (elem_type == 'a') {

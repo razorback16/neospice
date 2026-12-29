@@ -1112,9 +1112,9 @@ std::vector<TokenizedLine> expand_instance(
     // body's references to them would become floating local nodes. Refuse the
     // instance explicitly instead.
     //
-    // A body that holds digital primitives is the case ngspice 47 translates.
-    // neospice has no digital simulation, so expansion continues and the
-    // primitive itself is rejected with the accurate diagnostic.
+    // A body that holds digital primitives is the case ngspice 47 translates in
+    // PSpice mode. Expansion continues; outside that mode the primitive itself
+    // is rejected with the accurate diagnostic.
     const bool digital_body =
         std::any_of(def.body.begin(), def.body.end(), [](const TokenizedLine& line) {
             return is_pspice_digital_primitive(line.tokens);
