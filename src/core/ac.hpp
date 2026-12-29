@@ -204,11 +204,6 @@ struct ACOptions {
     const DCResult* op_from = nullptr;
 };
 
-/// Starts an AC or noise solver from the pivot order of the operating point:
-/// ngspice factors the small-signal matrix of both analyses on the circuit
-/// matrix that the operating point already ordered.
-void adopt_operating_point_pivots(const Circuit& ckt, ISolver& solver);
-
 /// ngspice 47 re-solves the operating point at every frequency when a B source
 /// names `hertz` (acan.c:251-300, noisean.c:371-429); neospice does not, so an
 /// AC or noise analysis on such a circuit is refused.

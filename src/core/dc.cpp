@@ -443,6 +443,7 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
     } else {
         owned_solver=make_solver(ckt.num_vars(),ckt.is_linear());
         owned_solver->symbolic(ckt.pattern());
+        ckt.continue_job_matrix(*owned_solver);
         solver=owned_solver.get();
     }
 
@@ -522,11 +523,13 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
     // reused as a valid small-signal bias by AC or another analysis.
     if (sim_status.converged) {
         ckt.set_operating_point(solution);
-        std::vector<int32_t> rows, cols;
-        if (auto* neo = dynamic_cast<NeoSolver*>(solver);
-            neo && neo->pivot_order(rows, cols))
-            ckt.set_operating_point_pivots(std::move(rows), std::move(cols));
     }
+    if (owned_solver)
+        ckt.keep_matrix(std::move(owned_solver));
+    else if (const auto* neo = dynamic_cast<const NeoSolver*>(solver))
+        ckt.keep_matrix(neo->clone());
+    else
+        ckt.forget_matrix();
 
     // 7. Build DCResult
     DCResult dc_result;
@@ -675,6 +678,7 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
 
     auto solver = make_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());
+    ckt.continue_job_matrix(*solver);
     NewtonWorkspace workspace(ckt.pattern());
 
     // CKTrhsOld at the start: the vector the previous analysis of the job
@@ -763,6 +767,7 @@ DCSweepResult solve_dc_sweep(Circuit& ckt, const std::vector<DCSweepParam>& para
 
     // DCtrCurv leaves CKTrhsOld at the last point it solved.
     ckt.set_job_rhs_old(solution);
+    ckt.keep_matrix(std::move(solver));
 
     auto t_end = std::chrono::steady_clock::now();
     sweep_result.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();

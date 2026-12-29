@@ -79,7 +79,6 @@ _RF_PORT_PARAM = re.compile(r'(?i)^(portnum|pwr|freq)(=|$)')
 _LEVEL = re.compile(r'(?i)\blevel\s*=?\s*([0-9]+)')
 _TEMPER_SELECTOR = re.compile(r'(?i)\b(level|t_measured|t_abs|t_rel_global|t_rel_local)\s*=\s*\{[^}]*\btemper\b')
 _TEMPER = re.compile(r'(?i)\{[^}]*\btemper\b')
-_VERSION = re.compile(r'(?i)\bversion\s*=?\s*[\'"]?([^\s,)=\'"]+)')
 
 
 def implementation_sha256():

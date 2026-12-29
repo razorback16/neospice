@@ -156,6 +156,25 @@ TEST_F(Hisimhv1Compare, NqsTransientFromInitialConditions) {
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
 }
 
+// The transient goes on with the matrix the operating point left: pivot order
+// and fill-ins. With a fresh order the gate current of the first deck was off
+// by 2e-8 and the branch currents of the second by 5e-12.
+TEST_F(Hisimhv1Compare, TransientContinuesTheOperatingPointMatrix) {
+    for (const char* name : {"hisimhv1_nqs_op_tran.cir", "hisimhv1_coiigs_tran.cir"}) {
+        SCOPED_TRACE(name);
+        const auto path = circuit(name);
+        auto expected = ngspice_.run_transient(path);
+        ASSERT_FALSE(expected.time.empty()) << ngspice_.diagnostics();
+        erase_internal_signals(expected.voltages);
+        erase_internal_signals(expected.currents);
+        auto ckt = load(path);
+        const auto run = sim_.run(ckt);
+        const auto cmp =
+            compare_transient(expected, std::get<TransientResult>(run.analysis), {1e-14, 1e-24});
+        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    }
+}
+
 TEST_F(Hisimhv1Compare, UicTransientWithInstanceInitialConditions) {
     const auto path = circuit("hisimhv1_uic_tran.cir");
     auto expected = ngspice_.run_transient(path);

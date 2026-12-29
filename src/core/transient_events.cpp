@@ -40,6 +40,7 @@ See NOTICE and CREDITS.md for full attribution.
 // breakpoints (dctran.c:625 patched), tran_step for each attempt's outcome,
 // trunc after each CKTtrunc and the history at every return of DCtran after
 // the analysis record.
+#include "core/neo_solver.hpp"
 #include "core/transient.hpp"
 #include "core/transient_detail.hpp"
 
@@ -250,6 +251,7 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     SimStatus op_status;
     auto dc_solver = make_solver(ckt.num_vars(), ckt.is_linear());
     dc_solver->symbolic(ckt.pattern());
+    ckt.continue_job_matrix(*dc_solver);
     struct DelminScope {
         IntegratorCtx& ctx;
         ~DelminScope() { ctx.delmin = 0.0; }
@@ -318,6 +320,10 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
 
     auto solver = make_transient_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());
+    // DCtran goes on with the matrix the operating point left.
+    if (auto* neo = dynamic_cast<NeoSolver*>(solver.get()))
+        if (const auto* op_neo = dynamic_cast<const NeoSolver*>(dc_solver.get()))
+            neo->continue_from(*op_neo);
     NewtonWorkspace newton_workspace(ckt.pattern());
     newton_workspace.track_residual = false;
 
@@ -676,6 +682,7 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     cleanup_transient_devices(ckt);
     flush_points();
     ckt.set_job_rhs_old(solution);
+    ckt.keep_matrix(std::move(solver));
     write_history(event::kOk);
 
     tran_result.rejected_steps = rejected;

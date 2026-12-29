@@ -42,18 +42,6 @@ static SimOptions direct_attempt_options(const SimOptions& opts) {
     return direct_opts;
 }
 
-// ngspice factors AC on the circuit matrix the operating point already
-// ordered: spOrderAndFactor keeps each pivot that passes the threshold test
-// and reorders only from the first one that fails. Start the fresh AC solver
-// from the same order instead of a full Markowitz ordering. AMD-LU orders
-// the AC matrix itself.
-void adopt_operating_point_pivots(const Circuit& ckt, ISolver& solver) {
-    auto* neo = dynamic_cast<NeoSolver*>(&solver);
-    if (!neo) return;
-    if (const auto* pivots = ckt.operating_point_pivots())
-        neo->adopt_pivot_order(pivots->first, pivots->second);
-}
-
 void require_no_hertz_expressions(const Circuit& ckt, const char* analysis) {
     for (const auto& dev : ckt.devices()) {
         const auto* b = dynamic_cast<const ASRCDevice*>(dev.get());
@@ -140,9 +128,11 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         // (frontend/inp.c:2022-2052, cktdojob.c:109).
         auto op_solver = make_solver(n, ckt.is_linear());
         op_solver->symbolic(ckt.pattern());
+        ckt.continue_job_matrix(*op_solver);
         SimStatus op_status;
         const int op_rc =
             event_small_signal_op(ckt, *op_solver, dc_solution, "ac", op_status);
+        ckt.keep_matrix(std::move(op_solver));
         events = event::make_event_result(*ckt.event_kernel(), "ac");
         events->rc = op_rc;
         if (!op_status.converged) {
@@ -250,7 +240,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
             reuse->ac_solver=make_ac_solver(n);
             reuse->ac_policy=policy;
             reuse->ac_solver->symbolic(pattern);
-            adopt_operating_point_pivots(ckt, *reuse->ac_solver);
+            ckt.continue_operating_point_matrix(*reuse->ac_solver);
             reuse->ac_ready=false;
             ++reuse->statistics.ac_symbolic_analyses;
         }
@@ -259,7 +249,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     } else {
         owned_solver=make_ac_solver(n);
         owned_solver->symbolic(pattern);
-        adopt_operating_point_pivots(ckt, *owned_solver);
+        ckt.continue_operating_point_matrix(*owned_solver);
         ac_solver=owned_solver.get();
     }
 
@@ -393,6 +383,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         for (int32_t i = 0; i < n; ++i) rhs_old[i] = rhs_z[2 * i];
         ckt.set_job_rhs_old(rhs_old);
     }
+    if (owned_solver) ckt.keep_matrix(std::move(owned_solver));
 
     auto t_end = std::chrono::steady_clock::now();
     ac_result.status.converged = true;

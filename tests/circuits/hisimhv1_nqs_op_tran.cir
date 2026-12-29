@@ -1,0 +1,8 @@
+HiSIM_HV 1.x NQS transient from the operating point
+Vdd vdd 0 10
+Vin gate 0 3
+Rd vdd drain 1k
+M1 drain gate 0 0 N W=50u L=5u
+.model N NMOS LEVEL=73 VERSION=1.2 CONQS=1
+.tran 0.1n 5n
+.end

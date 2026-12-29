@@ -228,12 +228,15 @@ bool NeoSolver::pivot_order(std::vector<int32_t>& rows,
     return true;
 }
 
-bool NeoSolver::adopt_pivot_order(const std::vector<int32_t>& rows,
-                                  const std::vector<int32_t>& cols) {
+bool NeoSolver::continue_from(const NeoSolver& source) {
     if (!symbolized_ || factored_ || factored_complex_) return false;
-    // The adopted order already includes the donor's MNA preorder.
-    if (!matrix_->adopt_ordering(rows, cols)) return false;
-    preordered_ = true;
+    if (!source.symbolized_ || !source.matrix_->ordered() || source.n_ != n_ ||
+        source.row_idx_ != row_idx_ || source.col_idx_ != col_idx_)
+        return false;
+    matrix_ = source.matrix_->clone();
+    for (std::size_t k = 0; k < element_ptrs_.size(); ++k)
+        element_ptrs_[k] = matrix_->rebase(*source.matrix_, source.element_ptrs_[k]);
+    preordered_ = source.preordered_;
     return true;
 }
 

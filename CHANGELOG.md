@@ -8,8 +8,6 @@ Changes on `main` since 0.2.0.
 
 ### Added
 
-- HiSIM_HV 1.x device (ngspice 47 HiSIMHV1), selected by LEVEL=73 with VERSION 1.1 or 1.2; such cards were refused before. A 6 terminal HiSIM_HV card now passes its sixth node as the temperature node, and HiSIM_HV with `CONQS=1` allocates the NQS states (a transient used to fail).
-
 - Digital and mixed-signal simulation with ngspice 47's event semantics: XSPICE
   `A` cards with 30 digital and 4 real-valued code models, analog/digital
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,
@@ -23,16 +21,22 @@ Changes on `main` since 0.2.0.
 - The BSIM3 3.0 and 3.1 models (`BSIM3v0`, `BSIM3v1`), used for VERSION 3.0 and 3.1.
 - The BSIM4 4.5.0 model (`BSIM4v5`), used for VERSION 4.0 to 4.5 and for
   LEVEL=8 models in PSpice mode.
-- The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6. A VERSION 4.6 card
-  no longer stops with `Unsupported model VERSION`.
+- The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6.
 - VDMOS AC and noise analysis.
 - Binned MOS models: an M card can name `nch` for models `nch.1`, `nch.2`, ...
   with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
+- The HiSIM_HV 1.x model (`HiSIMHV1`), used for LEVEL=73 with VERSION 1.1 or
+  1.2.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.
 
 ### Changed
 
+- The transient continues with the matrix of its operating point, and each
+  analysis of a deck with that of the analysis before it (pivot order and
+  fill-ins), as ngspice 47 does.
+- A HiSIM_HV card with six nodes passes the sixth as the temperature node, and
+  HiSIM_HV with `CONQS=1` runs in a transient.
 - Device models are migrated again from the ngspice 47 source, including the
   diode, BJT, VBIC, JFET, MOS, BSIM, BSIMSOI, HiSIM2 and VDMOS models.
 - Operating-point recovery, transient step control, E/G `TABLE` and `FREQ`

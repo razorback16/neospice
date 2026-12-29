@@ -671,6 +671,28 @@ void expect_bitwise_equal(const std::vector<double>& a, const std::vector<double
 
 }  // namespace
 
+// A transient continues with the matrix of its operating point, and an
+// analysis with that of the one before it in the job: the new solver must
+// reorder and fill in exactly as the old one would have.
+TEST(NeoSolver, ContinueFromTakesOverOrderAndFillIns) {
+    const SparsityPattern pat = clone_test_pattern();
+    NeoSolver original;
+    original.symbolic(pat);
+    (void)solve_sequence(original, pat, 11, kReorderingScales);
+    NeoSolver continued;
+    continued.symbolic(pat);
+    ASSERT_TRUE(continued.continue_from(original));
+    expect_bitwise_equal(solve_sequence(continued, pat, 23, kReorderingScales),
+                         solve_sequence(original, pat, 23, kReorderingScales));
+
+    NeoSolver unordered, used;
+    unordered.symbolic(pat);
+    used.symbolic(pat);
+    EXPECT_FALSE(used.continue_from(unordered)) << "no order to take over";
+    (void)solve_sequence(used, pat, 11, kKeepingScales);
+    EXPECT_FALSE(used.continue_from(original)) << "already factored";
+}
+
 // ckt_op restores the solver it cloned before OPtran when OPtran fails, so
 // the neospice-only aids continue from the matrix the reference stages left.
 // The restored solver must reorder, fill in and factor exactly as a solver

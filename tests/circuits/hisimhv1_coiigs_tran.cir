@@ -1,0 +1,10 @@
+HV1 iigs
+Vdd vdd 0 10
+Vg g 0 PULSE(0 5 1n 0.2n 0.2n 4n 8n) AC 1
+Rd vdd d 200
+Cl d 0 1p
+M1 d g 0 0 N W=50u L=5u AD=20p AS=20p PD=12u PS=12u m=2
+.model N nmos LEVEL=73 VERSION=1.2 COIIGS=1
+.option temp=27
+.tran 0.2n 10n
+.end

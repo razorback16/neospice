@@ -134,6 +134,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     SimStatus op_status;
     auto dc_solver = make_solver(ckt.num_vars(), ckt.is_linear());
     dc_solver->symbolic(ckt.pattern());
+    ckt.continue_job_matrix(*dc_solver);
     // TRANinit (traninit.c:36) sets CKTdelmin = 1e-11 * CKTmaxStep before
     // DCtran calls CKTop, so an OPtran in this operating point stops at that
     // step. Every other analysis runs CKTop with CKTdelmin = 0.
@@ -159,6 +160,10 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
 
     auto solver = make_transient_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());
+    // DCtran goes on with the matrix the operating point left.
+    if (auto* neo = dynamic_cast<NeoSolver*>(solver.get()))
+        if (const auto* op_neo = dynamic_cast<const NeoSolver*>(dc_solver.get()))
+            neo->continue_from(*op_neo);
     NewtonWorkspace newton_workspace(ckt.pattern());
     newton_workspace.track_residual = false;
 
@@ -544,6 +549,7 @@ TransientResult solve_transient(Circuit& ckt, double tstep, double tstop,
     flush_points();
     // DCtran leaves CKTrhsOld at the last accepted point.
     ckt.set_job_rhs_old(solution);
+    ckt.keep_matrix(std::move(solver));
 
     tran_result.rejected_steps = rejected;
 

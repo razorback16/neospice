@@ -82,6 +82,7 @@ PZResult solve_pz(Circuit& ckt,
 
     auto dc_solver = std::make_unique<NeoSolver>();
     dc_solver->symbolic(ckt.pattern());
+    ckt.continue_job_matrix(*dc_solver);
     ckt.integrator_ctx.options = &ckt.options;
 
 
@@ -116,6 +117,9 @@ PZResult solve_pz(Circuit& ckt,
         fail_result.status = fail_status;
         return fail_result;
     }
+
+    // CKTpzSetup destroys the circuit matrix (cktpzset.c:27-28).
+    ckt.forget_matrix();
 
     // pzan.c:53-65: with keepopinfo, CKTdump of CKTrhsOld (the operating
     // point; the MODEINITSMSIG CKTload leaves it alone) before CKTpzSetup.

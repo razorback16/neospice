@@ -190,6 +190,9 @@ index is [mixed-signal evidence](evidence/mixed-signal/README.md).
 - Ordinary VBIC initialization reverse-biases the intrinsic base–collector
   junction as in 47. [The VBIC guide](vbic-compatibility.md) also records the
   delay and self-heating implementation and the ngspice 47 noise defects.
+- One matrix serves all analyses of a deck, as CKTmatrix does: the transient
+  starts from the pivot order and fill-ins of its operating point, and each
+  analysis from those of the one before it. PZ ends this, as CKTpzSetup does.
 - UIC startup skips the DC solve and preserves capacitor node initial conditions.
 - Noise uses the common operating-point fallback sequence. VBIC delay noise
   follows the tested NPN/PNP behavior described in the option audit.

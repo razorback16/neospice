@@ -129,6 +129,7 @@ DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam
 
     auto solver = make_solver(ckt.num_vars(), ckt.is_linear());
     solver->symbolic(ckt.pattern());
+    ckt.continue_job_matrix(*solver);
     NewtonWorkspace workspace(ckt.pattern());
 
     // CKTrhsOld at the start, as in the analog sweep.
@@ -251,6 +252,7 @@ DCSweepResult solve_dc_sweep_events(Circuit& ckt, const std::vector<DCSweepParam
 
     // DCtrCurv leaves CKTrhsOld at the last point it solved.
     ckt.set_job_rhs_old(solution);
+    ckt.keep_matrix(std::move(solver));
 
     // The node histories of the job (the patch's history record at each
     // return of DCtrCurv) and the event result of the analysis.

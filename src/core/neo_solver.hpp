@@ -38,11 +38,12 @@ public:
     // Pivot order of the current ordering as internal-to-external row and
     // column maps. Returns false before the matrix has been ordered.
     bool pivot_order(std::vector<int32_t>& rows, std::vector<int32_t>& cols) const;
-    // Before the first factorization, start from another solver's pivot
-    // order instead of a fresh Markowitz ordering. Returns false, changing
-    // nothing, if the order does not fit this matrix.
-    bool adopt_pivot_order(const std::vector<int32_t>& rows,
-                           const std::vector<int32_t>& cols);
+    // Before the first factorization, take over the matrix `source` ended
+    // with: its pivot order and fill-ins. The next numeric() then reorders
+    // from there, as ngspice does when a later analysis finds the matrix of
+    // an earlier one. Returns false, changing nothing, if `source` has no
+    // order or another pattern.
+    bool continue_from(const NeoSolver& source);
 
     // Exact copy of the solver: its matrix (values, fill-ins, pivot order)
     // and every flag, so the copy continues exactly as this solver would.

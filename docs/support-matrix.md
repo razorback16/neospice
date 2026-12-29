@@ -427,6 +427,7 @@ device does not appear as one. Known restrictions:
 | dc_op | `~` | `Hisimhv1Compare.QueryReadsTheInstanceOperatingPoint` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
 | dc_sweep | `V` | `Hisimhv1Compare.PmosTemperatureSubstrateDcSweep` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
 | transient | `V` | `Hisimhv1Compare.NqsTransientFromInitialConditions` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| transient | `V` | `Hisimhv1Compare.TransientContinuesTheOperatingPointMatrix` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
 | transient | `V` | `Hisimhv1Compare.UicTransientWithInstanceInitialConditions` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
 | ac | `V` | `Hisimhv1Compare.NqsAc` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
 | noise | `V` | `Hisimhv1Compare.Noise` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |

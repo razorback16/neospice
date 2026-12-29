@@ -116,9 +116,11 @@ SensResult solve_sens(Circuit& ckt, const std::string& output_var) {
 
     // The baseline is the analysis's operating point: it starts from the
     // vector the previous analysis of the job left (cktsens.c:174).  Every
-    // perturbed solve starts from that same vector, so the finite
-    // differences do not depend on the solve before them.
+    // perturbed solve starts from that same vector, and every solve orders
+    // its matrix afresh, so the finite differences do not depend on the
+    // solve before them.
     const std::vector<double> start_vector = ckt.job_start_vector();
+    ckt.forget_matrix();
 
     // CKTdoJob runs EVTsetup once before the analysis (cktdojob.c:188-205).
     // CKTsens calls only CKTop (cktsens.c:174) and CKTsetup/CKTunsetup for its
@@ -176,6 +178,7 @@ SensResult solve_sens(Circuit& ckt, const std::string& output_var) {
         ParameterRestorer restore{device, setter, original};
         (device.*setter)(changed);
         ckt.set_job_rhs_old(start_vector);
+        ckt.forget_matrix();
         const auto dc = solve_point(context);
         if (!dc) return false;
         const double output = extract_output(*dc, output_var);

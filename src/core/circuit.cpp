@@ -10,6 +10,7 @@ See NOTICE and CREDITS.md for full attribution.
 **********/
 
 #include "core/circuit.hpp"
+#include "core/neo_solver.hpp"
 #include "core/signal_lookup.hpp"
 #include "core/analysis_cache.hpp"
 #include "core/ckt_mode.hpp"
@@ -461,12 +462,14 @@ void Circuit::reset_state() {
 
 void Circuit::begin_job() {
     in_job_ = true;
+    job_matrix_ = false;
     job_uic_ = false;
     job_rhs_old_.clear();
 }
 
 void Circuit::end_job() {
     in_job_ = false;
+    job_matrix_ = false;
     job_uic_ = false;
     job_rhs_old_.clear();
 }
@@ -487,7 +490,6 @@ void Circuit::set_job_rhs_old(const std::vector<double>& rhs_old) {
 
 void Circuit::set_operating_point(const std::vector<double>& solution) {
     operating_point_ = solution;
-    operating_point_pivots_ = {};
     operating_point_temperature_ = std::pair{options.temp, options.tnom};
 }
 
@@ -499,18 +501,27 @@ const std::vector<double>* Circuit::operating_point() const {
 void Circuit::clear_operating_point() {
     operating_point_.clear();
     operating_point_temperature_.reset();
-    operating_point_pivots_ = {};
 }
 
-void Circuit::set_operating_point_pivots(std::vector<int32_t> rows,
-                                         std::vector<int32_t> cols) {
-    operating_point_pivots_ = {std::move(rows), std::move(cols)};
+void Circuit::keep_matrix(std::unique_ptr<ISolver> solver) {
+    std::shared_ptr<ISolver> shared = std::move(solver);
+    matrix_ = std::dynamic_pointer_cast<const NeoSolver>(shared);
+    job_matrix_ = in_job_ && matrix_;
 }
 
-const std::pair<std::vector<int32_t>, std::vector<int32_t>>*
-Circuit::operating_point_pivots() const {
-    return operating_point() && !operating_point_pivots_.first.empty()
-        ? &operating_point_pivots_ : nullptr;
+void Circuit::forget_matrix() {
+    matrix_.reset();
+    job_matrix_ = false;
+}
+
+void Circuit::continue_job_matrix(ISolver& solver) const {
+    auto* neo = dynamic_cast<NeoSolver*>(&solver);
+    if (neo && in_job_ && job_matrix_) neo->continue_from(*matrix_);
+}
+
+void Circuit::continue_operating_point_matrix(ISolver& solver) const {
+    auto* neo = dynamic_cast<NeoSolver*>(&solver);
+    if (neo && matrix_ && operating_point()) neo->continue_from(*matrix_);
 }
 
 void Circuit::prepare_temperature(double temperature, double nominal) {

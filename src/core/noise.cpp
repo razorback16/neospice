@@ -154,9 +154,11 @@ NoiseResult solve_noise(Circuit& ckt,
         // 461-715, D6), so the event instances add no noise source.
         auto op_solver = make_solver(n, ckt.is_linear());
         op_solver->symbolic(ckt.pattern());
+        ckt.continue_job_matrix(*op_solver);
         SimStatus op_status;
         const int op_rc =
             event_small_signal_op(ckt, *op_solver, dc_solution, "noise", op_status);
+        ckt.keep_matrix(std::move(op_solver));
         events = event::make_event_result(*ckt.event_kernel(), "noise");
         events->rc = op_rc;
         if (!op_status.converged) {
@@ -254,7 +256,7 @@ NoiseResult solve_noise(Circuit& ckt,
     // ---------------------------------------------------------------
     auto solver = make_ac_solver(n);
     solver->symbolic(pattern);
-    adopt_operating_point_pivots(ckt, *solver);
+    ckt.continue_operating_point_matrix(*solver);
 
     // ---------------------------------------------------------------
     // 7. Prepare result
@@ -488,6 +490,7 @@ NoiseResult solve_noise(Circuit& ckt,
         for (int32_t i = 0; i < n; ++i) rhs_old[i] = rhs_gain[2 * i];
         ckt.set_job_rhs_old(rhs_old);
     }
+    ckt.keep_matrix(std::move(solver));
 
     auto t_end = std::chrono::steady_clock::now();
     noise_result.status.converged = true;

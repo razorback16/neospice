@@ -21,6 +21,9 @@ class Elaboration;
 
 namespace neospice {
 
+class ISolver;
+class NeoSolver;
+
 // Forward declaration for DefinitionSet (defined in parser/parse_state.hpp)
 struct DefinitionSet;
 struct AnalysisCache;
@@ -326,11 +329,20 @@ public:
     void set_operating_point(const std::vector<double>& solution);
     const std::vector<double>* operating_point() const;
     void clear_operating_point();
-    /// Pivot order of the matrix that produced the cached operating point, so
-    /// AC can start from it as ngspice reuses its ordered circuit matrix.
-    /// Null when there is no cached operating point or no recorded order.
-    void set_operating_point_pivots(std::vector<int32_t> rows, std::vector<int32_t> cols);
-    const std::pair<std::vector<int32_t>, std::vector<int32_t>>* operating_point_pivots() const;
+
+    /// ngspice has one CKTmatrix for all analyses of a job. spOrderAndFactor
+    /// keeps the pivots of the order it finds while they pass the threshold
+    /// test, and the fill-ins of earlier orders stay in the matrix and count
+    /// in the pivot search. keep_matrix() records the solver a stage or an
+    /// analysis ends with; only a NeoSolver has such a matrix, and any other
+    /// solver forgets the record, as forget_matrix() does.
+    void keep_matrix(std::unique_ptr<ISolver> solver);
+    void forget_matrix();
+    /// Starts the solver of the next analysis from the matrix the previous
+    /// analysis of the job left. No effect outside a job.
+    void continue_job_matrix(ISolver& solver) const;
+    /// Starts an AC or noise solver from the matrix of the operating point.
+    void continue_operating_point_matrix(ISolver& solver) const;
 
     /// CKTrhsOld across the analyses of one ngspice 47 CKTdoJob.  NIreinit
     /// zeros it once per job and CKTic zeros only CKTrhs (cktic.c:22-24), so
@@ -519,8 +531,9 @@ private:
     std::vector<double> state0_, state1_, state2_, state3_;
     std::vector<int32_t> non_numeric_states_;
     std::vector<double> operating_point_;
-    std::pair<std::vector<int32_t>, std::vector<int32_t>> operating_point_pivots_;
+    std::shared_ptr<const NeoSolver> matrix_;  // of keep_matrix()
     bool in_job_ = false;
+    bool job_matrix_ = false;  // matrix_ is of the current job
     bool job_uic_ = false;
     std::vector<double> job_rhs_old_;
     std::unique_ptr<SparsityPattern> pattern_;

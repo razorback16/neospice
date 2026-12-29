@@ -110,9 +110,6 @@ int event_small_signal_op(Circuit& ckt, ISolver& solver, std::vector<double>& so
             "operating point found only by a neospice-only convergence aid "
             "(no ngspice 47 counterpart)");
     ckt.set_operating_point(solution);
-    std::vector<int32_t> rows, cols;
-    if (auto* neo = dynamic_cast<NeoSolver*>(&solver); neo && neo->pivot_order(rows, cols))
-        ckt.set_operating_point_pivots(std::move(rows), std::move(cols));
 
     // acan.c:145-148, noisean.c:215-218: CKTload in MODEDCOP|MODEINITSMSIG
     // (keeping MODEUIC) on the operating point.

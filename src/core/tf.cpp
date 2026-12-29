@@ -53,6 +53,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
 
     auto solver = std::make_unique<NeoSolver>();
     solver->symbolic(pattern);
+    ckt.continue_job_matrix(*solver);
 
     // CKTdoJob runs EVTsetup before the analysis (cktdojob.c:188-205). TFan
     // has no XSPICE block (tfanal.c:44-47): its CKTop is the analog one, with
@@ -237,6 +238,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
             tf.status = op_status;
             tf.status.converged = true;
             tf.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
+            ckt.keep_matrix(std::move(solver));
             return tf;
         }
     }
@@ -273,6 +275,7 @@ TFResult solve_tf(Circuit& ckt, const std::string& output_var,
     tf.status = op_status;
     tf.status.converged = true;
     tf.status.elapsed_seconds = std::chrono::duration<double>(t_end - t_start).count();
+    ckt.keep_matrix(std::move(solver));
     return tf;
 }
 
