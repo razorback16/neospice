@@ -23,8 +23,8 @@ def tier(device, analysis, test):
 
 
 def test_self_heating_regression_verifies_dc():
-    # It compares an isothermal VDMOS operating point against ngspice 47.
-    assert tier('VDMOS', 'dc_op', 'SelfHeatingFailsExplicitlyAndOnlyThatForm') == 'V'
+    # It compares VDMOS operating points against ngspice 47.
+    assert tier('VDMOS', 'dc_op', 'SelfHeatingRunsWithTheFlagAndRthjcOnly') == 'V'
 
 
 def test_self_heating_throw_is_not_read_as_an_analysis_rejection():
