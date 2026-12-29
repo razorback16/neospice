@@ -122,6 +122,7 @@ Runtime temperature updates support:
 | SW, CSW | Every parameter neospice reads from the card |
 | R | `TC1`, `TC2`, `RAC`, `KF`, `AF` |
 | C, L | `TC1`, `TC2` |
+| XSPICE code models | Every scalar number, integer and boolean parameter |
 
 SW, CSW, R, C and L cards are converted by hand, not through a UCB model
 table. A `TEMPER` assignment on one of them is taken off the card, as 47
@@ -139,6 +140,11 @@ even when the body defines its own `.param VT`, so relay switch models such as
 `ParserPsaCompare.PspicePredefinedVtOnSubcircuitSwitchModelFollowsTemperature`
 compare these with ngspice 47. A `TEMPER` assignment on an LTRA card fails
 explicitly: the line reads its parameters once, at setup.
+
+The other models print the value with `%g` too. On the model of an A device a
+`TEMPER` value of a parameter without a default is refused as in 47 ("has no
+default"), and an integer or boolean is rounded. A `TEMPER` value inside a vector
+stops the run; 47 exits there ("No tree to evaluate"). Tests: `TemperParam.*`.
 
 ngspice 47 accepts a `TEMPER` expression on any model parameter. `inp.c`
 evaluates it at the end of parsing, before `CKTsetup`, and `cktdojob.c`

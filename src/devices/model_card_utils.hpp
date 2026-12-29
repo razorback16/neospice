@@ -3,6 +3,7 @@
 // model card files.  Eliminates ~30 lines of identical boilerplate per device.
 
 #include "core/types.hpp"        // ParseError
+#include "parser/temperature_model_card.hpp"
 #include "parser/model_cards.hpp" // ModelCard
 #include "parser/expression.hpp"
 #include "devices/model_card_runtime.hpp"
@@ -358,7 +359,8 @@ void convert_model_card_params(
             [model = &ucb, mparam_fn, updates = std::move(updates), name = card.name](double temperature) {
                 const std::unordered_map<std::string, double> parameters{{"temper", temperature}};
                 for (const auto& update : updates) {
-                    const double val = eval_temperature_expression(update.expression, parameters);
+                    const double val = temper_altermod_value(
+                        eval_temperature_expression(update.expression, parameters));
                     if (!std::isfinite(val))
                         throw ParseError("Model '" + name + "': non-finite temperature expression for '" + update.key + "'");
                     IfValue value{};

@@ -382,9 +382,10 @@ braces) gives a warning and 27 C. An undefined parameter is an error.
 
 ### Parameter expressions on analysis and .options cards
 
-`{...}` and `'...'` values on `.tran`, `.dc`, `.ac`, `.noise` and `.four` cards are
-evaluated before the card is read, as numparam does in 47. An undefined parameter
-stops the run. `.ac` and `.noise` round their point count (2.5 is 3).
+`{...}` and `'...'` values on analysis cards are evaluated before the card is read,
+as numparam does in 47. Each group is one value, also in `{a}{b}` and `{a}, {b}`.
+An undefined parameter stops the run. `.ac` and `.noise` round their point count
+(2.5 is 3).
 
 An `.options` card (any card that starts with `.opt`) with a `{...}` value follows
 `INPdoOpts` (`inpdoopt.c`), as in 47:
@@ -396,6 +397,9 @@ An `.options` card (any card that starts with `.opt`) with a `{...}` value follo
   whatever the order in the deck. Of two such cards the last value counts.
 - A flag is set whatever its value. `noopiter`, `gminsteps` and `srcsteps` have no
   effect, because 47 then sets them from its `optran` defaults (`inp.c:1584`).
+
+Without braces, the last `.options` card that sets a value counts, and on one card
+the first of two values. `.temp` wins over every `.options temp`.
 
 Tests: `tests/unit/test_control_card_values.cpp`.
 

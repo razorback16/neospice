@@ -17,6 +17,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace neospice::xspice {
@@ -90,6 +91,8 @@ struct AModel {
     std::string type;  // the code model ("d_nand")
     const CodeModelSpec* spec = nullptr;
     std::vector<AParam> params;  // spec->params order
+    // The TEMPER expressions of the card by parameter index, in card order.
+    std::vector<std::pair<int, std::string>> temperature_expressions;
     // Text ngspice attaches to the .model card ("MIF: unrecognized
     // parameter (x) - ignored", mifgetmod.c:221-226), and the limit
     // messages MIFmParam prints on stderr (mifmpara.c:56-92). Neither stops

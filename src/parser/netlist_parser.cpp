@@ -2659,6 +2659,43 @@ void NetlistParser::bridge_event_nodes(ParseState& state) {
     if (!state.a_refusal.empty()) refuse_event_instances(state);
 }
 
+// The TEMPER parameters of an A device's model. inp_evaluate_temper (inp.c)
+// sets them before each analysis and at each point of a .dc TEMP sweep through
+// com_altermod: doset (spiceif.c) rounds an integer or boolean, and MIFmParam
+// (mifmpara.c) keeps the value inside the limits of the ifspec.
+static void follow_temperature(Circuit& ckt, const xspice::AModel& model,
+                               event::MifInstance& instance) {
+    if (model.temperature_expressions.empty()) return;
+    auto holder = std::make_unique<ModelCardRuntime>();
+    holder->update_model_temperature = [spec = model.spec, name = model.name, &instance,
+                                        expressions = model.temperature_expressions](double celsius) {
+        const std::unordered_map<std::string, double> parameters{{"temper", celsius}};
+        for (auto it = expressions.rbegin(); it != expressions.rend(); ++it) {
+            const auto& info = spec->params[it->first];
+            double value =
+                temper_altermod_value(eval_temperature_expression(it->second, parameters));
+            if (!std::isfinite(value))
+                throw ParseError("Model '" + name + "': non-finite temperature expression for '" +
+                                 info.name + "'");
+            auto& element = instance.param[static_cast<std::size_t>(it->first)].element.at(0);
+            if (info.type == event::models::DataType::Real) {
+                if (info.has_lower_limit) value = std::max(value, info.lower_limit.rvalue_cmpp);
+                if (info.has_upper_limit) value = std::min(value, info.upper_limit.rvalue_cmpp);
+                element.rvalue = value;
+                continue;
+            }
+            int number = static_cast<int>(std::floor(value + 0.5));
+            if (info.type == event::models::DataType::Integer) {
+                if (info.has_lower_limit) number = std::max(number, info.lower_limit.ivalue);
+                if (info.has_upper_limit) number = std::min(number, info.upper_limit.ivalue);
+            }
+            element.ivalue = number;
+            element.bvalue = number != 0;
+        }
+    };
+    ckt.add_model_card(std::move(holder));
+}
+
 // EVTinit (spiceif.c:200-207) and the setup the event side needs before
 // the analysis: MIFsetup's parameter defaults, the hybrid devices, and the
 // run's file context (Infile_Path, NGSPICE_INPUT_DIR; event/run_files.hpp).
@@ -2669,6 +2706,8 @@ void NetlistParser::finish_event_side(ParseState& state,
     state.elaboration->kernel.set_files(event::RunFiles::capture(infile_path));
     state.elaboration->kernel.set_external_code_allowed(state.allow_external_code);
     state.elaboration->finish(state.ckt, state.a_models, state.a_instances, vars);
+    for (const auto& record : state.elaboration->instances())
+        follow_temperature(state.ckt, state.a_models.at(record.model_key), *record.mif);
     if (state.elaboration->kernel.counts().num_insts > 0)
         state.ckt.set_event_elaboration(state.elaboration);
 }
@@ -3800,11 +3839,13 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
         // kernel, which a later event A card shares; every port type the
         // ifspec allows.
         if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
-        state.ckt.add_device(XspiceAnalogModelDevice::create(
+        auto device = XspiceAnalogModelDevice::create(
             state.ckt, name,
             to_lower(event::mif_instance_name(name, line.designator_pos, line.name_groups)), inst,
             model, state.elaboration,
-            [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); }));
+            [&](const std::string& n) { return static_cast<int32_t>(state.ckt.node(n)); });
+        follow_temperature(state.ckt, model, device->adapter().instance());
+        state.ckt.add_device(std::move(device));
         return;
     }
     if (xspice_analog::is_analog_model(code_model))
@@ -3862,6 +3903,8 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
         // numparam has replaced each {expr} (and 'expr', which
         // inp_change_quotes made {expr}) of the .model card with its value
         // before MIFgetMod reads the card.
+        // inp_parse_temper has taken each assignment with TEMPER off the card.
+        std::vector<std::pair<std::string, std::string>> temperature_expressions;
         if (card_text.find('{') != std::string::npos) {
             std::string out;
             for (std::size_t i = 0; i < card_text.size();) {
@@ -3877,6 +3920,21 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
                 const std::string group =
                     card_text.substr(i, std::min(end + 1, card_text.size()) - i);
                 try {
+                    std::string expression = subst_param_names(group, state.params);
+                    if (has_temperature_identifier(expression)) {
+                        eval_temperature_expression(expression, {{"temper", 27.0}});
+                        std::size_t equals = out.find_last_not_of(" \t");
+                        if (equals == std::string::npos || equals == 0 || out[equals] != '=')
+                            throw ParseError("TEMPER in a vector value");
+                        const std::size_t end_name = out.find_last_not_of(" \t", equals - 1) + 1;
+                        const std::size_t before = out.find_last_of(" \t(", end_name - 1);
+                        const std::size_t begin = before == std::string::npos ? 0 : before + 1;
+                        temperature_expressions.emplace_back(
+                            to_lower(out.substr(begin, end_name - begin)), std::move(expression));
+                        out.replace(begin, std::string::npos, " ");
+                        i = end + 1;
+                        continue;
+                    }
                     out += ' ' + format_numparam_value(eval_expression(group, state.params)) + ' ';
                 } catch (const std::exception& e) {
                     throw ParseError(where + ": A device '" + tokens[0] + "': model '" + model +
@@ -3890,6 +3948,18 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
             mit = state.a_models
                       .emplace(key, xspice::read_a_model(card_text, to_lower(model), *spec))
                       .first;
+            for (auto& [name, expression] : temperature_expressions)
+                for (int i = 0; i < spec->num_params; ++i) {
+                    if (name != spec->params[i].name) continue;
+                    if (spec->params[i].is_array ||
+                        spec->params[i].type == event::models::DataType::Complex ||
+                        spec->params[i].type == event::models::DataType::String ||
+                        spec->params[i].type == event::models::DataType::Pointer)
+                        throw xspice::ACardError("model '" + model + "': TEMPER expression for '" +
+                                                 name + "', which is not a scalar number");
+                    mit->second.temperature_expressions.emplace_back(i, std::move(expression));
+                    break;
+                }
         } catch (const xspice::ACardError& e) {
             throw ParseError(where + ": A device '" + tokens[0] + "': " + e.what());
         }
@@ -4614,6 +4684,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     // unused_library_card). The body keeps its indentation.
     CardCheckpoint checkpoint;
     evaluate_analysis_card_values(state);
+    // inp_spsource applies .temp after every .options card (inp.c:1193).
+    bool temp_card = false;
     // Instance names of the cards built so far. ngspice 47 INPpas2 hands every
     // element card to CKTcrtElt (spicelib/devices/cktcrte.c:30-36), which
     // looks the name up in the one name table of the circuit (DEVnameHash,
@@ -4794,8 +4866,14 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
                 ckt.analyses.push_back(dcmd);
             } else if (first.compare(0, 4, ".opt") == 0 || first == kBracedOptions) {
+                // inp_getopts stores the words of a card in reverse order, so
+                // of two values on one card without braces the first counts.
+                std::unordered_set<std::string> read;
                 for (size_t i = 1; i < tokens.size(); ++i) {
                     auto eq_pos = tokens[i].find('=');
+                    if (eq_pos != std::string::npos && first != kBracedOptions &&
+                        !read.insert(to_lower(tokens[i].substr(0, eq_pos))).second)
+                        continue;
                     if (eq_pos == std::string::npos) {
                         // Bare flag options (no '=' sign)
                         std::string flag = to_lower(tokens[i]);
@@ -4851,7 +4929,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                             else if (key == "defad") ckt.options.defad = val;
                             else if (key == "defas") ckt.options.defas = val;
                             else if (key == "temp") {
-                                ckt.options.temp = val + 273.15;
+                                if (!temp_card) ckt.options.temp = val + 273.15;
                             } else if (key == "tnom") {
                                 ckt.options.tnom = val + 273.15;
                             } else if (key == "itl1") {
@@ -4926,6 +5004,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 }
             } else if (first == ".temp" || first.rfind(".temp=", 0) == 0) {
                 ckt.options.temp = read_temp_card(line, state.params) + 273.15;
+                temp_card = true;
             } else if (first == ".ic" || first == ".nodeset") {
                 // Read after every device card (apply_node_parm_cards).
                 state.node_parm_cards.push_back(line);
