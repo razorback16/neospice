@@ -238,7 +238,7 @@ TEST(Comparator, ACRejectsOverflowInDerivedError) {
 TEST(Comparator, EdgesRejectEmptyAndNonfiniteMetricsOrMalformedWaveforms) {
     EXPECT_FALSE(compare_edges({}, {}).passed);
     std::vector<EdgeMetrics> ref{{1.0, 0.1, 1.0, 0.0}};
-    auto actual = ref;
+    std::vector<EdgeMetrics> actual{ref[0]};
     actual[0].rise_time = std::numeric_limits<double>::quiet_NaN();
     EXPECT_FALSE(compare_edges(ref, actual).passed);
     EXPECT_THROW(extract_edges({0.0, 1.0}, {0.0}, 0.0, 1.0, 0.1),
