@@ -58,6 +58,8 @@ add_library(neospice_lib
     core/timestep.cpp
     devices/resistor.cpp
     devices/switch.cpp
+    devices/green_fft.cpp
+    devices/random_waveform.cpp
     devices/vsource.cpp
     devices/isource.cpp
     devices/vcvs.cpp

@@ -561,9 +561,13 @@ BSIM4 4.8.3 (device bsim4, src/devices/bsim4/):
   - Paolo Nenzi (2002-2003)
   - Dietmar Warning (2003-2012)
   - Alan Gillespie ("AlansFixes", 2000)
+  - Holger Vogt (2008; the random source waveforms, src/devices/random_waveform)
 
   These modifications were made within the UC Berkeley SPICE3 license
   framework.
+
+  src/devices/green_fft is translated from the FFT library of John Green,
+  distributed in ngspice 47 src/maths/fft/ and placed in the public domain.
 
 
 11. Third-Party Simulation Models

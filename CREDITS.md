@@ -50,6 +50,10 @@ ngspice, the maintained SPICE3F5 descendant used as the reference
 implementation, is credited to Paolo Nenzi, Holger Vogt, Dietmar Warning, and
 the ngspice maintainers.
 
+The random source waveforms (`src/devices/random_waveform.cpp`) follow ngspice's
+transient noise code by Holger Vogt. Their FFT (`src/devices/green_fft.cpp`) is
+translated from the public-domain library of John Green.
+
 ## Sparse solver lineage
 
 The sparse solver stack (`src/solver/`, and `src/core/neo_solver.cpp`,

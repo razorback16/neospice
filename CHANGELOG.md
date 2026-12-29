@@ -31,6 +31,8 @@ Changes on `main` since 0.2.0.
   LEVEL=8 models in PSpice mode.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6.
 - VDMOS AC and noise analysis.
+- The random source waveforms `TRNOISE` and `TRRANDOM` on V and I cards, with
+  the generators of ngspice 47 and `.options seed=`.
 - Binned MOS models: an M card can name `nch` for models `nch.1`, `nch.2`, ...
   with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
 - The HiSIM_HV 1.x model (`HiSIMHV1`), used for LEVEL=73 with VERSION 1.1 or

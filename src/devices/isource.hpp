@@ -53,6 +53,17 @@ public:
     void set_exp(ExpParams p);
     void set_sffm(SffmParams p);
     void set_am(AmParams p);
+    /// TRNOISE or TRRANDOM.
+    void set_random(std::unique_ptr<RandomWaveform> w);
+    /// The random waveform, or null.
+    RandomWaveform* random_waveform() const { return random_.get(); }
+    /// ISRCaccept of a random waveform: requests its breakpoints and draws its
+    /// next values. Returns the first CKTsetBreak error, else 0.
+    int accept_random(double t, bool at_break,
+                      const RandomWaveform::SetBreak& set_break) {
+        return func_ == SourceFunction::RANDOM
+                   ? random_->accept_isrc(t, at_break, set_break) : 0;
+    }
 
     /// Resolve the waveform defaults that ngspice 47 isrcload.c takes from
     /// CKTstep and CKTfinalTime, from the card values, for this .tran.
@@ -124,6 +135,7 @@ private:
     SffmParams     sffm_spec_;  // card values
     SffmParams     sffm_;       // resolved for the current .tran
     AmParams       am_;
+    std::unique_ptr<RandomWaveform> random_;
     double         am_tstop_ = 0.0;
     double         current_time_ = 0.0;
 };

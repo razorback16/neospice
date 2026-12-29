@@ -149,8 +149,8 @@ aborts.
 
 neospice stops with an error. It never runs these with a different meaning.
 
-- TRNOISE, TRRANDOM and EXTERNAL source waveforms, and a parameter named
-  `external` used as a source value
+- The EXTERNAL source waveform, and a parameter named `external` used as a
+  source value
   ([detail](#source-waveform-defaults-and-source-stepping)).
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
@@ -174,7 +174,8 @@ neospice stops with an error. It never runs these with a different meaning.
 - `-D` and `--set` variables other than `ngbehavior`, the `ps_*` options of
   the U-device translator, the XSPICE event variables (`auto_bridge`,
   `auto_bridge_*`, `no_auto_bridge_family`, `digital_delay_type`, `xtrtol`,
-  `noisyxspice`), `wnflag` and `numdgt` (`cli/main.cpp`).
+  `noisyxspice`), `wnflag`, `notrnoise`, `numdgt` and neospice's own
+  `rndprocess` (`cli/main.cpp`).
 - XSPICE code models that neospice does not translate: "neospice does not
   implement the code model '<name>'" ([Capabilities](capabilities.md) lists
   the translated models).
@@ -253,7 +254,9 @@ neospice stops with an error. It never runs these with a different meaning.
 - Random functions (`gauss`, `agauss`, `unif`, `aunif`, the random sign of
   default-mode `limit`): neospice draws from its own generator. In PSpice
   mode 47 expands the `limit` macro as text, so a random argument is drawn
-  once per use there and once in neospice.
+  once per use there and once in neospice. In 47 the draws of `gauss` and
+  `agauss` also move the generator of the random sources, so a deck that uses
+  both gives other TRNOISE and TRRANDOM values than 47.
 - `.pz` root sets where 47's Muller search gives up ("Pole-zero iteration
   limit reached"): 47 writes fewer roots; neospice writes every root of the
   generalized eigenproblem.
@@ -1193,8 +1196,6 @@ V and I sources evaluate their waveforms as 47 `vsrcload.c` and
 
 Refused with an error:
 
-- TRNOISE and TRRANDOM: 47 draws their values from its random generators
-  (`1-f-code.c`, `randnumb.c`), which neospice does not reproduce.
 - RF ports: a V card with `portnum`, `pwr` or `freq` is an RFSPICE port in
   47 (`vsrcset.c`, `vsrcload.c`, `vsrctemp.c`: a `z0` resistor and the port
   source; `pwr` and `freq` replace the waveform). `UnsupportedInputError`.
@@ -1206,6 +1207,48 @@ Tests: `SinExpSource.*`, `SourceStepping.*`,
 `NgspiceCompareTest.SinExpDefaultsFollowEachTransientLikeNgspice47`,
 `InputErrorParity.SourceWaveformsNeedTwoValues`,
 `InputErrorParity.ExternalSourceIsRejected`.
+
+### Random source waveforms
+
+`TRNOISE(NA TS NALPHA NAMP RTSAM RTSCAPT RTSEMT)` and
+`TRRANDOM(TYPE TS TD PARAM1 PARAM2)` on V and I cards give the values, the
+breakpoints and the time points of 47 bit for bit. The generators are those of
+the pinned build: a combined Tausworthe/LCG generator (`randnumb.c`) and the
+Wallace pool of normal variates (`wallace.c`, `WaGauss`).
+
+- **Start values.** 47 seeds everything from its process id with `srand` and
+  `rand`, and fills the Wallace pool, the source of white and 1/f noise, only
+  then. `.options seed=N` seeds the other generators again but leaves the pool,
+  so white and 1/f noise differ from run to run in 47 even with a seed.
+  neospice uses N for the process id too, or 1 without a seed, so a deck
+  always repeats. To reproduce a given 47 run, set the front-end variable
+  `rndprocess` to its process id (`-D rndprocess=1234` or
+  `Simulator::define_variable`).
+- **`rand`.** neospice computes the `rand` sequence of the GNU C library itself
+  on every platform and does not touch the `rand` of the process. A 47 built
+  on another C library has other start values and so other noise.
+- **Order.** Sources draw at the first load of a new time and at each accepted
+  point, current sources before voltage sources, the last card first. A
+  TRNOISE with RTSAM also draws when its card is read.
+- **Seed card.** The first `.options` card with a valid seed decides.
+  `seed=random` takes the present time. A value that is not a positive integer
+  is ignored with a warning; a card with braces and a seed is an error.
+- **Scope.** The generator belongs to one circuit. Each `Simulator::run`, each
+  `.step` point and each sweep or Monte Carlo sample starts it again from the
+  seed. Several analyses of one deck continue it, in run order, as in 47. Two
+  direct `run_transient` calls continue it as two `tran` commands do. A second
+  `.tran` card has the breakpoints of the first point on
+  ([detail](#analysis-order-and-state-between-analyses)).
+- **Static analyses.** In `.op`, `.dc` and `.ac` a source with a DC value uses
+  it; without one TRNOISE is 0 and TRRANDOM is PARAM2. In a transient the DC
+  value is added.
+- `.options notrnoise` or the variable `notrnoise` silences TRNOISE.
+
+An error, because the 47 run also fails: a breakpoint in the past, for example
+`TRRANDOM(1)` without a time step on a V card; no value at all (47 crashes); a
+negative TRNOISE time step (47 does not end).
+
+Tests: `RandomSourcesCompare.*`, `RandomSources.*`.
 
 ### Pulse arithmetic and first-period endpoint
 

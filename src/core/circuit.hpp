@@ -4,6 +4,7 @@
 #include "core/matrix.hpp"
 #include "core/pz.hpp"
 #include "devices/device.hpp"
+#include "devices/random_waveform.hpp"
 #include "neospice/types.hpp"
 #include <array>
 #include <memory>
@@ -321,6 +322,24 @@ public:
     /// Reset all state buffers and device state for a fresh simulation pass.
     void reset_state();
 
+    /// The random number state of the TRNOISE and TRRANDOM sources, null in a
+    /// circuit without them. It belongs to this circuit alone.
+    const std::shared_ptr<RandomGenerator>& random_generator() const { return random_generator_; }
+    void set_random_generator(std::shared_ptr<RandomGenerator> g) {
+        random_generator_ = std::move(g);
+    }
+    /// Go back to the random number state after parsing, so that a repeated
+    /// Simulator::run repeats its waveforms.
+    void restart_random_sources();
+    /// VSRCsetup's part for the random sources. ngspice 47 runs it once per
+    /// job, so the sources of a second .tran of a deck miss the breakpoints up
+    /// to the time the first one left, a defect that neospice does not copy:
+    /// each transient calls it, as each `tran` command of ngspice 47 does.
+    void setup_random_sources();
+    /// The breakpoints requested in the last OPtran of a circuit with random
+    /// sources (optran.c runs CKTaccept, which writes to the table of DCtran).
+    std::vector<double> optran_breaks;
+
     /// Apply model expressions and invalidate device temperature caches when
     /// the simulation temperature or nominal temperature changes.
     void prepare_temperature(double temperature_kelvin, double nominal_kelvin);
@@ -541,6 +560,7 @@ private:
     std::vector<double> operating_point_;
     std::shared_ptr<const NeoSolver> matrix_;  // of keep_matrix()
     bool in_job_ = false;
+    std::shared_ptr<RandomGenerator> random_generator_;
     bool job_matrix_ = false;  // matrix_ is of the current job
     bool job_uic_ = false;
     std::vector<double> job_rhs_old_;
