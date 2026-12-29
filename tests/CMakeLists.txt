@@ -127,6 +127,7 @@ add_executable(neospice_tests
     unit/test_xspice_analog_state.cpp
     unit/test_xspice_analog_tables.cpp
     unit/test_xspice_analog_switches.cpp
+    unit/test_xspice_analog_sources.cpp
     unit/test_include.cpp
     unit/test_lib.cpp
     unit/test_pdk_integration.cpp
