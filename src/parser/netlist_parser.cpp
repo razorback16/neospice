@@ -2195,19 +2195,21 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     PreparedNetlist prepared;
     prepared.infile_path = infile_path_;
 
-    // Strip leading whitespace so the tokenizer's title-line detection works
-    // correctly even when the netlist starts with newlines.
+    // The first line of a file is its title, also when it is blank (inp_readall).
+    // Text from a caller may start with newlines before the title (a raw string
+    // literal does), so they are skipped there.
     size_t start = 0;
     while (start < netlist.size() &&
            std::isspace(static_cast<unsigned char>(netlist[start])))
         ++start;
+    if (infile_path_ && netlist.find('\n') < start) start = 0;
     std::string trimmed = netlist.substr(start);
 
     if (dialect_ == SpiceDialect::AUTO)
         dialect_ = detect_dialect(trimmed);
     prepared.dialect = dialect_;
 
-    // Extract the title (first non-empty line) before tokenization discards it.
+    // Extract the title (first line) before tokenization discards it.
     {
         // A library-text marker is not netlist text (tokenize() skips it too).
         size_t title_start = 0;

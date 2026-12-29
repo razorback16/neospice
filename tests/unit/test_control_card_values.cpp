@@ -3,6 +3,7 @@
 // inp2dot.c and INPdoOpts (inpdoopt.c) read the cards.
 #include "framework/live_reference.hpp"
 
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <unistd.h>
 
@@ -177,4 +178,21 @@ TEST(TemperParam, CodeModelRefusalsMatchNgspice47) {
     // The blanked card gives no value for a parameter without a default.
     expect_refused("A1 a q am\nRq q 0 1k\n.model am limit(out_lower_limit=-3 "
                    "out_upper_limit={temper})\n.op", "has no default");
+}
+
+// The first line of a file is its title, also when it is blank. Text from a
+// caller may start with newlines before the title.
+TEST(TitleLine, BlankFirstLineOfAFileIsTheTitle) {
+    const std::string cards = "V1 a 0 3\nR1 a 0 1k\n.op\n.end\n";
+    for (const std::string blank : {"\n", " \t\n", "\n\n", "\r\n"}) {
+        const std::string path = ::testing::TempDir() + "/neospice_blank_title_" +
+                                 std::to_string(::getpid()) + ".cir";
+        std::ofstream(path) << blank << cards;
+        Simulator sim;
+        auto ckt = sim.load(path);
+        std::filesystem::remove(path);
+        EXPECT_EQ(ckt.title, "");
+        EXPECT_EQ(std::get<DCResult>(sim.run(ckt).analysis).voltage("a"), 3.0);
+        EXPECT_EQ(sim.parse(blank + "a title\n" + cards).title, "a title");
+    }
 }

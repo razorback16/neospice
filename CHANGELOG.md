@@ -25,6 +25,8 @@ Changes on `main` since 0.2.0.
   allow them with `--allow-external-code`, or `set_allow_external_code` in C++
   and Python.
 - `&&` and `||` in behavioral and parameter expressions.
+- A deck file with a blank first line has an empty title. Its first card is read.
+- A negative AC magnitude (`ac=-1`) works on macOS.
 - Behavioral sources round numbers and sums as ngspice 47 does, so long runs of
   oscillators with formula-defined parts stay in phase with it.
 - Automatic bridges take `vcc` and `family` from the subcircuit around the node,
