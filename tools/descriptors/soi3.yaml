@@ -1,0 +1,63 @@
+model:
+  ngspice_prefix: "SOI3"
+  neospice_name: "soi3"
+  neospice_namespace: "soi3"
+  instance_struct: "SOI3instance"
+  model_struct: "SOI3model"
+  instance_tag: "sSOI3instance"
+  model_tag: "sSOI3model"
+  cpp_instance: "SOI3Instance"
+  cpp_model: "SOI3Model"
+  gen_instance: "GENinstance"
+  gen_model: "GENmodel"
+  terminals:
+    - { name: "d", field: "SOI3dNode" }
+    - { name: "gf", field: "SOI3gfNode" }
+    - { name: "s", field: "SOI3sNode" }
+    - { name: "gb", field: "SOI3gbNode" }
+    - { name: "b", field: "SOI3bNode" }
+    - { name: "t", field: "SOI3toutNode" }
+  state_count: 64
+  state_base_field: "SOI3states"
+  next_instance_field: "SOI3nextInstance"
+  instances_field: "SOI3instances"
+  next_model_field: "SOI3nextModel"
+  model_ptr_field: "SOI3modPtr"
+  name_field: "SOI3name"
+  matrix_ptr_suffix: "Ptr"
+  source_files:
+    setup: "soi3set.c"
+    load: "soi3load.c"
+    temp: "soi3temp.c"
+    getic: "soi3ic.c"
+    mpar: "soi3mpar.c"
+    param: "soi3par.c"
+    devsup: "soi3.c"
+    convtest: "soi3conv.c"
+    acld: "soi3acld.c"
+    cap: "soi3cap.c"
+  skip_files:
+    - "soi3nois.c"
+    - "soi3ask.c"
+    - "soi3mask.c"
+    - "soi3bindCSC.c"
+    - "soi3init.c"
+    - "soi3trun.c"
+  defines: []
+  has_internal_nodes: true
+  setup_function: "SOI3setup"
+  temp_function: "SOI3temp"
+  load_function: "SOI3load"
+  ac_load_file: "soi3acld.c"
+  trunc_file: "soi3trun.c"
+  ac_load_function: "SOI3acLoad"
+  noise_file: "soi3nois.c"
+  levels: [60]
+  spice_prefix: "M"
+  geometry:
+    - { name: "W", field: "SOI3w", given: "SOI3wGiven", default: "1e-6" }
+    - { name: "L", field: "SOI3l", given: "SOI3lGiven", default: "1e-6" }
+    - { name: "M", field: "SOI3m", given: "SOI3mGiven", default: "1.0" }
+  model_types:
+    - { spice_name: "nsoi", flag_field: "SOI3type", flag_value: 1 }
+    - { spice_name: "psoi", flag_field: "SOI3type", flag_value: -1 }

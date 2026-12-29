@@ -84,6 +84,8 @@ inline ExtractionSlots build_extraction_slots(const Circuit& ckt, int32_t num_no
     for (const auto& dev : ckt.devices()) {
         if (auto* vs = dynamic_cast<const VSource*>(dev.get()))
             add_slot(vs->branch_index(), dev->branch_current_key());
+        else if (dev->ngspice_device_type() == NgspiceDeviceType::soi3)
+            add_slot(dev->branch_index(), dev->branch_current_key());
         else if (auto* ind = dynamic_cast<const Inductor*>(dev.get()))
             add_slot(ind->branch_index(), dev->branch_current_key());
         else if (auto* e = dynamic_cast<const VCVS*>(dev.get()))

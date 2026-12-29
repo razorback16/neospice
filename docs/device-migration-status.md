@@ -8,7 +8,7 @@ which device/analysis combinations have reference tests.
 
 The native engine includes passives, independent and controlled sources,
 behavioral sources, switches, and transmission lines. Semiconductor adapters
-include diode, BJT, VBIC, JFET/JFET2, MES, MESA, HFET1/2, MOS1/2/3/6/9, BSIM3v32,
+include diode, BJT, VBIC, JFET/JFET2, MES, MESA, HFET1/2, MOS1/2/3/6/9, SOI3, BSIM3v32,
 BSIM3, BSIM3v0, BSIM3v1, BSIM4, BSIM4v5, BSIM4v6, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV 1.x and 2.x, and VDMOS.
 
 A source directory does not certify every option or analysis. In particular,
@@ -117,6 +117,7 @@ sources are native code. The diode is described in
 | JFET2 | jfet2_param.cpp | jfet2par.c | 47 | None. `DTEMP` writes `JFET2dtemp`, and the J-card parser passes `TEMP`, `DTEMP` and `OFF` to level 2 through `JFET2pTable` |
 | MES | mes_*.cpp | messetup.c, mestemp.c, mesload.c, mesnoise.c | 47 | None. The Z card ignores an unlabeled leading value, as in 47 |
 | MESA | mesa_*.cpp | mesasetup.c, mesatemp.c, mesaload.c, mesaacl.c, mesatrunc.c, mesagetic.c, mesaparam.c, mesamparam.c, mesa.c, mesaask.c | 47 | `MESAload` declares `inverse` once per call and never clears it, so after one instance with VDS < 0 every later instance of the call is evaluated reversed (47 defect, not copied: neospice loads each instance on its own, so each starts forward). The Z card rejects `ic=`, `temp=`, `area=` and an unlabeled value, which 47's instance table lacks. The instance temperatures `td`/`ts` take the circuit temperature of the setup (`CKTtemp` in `mesasetup.c`) |
+| SOI3 | soi3_*.cpp | soi3set.c, soi3temp.c, soi3load.c, soi3cap.c, soi3conv.c, soi3acld.c, soi3ic.c, soi3par.c, soi3mpar.c, soi3.c, soi3ask.c, soi3nois.c, soi3trun.c | 47 | None in results. The branch variable of the zero-voltage source of an instance with `RT=0` is a current variable (`Circuit::mark_current_variable`: ABSTOL, no diagonal gmin) and is published as `i(m1)`. The convergence test runs on the newly solved vector. A card with fewer than six terminals is refused where 47 aborts. `soi3acld.c` writes `m1#branch` rows into the AC right-hand side; neospice's is already zero |
 | MOS1, MOS3, MOS9 | devsup, def, mpar, setup, device (noise, query, convTest, trunc) | mos1/3/9 `*.c`, `*noi.c`, `*ask.c`, `*conv.c`, `*trunc.c` | 47 | Only the `mos1mask.c`/`mos3mask.c` model queries (`nlev`, `gdsnoi`, `af`, `kf`); neospice has no model-query interface |
 | MOS2 | mos2_*.cpp | mos2*.c | 47 | None |
 | MOS6 | mos6_*.cpp | mos6set.c, mos6temp.c, mos6load.c, mos6ic.c, mos6par.c, mos6mpar.c, mos6.c, mos6conv.c, mos6trun.c, mos6ask.c | 47 | Generated from 47 and merged into the MOS1 adapter shape; the convTest, trunc (qgs, qgd, qgb) and query routines are in `mos6_device.cpp`. Not ported: `mos6mask.c` model queries; `MOS6_CAPGD` in `mos6ask.c` adds the gate-source overlap factor (a copy of the `CAPGS` case) while `MOS6load` charges the gate-drain overlap with its own factor, so `query_param("cgd")` uses the gate-drain factor. 47 registers no `DEVacLoad` or `DEVnoise` for MOS6 (`mos6init.c`) and neospice adds none |

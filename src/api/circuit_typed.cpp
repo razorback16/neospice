@@ -61,7 +61,7 @@ std::unique_ptr<Circuit::ModelCardHolder> make_holder(const ModelCard& card) {
     const auto type = lower_copy(card.type);
     // d, nhfet, phfet, nmf, pmf use level=0
     int level = 0;
-    if (type == "nmos" || type == "pmos") {
+    if (type == "nmos" || type == "pmos" || type == "nsoi" || type == "psoi") {
         level = detect_mosfet_level(card);
     } else if (type == "npn" || type == "pnp" || type == "njf" || type == "pjf") {
         level = model_level(card, 1);

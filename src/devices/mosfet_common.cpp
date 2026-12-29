@@ -28,6 +28,8 @@
 #include "devices/bsim4v7/bsim4v7_model_card.hpp"
 #include "devices/bsimsoi/bsimsoi_device.hpp"
 #include "devices/bsimsoi/bsimsoi_model_card.hpp"
+#include "devices/soi3/soi3_device.hpp"
+#include "devices/soi3/soi3_model_card.hpp"
 #include "devices/vdmos/vdmos_device.hpp"
 #include "devices/vdmos/vdmos_model_card.hpp"
 #include "devices/hisim2/hisim2_device.hpp"
@@ -292,6 +294,7 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
                     icvals.push_back(parse_spice_number(field));
                 start = comma + 1;
             }
+            m->ic_values = icvals;
             if (icvals.size() >= 1) { m->ic_vds = icvals[0]; m->ic_vds_given = true; }
             if (icvals.size() >= 2) { m->ic_vgs = icvals[1]; m->ic_vgs_given = true; }
             if (icvals.size() >= 3) { m->ic_vbs = icvals[2]; m->ic_vbs_given = true; }
@@ -388,6 +391,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<HSMHVModelCard>> hisimhv_cards;
     std::unordered_map<std::string, std::unique_ptr<HSMHV1ModelCard>> hisimhv1_cards;
     std::unordered_map<std::string, std::unique_ptr<B4SOIModelCard>> bsimsoi_cards;
+    std::unordered_map<std::string, std::unique_ptr<SOI3ModelCard>> soi3_cards;
     std::unordered_map<std::string, std::unique_ptr<VDMOSModelCard>> vdmos_cards;
     std::unordered_map<std::string, int> mosfet_levels;
 
@@ -864,6 +868,58 @@ void resolve_mosfets(
             }
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
+        } else if (level == 60) {
+            // SOI3 (STAG), six terminals: drain, front gate, source, back
+            // gate, body and thermal node (SOI3names). The parser puts the
+            // back gate in nb, the body in nsub and the thermal node in npnode.
+            // inp2m.c leaves the terminals a line does not give at -1, and 47
+            // then aborts in the sparse matrix (spGetElement), so the card
+            // needs all six.
+            if (!m.nsub_given || !m.nbulk_given) {
+                throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
+                                 m.name + "': an SOI3 (LEVEL=60) instance needs six terminals "
+                                 "(drain, front gate, source, back gate, body, thermal); "
+                                 "ngspice 47 aborts when one is missing");
+            }
+            if (m.ic_values.size() > 4) {
+                throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
+                                 m.name + "': IC takes at most four values (VDS, VGFS, VGBS, VBS)");
+            }
+            // The type flag of the card is NSOI or PSOI; any other type name
+            // is an unrecognized parameter and leaves the N type.
+            ModelCard card = it->second;
+            const std::string soi_type = to_lower(card.type);
+            if (soi_type != "nsoi" && soi_type != "psoi") {
+                fprintf(stderr, "Warning: Line %d: model '%s': unrecognized parameter (%s) - "
+                        "ignored for LEVEL=60; using N polarity\n", m.line_number,
+                        m.model_name.c_str(), soi_type.c_str());
+                card.type = "nsoi";
+            } else {
+                card.type = soi_type;
+            }
+            auto card_it = soi3_cards.find(m.model_name);
+            if (card_it == soi3_cards.end()) {
+                try {
+                    card_it = soi3_cards.emplace(m.model_name, to_soi3_card(card)).first;
+                } catch (const ParseError& e) {
+                    rethrow_at_line(e, m.line_number);
+                }
+            }
+            SOI3Device::Geom soi3_geom;
+            soi3_geom.L = m.geom.L;
+            soi3_geom.lGiven = m.lGiven;
+            soi3_geom.W = m.geom.W;
+            soi3_geom.wGiven = m.wGiven;
+            soi3_geom.M = m.geom.M;
+            soi3_geom.mGiven = false;
+            auto dev = SOI3Device::make(m.name, m.nd, m.ng, m.ns, m.nb, m.nsub, m.npnode,
+                                        soi3_geom, *card_it->second);
+            dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
+            // INPdevParse: the model's instance defaults, then the line's
+            // parameters (M, L, W, AS, ... through the instance table), then IC.
+            apply_mos_instance_options(*dev, *card_it->second, m);
+            if (!m.ic_values.empty()) dev->set_ic(m.ic_values);
+            ckt.add_device(std::move(dev));
         } else {
             const std::string text = "Line " + std::to_string(m.line_number) +
                                      ": Unsupported MOSFET LEVEL=" + std::to_string(level) +
@@ -872,7 +928,7 @@ void resolve_mosfets(
                 throw ParseError("Line " + std::to_string(m.line_number) +
                                  ": Device type MOS7 not available in this binary");
             // Levels ngspice 47 builds (B3SOI, SOI3) that neospice lacks.
-            if (level == 55 || level == 56 || level == 57 || level == 60)
+            if (level == 55 || level == 56 || level == 57)
                 throw UnsupportedInputError(text);
             throw ParseError(text);
         }
@@ -882,6 +938,9 @@ void resolve_mosfets(
         }
     }
     // Transfer card ownership to the Circuit (cards must outlive the devices).
+    for (auto& [name, card] : soi3_cards) {
+        ckt.add_model_card(std::move(card));
+    }
     for (auto& [name, card] : bsim4_cards) {
         ckt.add_model_card(std::move(card));
     }

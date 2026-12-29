@@ -1320,6 +1320,49 @@ transient operating point loops for more than 100 s); neospice reports that the
 operating point does not converge. Tests:
 `tests/devices/mesa/test_mesa_compare.cpp`.
 
+### SOI3
+
+An M card whose model has `LEVEL=60` is the SOI3 (STAG) model of Southampton
+University and DERA (`inpdomod.c`, case 60). The model type is `nsoi` or `psoi`;
+any other type name (`nmos`, `pmos`) is an unrecognized parameter, as in 47, and
+leaves the N type. The terminals are, in order, drain, front gate, source, back
+gate, body and thermal node (`SOI3names`). 47 leaves a terminal the line does not
+give at -1 and aborts in the sparse matrix (`spGetElement`), so neospice refuses a
+card with fewer than six terminals; seven are "too many nodes" as for any
+non-BSIMSOI model.
+
+- **Thermal network.** `SOI3setup` takes RT and CT from the instance or from the
+  model (`KOX`, `RTA`, `CTA`) and counts the nonzero values of `RT`, `RT1`..`RT4`
+  for the number of thermal time constants (one to five). With `RT=0` there is no
+  thermal network: a zero-voltage source holds the thermal node at 0 V and its
+  branch current is the `m1#branch` vector, published here as `i(m1)` (also in
+  `.dc`, `.ac` and `.tran`). The branch is a current variable, so Newton compares
+  it with ABSTOL and gmin does not reach it, as for a `CKTmkCur` node of 47.
+- **L and W.** `SOI3setup` computes the thermal area from `L` and `W` before
+  `SOI3temp` replaces missing ones with `.options defl` and `defw`. An instance
+  without `L`, `W` and `RT` therefore has an infinite thermal resistance in both
+  programs, the thermal node floats and the equation has more than one root: the
+  deck of `tests/devices/soi3` with neither gives a junction rise of 581 K in 47
+  and 557 K here. With `RT` given the defaults agree
+  (`Soi3.DefaultGeometry`).
+- **AC.** `SOI3acLoad` stamps the coupling of the zero-voltage source as 1 in the
+  real matrix and as `j` in the imaginary one; neospice runs the translated
+  routine unchanged, and the node voltages do not depend on it.
+- **Noise.** Thermal noise of the drain and source resistances and the channel
+  noise use the circuit temperature plus the self-heating rise; flicker noise
+  follows `NLEV`.
+- **Queries.** After `.op`, `@m1[capbd]` and `@m1[capbs]` hold the junction
+  capacitances in 47, which runs a small-signal load there (`dcop.c:87`); after
+  a neospice `.op` they are 0. Every other query matches.
+- **Transient.** Fourteen of the 28 model/instance combinations of the test deck
+  stop with "Timestep too small" in 47 and in neospice at the same time point to
+  five digits; the other transients agree to 1e-12 relative or better.
+- **AC rounding.** Model C of the test deck (`TNOM=30`, `VSAT`, `SIGMA`, ...)
+  differs from 47 by up to 1.4e-12 relative in `.ac`, the rounding of the
+  complex solve; the test allows 1e-10 there and 1e-12 elsewhere.
+
+Tests: `tests/devices/soi3/test_soi3_compare.cpp`.
+
 ### MES geometry
 
 MES cards treat `AREA` and `M` independently, as 47 does: `AREA` scales each

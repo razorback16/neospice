@@ -95,6 +95,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::mos6:      return 40;
     case T::mos9:      return 41;
     case T::res:       return 42;
+    case T::soi3:      return 43;
     case T::sw:        return 44;
     case T::tra:       return 45;
     case T::vbic:      return 47;
@@ -282,6 +283,11 @@ std::string Circuit::node_name(int32_t idx) const {
 void Circuit::mark_internal_node(int32_t idx) {
     if (idx >= 0 && idx < static_cast<int32_t>(internal_nodes_.size()))
         internal_nodes_[idx] = true;
+}
+
+void Circuit::mark_current_variable(int32_t idx) {
+    if (idx >= 0 && idx < static_cast<int32_t>(early_branch_variables_.size()))
+        early_branch_variables_[idx] = true;
 }
 
 bool Circuit::is_internal_node(int32_t idx) const {

@@ -45,6 +45,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS6                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
+| SOI3                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 
@@ -124,7 +125,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 270 cells: **130 reference-verified**, 0 exercised only, 0 explicitly rejected, **140 with no coverage**.
+Of 279 cells: **135 reference-verified**, 0 exercised only, 0 explicitly rejected, **144 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -629,6 +630,42 @@ device does not appear as one. Known restrictions:
 | transient | `V` | `LTRAValidation.TransientRLC` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | transient | `V` | `LTRAValidation.TransientReflectingLinesMatchNgspice47` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | ac | `V` | `LTRAValidation.ACFrequencyResponseAllLineTypes` | `tests/devices/ltra/test_ltra_compare.cpp` |
+
+#### SOI3
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.ParameterQueries` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| noise | `V` | `Soi3.NoiseMatches` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| noise | `V` | `Soi3.SelfHeatingNoise` | `tests/devices/soi3/test_soi3_compare.cpp` |
 
 #### VBIC
 
