@@ -17,6 +17,9 @@ Changes on `main` since 0.2.0.
   `divide`, `limit`, `climit`, `ilimit`, `hyst`, `slew`, `int`, `d_dt`, `pwl`,
   `multi_input_pwl`, `xfer`, `s_xfer`, `sine`, `square`, `triangle`, `oneshot`,
   `delay`, `pwlts`, `filesource`, `ota`, `astate`, `aswitch` and `pswitch`.
+- The XSPICE part models `capacitoric`, `inductoric`, `core`, `lcouple`,
+  `cmeter`, `lmeter`, `memristor`, `potentiometer`, `seegen`, `sidiode` and
+  `zener` on `A` cards.
 - Event results in C++ and Python, and the CLI options `--events`, `--eprint`
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC

@@ -97,8 +97,13 @@ for `pwrs`, the PSpice definition of the function.
   while the stored values are unscaled. [Detail](#real_to_v-gain).
 - **XSPICE `divide`, `mult`, `ilimit`, `multi_input_pwl`, `xfer`, `aswitch` and
   `pswitch`.** Each has a wrong slope, sign or range or an unused value in one
-  region or analysis
-  ([detail](#xspice-analog-code-models)); neospice uses the consistent value.
+  region or analysis; neospice uses the consistent value.
+  [Detail](#xspice-analog-code-models).
+- **XSPICE `inductoric`, `lcouple`, `sidiode`, `memristor`, `core` and
+  `seegen`.** AC gains with a wrong sign or slope, a `.dc` that divides by
+  zero and two memory errors. [Detail](#xspice-part-models).
+- **`.options autopartial` with several instances of a code model.** 47 starts
+  the integrals of the first instance only. [Detail](#xspice-part-models).
 - **Binary raw file under `.options interp`.** 47 writes a stale row for
   every step it does not save (`frontend/outitf.c:1626`), so the file has
   more rows than its `No. Points` header. neospice writes the saved points
@@ -1790,6 +1795,49 @@ no `ramptime` breakpoint or ramp, and `trtol` keeps its value. 47 applies them
 to every XSPICE device and sets the `ramptime` breakpoint in every transient
 (`dctran.c:220-221`, `xspice/cm/cm.c:509-522`). `maxopalter`, `maxevtiter`,
 `noopalter` and `digital_delay_type` act only on event instances, in both.
+
+### XSPICE part models
+
+`capacitoric`, `inductoric`, `core`, `lcouple`, `cmeter`, `lmeter`,
+`memristor`, `potentiometer`, `seegen`, `sidiode` and `zener` run as MIF
+devices with 47's calls, states, truncation error and convergence test.
+The time points of the tests equal 47's bit for bit.
+
+Proven 47 defects, not copied (`xspice/icm/xtradev/<model>/cfunc.mod`; tests:
+`XspiceAnalogXtradev`):
+
+- **`inductoric` in AC** (`inductor/cfunc.mod:70`). The port takes a voltage
+  and gives a current, so its gain is `1/(jwL)`; 47 sets `jwL`. neospice equals
+  47's native inductor.
+- **`lcouple` in AC** (225). The winding voltage is `-N d/dt` of the port
+  current in a transient, but 47 sets the AC gain `+jwN`: a winding on a linear
+  core becomes a negative inductance. neospice sets `-jwN`. For circuits of
+  resistors, windings and cores the results are the complex conjugates of 47's.
+- **`sidiode` in AC with `ilimit` or `revilimit`** (199, 224). In the limited
+  region 47 leaves the factor `1 - id/ilimit` out of the slope. neospice uses
+  the slope of the DC curve in AC. The DC and transient partial is 47's, as it
+  only steers Newton.
+- **`memristor` in `.dc`** (78). 47 writes `rinit` on the first call only. The
+  sweep rotates the state vectors (`dctrcurv.c:285-288`), so the second point
+  divides by a resistance of 0 and the sweep fails. neospice uses `rinit` at
+  every point, as `.op` does.
+- **`core` with a `b_array` shorter than `h_array`.** 47 reads past the end of
+  the array. neospice refuses the deck.
+- **`seegen` with a null `mon` port** (273, 321). The interface allows it, but
+  47 writes to the port and ends with a segmentation fault. neospice runs.
+- **`.options autopartial`** (`mif/mifload.c:738-739`). The extra calls clear a
+  flag that is set once for all instances of a type. The integrals of the second
+  and later instances are then refused and stay at their initial value.
+  neospice sets the flag for each instance.
+
+Copied from 47:
+
+- `cmeter` and `lmeter` add the capacitors or inductors at the input node, then
+  those behind the DC voltage sources of value 0 at that node. They leave
+  out the multiplier `m`. `lmeter` gives 1e12 H when it finds none.
+- `memristor` sets no partial in DC and that of the integral in a transient.
+  An operating point does not converge when the source resistance is above the
+  memristor's.
 
 ### Automatic bridges
 
