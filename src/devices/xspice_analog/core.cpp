@@ -49,7 +49,13 @@ class Core final : public event::EventModel {
 public:
     std::vector<event::AnalogStateBlock> analog_state_layout(
         const event::MifInstance& inst) const override {
-        if (inst.param[kMode].element[0].ivalue != kHysteresisMode) return {};
+        if (inst.param[kMode].element[0].ivalue != kHysteresisMode) {
+            // Refused here, at setup: see the file header.
+            if (inst.param[kBArray].element.size() < inst.param[kHArray].element.size())
+                throw UnsupportedInputError(inst.name +
+                                            ": core: b_array has fewer values than h_array");
+            return {};
+        }
         return {{kStateTag, sizeof(Boolean), {0}}};
     }
 
@@ -67,9 +73,6 @@ private:
         const double length = ctx.param_real(kLength);
 
         const int size = ctx.param_size(kHArray);
-        if (ctx.param_size(kBArray) < size)
-            throw UnsupportedInputError(ctx.instance().name +
-                                        ": core: b_array has fewer values than h_array");
         const auto h = [&](int i) { return ctx.param_real(kHArray, i); };
         const auto b = [&](int i) { return ctx.param_real(kBArray, i); };
 

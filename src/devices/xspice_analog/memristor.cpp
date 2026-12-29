@@ -11,6 +11,11 @@
 // solution is the same, but an operating point converges only when the
 // resistance seen by the port is below the memristor's own. Kept as in 47
 // (`.options autopartial` gives the exact partials).
+//
+// Deviation: the C code writes the initial resistance on the INIT call only.
+// DCtrCurv rotates the state vectors at every sweep point (dctrcurv.c:285-288),
+// so from the second point on 47 divides by a resistance of 0 and the sweep
+// fails. Here every DC load uses `rinit`, as the operating point does.
 #include "devices/xspice_analog/xspice_analog.hpp"
 #include "event/model.hpp"
 
@@ -80,6 +85,7 @@ public:
         } else if (ctx.analysis() == Analysis::Ac) {
             ctx.ac_gain(kMemris, 0, kMemris, 0) = {1 / *rval, 0.0};
         } else {
+            *rval = ctx.param_real(kRinit);
             ctx.output(kMemris) = ctx.input(kMemris) / *rval;
         }
     }

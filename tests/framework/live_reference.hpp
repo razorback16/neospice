@@ -20,7 +20,8 @@ namespace neospice::live {
 
 // Rebuilds the named maps of a result from its ngspice 47 vector list, under
 // the labels NgspiceRunner uses: the maps of an event circuit leave out the
-// branches of the MIF devices.
+// branches of the MIF devices. Of a device with several branches both keep the
+// first one: the library lists the vectors newest first.
 template <class Result, class Voltages, class Currents>
 void label_columns(Result& r, Voltages& voltages, Currents& currents) {
     if (!r.ngspice_columns) return;
@@ -29,11 +30,11 @@ void label_columns(Result& r, Voltages& voltages, Currents& currents) {
     for (const auto& c : r.columns) {
         const std::size_t cut = c.name.find("#branch");
         if constexpr (requires { c.value; }) {
-            if (cut == std::string::npos) voltages["v(" + c.name + ")"] = c.value;
-            else currents["i(" + c.name.substr(0, cut) + ")"] = c.value;
+            if (cut == std::string::npos) voltages.emplace("v(" + c.name + ")", c.value);
+            else currents.emplace("i(" + c.name.substr(0, cut) + ")", c.value);
         } else {
-            if (cut == std::string::npos) voltages["v(" + c.name + ")"] = c.values;
-            else currents["i(" + c.name.substr(0, cut) + ")"] = c.values;
+            if (cut == std::string::npos) voltages.emplace("v(" + c.name + ")", c.values);
+            else currents.emplace("i(" + c.name.substr(0, cut) + ")", c.values);
         }
     }
 }
