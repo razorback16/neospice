@@ -10,8 +10,8 @@ by LICENSE and NOTICE. Both files ship next to this one in the wheel's
 The wheels are built by cibuildwheel (.github/workflows/wheels.yml). On
 Linux, auditwheel copies shared libraries into neospice.libs/; on macOS,
 delocate copies them into neospice/.dylibs/. The exact set depends on the
-build image. The inventory below is from the neospice 0.2.0 wheels on PyPI
-(cp312, inspected November 4, 2026); check it again for each release.
+build image. The inventory below is from the neospice 0.3.0 wheels (cp312,
+inspected December 28, 2026); check it again for each release.
 
   Component              Wheels that contain it            License
   ---------------------  --------------------------------  ---------------------------------
@@ -26,11 +26,12 @@ build image. The inventory below is from the neospice 0.2.0 wheels on PyPI
   SLEEF                  macOS arm64                       BSL-1.0
   cppduals               all (compiled into _core*.so)     MPL-2.0
 
-Versions in 0.2.0: manylinux_2_28 wheels bundle the AlmaLinux 8 packages
+Versions in 0.3.0: manylinux_2_28 wheels bundle the AlmaLinux 8 packages
 openblas 0.3.15-6.el8 and libgfortran, libgomp and libquadmath from gcc
 8.5.0-28.el8_10.alma.1 (as recorded in the auditwheel SBOM). The macOS
 arm64 wheel bundles the Homebrew libraries libopenblasp-r0.3.34,
-libgfortran.5, libquadmath.0, libgcc_s.1.1, libomp and libsleef.3.9.0.
+libgfortran.5, libquadmath.0 and libgcc_s.1.1 (gcc 16.2.0), libomp
+(23.1.7) and libsleef.3.9.0.
 
 Source code for the bundled libraries:
 
