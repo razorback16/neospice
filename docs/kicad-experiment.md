@@ -378,7 +378,7 @@ construct that neospice rejects with an `UnsupportedInputError`:
 - `xspice-code-models-v1`: an A instance with a resolvable model;
 - `unimplemented-device-types-v1`: an N, P, U or Y instance that names a model;
 - `unimplemented-model-selection-v1`: an M instance whose NMOS/PMOS model, after
-  the PSpice-mode level remap, selects MOS levels 55, 56 or 60;
+  the PSpice-mode level remap, selects MOS levels 56 or 60;
 - `switch-control-not-v-source-v1`: a W instance controlled by an E, H or B
   instance;
 - `voltage-source-rf-port-v1`: a V instance with a `PORTNUM`, `PWR` or `FREQ`

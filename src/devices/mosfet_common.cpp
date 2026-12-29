@@ -30,6 +30,8 @@
 #include "devices/bsimsoi/bsimsoi_model_card.hpp"
 #include "devices/bsim3soipd/bsim3soipd_device.hpp"
 #include "devices/bsim3soipd/bsim3soipd_model_card.hpp"
+#include "devices/bsim3soifd/bsim3soifd_device.hpp"
+#include "devices/bsim3soifd/bsim3soifd_model_card.hpp"
 #include "devices/vdmos/vdmos_device.hpp"
 #include "devices/vdmos/vdmos_model_card.hpp"
 #include "devices/hisim2/hisim2_device.hpp"
@@ -294,6 +296,7 @@ std::unique_ptr<ParsedElement> parse_mosfet_element(
                     icvals.push_back(parse_spice_number(field));
                 start = comma + 1;
             }
+            m->ic_count = static_cast<int>(icvals.size());
             if (icvals.size() >= 1) { m->ic_vds = icvals[0]; m->ic_vds_given = true; }
             if (icvals.size() >= 2) { m->ic_vgs = icvals[1]; m->ic_vgs_given = true; }
             if (icvals.size() >= 3) { m->ic_vbs = icvals[2]; m->ic_vbs_given = true; }
@@ -373,6 +376,12 @@ void add_b3soi_device(const ParsedMosfet& m, const ModelCard& model_card,
             rethrow_at_line(e, m.line_number);
         }
     }
+    // b3soi*par.c IC takes one to five values; another count is E_BADPARM.
+    if (m.ic_count > 5) {
+        throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" + m.name +
+                         "': no such parameter on this device or parameter is missing (ic takes at most "
+                         "five values)");
+    }
     typename Dev::Geom g;
     g.W = m.geom.W;   g.wGiven = m.wGiven;
     g.L = m.geom.L;   g.lGiven = m.lGiven;
@@ -416,6 +425,7 @@ void resolve_mosfets(
     //                        HiSIM_HV 1.x (1.1, 1.2): 5-terminal high-voltage MOSFET
     //   LEVEL=10 or 58     -> BSIMSOI  (6-terminal SOI MOSFET)
     //   LEVEL=57           -> B3SOIPD (BSIMPD 2.2.3 partially depleted SOI)
+    //   LEVEL=55           -> B3SOIFD (BSIMFD 2.1 fully depleted SOI)
     std::unordered_map<std::string, std::unique_ptr<BSIM4ModelCard>> bsim4_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v5ModelCard>> bsim4v5_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v6ModelCard>> bsim4v6_cards;
@@ -434,6 +444,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<HSMHV1ModelCard>> hisimhv1_cards;
     std::unordered_map<std::string, std::unique_ptr<B4SOIModelCard>> bsimsoi_cards;
     std::unordered_map<std::string, std::unique_ptr<B3SOIPDModelCard>> b3soipd_cards;
+    std::unordered_map<std::string, std::unique_ptr<B3SOIFDModelCard>> b3soifd_cards;
     std::unordered_map<std::string, std::unique_ptr<VDMOSModelCard>> vdmos_cards;
     std::unordered_map<std::string, int> mosfet_levels;
 
@@ -520,7 +531,7 @@ void resolve_mosfets(
         }
 
         // inp2m.c model_numnodes: only the SOI models take seven terminals.
-        if (m.ntemp_given && level != 10 && level != 58 && level != 57) {
+        if (m.ntemp_given && level != 10 && level != 58 && level != 57 && level != 55) {
             throw ParseError("Line " + std::to_string(m.line_number) + ": MOSFET '" +
                              m.name + "': too many nodes connected to instance");
         }
@@ -912,6 +923,8 @@ void resolve_mosfets(
             ckt.add_device(std::move(dev));
         } else if (level == 57) {
             add_b3soi_device<B3SOIPDDevice>(m, it->second, b3soipd_cards, to_bsim3soipd_card, ckt);
+        } else if (level == 55) {
+            add_b3soi_device<B3SOIFDDevice>(m, it->second, b3soifd_cards, to_bsim3soifd_card, ckt);
         } else {
             const std::string text = "Line " + std::to_string(m.line_number) +
                                      ": Unsupported MOSFET LEVEL=" + std::to_string(level) +
@@ -920,7 +933,7 @@ void resolve_mosfets(
                 throw ParseError("Line " + std::to_string(m.line_number) +
                                  ": Device type MOS7 not available in this binary");
             // Levels ngspice 47 builds (B3SOI, SOI3) that neospice lacks.
-            if (level == 55 || level == 56 || level == 60)
+            if (level == 56 || level == 60)
                 throw UnsupportedInputError(text);
             throw ParseError(text);
         }
@@ -982,6 +995,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : b3soipd_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : b3soifd_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : vdmos_cards) {
