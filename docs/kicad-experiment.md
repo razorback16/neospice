@@ -435,8 +435,8 @@ The thermal names are deliberately **not** excluded. Exclusion is only valid
 where neospice models the same node and merely keeps it private, which
 `ucb_declare_internal_nodes` does for the gate and body-diode nodes
 (`__<inst>_gate`, `__<inst>_body_diode`, both marked internal and therefore not
-exported). neospice has no thermal network and explicitly rejects active self-heating.
-See the [VDMOS boundary](vdmos-compatibility.md#thermal-vdmos-self-heating-is-rejected-explicitly).
+exported). The corpus has no self-heating instance that would test an exclusion of
+the thermal names. See [VDMOS self-heating](vdmos-compatibility.md#self-heating).
 No corpus model declares `Rthjc`/`Rthca`, so this affects no frozen fixture.
 
 Two properties keep the exclusion honest on the paper execution path,

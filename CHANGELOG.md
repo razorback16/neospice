@@ -31,6 +31,8 @@ Changes on `main` since 0.2.0.
   LEVEL=8 models in PSpice mode.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6.
 - VDMOS AC and noise analysis.
+- Self-heating of the VDMOS and of the diode (instance flag `thermal`), with the
+  optional nodes `tj` and `tcase` (VDMOS) and `tj` (diode), in every analysis.
 - Binned MOS models: an M card can name `nch` for models `nch.1`, `nch.2`, ...
   with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
 - The HiSIM_HV 1.x model (`HiSIMHV1`), used for LEVEL=73 with VERSION 1.1 or
@@ -64,6 +66,9 @@ Changes on `main` since 0.2.0.
 
 ### Fixed
 
+- `.temp` with a parameter expression (`.temp {t}`) is evaluated; it was ignored
+  without a message and the circuit ran at 27 C. Text that ngspice 47 does not
+  accept (`.temp 80c`) gives its warning and 27 C.
 - `Circuit.D`, `Q`, `J` and `M` find the models of a file read with
   `Circuit.include`.
 - Expressions in braces on a top-level D, J, M, Q or Z card (`w={2*w0}`) are

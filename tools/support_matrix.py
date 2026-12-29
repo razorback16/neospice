@@ -109,6 +109,7 @@ NON_DEVICE_FILES = {
     'tests/unit/test_xspice_analog_switches.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_sources.cpp': CIRCUIT,
     'tests/unit/test_xspice_analog_xtradev.cpp': CIRCUIT,
+    'tests/unit/test_temp_card.cpp': CIRCUIT,
 }
 
 TEST_RE = re.compile(r'^\s*TEST(_F|_P)?\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)',
@@ -290,8 +291,7 @@ def rejection_spans(body: str):
 
     An analysis is *rejected* only when the call that must fail is the analysis
     itself. A test that throws on load() and separately compares a supported
-    form -- the VDMOS self-heating regression does exactly this -- must not
-    have its comparison misread as a rejection.
+    form must not have its comparison misread as a rejection.
     """
     out = []
     for m in re.finditer(r'(?:EXPECT|ASSERT)_THROW\s*\(', body):
@@ -552,15 +552,6 @@ def render(cells, tol):
         for name, f, ax in sorted(set((n, f, tuple(a)) for n, f, a in UNCOMPARED)):
             L.append(f'- `{name}` (`{f}`, {", ".join(ax)}): {WEAK_COMPARISONS[name]}')
         L.append('')
-    L.append('### Model-form restrictions not visible as a cell')
-    L.append('')
-    L.append('A cell is a device/analysis pair, so a restriction on a *form* of a')
-    L.append('device does not appear as one. Known restrictions:')
-    L.append('')
-    L.append('- **VDMOS self-heating** is rejected at parse time, so it never')
-    L.append('  reaches an analysis. See `docs/vdmos-compatibility.md`. Every')
-    L.append('  isothermal form still runs.')
-    L.append('')
     L.append('### Backing tests')
     L.append('')
     for device in names:

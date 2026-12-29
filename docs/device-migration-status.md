@@ -11,8 +11,7 @@ behavioral sources, switches, and transmission lines. Semiconductor adapters
 include diode, BJT, VBIC, JFET/JFET2, MES, HFET1/2, MOS1/2/3/6/9, BSIM3v32,
 BSIM3, BSIM3v0, BSIM3v1, BSIM4, BSIM4v5, BSIM4v6, BSIM4v7, BSIMSOI, HiSIM2, HiSIM_HV 1.x and 2.x, and VDMOS.
 
-A source directory does not certify every option or analysis. In particular,
-[VDMOS self-heating](vdmos-compatibility.md) fails explicitly.
+A source directory does not certify every option or analysis.
 Use [VBIC notes](vbic-compatibility.md) and [model-card compatibility](model-card-compatibility.md)
 for detailed adapter behavior.
 

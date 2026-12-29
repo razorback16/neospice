@@ -13,7 +13,7 @@ mixed-case model references and whitespace around instance assignments.
 It checks actual VDMOS device classes, all public operating-point observables
 against ngspice 47, nonzero drain currents and the expected multiplier scaling.
 The standard comparison tolerance is unchanged. The thermal terminals in these
-controls are grounded. They do not establish self-heating support.
+controls are grounded.
 
 All four primary/driven fixtures enclosing SGN20N40L and VT6K1 match the
 reference. A separate device inspection confirms one VDMOS instance for
@@ -59,7 +59,7 @@ thermal or model-language compatibility.
 | Noise | `vdmosnoi.c` from 47; compared with ngspice 47. |
 | Temperature expressions | VDMOS `VTO`, `KP` and `BV` supported. Other runtime model-parameter updates fail explicitly. |
 | Model scope | Global three-terminal binding and model/formal-node collisions have regressions. Ancestor-local scope remains unverified. |
-| Thermal and instance options | The adapter is isothermal. `TEMP` and `DTEMP` match ngspice 47 (see below). `OFF` and `IC` reach the device through its parameter table; no regression shows a reference-visible effect. Thermal behavior and operating-point queries remain open. |
+| Thermal and instance options | [Self-heating](#self-heating) with `thermal`. `TEMP` and `DTEMP` match ngspice 47 (see below). `OFF` and `IC` reach the device through its parameter table; no regression shows a reference-visible effect. Operating-point queries remain open. |
 | General transient behavior | Gate/body-diode charge and soft reverse recovery regressions match ngspice 47 (see [device equations](#device-equations)). |
 
 ## Instance options and PCHAN
@@ -125,34 +125,28 @@ reference option enumeration and filter boundary.
 `VDMOSValidation.GeneratedInternalNodesAreModeledButPrivate` checks node allocation,
 privacy and the reference's generated names.
 
-## Thermal VDMOS self-heating is rejected explicitly
+## Self-heating
 
-ngspice 47 solves a VDMOS thermal network only when the instance carries the
+ngspice 47 solves the thermal network only when the instance carries the
 `thermal` flag **and** the model gives `Rthjc` (`vdmosset.c:401`,
 `vdmosload.c:87`). In every other case, including a five-terminal instance that
-supplies Tj and Tcase without the flag, ngspice grounds both thermal nodes.
+supplies Tj and Tcase without the flag, both thermal nodes are grounded.
+neospice uses the same condition.
 
-The parser reads `thermal` as an instance flag and rejects the self-heating
-combination with an explicit error naming this document. The rejection mirrors
-ngspice's activation condition exactly, so it is as narrow as possible: Tj/Tc
-terminals without the flag, and the flag without `Rthjc`, both still run and
-still agree with ngspice (both engines ground the thermal nodes).
-`VDMOSValidation.SelfHeatingFailsExplicitlyAndOnlyThatForm` holds both halves,
-checking first that the reference really does solve the rejected form.
+- **Nodes.** `M1 d g s tj tcase MODEL thermal`. The voltages of `tj` and `tcase`
+  are temperatures in degrees Celsius. The first instance line with the flag
+  needs five nodes; a later one may omit `tcase` or both, which are then private
+  nodes. The flag takes no value: `thermal=1` is an error.
+- **Network.** `Cthj` at `tj`, `Rthjc` from `tj` to `tcase`, `Rthca` from `tcase`
+  to the device temperature. The power is that of the channel, `RD`, `RS`, `RB`
+  and the body diode; ngspice 47 does not count `RG` and `RDS`.
+- **AC, noise and `.tf`** use the derivatives of the DC equations with respect to
+  the temperature. The change of the gate and junction charges with the
+  temperature is not in the AC matrix, as in 47.
+- **Private nodes.** ngspice publishes `v(<inst>#cktTemp)` and
+  `v(<inst>#VdevTemp)`; neospice keeps these nodes private.
+- Differences from 47 are in
+  [source compatibility](source-compatibility.md#self-heating-of-the-vdmos-and-the-diode).
 
-ngspice creates `v(<inst>#cktTemp)` and `v(<inst>#VdevTemp)` for self-heating.
-The corpus filter does not exclude these names. neospice does not model their
-thermal network, so the private-node justification does not apply.
-
-The exact 2,073-file frozen source inventory contains no `Rthjc` declaration
-and no M card with `thermal`. No frozen fixture can activate self-heating.
-The explicit rejection therefore changes no outcome in that population.
-
-The flag survives subcircuit expansion:
-`mos_terminal_count` (`subcircuit_expand.cpp:49`) treats `thermal` as a
-node-list terminator. `tests/circuits/vdmos_thermal_selfheat_subckt.cir` wraps
-the same instance in a `.subckt` and is rejected on the expanded name `x1.m1`,
-so the boundary cannot silently drop the token and solve isothermally.
-
-Implementing the thermal network remains open. Until then the boundary is a
-refusal rather than a wrong number.
+Tests: `tests/devices/self_heating` and
+`VDMOSValidation.SelfHeatingRunsWithTheFlagAndRthjcOnly`.
