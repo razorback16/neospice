@@ -8,6 +8,8 @@ Changes on `main` since 0.2.0.
 
 ### Added
 
+- HiSIM_HV 1.x device (ngspice 47 HiSIMHV1), selected by LEVEL=73 with VERSION 1.1 or 1.2; such cards were refused before. A 6 terminal HiSIM_HV card now passes its sixth node as the temperature node, and HiSIM_HV with `CONQS=1` allocates the NQS states (a transient used to fail).
+
 - Digital and mixed-signal simulation with ngspice 47's event semantics: XSPICE
   `A` cards with 30 digital and 4 real-valued code models, analog/digital
   bridges (explicit and automatic) and PSpice `U` primitives, in `.op`, `.dc`,

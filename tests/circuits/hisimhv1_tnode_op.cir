@@ -1,0 +1,13 @@
+HiSIM_HV 1.x with an external temperature node (6 terminals, COSUBNODE=1) and a 5 terminal card
+Vdd vdd 0 10
+Vg g 0 4
+Rd1 vdd d1 200
+Rd2 vdd d2 200
+Rth tn 0 100
+Isub sub 0 DC 0
+M1 d1 g 0 0 sub tn NMOD W=50u L=5u
+M2 d2 g 0 0 sub NMOD W=50u L=5u
+Rs sub 0 1
+.model NMOD NMOS LEVEL=73 VERSION=1.2 COSELFHEAT=1 COSUBNODE=1 RTH0=10 CORSRD=3 RD=60
+.op
+.end

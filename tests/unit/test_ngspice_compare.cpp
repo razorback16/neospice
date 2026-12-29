@@ -2199,53 +2199,8 @@ M1 d g 0 b nmod W=10u L=5u
                                       {1e-9, 1e-12});
 }
 
-// ngspice 47 INPdomodel (inpdomod.c, case 73) sends a level-73 card whose
-// VERSION starts with "1.1" or "1.2" to HiSIMHV1 (HiSIM_HV 1.x), a different
-// model from the HiSIMHV2 2.20 model neospice has. neospice used to drop the
-// VERSION string and simulate the card as 2.20; it now refuses it, naming the
-// version. A 2.x card still runs and matches 47.
-TEST_F(NgspiceCompareTest, HisimhvVersion1CardIsRefusedNotRunAs220) {
-    auto deck = [](const std::string& version) {
-        return "HiSIM_HV VERSION " + version +
-               "\nVdd vdd 0 3.3\nVgs gate 0 1.5\nRd vdd drain 1k\n"
-               "M1 drain gate 0 0 nmod W=10u L=5u\n"
-               ".model nmod nmos level=73 version=" + version + "\n.op\n.end\n";
-    };
-    const auto v2_path = write_convtest_deck("hisimhv_v22", deck("2.2"));
-    NgspiceRunner ngspice;
-    const auto v2_expected = ngspice.run_dc(v2_path.string());
-    ASSERT_TRUE(v2_expected.status.converged) << ngspice.diagnostics();
-    {
-        Simulator sim;
-        auto ckt = sim.load(v2_path.string());
-        const auto actual = sim.run_dc(ckt);
-        ASSERT_TRUE(actual.status.converged);
-        const auto cmp = compare_dc(v2_expected, actual, {1e-6, 1e-12});
-        EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
-    }
-    std::filesystem::remove(v2_path);
-
-    for (const std::string version : {"1.2", "1.20", "1.1", "1.10"}) {
-        SCOPED_TRACE("VERSION=" + version);
-        const auto path = write_convtest_deck("hisimhv_v1", deck(version));
-        // 47 simulates the card with HiSIMHV1, and the result is not the
-        // 2.20 one that neospice used to report.
-        NgspiceRunner reference;
-        const auto expected = reference.run_dc(path.string());
-        ASSERT_TRUE(expected.status.converged) << reference.diagnostics();
-        EXPECT_GT(std::abs(expected.voltage("drain") - v2_expected.voltage("drain")), 1e-3);
-        Simulator sim;
-        try {
-            sim.load(path.string());
-            ADD_FAILURE() << "neospice accepted a HiSIM_HV " << version << " card";
-        } catch (const ParseError& e) {
-            const std::string what = e.what();
-            EXPECT_NE(what.find("VERSION=" + version), std::string::npos) << what;
-            EXPECT_NE(what.find("HiSIM_HV 1.x"), std::string::npos) << what;
-        }
-        std::filesystem::remove(path);
-    }
-}
+// A level-73 card whose VERSION starts with 1.1 or 1.2 runs on the HiSIM_HV 1.x
+// device (tests/devices/hisimhv1/test_hisimhv1_compare.cpp).
 
 // Switching transients: the in-load current check that 47 compiles out
 // changed the Newton path and the accepted values at each time point.

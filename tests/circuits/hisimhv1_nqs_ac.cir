@@ -1,0 +1,9 @@
+HiSIM_HV 1.x AC with the NQS charge nodes
+Vdd vdd 0 10
+Vg g 0 DC 3 AC 1
+Rd vdd d 500
+M1 d g 0 0 NMOD W=50u L=5u AD=25p AS=25p PD=10u PS=10u
+M2 d g 0 0 NMOD W=20u L=2u m=2
+.model NMOD NMOS LEVEL=73 VERSION=1.2 CONQS=1 CORSRD=3 RD=60 RS=20 COOVLP=1 CODFM=1
+.ac dec 5 1k 100g
+.end

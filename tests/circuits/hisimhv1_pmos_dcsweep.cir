@@ -1,0 +1,11 @@
+HiSIM_HV 1.x PMOS DC sweep at -40 C with a substrate node and self-heating
+.option temp=-40
+Vdd vdd 0 -15
+Vg g 0 -3
+Vsub sub 0 0
+Rd vdd d 300
+M1 d g 0 0 sub PMOD W=50u L=5u AD=25p AS=25p PD=10u PS=10u m=2
+.model PMOD PMOS LEVEL=73 VERSION=1.2 COSELFHEAT=1 RTH0=8 CORSRD=3 RD=80 RS=30 COSYM=1 COISUB=1 SUB1=1 SVGS=1 SVDS=1 SUB1L=0.1 SUB2L=0.1 SLG=1 SVBS=1
+.dc Vg 0 -10 -0.5
+.dc Vdd 0 -20 -2
+.end

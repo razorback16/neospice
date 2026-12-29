@@ -47,7 +47,7 @@ public:
     };
 
     static std::unique_ptr<HSMHVDevice> make(
-        std::string name, int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_b, int32_t n_sub,
+        std::string name, int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_b, int32_t n_sub, int32_t n_temp,
         const Geom& geom, HSMHVModelCard& shared_card);
 
     // Device interface
@@ -60,7 +60,8 @@ public:
     void ac_stamp(const std::vector<double>& voltages,
                   NumericMatrix& G, NumericMatrix& C) override;
 
-    int32_t state_vars() const override { return 31; }
+    // HSMHVnumStates, or HSMHVnumStatesNqs with the NQS charge states (setup).
+    int32_t state_vars() const override { return model_ && model_->HSMHV_conqs ? 36 : 31; }
     void set_state_ptrs(double* s0, double* s1, double* s2, double* s3, int32_t base) override;
     double compute_trunc(const IntegratorCtx& ctx,
                          const SimOptions& opts) const override;

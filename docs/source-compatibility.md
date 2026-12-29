@@ -144,7 +144,7 @@ neospice stops with an error. It never runs these with a different meaning.
 - A B source that uses `hertz` in `.ac`.
 - TEMPER expressions on LTRA models, and an L card with a TEMPER expression
   in PSpice mode.
-- HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), and any other model `VERSION` or `LEVEL` that
+- A model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
 - The ngbehavior modes `hs`, `lt`, `ki`, `s3`, `eg` and `spe`
   ([detail](#ngbehavior-modes)).
@@ -648,6 +648,7 @@ prefix of the model's VERSION text, only when an instance uses the model.
 - LEVEL=54 is LEVEL=14. LEVEL 14 with no VERSION, VERSION "default" or a
   VERSION starting with 4.8 selects BSIM4 (4.8.3); 4.7 selects BSIM4v7, 4.6
   BSIM4v6 (4.6.4) and 4.0 to 4.5 select BSIM4v5 (4.5.0) (`inpdomod.c:297-314`). Each device takes its own DEVices position.
+- LEVEL=73 with VERSION 1.1 or 1.2 selects HiSIM_HV 1.x, and "default", 2.0, 2.1 or 2.2 selects HiSIM_HV 2.x (`inpdomod.c`, case 73); the last matching test wins.
   `b4set.c:207` matches "4.8" before the exact 4.8.0 to 4.8.2 texts, so every
   4.8.x runs as 4.8.3, in both.
 - `mult_i`, `mult_q` and `mult_fn` do not exist in BSIM4v5, BSIM4v6 and BSIM4v7, so a

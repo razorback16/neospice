@@ -36,7 +36,7 @@ enum class NgspiceDeviceType {
     unknown,
     asrc, bjt, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
     bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hsm2,
-    hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mos1, mos2, mos3, mos6, mos9,
+    hsmhv, hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mos1, mos2, mos3, mos6, mos9,
     res, sw, tra, vbic, vccs, vcvs, vsrc, vdmos,
     // XSPICE code models the front end lowers cards to.
     xspice_spice2poly,  // POLY E/F/G/H

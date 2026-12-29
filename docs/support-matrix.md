@@ -33,6 +33,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | HFET2                 | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 | HiSIM2                | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | HiSIM_HV              | V     | -        | V         | V   | V     | -   | -    | -   | -    |
+| HiSIM_HV 1.x          | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | JFET                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | JFET2                 | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V         | V   | -     | -   | -    | -   | -    |
@@ -115,7 +116,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 252 cells: **120 reference-verified**, 0 exercised only, 0 explicitly rejected, **132 with no coverage**.
+Of 261 cells: **125 reference-verified**, 0 exercised only, 0 explicitly rejected, **136 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -409,9 +410,26 @@ device does not appear as one. Known restrictions:
 | --- | --- | --- | --- |
 | dc_op | `V` | `HiSIMHVValidation.NmosOperatingPoint` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
 | dc_op | `V` | `HiSIMHVValidation.PmosOperatingPoint` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
+| dc_op | `V` | `HiSIMHVValidation.TemperatureNodeAndNqsTransient` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
 | transient | `V` | `HiSIMHVValidation.NmosTransient` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
+| transient | `V` | `HiSIMHVValidation.TemperatureNodeAndNqsTransient` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
 | ac | `V` | `HiSIMHVValidation.NmosAcResponse` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
 | noise | `V` | `HiSIMHVValidation.NmosNoise` | `tests/devices/hisimhv/test_hisimhv_compare.cpp` |
+
+#### HiSIM_HV 1.x
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Hisimhv1Compare.ModesOperatingPoint` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| dc_op | `V` | `Hisimhv1Compare.TemperatureNodeOperatingPoint` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| dc_op | `V` | `Hisimhv1Compare.VersionSelectsTheDevice` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| dc_op | `X` | `Hisimhv1Compare.SixTerminalsWithoutCosubnodeAreRefused` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| dc_op | `~` | `Hisimhv1Compare.QueryReadsTheInstanceOperatingPoint` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| dc_sweep | `V` | `Hisimhv1Compare.PmosTemperatureSubstrateDcSweep` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| transient | `V` | `Hisimhv1Compare.NqsTransientFromInitialConditions` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| transient | `V` | `Hisimhv1Compare.UicTransientWithInstanceInitialConditions` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| ac | `V` | `Hisimhv1Compare.NqsAc` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
+| noise | `V` | `Hisimhv1Compare.Noise` | `tests/devices/hisimhv1/test_hisimhv1_compare.cpp` |
 
 #### JFET
 

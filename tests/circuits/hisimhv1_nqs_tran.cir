@@ -1,0 +1,11 @@
+HiSIM_HV 1.x NQS transient with UIC and instance initial conditions
+Vdd vdd 0 10
+Vg g 0 PULSE(0 5 1n 0.2n 0.2n 4n 8n)
+Rd vdd d 400
+Cl d 0 1p
+M1 d g 0 0 NMOD W=50u L=5u AD=25p AS=25p PD=10u PS=10u
+Rd2 vdd d2 400
+M2 d2 g 0 0 NMOD W=20u L=3u m=2 IC=5,0.5,0
+.model NMOD NMOS LEVEL=73 VERSION=1.2 CONQS=1 CORSRD=3 RD=60 RS=20 COIIGS=1
+.tran 0.1n 16n UIC
+.end

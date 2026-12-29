@@ -12,6 +12,8 @@
 #include <complex>
 #include <string>
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 
 using namespace neospice;
 
@@ -258,4 +260,57 @@ TEST_F(HiSIMHVValidation, NmosTransient) {
     EXPECT_TRUE(cmp.passed)
         << "Transient comparison failed. Worst: " << cmp.worst_signal
         << " error: " << cmp.worst_error;
+}
+
+// ============================================================================
+// A 6 terminal card (substrate and temperature node, COSUBNODE=1) and the NQS
+// states (CONQS=1: 36 states per instance) of the same HiSIM_HV 2.x device.
+// ============================================================================
+
+TEST_F(HiSIMHVValidation, TemperatureNodeAndNqsTransient) {
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto tnode = dir / "hisimhv2_tnode.cir";
+    std::ofstream(tnode) << R"(HiSIM_HV 2.x with a temperature node
+Vdd vdd 0 10
+Vg g 0 4
+Rd1 vdd d1 200
+Rth tn 0 100
+Rs sub 0 1
+M1 d1 g 0 0 sub tn NMOD W=50u L=5u
+.model NMOD NMOS LEVEL=73 VERSION=2.2 COSELFHEAT=1 COSUBNODE=1 RTH0=10 CORSRD=3 RD=60
+.op
+.end
+)";
+    auto expected = ngspice_->run_dc(tnode.string());
+    ASSERT_TRUE(expected.status.converged) << ngspice_->diagnostics();
+    std::erase_if(expected.node_voltages,
+                  [](const auto& i) { return i.first.find('#') != std::string::npos; });
+    auto ckt = sim_.load(tnode.string());
+    auto cmp = compare_dc(expected, sim_.run_dc(ckt), {1e-12, 1e-18});
+    EXPECT_TRUE(cmp.passed) << cmp.worst_signal << ": " << cmp.worst_error;
+    std::filesystem::remove(tnode);
+
+    const auto nqs = dir / "hisimhv2_nqs.cir";
+    std::ofstream(nqs) << R"(HiSIM_HV 2.x NQS transient
+Vdd vdd 0 10
+Vg g 0 PULSE(0 5 1n 0.2n 0.2n 4n 8n)
+Rd vdd d 400
+Cl d 0 1p
+M1 d g 0 0 NMOD W=50u L=5u AD=25p AS=25p PD=10u PS=10u IC=6,1,0
+.model NMOD NMOS LEVEL=73 VERSION=2.2 CONQS=1 CORSRD=3 RD=60 RS=20
+.tran 0.1n 16n UIC
+.end
+)";
+    auto tran_expected = ngspice_->run_transient(nqs.string());
+    ASSERT_FALSE(tran_expected.time.empty()) << ngspice_->diagnostics();
+    std::erase_if(tran_expected.voltages,
+                  [](const auto& i) { return i.first.find('#') != std::string::npos; });
+    std::erase_if(tran_expected.currents,
+                  [](const auto& i) { return i.first.find('#') != std::string::npos; });
+    auto nckt = sim_.load(nqs.string());
+    auto run = sim_.run(nckt);
+    auto tcmp = compare_transient(tran_expected, std::get<TransientResult>(run.analysis),
+                                  {1e-12, 1e-18});
+    EXPECT_TRUE(tcmp.passed) << tcmp.worst_signal << ": " << tcmp.worst_error;
+    std::filesystem::remove(nqs);
 }

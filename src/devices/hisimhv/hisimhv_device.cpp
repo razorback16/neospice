@@ -38,11 +38,13 @@ HSMHVModelCard::~HSMHVModelCard() = default;
 // ---------------------------------------------------------------------------
 std::unique_ptr<HSMHVDevice>
 HSMHVDevice::make(std::string name,
-        int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_b, int32_t n_sub,
+        int32_t n_d, int32_t n_g, int32_t n_s, int32_t n_b, int32_t n_sub, int32_t n_temp,
         const Geom& geom, HSMHVModelCard& shared_card) {
     std::unique_ptr<HSMHVDevice> dev(new HSMHVDevice(std::move(name)));
     dev->model_ = &shared_card.ucb;
-    dev->ext_nodes_ = {n_d, n_g, n_s, n_b, n_sub};
+    dev->ext_nodes_ = {n_d, n_g, n_s, n_b};
+    if (n_sub >= GROUND_INTERNAL) dev->ext_nodes_.push_back(n_sub);
+    if (n_temp >= GROUND_INTERNAL) dev->ext_nodes_.push_back(n_temp);
 
     auto& inst = dev->inst_;
     inst.HSMHVname = dev->name().c_str();
@@ -62,7 +64,8 @@ HSMHVDevice::make(std::string name,
         inst.HSMHVsubNode    = neo_to_ucb(n_sub);
         inst.HSMHVsubNodeExt = neo_to_ucb(n_sub);
     }
-    inst.HSMHVtempNodeExt = -1;  // no external temp node
+    // Temperature node (the 6th terminal): the same sentinel means none.
+    inst.HSMHVtempNodeExt = (n_temp < GROUND_INTERNAL) ? -1 : neo_to_ucb(n_temp);
 
     // Geometry.
     inst.HSMHV_w = geom.W;
@@ -93,7 +96,7 @@ HSMHVDevice::make(std::string name,
     // Remember the widest real node index for ghost array sizing.
     int32_t widest = -1;
     for (int32_t n : {n_d, n_g, n_s, n_b}) if (n > widest) widest = n;
-    if (n_sub >= GROUND_INTERNAL && n_sub > widest) widest = n_sub;
+    for (int32_t n : {n_sub, n_temp}) if (n >= GROUND_INTERNAL && n > widest) widest = n;
     dev->max_neo_node_ = widest;
 
     return dev;

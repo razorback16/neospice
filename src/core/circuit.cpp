@@ -74,6 +74,7 @@ static int ngspice_devices_index(NgspiceDeviceType type) {
     case T::hfeta:     return 23;
     case T::hfet2:     return 24;
     case T::hsm2:      return 26;
+    case T::hsmhv:     return 27;
     case T::hsmhv2:    return 28;
     case T::ind:       return 29;
     case T::mut:       return 30;

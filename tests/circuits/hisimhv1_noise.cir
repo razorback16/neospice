@@ -1,0 +1,8 @@
+HiSIM_HV 1.x noise with self-heating, resistance noise and induced gate noise
+Vdd vdd 0 10
+Vin g 0 3 AC 1
+Rd vdd d 500
+M1 d g 0 0 NMOD W=50u L=5u AD=25p AS=25p PD=10u PS=10u m=2
+.model NMOD NMOS LEVEL=73 VERSION=1.2 COSELFHEAT=1 RTH0=6 CORSRD=3 RD=60 RS=20 COTHRML=1 COIGN=1 COFLICK=1 COIIGS=1
+.noise V(d) Vin dec 4 100 10g
+.end

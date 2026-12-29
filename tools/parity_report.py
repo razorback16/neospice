@@ -48,8 +48,7 @@ CRITERIA = {
     'unimplemented-model-selection-v1':
         'An M instance whose model is an NMOS/PMOS card that, after the PSpice-mode level remap '
         'of inpcompat.c (LEVEL=6/7 to BSIM3v32, LEVEL=8 to BSIM4v5), selects an ngspice 47 '
-        'device neospice lacks: '
-        'HiSIM_HV (LEVEL 73) VERSION 1.1/1.2, or LEVEL 55, 56, '
+        'device neospice lacks: LEVEL 55, 56, '
         '57 or 60.',
     'switch-control-not-v-source-v1':
         'A W instance whose controlling name is an E, H or B instance in the same scope. '
@@ -323,10 +322,6 @@ def model_selection_gap(kind, text, psa=True):
     level = int(m[1]) if m else 1
     if psa and level in (6, 7, 8):
         return None    # level=8 version=3.2.4 (BSIM3v32), level=14 version=4.5.0 (BSIM4v5)
-    v = _VERSION.search(text)
-    version = v[1] if v else 'default'
-    if level == 73:
-        return 'HiSIM_HV 1.x' if version[:3] in ('1.1', '1.2') else None
     if level in (55, 56, 57, 60):
         return f'LEVEL={level}'
     return None

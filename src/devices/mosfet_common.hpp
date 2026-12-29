@@ -63,4 +63,13 @@ enum class Bsim4Kind { v5, v6, v7, v48 };
 /// goes into the message.
 Bsim4Kind select_bsim4(const ModelCard& card, int line);
 
+/// The HiSIM_HV devices of ngspice 47.
+enum class HisimhvKind { v1, v2 };
+
+/// The device that ngspice 47 INPdomodel (inpdomod.c case 73) selects by the
+/// VERSION prefix of a LEVEL 73 card: HiSIM_HV 1.x (1.1, 1.2) or HiSIM_HV 2.x
+/// ("default", 2.0, 2.1, 2.2). Any other text throws ParseError, reported at
+/// `line`.
+HisimhvKind select_hisimhv(const ModelCard& card, int line);
+
 } // namespace neospice

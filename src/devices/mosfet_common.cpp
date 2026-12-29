@@ -34,6 +34,8 @@
 #include "devices/hisim2/hisim2_model_card.hpp"
 #include "devices/hisimhv/hisimhv_device.hpp"
 #include "devices/hisimhv/hisimhv_model_card.hpp"
+#include "devices/hisimhv1/hisimhv1_device.hpp"
+#include "devices/hisimhv1/hisimhv1_model_card.hpp"
 #include "devices/model_card_utils.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -74,6 +76,20 @@ Bsim3Kind select_bsim3(const ModelCard& card, int line) {
         throw ParseError("Line " + std::to_string(line) + ": Device type BSIM3 version " +
                          version + " not available in this binary");
     return kind;
+}
+
+// ngspice 47 INPdomodel (inpdomod.c, case 73) tests the prefixes in turn and
+// the last match wins: 1.1 or 1.2 select HiSIMHV1, "default" anywhere in the
+// text or 2.0, 2.1, 2.2 select HiSIMHV2. Any other text is "Device type
+// HiSIMHV version %s not available in this binary".
+HisimhvKind select_hisimhv(const ModelCard& card, int line) {
+    const std::string version = ngspice_model_version(card);
+    auto has = [&](const char* p) { return version.rfind(p, 0) == 0; };
+    if (version.find("default") != std::string::npos || has("2.0") || has("2.1") || has("2.2"))
+        return HisimhvKind::v2;
+    if (has("1.1") || has("1.2")) return HisimhvKind::v1;
+    throw ParseError("Line " + std::to_string(line) + ": Device type HiSIMHV version " + version +
+                     " not available in this binary");
 }
 
 // ngspice 47 INPdomodel (inpdomod.c:297-314, cases 14 and 54): VERSION 4.0 to
@@ -352,7 +368,8 @@ void resolve_mosfets(
     //   LEVEL=14 or 54    -> BSIM4 (VERSION default or 4.8),
     //                        BSIM4v7 (4.7), BSIM4v6 (4.6) or BSIM4v5 (4.0 to 4.5)
     //   LEVEL=61 or 68    -> HiSIM2
-    //   LEVEL=73           -> HiSIM_HV (5-terminal high-voltage MOSFET)
+    //   LEVEL=73           -> HiSIM_HV 2.x (VERSION default, 2.0 to 2.2) or
+    //                        HiSIM_HV 1.x (1.1, 1.2): 5-terminal high-voltage MOSFET
     //   LEVEL=10 or 58     -> BSIMSOI  (6-terminal SOI MOSFET)
     std::unordered_map<std::string, std::unique_ptr<BSIM4ModelCard>> bsim4_cards;
     std::unordered_map<std::string, std::unique_ptr<BSIM4v5ModelCard>> bsim4v5_cards;
@@ -369,6 +386,7 @@ void resolve_mosfets(
     std::unordered_map<std::string, std::unique_ptr<BSIM3v32ModelCard>> bsim3v32_cards;
     std::unordered_map<std::string, std::unique_ptr<HSM2ModelCard>> hisim2_cards;
     std::unordered_map<std::string, std::unique_ptr<HSMHVModelCard>> hisimhv_cards;
+    std::unordered_map<std::string, std::unique_ptr<HSMHV1ModelCard>> hisimhv1_cards;
     std::unordered_map<std::string, std::unique_ptr<B4SOIModelCard>> bsimsoi_cards;
     std::unordered_map<std::string, std::unique_ptr<VDMOSModelCard>> vdmos_cards;
     std::unordered_map<std::string, int> mosfet_levels;
@@ -755,42 +773,51 @@ void resolve_mosfets(
             apply_mos_instance_options(*dev, *card_it->second, m);
             ckt.add_device(std::move(dev));
         } else if (level == 73) {
-            // HiSIM_HV (5-terminal high-voltage MOSFET)
-            auto card_it = hisimhv_cards.find(m.model_name);
-            if (card_it == hisimhv_cards.end()) {
-                try {
-                    card_it = hisimhv_cards.emplace(m.model_name,
-                                                    to_hisimhv_card(it->second)).first;
-                } catch (const ParseError& e) {
-                    rethrow_at_line(e, m.line_number);
+            // HiSIM_HV (5-terminal high-voltage MOSFET); inpdomod.c selects
+            // HiSIM_HV 1.x or 2.x by the VERSION prefix.
+            auto add = [&]<typename Dev>(std::type_identity<Dev>, auto& cards, auto to_card) {
+                auto card_it = cards.find(m.model_name);
+                if (card_it == cards.end()) {
+                    try {
+                        card_it = cards.emplace(m.model_name, to_card(it->second)).first;
+                    } catch (const ParseError& e) {
+                        rethrow_at_line(e, m.line_number);
+                    }
                 }
-            }
-            HSMHVDevice::Geom hv_geom;
-            hv_geom.W   = m.geom.W;
-            hv_geom.L   = m.geom.L;
-            hv_geom.M   = m.geom.M;
-            hv_geom.wGiven = m.wGiven;
-            hv_geom.lGiven = m.lGiven;
-            hv_geom.NF  = m.geom.NF;
-            hv_geom.AD  = m.geom.AD;
-            hv_geom.AS  = m.geom.AS;
-            hv_geom.PD  = m.geom.PD;
-            hv_geom.PS  = m.geom.PS;
-            hv_geom.NRD = m.geom.NRD;
-            hv_geom.NRS = m.geom.NRS;
-            // Use 5th terminal (substrate) if given; pass GROUND_INTERNAL-1
-            // as sentinel for "no substrate node" (make() maps it to UCB -1).
-            int32_t n_sub = m.nsub_given ? m.nsub : (GROUND_INTERNAL - 1);
-            auto dev = HSMHVDevice::make(m.name, m.nd, m.ng, m.ns, m.nb, n_sub,
-                                         hv_geom, *card_it->second);
-            dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
-            if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
-                dev->set_ic(m.ic_vds, m.ic_vds_given,
-                            m.ic_vgs, m.ic_vgs_given,
-                            m.ic_vbs, m.ic_vbs_given);
-            }
-            apply_mos_instance_options(*dev, *card_it->second, m);
-            ckt.add_device(std::move(dev));
+                typename Dev::Geom hv_geom;
+                hv_geom.W   = m.geom.W;
+                hv_geom.L   = m.geom.L;
+                hv_geom.M   = m.geom.M;
+                hv_geom.wGiven = m.wGiven;
+                hv_geom.lGiven = m.lGiven;
+                hv_geom.NF  = m.geom.NF;
+                hv_geom.AD  = m.geom.AD;
+                hv_geom.AS  = m.geom.AS;
+                hv_geom.PD  = m.geom.PD;
+                hv_geom.PS  = m.geom.PS;
+                hv_geom.NRD = m.geom.NRD;
+                hv_geom.NRS = m.geom.NRS;
+                // Use 5th terminal (substrate) if given; pass GROUND_INTERNAL-1
+                // as sentinel for "no substrate node" (make() maps it to UCB -1).
+                int32_t n_sub = m.nsub_given ? m.nsub : (GROUND_INTERNAL - 1);
+                // The 6th terminal is the temperature node (INP2M allows six
+                // nodes for the HiSIMHV models).
+                int32_t n_temp = m.nbulk_given ? m.npnode : (GROUND_INTERNAL - 1);
+                auto dev = Dev::make(m.name, m.nd, m.ng, m.ns, m.nb, n_sub, n_temp,
+                                     hv_geom, *card_it->second);
+                dev->set_ngspice_setup_order(it->second.effective_setup_order(), m.parse_order);
+                if (m.ic_vds_given || m.ic_vgs_given || m.ic_vbs_given) {
+                    dev->set_ic(m.ic_vds, m.ic_vds_given,
+                                m.ic_vgs, m.ic_vgs_given,
+                                m.ic_vbs, m.ic_vbs_given);
+                }
+                apply_mos_instance_options(*dev, *card_it->second, m);
+                ckt.add_device(std::move(dev));
+            };
+            if (select_hisimhv(it->second, m.line_number) == HisimhvKind::v1)
+                add(std::type_identity<HSMHV1Device>{}, hisimhv1_cards, to_hisimhv1_card);
+            else
+                add(std::type_identity<HSMHVDevice>{}, hisimhv_cards, to_hisimhv_card);
         } else if (level == 10 || level == 58) {
             // BSIMSOI (6-terminal SOI MOSFET)
             auto card_it = bsimsoi_cards.find(m.model_name);
@@ -898,6 +925,9 @@ void resolve_mosfets(
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : hisimhv_cards) {
+        ckt.add_model_card(std::move(card));
+    }
+    for (auto& [name, card] : hisimhv1_cards) {
         ckt.add_model_card(std::move(card));
     }
     for (auto& [name, card] : bsimsoi_cards) {
