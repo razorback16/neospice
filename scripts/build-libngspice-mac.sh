@@ -41,6 +41,7 @@ echo "==> Configuring (--with-ngshared --enable-xspice --enable-cider)..."
 # Use C11 consistently across supported macOS compilers. -ffp-contract=off
 # stops Apple clang fusing a*b+c into FMA on arm64, so the reference rounds
 # as the source is written (see docs/ngspice47-reference.md).
+CXXFLAGS="-O2 -g -ffp-contract=off ${CXXFLAGS:-}" \
 CFLAGS="-std=gnu11 -ffp-contract=off ${CFLAGS:-}" \
 ./configure \
     --with-ngshared \
