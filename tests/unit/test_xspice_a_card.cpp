@@ -502,14 +502,8 @@ TEST(XspiceACardDirect, XferAcMatchesNgspice47) {
     EXPECT_FALSE(cmp.signals.empty());
 }
 
-TEST(XspiceACardDirect, Spice2polyIsRefused) {
+TEST(XspiceACardDirect, Spice2polyRunsFromAnACard) {
     NetlistParser p;
-    try {
-        p.parse("t\nv1 a 0 1\na1 [%vd(a 0)] %vd(b 0) m\n.model m spice2poly(coef=[0 1])\n"
-                "r1 b 0 1k\n.op\n.end\n");
-        FAIL() << "expected an error";
-    } catch (const UnsupportedInputError& e) {
-        EXPECT_NE(std::string(e.what()).find("code model 'spice2poly'"), std::string::npos)
-            << e.what();
-    }
+    EXPECT_NO_THROW(p.parse("t\nv1 a 0 1\na1 [%vd(a 0)] %vd(b 0) m\n.model m spice2poly(coef=[0 1])\n"
+                            "r1 b 0 1k\n.op\n.end\n"));
 }

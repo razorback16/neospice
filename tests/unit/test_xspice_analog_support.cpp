@@ -213,21 +213,20 @@ TEST(XspiceAnalogSupport, RepeatedRunsStartFromInit) {
     EXPECT_EQ(a.currents, b.currents);
 }
 
-// Every model of analog.cm and xtradev.cm has its interface table, its own
-// load slot, and either a translation or the message that names it.
+// Every model of spice2poly.cm, analog.cm, xtradev.cm, table.cm and tlines.cm has its
+// interface table, its own load slot, and either a translation or the message that names it.
 TEST(XspiceAnalogSupport, EveryModelIsListed) {
     std::set<NgspiceDeviceType> types;
     int listed = 0;
     for (std::size_t i = 0; i < xspice::kLoweredCodeModelSpecCount; ++i) {
         const std::string name = xspice::kLoweredCodeModelSpecs[i]->spice_model_name;
-        if (name == "spice2poly") continue;
         EXPECT_TRUE(xspice_analog::is_analog_model(name)) << name;
         EXPECT_NE(xspice_analog::device_type_for(name), NgspiceDeviceType::unknown) << name;
         EXPECT_TRUE(types.insert(xspice_analog::device_type_for(name)).second) << name;
         EXPECT_EQ(xspice_analog::make_model(name) != nullptr, xspice_analog::has_translation(name));
         ++listed;
     }
-    EXPECT_EQ(listed, 44);
+    EXPECT_EQ(listed, 45);
     EXPECT_FALSE(xspice_analog::is_analog_model("d_nand"));
     EXPECT_FALSE(xspice_analog::has_translation(""));
 }

@@ -89,6 +89,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_xspice_a_card.cpp`
 - `tests/unit/test_xspice_analog_functions.cpp`
 - `tests/unit/test_xspice_analog_sources.cpp`
+- `tests/unit/test_xspice_analog_spice2poly.cpp`
 - `tests/unit/test_xspice_analog_state.cpp`
 - `tests/unit/test_xspice_analog_support.cpp`
 - `tests/unit/test_xspice_analog_switches.cpp`

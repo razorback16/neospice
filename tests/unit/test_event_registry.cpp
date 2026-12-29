@@ -215,7 +215,7 @@ TEST(AnalogCodeModels, GainAndSummerTablesAndTranslations) {
     EXPECT_EQ(XspiceHybridDevice::device_type_for("summer"), NgspiceDeviceType::xspice_summer);
     EXPECT_NE(neospice::xspice_analog::make_model("GAIN"), nullptr);
     EXPECT_NE(neospice::xspice_analog::make_model("summer"), nullptr);
-    EXPECT_EQ(neospice::xspice_analog::make_model("spice2poly"), nullptr);
+    EXPECT_NE(neospice::xspice_analog::make_model("spice2poly"), nullptr);
 }
 
 // cm_gain and cm_summer (cfunc.mod:114-129, 113-149) through a CallContext:
