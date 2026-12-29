@@ -1,4 +1,5 @@
 #include "core/gradient.hpp"
+#include "core/ac.hpp"
 #include "core/dc.hpp"
 #include "core/neo_solver.hpp"
 #include "core/ckt_mode.hpp"
@@ -236,6 +237,7 @@ GradientResult solve_gradient(Circuit& ckt, const std::vector<std::string>& outp
 ACGradientResult solve_ac_gradient(Circuit& ckt, const std::vector<std::string>& output_names,
     const std::vector<std::string>& parameter_names, const std::vector<double>& frequencies) {
     if (!ckt.is_linear()) throw std::invalid_argument("AC adjoint gradients currently require a linear circuit");
+    require_ac_loads(ckt, "AC sensitivity");
     if (frequencies.empty()) throw std::invalid_argument("AC sensitivity requires frequencies");
     for (double frequency : frequencies)
         if (!std::isfinite(frequency) || frequency <= 0) throw std::invalid_argument("AC sensitivity frequencies must be finite and positive");

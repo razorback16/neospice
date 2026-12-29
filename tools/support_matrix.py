@@ -54,7 +54,7 @@ DEVICE_DIRS = {
 }
 
 # Devices with reference coverage but no directory of their own.
-EXTRA_DEVICES = ['JFET', 'K (mutual inductance)']
+EXTRA_DEVICES = ['JFET', 'K (mutual inductance)', 'U (URC)', 'Y (TXL)', 'P (CPL)']
 
 # Reference-calling test files outside tests/devices/. Every such file must be
 # listed here or the tool refuses to run, so a new reference test cannot quietly
@@ -88,6 +88,9 @@ NON_DEVICE_FILES = {
     'tests/wasm/gallery_reference.cpp': CIRCUIT,
     'tests/unit/test_asrc_factor_compare.cpp': ['B (ASRC)'],
     'tests/unit/test_ltra47.cpp': ['O (LTRA)'],
+    'tests/unit/test_urc.cpp': ['U (URC)'],
+    'tests/unit/test_txl.cpp': ['Y (TXL)'],
+    'tests/unit/test_cpl.cpp': ['P (CPL)'],
     'tests/unit/test_mos_element_params.cpp': ['MOS1', 'BSIM3', 'BSIM4v7', 'BSIMSOI'],
     'tests/unit/test_analysis_order_compare.cpp': CIRCUIT,
     'tests/unit/test_options_scale_compare.cpp': CIRCUIT,
@@ -202,6 +205,21 @@ def analyses_in(body: str, reference: bool):
         if re.search(pat, body):
             found.add(analysis)
     return found
+
+
+# Tests written with tests/framework/live_reference.hpp: expect_match runs the
+# analysis card it is given in both simulators and compares every vector.
+LIVE_CALL_RE = re.compile(r'\b(?:live::expect_match|expect_all)\s*\(')
+LIVE_CARD_RE = re.compile(r'"(?:[^"]*\\n)?\.(op|dc|tran|ac|noise)\b')
+LIVE_CARDS = {'op': 'dc_op', 'dc': 'dc_sweep', 'tran': 'transient', 'ac': 'ac',
+              'noise': 'noise'}
+
+
+def live_analyses(body: str):
+    """Analyses a test compares through live_reference.hpp."""
+    if not LIVE_CALL_RE.search(body):
+        return set()
+    return {LIVE_CARDS[c] for c in LIVE_CARD_RE.findall(body)}
 
 
 TRIVIAL_RE = re.compile(r'(?:EXPECT|ASSERT)_TRUE\s*\(\s*(?:true|1)\s*\)|\bSUCCEED\s*\(\s*\)')
@@ -341,7 +359,8 @@ def collect():
         text = path.read_text(errors='replace')
         if parts[0] == 'devices' and len(parts) > 2:
             devices = [DEVICE_DIRS[parts[1]]] if parts[1] in DEVICE_DIRS else []
-        elif re.search(REFERENCE_RECEIVER + r'run_[a-z_]+', text):
+        elif (re.search(REFERENCE_RECEIVER + r'run_[a-z_]+', text)
+              or ('live_reference.hpp"' in text and rel in NON_DEVICE_FILES)):
             mapped = NON_DEVICE_FILES.get(rel)
             if mapped is None:
                 raise SystemExit(
@@ -361,6 +380,10 @@ def collect():
             # gtest never runs DISABLED_ tests, so they back no cell.
             if name.startswith('DISABLED_') or suite.startswith('DISABLED_'):
                 continue
+            live = live_analyses(body)
+            for device in devices:
+                for a in live:
+                    cells[device][a]['V'].append((full, rel))
             if not asserts(body):
                 if analyses_in(body, reference=True):
                     NON_ASSERTING.append((f'{suite}.{name}', rel))

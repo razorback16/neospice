@@ -214,6 +214,7 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
     // CKTminBreak (dctran.c:161-164).
     const double max_step = transient_max_step(tstep, tstop, tstart, tmax,
                                                ckt.options.nostepsizelimit);
+    ckt.integrator_ctx.max_step = max_step;
     const double delmin = max_step * kMinTimeStepRatio;
     const double min_break = ckt.options.minbreak != 0.0 ? ckt.options.minbreak
                                                          : 10.0 * delmin;
@@ -515,7 +516,7 @@ TransientResult solve_transient_events(Circuit& ckt, double tstep, double tstop,
         // the throw-out loop), which TranBreakServices reads from the host.
         evt.host().time = time;
         // resume (dctran.c:480)
-        delta = std::min(delta, max_step);
+        delta = std::min(delta, ckt.integrator_ctx.max_step);
         // dctran.c:483-485
         order = hooks.order_after_temp_break(time, order);
 

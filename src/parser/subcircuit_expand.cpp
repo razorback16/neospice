@@ -184,8 +184,10 @@ int node_count_for_element(char elem_type) {
             return 3;  // J has 3 node tokens (D G S)
         case 'z':
             return 3;  // Z (MESFET/HFET) has 3 node tokens (D G S)
-        case 't': case 'o':
-            return 4;  // T (transmission line) and O (LTRA) have 4 node tokens
+        case 't': case 'o': case 'y':
+            return 4;  // T (transmission line), O (LTRA) and Y (TXL) have 4 node tokens
+        case 'u':
+            return 3;  // U (uniform RC line): n1 n2 n-common
         case 's':
             return 4;  // S (voltage switch): n+ n- nc+ nc-
         case 'w':
@@ -195,6 +197,19 @@ int node_count_for_element(char elem_type) {
         default:
             return 0;
     }
+}
+
+/// The number of node tokens of a P card (coupled lines): every token between
+/// the name and the model, which stands before LEN or LENGTH or is the last
+/// token without '=' (devmodtranslate, ngspice 47 subckt.c).
+int cpl_terminal_count(const std::vector<std::string>& tokens) {
+    size_t end = 1;
+    while (end < tokens.size() && tokens[end].find('=') == std::string::npos) {
+        const std::string word = to_lower(tokens[end]);
+        if (word == "len" || word == "length") break;
+        ++end;
+    }
+    return end > 2 ? static_cast<int>(end) - 2 : 0;
 }
 
 /// Return the '=' in a device key=value token.  An equality operator inside
@@ -803,7 +818,9 @@ std::unordered_set<std::string> collect_internal_nodes(
             }
         } else {
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
-                                         : node_count_for_element(elem_type);
+                             : elem_type == 'p' ? cpl_terminal_count(line.tokens)
+                                                : node_count_for_element(elem_type);
+            if (elem_type == 'u' && is_pspice_digital_primitive(line.tokens)) ncount = 0;
 
             // E/G POLY: only 2 output nodes, then POLY(N) + 2*N control node
             // atoms. Handles control pairs as "(cp,cn)", "(cp cn)", bare
@@ -1694,7 +1711,16 @@ std::vector<TokenizedLine> expand_instance(
                 reject_poly_without_left_paren(line);
 
             int ncount = elem_type == 'm' ? mos_terminal_count(line.tokens)
-                                         : node_count_for_element(elem_type);
+                             : elem_type == 'p' ? cpl_terminal_count(line.tokens)
+                                                : node_count_for_element(elem_type);
+
+            // A digital primitive stays as written for its diagnostic, unless
+            // the card is a URC line with a node named like a primitive.
+            if (elem_type == 'u' && is_pspice_digital_primitive(line.tokens)) {
+                const std::string model =
+                    line.tokens.size() > 4 ? to_lower(line.tokens[4]) : std::string();
+                if (!resolve_model(model) && !global_model_names.count(model)) ncount = 0;
+            }
 
             // Q cards can also name their model after three terminals.
             // MOS terminal counts above follow the reference's positional

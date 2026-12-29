@@ -209,6 +209,10 @@ struct ACOptions {
 /// AC or noise analysis on such a circuit is refused.
 void require_no_hertz_expressions(const Circuit& ckt, const char* analysis);
 
+/// Throws UnsupportedInputError when a device has no small-signal model
+/// (Device::no_ac_load_reason).
+void require_ac_loads(const Circuit& ckt, const char* analysis);
+
 ACResult solve_ac(Circuit& ckt, ACMode mode,
                   int npoints, double fstart, double fstop);
 ACResult solve_ac(Circuit& ckt, ACMode mode,

@@ -126,6 +126,7 @@ inline void expect_match(const std::string& circuit, const std::string& analysis
             check(compare_transient(expected, actual, tol));
         } else if (kind == ".noise") {
             const auto expected = ngspice.run_noise(path);
+            ASSERT_FALSE(expected.frequency.empty()) << ngspice.diagnostics();
             auto ckt = sim.load(path);
             const auto run = sim.run(ckt);
             ASSERT_TRUE(std::holds_alternative<NoiseResult>(run.analysis));

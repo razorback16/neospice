@@ -53,6 +53,13 @@ void require_no_hertz_expressions(const Circuit& ckt, const char* analysis) {
     }
 }
 
+void require_ac_loads(const Circuit& ckt, const char* analysis) {
+    for (const auto& dev : ckt.devices())
+        if (const char* reason = dev->no_ac_load_reason())
+            throw UnsupportedInputError(std::string(analysis) + ": '" + dev->name() +
+                                        "' is not supported: " + reason);
+}
+
 DCResult keepopinfo_operating_point(const Circuit& ckt, const std::vector<double>& rhs_old) {
     // The vectors of solve_dc's DCResult (core/dc.cpp): node voltages
     // without device-internal nodes, branch currents, and for circuits with
@@ -76,9 +83,8 @@ DCResult keepopinfo_operating_point(const Circuit& ckt, const std::vector<double
             continue;
         }
         add_current(dev->branch_index(), dev->branch_current_key());
-        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-            for (const auto& [suffix, br] : ltra->published_port_currents())
-                add_current(br, ltra->branch_current_key(suffix));
+        for (const auto& [suffix, br] : dev->published_port_currents())
+            add_current(br, dev->branch_current_key(suffix));
     }
     if (uses_ngspice_vectors(ckt)) {
         op.ngspice_columns = true;
@@ -104,6 +110,7 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     // point at every frequency (acan.c:239-276), for event circuits with
     // the AC analysis type still set (D5): refused for both kinds.
     require_no_hertz_expressions(ckt, "AC analysis");
+    require_ac_loads(ckt, "AC analysis");
     auto t_start = std::chrono::steady_clock::now();
     const int32_t n = ckt.num_vars();
     const int32_t num_nodes = ckt.num_nodes();
@@ -286,9 +293,8 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     for (auto& dev : ckt.devices()) {
         if (dynamic_cast<const XspiceHybridDevice*>(dev.get())) continue;
         add_current(dev->branch_index(), dev->branch_current_key());
-        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-            for (const auto& [suffix, br] : ltra->published_port_currents())
-                add_current(br, ltra->branch_current_key(suffix));
+        for (const auto& [suffix, br] : dev->published_port_currents())
+            add_current(br, dev->branch_current_key(suffix));
     }
     // The MIFsetup branches of the XSPICE MIF devices under their raw-file
     // labels: i(<name>), v(<name>#ibranch_<c>_<p>).

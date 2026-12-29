@@ -47,8 +47,11 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS6                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
+| P (CPL)               | V     | V        | V         | -   | -     | -   | -    | -   | -    |
+| U (URC)               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| Y (TXL)               | V     | V        | V         | V   | -     | -   | -    | -   | -    |
 
 ### What this table does not cover
 
@@ -634,6 +637,48 @@ comparison actually covers. Each was read rather than inferred.
 | transient | `V` | `LTRAValidation.TransientReflectingLinesMatchNgspice47` | `tests/devices/ltra/test_ltra_compare.cpp` |
 | ac | `V` | `LTRAValidation.ACFrequencyResponseAllLineTypes` | `tests/devices/ltra/test_ltra_compare.cpp` |
 
+#### P (CPL)
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Cpl.CardForms` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.ConjugatePoles` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.Dimensions` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.Subcircuit` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
+| dc_op | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |
+| dc_op | `~` | `Cpl.RunsAreIndependent` | `tests/unit/test_cpl.cpp` |
+| dc_sweep | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| dc_sweep | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.CardForms` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.ConjugatePoles` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.Dimensions` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.MosDriver` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.Subcircuit` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
+| transient | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |
+| transient | `~` | `Cpl.RunsAreIndependent` | `tests/unit/test_cpl.cpp` |
+
+#### U (URC)
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| dc_op | `V` | `Urc.CardForms` | `tests/unit/test_urc.cpp` |
+| dc_op | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| dc_op | `V` | `Urc.SubcircuitAndSharedCommonNode` | `tests/unit/test_urc.cpp` |
+| dc_sweep | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| dc_sweep | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| transient | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| transient | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| transient | `V` | `Urc.SubcircuitAndSharedCommonNode` | `tests/unit/test_urc.cpp` |
+| ac | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| ac | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+| ac | `V` | `Urc.SubcircuitAndSharedCommonNode` | `tests/unit/test_urc.cpp` |
+| noise | `V` | `Urc.CapacitorLines` | `tests/unit/test_urc.cpp` |
+| noise | `V` | `Urc.DiodeLines` | `tests/unit/test_urc.cpp` |
+
 #### VBIC
 
 | Analysis | Tier | Test | File |
@@ -682,4 +727,30 @@ comparison actually covers. Each was read rather than inferred.
 | ac | `V` | `VDMOSValidation.AcCapacitancesAndBodyDiodeMatchNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | ac | `V` | `VDMOSValidation.AcSmallSignalMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
 | noise | `V` | `VDMOSValidation.NoiseMatchesNgspice47` | `tests/devices/vdmos/test_vdmos_compare.cpp` |
+
+#### Y (TXL)
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Txl.CardForms` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.LossyLine` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.MosDriver` | `tests/unit/test_txl.cpp` |
+| dc_op | `V` | `Txl.Subcircuit` | `tests/unit/test_txl.cpp` |
+| dc_op | `~` | `Txl.RunsAreIndependent` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.LossyLine` | `tests/unit/test_txl.cpp` |
+| dc_sweep | `V` | `Txl.MosDriver` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.CardForms` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.LineVariants` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.LosslessLine` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.LossyLine` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.MosDriver` | `tests/unit/test_txl.cpp` |
+| transient | `V` | `Txl.Subcircuit` | `tests/unit/test_txl.cpp` |
+| transient | `~` | `Txl.RunsAreIndependent` | `tests/unit/test_txl.cpp` |
+| ac | `V` | `Txl.HighResistanceLineBecomesPiSections` | `tests/unit/test_txl.cpp` |
 

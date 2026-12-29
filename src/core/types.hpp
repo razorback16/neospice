@@ -146,6 +146,11 @@ struct IntegratorCtx {
     // DCtran calls CKTop, so OPtran inside the transient operating point
     // sees that value.
     double delmin = 0.0;
+    // CKTmaxStep. The transient drivers set it at the start of the run and
+    // limit every step by it. TXL and CPL lines lower it during a load when
+    // the step is longer than their delay (txlload.c, cplload.c), which is
+    // why a load may write it.
+    mutable double max_step = HUGE_VAL;
     // CKTbreak as the event transient and its OPtran share it: DCtran sets 1
     // before CKTop (dctran.c:195); OPtran clears it at every accepted point
     // and sets it when a permanent breakpoint cuts its step (optran.c:466,

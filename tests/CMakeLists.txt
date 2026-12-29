@@ -194,6 +194,9 @@ add_executable(neospice_tests
     unit/test_native_passive47.cpp
     unit/test_tra47.cpp
     unit/test_ltra47.cpp
+    unit/test_cpl.cpp
+    unit/test_txl.cpp
+    unit/test_urc.cpp
     framework/ngspice_runner.cpp
     framework/comparator.cpp
     framework/evt_trace.cpp

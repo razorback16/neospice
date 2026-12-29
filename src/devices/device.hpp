@@ -36,9 +36,9 @@ class Circuit;  // forward decl for declare_internal_nodes
 enum class NgspiceDeviceType {
     unknown,
     asrc, bjt, bsim1, bsim2, bsim3, bsim3v0, bsim3v1, bsim3v32, b4soi, bsim4, bsim4v5,
-    bsim4v6, bsim4v7, cap, cccs, ccvs, csw, dio, hfeta, hfet2, hicum2, hsm2,
+    bsim4v6, bsim4v7, cap, cccs, ccvs, cpl, csw, dio, hfeta, hfet2, hicum2, hsm2,
     hsmhv, hsmhv2, ind, mut, isrc, jfet, jfet2, ltra, mes, mos1, mos2, mos3, mos6, mos9,
-    res, sw, tra, vbic, vccs, vcvs, vsrc, vdmos,
+    res, sw, tra, txl, urc, vbic, vccs, vcvs, vsrc, vdmos,
     // XSPICE code models the front end lowers cards to.
     xspice_spice2poly,  // POLY E/F/G/H
     xspice_pwl,         // E/G TABLE
@@ -225,6 +225,20 @@ public:
     /// index and advance `next` by extra_vars().
     virtual void assign_branch_index(int32_t& /*next*/) {}
     virtual std::vector<std::string> output_currents() const { return {}; }
+
+    /// The current unknowns of a device with several of them (the lines O, Y
+    /// and P), as the results publish them: the suffix that follows the
+    /// instance name ("#i1", "#branch1") and the variable.
+    virtual std::vector<std::pair<std::string, int32_t>> published_port_currents() const {
+        return {};
+    }
+
+    /// Called when a transient run (or the pseudo-transient of an operating
+    /// point) starts, before its first load. A line empties its history.
+    virtual void start_transient() {}
+
+    /// Why the device cannot take part in a small-signal analysis, or null.
+    virtual const char* no_ac_load_reason() const { return nullptr; }
 
     /// Return the MNA branch variable index for devices that carry an extra
     /// branch current variable (voltage sources, inductors, controlled

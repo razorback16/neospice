@@ -45,6 +45,9 @@
 #include <optional>
 #include "devices/tline.hpp"
 #include "devices/ltra.hpp"
+#include "devices/cpl.hpp"
+#include "devices/txl.hpp"
+#include "devices/urc.hpp"
 #include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
 #include <functional>
@@ -77,6 +80,10 @@ static void card_error(const char* fmt, ...) {
 }
 
 static void refuse_event_instances(const ParseState& state);
+static void parse_urc_card(ParseState& state, const TokenizedLine& line, const ModelCard* model);
+using ModelFinder = std::function<const ModelCard*(const std::string&)>;
+static void parse_txl_card(ParseState& state, const TokenizedLine& line, const ModelFinder& find);
+static void parse_cpl_card(ParseState& state, const TokenizedLine& line, const ModelFinder& find);
 static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line);
 
 // A card at the top level of a file read through .include or .lib. If it
@@ -103,7 +110,9 @@ struct CardCheckpoint {
     int32_t nodes = 0;
     std::size_t devices = 0;
     std::size_t ccvs = 0, cccs = 0, poly_ccvs = 0, poly_cccs = 0, coupled = 0;
-    std::size_t vswitches = 0, cswitches = 0, ltras = 0, asrcs = 0;
+    std::size_t vswitches = 0, cswitches = 0, ltras = 0, urcs = 0, asrcs = 0;
+    std::size_t txls = 0;
+    std::size_t cpls = 0;
     std::unordered_map<char, std::size_t> parsed;
 };
 } // namespace
@@ -131,6 +140,9 @@ static CardCheckpoint card_checkpoint(const ParseState& state) {
     cp.vswitches = state.deferred_vswitches.size();
     cp.cswitches = state.deferred_cswitches.size();
     cp.ltras = state.deferred_ltras.size();
+    cp.urcs = state.deferred_urcs.size();
+    cp.txls = state.deferred_txls.size();
+    cp.cpls = state.deferred_cpls.size();
     cp.asrcs = state.deferred_asrcs.size();
     for (const auto& [prefix, elements] : state.parsed_elements)
         cp.parsed[prefix] = elements.size();
@@ -153,6 +165,9 @@ static bool restore_card_checkpoint(ParseState& state, const CardCheckpoint& cp)
     truncate_to(state.deferred_vswitches, cp.vswitches);
     truncate_to(state.deferred_cswitches, cp.cswitches);
     truncate_to(state.deferred_ltras, cp.ltras);
+    truncate_to(state.deferred_urcs, cp.urcs);
+    truncate_to(state.deferred_txls, cp.txls);
+    truncate_to(state.deferred_cpls, cp.cpls);
     truncate_to(state.deferred_asrcs, cp.asrcs);
     for (auto& [prefix, elements] : state.parsed_elements) {
         const auto it = cp.parsed.find(prefix);
@@ -3625,7 +3640,7 @@ static bool mif_poly_card(const std::vector<std::string>& tokens, char type) {
 //     (inp2k.c), T its 4 nodes (inp2t.c). E and G read the linear control
 //     nodes with INPgetNetTok too (NodeAtomScanner::Rule::NetTok below).
 //     An E, F, G or H POLY card is read by MIFgettok (mif_poly_card).
-//   D Q J Z M S W O U Y and the other model cards: name, nodes and model.
+//   D Q J Z M S W O U Y P and the other model cards: name, nodes and model.
 // The 47 front end finds the model of a card by white-space tokens before
 // INP2x runs: inp_rem_unused_models (frontend/inpcom.c:9552) takes the token
 // after get_number_terminals white-space fields (get_model_name, inpcom.c:
@@ -3694,6 +3709,7 @@ static void read_device_card_heads(ParseState& state) {
         case 'j': case 'z': case 'u': fields = 4; h.model_card = true; break;
         case 'w': fields = 4; h.model_card = true; break;
         case 's': case 'o': case 'y': fields = 5; h.model_card = true; break;
+        case 'p': fields = std::numeric_limits<int>::max(); h.model_card = true; break;
         case 'm': fields = 8; h.model_card = true; break;
         default: fields = 1; h.model_card = true; break;
         }
@@ -3725,9 +3741,10 @@ static void read_device_card_heads(ParseState& state) {
                      : read_net_tok_head(tokens, fields);
     }
 
-    // Only a split R, C, L or model card reads `named` below.
+    // Only a split R, C, L or model card reads `named` below. On a P card
+    // get_number_terminals counts every token up to the model.
     const auto checked = [](const Head& h) {
-        return h.device && h.read.split &&
+        return h.device && h.read.split && h.type != 'p' &&
                (h.model_card || h.type == 'r' || h.type == 'c' || h.type == 'l');
     };
     const bool any_checked = std::any_of(heads.begin(), heads.end(), checked);
@@ -3765,6 +3782,292 @@ static void read_device_card_heads(ParseState& state) {
         }
         line.tokens = std::move(h.read.tokens);
     }
+}
+
+// The fields of a card from token `first`; '=' separates like a space.
+static std::vector<std::string> card_words(const std::vector<std::string>& tokens,
+                                           std::size_t first) {
+    std::vector<std::string> words;
+    for (std::size_t i = first; i < tokens.size(); ++i) {
+        const std::string& token = tokens[i];
+        const std::size_t eq = token.find('=');
+        if (eq == std::string::npos) {
+            words.push_back(token);
+            continue;
+        }
+        if (eq > 0) words.push_back(token.substr(0, eq));
+        if (eq + 1 < token.size()) words.push_back(token.substr(eq + 1));
+    }
+    return words;
+}
+
+// A number, or an expression in braces or quotes as numparam writes its value
+// into the card.
+static double card_number(const ParseState& state, const std::string& text) {
+    if (text.size() >= 2 && ((text.front() == '{' && text.back() == '}') ||
+                             (text.front() == '\'' && text.back() == '\'')))
+        return spliced_numparam_value(
+            eval_expression(text.substr(text.front() == '{' ? 0 : 1,
+                                        text.size() - (text.front() == '{' ? 0 : 2)),
+                            state.params));
+    return parse_spice_number(text);
+}
+
+// Uname <node> <node> <node> <model> [l=<val>] [n=<val>] (ngspice 47 inp2u.c).
+static void parse_urc_card(ParseState& state, const TokenizedLine& line, const ModelCard* model) {
+    const auto& tokens = line.tokens;
+    if (tokens.size() < 5)
+        card_error("Line %d: %s: a U card needs three nodes and a URC model", line.line_number,
+                   tokens[0].c_str());
+    ParseState::DeferredUrc u;
+    u.name = tokens[0];
+    u.pos = state.node_raw(tokens[1]);
+    u.neg = state.node_raw(tokens[2]);
+    u.gnd = state.node_raw(tokens[3]);
+    if (model == nullptr)
+        card_error("Line %d: %s: Unable to find definition of model %s", line.line_number,
+                   tokens[0].c_str(), tokens[4].c_str());
+    if (to_lower(model->type) != "urc")
+        card_error("Line %d: %s: incorrect model type: model '%s' is of type '%s', not URC",
+                   line.line_number, tokens[0].c_str(), tokens[4].c_str(), model->type.c_str());
+    u.model_name = to_lower(tokens[4]);
+    if (!state.urc_models.count(u.model_name))
+        state.urc_models.emplace(u.model_name, to_urc_model(*model));
+    u.designator_pos = line.designator_pos;
+
+    // INPdevParse: an optional leading number, which INP2U ignores, then
+    // "keyword value" pairs of URCpTable.
+    const std::vector<std::string> words = card_words(tokens, 5);
+    const auto number = [&](const std::string& text) { return card_number(state, text); };
+    std::size_t i = 0;
+    if (i < words.size()) {
+        try {
+            number(words[i]);
+            ++i;
+        } catch (const ParseError&) {
+        }
+    }
+    for (; i < words.size(); ++i) {
+        const std::string key = to_lower(words[i]);
+        if (key == "pos_node" || key == "neg_node" || key == "gnd")
+            card_error("Line %d: %s: no such parameter on this device or parameter is missing",
+                       line.line_number, tokens[0].c_str());
+        if (key != "l" && key != "n")
+            card_error("Line %d: %s: unknown parameter (%s)", line.line_number, tokens[0].c_str(),
+                       key.c_str());
+        const double value = i + 1 < words.size() ? number(words[++i]) : 0.0;
+        if (key == "l") {
+            u.length = value;
+        } else {
+            // INPgetValue, IF_INTEGER.
+            u.lumps = static_cast<int>(std::floor(0.5 + value));
+            u.lumps_given = true;
+        }
+    }
+    state.deferred_urcs.push_back(std::move(u));
+}
+
+// INPdomodel (inpdomod.c) reads a .model card of type TXL as a CPL model when
+// R/L, or R when L is zero, is in this range.
+static double txl_ratio(const TxlModel& model) {
+    return model.l != 0.0 ? model.r / model.l : model.r;
+}
+static bool txl_runs_as_cpl(const TxlModel& model) {
+    const double ratio = txl_ratio(model);
+    return ratio > 1.6e9 && ratio <= 1.6e10;
+}
+
+// Yname <node> <gnode> <node> <gnode> <model> [len=<val>] (ngspice 47
+// inp2y.c). The two gnodes become circuit nodes, but the line does not
+// connect to them.
+static void parse_txl_card(ParseState& state, const TokenizedLine& line, const ModelFinder& find) {
+    const auto& tokens = line.tokens;
+    if (tokens.size() < 6)
+        card_error("Line %d: %s: model name is not found: a Y card needs four nodes and a TXL "
+                   "model",
+                   line.line_number, tokens[0].c_str());
+    const ModelCard* model = find(to_lower(tokens[5]));
+    // INP2Y hands the card to INP2P when the model is a CPL model.
+    if (model != nullptr && to_lower(model->type) == "txl" &&
+        txl_runs_as_cpl(to_txl_model(*model))) {
+        parse_cpl_card(state, line, find);
+        return;
+    }
+    ParseState::DeferredTxl y;
+    y.name = tokens[0];
+    y.designator_pos = line.designator_pos;
+    y.pos = state.node_raw(tokens[1]);
+    const int32_t gnode = state.node_raw(tokens[2]);
+    y.neg = state.node_raw(tokens[3]);
+    state.node_raw(tokens[4]);
+    if (model == nullptr)
+        card_error("Line %d: %s: Unable to find definition of model %s", line.line_number,
+                   tokens[0].c_str(), tokens[5].c_str());
+    if (to_lower(model->type) != "txl")
+        card_error("Line %d: %s: incorrect model type: model '%s' is of type '%s', not TXL",
+                   line.line_number, tokens[0].c_str(), tokens[5].c_str(), model->type.c_str());
+    const std::string key = to_lower(tokens[5]);
+    auto& shared = state.txl_models[key];
+    if (!shared) shared = std::make_shared<const TxlModel>(to_txl_model(*model));
+    y.model = shared;
+    y.model_name = key;
+    // INP2Y reads LEN only as the first field after the model and ignores
+    // every other field.
+    const std::vector<std::string> words = card_words(tokens, 6);
+    if (words.size() > 1 && to_lower(words[0]) == "len") {
+        y.length = card_number(state, words[1]);
+        y.length_given = true;
+    }
+
+    const double ratio = txl_ratio(*shared);
+    const double length = y.length_given ? y.length : shared->length;
+    if (length == 0.0 || shared->r == 0.0 || shared->l == 0.0 || !(ratio > 1.6e10)) {
+        state.deferred_txls.push_back(std::move(y));
+        return;
+    }
+
+    // INP2Y: a line of high resistance becomes three pi sections of default
+    // resistors and capacitors. 47 gives each resistor 3/(R*length) ohms, the
+    // conductance of a third of the line; its resistance is R*length/3.
+    const double res = shared->r * length / 3.0;
+    const double cap = shared->c * length / 6.0;
+    std::string full = tokens[0];
+    if (y.designator_pos != 0) full = full.substr(y.designator_pos, 1) + "." + full;
+    const auto make_node = [&](const char* prefix) {
+        return static_cast<int32_t>(state.ckt.node(prefix + to_lower(full)));
+    };
+    const auto add = [&](std::unique_ptr<Device> dev, const char* model_key) {
+        set_model_setup_order(state, *dev, model_key);
+        state.ckt.add_device(std::move(dev));
+    };
+    const auto resistor = [&](const char* prefix, int32_t a, int32_t b) {
+        add(std::make_unique<Resistor>(prefix + full, a, b, Resistor::clamp_given_resistance(res)),
+            "r:");
+    };
+    const auto capacitor = [&](const char* prefix, int32_t a, double value) {
+        add(std::make_unique<Capacitor>(prefix + full, a, gnode, value), "c:");
+    };
+    const int32_t inode1 = make_node("txlnd1");
+    resistor("txlres1", y.pos, inode1);
+    const int32_t inode2 = make_node("txlnd2");
+    resistor("txlres2", inode1, inode2);
+    resistor("txlres3", inode2, y.neg);
+    capacitor("txlcap1", y.pos, cap);
+    capacitor("txlcap2", inode1, cap * 2);
+    capacitor("txlcap3", inode2, cap * 2);
+    capacitor("txlcap4", y.neg, cap);
+}
+
+// The model of a P card: a CPL model, or a TXL model that INPdomodel reads as
+// a CPL model. Null when it is neither.
+static std::shared_ptr<const CplModel> cpl_model(ParseState& state, const std::string& key,
+                                                 const ModelCard& card) {
+    const std::string type = to_lower(card.type);
+    if (type != "cpl" && !(type == "txl" && txl_runs_as_cpl(to_txl_model(card)))) return nullptr;
+    auto& shared = state.cpl_models[key];
+    if (!shared) shared = std::make_shared<const CplModel>(to_cpl_model(card));
+    return shared;
+}
+
+// Pname <n1> .. <nN> <gnd> <n1'> .. <nN'> <gnd'> <model> [len=<val>] (ngspice
+// 47 inp2p.c). The number of fields before LEN or LENGTH gives N. The ground
+// nodes become circuit nodes, but the lines do not connect to them.
+static void parse_cpl_card(ParseState& state, const TokenizedLine& line, const ModelFinder& find) {
+    const auto& tokens = line.tokens;
+    const std::vector<std::string> words = card_words(tokens, 1);
+    const auto is_length = [&](std::size_t i) {
+        if (i >= words.size()) return false;
+        const std::string word = to_lower(words[i]);
+        return word == "length" || word == "len";
+    };
+    std::size_t count = 0;
+    while (count < words.size() && !is_length(count)) ++count;
+    const std::size_t num = count < 4 ? 0 : (count - 2) / 2;
+    const std::size_t model_field = 2 * num + 2;
+    if (words.size() <= model_field)
+        card_error("Line %d: %s: model name is not found: a P card needs the nodes and the ground "
+                   "of each end and a CPL model",
+                   line.line_number, tokens[0].c_str());
+    ParseState::DeferredCpl p;
+    p.name = tokens[0];
+    p.designator_pos = line.designator_pos;
+    for (std::size_t i = 0; i < num; ++i) p.pos.push_back(state.node_raw(words[i]));
+    state.node_raw(words[num]);
+    for (std::size_t i = 0; i < num; ++i) p.neg.push_back(state.node_raw(words[num + 1 + i]));
+    state.node_raw(words[2 * num + 1]);
+
+    p.model_name = to_lower(words[model_field]);
+    const ModelCard* card = find(p.model_name);
+    if (card == nullptr)
+        card_error("Line %d: %s: Unable to find definition of model %s", line.line_number,
+                   tokens[0].c_str(), words[model_field].c_str());
+    p.model = cpl_model(state, p.model_name, *card);
+    if (!p.model)
+        card_error("Line %d: %s: incorrect model type: model '%s' is of type '%s', not CPL",
+                   line.line_number, tokens[0].c_str(), words[model_field].c_str(),
+                   card->type.c_str());
+    // INP2P reads the length only right after the model and ignores every
+    // other field there.
+    if (is_length(model_field + 1) && model_field + 2 < words.size()) {
+        p.length = card_number(state, words[model_field + 2]);
+        p.length_given = true;
+    }
+    state.deferred_cpls.push_back(std::move(p));
+}
+
+// CPLsetup of every CPL device. A parameter set it refuses ends the run, also
+// for a card of library text.
+static void build_cpl_lines(ParseState& state) {
+    for (auto& p : state.deferred_cpls) {
+        auto lines = std::make_unique<CplLine>(p.name, std::move(p.pos), std::move(p.neg),
+                                               p.length_given, p.length, p.model);
+        lines->set_designator_pos(p.designator_pos);
+        set_model_setup_order(state, *lines, "p:" + p.model_name);
+        state.ckt.add_device(std::move(lines));
+    }
+    state.deferred_cpls.clear();
+}
+
+// TXLsetup of every TXL line. A parameter set it refuses ends the run, also
+// for a card of library text.
+static void build_txl_lines(ParseState& state) {
+    for (const auto& y : state.deferred_txls) {
+        auto line = std::make_unique<TxlLine>(y.name, y.pos, y.neg, y.length_given, y.length,
+                                              y.model);
+        line->set_designator_pos(y.designator_pos);
+        set_model_setup_order(state, *line, "y:" + y.model_name);
+        state.ckt.add_device(std::move(line));
+    }
+    state.deferred_txls.clear();
+}
+
+// The elements of the URC lines. ngspice 47 builds them in URCsetup, which
+// runs before the setup of every other device type and after .nodeset and .ic
+// are read: their nodes follow the nodes of the deck and come before the
+// current equations. URCsetup walks its lists of models and instances from
+// the last created one (CKTmodCrt and CKTcrtElt link at the head).
+static void expand_urc_lines(ParseState& state) {
+    auto& lines = state.deferred_urcs;
+    if (lines.empty()) return;
+    std::unordered_map<std::string, int> model_order;
+    for (const auto& u : lines)
+        model_order.emplace(u.model_name, static_cast<int>(model_order.size()));
+    std::reverse(lines.begin(), lines.end());
+    std::stable_sort(lines.begin(), lines.end(), [&](const auto& a, const auto& b) {
+        return model_order.at(a.model_name) > model_order.at(b.model_name);
+    });
+    for (const auto& u : lines) {
+        auto line = std::make_unique<UrcLine>(u.name, u.pos, u.neg, u.gnd, u.length, u.lumps,
+                                              u.lumps_given, u.model_name,
+                                              state.urc_models.at(u.model_name));
+        line->set_designator_pos(u.designator_pos);
+        line->expand(state.ckt, [&](Device& dev, const std::string& model_key) {
+            set_model_setup_order(state, dev, model_key);
+            dev.set_designator_pos(u.designator_pos);
+        });
+        state.ckt.add_device(std::move(line));
+    }
+    lines.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -5154,7 +5457,28 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         ": digital interface device '" + tokens[0] +
                         "' (PSpice N device) is not supported. See docs/capabilities.md.");
                 }
-                if (elem_type == 'u' && is_digital_primitive_card(tokens)) {
+                // INP2U: the model follows the three nodes. ngspice 47
+                // translates only the digital U cards of a subcircuit whose
+                // elements are all digital (u_instances, inpcompat.c); every
+                // other U card is a URC line.
+                if (elem_type == 'u') {
+                    const ModelCard* model =
+                        tokens.size() > 4 ? ensure_model(state, to_lower(tokens[4])) : nullptr;
+                    if ((model != nullptr && to_lower(model->type) == "urc") ||
+                        !is_digital_primitive_card(tokens)) {
+                        parse_urc_card(state, line, model);
+                        continue;
+                    }
+                }
+                if (elem_type == 'y' || elem_type == 'p') {
+                    const auto find = [&](const std::string& name) {
+                        return ensure_model(state, name);
+                    };
+                    if (elem_type == 'y') parse_txl_card(state, line, find);
+                    else parse_cpl_card(state, line, find);
+                    continue;
+                }
+                if (elem_type == 'u') {
                     throw UnsupportedInputError(
                         "Line " + std::to_string(line.line_number) +
                         ": digital primitive '" + tokens[0] + "' (" + tokens[1] +
@@ -5174,14 +5498,13 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 if (line.designator_pos + 1 == first.size() &&
                     !std::isprint(static_cast<unsigned char>(elem_type)))
                     continue;
-                // ngspice 47 builds these device types (inppas2.c); neospice
+                // ngspice 47 builds this device type (inppas2.c); neospice
                 // has no implementation, so the deck cannot run as written.
-                // 47 needs a .model for each of them (inp2n.c "could not find
-                // a valid modelname", inp2p.c and inp2y.c "model name is not
-                // found", inp2u.c INPgetMod). A card that names no defined
-                // model is one 47 cannot build either, so it is an ordinary
-                // card error rather than missing neospice support.
-                static const std::string unimplemented = "npuy";
+                // 47 needs a .model for it (inp2n.c "could not find a valid
+                // modelname"). A card that names no defined model is one 47
+                // cannot build either, so it is an ordinary card error rather
+                // than missing neospice support.
+                static const std::string unimplemented = "n";
                 if (unimplemented.find(elem_type) != std::string::npos) {
                     const std::string message =
                         "Line " + std::to_string(line.line_number) +
@@ -7595,6 +7918,9 @@ void NetlistParser::pass3_resolve_deferred(ParseState& state) {
     }
 
     apply_node_parm_cards(state);
+    build_txl_lines(state);
+    build_cpl_lines(state);
+    expand_urc_lines(state);
 }
 
 // Helper: case-insensitive prefix test starting at offset `off` in `s`.

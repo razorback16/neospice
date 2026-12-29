@@ -624,10 +624,10 @@ const LibraryTextCase kLibraryTextCases[] = {
      "unknown parameter (coupling)", "invalid coupling coefficient"},
     {"r_prose", "Rated values at the time zero", "mal formed resistor instance",
      "mal formed resistor instance", "mal formed resistor instance"},
-    // A device type neospice does not implement, naming no .model: 47 cannot
-    // build it either.
     {"y_prose", "Your model here", "model name is not found", "too few nodes",
-     "has type 'y'"},
+     "model name is not found"},
+    {"p_prose", "please see the note", "Unable to find definition of model note",
+     "Unable to find definition of model note", "Unable to find definition of model note"},
 };
 
 // ngspice 47 produced no operating point for the deck.
@@ -682,11 +682,12 @@ TEST(InputErrorParity, TopLevelLibraryTextTolerated) {
 }
 
 // A card neospice cannot simulate is never ignored, because ngspice 47 may
-// build it: here a URC line with its model, at the top level of an included
-// file. 47 solves this deck; neospice rejects it rather than drop the device.
+// build it: here a URC line whose model has a TEMPER expression, at the top
+// level of an included file. 47 solves this deck; neospice rejects it rather
+// than drop the device.
 TEST(InputErrorParity, UnsupportedLibraryCardStaysFatal) {
     write_file("lib_urc_47.lib", ".subckt div a b\nR1 a b 1k\nR2 b 0 3k\n.ends\n"
-                                 "U1 n2 0 0 urcm l=1u\n.model urcm urc\n");
+                                 "U1 n2 0 0 urcm l=1u\n.model urcm urc rperl={1000+0*temper}\n");
     const auto path = write_deck("lib_urc", "unsupported library card\n.include lib_urc_47.lib\n"
                                             "V1 n1 0 1\nX1 n1 n2 div\n.op\n.end\n");
     EXPECT_NE(ngspice47_batch(path).find("Node                                  Voltage"),
@@ -696,7 +697,7 @@ TEST(InputErrorParity, UnsupportedLibraryCardStaysFatal) {
         auto ckt = sim.load(path);
         ADD_FAILURE() << "neospice dropped a URC card ngspice 47 builds";
     } catch (const ParseError& e) {
-        EXPECT_NE(std::string(e.what()).find("has type 'u'"), std::string::npos) << e.what();
+        EXPECT_NE(std::string(e.what()).find("temperature expressions on URC models"), std::string::npos) << e.what();
     }
 }
 

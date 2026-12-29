@@ -81,6 +81,22 @@ void restore_state0(Circuit& ckt, const StateCheckpoint& saved) {
     if (n > 0) std::copy_n(saved.state0.data(), n, ckt.state0());
 }
 
+// CKTmaxStep during OPtran. The caller's value comes back when OPtran ends
+// (optran.c:361-363, 485).
+class MaxStepScope {
+public:
+    MaxStepScope(IntegratorCtx& ctx, double max_step) : ctx_(ctx), saved_(ctx.max_step) {
+        ctx.max_step = max_step;
+    }
+    ~MaxStepScope() { ctx_.max_step = saved_; }
+    MaxStepScope(const MaxStepScope&) = delete;
+    MaxStepScope& operator=(const MaxStepScope&) = delete;
+
+private:
+    IntegratorCtx& ctx_;
+    double saved_;
+};
+
 void enable_optran_devices(Circuit& ckt, double dt, int method) {
     for (auto& dev : ckt.devices()) {
         if (auto* cap = dynamic_cast<Capacitor*>(dev.get())) {
@@ -95,6 +111,8 @@ void enable_optran_devices(Circuit& ckt, double dt, int method) {
             tl->set_transient(true);
         } else if (auto* ltl = dynamic_cast<LossyTransmissionLine*>(dev.get())) {
             ltl->set_transient(true);
+        } else {
+            dev->start_transient();
         }
     }
 }
@@ -932,6 +950,7 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
     const int method = (opts.method == "gear") ? 1 : 0;
     // optran.c:363: CKTmaxStep = CKTstep = opstepsize.
     const double max_step = op_step;
+    const MaxStepScope step_limit(ckt.integrator_ctx, max_step);
     const double delmin = ckt.integrator_ctx.delmin;
     const double min_break = opts.minbreak != 0.0 ? opts.minbreak : 10.0 * delmin;
     host.step = op_step;
@@ -1032,7 +1051,7 @@ NewtonResult transient_operating_point_events(Circuit& ckt, ISolver& solver,
         if (almost_equal_ulps(optime, op_final, 100)) return finish(true, event::kOk);
 
         // resume (optran.c:497-600)
-        delta = std::min(delta, max_step);
+        delta = std::min(delta, ckt.integrator_ctx.max_step);
         if (almost_equal_ulps(optime, mif.breakpoint.last, 100)) order = 1;
         if (almost_equal_ulps(optime, opbreaks[0], 100) || opbreaks[0] - optime <= delmin) {
             order = 1;
@@ -1235,6 +1254,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
 
     const int method = (opts.method == "gear") ? 1 : 0;
     const double dt_max = op_step;
+    const MaxStepScope step_limit(ckt.integrator_ctx, dt_max);
     // OPtran sets CKTmaxStep to its step but keeps the circuit's CKTdelmin:
     // 0 under .op, .dc, .ac, .tf and .pz, and 1e-11 * the .tran CKTmaxStep
     // in the transient operating point (IntegratorCtx::delmin).
@@ -1291,7 +1311,7 @@ NewtonResult transient_operating_point(Circuit& ckt, ISolver& solver,
 
     accept_optran_random_sources(ckt, saved_time, min_break, op_step);
     for (int step = 0; step < kMaxOptranSteps && time < op_final - 1e-18; ) {
-        dt = std::min(dt, dt_max);
+        dt = std::min(dt, ckt.integrator_ctx.max_step);
         // optran.c:582-586: CKTbreak for a step cut at the final time.
         if (ckt.random_generator() && time + dt > op_final)
             ckt.integrator_ctx.ckt_break = true;

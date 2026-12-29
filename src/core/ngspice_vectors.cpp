@@ -42,9 +42,9 @@ std::vector<NgspiceVector> ngspice_vectors(const Circuit& ckt) {
                 branch_names[brs[k]] = names[k];
             continue;
         }
-        if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get())) {
-            for (const auto& [suffix, br] : ltra->published_port_currents())
-                if (br >= 0) branch_names[br] = vector_name(ltra->branch_current_key(), suffix.substr(1));
+        if (const auto ports = dev->published_port_currents(); !ports.empty()) {
+            for (const auto& [suffix, br] : ports)
+                if (br >= 0) branch_names[br] = vector_name(dev->branch_current_key(), suffix.substr(1));
             continue;
         }
         if (dev->branch_index() >= 0)
@@ -64,8 +64,12 @@ std::vector<NgspiceVector> ngspice_vectors(const Circuit& ckt) {
 
 bool uses_ngspice_vectors(const Circuit& ckt) {
     if (ckt.has_event_instances()) return true;
-    for (const auto& dev : ckt.devices())
-        if (dynamic_cast<const XspiceHybridDevice*>(dev.get())) return true;
+    for (const auto& dev : ckt.devices()) {
+        const NgspiceDeviceType type = dev->ngspice_device_type();
+        if (type == NgspiceDeviceType::txl || type == NgspiceDeviceType::cpl ||
+            dynamic_cast<const XspiceHybridDevice*>(dev.get()))
+            return true;
+    }
     return false;
 }
 

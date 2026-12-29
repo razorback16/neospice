@@ -349,9 +349,8 @@ public:
         for (const auto& dev : ckt.devices()) {
             if (dynamic_cast<const XspiceHybridDevice*>(dev.get())) continue;
             add_sweep_slot(dev->branch_index(), dev->branch_current_key());
-            if (auto* ltra = dynamic_cast<const LossyTransmissionLine*>(dev.get()))
-                for (const auto& [suffix, br] : ltra->published_port_currents())
-                    add_sweep_slot(br, ltra->branch_current_key(suffix));
+            for (const auto& [suffix, br] : dev->published_port_currents())
+                add_sweep_slot(br, dev->branch_current_key(suffix));
         }
         // The MIFsetup branches of the XSPICE MIF devices under their raw-file
         // labels: i(<name>), v(<name>#ibranch_<c>_<p>).
