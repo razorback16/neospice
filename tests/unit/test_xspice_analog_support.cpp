@@ -227,7 +227,7 @@ TEST(XspiceAnalogSupport, EveryModelIsListed) {
         EXPECT_EQ(xspice_analog::make_model(name) != nullptr, xspice_analog::has_translation(name));
         ++listed;
     }
-    EXPECT_EQ(listed, 42);
+    EXPECT_EQ(listed, 44);
     EXPECT_FALSE(xspice_analog::is_analog_model("d_nand"));
     EXPECT_FALSE(xspice_analog::has_translation(""));
 }

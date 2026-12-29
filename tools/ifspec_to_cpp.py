@@ -6,7 +6,7 @@ information cmpp emits in writ_ifs.c (MIFconnTable, MIFparamTable,
 MIFinst_varTable).  The generated file is src/event/models/ifspec_tables.cpp
 (--set digital, the default).  --set lowered writes
 src/parser/xspice_lowered_specs.cpp: spice2poly and the analog code models of
-xspice/icm/analog, xspice/icm/xtradev and xspice/icm/tlines.
+xspice/icm/analog, xspice/icm/xtradev, xspice/icm/table and xspice/icm/tlines.
 
 Usage:
     ifspec_to_cpp.py [--ngspice-src DIR] [--set digital|lowered] [--out FILE]
@@ -44,11 +44,12 @@ _ANALOG = ('climit divide d_dt gain hyst ilimit int limit mult multi_input_pwl o
            'slew square summer xfer s_xfer triangle file_source delay pwlts astate ota').split()
 _XTRADEV = ('aswitch capacitor cmeter core inductor lcouple lmeter potentiometer zener memristor '
             'sidiode pswitch seegenerator').split()
+_TABLE = [('table2d', 'table/table2D'), ('table3d', 'table/table3D')]
 _TLINES = 'mlin tline cpline cpmlin msopen'.split()
 LOWERED_MODELS = ([('spice2poly', 'spice2poly/icm_spice2poly')] +
                   [(m, 'analog/' + m) for m in _ANALOG] +
                   [(m, 'xtradev/' + m) for m in _XTRADEV] +
-                  [(m, 'tlines/' + m) for m in _TLINES])
+                  _TABLE + [(m, 'tlines/' + m) for m in _TLINES])
 LOWERED_OUT = REPO / 'src/parser/xspice_lowered_specs.cpp'
 
 

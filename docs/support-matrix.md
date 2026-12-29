@@ -92,6 +92,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_xspice_analog_state.cpp`
 - `tests/unit/test_xspice_analog_support.cpp`
 - `tests/unit/test_xspice_analog_switches.cpp`
+- `tests/unit/test_xspice_analog_table_models.cpp`
 - `tests/unit/test_xspice_analog_tables.cpp`
 - `tests/unit/test_xspice_analog_tlines.cpp`
 - `tests/unit/test_xspice_analog_xtradev.cpp`
