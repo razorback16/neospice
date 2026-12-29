@@ -266,7 +266,7 @@ void BSIM2Device::evaluate(const std::vector<double>& voltages,
     inst_.B2nextInstance = nullptr;
     model_->B2nextModel  = nullptr;
     int rc = B2load(model_, &ckt);
-    // ngspice 47 b3v0cvtest.c (B2convTest), which NIconvTest runs once the
+    // ngspice 47 b2cvtest.c (B2convTest), which NIconvTest runs once the
     // node voltages have converged. It reads CKTrhsOld (the iterate this load
     // used), the state0 voltages and the instance currents and conductances;
     // NIiter changes none of them between CKTload and NIconvTest, so running it
