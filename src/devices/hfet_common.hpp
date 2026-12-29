@@ -18,6 +18,10 @@ struct ParsedHFET : ParsedElement {
     /// TEMP and DTEMP from the element line, applied through the instance
     /// table (INPdevParse); a level without them rejects the card.
     std::vector<std::pair<std::string, double>> instance_options;
+    /// Element parameters only MESA's instance table has (TD and TS).
+    std::vector<std::pair<std::string, double>> mesa_options;
+    /// The element line gave IC=; only MES and the HFETs accept it.
+    bool ic_vector_given = false;
 };
 
 std::unique_ptr<ParsedElement> parse_hfet_element(

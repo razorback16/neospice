@@ -129,18 +129,15 @@ TEST_F(Ngspice47AuditTest, ZCardDeviceFollowsLevelOnly) {
     EXPECT_TRUE(cmp.passed) << cmp.worst_signal << " " << cmp.worst_error;
 }
 
-TEST_F(Ngspice47AuditTest, ZCardMesaLevelsAreUnsupported) {
+// LEVEL 2 to 4 of an NMF card is the MESA model (values against 47 are in
+// test_mesa_compare); 47 rejects every other level.
+TEST_F(Ngspice47AuditTest, ZCardMesaLevelsRun) {
     for (const char* level : {"2", "3", "4"}) {
         SCOPED_TRACE(level);
         const std::string deck = std::string("x\nVD d 0 1\nZ1 d 0 0 MM\n.model MM nmf level=") +
                                  level + "\n.op\n.end\n";
-        try {
-            sim_.parse(deck);
-            ADD_FAILURE() << "LEVEL " << level << " must not be simulated as another model";
-        } catch (const ParseError& error) {
-            EXPECT_NE(std::string(error.what()).find("MESA is not implemented"), std::string::npos)
-                << error.what();
-        }
+        auto ckt = sim_.parse(deck);
+        EXPECT_NO_THROW(sim_.run_dc(ckt));
     }
     EXPECT_THROW(sim_.parse("x\nVD d 0 1\nZ1 d 0 0 MM\n.model MM nhfet level=7\n.op\n.end\n"),
                  ParseError);

@@ -66,6 +66,11 @@ for `pwrs`, the PSpice definition of the function.
   overlap factor (CGSO) to the gate-drain capacitance, a copy of the `CAPGS`
   case, while `MOS6load` charges the gate-drain overlap with CGDO. neospice
   reports the capacitance the model uses. [Detail](#mos6).
+- **MESA `INVERSE` carried to later instances.** `MESAload` declares `inverse`
+  once for the whole call (`mesaload.c:90`) and sets it when VDS < 0
+  (`mesaload.c:309-312`), but never clears it, so every later instance of the
+  call is evaluated with drain and source exchanged. neospice evaluates each
+  instance from the forward direction. [Detail](#mesa).
 - **`.options defas`.** `OPT_DEFAS` in `cktsopt.c:111-113` stores its value as
   the drain default, so 47 loses the source default and overwrites `defad`;
   neospice sets each area from its own option. A deck with `AD` and `AS` on
@@ -1549,6 +1554,106 @@ cd, and the tests compare it with a 47 CLI whose `b2noi.c` reads
 `ckt->CKTstate0[inst->B2gm]` and `ckt->CKTstate0[inst->B2cd]`. 47 gives
 BSIM2 no distortion routine (`DEVdisto` is NULL). Not ported: `b2mask.c` (no
 model query). Tests: `tests/devices/bsim2/test_bsim2_compare.cpp`.
+
+### MESA
+
+A Z card whose NMF or PMF model has `LEVEL` 2, 3 or 4 is the MESA model
+(`inpdomod.c`), selected in `devices/hfet_common.cpp` as 47 does; `LEVEL` 0 and
+1 stay MES, 5 and 6 HFET1 and HFET2. Level 2 is the Ytterdal/Shur/Fjeldly
+model of `mesa1`, level 3 adds the second doping layer (`DU`, `NDU`, `TH`,
+`NDELTA`) and level 4 uses `EPSI` and `NMAX`.
+
+- **Instance table.** Only `L`, `W`, `M`, `ICVDS`, `ICVGS`, `TD`, `TS`, `DTEMP`
+  and `OFF` are instance parameters. 47 rejects `IC=`, `TEMP=`, `AREA=` and an
+  unlabeled leading value (`INP2Z` hands it to `AREA`) on a MESA element line;
+  neospice stops with a parse error for each.
+- **Temperatures.** `TD` and `TS` are in degrees Celsius. When they are not
+  given, `MESAsetup` sets them to `CKTtemp + DTEMP` at setup time, so a
+  `.dc temp` sweep moves the model but not the instance temperatures, while
+  `.temp` and `.options temp` before the run do. The model parameter `TF`
+  defaults to the setup temperature in the same way.
+- **Polarity.** MESA supports N type only. A PMF model, or an NHFET/PHFET card
+  of `LEVEL` 2 to 4, is reported ("Only nmf model type supported, set to nmf")
+  and runs as NMF.
+- **Internal nodes.** `RD`/`RS` (drain and source), `RG` (gate), `RI` and `RF`
+  (the two gate-channel nodes) create the internal nodes `MESAsetup` creates,
+  in its order; `RDI`, `RSI` and the temperature coefficients `RTC1`, `RTC2`
+  scale from the drain or source temperature as `mesatemp.c` does.
+- **AC.** With `DELFO` set the output conductance moves from `LAMBDA` to
+  `LAMBDAHF` around `FLO` (`mesaacl.c`), so the matrix depends on frequency;
+  neospice rebuilds it at each frequency, like HFET1 with `KAPPA`.
+- **No noise.** 47 registers no noise routine for MESA; the device adds no
+  source to a `.noise` analysis, in either program.
+- **Defect, not copied.** `MESAload` declares `inverse` at function scope
+  (`mesaload.c:90`) and sets it to TRUE when VDS < 0
+  (`mesaload.c:309-312`), but nothing sets it back to FALSE. The load covers
+  every MESA instance of the circuit in one call, so once an instance has
+  VDS < 0 in an iteration, each instance loaded after it in that call is
+  evaluated reversed: it gets VGD in place of VGS and the signs of its
+  current and capacitances flipped. The result depends on the instance order
+  and on the Newton path. Two instances in a deck whose depletion load loads
+  first (`tests/mesa/mesa.cir`, `mesa14.cir`) differ from neospice by up to
+  1e-13 relative in node voltages and 3e-10 relative in the gate current
+  (3e-17 A), because the load briefly sees VDS < 0 in early iterations. With
+  the defective path replicated, neospice reproduces both decks bit for bit.
+  neospice loads each instance on its own, so each starts forward. The tests
+  compare the same circuits in an order or topology where no instance loaded
+  earlier has VDS < 0 (`Mesa.NgspiceTestDecks`, `Mesa.SharedModelSeveralInstances`).
+- **Query.** `@z1[w]` multiplies `W` by `M`, as `mesaask.c` does, and the
+  current, conductance and charge queries scale by `M`. The charges
+  (`qgs`, `cqgs`, `qgd`, `cqgd`) come from the small-signal load; 47 runs it
+  after `.op` (`dcop.c:87`), so there they hold the capacitances, while after a
+  neospice `.op` they are 0. After `.ac` both agree.
+
+47's `tests/mesa` decks `mesa11`, `mesa13`, `mesa15`, `mesa21` and `mesgout`
+(its LEVEL 1 MES model) agree with neospice; `mesa` and `mesa14` agree up to
+the defect above. `mesa12.cir` and `mesa-12.cir` never finish in 47 (the
+transient operating point loops for more than 100 s); neospice reports that the
+operating point does not converge. Tests:
+`tests/devices/mesa/test_mesa_compare.cpp`.
+
+### SOI3
+
+An M card whose model has `LEVEL=60` is the SOI3 (STAG) model of Southampton
+University and DERA (`inpdomod.c`, case 60). The model type is `nsoi` or `psoi`;
+any other type name (`nmos`, `pmos`) is an unrecognized parameter, as in 47, and
+leaves the N type. The terminals are, in order, drain, front gate, source, back
+gate, body and thermal node (`SOI3names`). 47 leaves a terminal the line does not
+give at -1 and aborts in the sparse matrix (`spGetElement`), so neospice refuses a
+card with fewer than six terminals; seven are "too many nodes" as for any
+non-BSIMSOI model.
+
+- **Thermal network.** `SOI3setup` takes RT and CT from the instance or from the
+  model (`KOX`, `RTA`, `CTA`) and counts the nonzero values of `RT`, `RT1`..`RT4`
+  for the number of thermal time constants (one to five). With `RT=0` there is no
+  thermal network: a zero-voltage source holds the thermal node at 0 V and its
+  branch current is the `m1#branch` vector, published here as `i(m1)` (also in
+  `.dc`, `.ac` and `.tran`). The branch is a current variable, so Newton compares
+  it with ABSTOL and gmin does not reach it, as for a `CKTmkCur` node of 47.
+- **L and W.** `SOI3setup` computes the thermal area from `L` and `W` before
+  `SOI3temp` replaces missing ones with `.options defl` and `defw`. An instance
+  without `L`, `W` and `RT` therefore has an infinite thermal resistance in both
+  programs, the thermal node floats and the equation has more than one root: the
+  deck of `tests/devices/soi3` with neither gives a junction rise of 581 K in 47
+  and 557 K here. With `RT` given the defaults agree
+  (`Soi3.DefaultGeometry`).
+- **AC.** `SOI3acLoad` stamps the coupling of the zero-voltage source as 1 in the
+  real matrix and as `j` in the imaginary one; neospice runs the translated
+  routine unchanged, and the node voltages do not depend on it.
+- **Noise.** Thermal noise of the drain and source resistances and the channel
+  noise use the circuit temperature plus the self-heating rise; flicker noise
+  follows `NLEV`.
+- **Queries.** After `.op`, `@m1[capbd]` and `@m1[capbs]` hold the junction
+  capacitances in 47, which runs a small-signal load there (`dcop.c:87`); after
+  a neospice `.op` they are 0. Every other query matches.
+- **Transient.** Fourteen of the 28 model/instance combinations of the test deck
+  stop with "Timestep too small" in 47 and in neospice at the same time point to
+  five digits; the other transients agree to 1e-12 relative or better.
+- **AC rounding.** Model C of the test deck (`TNOM=30`, `VSAT`, `SIGMA`, ...)
+  differs from 47 by up to 1.4e-12 relative in `.ac`, the rounding of the
+  complex solve; the test allows 1e-10 there and 1e-12 elsewhere.
+
+Tests: `tests/devices/soi3/test_soi3_compare.cpp`.
 
 ### MES geometry
 

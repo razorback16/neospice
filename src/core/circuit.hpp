@@ -387,8 +387,10 @@ public:
     int32_t     node_index(const std::string& name) const;
 
     void mark_internal_node(int32_t idx);
-    /// Make the unknown `idx` a current (CKTmkCur in a device's setup): it
-    /// converges with ABSTOL and takes no voltage damping.
+    /// Mark the variable `idx` as a branch current: Newton compares it with
+    /// ABSTOL, not VNTOL, and it takes no voltage damping and no diagonal
+    /// gmin (a CKTmkCur node of ngspice). A device that allocates such a variable among its internal
+    /// nodes calls this once, after setup.
     void mark_current_variable(int32_t idx);
     bool is_internal_node(int32_t idx) const;
     bool has_organic_diagonal(int32_t idx) const;

@@ -17,7 +17,7 @@ void DeviceRegistry::add_element_parser(ElementParserEntry entry) {
 }
 
 static std::string normalize_type_group(const std::string& type) {
-    if (type == "nmos" || type == "pmos") return "mos";
+    if (type == "nmos" || type == "pmos" || type == "nsoi" || type == "psoi") return "mos";
     if (type == "npn"  || type == "pnp" || type == "lpnp")  return "bjt";
     if (type == "njf"  || type == "pjf")  return "jfet";
     if (type == "nhfet"|| type == "phfet") return "hfet";
@@ -133,6 +133,8 @@ void register_hisimhv(DeviceRegistry&);
 void register_hisimhv1(DeviceRegistry&);
 void register_hfet1(DeviceRegistry&);
 void register_hfet2(DeviceRegistry&);
+void register_mesa(DeviceRegistry&);
+void register_soi3(DeviceRegistry&);
 void register_mes(DeviceRegistry&);
 void register_vdmos(DeviceRegistry&);
 
@@ -170,6 +172,8 @@ void DeviceRegistry::register_all() {
     register_hisimhv1(*this);
     register_hfet1(*this);
     register_hfet2(*this);
+    register_mesa(*this);
+    register_soi3(*this);
     register_mes(*this);
     register_vdmos(*this);
 

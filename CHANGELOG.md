@@ -39,6 +39,15 @@ Changes on `main` since 0.2.0.
   and `--event-trace`.
 - AMD-ordered sparse LU, selected for linear circuits, transient stepping, AC
   and noise at 256 or more unknowns, with a port of the SuiteSparse AMD ordering.
+- The MESA model (Z card, NMF/PMF `LEVEL` 2, 3 and 4, `src/devices/mesa`), with its
+  internal resistance nodes, `TD`, `TS` and `DTEMP`, and the frequency-dependent
+  output conductance of the AC load. As in ngspice 47 it has no noise routine.
+  A MESA element line rejects `IC=`, `TEMP=`, `AREA` and an unlabeled value, as 47 does.
+- The SOI3 model (STAG, LEVEL=60, `src/devices/soi3`): the six-terminal SOI MOSFET
+  (drain, front gate, source, back gate, body, thermal node) with self-heating of up
+  to five thermal time constants, impact ionisation, the parasitic BJT and the
+  noise model of ngspice 47. An instance with fewer than six terminals is
+  refused, as 47 aborts on it.
 - The MOS6 model (LEVEL=6, `src/devices/mos6`). As in ngspice 47 it has no AC
   or noise routine.
 - The BSIM1 model (LEVEL=4, `src/devices/bsim1`), with AC and noise. 47's

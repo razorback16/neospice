@@ -41,6 +41,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | JFET2                 | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | K (mutual inductance) | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | MES                   | V     | V        | V         | V   | V     | -   | -    | -   | -    |
+| MESA                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS1                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | MOS2                  | V     | V        | -         | V   | V     | -   | -    | -   | -    |
 | MOS3                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -48,6 +49,7 @@ do, not by what the prose claims. The reference is ngspice 47 only.
 | MOS9                  | V     | -        | -         | V   | V     | -   | -    | -   | -    |
 | O (LTRA)              | V     | -        | V         | V   | -     | -   | -    | -   | -    |
 | P (CPL)               | V     | V        | V         | -   | -     | -   | -    | -   | -    |
+| SOI3                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | U (URC)               | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VBIC                  | V     | V        | V         | V   | V     | -   | -    | -   | -    |
 | VDMOS                 | V     | V        | V         | V   | V     | -   | -    | -   | -    |
@@ -136,7 +138,7 @@ combination that no test has ever run against the reference, so
 nothing establishes whether it agrees, fails loudly, or returns a
 plausible wrong answer. Enumerating them is the point of this table.
 
-Of 315 cells: **152 reference-verified**, 0 exercised only, 0 explicitly rejected, **163 with no coverage**.
+Of 333 cells: **162 reference-verified**, 0 exercised only, 0 explicitly rejected, **171 with no coverage**.
 
 ### Tolerances wider than the corpus comparison
 
@@ -552,6 +554,57 @@ comparison actually covers. Each was read rather than inferred.
 | ac | `~` | `MesMultiplicity.MatchesExplicitParallelDevicesAcrossAnalyses` | `tests/devices/mes/test_mes_compare.cpp` |
 | noise | `V` | `MesValidation.NoiseSpectraAcrossPolarityGeometryAndTemperature` | `tests/devices/mes/test_mes_compare.cpp` |
 
+#### MESA
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.ParameterQueries` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_op | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| dc_sweep | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| transient | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.BesideOtherZCardDevices` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.FrequencyDependentOutputConductance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.NgspiceTestDecks` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.OffDevice` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.PmfRunsAsNmf` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.ReverseOperation` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.SharedModelSeveralInstances` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.SidegatingAndGateCurrent` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.TemperatureOfCircuitAndInstance` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `Mesa.UicInitialConditions` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| ac | `V` | `MesaGrid.MatchesNgspice47` | `tests/devices/mesa/test_mesa_compare.cpp` |
+| noise | `V` | `Mesa.NoiseAnalysisMatches` | `tests/devices/mesa/test_mesa_compare.cpp` |
+
 #### MOS1
 
 | Analysis | Tier | Test | File |
@@ -662,6 +715,42 @@ comparison actually covers. Each was read rather than inferred.
 | transient | `V` | `Cpl.TwoLines` | `tests/unit/test_cpl.cpp` |
 | transient | `V` | `Cpl.YCard` | `tests/unit/test_cpl.cpp` |
 | transient | `~` | `Cpl.RunsAreIndependent` | `tests/unit/test_cpl.cpp` |
+
+#### SOI3
+
+| Analysis | Tier | Test | File |
+| --- | --- | --- | --- |
+| dc_op | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.ParameterQueries` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_op | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| dc_sweep | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| transient | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.DefaultGeometry` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.OffAndInitialConditions` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.PChannel` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.RefusesWhatNgspice47Aborts` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.Temperature` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3.ThermalNetwork` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| ac | `V` | `Soi3Grid.MatchesNgspice47` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| noise | `V` | `Soi3.NoiseMatches` | `tests/devices/soi3/test_soi3_compare.cpp` |
+| noise | `V` | `Soi3.SelfHeatingNoise` | `tests/devices/soi3/test_soi3_compare.cpp` |
 
 #### U (URC)
 
