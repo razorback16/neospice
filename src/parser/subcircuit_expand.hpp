@@ -77,4 +77,9 @@ std::vector<TokenizedLine> expand_all_instances(
     const std::unordered_map<std::string, double>& global_params = {},
     const std::unordered_set<std::string>& global_nodes = {});
 
+/// Replace each {expression} in a value token by its number, as numparam does.
+/// A TEMPER expression, or one that does not evaluate, stays in braces.
+std::string substitute_value_braces(const std::string& token,
+                                    const std::unordered_map<std::string, double>& params);
+
 } // namespace neospice

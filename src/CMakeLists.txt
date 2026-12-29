@@ -84,6 +84,7 @@ add_library(neospice_lib
     parser/tokenizer.cpp
     parser/expression.cpp
     parser/model_cards.cpp
+    parser/mos_binning.cpp
     parser/subcircuit_expand.cpp
     parser/conditionals.cpp
     parser/meas_current.cpp

@@ -65,6 +65,7 @@ claim and so contribute to no cell:
 - `tests/unit/test_input_error_parity.cpp`
 - `tests/unit/test_kicad_lm358_ns.cpp`
 - `tests/unit/test_kicad_opa1632.cpp`
+- `tests/unit/test_mos_binning_compare.cpp`
 - `tests/unit/test_native_passive47.cpp`
 - `tests/unit/test_ngspice47_audit.cpp`
 - `tests/unit/test_ngspice_compare.cpp`

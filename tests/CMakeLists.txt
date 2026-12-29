@@ -175,6 +175,7 @@ add_executable(neospice_tests
     unit/test_numparam_function_parity.cpp
     unit/test_ngbehavior_modes.cpp
     unit/test_options_scale_compare.cpp
+    unit/test_mos_binning_compare.cpp
     unit/test_native_passive47.cpp
     unit/test_tra47.cpp
     unit/test_ltra47.cpp

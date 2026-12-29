@@ -5,6 +5,7 @@
 #include "core/pz.hpp"
 #include "devices/device.hpp"
 #include "neospice/types.hpp"
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -441,6 +442,13 @@ public:
     struct ModelCardHolder {
         std::string name;
         std::string model_type;
+        /// Set for a MOS model with the bin limits LMIN, LMAX, WMIN and WMAX
+        /// that ngspice 47 can select by L and W (parser/mos_binning.hpp).
+        struct MosBin {
+            std::array<double, 4> limits;
+            int order;  // of definition; the later bin wins
+        };
+        std::optional<MosBin> mos_bin;
         virtual ~ModelCardHolder() = default;
         virtual void prepare_model_temperature(double) {}
         /// Instance defaults from the .model line (ModelCardRuntime), or null.
@@ -473,6 +481,13 @@ public:
 
     /// Look up a model card holder by name (type-erased).
     ModelCardHolder* find_model_holder(std::string_view name) const;
+
+    /// The model a typed device call names: one of model(), else a card of an
+    /// include() file, which is converted here on first use. Null if none.
+    ModelCardHolder* named_model(std::string_view name);
+
+    /// The bin "<name>.<digits>" that holds a MOSFET of this L and W, or null.
+    ModelCardHolder* mos_bin_model(std::string_view name, double l, double w);
 
     /// Add a pre-constructed model card holder directly.
     ModelId add_model_card_raw(std::unique_ptr<ModelCardHolder> holder,
@@ -519,6 +534,7 @@ private:
     // Defined in circuit_include.cpp where DefinitionSet is complete.
     struct DefinitionStore;
     std::unique_ptr<DefinitionStore> def_store_;
+    int next_model_order_ = 0;  // of the cards of model() and include()
 };
 
 // Thread-local pointer to the active IntegratorCtx, set by newton_solve

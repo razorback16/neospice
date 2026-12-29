@@ -3,6 +3,7 @@
 #include "parser/conditionals.hpp"
 #include "parser/expression.hpp"
 #include "parser/freq_card.hpp"
+#include "parser/mos_binning.hpp"
 #include "parser/passive_compat.hpp"
 #include "core/types.hpp"
 #include <algorithm>
@@ -569,6 +570,11 @@ std::string eval_value_token(const std::string& token,
 }
 
 } // namespace
+
+std::string substitute_value_braces(const std::string& token,
+                                    const std::unordered_map<std::string, double>& params) {
+    return subst_brace_params(token, params);
+}
 
 std::vector<std::string> subckt_header_fields(const std::vector<std::string>& tokens) {
     std::vector<std::string> fields;
@@ -1335,6 +1341,26 @@ std::vector<TokenizedLine> expand_instance(
         auto it = visible_models.find(lower);
         return it == visible_models.end() ? nullptr : &it->second;
     };
+    // The model an M card names: translate() takes the innermost body with a
+    // model of that name or with a binned model "<name>.<digits>"
+    // (model_name_match), and prefixes the name itself. The bin is chosen on
+    // the expanded card.
+    std::unordered_map<std::string, std::string> visible_bins;
+    for (const auto& [name, resolved] : visible_models) {
+        const std::size_t length = mos_bin_base_length(name);
+        if (length == 0) continue;
+        const std::string base = name.substr(0, length);
+        std::string target = resolved.substr(0, resolved.size() - (name.size() - length));
+        // Of the nested instance prefixes the longest is the innermost one.
+        std::string& kept = visible_bins[base];
+        if (target.size() > kept.size()) kept = std::move(target);
+    }
+    auto resolve_mos_model = [&](const std::string& lower) -> const std::string* {
+        const std::string* exact = resolve_model(lower);
+        const auto bins = visible_bins.find(lower);
+        if (bins == visible_bins.end()) return exact;
+        return exact && exact->size() >= bins->second.size() ? exact : &bins->second;
+    };
     // Append a resolved model name (`lower` is the name on the card) and
     // record it for the listing.
     auto push_model = [](TokenizedLine& out, const std::string& lower,
@@ -2091,7 +2117,9 @@ std::vector<TokenizedLine> expand_instance(
                     // 50UA" keeps its DC keyword beside a ".MODEL DC D".
                     std::string tok_lower = to_lower(tok);
                     const std::string* model =
-                        elem_type == 'v' || elem_type == 'i' ? nullptr : resolve_model(tok_lower);
+                        elem_type == 'v' || elem_type == 'i' ? nullptr
+                        : elem_type == 'm'                    ? resolve_mos_model(tok_lower)
+                                                              : resolve_model(tok_lower);
                     if (model) {
                         push_model(new_line, tok_lower, *model);
                     } else {

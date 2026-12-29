@@ -3,6 +3,7 @@
 #include "core/circuit.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
+#include "parser/mos_binning.hpp"
 #include "parser/subcircuit.hpp"
 #include "parser/tokenizer.hpp"
 #include "parser/xspice_a_card.hpp"
@@ -15,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -89,8 +91,19 @@ struct ParseState {
         bool resolving = false;    // cycle guard during AKO resolution
         std::string cache_key;     // key under which it lives in `models`
                                    // (original-case card name); valid iff parsed
+        std::size_t local_start = 0;  // where the name on the card starts in the
+                                      // instance-prefixed name
     };
     std::unordered_map<std::string, RawModel> model_raw;
+
+    // Binned MOS models (parser/mos_binning.hpp): the keys of the models
+    // "nch.<digits>" by lowercase "nch", in deck order; the limits of the
+    // cards looked at so far; the `wnflag` front-end variable; and the M cards
+    // that name bins none of which holds the device, with the reason.
+    std::unordered_map<std::string, std::vector<std::string>> mos_bins;
+    std::unordered_map<std::string, std::optional<MosModelBin>> mos_bin_limits;
+    int wnflag = 0;
+    std::unordered_map<const TokenizedLine*, std::string> mos_without_bin;
 
     // Deferred struct types (were anonymous structs inside parse())
 

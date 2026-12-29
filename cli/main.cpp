@@ -58,6 +58,8 @@ int main(int argc, char* argv[]) {
         // (cktdojob.c) and noisyxspice (evtload.c).
         "auto_bridge", "no_auto_bridge_family", "digital_delay_type", "xtrtol",
         "noisyxspice",
+        // Whether NF divides W when a binned MOS model is chosen (inpgmod.c).
+        "wnflag",
         // cp_numdgt, the precision of --eprint (evtprint.c:379-383).
         "numdgt"};
     // auto_bridge_<...> (evtcheck_nodes.c:448-678) and family vcc names.

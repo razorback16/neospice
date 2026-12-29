@@ -23,6 +23,8 @@ Changes on `main` since 0.2.0.
 - The BSIM4 4.6.4 model (`BSIM4v6`), used for VERSION 4.6. A VERSION 4.6 card
   no longer stops with `Unsupported model VERSION`.
 - VDMOS AC and noise analysis.
+- Binned MOS models: an M card can name `nch` for models `nch.1`, `nch.2`, ...
+  with `LMIN`, `LMAX`, `WMIN` and `WMAX`.
 - `.if`/`.elseif`/`.else`/`.endif` blocks and PSpice `OPTIONAL:` subcircuit nodes.
 - Two fuzzing targets for the netlist front end.
 
@@ -41,6 +43,10 @@ Changes on `main` since 0.2.0.
 
 ### Fixed
 
+- `Circuit.D`, `Q`, `J` and `M` find the models of a file read with
+  `Circuit.include`.
+- Expressions in braces on a top-level D, J, M, Q or Z card (`w={2*w0}`) are
+  evaluated; they were refused as invalid numbers.
 - Unsupported input that was ignored is now refused with an error, for example
   `.control` blocks, unsupported model versions and unknown source parameters.
 - The brackets of a PSpice substrate node (`Q1 c b e [sub] model`) are removed

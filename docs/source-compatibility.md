@@ -147,8 +147,6 @@ neospice stops with an error. It never runs these with a different meaning.
 - HiSIM_HV `VERSION=1.2` (47's HiSIMHV1), BSIM3 `VERSION` 3.0 and 3.1,
   and any other model `VERSION` or `LEVEL` that
   has no neospice device ([detail](#model-version-and-level-selection)).
-- A binned MOS model, selected in 47 by scaled `W`/`L` (`inpgmod.c`):
-  neospice rejects it as an unknown model ([detail](#option-scale)).
 - The ngbehavior modes `hs`, `lt`, `ki`, `s3`, `eg` and `spe`
   ([detail](#ngbehavior-modes)).
 - The LTspice table form `E1 n+ n- nc+ nc- table=(0,0 1,2)`: neospice stops
@@ -165,7 +163,7 @@ neospice stops with an error. It never runs these with a different meaning.
 - `-D` and `--set` variables other than `ngbehavior`, the `ps_*` options of
   the U-device translator, the XSPICE event variables (`auto_bridge`,
   `auto_bridge_*`, `no_auto_bridge_family`, `digital_delay_type`, `xtrtol`,
-  `noisyxspice`) and `numdgt` (`cli/main.cpp`).
+  `noisyxspice`), `wnflag` and `numdgt` (`cli/main.cpp`).
 - XSPICE code models that neospice does not translate: "neospice does not
   implement the code model '<name>'" ([Capabilities](capabilities.md) lists
   the translated models).
@@ -921,9 +919,30 @@ letters skipped). A non-number `scale` (bare, `scale=abc`) leaves the factor
 at 1. A card with `{` stays in the deck in 47 and reaches `INPdoOpts`, which
 has no `scale` option, so a card that names `scale` and contains `{` (or a
 quoted expression, rewritten to one) is a `ParseError`, as the 47 run stops.
-An `.options` card inside a `.subckt` counts, instantiated or not. Binned MOS
-model selection by scaled `W`/`L` (`inpgmod.c`) is not implemented: a card
-that names a binned model is rejected as an unknown model.
+An `.options` card inside a `.subckt` counts, instantiated or not.
+
+### Binned MOS models
+
+An M card may name `nch` when the deck has models `nch.1`, `nch.2`, ... with
+all of `LMIN`, `LMAX`, `WMIN` and `WMAX`. As in 47 (`INP2M`, `INPgetModBin`):
+
+- BSIM3 (LEVEL 8, 49), BSIM4 (14, 54), HiSIM2 (68) and HiSIM_HV (73) models are
+  binned. A card with another LEVEL is not a bin.
+- `L` and `W` must be on the card. They are multiplied by `scale`, and `W` is
+  divided by `NF` when `WNFLAG` on the card is not 0 or, without it, when the
+  variable `wnflag` (`.options`, `--set`) is not 0. The default is 0. `M` has
+  no effect on the choice.
+- Both edges belong to a bin, with a tolerance of 1e-9 m. Where several bins
+  hold the device, the last card in the deck wins.
+- A model named exactly `nch` wins over the bins, and a subcircuit's own
+  model or bins win over those outside it. If the subcircuit's bins do not hold
+  the device, the outer models are not tried.
+- If no bin holds the device the deck is refused: "could not find a valid
+  modelname".
+
+The bin is chosen again for each `.step param` value and each sweep or Monte
+Carlo sample. `Circuit::M`, `Circuit::X` and the Python circuit API choose bins
+by the same rule; `Circuit::M` takes `W` and `L` in metres, unscaled.
 
 ## Devices and sources
 

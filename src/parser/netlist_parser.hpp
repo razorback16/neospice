@@ -204,6 +204,10 @@ private:
     // the load_definitions() / Circuit::include() API path, which packages the
     // full model set into a DefinitionSet.
     static void materialize_all_models(ParseState& state);
+
+    // ngspice 47 INP2M and INPgetModBin: replace the model name on each M card
+    // that names a binned model by the name of the bin that holds its L and W.
+    static void select_mos_bins(ParseState& state);
 };
 
 } // namespace neospice

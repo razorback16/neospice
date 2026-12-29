@@ -77,7 +77,8 @@ print(result.voltage("out"))  # 5.0
 
 Subcircuits flatten into primitive devices before the solver runs. Library
 files can contain nested definitions, models, functions, and parameters. The
-netlist parser remains responsible for their supported syntax.
+netlist parser remains responsible for their supported syntax. `D`, `Q`, `J` and
+`M` calls can name the top-level models of an included file.
 
 The API owns included definitions per circuit. Simulator-level `include()` /
 `subckt()` builders and reusable in-memory subcircuit objects remain proposals.

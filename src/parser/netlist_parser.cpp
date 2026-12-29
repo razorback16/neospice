@@ -11,6 +11,7 @@
 #include "parser/passive_compat.hpp"
 #include "parser/expression.hpp"
 #include "parser/model_cards.hpp"
+#include "parser/mos_binning.hpp"
 #include "parser/temperature_model_card.hpp"
 #include "devices/device_registry.hpp"
 #include "devices/frontend_scale.hpp"
@@ -52,6 +53,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -2279,6 +2281,39 @@ static void resolve_scale_option(
     for (const auto& [name, def] : defs) scan(def.body);
 }
 
+// The `wnflag` front-end variable, which INPgetModBin reads with
+// cp_getvar("wnflag", CP_NUM): a `set` variable, else a word of an .options
+// card, in a .subckt or not. A card with '{' stays in the deck (see
+// resolve_scale_option), and INPdoOpts has no "wnflag" option.
+static int wnflag_variable(const std::vector<TokenizedLine>& lines,
+                           const std::unordered_map<std::string, SubcircuitDef>& defs,
+                           const FrontEndVariables& set_vars) {
+    std::vector<std::vector<std::string>> cards;
+    const auto scan = [&](const std::vector<TokenizedLine>& body) {
+        for (const auto& line : body) {
+            if (line.tokens.empty() ||
+                to_lower(line.tokens[0]).compare(0, 4, ".opt") != 0)
+                continue;
+            std::vector<std::string> card;
+            bool braced = false;
+            for (const auto& token : line.tokens) {
+                braced = braced || token.find('{') != std::string::npos;
+                card.push_back(to_lower(token));
+            }
+            if (braced && event::options_card_variables({card}).contains("wnflag"))
+                throw ParseError("Line " + std::to_string(line.line_number) +
+                                 ": unknown option wnflag");
+            cards.push_back(std::move(card));
+        }
+    };
+    scan(lines);
+    for (const auto& [name, def] : defs) scan(def.body);
+    if (cards.empty() && set_vars.empty()) return 0;
+    return event::FrontEndLookup(set_vars, event::options_card_variables(cards))
+        .get_num("wnflag")
+        .value_or(0);
+}
+
 Circuit NetlistParser::build_circuit(
     std::vector<TokenizedLine> lines,
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
@@ -2304,6 +2339,7 @@ Circuit NetlistParser::build_circuit(
 
     resolve_scale_option(state.lines, subcircuit_defs, ckt.options);
     frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
+    state.wnflag = wnflag_variable(state.lines, subcircuit_defs, variables_);
 
     pass025_resolve_funcs_params(state);
     pass04_collect_globals(state);
@@ -2914,6 +2950,28 @@ void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
     state.lines = apply_dot_if(std::move(state.lines), state.global_params);
 }
 
+// Lists the models that an M card can name as bins: those with a name
+// "nch.<digits>" on their own card, in deck order.
+static void collect_mos_bins(ParseState& state) {
+    struct Bin {
+        int order;
+        std::string key, base;
+    };
+    std::vector<Bin> bins;
+    const auto add = [&](const std::string& key, std::size_t start, int order) {
+        const std::size_t length = mos_bin_base_length(key, start);
+        if (length != 0) bins.push_back({order, key, to_lower(key.substr(0, length))});
+    };
+    for (const auto& [key, raw] : state.model_raw) add(key, raw.local_start, raw.source_order);
+    // Circuit::X() seeds `models` with the top-level cards of the include file.
+    for (const auto& [key, card] : state.models)
+        if (!state.model_raw.contains(to_lower(key))) add(key, 0, card.source_order);
+    std::sort(bins.begin(), bins.end(), [](const Bin& a, const Bin& b) {
+        return std::tie(a.order, a.key) < std::tie(b.order, b.key);
+    });
+    for (auto& bin : bins) state.mos_bins[std::move(bin.base)].push_back(std::move(bin.key));
+}
+
 // ---------------------------------------------------------------------------
 // Pass 1: Collect .model, .func, and .param cards
 // ---------------------------------------------------------------------------
@@ -2961,6 +3019,8 @@ void NetlistParser::pass1_collect_models_params(ParseState& state) {
                     ParseState::RawModel rm;
                     rm.tokens = line.tokens;
                     rm.source_order = state.next_model_order++;
+                    for (const auto& ref : line.listing_refs)
+                        if (ref.token == 1 && ref.prefix > 0) rm.local_start = ref.prefix + 1;
                     state.model_raw.emplace(key, std::move(rm));
                 }
             }
@@ -2997,6 +3057,8 @@ void NetlistParser::pass1_collect_models_params(ParseState& state) {
             }
         }
     }
+    collect_mos_bins(state);
+
     // NOTE: PSpice AKO (A Kind Of) inheritance and typed-map population are no
     // longer resolved eagerly here. They happen on demand in ensure_model(),
     // which is invoked the first time a model is referenced by an instance.
@@ -3153,6 +3215,91 @@ void NetlistParser::materialize_all_models(ParseState& state) {
     keys.reserve(state.model_raw.size());
     for (const auto& [k, _] : state.model_raw) keys.push_back(k);
     for (const auto& k : keys) ensure_model(state, k);
+}
+
+// ---------------------------------------------------------------------------
+// select_mos_bins — ngspice 47 INP2M (inp2m.c) reads the fields of an M card
+// after its three first nodes in turn: the first one that names a model, or
+// names bins one of which holds the device, is the model. INPgetModBin
+// (inpgmod.c) walks the model table, whose newest entry comes first, so of
+// two bins that hold the device the later card in the deck wins.
+// ---------------------------------------------------------------------------
+void NetlistParser::select_mos_bins(ParseState& state) {
+    if (state.mos_bins.empty()) return;
+
+    const auto limits_of = [&](const std::string& key) -> const std::optional<MosModelBin>& {
+        auto [it, inserted] = state.mos_bin_limits.try_emplace(key);
+        if (!inserted) return it->second;
+        const auto raw = state.model_raw.find(key);
+        if (raw != state.model_raw.end() && !raw->second.parsed) {
+            // Read without keeping the card: most bins are never used.
+            const ModelCard card = parse_model_card(
+                raw->second.tokens, state.params, state.ckt.options.pspice_compat, state.ps_mode);
+            if (card.ako_base.empty()) {
+                it->second = mos_model_bin(card);
+                return it->second;
+            }
+        }
+        if (const ModelCard* card = ensure_model(state, key)) it->second = mos_model_bin(*card);
+        return it->second;
+    };
+    const auto names_model = [&](const std::string& lower) {
+        return state.model_raw.contains(lower) ||
+               std::any_of(state.models.begin(), state.models.end(), [&](const auto& item) {
+                   return to_lower(item.first) == lower;
+               });
+    };
+
+    for (auto& line : state.lines) {
+        auto& tokens = line.tokens;
+        if (tokens.size() < 5 || line.designator_pos >= tokens[0].size() ||
+            std::tolower(static_cast<unsigned char>(tokens[0][line.designator_pos])) != 'm' ||
+            tokens[0][0] == '.')
+            continue;
+        std::string reason;
+        constexpr std::size_t kLastModelField = 8;  // inp2m.c max_i = 7 nodes
+        for (std::size_t i = 4; i < tokens.size() && i <= kLastModelField; ++i) {
+            if (tokens[i].find('=') != std::string::npos ||
+                (i + 1 < tokens.size() && !tokens[i + 1].empty() && tokens[i + 1][0] == '='))
+                break;
+            const std::string name = to_lower(tokens[i]);
+            const auto bins = state.mos_bins.find(name);
+            if (names_model(name)) {
+                reason.clear();
+                break;
+            }
+            if (bins == state.mos_bins.end()) continue;
+            // A value that stays an expression is refused with the card.
+            if (std::any_of(tokens.begin() + static_cast<std::ptrdiff_t>(i), tokens.end(),
+                            [](const auto& t) { return t.find('{') != std::string::npos; }))
+                break;
+            const auto size = mos_bin_size(tokens, i + 1, state.wnflag);
+            if (!size) {
+                if (reason.empty())
+                    reason = "the model '" + name + "' is binned, and the card lacks L or W";
+                continue;
+            }
+            const double scale = frontend_vars::scale_or_one();
+            const double l = size->l * scale, w = size->w * scale;
+            const auto pick = std::find_if(
+                bins->second.rbegin(), bins->second.rend(), [&](const std::string& key) {
+                    const auto& limits = limits_of(key);
+                    return limits && limits->holds(l, w);
+                });
+            if (pick != bins->second.rend()) {
+                tokens[i] = *pick;
+                reason.clear();
+                break;
+            }
+            if (reason.empty()) {
+                char text[96];
+                std::snprintf(text, sizeof(text), "' holds L=%g and W=%g", l, w);
+                reason = "no bin of the model '" + name + text;
+            }
+        }
+        if (!reason.empty())
+            state.mos_without_bin[&line] = "could not find a valid modelname: " + reason;
+    }
 }
 
 // The instance name and the node fields of a device card as the ngspice 47
@@ -3329,7 +3476,8 @@ static void read_device_card_heads(ParseState& state) {
     };
     std::vector<Head> heads(state.lines.size());
     const auto names_model = [&](const std::string& tok) {
-        return state.model_raw.count(to_lower(inp_net_tok_name(tok))) != 0;
+        const std::string name = to_lower(inp_net_tok_name(tok));
+        return state.model_raw.count(name) != 0 || state.mos_bins.count(name) != 0;
     };
     // pspice_compat rewrites the S or W card of a VSWITCH (ISWITCH) model
     // with VON/VOFF (ION/IOFF) and no VT/VH (IT/IH) into an A card.
@@ -3678,7 +3826,24 @@ static void refuse_event_instances(const ParseState& state) {
     if (!state.a_refusal.empty()) throw UnsupportedInputError(state.a_refusal);
 }
 
+// numparam evaluates the braces of a top-level D, J, M, Q or Z card before the
+// card is parsed. Subcircuit expansion has done so for the other cards.
+static void evaluate_semiconductor_values(ParseState& state) {
+    for (auto& line : state.lines) {
+        if (line.tokens.empty() || line.designator_pos >= line.tokens[0].size()) continue;
+        const int type = std::tolower(static_cast<unsigned char>(line.tokens[0][line.designator_pos]));
+        if (type != 'd' && type != 'j' && type != 'm' && type != 'q' && type != 'z') continue;
+        for (std::size_t i = 1; i < line.tokens.size(); ++i) {
+            auto& token = line.tokens[i];
+            const std::size_t brace = token.find('{');
+            if (brace != std::string::npos && token.find('=') < brace)
+                token = substitute_value_braces(token, state.params);
+        }
+    }
+}
+
 void NetlistParser::pass2_parse_elements(ParseState& state) {
+    evaluate_semiconductor_values(state);
     read_device_card_heads(state);
 
     // inp.c cktislinear: one card whose first letter is not r, l, c, i, v, e,
@@ -4029,6 +4194,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     // Inspect model-reference positions only. Source keywords (DC/AC), node
     // names, instance names and parameter keys do not reference models merely
     // because a library contains an identically named declaration.
+    select_mos_bins(state);
     if (!state.model_raw.empty()) {
         for (const auto& line : state.lines) {
             if (line.tokens.empty()) continue;
@@ -5178,6 +5344,10 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                    elem_type == 'z') {
             // Semiconductor device — dispatch through DeviceRegistry
             auto* handler = DeviceRegistry::get_default().find_parser(elem_type);
+            if (const auto without = state.mos_without_bin.find(&line);
+                without != state.mos_without_bin.end())
+                throw ParseError("Line " + std::to_string(line.line_number) + ": MOSFET '" +
+                                 tokens[0] + "': " + without->second);
             if (handler) {
                 auto error_fn = [&line](const std::string& msg) {
                     throw ParseError("Line " + std::to_string(line.line_number) + ": " + msg);

@@ -1,4 +1,5 @@
 #include "core/circuit.hpp"
+#include "core/circuit_defs.hpp"
 #include "neospice/types.hpp"
 #include "devices/resistor.hpp"
 #include "devices/capacitor.hpp"
@@ -14,6 +15,7 @@
 #include "devices/asrc/asrc_device.hpp"
 #include "devices/asrc/expression_ast.hpp"
 #include "parser/model_cards.hpp"
+#include "parser/mos_binning.hpp"
 #include "parser/tokenizer.hpp"
 #include <algorithm>
 #include <cctype>
@@ -55,6 +57,20 @@ int32_t resolve_b_node(Circuit& ckt, const std::string& name) {
     return static_cast<int32_t>(ckt.node(lower));
 }
 
+std::unique_ptr<Circuit::ModelCardHolder> make_holder(const ModelCard& card) {
+    const auto type = lower_copy(card.type);
+    // d, nhfet, phfet, nmf, pmf use level=0
+    int level = 0;
+    if (type == "nmos" || type == "pmos") {
+        level = detect_mosfet_level(card);
+    } else if (type == "npn" || type == "pnp" || type == "njf" || type == "pjf") {
+        level = model_level(card, 1);
+    }
+    auto holder = DeviceRegistry::get_default().create_model_card(type, level, card);
+    if (holder) holder->mos_bin = mos_bin_of_card(card);
+    return holder;
+}
+
 } // namespace
 
 ModelId Circuit::model(std::string_view model_text) {
@@ -72,26 +88,51 @@ ModelId Circuit::model(std::string_view model_text) {
         tokens.insert(tokens.begin(), ".model");
 
     auto card = parse_model_card(tokens);
-    auto type = lower_copy(card.type);
-
-    // Determine level for semiconductor types
-    auto& reg = DeviceRegistry::get_default();
-    int level = 0;
-    if (type == "nmos" || type == "pmos") {
-        level = detect_mosfet_level(card);
-    } else if (type == "npn" || type == "pnp") {
-        level = model_level(card, 1);
-    } else if (type == "njf" || type == "pjf") {
-        level = model_level(card, 1);
-    }
-    // d, nhfet, phfet, nmf, pmf use level=0
-
-    auto holder = reg.create_model_card(type, level, card);
-    if (holder)
+    card.source_order = next_model_order_++;
+    const auto type = lower_copy(card.type);
+    if (auto holder = make_holder(card))
         return add_model_card_raw(std::move(holder), card.name, type);
 
     throw std::invalid_argument("Circuit::model: unsupported model type '" +
                                 card.type + "'");
+}
+
+Circuit::ModelCardHolder* Circuit::named_model(std::string_view name) {
+    if (auto* holder = find_model_holder(name)) return holder;
+    if (!def_store_) return nullptr;
+    const std::string key = model_key(name);
+    for (const auto& [card_name, card] : def_store_->defs.models) {
+        if (model_key(card.name) != key) continue;
+        auto holder = make_holder(card);
+        if (!holder) return nullptr;
+        add_model_card_raw(std::move(holder), card.name, lower_copy(card.type));
+        return model_cards_.back().get();
+    }
+    return nullptr;
+}
+
+Circuit::ModelCardHolder* Circuit::mos_bin_model(std::string_view name, double l, double w) {
+    const std::string base = model_key(name);
+    std::string found;
+    int found_order = -1;
+    const auto consider = [&](const std::string& bin_name,
+                              const std::optional<ModelCardHolder::MosBin>& bin) {
+        if (!bin || bin->order <= found_order) return;
+        const auto& [lmin, lmax, wmin, wmax] = bin->limits;
+        if (!MosModelBin{lmin, lmax, wmin, wmax}.holds(l, w)) return;
+        found = bin_name;
+        found_order = bin->order;
+    };
+    const auto is_bin_of_name = [&](const std::string& bin_name) {
+        const std::size_t length = mos_bin_base_length(bin_name);
+        return length == base.size() && model_key(bin_name.substr(0, length)) == base;
+    };
+    for (const auto& holder : model_cards_)
+        if (is_bin_of_name(holder->name)) consider(holder->name, holder->mos_bin);
+    if (def_store_)
+        for (const auto& [key, card] : def_store_->defs.models)
+            if (is_bin_of_name(card.name)) consider(card.name, mos_bin_of_card(card));
+    return found.empty() ? nullptr : named_model(found);
 }
 
 // --- Passives ---
@@ -328,7 +369,7 @@ DevId Circuit::B(std::string_view name, NodeId np, NodeId nn,
 
 DevId Circuit::D(std::string_view name, NodeId anode, NodeId cathode,
                  std::string_view model_name) {
-    auto* holder = find_model_holder(model_name);
+    auto* holder = named_model(model_name);
     if (!holder) throw missing_model("D", model_name);
 
     int32_t nodes[] = {raw(anode), raw(cathode)};
@@ -345,7 +386,7 @@ DevId Circuit::Q(std::string_view name, NodeId c, NodeId b, NodeId e,
 
 DevId Circuit::Q(std::string_view name, NodeId c, NodeId b, NodeId e, NodeId s,
                  std::string_view model_name) {
-    auto* holder = find_model_holder(model_name);
+    auto* holder = named_model(model_name);
     if (!holder) throw missing_model("Q", model_name);
 
     int32_t nodes[] = {raw(c), raw(b), raw(e), raw(s)};
@@ -357,7 +398,7 @@ DevId Circuit::Q(std::string_view name, NodeId c, NodeId b, NodeId e, NodeId s,
 
 DevId Circuit::J(std::string_view name, NodeId d, NodeId g, NodeId s,
                  std::string_view model_name) {
-    auto* holder = find_model_holder(model_name);
+    auto* holder = named_model(model_name);
     if (!holder) throw missing_model("J", model_name);
 
     int32_t nodes[] = {raw(d), raw(g), raw(s)};
@@ -374,7 +415,8 @@ DevId Circuit::M(std::string_view name, NodeId d, NodeId g, NodeId s, NodeId b,
 
 DevId Circuit::M(std::string_view name, NodeId d, NodeId g, NodeId s, NodeId b,
                  std::string_view model_name, double w, double l) {
-    auto* holder = find_model_holder(model_name);
+    auto* holder = named_model(model_name);
+    if (!holder) holder = mos_bin_model(model_name, l, w);
     if (!holder) throw missing_model("M", model_name);
 
     int32_t nodes[] = {raw(d), raw(g), raw(s), raw(b)};
