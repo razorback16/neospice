@@ -23,6 +23,8 @@ Notable changes per release. Dates are year-month-day.
 
 ### Fixed
 
+- Python: `status.convergence_method` no longer raises for an operating point found
+  by OPtran or variable-gain homotopy.
 - A node with the name of a parameter works in every behavioral `B`, `E` and `G`
   source. The parameter's value replaced the node name, also in subcircuits.
 - Circuit Lab: opening a circuit no longer counts as an edit. Only changed circuits

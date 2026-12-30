@@ -65,7 +65,9 @@ NB_MODULE(_core, m) {
         .value("DIRECT", ConvergenceMethod::DIRECT)
         .value("GMIN_STEPPING", ConvergenceMethod::GMIN_STEPPING)
         .value("SOURCE_STEPPING", ConvergenceMethod::SOURCE_STEPPING)
-        .value("PSEUDO_TRANSIENT", ConvergenceMethod::PSEUDO_TRANSIENT);
+        .value("PSEUDO_TRANSIENT", ConvergenceMethod::PSEUDO_TRANSIENT)
+        .value("OP_TRANSIENT", ConvergenceMethod::OP_TRANSIENT)
+        .value("GAIN_HOMOTOPY", ConvergenceMethod::GAIN_HOMOTOPY);
 
     nb::enum_<PZType>(m, "PZType")
         .value("POLES", PZType::POLES)
