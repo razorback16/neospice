@@ -1,0 +1,27 @@
+Sort by top of stack, same collapsed (when >= 5):
+        __ulock_wait  (in libsystem_kernel.dylib)        2987
+        __tolower  (in libsystem_c.dylib)        652
+        DYLD-STUB$$__tolower  (in bench_study)        407
+        _platform_memcmp  (in libsystem_platform.dylib)        406
+        neospice::(anonymous namespace)::is_param(neospice::TokenizedLine const&)  (in bench_study)        266
+        neospice::dot_if_balance(std::vector<neospice::TokenizedLine> const&)  (in bench_study)        242
+        neospice::random_seed_option(std::vector<neospice::TokenizedLine> const&)  (in bench_study)        173
+        neospice::resolve_scale_option(std::vector<neospice::TokenizedLine> const&, std::unordered_map<std::basic_string<char>, neospice::SubcircuitDef> const&, neospice::SimOptions&)::$_0::operator()
+        neospice::wnflag_variable(std::vector<neospice::TokenizedLine> const&, std::unordered_map<std::basic_string<char>, neospice::SubcircuitDef> const&, std::map<std::basic_string<char>, neospice::
+        neospice::(anonymous namespace)::is_subckt(neospice::TokenizedLine const&)  (in bench_study)        88
+        DYLD-STUB$$memcmp  (in bench_study)        83
+        neospice::NetlistParser::pass05_expand_subcircuits(neospice::ParseState&)  (in bench_study)        79
+        neospice::(anonymous namespace)::holds_string(std::vector<neospice::TokenizedLine> const&)  (in bench_study)        63
+        _xzm_malloc_tc  (in libsystem_malloc.dylib)        19
+        _xzm_free_tc  (in libsystem_malloc.dylib)        8
+        neospice::SparsityPattern::offset(int, int) const  (in bench_study)        8
+        neospice::dio::DIOload(neospice::dio::DIOModel*, neospice::dio::Shim::Ckt*)  (in bench_study)        8
+        neospice::check_topology(neospice::Circuit const&)  (in bench_study)        6
+        neospice::newton_solve(neospice::Circuit&, neospice::ISolver&, std::vector<double>&, neospice::SimOptions const&, neospice::NewtonWorkspace&, bool)  (in bench_study)        6
+        neospice::solver::SparseMatrix::solve(double*, double*, double*, double*)  (in bench_study)        6
+        operator new(unsigned long)  (in libc++abi.dylib)        6
+        std::seed_seq::generate[abi:nqe220106]<unsigned int*>(unsigned int*, unsigned int*)  (in bench_study)        6
+        _platform_memmove  (in libsystem_platform.dylib)        5
+        std::__introsort<std::_ClassicAlgPolicy, neospice::SparsityBuilder::build() const::$_0&, std::pair<int, int>*, false>(std::pair<int, int>*, std::pair<int, int>*, neospice::SparsityBuilder::bui
+        std::__murmur2_or_cityhash<unsigned long, 64ul>::operator()[abi:nqe220106](void const*, unsigned long) const  (in bench_study)        5
+

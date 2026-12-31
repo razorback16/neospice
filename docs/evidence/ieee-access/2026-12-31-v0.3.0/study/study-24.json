@@ -1,0 +1,312 @@
+{
+ "samples": 10000,
+ "repetitions": 5,
+ "parallelism": 24,
+ "commit": "9b306f546d189b77a8a42e5bed6ea802ab422749",
+ "ngspice_version": [
+  "******",
+  "** ngspice-47 : Circuit level simulation program"
+ ],
+ "cpu_count": 32,
+ "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+ "load_before": [
+  5.419921875,
+  3.39501953125,
+  2.41357421875
+ ],
+ "workloads": [
+  {
+   "id": "op_lt1001_vendor_lib",
+   "results": {
+    "ngspice_1_session": {
+     "median_s": 0.4866239579860121,
+     "walls_s": [
+      0.4825503749307245,
+      0.4866239579860121,
+      0.4844528748653829,
+      0.4888581670820713,
+      0.48808000003919005
+     ],
+     "samples_per_s": 20549.748601336738,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_24_sessions": {
+     "median_s": 0.17685462511144578,
+     "walls_s": [
+      0.17641304107382894,
+      0.17663391679525375,
+      0.17898050020448864,
+      0.17685462511144578,
+      0.17743487493135035
+     ],
+     "samples_per_s": 56543.615942746495,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_process_per_sample_x24": {
+     "median_s": 25.19045737502165,
+     "walls_s": [
+      24.88110554195009,
+      25.46085612499155,
+      25.19045737502165,
+      24.955663707805797,
+      25.343928250018507
+     ],
+     "samples_per_s": 396.97572184281967,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.2731637869011144e-13
+    },
+    "neospice_device_1_worker": {
+     "median_s": 11.609995999999999,
+     "walls_s": [
+      11.590939,
+      11.535866,
+      11.696655,
+      11.614653,
+      11.609995999999999
+     ],
+     "samples_per_s": 861.3267394751903,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    },
+    "neospice_device_24_workers": {
+     "median_s": 0.6447809999999999,
+     "walls_s": [
+      0.644069,
+      0.647015,
+      0.6489779999999999,
+      0.6447809999999999,
+      0.638815
+     ],
+     "samples_per_s": 15509.141863671543,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    },
+    "neospice_param_1_worker": {
+     "median_s": 11.526554,
+     "walls_s": [
+      11.586309,
+      11.543014,
+      11.52525,
+      11.526554,
+      11.500183000000002
+     ],
+     "samples_per_s": 867.5619790615651,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    },
+    "neospice_param_24_workers": {
+     "median_s": 0.646912,
+     "walls_s": [
+      0.643894,
+      0.647492,
+      0.633992,
+      0.646912,
+      0.649679
+     ],
+     "samples_per_s": 15458.053027305104,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    }
+   }
+  },
+  {
+   "id": "ac_ths4131_81pt",
+   "results": {
+    "ngspice_1_session": {
+     "median_s": 3.684030167059973,
+     "walls_s": [
+      3.6737661669030786,
+      3.6908573331311345,
+      3.646039125043899,
+      3.684030167059973,
+      3.686869041994214
+     ],
+     "samples_per_s": 2714.4185977120987,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_24_sessions": {
+     "median_s": 0.24802829115651548,
+     "walls_s": [
+      0.24802829115651548,
+      0.26168050011619925,
+      0.2518579591996968,
+      0.2474697500001639,
+      0.2449667090550065
+     ],
+     "samples_per_s": 40317.98128097255,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_process_per_sample_x24": {
+     "median_s": 21.247492542024702,
+     "walls_s": [
+      20.87537800008431,
+      20.919705166947097,
+      21.30881733307615,
+      21.247492542024702,
+      21.387932041892782
+     ],
+     "samples_per_s": 470.6437703282557,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.300584181254867e-12
+    },
+    "neospice_device_1_worker": {
+     "median_s": 4.17651,
+     "walls_s": [
+      4.17651,
+      4.1475420000000005,
+      4.179136000000001,
+      4.182134,
+      4.1408450000000006
+     ],
+     "samples_per_s": 2394.343602673045,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    },
+    "neospice_device_24_workers": {
+     "median_s": 0.30835,
+     "walls_s": [
+      0.311692,
+      0.30247,
+      0.30835,
+      0.314273,
+      0.301734
+     ],
+     "samples_per_s": 32430.679422733905,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    },
+    "neospice_param_1_worker": {
+     "median_s": 4.166132999999999,
+     "walls_s": [
+      4.141051999999999,
+      4.164513,
+      4.179051,
+      4.166687,
+      4.166132999999999
+     ],
+     "samples_per_s": 2400.307431375811,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    },
+    "neospice_param_24_workers": {
+     "median_s": 0.311401,
+     "walls_s": [
+      0.311401,
+      0.310973,
+      0.325288,
+      0.310998,
+      0.321716
+     ],
+     "samples_per_s": 32112.934768995605,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    }
+   }
+  },
+  {
+   "id": "tran_rc_pulse",
+   "results": {
+    "ngspice_1_session": {
+     "median_s": 52.26396504091099,
+     "walls_s": [
+      52.26396504091099,
+      53.16824816702865,
+      52.56338704214431,
+      50.75940079195425,
+      51.76526295905933
+     ],
+     "samples_per_s": 191.3364206518246,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_24_sessions": {
+     "median_s": 47.50759316585027,
+     "walls_s": [
+      47.19853370799683,
+      47.471274374984205,
+      48.101169790839776,
+      48.066855625016615,
+      47.50759316585027
+     ],
+     "samples_per_s": 210.49266724773312,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_process_per_sample_x24": {
+     "median_s": 48.143412332981825,
+     "walls_s": [
+      50.28055291692726,
+      44.40880462503992,
+      48.143412332981825,
+      49.67184329102747,
+      39.2346550419461
+     ],
+     "samples_per_s": 207.7127381589704,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 2.1538497568833418e-13
+    },
+    "neospice_device_1_worker": {
+     "median_s": 9.746345999999999,
+     "walls_s": [
+      9.676064,
+      9.322306000000001,
+      9.866071,
+      9.843245000000001,
+      9.746345999999999
+     ],
+     "samples_per_s": 1026.0255484465667,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    },
+    "neospice_device_24_workers": {
+     "median_s": 1.2831,
+     "walls_s": [
+      1.3109439999999999,
+      0.941302,
+      1.328756,
+      0.957182,
+      1.2831
+     ],
+     "samples_per_s": 7793.624814901411,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    },
+    "neospice_param_1_worker": {
+     "median_s": 9.434381,
+     "walls_s": [
+      10.489886,
+      9.397677,
+      9.434381,
+      10.016234,
+      9.426540000000001
+     ],
+     "samples_per_s": 1059.9529529282313,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    },
+    "neospice_param_24_workers": {
+     "median_s": 0.971195,
+     "walls_s": [
+      0.9300069999999999,
+      1.3376679999999999,
+      1.2716800000000001,
+      0.971195,
+      0.969032
+     ],
+     "samples_per_s": 10296.593372082845,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    }
+   }
+  }
+ ],
+ "load_after": [
+  8.78759765625,
+  17.80224609375,
+  13.7802734375
+ ]
+}

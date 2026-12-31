@@ -1,38 +1,33 @@
-# IEEE Access manuscript (working draft)
+# IEEE Access manuscript
 
-`main.tex` is the IEEE Access system paper for neospice. It is **a working
-draft and not ready for submission**. Author facts and author decisions are
-marked with orange `[PENDING: ...]` text; nothing behind a marker has been
-assumed. Every number has a `% EVIDENCE:` comment that names its row in
-`claims.md`. Every measurement comes from section 0 of the ledger, which holds
-the evidence measured at the tag `ieee-access-evidence-2026-11-11` (`cf883ba`);
-the paper also cites the static rows C1, C1s, Y1–Y3, W1 and W2.
+`main.tex` is the IEEE Access system paper for neospice 0.3.0. Facts that only the
+author can supply are marked with orange `[PENDING: ...]` text; nothing behind a marker
+has been assumed. Each measured statement has an `% EVIDENCE:` comment that names its row
+in `claims.md`.
 
-The structure, message and writing rules come from the rewrite design
-(`docs/superpowers/specs/2026-11-07-paper-rewrite-design.md`, kept outside git):
+Rules for the text:
 
-- The message is the simulator: an open-source SPICE engine built as a library
-  for industrial, automated use. Comparison with ngspice 47 is the
-  verification method of the development. It is never the subject of the
-  paper, its title or its abstract.
-- The lead results section is what neospice improves (Section V). The
-  verification outcome follows it (Section VI).
-- No numbers in the abstract or conclusion, and one home for each claim.
-- AI-assisted development is described once, in Section IV. The disclosure is
-  in the Acknowledgment, where IEEE requires it (the system, the sections and
-  the level of use).
-
-The companion JOSS paper (`../paper.md`) is a short software paper.
+- The subject is the simulator: an open-source engine built as a library for automated
+  design. Comparison with ngspice 47 is the verification method. It is never the subject
+  of the paper, its title or its abstract.
+- Measured numbers appear only in the results (Sections V and VI) and their tables. The
+  abstract, the introduction and the conclusion have none. Each claim has one home.
+- Losses and limits are reported beside the gains.
+- AI-assisted development is described once, in Section IV. The disclosure that IEEE
+  requires (the system, the sections and the level of use) is in the Acknowledgment.
 
 ## Files
 
-| File | Owner | Content |
-|---|---|---|
-| `main.tex` | I1 | Manuscript |
-| `refs.bib` | I1 | Bibliography. Every DOI was resolved through the Crossref API on 2026-11-03; the four entries added on 2026-11-12 were checked against Crossref and arXiv. |
-| `ieeeaccess.cls`, `IEEEtran.cls`, `IEEEtran.bst`, `spotcolor.sty`, `*.fd`, `*.map`, `*.pfb`, `*.tfm`, `logo.png`, `notaglinelogo.png`, `bullet.png` | I1 | Unmodified files from the official IEEE Access template. Not committed; install them with `fetch_template.sh` (see below) |
-| `figures/`, `tables/`, `scripts/` | I2 | Generated figures and tables, and the scripts that make them |
-| `claims.md` | I3 | Claim ledger |
+| File | Content |
+|---|---|
+| `main.tex`, `refs.bib` | Manuscript and bibliography. DOIs were checked against Crossref |
+| `claims.md` | The evidence for each number |
+| `figures/fig_architecture.tex`, `figures/fig_verification_loop.tex` | Sources of the two diagrams |
+| `figures/fig_gradients_v030.pdf`, `figures/fig_speedup_v030.pdf` | Measured figures, made by `scripts/figures_v030.py` |
+| `ieeeaccess.cls` and the class, style, font and logo files | From the official template. Not committed; see below |
+
+The other files in `figures/`, `tables/` and `scripts/` belong to earlier measurements. The
+manuscript does not use them.
 
 ## Template
 
@@ -56,7 +51,7 @@ paper/ieee-access/fetch_template.sh /path/to/ACCESS_latex_template_20260513-1-1.
 
 ## Build
 
-The workstation has no local TeX installation. The build uses TeX Live 2024
+The build uses TeX Live 2024
 from the `openjournals/inara` Docker image, which is already present for the
 JOSS paper. That image does not include the Times, Helvetica, Courier, Symbol,
 Zapf Dingbats or `cite` packages that `ieeeaccess.cls` needs. Install them once
@@ -90,54 +85,26 @@ docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
 
 With a full local TeX Live, `latexmk -pdf main.tex` in this directory is enough.
 
-The rewritten draft has not yet been built with the official class; see
-"Open items".
+The log then contains several `Overfull \hbox (505.12177pt too wide) ... while \output is
+active` messages. They come from the page layout of the class and have no visible effect.
 
-### Figures and tables
-
-The rewritten draft includes two generated figures and writes its tables
-directly in `main.tex`:
-
-| File | Label | Script | Data |
-|---|---|---|---|
-| `figures/fig_speedup_2026-11-11.pdf` | `fig:speedup` | `scripts/fig_speedup_tag.py` | `docs/evidence/ieee-access/2026-11-11-benchmark/{sparse,klu}/` |
-| `figures/fig_adjoint_scaling_2026-11-11.pdf` | `fig:adjoint` | `scripts/fig_adjoint_scaling.py <results.json> --out fig_adjoint_scaling_2026-11-11.pdf` | `docs/evidence/ieee-access/2026-11-11-adjoint-scaling/results.json` |
-
-Regenerate them with:
+### Figures
 
 ```sh
-paper/ieee-access/scripts/run.sh paper/ieee-access/scripts/fig_speedup_tag.py
-paper/ieee-access/scripts/run.sh paper/ieee-access/scripts/fig_adjoint_scaling.py \
-  docs/evidence/ieee-access/2026-11-11-adjoint-scaling/results.json \
-  --out fig_adjoint_scaling_2026-11-11.pdf
+paper/ieee-access/scripts/run.sh paper/ieee-access/scripts/figures_v030.py
 ```
 
-The other files in `figures/` and `tables/` hold data from earlier revisions
-(checkpoint 36, `368e4eb`, `3fd9ca3`). The rewritten draft does not include
-them; `make_all.sh` still regenerates them for the record.
+draws the two measured figures from `docs/evidence/joss/2026-12-28-v0.3.0/`. The diagrams
+are separate documents, because TikZ and the IEEE Access class do not load together. Build
+`figures/fig_architecture.tex` and `figures/fig_verification_loop.tex` with `pdflatex` in
+the same container and copy the PDF files to `figures/`.
 
-## Evidence
+## Before submission
 
-`claims.md` is the evidence table: each row gives the value, the evidence path,
-the conditions and whether the number is citable. The rows the draft uses are
-B1–B3, C1, C1s, C5–C11, CC1, D1, N1t, G1t, I2t, I3t, R1t, M1t, P1t, L1t, X1,
-Y1–Y3, W1 and W2.
-
-## Open items
-
-- `[PENDING]` author decisions: the title (a proposal); whether the `pwrs`
-  negative-base result and the four other differences of Section V-F (switch
-  `.ac` sign, second-`.tran` breakpoints, capacitor `m=` lowering, BSIM4 model
-  check) are proven ngspice 47 defects, on which C8 depends; and the plan
-  column of Table V.
-- `[PENDING]` author facts: the tools and models used, IEEE membership, co-authors, department and e-mail,
-  funding and conflicts, the AI statement in IEEE's form, biography and
-  photograph, a pushed tag with an archived DOI, and the JOSS disclosure wording.
-- Table I states strengths and limits of other simulators from their own
-  documentation (ledger row Y3). The author should confirm each row before
-  submission.
-- Build: a check build on 2026-11-13 used a stand-in class (the IEEE Access class
-  files were not installed). The stand-in prints the title, abstract and index
-  terms across both columns, as the journal does, in Computer Modern. It had no
-  undefined citations or references and no overfull boxes; the draft has not
-  been built with the official class.
+- Fill the `[PENDING]` markers: IEEE membership grade, city and e-mail, funding statement,
+  DOI of an archived release, AI models and versions with the statement of review, and the
+  biography with photograph.
+- Confirm the title and Table I. The table describes other simulators from their own
+  documentation.
+- Tell the editor about related manuscripts that are under review at that time, such as the
+  JOSS paper (`../paper.md`).

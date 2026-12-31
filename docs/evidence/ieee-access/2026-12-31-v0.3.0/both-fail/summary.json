@@ -1,0 +1,72 @@
+{
+ "primary": {
+  "total": 7895,
+  "families": {
+   "dialect_syntax": {
+    "fixtures": 3144,
+    "libraries": 128
+   },
+   "library_structure": {
+    "fixtures": 1658,
+    "libraries": 38
+   },
+   "missing_definition": {
+    "fixtures": 1438,
+    "libraries": 104
+   },
+   "text_encoding": {
+    "fixtures": 1134,
+    "libraries": 7
+   },
+   "digital_translation": {
+    "fixtures": 338,
+    "libraries": 6
+   },
+   "operating_point": {
+    "fixtures": 139,
+    "libraries": 39
+   },
+   "timeout": {
+    "fixtures": 31,
+    "libraries": 11
+   },
+   "other": {
+    "fixtures": 13,
+    "libraries": 12
+   }
+  }
+ },
+ "isolated_driven": {
+  "total": 4590,
+  "families": {
+   "dialect_syntax": {
+    "fixtures": 3109,
+    "libraries": 129
+   },
+   "missing_definition": {
+    "fixtures": 1105,
+    "libraries": 107
+   },
+   "library_structure": {
+    "fixtures": 202,
+    "libraries": 38
+   },
+   "operating_point": {
+    "fixtures": 134,
+    "libraries": 39
+   },
+   "timeout": {
+    "fixtures": 21,
+    "libraries": 12
+   },
+   "other": {
+    "fixtures": 11,
+    "libraries": 10
+   },
+   "digital_translation": {
+    "fixtures": 8,
+    "libraries": 7
+   }
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "revision": "v0.3.0 (9b306f5)",
+ "basis": "non-blank lines of *.cpp *.hpp *.h *.c",
+ "src_and_include": 417709,
+ "src_devices": 352031,
+ "src_event": 20126,
+ "rest": 45552
+}

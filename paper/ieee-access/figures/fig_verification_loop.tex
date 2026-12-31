@@ -1,0 +1,36 @@
+% Diagram of the paper. Build: see README.md. Kept apart from main.tex because TikZ
+% and the IEEE Access class do not load together.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\pagestyle{empty}\parindent=0pt\topskip=0pt
+\hoffset=-1in\voffset=-1in\oddsidemargin=0pt\topmargin=0pt\headheight=0pt\headsep=0pt
+\newsavebox{\pic}
+\begin{document}
+\sbox{\pic}{%
+\begin{tikzpicture}[font=\sffamily\scriptsize,node distance=5mm and 7mm,
+  b/.style={draw=black!55,rounded corners=1.5pt,align=center,minimum height=8.5mm,text width=24mm,inner sep=2pt},
+  a/.style={-{Stealth[length=1.7mm]},black!70},
+  t/.style={font=\sffamily\tiny,align=center,inner sep=1pt}]
+\node[b,fill=black!6] (src) {Device source\\of ngspice};
+\node[b,fill=blue!7,right=of src] (tool) {Deterministic\\translator};
+\node[b,fill=blue!7,right=of tool] (gap) {Agents complete\\the known gaps};
+\node[b,fill=orange!12,right=of gap] (neo) {neospice};
+\node[b,fill=green!8,right=of neo] (cmp) {Automatic\\comparison};
+\node[b,fill=black!6,below=9mm of neo] (ng) {Reference simulator\\(ngspice 47)};
+\node[b,fill=black!6,below=9mm of gap] (inp) {Tests, corpus,\\probes};
+\node[b,fill=green!8,above=8mm of cmp] (trace) {Trace the cause\\in the reference source};
+\node[b,fill=blue!7,above=8mm of neo] (fix) {Correct neospice\\and add a test};
+\node[b,fill=green!8,below=9mm of cmp] (def) {Defect of the reference:\\keep the correct result,\\record the difference};
+\draw[a] (src)--(tool); \draw[a] (tool)--(gap); \draw[a] (gap)--(neo); \draw[a] (neo)--(cmp);
+\draw[a] (inp)--(ng); \draw[a] (inp.north east)--(neo.south west);
+\draw[a] (ng.north east)--(cmp.south west);
+\draw[a] (cmp)--node[t,right]{disagreement}(trace);
+\draw[a] (trace)--node[t,above]{}(fix); \draw[a] (fix)--(neo);
+\draw[a] (trace.east) -- ++(4mm,0) |- (def.east);
+\end{tikzpicture}}%
+\pdfpagewidth=\wd\pic\pdfpageheight=\dimexpr\ht\pic+\dp\pic\relax
+\shipout\vbox{\hbox{\usebox{\pic}}}
+\end{document}

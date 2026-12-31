@@ -23,16 +23,20 @@ with ngspice's at the same parameter value.
 
 Usage:
   SPICE_SCRIPTS=... taskset -c N python incremental_resolve.py OUT.json [reps]
+With NGSPICE_KLU_DIR=DIR (an existing scratch directory), ngspice uses its KLU
+solver: it reads copies of the netlists with `.options klu` added.
 """
 import json
 import os
 import platform
+import shutil
 import statistics
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+REPO = os.path.abspath(os.environ.get("NEOSPICE_REPO", os.path.join(HERE, "..", "..", "..", "..")))
+KLU_DIR = os.environ.get("NGSPICE_KLU_DIR")  # ngspice reads copies with .options klu from here
 sys.path.insert(0, HERE)
 import ngshared  # noqa: E402
 import neospice as ns  # noqa: E402
@@ -50,6 +54,19 @@ CASES = [
 ]
 
 
+def klu_copy(path):
+    """Write a copy of the netlist that selects the KLU solver of ngspice."""
+    text = open(path).read()
+    head, sep, tail = text.rpartition("\n.end")
+    assert sep, path
+    out = os.path.join(KLU_DIR, os.path.basename(path))
+    with open(out, "w") as f:
+        f.write(head + "\n.options klu\n.end" + tail)
+    for lib in ("ths4131.lib",):
+        shutil.copy(os.path.join(CIRCUITS, lib), KLU_DIR)
+    return out
+
+
 def main():
     out_path = os.path.abspath(sys.argv[1])  # resolve before the chdir below
     reps = int(sys.argv[2]) if len(sys.argv) > 2 else 21
@@ -60,7 +77,7 @@ def main():
     ng.capture = False
     sim = ns.Simulator()
     report = {"script": "docs/evidence/ieee-access/scripts/incremental_resolve.py",
-              "reps": reps, "ngspice_version_banner": [l for l in banner.split("stdout") if "ngspice-" in l],
+              "reps": reps, "ngspice_solver": "KLU" if KLU_DIR else "Sparse 1.3", "ngspice_version_banner": [l for l in banner.split("stdout") if "ngspice-" in l],
               "neospice_module": ns.__file__, "host": platform.node(),
               "affinity": ngshared.cpu_affinity(), "rows": []}
 
@@ -74,7 +91,8 @@ def main():
             ng_an = "op"
         circuit = sim.load(path)          # incremental circuit
         fresh = sim.load(path)            # ordinary-path circuit
-        ng.cmd(f"source {path}")
+        ng_path = klu_copy(path) if KLU_DIR else path
+        ng.cmd(f"source {ng_path}")
         state = {"k": 0}
 
         def val():
@@ -112,7 +130,7 @@ def main():
             ng.cmd(ng_an)
 
         def ng_reload():
-            ng.cmd(f"source {path}")
+            ng.cmd(f"source {ng_path}")
             ng.cmd(f"alter {elem} = {val()!r}")
             ng.cmd(ng_an)
 

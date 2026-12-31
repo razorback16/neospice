@@ -1,0 +1,37 @@
+{
+ "cases": 241,
+ "counts": {
+  "exact_match": 105,
+  "reference_defect": 132,
+  "excluded_interface": 1,
+  "front_end_failure_parity": 0,
+  "analysis_failure_parity": 3,
+  "mismatch": 0
+ },
+ "by_set": {
+  "ac/exact_match": 4,
+  "ac/excluded_interface": 1,
+  "ac_reference/exact_match": 50,
+  "dc/analysis_failure_parity": 1,
+  "dc/exact_match": 8,
+  "dc/reference_defect": 1,
+  "dc_reference/exact_match": 2,
+  "dc_reference/reference_defect": 122,
+  "defects/analysis_failure_parity": 1,
+  "defects/exact_match": 5,
+  "defects/reference_defect": 9,
+  "eprint/analysis_failure_parity": 1,
+  "eprint/exact_match": 11,
+  "noise/exact_match": 2,
+  "noise_reference/exact_match": 20,
+  "order/exact_match": 3
+ },
+ "mismatch_reasons": {},
+ "reference_defects": {
+  "hybrid_truncation": 125,
+  "optran_label": 1,
+  "real_to_v_gain": 1,
+  "res_sweep_label": 3,
+  "unchecked_ac_op": 2
+ }
+}

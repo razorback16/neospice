@@ -1,0 +1,2 @@
+15:24  up 20 days,  6:03, 3 users, load averages: 5.04 15.56 13.16
+15:25  up 20 days,  6:04, 3 users, load averages: 4.17 14.68 12.90

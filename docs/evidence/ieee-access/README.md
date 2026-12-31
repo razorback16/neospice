@@ -5,6 +5,12 @@ This directory holds the evidence for the IEEE Access system paper
 claim (citable, development-only or missing) are in
 [`paper/ieee-access/claims.md`](../../../paper/ieee-access/claims.md).
 
+The paper uses neospice 0.3.0. Its evidence is in
+[`2026-12-31-v0.3.0/`](2026-12-31-v0.3.0/README.md), in the
+[0.3.0 benchmark set](../joss/2026-12-28-v0.3.0/README.md) and in the
+[corpus run](../corpus/2026-12-28-full-run-models/README.md). The sections below
+describe the measurements of earlier revisions.
+
 The October release benchmark is in
 [`../performance/2026-10-15-release-2/`](../performance/2026-10-15-release-2/README.md)
 (`368e4eb`, Intel Core Ultra 9 285K, Linux, 34 workloads, 2.03×). The final
@@ -12,10 +18,10 @@ benchmark at the evidence tag is in
 [`2026-11-11-benchmark/`](2026-11-11-benchmark/README.md). The two ran on
 different hosts and are not directly comparable.
 
-## Final measurements at the tag `ieee-access-evidence-2026-11-11` (cf883ba)
+## Measurements at the tag `ieee-access-evidence-2026-11-11` (cf883ba)
 
 Measured on an Apple M3 Ultra (32 cores, macOS) from the clean tree at the
-tag. These are the final measurements. Each has a README,
+tag. Each has a README,
 the raw results, and the environment and `uptime` records.
 
 - [`2026-11-11-corpus/`](2026-11-11-corpus/README.md): the final KiCad corpus
