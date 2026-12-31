@@ -3,7 +3,7 @@
 ## Facts supplied by the user (September 10, 2026)
 
 - Author: Subhagato Dutta.
-- Affiliation: Carnegie Mellon University.
+- Affiliation: Independent Researcher (alumnus of Carnegie Mellon University). Decided by the author on 2026-12-30: the author has left the university.
 - ORCID: [0009-0007-7724-8863](https://orcid.org/0009-0007-7724-8863).
 - AI tools used during development: Codex and Claude Code.
 

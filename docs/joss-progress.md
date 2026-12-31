@@ -78,7 +78,7 @@ all later revisions:
 
 ## Required author information
 
-Subhagato Dutta, Carnegie Mellon University, ORCID 0009-0007-7724-8863, and use
+Subhagato Dutta, Independent Researcher (alumnus of Carnegie Mellon University), ORCID 0009-0007-7724-8863, and use
 of Codex and Claude Code are author-supplied facts. Still pending: research
 use, contributions, AI assistance details, funding and conflicts, human
 review and an independent installation tester. The

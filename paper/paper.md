@@ -13,7 +13,7 @@ authors:
     orcid: 0009-0007-7724-8863
     affiliation: 1
 affiliations:
-  - name: Carnegie Mellon University, United States
+  - name: Independent Researcher (alumnus of Carnegie Mellon University), United States
     index: 1
 date: 28 December 2026
 bibliography: paper.bib
