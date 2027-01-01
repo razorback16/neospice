@@ -2,11 +2,12 @@
 """Many-sample study throughput: neospice run_sweep vs ngspice 47.
 
 Each workload varies one resistor over N evenly spaced values. ngspice runs
-three ways: one batch session with an `alter` loop (its fastest in-process
-path), P such sessions in parallel over disjoint chunks, and one process per
-sample with P processes at a time (typical scripted use). neospice runs
-Simulator::run_sweep with 1 and P workers, varying either the device value or
-the top-level .param. Every sample's probe value is compared with the serial
+in one batch session, in P sessions in parallel over disjoint chunks, and with
+one process per sample, P at a time (typical scripted use). A session changes
+the device value with `alter` (its fastest path) or the top-level .param with
+`alterparam` and `reset`. neospice runs Simulator::run_sweep with 1 and P
+workers and varies the same two things. Compare device rows with device rows
+and param rows with param rows. Every sample's probe value is compared with the serial
 ngspice session.
 
 Run only on a quiet machine. Usage:
@@ -87,13 +88,14 @@ class Runner:
     def base_text(self, netlist):
         return ANALYSIS.sub("*", (self.work / netlist).read_text())
 
-    def sessions(self, w, vals, count, tag):
+    def sessions(self, w, vals, count, tag, mode="device"):
         chunks = [vals[i::count] for i in range(count)]
         paths = []
         for i, chunk in enumerate(chunks):
             lines = [".control", "set numdgt=15"]
             for v in chunk:
-                lines += [f"alter {d} = {v!r}" for d in w[2]]
+                lines += ([f"alter {d} = {v!r}" for d in w[2]] if mode == "device"
+                          else [f"alterparam {w[3]} = {v!r}", "reset"])
                 lines += [w[6], f"print {w[7]}", "destroy all"]
             path = self.work / f"_ng_{tag}_{i}.cir"
             path.write_text(self.base_text(w[1]) + "\n" + "\n".join(lines) + "\n.endc\n.end\n")
@@ -157,6 +159,8 @@ def main():
     ap.add_argument("--samples", type=int, default=1000)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--parallel", type=int, default=os.cpu_count())
+    ap.add_argument("--per-process", action="store_true",
+                    help="also run ngspice with one process per sample (slow)")
     args = ap.parse_args()
     args.bench = str((args.build / "tests" / "bench_study").resolve())
     # ngspice runs with cwd set to the work directory, so pin the binary now.
@@ -196,12 +200,13 @@ def main():
                          "failed": sum(1 for x in res if x != x),
                          "max_rel_vs_ngspice_serial": max_rel(res, ref)}
             print(w[0], key, json.dumps(rows[key]), flush=True)
-        record("ngspice_1_session", lambda: r.sessions(w, vals, 1, "a1"))
-        record(f"ngspice_{par}_sessions", lambda: r.sessions(w, vals, par, "ap"))
-        record(f"ngspice_process_per_sample_x{par}", lambda: r.per_sample(w, vals, par, "b"))
         for mode in ("device", "param"):
+            record(f"ngspice_{mode}_1_session", lambda: r.sessions(w, vals, 1, "a1", mode))
+            record(f"ngspice_{mode}_{par}_sessions", lambda: r.sessions(w, vals, par, "ap", mode))
             record(f"neospice_{mode}_1_worker", lambda: r.neospice(w, n, mode, 1))
             record(f"neospice_{mode}_{par}_workers", lambda: r.neospice(w, n, mode, par))
+        if args.per_process:
+            record(f"ngspice_process_per_sample_x{par}", lambda: r.per_sample(w, vals, par, "b"))
         report["workloads"].append({"id": w[0], "results": rows})
     report["load_after"] = os.getloadavg()
     (work / "study.json").write_text(json.dumps(report, indent=1))

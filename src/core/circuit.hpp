@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -303,6 +304,10 @@ public:
     /// Finalize the circuit if it hasn't been finalized yet (idempotent).
     void finalize_if_needed();
 
+    /// True the first time after finalize(). The connections do not change
+    /// after that, so the solvers check and report them once.
+    bool needs_topology_check() { return !std::exchange(topology_checked_, true); }
+
     const SparsityPattern& pattern() const { return *pattern_; }
     const std::vector<std::unique_ptr<Device>>& devices() const { return devices_; }
     std::vector<std::unique_ptr<Device>>& devices()             { return devices_; }
@@ -321,6 +326,20 @@ public:
 
     /// Reset all state buffers and device state for a fresh simulation pass.
     void reset_state();
+
+    /// The run settings of a newly built circuit, for restart().
+    struct StartState {
+        SimOptions options;
+        IntegratorCtx integrator;
+    };
+    StartState start_state() const { return {options, integrator_ctx}; }
+    /// Put the circuit back to where it was before its first run, so that the
+    /// next run gives the same bits as a run of a newly built circuit. Values
+    /// set with set_param() stay. Simulator::run_sweep uses it to run many
+    /// samples on one circuit. Returns false when a device cannot restart
+    /// (Device::restart) or the circuit has event instances or random
+    /// sources; do not use the circuit for another sample then.
+    [[nodiscard]] bool restart(const StartState& start);
 
     /// The random number state of the TRNOISE and TRRANDOM sources, null in a
     /// circuit without them. It belongs to this circuit alone.
@@ -581,6 +600,7 @@ private:
     std::vector<double> job_rhs_old_;
     std::unique_ptr<SparsityPattern> pattern_;
     bool finalized_ = false;
+    bool topology_checked_ = false;
     std::string source_text_;
     std::string source_path_;
     event::EventKernel* event_kernel_ = nullptr;

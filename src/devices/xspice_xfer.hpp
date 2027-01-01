@@ -35,6 +35,11 @@ namespace neospice {
 // ---------------------------------------------------------------------------
 class XspiceXfer : public Device {
 public:
+    bool restart() override {
+        last_inputs_.clear();
+        not_converged_ = false;
+        return true;
+    }
     NgspiceDeviceType ngspice_device_type() const override {
         return NgspiceDeviceType::xspice_xfer;
     }

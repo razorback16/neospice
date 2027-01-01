@@ -39,7 +39,7 @@ int event_small_signal_op(Circuit& ckt, ISolver& solver, std::vector<double>& so
     solution = ckt.job_start_vector();
     seed_nodeset_ic(ckt, solution);
     ckt.integrator_ctx.options = &ckt.options;
-    check_topology(ckt);
+    if (ckt.needs_topology_check()) check_topology(ckt);
 
     // CKTdoJob runs EVTsetup before the analysis (cktdojob.c:188-205).
     kernel.setup(job);

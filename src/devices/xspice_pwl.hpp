@@ -43,6 +43,13 @@ struct TablePoint {
 // ---------------------------------------------------------------------------
 class XspicePwl : public Device {
 public:
+    bool restart() override {
+        last_inputs_.clear();
+        initialized_ = false;
+        last_x_value_ = input_ = 0.0;
+        not_converged_ = false;
+        return true;
+    }
     NgspiceDeviceType ngspice_device_type() const override {
         return NgspiceDeviceType::xspice_pwl;
     }

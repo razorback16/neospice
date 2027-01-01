@@ -61,6 +61,11 @@ public:
     bool device_converged(const std::vector<double>& solution) const override;
     std::optional<double> query_param(const std::string& name) const override;
     bool set_instance_param(std::string_view key, double value) override;
+    bool restart() override {
+        last_noncon_ = 0;
+        last_diode_converged_ = true;
+        return true;
+    }
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

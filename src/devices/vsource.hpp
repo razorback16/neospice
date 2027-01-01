@@ -373,6 +373,11 @@ public:
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return dc_value_; }
+    /// A random source is not restarted.
+    bool restart() override {
+        current_time_ = 0.0;
+        return !random_;
+    }
     bool set_value(double value) override { dc_value_ = value; return true; }
 
     /// Called before evaluate() during transient analysis.

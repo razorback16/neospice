@@ -9,6 +9,8 @@ namespace neospice {
 
 /// Reset the current thread's expression RNG and cached distribution state.
 void seed_expression_rng(std::uint64_t seed);
+/// How many random numbers this thread has drawn for expressions.
+std::uint64_t expression_rng_draws();
 
 /// A user-defined .func definition: name, formal parameters, and body.
 struct FuncDef {

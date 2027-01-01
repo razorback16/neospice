@@ -24,6 +24,7 @@ namespace neospice {
 
 class VCCS : public Device {
 public:
+    bool restart() override { return true; }
     NgspiceDeviceType ngspice_device_type() const override {
         return NgspiceDeviceType::vccs;
     }

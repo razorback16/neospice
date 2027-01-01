@@ -3,10 +3,26 @@
 `Simulator::run_sweep` executes independent netlist jobs in a bounded C++ worker
 pool. The batch reads the netlist, resolves includes, tokenizes and extracts
 subcircuit definitions once, because none of these steps depends on sample
-values. Each job then applies its overrides, expands instances and owns its
-circuit, models, state and results. Results stay in input order. `workers=0` uses hardware concurrency capped at the number
-of jobs. `workers=1`
-executes jobs serially on one isolated worker.
+values. Results stay in input order. `workers=0` uses hardware concurrency capped
+at the number of jobs. `workers=1` executes jobs serially on one isolated worker.
+
+Each job gives the result of a newly built circuit. A worker builds a new circuit
+when a sample changes `parameters`. When a sample changes only `device_values` or
+the temperature, the worker uses its last circuit again, which saves the
+expansion and setup. It does so only if all of this is true:
+
+- The parameters have the same values, and the same devices get a value.
+- The last sample did not fail.
+- No random number was drawn while the circuit was built.
+- Every device type in the circuit can restart exactly (`Device::restart` in
+  `src/devices/device.hpp`). These are R, C, L, K, independent sources without
+  noise waveforms, E, F, G, H, B, switches, diodes, BJT, VBIC, JFET, MESFET,
+  MOS levels 1, 2, 3, 6 and 9, VDMOS, BSIM3 (3.3) and BSIM4. Other types, for
+  example transmission lines, SOI and HiSIM models and digital parts, get a new
+  circuit for each sample.
+
+`tests/unit/test_study_reuse.cpp` compares both ways bit for bit. A device type
+may join the list only with a deck in that test.
 
 Each netlist must contain exactly one analysis directive. Use separate batches
 for different analyses. Nested `.step` is rejected. Text input uses `parse`
@@ -177,7 +193,11 @@ cmake --build build --target neospice_study_repro
 cd tests/stress/repro
 ../../../build/neospice_study_repro ths_ac.cir rf 1000 10 1000 standalone
 ../../../build/neospice_study_repro rc_agauss.cir - 0 0 1000
+../../../build/neospice_study_repro ths_ac.cir @rf1 1000 10 1000 standalone
 ```
+
+`@rf1` draws values for the device `rf1` in place of a `.param`, so that the
+samples of a worker share one circuit.
 
 Results on October 14, 2026 (24-core x86-64 Linux, GCC 14), 1,000 samples per
 workload:

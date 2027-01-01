@@ -128,6 +128,20 @@ public:
         idt_committed_has_prev_ = idt_has_prev_arg_;
     }
 
+    /// Forget the DDT and IDT history of an earlier run.
+    void restart() const {
+        current_dt_ = current_time_ = 0.0;
+        transient_ = false;
+        ddt_history_.clear();
+        idt_accumulators_.clear();
+        idt_prev_arg_values_.clear();
+        idt_has_prev_arg_.clear();
+        idt_committed_.clear();
+        idt_committed_prev_arg_.clear();
+        idt_committed_has_prev_.clear();
+        idt_initialized_.clear();
+    }
+
     /// Variable references discovered during parsing.
     const std::vector<VarRef>& var_refs() const { return var_refs_; }
     int num_vars() const { return static_cast<int>(var_refs_.size()); }

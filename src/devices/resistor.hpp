@@ -70,6 +70,7 @@ public:
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return resistance_eff_; }
+    bool restart() override { return true; }
     bool set_value(double value) override {
         resistance_nom_ = resistance_eff_ = clamp_given_resistance(value);
         res_given_ = true;

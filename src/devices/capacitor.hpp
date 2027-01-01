@@ -48,6 +48,7 @@ public:
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return m_ * cap_eff_; }
+    bool restart() override { return true; }
     bool set_value(double value) override {
         cap_nom_ = value; cap_eff_ = value; cap_given_ = true; return true;
     }

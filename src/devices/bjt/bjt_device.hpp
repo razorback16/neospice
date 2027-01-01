@@ -71,6 +71,11 @@ public:
     bool set_instance_param(std::string_view key, double value) override;
     bool ac_stamp_freq(double omega, std::vector<double>& ax, int32_t nnz,
                        std::vector<std::complex<double>>& ac_rhs) override;
+    bool restart() override {
+        last_noncon_ = 0;
+        last_conv_converged_ = true;
+        return true;
+    }
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

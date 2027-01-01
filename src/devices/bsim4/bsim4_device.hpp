@@ -84,6 +84,11 @@ public:
     std::vector<CorrelatedNoiseSource> correlated_noise_sources(
         double freq, const std::vector<double>& dc_solution) const override;
     bool set_instance_param(std::string_view key, double value) override;
+    bool restart() override {
+        last_noncon_ = 0;
+        last_conv_converged_ = true;
+        return true;
+    }
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

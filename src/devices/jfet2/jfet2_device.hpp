@@ -65,6 +65,10 @@ public:
     std::optional<double> query_param(const std::string& name) const override;
     /// ngspice 47 JFET2param through JFET2pTable (TEMP, DTEMP, OFF, ...).
     bool set_instance_param(std::string_view key, double value) override;
+    bool restart() override {
+        last_noncon_ = 0;
+        return true;
+    }
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

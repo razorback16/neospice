@@ -58,6 +58,10 @@ public:
     // CKTnoncon increments of the last load (*load.c), for the event trace.
     int last_load_noncon() const override { return last_noncon_; }
     std::optional<double> query_param(const std::string& name) const override;
+    bool restart() override {
+        last_noncon_ = 0;
+        return true;
+    }
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

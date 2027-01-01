@@ -47,6 +47,7 @@ public:
 
     std::vector<int32_t> external_nodes() const override { return {np_, nn_}; }
     std::optional<double> primary_value() const override { return inductance_eff_; }
+    bool restart() override { return true; }
     bool set_value(double value) override {
         inductance_nom_ = value; inductance_eff_ = value; induct_ = value;
         ind_given_ = true; return true;

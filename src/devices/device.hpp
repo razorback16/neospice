@@ -329,6 +329,15 @@ public:
     /// sweep iterations).  Subclasses override to clear internal caches.
     virtual void reset() {}
 
+    /// Put the device back to where it was when its circuit was built, for the
+    /// next sample of a study (Circuit::restart). The circuit clears the state
+    /// vectors and applies the temperature again; the device clears what it
+    /// keeps itself. Returns false, the default, when the device type cannot do
+    /// this exactly; the study then builds a new circuit. A type may return
+    /// true only when a restarted circuit gives the same bits as a new one
+    /// (tests/unit/test_study_reuse.cpp).
+    virtual bool restart() { return false; }
+
     /// Clear any cached temperature-dependent parameters so they will be
     /// recomputed on the next evaluate() call.  Must be called whenever the
     /// simulation temperature changes (e.g. temperature sweep).

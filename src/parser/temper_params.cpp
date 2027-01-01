@@ -3,7 +3,9 @@
 #include <cctype>
 #include <cstddef>
 #include <cstring>
+#include <map>
 #include <string>
+#include <utility>
 
 namespace neospice {
 
@@ -222,11 +224,16 @@ void for_each_scoped_line(std::vector<TokenizedLine>& lines, Visit&& visit) {
     }
 }
 
+// The lines and the functions of one scope of for_each_scoped_line().
+struct Scope {
+    std::vector<TokenizedLine*> lines;
+    std::vector<std::size_t> funcs;
+};
+
 struct TemperFunc {
     std::string name;
     std::string body;
-    std::size_t depth;
-    int count;
+    Scope* scope;
 };
 
 TokenizedLine param_line(const std::string& assignment, int line_number) {
@@ -260,16 +267,25 @@ void add_pspice_predefined_params(std::vector<TokenizedLine>& lines) {
 
 void fix_temper_in_param(std::vector<TokenizedLine>& lines) {
     std::vector<TemperFunc> funcs;
+    // PSpice mode defines functions in every subcircuit, so a function looks
+    // only at the lines of its own scope, not at the whole library.
+    std::map<std::pair<std::size_t, int>, Scope> scopes;
+    const auto add_function = [&](const Assignment& a, Scope& scope) {
+        scope.funcs.push_back(funcs.size());
+        funcs.push_back({lower(a.key), func_body(a.value), &scope});
+    };
 
     // First pass: every .param whose value names TEMPER becomes a function.
     for_each_scoped_line(lines, [&](TokenizedLine& line, std::size_t depth, int count) {
+        Scope& scope = scopes[{depth, count}];
+        scope.lines.push_back(&line);
         if (!is_param_card(line.tokens[0])) return;
         auto assignments = parse_assignments(joined(line.tokens));
         std::vector<Assignment> kept;
         for (auto& a : assignments) {
             if (!a.key.empty() && !defines_function(a.key) &&
                 search_identifier(a.value, 0, "temper", '=', '\0') != std::string::npos) {
-                funcs.push_back({lower(a.key), func_body(a.value), depth, count});
+                add_function(a, scope);
                 continue;
             }
             kept.push_back(std::move(a));
@@ -283,11 +299,10 @@ void fix_temper_in_param(std::vector<TokenizedLine>& lines) {
     for (std::size_t f = 0; f < funcs.size(); ++f) {
         const std::string name = funcs[f].name;
         const std::string replacement = "(" + funcs[f].body + ")";
-        const std::size_t scope_depth = funcs[f].depth;
-        const int scope_count = funcs[f].count;
-        for_each_scoped_line(lines, [&](TokenizedLine& line, std::size_t depth, int count) {
-            if (depth != scope_depth || count != scope_count || line.tokens.size() < 2) return;
-            auto& tokens = line.tokens;
+        Scope& scope = *funcs[f].scope;
+        for (TokenizedLine* line : scope.lines) {
+            auto& tokens = line->tokens;
+            if (tokens.size() < 2) continue;
             if (is_param_card(tokens[0])) {
                 auto assignments = parse_assignments(joined(tokens));
                 std::vector<Assignment> kept;
@@ -296,14 +311,14 @@ void fix_temper_in_param(std::vector<TokenizedLine>& lines) {
                     if (functionalise(a.value, 0, name, replacement, '=', '\0')) {
                         changed = true;
                         if (!a.key.empty() && !defines_function(a.key)) {
-                            funcs.push_back({lower(a.key), func_body(a.value), depth, count});
+                            add_function(a, scope);
                             continue;
                         }
                     }
                     kept.push_back(std::move(a));
                 }
-                if (changed) set_assignments(line, kept);
-                return;
+                if (changed) set_assignments(*line, kept);
+                continue;
             }
             // Replacement starts at the first '=' or '{' after the first token.
             bool active = false;
@@ -321,12 +336,11 @@ void fix_temper_in_param(std::vector<TokenizedLine>& lines) {
                         : ' ';
                 functionalise(tokens[k], from, name, replacement, ' ', after);
             }
-        });
+        }
         // The .func lines of the other functions in this scope are scanned
         // as well, so a body may call a function processed earlier.
-        for (std::size_t g = 0; g < funcs.size(); ++g) {
-            if (g == f || funcs[g].depth != scope_depth || funcs[g].count != scope_count)
-                continue;
+        for (const std::size_t g : scope.funcs) {
+            if (g == f) continue;
             functionalise(funcs[g].body, 0, name, replacement, '(', ')');
         }
     }

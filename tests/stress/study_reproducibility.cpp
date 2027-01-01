@@ -3,7 +3,9 @@
 // Every sample's full result (all node waveforms) is hashed bitwise.
 // Optionally each sample is re-simulated standalone and compared bitwise.
 //
-// Usage: neospice_study_repro <netlist> <param|-> <nominal> <sigma> <samples> [standalone]
+// Usage: neospice_study_repro <netlist> <param|@device|-> <nominal> <sigma> <samples> [standalone]
+// "@r1" draws values for the device r1 in place of a .param; the samples of a
+// worker then run on one circuit when it can restart (Circuit::restart).
 // "-" draws no parameters; randomness then comes only from netlist
 // expressions such as agauss(). Example netlists are in tests/stress/repro.
 #include "api/neospice.hpp"
@@ -14,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 #include <string>
 #include <variant>
 #include <vector>
@@ -41,7 +44,8 @@ static void hash_result(Hash& h, const SimulationResult& r) {
 
 static std::uint64_t hash_sample(const SweepSample& s) {
     Hash h;
-    for (auto& [k, v] : s.point.parameters) { h.bytes(k.data(), k.size()); h.bytes(&v, sizeof v); }
+    for (auto* values : {&s.point.parameters, &s.point.device_values})
+        for (auto& [k, v] : *values) { h.bytes(k.data(), k.size()); h.bytes(&v, sizeof v); }
     if (!s.error.empty()) h.bytes(s.error.data(), s.error.size());
     else hash_result(h, *s.result);
     return h.h;
@@ -49,7 +53,7 @@ static std::uint64_t hash_sample(const SweepSample& s) {
 
 int main(int argc, char** argv) {
     if (argc < 6) {
-        std::fprintf(stderr, "usage: %s netlist param|- nominal sigma samples [standalone]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s netlist param|@device|- nominal sigma samples [standalone]\n", argv[0]);
         return 2;
     }
     std::string file = argv[1], param = argv[2];
@@ -60,6 +64,12 @@ int main(int argc, char** argv) {
     std::vector<std::uint64_t> reference;
     int batches = 0, identical_batches = 0, failed = 0;
     Simulator sim;
+    std::vector<SweepPoint> device_points(n);
+    if (param[0] == '@') {
+        std::mt19937_64 random(20261014);
+        std::normal_distribution<double> gaussian(nominal, sigma);
+        for (auto& p : device_points) p.device_values[param.substr(1)] = gaussian(random);
+    }
     for (unsigned w : worker_counts)
         for (int rep = 0; rep < 2; ++rep) {
             MonteCarloOptions o;
@@ -68,8 +78,8 @@ int main(int argc, char** argv) {
             o.execution.seed = 20261014;
             // "-" means no sampled parameters: randomness comes only from
             // netlist expressions such as agauss(), seeded per job.
-            auto batch = param == "-"
-                ? sim.run_sweep(file, std::vector<SweepPoint>(n), o.execution, true)
+            auto batch = param == "-" || param[0] == '@'
+                ? sim.run_sweep(file, device_points, o.execution, true)
                 : sim.monte_carlo(file, {{param, nominal, sigma, VariationDistribution::Gaussian}},
                                   o, true);
             std::vector<std::uint64_t> hashes;
@@ -92,6 +102,7 @@ int main(int argc, char** argv) {
                             batch.samples[i].point.parameters.begin(),
                             batch.samples[i].point.parameters.end()));
                         auto c = p.parse_file(file);
+                        for (auto& [k, v] : batch.samples[i].point.device_values) c.set_param(k, v);
                         SweepSample alone;
                         alone.point = batch.samples[i].point;
                         try { alone.result = sim.run(c); }

@@ -18,11 +18,20 @@ Notable changes per release. Dates are year-month-day.
 
 ### Changed
 
+- Studies with a large library are much faster. `run_sweep` no longer passes
+  through the text of the library for each sample. Samples that change only
+  device values or the temperature run on one circuit per worker, when each of its
+  device types can restart exactly. The results have the same bits as before, for
+  any number of workers. See [parallel studies](docs/parallel-studies.md).
+- Files with many subcircuits load faster in PSpice mode.
+- The topology check, and its messages, run once per circuit.
 - Circuit Lab runs an example when it is opened, keeps the circuit clear of the
   toolbar and the captions, and routes new wires around symbols and other nets.
 
 ### Fixed
 
+- Threads that set up VBIC, BSIM3SOI-DD or BSIM3SOI-FD devices at the same time
+  wrote to a shared variable. No result used it.
 - Python: `status.convergence_method` no longer raises for an operating point found
   by OPtran or variable-gain homotopy.
 - A node with the name of a parameter works in every behavioral `B`, `E` and `G`

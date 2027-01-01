@@ -452,7 +452,7 @@ static DCResult solve_dc_impl(Circuit& ckt, AnalysisCache* reuse, bool event_op 
     ckt.integrator_ctx.options = &ckt.options;
 
     // Run topology check and emit diagnostics
-    check_topology(ckt);
+    if (ckt.needs_topology_check()) check_topology(ckt);
 
     // CKTmode bits (ngspice cktdefs.h; mirrored in devices/bsim4v7/bsim4v7_shim.hpp):
     //   MODEDC=0x70 (mask: DCOP|TRANOP|DCTRANCURVE), MODEDCOP=0x10,

@@ -22,8 +22,9 @@ thread_local std::uniform_real_distribution<double> tls_uniform{-1.0, 1.0};
 
 thread_local NumparamMode tls_numparam_mode{};
 
-double gauss0() { return tls_normal(tls_rng); }
-double uniform_minus1_plus1() { return tls_uniform(tls_rng); }
+thread_local std::uint64_t tls_draws = 0;
+double gauss0() { ++tls_draws; return tls_normal(tls_rng); }
+double uniform_minus1_plus1() { ++tls_draws; return tls_uniform(tls_rng); }
 
 // End of the number token that starts at `start` (a digit or '.'): the
 // mantissa, its exponent and the scale suffix letters, so "1.5e-3", "1n" and
@@ -1290,6 +1291,8 @@ std::string subst_params_outside_probes(
     out += subst_param_names(segment, params);
     return out;
 }
+
+std::uint64_t expression_rng_draws() { return tls_draws; }
 
 void seed_expression_rng(std::uint64_t seed) {
     std::seed_seq words{static_cast<uint32_t>(seed), static_cast<uint32_t>(seed >> 32)};

@@ -304,8 +304,9 @@ void join_quoted_tokens(std::vector<TokenizedLine>& lines) {
     }
 }
 
-bool has_string_params(const std::vector<TokenizedLine>& lines, const Defs& defs) {
-    if (holds_string(lines)) return true;
+bool has_string_params(const std::vector<TokenizedLine>& lines) { return holds_string(lines); }
+
+bool has_string_params(const Defs& defs) {
     return std::any_of(defs.begin(), defs.end(), [](const auto& entry) {
         const SubcircuitDef& def = entry.second;
         return std::any_of(def.default_params.begin(), def.default_params.end(),

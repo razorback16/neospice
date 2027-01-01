@@ -32,6 +32,47 @@ void require_converged(const SimulationResult& result) {
             throw SimulationError("Sweep analysis did not converge", analysis.status);
     }, result.analysis);
 }
+
+#ifndef __EMSCRIPTEN__
+// The circuit one worker used for its last sample. The next sample can run on
+// it, without a new parse, when it sets the same parameters to the same values
+// and the same devices to any values, and when the circuit restarts exactly
+// (Circuit::restart). Every other sample gets a new circuit, so a result does
+// not depend on the samples that ran before it.
+class WorkerCircuit {
+public:
+    template <class Build>
+    Circuit& get(const SweepPoint& point, const Build& build) {
+        if (!fits(point) || !circuit_->restart(start_)) {
+            circuit_.reset();
+            const auto draws = expression_rng_draws();
+            circuit_.emplace(build());
+            // A circuit with random element values is different in each sample.
+            fixed_ = expression_rng_draws() == draws;
+            start_ = circuit_->start_state();
+            parameters_ = point.parameters;
+            devices_.clear();
+            for (const auto& [name, value] : point.device_values) devices_.push_back(name);
+        }
+        return *circuit_;
+    }
+    void drop() { circuit_.reset(); }
+
+private:
+    bool fits(const SweepPoint& point) const {
+        return circuit_ && fixed_ && parameters_ == point.parameters &&
+               std::equal(devices_.begin(), devices_.end(), point.device_values.begin(),
+                          point.device_values.end(),
+                          [](const auto& name, const auto& entry) { return name == entry.first; });
+    }
+
+    std::optional<Circuit> circuit_;
+    Circuit::StartState start_;
+    bool fixed_ = false;
+    std::map<std::string, double> parameters_;
+    std::vector<std::string> devices_;
+};
+#endif
 } // namespace
 
 SweepResult Simulator::run_sweep(const std::string& netlist,
@@ -58,6 +99,7 @@ SweepResult Simulator::run_sweep(const std::string& netlist,
     }
     std::atomic<std::size_t> next{0};
     auto work = [&] {
+        WorkerCircuit worker_circuit;
         for (;;) {
             const auto index = next.fetch_add(1, std::memory_order_relaxed);
             if (index >= points.size()) return;
@@ -66,10 +108,12 @@ SweepResult Simulator::run_sweep(const std::string& netlist,
                 sample.point = points[index];
                 if (!prepared) throw std::runtime_error(prepare_error);
                 seed_expression_rng(job_seed(options.seed, index));
-                NetlistParser parser;
-                configure_parser(parser);
-                parser.set_parameter_overrides(sample.point.parameters);
-                auto circuit = parser.parse_prepared(*prepared);
+                Circuit& circuit = worker_circuit.get(sample.point, [&] {
+                    NetlistParser parser;
+                    configure_parser(parser);
+                    parser.set_parameter_overrides(sample.point.parameters);
+                    return parser.parse_prepared(*prepared);
+                });
                 if (!circuit.step_commands.empty())
                     throw std::invalid_argument("Batch jobs cannot contain .step; supply sweep points instead");
                 // run() retains only the last analysis. Reject ambiguous decks
@@ -91,6 +135,7 @@ SweepResult Simulator::run_sweep(const std::string& netlist,
                 require_converged(*sample.result);
             } catch (const std::exception& error) {
                 sample.error = error.what();
+                worker_circuit.drop();
             }
         }
     };

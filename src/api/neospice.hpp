@@ -99,7 +99,7 @@ struct StepResult {
     std::vector<SimulationResult> results;
 };
 
-// Each point runs a fresh circuit. Values override declared top-level .param
+// Each point gives the result of a fresh circuit. Values override declared top-level .param
 // definitions; device_values changes supported primitive values after parsing.
 struct SweepPoint {
     std::map<std::string, double> parameters;

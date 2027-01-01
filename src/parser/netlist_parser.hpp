@@ -11,6 +11,18 @@
 
 namespace neospice {
 
+/// What the back end of a parse needs to know about the text of all the
+/// subcircuit definitions. It does not depend on parameter values, so it is
+/// found once: a vendor library can hold thousands of lines.
+struct DefinitionScan {
+    bool string_params = false;  // has_string_params() of the definitions
+    bool a_cards = false;        // a definition has an A card
+    int dot_if_balance = 0;      // .if cards minus .endif cards
+    // The .options cards of each definition that has some.
+    std::vector<std::vector<TokenizedLine>> option_cards;
+};
+DefinitionScan scan_definitions(const std::unordered_map<std::string, SubcircuitDef>& defs);
+
 /// Parameter-independent front end of a parse: include resolution,
 /// tokenization and subcircuit extraction. It is immutable once built and may
 /// be shared by concurrent parse_prepared() calls.
@@ -21,6 +33,7 @@ struct PreparedNetlist {
     // The files the lines come from (TokenizedLine::source_file indexes it).
     std::vector<SourceFile> source_files;
     std::unordered_map<std::string, SubcircuitDef> subcircuit_defs;
+    DefinitionScan definition_scan;  // of subcircuit_defs
     // The PSpice U-device translation stage (udevice_stage.hpp): outcomes,
     // messages, the translated subcircuits before the $d_hi correction, and
     // the corrections. Empty unless the deck is read in PSpice compatibility.
@@ -166,7 +179,7 @@ private:
     Circuit build_circuit(
         std::vector<TokenizedLine> lines,
         const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs,
-        const std::string& title, SpiceDialect dialect,
+        const DefinitionScan& definition_scan, const std::string& title, SpiceDialect dialect,
         const std::optional<std::string>& infile_path);
 
     // Parser pass functions (share state via ParseState struct). Pass 0 runs
@@ -194,7 +207,7 @@ private:
 
     static void pass025_resolve_funcs_params(ParseState& state);
     static void pass04_collect_globals(ParseState& state);
-    static void pass05_expand_subcircuits(ParseState& state);
+    static void pass05_expand_subcircuits(ParseState& state, const DefinitionScan& scan);
     static void pass1_collect_models_params(ParseState& state);
     static void pass2_parse_elements(ParseState& state);
     static void pass3_resolve_deferred(ParseState& state);

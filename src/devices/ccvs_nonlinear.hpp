@@ -31,6 +31,11 @@ namespace neospice {
 
 class NonlinearCCVS : public Device {
 public:
+    bool restart() override {
+        last_inputs_.clear();
+        inputs_limited_ = false;
+        return true;
+    }
     NgspiceDeviceType ngspice_device_type() const override {
         return NgspiceDeviceType::xspice_spice2poly;
     }

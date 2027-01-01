@@ -316,7 +316,7 @@ double Qex, dQex_dVg, dQex_dVb, dQex_dVd, dQex_dVe, dQex_dT;
 FILE *fpdebug = stderr;  /* 47 leaves it NULL unless debug > 3 */
 /* end clean up */
 int nandetect;
-static int nanfound = 0;
+static thread_local int nanfound = 0;
 char nanmessage [12];
 
 double m;

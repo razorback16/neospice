@@ -21,7 +21,7 @@ using namespace Shim;
 
 /* ARGSUSED */
 
-int iret, vbic_4T_et_cf_t(double *, double *, double *);
+int vbic_4T_et_cf_t(double *, double *, double *);
 
 int
 VBICtemp(VBICModel *inModel, Shim::Ckt *ckt)
@@ -48,7 +48,7 @@ VBICtemp(VBICModel *inModel, Shim::Ckt *ckt)
 
             memcpy (&pnom, &model->VBICtnom, sizeof(pnom));
 
-            iret = vbic_4T_et_cf_t(p,pnom,&TAMB);
+            (void)vbic_4T_et_cf_t(p,pnom,&TAMB);
 
             here->VBICtextCollResist = p[1];
             here->VBICtintCollResist = p[2];

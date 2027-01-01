@@ -2116,7 +2116,7 @@ Circuit NetlistParser::parse(const std::string& netlist) {
     auto prepared = prepare(netlist);
     // Keep the extracted definitions inspectable through subcircuit_defs().
     subcircuit_defs_ = std::move(prepared.subcircuit_defs);
-    return build_circuit(std::move(prepared.lines), subcircuit_defs_,
+    return build_circuit(std::move(prepared.lines), subcircuit_defs_, prepared.definition_scan,
                          prepared.title, prepared.dialect, prepared.infile_path);
 }
 
@@ -2246,11 +2246,36 @@ PreparedNetlist NetlistParser::prepare(const std::string& netlist) {
     casefix_cards(prepared.lines);
     check_vdmos_thermal_card(prepared.lines);
     pass0_extract_subcircuits(prepared.lines, prepared.subcircuit_defs);
+    prepared.definition_scan = scan_definitions(prepared.subcircuit_defs);
     return prepared;
 }
 
+static bool is_option_card(const TokenizedLine& line) {
+    return !line.tokens.empty() && to_lower(line.tokens[0]).compare(0, 4, ".opt") == 0;
+}
+
+static bool has_a_card(const std::vector<TokenizedLine>& lines) {
+    return std::any_of(lines.begin(), lines.end(), [](const TokenizedLine& line) {
+        return !line.tokens.empty() && !line.tokens[0].empty() &&
+               (line.tokens[0][0] == 'a' || line.tokens[0][0] == 'A');
+    });
+}
+
+DefinitionScan scan_definitions(const std::unordered_map<std::string, SubcircuitDef>& defs) {
+    DefinitionScan scan;
+    scan.string_params = has_string_params(defs);
+    for (const auto& [name, def] : defs) {
+        scan.a_cards = scan.a_cards || has_a_card(def.body);
+        scan.dot_if_balance += dot_if_balance(def.body);
+        std::vector<TokenizedLine> cards;
+        std::copy_if(def.body.begin(), def.body.end(), std::back_inserter(cards), is_option_card);
+        if (!cards.empty()) scan.option_cards.push_back(std::move(cards));
+    }
+    return scan;
+}
+
 Circuit NetlistParser::parse_prepared(const PreparedNetlist& prepared) {
-    return build_circuit(prepared.lines, prepared.subcircuit_defs,
+    return build_circuit(prepared.lines, prepared.subcircuit_defs, prepared.definition_scan,
                          prepared.title, prepared.dialect, prepared.infile_path);
 }
 
@@ -2337,7 +2362,7 @@ static bool ft_numparse(const std::string& text, double& out) {
 // which has no "scale" option: the deck fails.
 static void resolve_scale_option(
     const std::vector<TokenizedLine>& lines,
-    const std::unordered_map<std::string, SubcircuitDef>& defs, SimOptions& options) {
+    const std::vector<std::vector<TokenizedLine>>& def_cards, SimOptions& options) {
     bool decided = false;
     auto scan = [&](const std::vector<TokenizedLine>& cards) {
         for (const auto& card : cards) {
@@ -2399,7 +2424,7 @@ static void resolve_scale_option(
         }
     };
     scan(lines);
-    for (const auto& [name, def] : defs) scan(def.body);
+    for (const auto& cards : def_cards) scan(cards);
 }
 
 // The `wnflag` front-end variable, which INPgetModBin reads with
@@ -2407,7 +2432,7 @@ static void resolve_scale_option(
 // card, in a .subckt or not. A card with '{' stays in the deck (see
 // resolve_scale_option), and INPdoOpts has no "wnflag" option.
 static int wnflag_variable(const std::vector<TokenizedLine>& lines,
-                           const std::unordered_map<std::string, SubcircuitDef>& defs,
+                           const std::vector<std::vector<TokenizedLine>>& def_cards,
                            const FrontEndVariables& set_vars) {
     std::vector<std::vector<std::string>> cards;
     const auto scan = [&](const std::vector<TokenizedLine>& body) {
@@ -2428,7 +2453,7 @@ static int wnflag_variable(const std::vector<TokenizedLine>& lines,
         }
     };
     scan(lines);
-    for (const auto& [name, def] : defs) scan(def.body);
+    for (const auto& body : def_cards) scan(body);
     if (cards.empty() && set_vars.empty()) return 0;
     return event::FrontEndLookup(set_vars, event::options_card_variables(cards))
         .get_num("wnflag")
@@ -2474,18 +2499,20 @@ static std::optional<std::uint32_t> random_seed_option(const std::vector<Tokeniz
 Circuit NetlistParser::build_circuit(
     std::vector<TokenizedLine> lines,
     const std::unordered_map<std::string, SubcircuitDef>& given_defs,
-    const std::string& title, SpiceDialect dialect,
+    const DefinitionScan& given_scan, const std::string& title, SpiceDialect dialect,
     const std::optional<std::string>& infile_path) {
     std::unordered_map<std::string, SubcircuitDef> pasted_defs;
     std::map<std::string, std::string> strings;
-    if (has_string_params(lines, given_defs)) {
+    DefinitionScan pasted_scan;
+    if (given_scan.string_params || has_string_params(lines)) {
         pasted_defs = given_defs;
         strings = paste_string_params(lines, pasted_defs);
+        pasted_scan = scan_definitions(pasted_defs);
     }
+    const DefinitionScan& scan = pasted_defs.empty() ? given_scan : pasted_scan;
     Circuit ckt;
     ParseState state(ckt, pasted_defs.empty() ? given_defs : pasted_defs);
     state.string_params = std::move(strings);
-    const auto& subcircuit_defs = state.subcircuit_defs;
     state.variables = &variables_;
     state.parameter_overrides = parameter_overrides_;
     state.allow_external_code = allow_external_code_;
@@ -2504,16 +2531,17 @@ Circuit NetlistParser::build_circuit(
     ckt.options.pspice_compat =
         force_pspice_compat_.value_or(dialect == SpiceDialect::PSPICE);
 
-    resolve_scale_option(state.lines, subcircuit_defs, ckt.options);
+    resolve_scale_option(state.lines, scan.option_cards, ckt.options);
     frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
-    state.wnflag = wnflag_variable(state.lines, subcircuit_defs, variables_);
+    state.wnflag = wnflag_variable(state.lines, scan.option_cards, variables_);
     state.random_seed = random_seed_option(state.lines);
-    for (auto it = subcircuit_defs.begin(); !state.random_seed && it != subcircuit_defs.end(); ++it)
-        state.random_seed = random_seed_option(it->second.body);
+    for (auto it = scan.option_cards.begin();
+         !state.random_seed && it != scan.option_cards.end(); ++it)
+        state.random_seed = random_seed_option(*it);
 
     pass025_resolve_funcs_params(state);
     pass04_collect_globals(state);
-    pass05_expand_subcircuits(state);
+    pass05_expand_subcircuits(state, scan);
     pass1_collect_models_params(state);
     pass2_parse_elements(state);
     bridge_event_nodes(state);
@@ -2749,10 +2777,13 @@ std::vector<TokenizedLine> NetlistParser::expand_prepared(const PreparedNetlist&
     Circuit ckt;
     auto lines = prepared.lines;
     std::unordered_map<std::string, SubcircuitDef> pasted_defs;
-    if (has_string_params(lines, prepared.subcircuit_defs)) {
+    DefinitionScan pasted_scan;
+    if (prepared.definition_scan.string_params || has_string_params(lines)) {
         pasted_defs = prepared.subcircuit_defs;
         (void)paste_string_params(lines, pasted_defs);
+        pasted_scan = scan_definitions(pasted_defs);
     }
+    const DefinitionScan& scan = pasted_defs.empty() ? prepared.definition_scan : pasted_scan;
     ParseState state(ckt, pasted_defs.empty() ? prepared.subcircuit_defs : pasted_defs);
     state.parameter_overrides = parameter_overrides_;
     state.lines = std::move(lines);
@@ -2763,11 +2794,11 @@ std::vector<TokenizedLine> NetlistParser::expand_prepared(const PreparedNetlist&
     ckt.title = prepared.title;
     ckt.options.pspice_compat =
         force_pspice_compat_.value_or(prepared.dialect == SpiceDialect::PSPICE);
-    resolve_scale_option(state.lines, prepared.subcircuit_defs, ckt.options);
+    resolve_scale_option(state.lines, scan.option_cards, ckt.options);
     frontend_vars::ScopedFrontendScale scale_guard(ckt.options.scale_set, ckt.options.scale);
     pass025_resolve_funcs_params(state);
     pass04_collect_globals(state);
-    pass05_expand_subcircuits(state);
+    pass05_expand_subcircuits(state, scan);
     return std::move(state.lines);
 }
 
@@ -3138,7 +3169,7 @@ void NetlistParser::pass04_collect_globals(ParseState& state) {
 // ---------------------------------------------------------------------------
 // Pass 0.5: Expand subcircuit instances
 // ---------------------------------------------------------------------------
-void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
+void NetlistParser::pass05_expand_subcircuits(ParseState& state, const DefinitionScan& scan) {
     // A defect recorded in top-level text (an unresolved include, say) is in
     // input the circuit uses. Defects inside definitions fail on instantiation.
     // A card at the top level of an included file that cannot be built is
@@ -3154,29 +3185,15 @@ void NetlistParser::pass05_expand_subcircuits(ParseState& state) {
                                          return is_card_error_line(line) && line.library_text;
                                      }),
                       state.lines.end());
-    {
-        int balance = dot_if_balance(state.lines);
-        for (const auto& [name, def] : state.subcircuit_defs)
-            balance += dot_if_balance(def.body);
-        if (balance != 0)
-            std::fprintf(stderr, "Error: Mismatch of .if ... .endif statements!\n"
-                                 "    This may cause subsequent errors.\n");
-    }
+    if (dot_if_balance(state.lines) + scan.dot_if_balance != 0)
+        std::fprintf(stderr, "Error: Mismatch of .if ... .endif statements!\n"
+                             "    This may cause subsequent errors.\n");
     // Expand X instances into primitive element lines.
     // After this step, `lines` contains no X elements.
     // Always call — even when subcircuit_defs is empty — so that X lines
     // referencing undefined subcircuits produce a proper ParseError.
     // Only the automatic bridges of A cards read the instances' parameters.
-    const auto has_a_card = [](const std::vector<TokenizedLine>& lines) {
-        return std::any_of(lines.begin(), lines.end(), [](const TokenizedLine& line) {
-            return !line.tokens.empty() && !line.tokens[0].empty() &&
-                   (line.tokens[0][0] == 'a' || line.tokens[0][0] == 'A');
-        });
-    };
-    const bool keep_scope =
-        has_a_card(state.lines) ||
-        std::any_of(state.subcircuit_defs.begin(), state.subcircuit_defs.end(),
-                    [&](const auto& def) { return has_a_card(def.second.body); });
+    const bool keep_scope = scan.a_cards || has_a_card(state.lines);
     state.lines = expand_all_instances(state.lines, state.subcircuit_defs,
                                        state.global_params, state.global_nodes,
                                        keep_scope ? &state.instance_params : nullptr);

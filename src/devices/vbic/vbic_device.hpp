@@ -65,6 +65,13 @@ public:
     int last_load_noncon() const override { return last_noncon_; }
     std::optional<double> query_param(const std::string& name) const override;
     bool set_instance_param(std::string_view key, double value) override;
+    /// With both TEMP and DTEMP on the card, VBICtemp adds DTEMP again each
+    /// time it runs, as in ngspice 47.
+    bool restart() override {
+        last_noncon_ = 0;
+        last_conv_converged_ = true;
+        return !(inst_.VBICtempGiven && inst_.VBICdtempGiven);
+    }
     void reset_temp() override {
         temp_done_ = false;
         model_->neoTempStale = true;

@@ -506,6 +506,7 @@ void Circuit::finalize() {
         std::sort(non_numeric_states_.begin(), non_numeric_states_.end());
     }
 
+    topology_checked_ = false;
     finalized_ = true;
 }
 
@@ -538,6 +539,20 @@ void Circuit::reset_state() {
     for (auto& dev : devices_) {
         dev->reset();
     }
+}
+
+bool Circuit::restart(const StartState& start) {
+    if (random_generator_ || event_elaboration_ || has_code_model_devices_) return false;
+    options = start.options;
+    integrator_ctx = start.integrator;
+    analysis_cache_.reset();
+    prepared_temperature_.reset();
+    optran_breaks.clear();
+    forget_matrix();
+    reset_state();
+    bool exact = true;
+    for (auto& device : devices_) exact = device->restart() && exact;
+    return exact;
 }
 
 static RandomWaveform* random_waveform_of(Device* dev) {

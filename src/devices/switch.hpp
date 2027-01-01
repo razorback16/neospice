@@ -62,6 +62,13 @@ class VSwitch : public Device {
 public:
     bool is_nonlinear() const override { return true; }
     // A PSpice VSWITCH card becomes the XSPICE pswitch code model in 47.
+    bool restart() override {
+        state_changed_ = inputs_limited_ = false;
+        last_g_ = last_ac_control_gain_ = 0.0;
+        for (double* s : {own_state0_, own_state1_}) s[0] = s[1] = 0.0;
+        last_inputs_.clear();
+        return true;
+    }
     NgspiceDeviceType ngspice_device_type() const override {
         return model_.smooth ? NgspiceDeviceType::xspice_pswitch
                              : NgspiceDeviceType::sw;
@@ -179,6 +186,13 @@ private:
 class CSwitch : public Device {
 public:
     // A PSpice ISWITCH card becomes the XSPICE aswitch code model in 47.
+    bool restart() override {
+        state_changed_ = inputs_limited_ = false;
+        last_g_ = last_ac_control_gain_ = 0.0;
+        for (double* s : {own_state0_, own_state1_}) s[0] = s[1] = 0.0;
+        last_inputs_.clear();
+        return true;
+    }
     NgspiceDeviceType ngspice_device_type() const override {
         return model_.smooth ? NgspiceDeviceType::xspice_aswitch
                              : NgspiceDeviceType::csw;

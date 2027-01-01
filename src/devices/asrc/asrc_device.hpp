@@ -32,6 +32,12 @@ class VSource;  // forward decl
 
 class ASRCDevice : public Device {
 public:
+    bool restart() override {
+        expr_.restart();
+        prev_value_ = current_time_ = 0.0;
+        has_prev_value_ = ac_values_valid_ = false;
+        return true;
+    }
     NgspiceDeviceType ngspice_device_type() const override {
         return NgspiceDeviceType::asrc;
     }
