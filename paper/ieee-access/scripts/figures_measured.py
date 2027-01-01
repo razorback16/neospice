@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Draw the measured figures of the paper from the version 0.3.0 evidence.
+"""Draw the measured figures of the paper from the version 0.3.1 evidence.
 
-  figures/fig_speedup_v030.pdf   ratio of median run times, by kind of circuit
-  figures/fig_gradients_v030.pdf time of all AC gradients against parameter count
+  figures/fig_speedup_ratio.pdf  ratio of median run times, by kind of circuit
+  figures/fig_gradient_time.pdf time of all AC gradients against parameter count
 
-Input: docs/evidence/joss/2026-12-28-v0.3.0/. No simulator is run.
+Input: docs/evidence/ieee-access/2026-12-31-v0.3.1/. No simulator is run.
 """
 import json
 import statistics
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
-EV = common.REPO / "docs/evidence/joss/2026-12-28-v0.3.0"
+EV = common.REPO / "docs/evidence/ieee-access/2026-12-31-v0.3.1"
 CLASSES = ["Small circuits", "Linear grids", "Diode circuits", "Amplifier macromodels", "BSIM transistor circuits"]
 
 
@@ -71,7 +71,7 @@ def speedup(plt):
               fontsize=6.8, handletextpad=0.3, columnspacing=1.0)
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
-    common.save_figure(fig, "fig_speedup_v030.pdf")
+    common.save_figure(fig, "fig_speedup_ratio.pdf")
 
 
 def gradients(plt):
@@ -100,7 +100,7 @@ def gradients(plt):
     ax.set_ylabel("Time for all derivatives (ms)")
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-    common.save_figure(fig, "fig_gradients_v030.pdf")
+    common.save_figure(fig, "fig_gradient_time.pdf")
 
 
 if __name__ == "__main__":

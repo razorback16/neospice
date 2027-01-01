@@ -1,0 +1,14 @@
+  distinct sample results: 1000 of 1000
+  workers=1  rep=0 used=1 identical=yes
+  workers=1  rep=1 used=1 identical=yes
+  workers=2  rep=0 used=2 identical=yes
+  workers=2  rep=1 used=2 identical=yes
+  workers=4  rep=0 used=4 identical=yes
+  workers=4  rep=1 used=4 identical=yes
+  workers=8  rep=0 used=8 identical=yes
+  workers=8  rep=1 used=8 identical=yes
+  workers=16 rep=0 used=16 identical=yes
+  workers=16 rep=1 used=16 identical=yes
+  workers=24 rep=0 used=24 identical=yes
+  workers=24 rep=1 used=24 identical=yes
+{"file": "rc_agauss.cir", "samples": 1000, "failed_samples": 0, "batches": 12, "bit_identical_batches": 12}

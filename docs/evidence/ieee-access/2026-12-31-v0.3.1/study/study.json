@@ -1,0 +1,351 @@
+{
+ "samples": 10000,
+ "repetitions": 5,
+ "parallelism": 8,
+ "commit": "c38d6ad9a57285768656b00cfd279b8bbcaa3b8f",
+ "ngspice_version": [
+  "******",
+  "** ngspice-47 : Circuit level simulation program"
+ ],
+ "cpu_count": 32,
+ "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+ "load_before": [
+  1.234375,
+  1.5302734375,
+  2.01025390625
+ ],
+ "workloads": [
+  {
+   "id": "op_lt1001_vendor_lib",
+   "results": {
+    "ngspice_device_1_session": {
+     "median_s": 0.4917123329360038,
+     "walls_s": [
+      0.4898104169405997,
+      0.4917123329360038,
+      0.4899118330795318,
+      0.5173495409544557,
+      0.5149253339041024
+     ],
+     "samples_per_s": 20337.09413040388,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_device_8_sessions": {
+     "median_s": 0.12483912496827543,
+     "walls_s": [
+      0.12448562495410442,
+      0.12564437510445714,
+      0.12484895810484886,
+      0.12369587505236268,
+      0.12483912496827543
+     ],
+     "samples_per_s": 80103.0927006356,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "neospice_device_1_worker": {
+     "median_s": 0.26887,
+     "walls_s": [
+      0.27081700000000003,
+      0.26887,
+      0.27014699999999997,
+      0.268841,
+      0.26649900000000004
+     ],
+     "samples_per_s": 37192.69535463235,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    },
+    "neospice_device_8_workers": {
+     "median_s": 0.073961,
+     "walls_s": [
+      0.075897,
+      0.07138800000000001,
+      0.073992,
+      0.068419,
+      0.073961
+     ],
+     "samples_per_s": 135206.39255824016,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    },
+    "ngspice_param_1_session": {
+     "median_s": 1.2417339161038399,
+     "walls_s": [
+      1.2363386668730527,
+      1.2425668339710683,
+      1.2704969998449087,
+      1.2396672919858247,
+      1.2417339161038399
+     ],
+     "samples_per_s": 8053.255105873866,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.2731637869011144e-13
+    },
+    "ngspice_param_8_sessions": {
+     "median_s": 0.23137300019152462,
+     "walls_s": [
+      0.22760154190473258,
+      0.23137300019152462,
+      0.23256691708229482,
+      0.23079862515442073,
+      0.23151387507095933
+     ],
+     "samples_per_s": 43220.25470440482,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.2731637869011144e-13
+    },
+    "neospice_param_1_worker": {
+     "median_s": 0.881313,
+     "walls_s": [
+      0.893325,
+      0.890058,
+      0.868557,
+      0.880608,
+      0.881313
+     ],
+     "samples_per_s": 11346.706561686937,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    },
+    "neospice_param_8_workers": {
+     "median_s": 0.17124199999999998,
+     "walls_s": [
+      0.172905,
+      0.170629,
+      0.170518,
+      0.17124199999999998,
+      0.172246
+     ],
+     "samples_per_s": 58396.88861377467,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.011312294752669e-15
+    }
+   }
+  },
+  {
+   "id": "ac_ths4131_81pt",
+   "results": {
+    "ngspice_device_1_session": {
+     "median_s": 3.6900249999016523,
+     "walls_s": [
+      3.7007736670784652,
+      3.6900249999016523,
+      3.6564735409338027,
+      3.706638708943501,
+      3.647134624887258
+     ],
+     "samples_per_s": 2710.008739850414,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_device_8_sessions": {
+     "median_s": 0.551556791877374,
+     "walls_s": [
+      0.5516142090782523,
+      0.5527047920040786,
+      0.5500516670290381,
+      0.551556791877374,
+      0.550497458782047
+     ],
+     "samples_per_s": 18130.499247343636,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "neospice_device_1_worker": {
+     "median_s": 2.917386,
+     "walls_s": [
+      2.9479409999999997,
+      2.8989209999999996,
+      2.917386,
+      2.910679,
+      2.941329
+     ],
+     "samples_per_s": 3427.726053391632,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    },
+    "neospice_device_8_workers": {
+     "median_s": 0.495574,
+     "walls_s": [
+      0.510927,
+      0.50682,
+      0.482899,
+      0.486648,
+      0.495574
+     ],
+     "samples_per_s": 20178.621154459273,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    },
+    "ngspice_param_1_session": {
+     "median_s": 4.748074624920264,
+     "walls_s": [
+      4.7524218750186265,
+      4.689888125052676,
+      4.7884006660897285,
+      4.656343207927421,
+      4.748074624920264
+     ],
+     "samples_per_s": 2106.1168557703395,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.300584181254867e-12
+    },
+    "ngspice_param_8_sessions": {
+     "median_s": 0.6945012919604778,
+     "walls_s": [
+      0.698600749950856,
+      0.6944239579606801,
+      0.6945012919604778,
+      0.6957981248851866,
+      0.6925342080648988
+     ],
+     "samples_per_s": 14398.821306395888,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.300584181254867e-12
+    },
+    "neospice_param_1_worker": {
+     "median_s": 4.122204,
+     "walls_s": [
+      4.122204,
+      4.143383,
+      4.095482,
+      4.1719170000000005,
+      4.1116
+     ],
+     "samples_per_s": 2425.886734378017,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    },
+    "neospice_param_8_workers": {
+     "median_s": 0.6824199999999999,
+     "walls_s": [
+      0.6746599999999999,
+      0.692311,
+      0.684582,
+      0.680169,
+      0.6824199999999999
+     ],
+     "samples_per_s": 14653.732305618243,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 1.0313166396484236e-14
+    }
+   }
+  },
+  {
+   "id": "tran_rc_pulse",
+   "results": {
+    "ngspice_device_1_session": {
+     "median_s": 52.41124237515032,
+     "walls_s": [
+      52.77189854183234,
+      52.16275616688654,
+      52.41124237515032,
+      52.004368958994746,
+      53.075710583943874
+     ],
+     "samples_per_s": 190.7987589460632,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "ngspice_device_8_sessions": {
+     "median_s": 8.40716554201208,
+     "walls_s": [
+      8.811639708001167,
+      8.40716554201208,
+      8.37057570903562,
+      8.138669040985405,
+      8.634798166109249
+     ],
+     "samples_per_s": 1189.461531360153,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 0.0
+    },
+    "neospice_device_1_worker": {
+     "median_s": 9.03906,
+     "walls_s": [
+      8.974289,
+      9.081363999999999,
+      9.0544,
+      9.03906,
+      8.962174999999998
+     ],
+     "samples_per_s": 1106.3097268963809,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    },
+    "neospice_device_8_workers": {
+     "median_s": 1.8834659999999999,
+     "walls_s": [
+      1.9149280000000002,
+      1.8962070000000002,
+      1.8834659999999999,
+      1.701498,
+      1.8201939999999999
+     ],
+     "samples_per_s": 5309.360508764162,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    },
+    "ngspice_param_1_session": {
+     "median_s": 53.53634604206309,
+     "walls_s": [
+      53.08124175015837,
+      53.53634604206309,
+      53.82533641601913,
+      53.13233483303338,
+      55.4135926249437
+     ],
+     "samples_per_s": 186.78898989750027,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 2.1538497568833418e-13
+    },
+    "ngspice_param_8_sessions": {
+     "median_s": 8.669641667045653,
+     "walls_s": [
+      8.969996874919161,
+      9.037899791961536,
+      8.637584874872118,
+      8.62633995898068,
+      8.669641667045653
+     ],
+     "samples_per_s": 1153.4502098294556,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 2.1538497568833418e-13
+    },
+    "neospice_param_1_worker": {
+     "median_s": 10.383032,
+     "walls_s": [
+      9.631263,
+      10.677112,
+      10.383032,
+      9.652875,
+      10.589307000000002
+     ],
+     "samples_per_s": 963.1098122398158,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    },
+    "neospice_param_8_workers": {
+     "median_s": 1.968949,
+     "walls_s": [
+      2.055042,
+      1.937946,
+      1.901621,
+      1.968949,
+      1.9695809999999998
+     ],
+     "samples_per_s": 5078.851712258672,
+     "failed": 0,
+     "max_rel_vs_ngspice_serial": 5.191760268683413e-16
+    }
+   }
+  }
+ ],
+ "load_after": [
+  3.78173828125,
+  2.62158203125,
+  2.267578125
+ ]
+}

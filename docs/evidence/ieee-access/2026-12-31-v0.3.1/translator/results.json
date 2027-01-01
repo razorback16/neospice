@@ -1,0 +1,291 @@
+{
+ "total": {
+  "committed": 299275,
+  "in_generated_files": 291082,
+  "unchanged": 271305,
+  "devices": 32,
+  "share_of_all": 0.9065,
+  "share_of_generated_files": 0.9321
+ },
+ "devices": {
+  "asrc": {
+   "skipped": "asrc.yaml describes a manual migration; automatic generation is unsupported"
+  },
+  "bjt": {
+   "committed": 4636,
+   "in_generated_files": 4601,
+   "unchanged": 4104,
+   "not_generated": {
+    "bjt_factory.cpp": 35
+   }
+  },
+  "bsim1": {
+   "committed": 4108,
+   "in_generated_files": 4077,
+   "unchanged": 3780,
+   "not_generated": {
+    "bsim1_factory.cpp": 31
+   }
+  },
+  "bsim2": {
+   "committed": 4896,
+   "in_generated_files": 4865,
+   "unchanged": 4563,
+   "not_generated": {
+    "bsim2_factory.cpp": 31
+   }
+  },
+  "bsim3": {
+   "committed": 11150,
+   "in_generated_files": 11103,
+   "unchanged": 10213,
+   "not_generated": {
+    "bsim3_factory.cpp": 47
+   }
+  },
+  "bsim3soidd": {
+   "committed": 12165,
+   "in_generated_files": 12126,
+   "unchanged": 11601,
+   "not_generated": {
+    "bsim3soidd_factory.cpp": 39
+   }
+  },
+  "bsim3soifd": {
+   "committed": 11324,
+   "in_generated_files": 11285,
+   "unchanged": 10772,
+   "not_generated": {
+    "bsim3soifd_factory.cpp": 39
+   }
+  },
+  "bsim3soipd": {
+   "committed": 12752,
+   "in_generated_files": 12713,
+   "unchanged": 12223,
+   "not_generated": {
+    "bsim3soipd_factory.cpp": 39
+   }
+  },
+  "bsim3v0": {
+   "committed": 7868,
+   "in_generated_files": 7844,
+   "unchanged": 7488,
+   "not_generated": {
+    "bsim3v0_factory.cpp": 24
+   }
+  },
+  "bsim3v1": {
+   "committed": 8824,
+   "in_generated_files": 8800,
+   "unchanged": 8441,
+   "not_generated": {
+    "bsim3v1_factory.cpp": 24
+   }
+  },
+  "bsim3v32": {
+   "committed": 11430,
+   "in_generated_files": 11406,
+   "unchanged": 10196,
+   "not_generated": {
+    "bsim3v32_factory.cpp": 24
+   }
+  },
+  "bsim4": {
+   "committed": 21666,
+   "in_generated_files": 21621,
+   "unchanged": 20782,
+   "not_generated": {
+    "bsim4_factory.cpp": 45
+   }
+  },
+  "bsim4v5": {
+   "committed": 18637,
+   "in_generated_files": 18612,
+   "unchanged": 17909,
+   "not_generated": {
+    "bsim4v5_factory.cpp": 25
+   }
+  },
+  "bsim4v6": {
+   "committed": 20165,
+   "in_generated_files": 20140,
+   "unchanged": 19441,
+   "not_generated": {
+    "bsim4v6_factory.cpp": 25
+   }
+  },
+  "bsim4v7": {
+   "committed": 21083,
+   "in_generated_files": 21058,
+   "unchanged": 19742,
+   "not_generated": {
+    "bsim4v7_factory.cpp": 25
+   }
+  },
+  "bsimsoi": {
+   "committed": 26228,
+   "in_generated_files": 26190,
+   "unchanged": 25376,
+   "not_generated": {
+    "bsimsoi_factory.cpp": 38
+   }
+  },
+  "dio": {
+   "committed": 3943,
+   "in_generated_files": 3694,
+   "unchanged": 3104,
+   "not_generated": {
+    "dio_factory.cpp": 52,
+    "dio_parser.cpp": 197
+   }
+  },
+  "hfet1": {
+   "committed": 3173,
+   "in_generated_files": 3056,
+   "unchanged": 2684,
+   "not_generated": {
+    "hfet1_factory.cpp": 28,
+    "hfet1_macros.hpp": 89
+   }
+  },
+  "hfet2": {
+   "committed": 2192,
+   "in_generated_files": 2106,
+   "unchanged": 1799,
+   "not_generated": {
+    "hfet2_factory.cpp": 29,
+    "hfet2_macros.hpp": 57
+   }
+  },
+  "hicum2": {
+   "committed": 7946,
+   "in_generated_files": 4424,
+   "unchanged": 3918,
+   "not_generated": {
+    "hicum2_factory.cpp": 32,
+    "hicum2_load.cpp": 3033,
+    "hicum2_temp.cpp": 457
+   }
+  },
+  "hisim2": {
+   "committed": 19150,
+   "in_generated_files": 17335,
+   "unchanged": 16561,
+   "not_generated": {
+    "hisim2.hpp": 42,
+    "hisim2_factory.cpp": 30,
+    "hsm2eval_dep.hpp": 1671,
+    "hsm2evalenv.hpp": 72
+   }
+  },
+  "hisimhv": {
+   "skipped": "ngspice 47 names its source files differently"
+  },
+  "hisimhv1": {
+   "committed": 19734,
+   "in_generated_files": 18627,
+   "unchanged": 16993,
+   "not_generated": {
+    "hisimhv1.hpp": 33,
+    "hisimhv1_factory.cpp": 30,
+    "hsmhveval_qover.hpp": 537,
+    "hsmhvevalenv.hpp": 68,
+    "hsmhvld_info_eval.hpp": 103,
+    "hsmhvtemp_eval.hpp": 336
+   }
+  },
+  "jfet2": {
+   "committed": 2516,
+   "in_generated_files": 2000,
+   "unchanged": 1587,
+   "not_generated": {
+    "jfet2_factory.cpp": 29,
+    "jfet2_psmodel.cpp": 412,
+    "jfet2_psmodel.hpp": 19,
+    "jfet2parm.hpp": 56
+   }
+  },
+  "ltra": {
+   "skipped": "ltra.yaml describes a manual migration; automatic generation is unsupported"
+  },
+  "mes": {
+   "committed": 2052,
+   "in_generated_files": 2021,
+   "unchanged": 1729,
+   "not_generated": {
+    "mes_factory.cpp": 31
+   }
+  },
+  "mesa": {
+   "committed": 3513,
+   "in_generated_files": 3471,
+   "unchanged": 3194,
+   "not_generated": {
+    "mesa_factory.cpp": 42
+   }
+  },
+  "mos1": {
+   "committed": 3493,
+   "in_generated_files": 3458,
+   "unchanged": 2734,
+   "not_generated": {
+    "mos1_factory.cpp": 35
+   }
+  },
+  "mos2": {
+   "committed": 4032,
+   "in_generated_files": 4032,
+   "unchanged": 3506,
+   "not_generated": {}
+  },
+  "mos3": {
+   "committed": 3976,
+   "in_generated_files": 3945,
+   "unchanged": 3254,
+   "not_generated": {
+    "mos3_factory.cpp": 31
+   }
+  },
+  "mos6": {
+   "committed": 3309,
+   "in_generated_files": 3274,
+   "unchanged": 2847,
+   "not_generated": {
+    "mos6_factory.cpp": 35
+   }
+  },
+  "mos9": {
+   "committed": 3920,
+   "in_generated_files": 3889,
+   "unchanged": 3218,
+   "not_generated": {
+    "mos9_factory.cpp": 31
+   }
+  },
+  "soi3": {
+   "committed": 7324,
+   "in_generated_files": 7290,
+   "unchanged": 6911,
+   "not_generated": {
+    "soi3_factory.cpp": 34
+   }
+  },
+  "vbic": {
+   "committed": 8038,
+   "in_generated_files": 8003,
+   "unchanged": 7144,
+   "not_generated": {
+    "vbic_factory.cpp": 35
+   }
+  },
+  "vdmos": {
+   "committed": 4032,
+   "in_generated_files": 4016,
+   "unchanged": 3491,
+   "not_generated": {
+    "vdmos_factory.cpp": 16
+   }
+  }
+ }
+}

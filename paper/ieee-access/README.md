@@ -1,6 +1,6 @@
 # IEEE Access manuscript
 
-`main.tex` is the IEEE Access system paper for neospice 0.3.0. Facts that only the
+`main.tex` is the IEEE Access system paper for neospice 0.3.1. Facts that only the
 author can supply are marked with orange `[PENDING: ...]` text; nothing behind a marker
 has been assumed. Each measured statement has an `% EVIDENCE:` comment that names its row
 in `claims.md`.
@@ -23,7 +23,7 @@ Rules for the text:
 | `main.tex`, `refs.bib` | Manuscript and bibliography. DOIs were checked against Crossref |
 | `claims.md` | The evidence for each number |
 | `figures/fig_architecture.tex`, `figures/fig_verification_loop.tex` | Sources of the two diagrams |
-| `figures/fig_gradients_v030.pdf`, `figures/fig_speedup_v030.pdf` | Measured figures, made by `scripts/figures_v030.py` |
+| `figures/fig_gradient_time.pdf`, `figures/fig_speedup_ratio.pdf` | Measured figures, made by `scripts/figures_measured.py` |
 | `ieeeaccess.cls` and the class, style, font and logo files | From the official template. Not committed; see below |
 
 The other files in `figures/`, `tables/` and `scripts/` belong to earlier measurements. The
@@ -91,10 +91,10 @@ active` messages. They come from the page layout of the class and have no visibl
 ### Figures
 
 ```sh
-paper/ieee-access/scripts/run.sh paper/ieee-access/scripts/figures_v030.py
+paper/ieee-access/scripts/run.sh paper/ieee-access/scripts/figures_measured.py
 ```
 
-draws the two measured figures from `docs/evidence/joss/2026-12-28-v0.3.0/`. The diagrams
+draws the two measured figures from `docs/evidence/ieee-access/2026-12-31-v0.3.1/`. The diagrams
 are separate documents, because TikZ and the IEEE Access class do not load together. Build
 `figures/fig_architecture.tex` and `figures/fig_verification_loop.tex` with `pdflatex` in
 the same container and copy the PDF files to `figures/`.

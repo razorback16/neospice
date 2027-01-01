@@ -29,7 +29,8 @@ Faster studies and faster loading of large libraries. See the
   device types can restart exactly. The results have the same bits as before, for
   any number of workers. See [parallel studies](docs/parallel-studies.md).
 - Files with many subcircuits load faster in PSpice mode.
-- The topology check, and its messages, run once per circuit.
+- The topology check, and its messages, run once per circuit. Repeated solves
+  (`re_solve`, `re_solve_ac`) are faster, most of all for large linear circuits.
 - Circuit Lab runs an example when it is opened, keeps the circuit clear of the
   toolbar and the captions, and routes new wires around symbols and other nets.
 

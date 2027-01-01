@@ -5,6 +5,7 @@
 %   % EVIDENCE:    the source of a statement. Each number has a row in claims.md.
 %     V03 = docs/evidence/joss/2026-12-28-v0.3.0
 %     DER = docs/evidence/ieee-access/2026-12-31-v0.3.0
+%     V31 = docs/evidence/ieee-access/2026-12-31-v0.3.1
 %     COR = docs/evidence/corpus/2026-12-28-full-run-models
 %
 % Writing rules:
@@ -434,17 +435,23 @@ permits it.
 \subsection{Parallel Studies with Reproducible Results}
 \label{sec:parallel}
 A study simulates many variants of one netlist in a pool of worker threads. The text
-is read once, because reading does not depend on the variant. Each job then builds and
-owns its circuit. Two rules make the outcome independent of the scheduling. Results are stored in input order, and the random parameter values of a job depend only on
+is read once, because reading does not depend on the variant. Each worker then owns the
+circuit that it simulates. Two rules make the outcome independent of the scheduling. Results are stored in input order, and the random parameter values of a job depend only on
 the seed of the study and the index of the job. On one build and platform, a study
 therefore returns the same bits for any number of workers, and a sample can be simulated
 again alone from its recorded parameter values. Random waveform sources use the seed in
 the netlist, so they produce the same noise in every sample. A failed sample carries its own error and does not stop the others.
 
-This design has a price. Every sample expands its subcircuits and prepares its devices again. When one solve is
-short, this takes longer than changing a value in a circuit that is already loaded, and
-the difference grows with the size of the library file (Section~\ref{sec:res-studies}).
-% EVIDENCE: docs/parallel-studies.md.
+A sample must not see the samples that ran before it on the same worker. A new circuit for
+every sample guarantees this, but when one solve is short, expanding the subcircuits and
+preparing the devices takes most of the time. If the samples differ only in the values of
+devices or in the temperature, a worker therefore keeps its circuit and returns it to
+the state that it had when it was built. Each type of device states whether it can do
+this exactly. A circuit that contains any other type is built again for every sample,
+and so is a circuit whose netlist parameters change, because a parameter can affect
+every expression in the netlist. An automated test compares both ways bit for bit.
+% EVIDENCE: docs/parallel-studies.md; src/api/sweep.cpp (WorkerCircuit);
+% src/core/circuit.cpp (Circuit::restart); tests/unit/test_study_reuse.cpp.
 
 \subsection{Reading Manufacturer Libraries}
 \label{sec:reader}
@@ -605,16 +612,16 @@ separately.
 % =============================================================================
 \subsection{Setup and Summary}
 \label{sec:setup}
-All results describe \neo{}~0.3.0 and \ngref{}. Times were measured on one machine, an
+All results describe \neo{}~0.3.1 and \ngref{}. Times were measured on one machine, an
 Apple M3 Ultra with 32 cores under macOS. Except in Section~\ref{sec:res-studies}, both simulators ran as libraries in one process
 and took turns, so both saw the same conditions. ngspice has two solvers, and results
 are given for both where the solver matters. Every timed result was also compared with the
 result of the other simulator. Table~\ref{tab:summary} gives the outcome, and the
 subsections explain it.
-% EVIDENCE: V03/README.md; V03/*/environment.txt.
+% EVIDENCE: V31/README.md; V31/*/environment.txt.
 
 \begin{table*}[!t]
-\caption{Main results of neospice 0.3.0 against ngspice 47. A ratio above 1 means that
+\caption{Main results of neospice 0.3.1 against ngspice 47. A ratio above 1 means that
 neospice is faster.}
 \label{tab:summary}
 \centering\footnotesize
@@ -625,16 +632,16 @@ neospice is faster.}
 Capability & Measurement & Result & Where the gain is small or absent \\
 \midrule
 Gradients (Section~\ref{sec:res-gradients}) & All AC derivatives of a filter with 201
-components, against finite differences in ngspice & 106\x{} & AC gradients need a linear circuit; none for transistor model parameters or transient
+components, against finite differences in ngspice & 109\x{} & AC gradients need a linear circuit; none for transistor model parameters or transient
 analysis \\ \addlinespace[2pt]
 Repeated solves (Section~\ref{sec:res-incremental}) & One resistor changed in a linear mesh of 5{,}041 nodes, against \code{alter} in ngspice &
-67\x{}; 3.3\x{} against KLU & Chain of 1{,}000 diodes: 0.90\x{}; RC grid in AC against
-KLU: 0.96\x{} \\ \addlinespace[2pt]
+93\x{}; 4.6\x{} against KLU & Chain of 1{,}000 diodes: 1.1\x{}; RC grid in AC against
+KLU: 1.0\x{} \\ \addlinespace[2pt]
 Single simulations (Section~\ref{sec:speed}) & Geometric mean over 42 circuits, load to
 cleanup & 2.4\x{}; faster on all 42 & Against ngspice with KLU: 1.8\x{} on 38 circuits; slower on four of them \\ \addlinespace[2pt]
 Parallel studies (Section~\ref{sec:res-studies}) & 10{,}000 transient simulations of an RC
-circuit, eight workers & 4.8\x{}; results independent of the number of workers & Short
-analyses: 0.81\x{} for an AC study, 0.08\x{} for a DC study with a large library \\ \addlinespace[2pt]
+circuit, eight workers & 4.5\x{}; results independent of the number of workers & Short
+analyses: 1.7\x{} for a DC study with a large library, 1.0\x{} to 1.1\x{} for an AC study \\ \addlinespace[2pt]
 Manufacturer libraries (Section~\ref{sec:res-reader}) & Declarations that run from the published file only in \neo{}, with a confirmed result &
 1{,}795 in 14 files & Declarations without a reference result are not counted \\
 \bottomrule
@@ -646,24 +653,24 @@ Manufacturer libraries (Section~\ref{sec:res-reader}) & Declarations that run fr
 \label{sec:res-gradients}
 We computed the derivatives of the output of an LC ladder filter with respect to every
 component, at 21 frequencies, for filters of increasing size
-(Fig.~\ref{fig:adjoint}). For the largest filter the adjoint method needs 0.69~ms.
+(Fig.~\ref{fig:adjoint}). For the largest filter the adjoint method needs 0.67~ms.
 Finite differences in ngspice, which compute the same derivatives with one additional
-simulation for each component, need 73~ms. Finite differences in \neo{} need 50~ms, so almost all of the gain comes from the adjoint
+simulation for each component, need 72~ms. Finite differences in \neo{} need 46~ms, so almost all of the gain comes from the adjoint
 method. The \code{.sens} analysis of ngspice needs
-289~ms, but this is not a comparison of equal work, because it always computes the
+288~ms, but this is not a comparison of equal work, because it always computes the
 derivatives for every parameter of every device. The gradients of \neo{} agree with those
 of \code{.sens} within a relative difference of $2.3\times10^{-10}$. The
 filter grows together with the number of parameters in this experiment, so the figure
 shows the cost that a user sees and not the effect of the parameter count alone.
-% EVIDENCE: claims.md R1; V03/adjoint/results.json.
+% EVIDENCE: claims.md R1; V31/adjoint/results.json.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_gradients_v030.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_gradient_time.pdf}
 \caption{Time to compute all AC derivatives of a filter output at 21 frequencies.
 Medians of 31 runs. The \texttt{.sens} analysis also computes derivatives that were not
 requested.}
-% EVIDENCE: scripts/figures_v030.py reading V03/adjoint/results.json.
+% EVIDENCE: scripts/figures_measured.py reading V31/adjoint/results.json.
 \label{fig:adjoint}
 \end{figure}
 
@@ -673,14 +680,14 @@ Table~\ref{tab:incremental} compares a value update and repeated solve in \neo{}
 \code{alter} command and a new analysis in ngspice, which also keeps its circuit loaded.
 For linear circuits the gain over the default solver of ngspice is large, and it grows
 with the size of the circuit. Most of it comes from the fill-reducing order, because it
-falls to about three when ngspice uses KLU. Reuse has a similar effect: for the largest
-mesh, a repeated solve in \neo{} is 3.1 times faster than a fresh one. The gain is small
-for an amplifier macromodel, that is, a subcircuit that imitates the behavior of the
-part. In two cases \neo{} is slightly slower: a chain of diodes, where the Newton
+falls to about five when ngspice uses KLU. Reuse of the factor structure adds to it: for the
+largest mesh, a repeated solve in \neo{} is four times faster than a fresh one. The gain is
+smaller for an amplifier macromodel, that is, a subcircuit that imitates the behavior of the
+part. In two cases there is almost no gain: a chain of diodes, where the Newton
 iterations dominate the time and reuse saves little, and the AC analysis of an RC grid
 against KLU. For the linear circuits, a repeated solve and a fresh solve gave
 bit-identical results.
-% EVIDENCE: claims.md R2; DER/incremental-klu/{sparse,klu}.json; V03/incremental/results.json.
+% EVIDENCE: claims.md R2; V31/incremental/{sparse,klu}.json.
 
 \begin{table}[!t]
 \caption{Time to change one component and solve again, with ngspice using its default
@@ -694,15 +701,15 @@ solver and KLU. Medians of 21 runs. A ratio above 1 means that neospice is faste
 \cmidrule(lr){3-4}\cmidrule(l){5-6}
 Circuit and analysis & (ms) & (ms) & ratio & (ms) & ratio \\
 \midrule
-Mesh, 1{,}024 nodes, DC & 0.654 & 13.4 & 20\x{} & 2.09 & 3.2\x{} \\
-Mesh, 5{,}041 nodes, DC & 4.30 & 288 & 67\x{} & 14.2 & 3.3\x{} \\
-RC grid, 578 unknowns, AC & 7.53 & 18.5 & 2.5\x{} & 7.37 & 0.96\x{} \\
-Amplifier, DC & 0.048 & 0.090 & 1.9\x{} & 0.114 & 2.4\x{} \\
-Amplifier, AC & 0.266 & 0.354 & 1.3\x{} & 0.497 & 1.9\x{} \\
-1{,}000 diodes, DC & 1.16 & 1.04 & 0.90\x{} & 1.93 & 1.7\x{} \\
+Mesh, 1{,}024 nodes, DC & 0.431 & 13.8 & 32\x{} & 2.09 & 5.0\x{} \\
+Mesh, 5{,}041 nodes, DC & 3.09 & 288 & 93\x{} & 14.3 & 4.6\x{} \\
+RC grid, 578 unknowns, AC & 7.20 & 18.5 & 2.6\x{} & 7.38 & 1.02\x{} \\
+Amplifier, DC & 0.036 & 0.088 & 2.4\x{} & 0.113 & 3.1\x{} \\
+Amplifier, AC & 0.254 & 0.355 & 1.4\x{} & 0.488 & 1.9\x{} \\
+1{,}000 diodes, DC & 0.951 & 1.04 & 1.09\x{} & 2.00 & 2.1\x{} \\
 \bottomrule
 \end{tabular}
-% EVIDENCE: DER/incremental-klu/. Each ratio is taken within one run.
+% EVIDENCE: V31/incremental/. Each ratio is taken within one run.
 \end{table}
 
 \subsection{Single Simulations}
@@ -714,33 +721,33 @@ cover DC, AC, transient and noise analysis. Each circuit was simulated in 30 mea
 pairs of runs after three warmup pairs, with both simulators on one thread. The time
 covers loading, analysis and cleanup. Every pair had to agree within a relative
 tolerance of $10^{-3}$, and one failure disqualifies the circuit.
-% EVIDENCE: docs/benchmark-methods.md; V03/README.md.
+% EVIDENCE: docs/benchmark-methods.md; V31/README.md.
 
 \textit{Against the default solver of ngspice.} \neo{} is faster on every circuit, by
 2.4\x{} in the geometric mean (Fig.~\ref{fig:speedup}). The gain depends on the kind of
-circuit. It reaches 27\x{} on the largest linear grids, where the ordered solver of
-Section~\ref{sec:solver} is used. It is only 5\% to 30\% for transient analysis
+circuit. It reaches 28\x{} on the largest linear grids, where the ordered solver of
+Section~\ref{sec:solver} is used. It is only 5\% to 28\% for transient analysis
 with BSIM transistors, where the evaluation of the device models dominates and both
 programs evaluate the same equations. For small circuits and diode chains, loading is a
 large part of the time, so their ratio also reflects the reader and the setup.
-% EVIDENCE: claims.md R3; V03/benchmark-sparse/summary.json.
+% EVIDENCE: claims.md R3; V31/benchmark-sparse/summary.json.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_speedup_v030.pdf}
+\includegraphics[width=\columnwidth]{figures/fig_speedup_ratio.pdf}
 \caption{Ratio of the median run times for the 42 benchmark circuits, grouped by kind.
 Each point is one circuit. Points to the right of 1 favor neospice. Filled points
 compare with the default solver of ngspice, open points with its KLU option.}
-% EVIDENCE: scripts/figures_v030.py reading V03/benchmark-{sparse,klu}/summary.json.
+% EVIDENCE: scripts/figures_measured.py reading V31/benchmark-{sparse,klu}/summary.json.
 \label{fig:speedup}
 \end{figure}
 
 \textit{Against ngspice with KLU.} The KLU option of ngspice also uses a fill-reducing
 order, so this comparison shows how much of the gain comes from ordering. On the 38 circuits that qualify, the mean falls from 2.5\x{} to 1.8\x{}. For the largest resistor mesh the
-ratio falls from 27\x{} to 1.3\x{}, so an ngspice user can obtain most of this gain
+ratio falls from 28\x{} to 1.3\x{}, so an ngspice user can obtain most of this gain
 through an option. \neo{} is slower on four grids of diodes, resistors and capacitors, by
 a factor of 2.1 in the worst case.
-% EVIDENCE: claims.md R4; V03/benchmark-klu/summary.json; docs/performance-analysis.md.
+% EVIDENCE: claims.md R4; V31/benchmark-klu/summary.json; docs/performance-analysis.md.
 
 \textit{The solver rule in practice.} Four circuits do not qualify with KLU. Three are
 noise analyses, which ngspice does not support with this option. The fourth is an
@@ -752,50 +759,58 @@ point, so small numerical differences between the platforms decide. This is the 
 Section~\ref{sec:solver}. \neo{} finds the normal operating point with the Markowitz
 solver and uses the ordered solver for the AC analysis that follows. The rule matters for six of the 42 circuits, which are nonlinear and large enough for the
 ordered solver. All six agree with the default solver of ngspice.
-% EVIDENCE: claims.md R4, R5; V03/benchmark-klu/summary.json (op_ac_opa1632);
+% EVIDENCE: claims.md R4, R5; V31/benchmark-klu/summary.json (op_ac_opa1632);
 % DER/operating-point/; docs/sparse-lu/implementation-details.md (257 unknowns).
 
 \subsection{Parallel Studies}
 \label{sec:res-studies}
 Table~\ref{tab:studies} compares three studies of 10{,}000 samples, in which one resistor
-value changes from sample to sample. ngspice was used in its fastest way: one loaded
-circuit in each process, changed with \code{alter}, and the samples divided among eight
+value changes from sample to sample. Each study was run in two ways: the value is set
+directly at the device, or it follows from a parameter of the netlist. ngspice was used in
+its fastest way for each: one loaded circuit in each process, changed with \code{alter}, or
+with \code{alterparam} and \code{reset}, and the samples divided among eight
 processes. We chose eight because more parallel transient runs of ngspice slow each other
 down on this machine.
 
 \begin{table}[!t]
 \caption{Time for a study of 10{,}000 samples. Medians of five runs. The number of workers
-is the number of threads for neospice and of processes for ngspice.}
+is the number of threads for neospice and of processes for ngspice. A ratio above 1 means
+that neospice is faster. The amplifier in the DC study comes from a library file of 500~kB.}
 \label{tab:studies}
 \centering\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
  & \multicolumn{2}{c}{1 worker (s)} & \multicolumn{2}{c}{8 workers (s)} & Ratio \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Study & neospice & ngspice & neospice & ngspice & (8) \\
 \midrule
-RC circuit, transient & 9.75 & 52.3 & 1.74 & 8.31 & 4.8\x{} \\
-Amplifier, AC & 4.18 & 3.68 & 0.677 & 0.547 & 0.81\x{} \\
-Amplifier from a large & & & & & \\
-\quad library file, DC & 11.6 & 0.487 & 1.67 & 0.128 & 0.08\x{} \\
+\multicolumn{6}{@{}l}{\textit{Device value changes}} \\
+RC circuit, transient & 9.04 & 52.4 & 1.88 & 8.41 & 4.5\x{} \\
+Amplifier, AC & 2.92 & 3.69 & 0.496 & 0.552 & 1.1\x{} \\
+Amplifier, library, DC & 0.269 & 0.492 & 0.074 & 0.125 & 1.7\x{} \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Netlist parameter changes}} \\
+RC circuit, transient & 10.4 & 53.5 & 1.97 & 8.67 & 4.4\x{} \\
+Amplifier, AC & 4.12 & 4.75 & 0.682 & 0.695 & 1.02\x{} \\
+Amplifier, library, DC & 0.881 & 1.24 & 0.171 & 0.231 & 1.4\x{} \\
 \bottomrule
 \end{tabular}
-% EVIDENCE: DER/study/study-24.json (one worker), DER/study/study-8.json (eight).
+% EVIDENCE: V31/study/study.json.
 \end{table}
 
-\neo{} is faster when the simulation of a sample takes most of the time, as in the
-transient study. It is slower for the short AC analysis, and much slower for the operating
-point of an amplifier from a manufacturer library of 500~kB. Changing one value in a loaded
-circuit costs ngspice almost nothing, while \neo{} builds the circuit again for every
-sample and passes through all lines of the library each time. A profile shows that these
-passes take most of the time in this study. For such studies, the repeated solves of
-Section~\ref{sec:res-incremental} are the better choice today.
+\neo{} is faster in all six cases, but by very different amounts. The gain is large for the
+transient study, where the simulation takes most of the time. For the short analyses
+of an amplifier it is small, and the AC study with a netlist parameter takes the same time in
+both programs. A changed parameter costs more in both, because the circuit is built or
+set up again for every sample. The library file is read once for a study, so its size
+adds little to the time of a sample. With eight workers the ratios are lower than with one,
+because ngspice gains more from its eight processes than \neo{} from its eight threads.
 
-What a study in \neo{} adds is independence from the scheduling. Four other studies of
-1{,}000 samples were each run twice with 1, 2, 4, 8, 16 and 24 workers, and all twelve runs
-of a study gave bit-identical results.
-% EVIDENCE: claims.md R6; V03/reproducibility/; DER/study/profile-lt1001.txt.
+What a study in \neo{} adds is independence from the scheduling. Seven other studies of
+1{,}000 samples, three of which change device values, were each run twice with 1, 2, 4, 8,
+16 and 24 workers, and all twelve runs of a study gave bit-identical results.
+% EVIDENCE: claims.md R6; V31/reproducibility/.
 
 \subsection{Manufacturer Libraries}
 \label{sec:res-reader}
@@ -848,7 +863,7 @@ for each device; the last two are checked against analytical values.
 
 The translation tool can regenerate 32 of the device models. In these, 91\% of the lines in the repository are its unchanged output. The share is lowest for the HICUM bipolar
 model, at 49\%, and highest for BSIMSOI, at 97\%.
-% EVIDENCE: claims.md V1, V2; docs/support-matrix.md at v0.3.0; V03/translator/results.json.
+% EVIDENCE: claims.md V1, V2; docs/support-matrix.md at v0.3.0; V31/translator/results.json.
 
 \subsection{Digital and Mixed-Signal Circuits}
 \label{sec:res-mixed}
@@ -859,7 +874,7 @@ pulse-width modulator. No case differs without a proven cause. The column for de
 ngspice is large because the skipped update of Section~\ref{sec:defects} affects almost
 every DC sweep with more than one bridge. In these cases \neo{} agrees with the result that ngspice gives when the defect is avoided.
 The refused circuit uses the frequency in an expression.
-% EVIDENCE: claims.md V3; DER/mixed-signal/.
+% EVIDENCE: claims.md V3; V31/mixed-signal/.
 
 \begin{table}[!t]
 \caption{Circuits with digital parts. ``Same'' requires identical digital values,
@@ -877,7 +892,7 @@ Transient & 214 & 211 & 0 & 3 & 0 \\
 DC sweep, AC, noise & 241 & 105 & 132 & 3 & 1 \\
 \bottomrule
 \end{tabular}
-% EVIDENCE: DER/mixed-signal/*-summary.json. The operating-point row is one variant; the
+% EVIDENCE: V31/mixed-signal/*-summary.json. The operating-point row is one variant; the
 % primary and driven variants have the same counts.
 \end{table}
 
@@ -947,7 +962,7 @@ every run was compared.
 Most of the 104 probes give the same result in both simulators or are rejected by both.
 ngspice alone rejects 20, and \neo{} alone refuses seven, each with an error. The three
 probes that give different results do so because of proven defects of ngspice.
-% EVIDENCE: claims.md V7; DER/known-differences/results.json (Linux; the two random-source
+% EVIDENCE: claims.md V7; V31/known-differences/results.json (Linux; the two random-source
 % probes need the GNU C library).
 
 The main inputs that ngspice accepts and \neo{} refuses are:
@@ -998,8 +1013,8 @@ The long-term goal is one open engine for analog, digital, mixed-signal and swit
 power circuits that is free and easy to access. The next simulation method is
 piecewise-linear transient analysis for switching converters, followed by device models
 written in Verilog-A. Within the present engine, three steps follow from the results:
-gradients with respect to transistor model parameters and in transient analysis, a study mode that keeps a circuit loaded between samples and does not read the library
-lines again, and a faster ordered solver for
+gradients with respect to transistor model parameters and in transient analysis, reuse of a
+circuit in studies that change netlist parameters, and a faster ordered solver for
 circuits with many diodes. Transient and AC circuits will be added to the corpus.
 % EVIDENCE: docs/ROADMAP.md.
 
@@ -1023,7 +1038,7 @@ others can use it, check it and build on it.
 % =============================================================================
 \neo{} is available under the MIT License~\cite{neospicerepo} and can be installed from
 the Python Package Index; translated code keeps the notices of its authors. The
-measurements describe version 0.3.0 (tag \code{v0.3.0}). The repository contains the
+measurements describe version 0.3.1 (tag \code{v0.3.1}). The repository contains the
 tests, the benchmark, the corpus tools and the recorded data, and the file
 \code{paper/ieee-access/claims.md} maps each number in this article to its source. The
 manufacturer models are not redistributed. A manifest records the revision and the hash

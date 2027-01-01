@@ -1,0 +1,17 @@
+{
+ "runs": {
+  "sparse": {
+   "raw_file": "benchmark-sparse/run/pairs.jsonl",
+   "raw_sha256": "ef7cb2fffdd530e9a274de108783f22d9c9b8b67fdcf5e22dfb067f045d699ab",
+   "raw_bytes": 537226992,
+   "samples": 30,
+   "warmup": 3,
+   "reference_version_line": "stdout ** ngspice-47 : Circuit level simulation program",
+   "cases": 42,
+   "accepted": 42,
+   "rejected": [],
+   "geomean_reference_over_neo_total": 2.400749409319326,
+   "neospice_wins": 42
+  }
+ }
+}

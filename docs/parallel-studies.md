@@ -113,56 +113,44 @@ scalar from any supported analysis.
 
 ## Throughput compared with ngspice 47
 
-`tools/run_study_benchmark.py` runs the same N-sample resistor sweep three
-ways in ngspice 47 and two ways in neospice:
+`tools/run_study_benchmark.py` runs the same resistor sweep in two modes:
 
-- ngspice, one session: a single batch process loops over `alter` and the
-  analysis. This is ngspice's fastest in-process path.
-- ngspice, 24 sessions: 24 such processes, each handling a disjoint chunk.
-- ngspice, one process per sample: run 24 at a time, which is typical
-  scripted use.
-- neospice: `run_sweep` with 1 and 24 workers. The param rows vary the
-  top-level `.param`. Device-value rows are within 5% of them.
+- **Device value:** neospice uses `device_values`; ngspice loops over `alter` and the
+  analysis in a loaded circuit.
+- **Parameter:** neospice uses `parameters`; ngspice loops over `alterparam`, `reset` and
+  the analysis.
 
-Samples per second at N = 10,000, median of five repetitions, on a 24-core Intel
-Core Ultra 9 285K:
+ngspice runs in one process, or in eight that each do a part of the samples. neospice runs
+with one or eight workers. Seconds for 10,000 samples, median of five runs, version
+0.3.1 on an Apple M3 Ultra:
 
-| Workload | ngspice 1 session | neospice 1 worker | ngspice 24 sessions | neospice 24 workers | ngspice process per sample |
-|---|---:|---:|---:|---:|---:|
-| LT1001 `.op`, 500 KB vendor library | 18,146 | 12,250 | 118,587 | **192,667** | 787 |
-| THS4131 `.ac`, 81 points | **1,902** | 1,581 | **26,376** | 16,645 | 4,374 |
-| RC pulse `.tran`, 50 µs | 246 | **1,069** | 3,923 | **20,751** | 2,671 |
+| Study | What changes | neospice, 1 | ngspice, 1 | neospice, 8 | ngspice, 8 | Ratio, 8 |
+|---|---|---:|---:|---:|---:|---:|
+| RC pulse, `.tran` | device | 9.04 | 52.4 | 1.88 | 8.41 | 4.5× |
+| THS4131, `.ac`, 81 points | device | 2.92 | 3.69 | 0.496 | 0.552 | 1.1× |
+| LT1001, `.op`, 500 kB library | device | 0.269 | 0.492 | 0.074 | 0.125 | 1.7× |
+| RC pulse, `.tran` | parameter | 10.4 | 53.5 | 1.97 | 8.67 | 4.4× |
+| THS4131, `.ac`, 81 points | parameter | 4.12 | 4.75 | 0.682 | 0.695 | 1.02× |
+| LT1001, `.op`, 500 kB library | parameter | 0.881 | 1.24 | 0.171 | 0.231 | 1.4× |
 
-Every sample's probe value matches the serial ngspice session within
-4e-13 relative error. No sample failed.
-[Evidence](evidence/performance/2026-10-14-study/README.md) includes both the
-10,000- and 1,000-sample runs.
+No sample failed, and the largest relative difference from the serial ngspice run is
+1e-14 for neospice. [Evidence](evidence/ieee-access/2026-12-31-v0.3.1/README.md)
 
-How to read the table:
-
-- **Against ngspice's in-session `alter` loop, the result depends on the
-  workload.** neospice is 5.3× faster on the transient study and 1.6× faster on
-  the 24-way operating-point study. It is 0.63× on the 24-way THS4131 AC study.
-  It is also slower serially on the two op-amp workloads: 0.68× on the
-  operating point and 0.83× on AC.
-- **Why the serial op-amp rows lose.** `run_sweep` expands subcircuits and sets
-  up devices again for every sample. An `alter` loop changes one value in a
-  circuit that is already set up and solves it again. When each solve is short,
-  that per-sample setup is a large share of the time.
-- **Why AC scales worse.** neospice reaches 10.9× on 24 workers for AC, while
-  ngspice reaches 13.9×. This processor mixes performance and efficiency cores,
-  so neither engine scales linearly.
-- **Large speedups hold only against one process per sample.** The usual way to
-  script ngspice is one process per sample. neospice is 245× faster than that on
-  the operating-point study. Do not quote that ratio against ngspice's
-  in-session baseline.
+- Use `device_values` when you can. A sample that changes `parameters` needs a new circuit,
+  which costs most when each solve is short.
+- ngspice gains more from eight processes than neospice from eight threads, so
+  the ratios are higher with one worker.
+- On this host, ngspice transient runs slow each other down when 16 or more run at once.
+  Do not use such a run as a baseline.
+- `--per-process` adds ngspice with one process per sample. Do not quote a ratio against it
+  as a ratio against ngspice's loop in one session.
 
 To reproduce:
 
 ```sh
 python3 tools/run_study_benchmark.py --build build --ngspice /path/to/ngspice \
   --kicad-models third_party/KiCad-Spice-Library/Models \
-  --output study-run --samples 10000
+  --output study-run --samples 10000 --parallel 8
 ```
 
 ## Concurrency scope
@@ -199,15 +187,17 @@ cd tests/stress/repro
 `@rf1` draws values for the device `rf1` in place of a `.param`, so that the
 samples of a worker share one circuit.
 
-Results on October 14, 2026 (24-core x86-64 Linux, GCC 14), 1,000 samples per
-workload:
+Results of version 0.3.1 on an Apple M3 Ultra (macOS), 1,000 samples per workload. The
+`.param` rows build a circuit per sample; the device rows reuse the circuit of each worker.
 
-| Netlist | Randomness | Distinct samples | Bit-identical batches | Standalone mismatches |
-|---|---|---:|---:|---:|
-| `lt1001_op.cir` (500 KB vendor library, `.op`) | sampled `.param` | 1,000 | 12 of 12 | 0 |
-| `ths_ac.cir` (THS4131, `.ac`) | sampled `.param` | 1,000 | 12 of 12 | 0 |
-| `rc_tran.cir` (`.tran`) | sampled `.param` | 1,000 | 12 of 12 | 0 |
-| `rc_agauss.cir` (`.tran`) | netlist `agauss()` only | 1,000 | 12 of 12 | not run |
+| Netlist | Randomness | Bit-identical batches | Standalone mismatches |
+|---|---|---:|---:|
+| `lt1001_op.cir` (500 kB vendor library, `.op`) | `.param`; device `@r2` | 12 of 12; 12 of 12 | 0; 0 |
+| `ths_ac.cir` (THS4131, `.ac`) | `.param`; device `@rf1` | 12 of 12; 12 of 12 | 0; 0 |
+| `rc_tran.cir` (`.tran`) | `.param`; device `@r1` | 12 of 12; 12 of 12 | 0; 0 |
+| `rc_agauss.cir` (`.tran`) | netlist `agauss()` only | 12 of 12 | not run |
+
+[Evidence](evidence/ieee-access/2026-12-31-v0.3.1/README.md)
 
 Results do not depend on worker count or scheduling. A sample run alone
 matches the same sample run inside a parallel batch. The standalone check is

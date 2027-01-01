@@ -1,0 +1,2876 @@
+{
+  "metadata": {
+    "type": "metadata",
+    "schema": 1,
+    "verify_only": false,
+    "samples": 30,
+    "warmup": 3,
+    "reference_version": "stdout ******\nstdout ** ngspice-47 : Circuit level simulation program\nstdout ** Compiled with KLU Direct Linear Solver\nstdout ** The U. C. Berkeley CAD Group\nstdout ** Copyright 1985-1994, Regents of the University of California.\nstdout ** Copyright 2001-2026, The ngspice team.\nstdout ** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\nstdout ** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\nstdout ******\n",
+    "reference_settings": "stdout brief\nstdout * curplot\tconst\nstdout * curplotdate\t\nstdout * curplotname\tconstants\nstdout * curplottitle\tConstant values\nstdout history\t10000\nstdout inputdir\tneospice/third_party/ngspice47-reference/shared/share/ngspice/scripts\nstdout num_threads\t1\nstdout oscompiled\t7\nstdout * plots\t( const )\nstdout program\tngspice\nstdout prompt\tngspice ! -> \nstdout rndseed\t1\nstdout sharedmode\nstdout sourcepath\t( . neospice/third_party/ngspice47-reference/shared/share/ngspice/scripts )\nstdout x11lineararcs\nstdout xspice_enabled\n",
+    "reference_solver": "sparse",
+    "population": [
+      "dc_ths4131",
+      "dc_divider",
+      "ac_ths4131_10",
+      "ac_ths4131_1000",
+      "ac_rc",
+      "tran_rc",
+      "tran_rlc",
+      "tran_pulse",
+      "noise_divider",
+      "sweep_divider",
+      "op_ac_ths4131",
+      "op_ac_opa1632",
+      "dc_mesh_10",
+      "dc_mesh_32",
+      "dc_mesh_71",
+      "dc_mesh_141",
+      "dc_diode_ladder_100",
+      "dc_diode_ladder_1000",
+      "dc_diode_ladder_5000",
+      "dc_diode_ladder_20000",
+      "ac_rc_grid_8",
+      "tran_rc_grid_8",
+      "ac_rc_grid_24",
+      "tran_rc_grid_24",
+      "ac_rc_grid_48",
+      "tran_rc_grid_48",
+      "noise_rc_grid_24",
+      "ac_diode_rc_grid_8",
+      "tran_diode_rc_grid_8",
+      "ac_diode_rc_grid_24",
+      "tran_diode_rc_grid_24",
+      "ac_diode_rc_grid_48",
+      "tran_diode_rc_grid_48",
+      "noise_diode_rc_grid_24",
+      "tran_bsim4_inv_chain_8",
+      "tran_bsim4_inv_chain_32",
+      "tran_bsim3_inv_chain_8",
+      "tran_bsim3_inv_chain_32",
+      "op_ac_bsim4_opamp",
+      "tran_bsim4_opamp",
+      "op_ac_bsim3_opamp",
+      "tran_bsim3_opamp"
+    ],
+    "relative_tolerance": 0.001,
+    "denominator_floor": 1e-09,
+    "validation_policy": null,
+    "clock": "steady_clock"
+  },
+  "cases": [
+    {
+      "id": "dc_ths4131",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 296.91650000000004,
+            "min_us": 292.291,
+            "max_us": 328.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 382.5,
+            "min_us": 376.125,
+            "max_us": 415.583
+          },
+          "reference_over_neo": 1.2882409701043895
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 73.646,
+            "min_us": 71.417,
+            "max_us": 93.625
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 94.771,
+            "min_us": 90.542,
+            "max_us": 135.209
+          },
+          "reference_over_neo": 1.2868451782853108
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2.75,
+            "min_us": 2.583,
+            "max_us": 3.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 21.500500000000002,
+            "min_us": 20.834,
+            "max_us": 26.083
+          },
+          "reference_over_neo": 7.818363636363637
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 373.27099999999996,
+            "min_us": 367.291,
+            "max_us": 424.875
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 498.75,
+            "min_us": 487.75,
+            "max_us": 575.625
+          },
+          "reference_over_neo": 1.3361605910986925
+        }
+      }
+    },
+    {
+      "id": "dc_divider",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 35.2085,
+            "min_us": 34.459,
+            "max_us": 36.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 48.0625,
+            "min_us": 46.916,
+            "max_us": 49.208
+          },
+          "reference_over_neo": 1.3650822954684239
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.0,
+            "min_us": 2.916,
+            "max_us": 3.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 13.75,
+            "min_us": 13.417,
+            "max_us": 15.125
+          },
+          "reference_over_neo": 4.583333333333333
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.5,
+            "min_us": 0.458,
+            "max_us": 0.542
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 3.75,
+            "min_us": 3.625,
+            "max_us": 3.916
+          },
+          "reference_over_neo": 7.5
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 38.7295,
+            "min_us": 37.875,
+            "max_us": 40.083
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 65.646,
+            "min_us": 64.25,
+            "max_us": 67.042
+          },
+          "reference_over_neo": 1.6949870253940793
+        }
+      }
+    },
+    {
+      "id": "ac_ths4131_10",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 298.52099999999996,
+            "min_us": 293.875,
+            "max_us": 306.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 376.70799999999997,
+            "min_us": 369.5,
+            "max_us": 384.458
+          },
+          "reference_over_neo": 1.261914572174152
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 301.83299999999997,
+            "min_us": 296.667,
+            "max_us": 311.916
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 362.60400000000004,
+            "min_us": 358.916,
+            "max_us": 370.541
+          },
+          "reference_over_neo": 1.2013398137380606
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.166,
+            "min_us": 2.959,
+            "max_us": 3.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 21.542,
+            "min_us": 20.833,
+            "max_us": 23.208
+          },
+          "reference_over_neo": 6.804169298799748
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 604.3755,
+            "min_us": 594.25,
+            "max_us": 621.333
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 761.979,
+            "min_us": 752.125,
+            "max_us": 773.833
+          },
+          "reference_over_neo": 1.2607708287314758
+        }
+      }
+    },
+    {
+      "id": "ac_ths4131_1000",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 386.6875,
+            "min_us": 337,
+            "max_us": 582.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 449.66650000000004,
+            "min_us": 388.125,
+            "max_us": 570.209
+          },
+          "reference_over_neo": 1.1628679489251659
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 23118.0,
+            "min_us": 22177.416,
+            "max_us": 24302.917
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 26660.9165,
+            "min_us": 25441.166,
+            "max_us": 28417.75
+          },
+          "reference_over_neo": 1.1532535902759753
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 5.521,
+            "min_us": 5,
+            "max_us": 11.041
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 30.8335,
+            "min_us": 23.333,
+            "max_us": 52.541
+          },
+          "reference_over_neo": 5.584767252309365
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 23590.0835,
+            "min_us": 22537.291,
+            "max_us": 24691.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 27108.3335,
+            "min_us": 25894.584,
+            "max_us": 28858.542
+          },
+          "reference_over_neo": 1.1491410575125773
+        }
+      }
+    },
+    {
+      "id": "ac_rc",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 35.896,
+            "min_us": 35.25,
+            "max_us": 37.833
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 48.792,
+            "min_us": 47.875,
+            "max_us": 50.25
+          },
+          "reference_over_neo": 1.3592600846891019
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 12.75,
+            "min_us": 11.208,
+            "max_us": 20.833
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 70.8545,
+            "min_us": 69.333,
+            "max_us": 76.916
+          },
+          "reference_over_neo": 5.55721568627451
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.542,
+            "min_us": 0.5,
+            "max_us": 0.708
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 3.917,
+            "min_us": 3.834,
+            "max_us": 4.125
+          },
+          "reference_over_neo": 7.2269372693726925
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 49.1045,
+            "min_us": 47.708,
+            "max_us": 57.292
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 123.625,
+            "min_us": 121.083,
+            "max_us": 128.625
+          },
+          "reference_over_neo": 2.517590037572931
+        }
+      }
+    },
+    {
+      "id": "tran_rc",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 37.792,
+            "min_us": 37.333,
+            "max_us": 49.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 50.062,
+            "min_us": 49.458,
+            "max_us": 51.292
+          },
+          "reference_over_neo": 1.3246718882303132
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 321.375,
+            "min_us": 301.959,
+            "max_us": 342.667
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1513.9165,
+            "min_us": 1492.166,
+            "max_us": 1563.958
+          },
+          "reference_over_neo": 4.710747569039285
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.625,
+            "min_us": 0.541,
+            "max_us": 0.708
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4.146,
+            "min_us": 3.958,
+            "max_us": 4.667
+          },
+          "reference_over_neo": 6.6335999999999995
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 360.479,
+            "min_us": 343.666,
+            "max_us": 380.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1567.771,
+            "min_us": 1545.792,
+            "max_us": 1618.917
+          },
+          "reference_over_neo": 4.349132681792836
+        }
+      }
+    },
+    {
+      "id": "tran_rlc",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 39.229,
+            "min_us": 38.5,
+            "max_us": 53.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 52.1665,
+            "min_us": 50.958,
+            "max_us": 53.125
+          },
+          "reference_over_neo": 1.3297942848402968
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 356.6465,
+            "min_us": 337.875,
+            "max_us": 372.875
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1821.6460000000002,
+            "min_us": 1778.708,
+            "max_us": 1861.333
+          },
+          "reference_over_neo": 5.107707491872205
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.666,
+            "min_us": 0.583,
+            "max_us": 0.75
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4.375,
+            "min_us": 4.25,
+            "max_us": 4.708
+          },
+          "reference_over_neo": 6.5690690690690685
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 396.687,
+            "min_us": 378.25,
+            "max_us": 427.541
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1877.896,
+            "min_us": 1834.5,
+            "max_us": 1918.416
+          },
+          "reference_over_neo": 4.733948932029534
+        }
+      }
+    },
+    {
+      "id": "tran_pulse",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 37.7085,
+            "min_us": 36.541,
+            "max_us": 47.792
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 47.5625,
+            "min_us": 46.541,
+            "max_us": 68.042
+          },
+          "reference_over_neo": 1.2613203919540688
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 134.66649999999998,
+            "min_us": 132.833,
+            "max_us": 145.041
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1108.0835,
+            "min_us": 1094.041,
+            "max_us": 1132.667
+          },
+          "reference_over_neo": 8.228353005387383
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.542,
+            "min_us": 0.5,
+            "max_us": 0.583
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 3.8955,
+            "min_us": 3.625,
+            "max_us": 4.583
+          },
+          "reference_over_neo": 7.187269372693727
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 173.375,
+            "min_us": 170.792,
+            "max_us": 187.458
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1159.167,
+            "min_us": 1146.167,
+            "max_us": 1198.291
+          },
+          "reference_over_neo": 6.685894736842105
+        }
+      }
+    },
+    {
+      "id": "noise_divider",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 37.021,
+            "min_us": 36.166,
+            "max_us": 40.084
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 49.5835,
+            "min_us": 48.875,
+            "max_us": 53.959
+          },
+          "reference_over_neo": 1.3393344318089733
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 23.0,
+            "min_us": 22,
+            "max_us": 25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 86.687,
+            "min_us": 85.25,
+            "max_us": 96.708
+          },
+          "reference_over_neo": 3.7689999999999997
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.5,
+            "min_us": 0.458,
+            "max_us": 0.542
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4.083,
+            "min_us": 3.917,
+            "max_us": 4.666
+          },
+          "reference_over_neo": 8.166
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 60.75,
+            "min_us": 59.333,
+            "max_us": 63.833
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 140.60399999999998,
+            "min_us": 138.208,
+            "max_us": 150.417
+          },
+          "reference_over_neo": 2.3144691358024687
+        }
+      }
+    },
+    {
+      "id": "sweep_divider",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 35.9795,
+            "min_us": 35.208,
+            "max_us": 49
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 48.104,
+            "min_us": 47.5,
+            "max_us": 57.125
+          },
+          "reference_over_neo": 1.3369835600828248
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 182.2495,
+            "min_us": 170.958,
+            "max_us": 197.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 951.833,
+            "min_us": 936.542,
+            "max_us": 1019.208
+          },
+          "reference_over_neo": 5.222691968976595
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 0.542,
+            "min_us": 0.5,
+            "max_us": 0.625
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 3.8125,
+            "min_us": 3.75,
+            "max_us": 4.166
+          },
+          "reference_over_neo": 7.034132841328413
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 218.41649999999998,
+            "min_us": 207.375,
+            "max_us": 237.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1004.0625,
+            "min_us": 988.125,
+            "max_us": 1073.333
+          },
+          "reference_over_neo": 4.597008467766859
+        }
+      }
+    },
+    {
+      "id": "op_ac_ths4131",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 299.66650000000004,
+            "min_us": 291.791,
+            "max_us": 309.042
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 381.02099999999996,
+            "min_us": 374.583,
+            "max_us": 395.708
+          },
+          "reference_over_neo": 1.271483465786132
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 303.708,
+            "min_us": 298.334,
+            "max_us": 312.75
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 456.8335,
+            "min_us": 452.208,
+            "max_us": 486
+          },
+          "reference_over_neo": 1.5041865871165725
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.208,
+            "min_us": 3,
+            "max_us": 3.334
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 23.583,
+            "min_us": 22.75,
+            "max_us": 24.958
+          },
+          "reference_over_neo": 7.351309226932667
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 606.7919999999999,
+            "min_us": 593.166,
+            "max_us": 624.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 862.6669999999999,
+            "min_us": 854.167,
+            "max_us": 906
+          },
+          "reference_over_neo": 1.4216848607100951
+        }
+      }
+    },
+    {
+      "id": "op_ac_opa1632",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1183.479,
+            "min_us": 1147.583,
+            "max_us": 1213.208
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1485.688,
+            "min_us": 1448.666,
+            "max_us": 1660.708
+          },
+          "reference_over_neo": 1.255356453304199
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 4191.25,
+            "min_us": 4142,
+            "max_us": 4675.292
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 5561.291499999999,
+            "min_us": 5420.542,
+            "max_us": 5719.459
+          },
+          "reference_over_neo": 1.3268813599761407
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 11.979,
+            "min_us": 11.416,
+            "max_us": 15.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 102.708,
+            "min_us": 100.375,
+            "max_us": 105.459
+          },
+          "reference_over_neo": 8.574004507888805
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 5388.125,
+            "min_us": 5303.875,
+            "max_us": 5901.542
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 7146.313,
+            "min_us": 6970.291,
+            "max_us": 7484.5
+          },
+          "reference_over_neo": 1.3263079457139544
+        }
+      }
+    },
+    {
+      "id": "dc_mesh_10",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 222.0005,
+            "min_us": 220.208,
+            "max_us": 226.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 438.7505,
+            "min_us": 432.958,
+            "max_us": 450.75
+          },
+          "reference_over_neo": 1.976349152366774
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 94.0,
+            "min_us": 92.167,
+            "max_us": 110
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 113.9375,
+            "min_us": 109.042,
+            "max_us": 135.042
+          },
+          "reference_over_neo": 1.2121010638297873
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.25,
+            "min_us": 3.125,
+            "max_us": 3.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 35.354,
+            "min_us": 34.375,
+            "max_us": 36
+          },
+          "reference_over_neo": 10.878153846153847
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 319.58349999999996,
+            "min_us": 315.541,
+            "max_us": 339.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 588.6875,
+            "min_us": 580.833,
+            "max_us": 611.125
+          },
+          "reference_over_neo": 1.8420459754649414
+        }
+      }
+    },
+    {
+      "id": "dc_mesh_32",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2602.0834999999997,
+            "min_us": 2584.042,
+            "max_us": 2637.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4774.7294999999995,
+            "min_us": 4677.5,
+            "max_us": 4856.042
+          },
+          "reference_over_neo": 1.8349639817477033
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1646.9165,
+            "min_us": 1568.25,
+            "max_us": 1699
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 13667.229,
+            "min_us": 13633.584,
+            "max_us": 13702.084
+          },
+          "reference_over_neo": 8.29867755894121
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 29.936999999999998,
+            "min_us": 29.5,
+            "max_us": 36.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 351.0,
+            "min_us": 343.917,
+            "max_us": 354.791
+          },
+          "reference_over_neo": 11.724621705581722
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 4288.541499999999,
+            "min_us": 4194.083,
+            "max_us": 4354.084
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 18789.688000000002,
+            "min_us": 18696.875,
+            "max_us": 18884.75
+          },
+          "reference_over_neo": 4.381370216424396
+        }
+      }
+    },
+    {
+      "id": "dc_mesh_71",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 13297.063,
+            "min_us": 13175.083,
+            "max_us": 14645.792
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 23963.9795,
+            "min_us": 23704.792,
+            "max_us": 26417.958
+          },
+          "reference_over_neo": 1.8022009446747753
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 12924.1245,
+            "min_us": 12870.083,
+            "max_us": 14529.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 289503.3335,
+            "min_us": 289225.875,
+            "max_us": 317409.917
+          },
+          "reference_over_neo": 22.400227845220773
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 154.916,
+            "min_us": 147.416,
+            "max_us": 234.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1791.6664999999998,
+            "min_us": 1766.042,
+            "max_us": 2071
+          },
+          "reference_over_neo": 11.565406413798444
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 26359.521,
+            "min_us": 26248.083,
+            "max_us": 29069.583
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 315298.292,
+            "min_us": 314835.125,
+            "max_us": 345787.042
+          },
+          "reference_over_neo": 11.961457569733533
+        }
+      }
+    },
+    {
+      "id": "dc_mesh_141",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 59561.5205,
+            "min_us": 58019.167,
+            "max_us": 64364.791
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 99453.833,
+            "min_us": 97617.666,
+            "max_us": 109069.292
+          },
+          "reference_over_neo": 1.6697665231699381
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 95255.438,
+            "min_us": 93922.916,
+            "max_us": 108547.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4187981.7290000003,
+            "min_us": 4077547.375,
+            "max_us": 4331253.166
+          },
+          "reference_over_neo": 43.96580202591689
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 746.2705,
+            "min_us": 628.25,
+            "max_us": 1027.916
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 8151.083500000001,
+            "min_us": 7871.584,
+            "max_us": 9615.75
+          },
+          "reference_over_neo": 10.92242491161047
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 155833.97950000002,
+            "min_us": 152657.25,
+            "max_us": 167391.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4295943.917,
+            "min_us": 4185120.541,
+            "max_us": 4438332.375
+          },
+          "reference_over_neo": 27.567440238539245
+        }
+      }
+    },
+    {
+      "id": "dc_diode_ladder_100",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 262.7505,
+            "min_us": 260.375,
+            "max_us": 270.458
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 548.0,
+            "min_us": 541.708,
+            "max_us": 559.75
+          },
+          "reference_over_neo": 2.085628761886276
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 121.1455,
+            "min_us": 120.625,
+            "max_us": 127.083
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 134.292,
+            "min_us": 131.667,
+            "max_us": 146.375
+          },
+          "reference_over_neo": 1.1085182693537936
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 4.833,
+            "min_us": 4.625,
+            "max_us": 5.042
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 37.6875,
+            "min_us": 37.459,
+            "max_us": 44.459
+          },
+          "reference_over_neo": 7.797951582867784
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 388.7915,
+            "min_us": 385.916,
+            "max_us": 398.25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 721.3125,
+            "min_us": 712.084,
+            "max_us": 736.75
+          },
+          "reference_over_neo": 1.8552681835894047
+        }
+      }
+    },
+    {
+      "id": "dc_diode_ladder_1000",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2508.9790000000003,
+            "min_us": 2486.792,
+            "max_us": 2534.291
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 5335.625,
+            "min_us": 5222.583,
+            "max_us": 5389.875
+          },
+          "reference_over_neo": 2.1266120601248555
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1211.833,
+            "min_us": 1195.125,
+            "max_us": 1229.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1273.125,
+            "min_us": 1254.458,
+            "max_us": 1298.458
+          },
+          "reference_over_neo": 1.0505779261663941
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 42.687,
+            "min_us": 41.792,
+            "max_us": 47.459
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 356.1665,
+            "min_us": 353.25,
+            "max_us": 360.5
+          },
+          "reference_over_neo": 8.343676060627358
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3764.7290000000003,
+            "min_us": 3724.459,
+            "max_us": 3799.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6965.8955,
+            "min_us": 6872.25,
+            "max_us": 7025.458
+          },
+          "reference_over_neo": 1.8503046301606303
+        }
+      }
+    },
+    {
+      "id": "dc_diode_ladder_5000",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 13628.9585,
+            "min_us": 13403.458,
+            "max_us": 15271
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 27896.1465,
+            "min_us": 26708.917,
+            "max_us": 29770.833
+          },
+          "reference_over_neo": 2.0468289268031743
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 6173.188,
+            "min_us": 6021.791,
+            "max_us": 7695.042
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6834.3955000000005,
+            "min_us": 6449.459,
+            "max_us": 7965.833
+          },
+          "reference_over_neo": 1.1071095680222278
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 238.1875,
+            "min_us": 230.125,
+            "max_us": 338.166
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1811.2914999999998,
+            "min_us": 1756.708,
+            "max_us": 2073.292
+          },
+          "reference_over_neo": 7.604477564943584
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 20059.3125,
+            "min_us": 19688.167,
+            "max_us": 22728.917
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 36494.1875,
+            "min_us": 35117.458,
+            "max_us": 39694.25
+          },
+          "reference_over_neo": 1.8193139720017821
+        }
+      }
+    },
+    {
+      "id": "dc_diode_ladder_20000",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 60436.6875,
+            "min_us": 59115.708,
+            "max_us": 66184.875
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 113535.41649999999,
+            "min_us": 108582.208,
+            "max_us": 125309.083
+          },
+          "reference_over_neo": 1.8785843698002143
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 33202.8335,
+            "min_us": 29101.25,
+            "max_us": 38139.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 38049.8545,
+            "min_us": 35776.125,
+            "max_us": 44974.25
+          },
+          "reference_over_neo": 1.1459821493849314
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1526.021,
+            "min_us": 1393.166,
+            "max_us": 1834.25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 7990.5,
+            "min_us": 7853.541,
+            "max_us": 9871
+          },
+          "reference_over_neo": 5.236166474773283
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 97115.47899999999,
+            "min_us": 89808.292,
+            "max_us": 104730.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 158978.146,
+            "min_us": 154598.417,
+            "max_us": 180154.333
+          },
+          "reference_over_neo": 1.6370011005145741
+        }
+      }
+    },
+    {
+      "id": "ac_rc_grid_8",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 230.208,
+            "min_us": 228.792,
+            "max_us": 237.583
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 440.8125,
+            "min_us": 429.125,
+            "max_us": 448
+          },
+          "reference_over_neo": 1.914844401584654
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 336.3955,
+            "min_us": 331.125,
+            "max_us": 342.584
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 383.58349999999996,
+            "min_us": 380.334,
+            "max_us": 391
+          },
+          "reference_over_neo": 1.1402753604016698
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.083,
+            "min_us": 2.916,
+            "max_us": 3.292
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 33.354,
+            "min_us": 33,
+            "max_us": 41.791
+          },
+          "reference_over_neo": 10.81868310087577
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 569.8335,
+            "min_us": 563.209,
+            "max_us": 580.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 858.896,
+            "min_us": 850.792,
+            "max_us": 873.25
+          },
+          "reference_over_neo": 1.5072753707881337
+        }
+      }
+    },
+    {
+      "id": "tran_rc_grid_8",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 232.583,
+            "min_us": 229,
+            "max_us": 244.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 431.66650000000004,
+            "min_us": 423.084,
+            "max_us": 441.833
+          },
+          "reference_over_neo": 1.8559675470692185
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2819.0834999999997,
+            "min_us": 2809.708,
+            "max_us": 2832.584
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 5791.333500000001,
+            "min_us": 5766,
+            "max_us": 5846.75
+          },
+          "reference_over_neo": 2.0543320196085006
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.0625,
+            "min_us": 3,
+            "max_us": 3.208
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 34.021,
+            "min_us": 33.25,
+            "max_us": 34.792
+          },
+          "reference_over_neo": 11.108897959183674
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3057.375,
+            "min_us": 3045,
+            "max_us": 3068.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6259.6455000000005,
+            "min_us": 6231.292,
+            "max_us": 6310.333
+          },
+          "reference_over_neo": 2.0473921255979395
+        }
+      }
+    },
+    {
+      "id": "ac_rc_grid_24",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2216.0209999999997,
+            "min_us": 2189.209,
+            "max_us": 2242.291
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4077.3545,
+            "min_us": 3918.792,
+            "max_us": 4164.041
+          },
+          "reference_over_neo": 1.8399439806752735
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 8142.4375,
+            "min_us": 8069.084,
+            "max_us": 8230.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 18606.479,
+            "min_us": 18522,
+            "max_us": 18685.25
+          },
+          "reference_over_neo": 2.2851239570460318
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 24.3125,
+            "min_us": 23.792,
+            "max_us": 25.25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 285.646,
+            "min_us": 280.542,
+            "max_us": 295.375
+          },
+          "reference_over_neo": 11.748935732647816
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 10380.3745,
+            "min_us": 10290.75,
+            "max_us": 10482.166
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 22943.624499999998,
+            "min_us": 22728.959,
+            "max_us": 23085
+          },
+          "reference_over_neo": 2.210288703938379
+        }
+      }
+    },
+    {
+      "id": "tran_rc_grid_24",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2257.7709999999997,
+            "min_us": 2226.375,
+            "max_us": 2525.792
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4095.438,
+            "min_us": 3972.417,
+            "max_us": 4484.5
+          },
+          "reference_over_neo": 1.8139297563836194
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 31635.5205,
+            "min_us": 31003.333,
+            "max_us": 34190.333
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 277153.04150000005,
+            "min_us": 275626.083,
+            "max_us": 293567.834
+          },
+          "reference_over_neo": 8.760818128470497
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 26.3125,
+            "min_us": 24.792,
+            "max_us": 33.75
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 286.41650000000004,
+            "min_us": 281.708,
+            "max_us": 398.833
+          },
+          "reference_over_neo": 10.885187648456059
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 33920.0,
+            "min_us": 33297.917,
+            "max_us": 36677.625
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 281484.9165,
+            "min_us": 280101.625,
+            "max_us": 298451.167
+          },
+          "reference_over_neo": 8.298494000589622
+        }
+      }
+    },
+    {
+      "id": "ac_rc_grid_48",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 9210.979,
+            "min_us": 9149.375,
+            "max_us": 9987.042
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 16668.3335,
+            "min_us": 16088.209,
+            "max_us": 18493.125
+          },
+          "reference_over_neo": 1.8096158399666313
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 64874.1665,
+            "min_us": 64604.209,
+            "max_us": 69670.333
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 280911.667,
+            "min_us": 278526.542,
+            "max_us": 300192.542
+          },
+          "reference_over_neo": 4.330100595589156
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 101.7495,
+            "min_us": 98.541,
+            "max_us": 165.333
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1288.2295,
+            "min_us": 1260.875,
+            "max_us": 1709.75
+          },
+          "reference_over_neo": 12.660794401938093
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 74181.4375,
+            "min_us": 73900.416,
+            "max_us": 79822.708
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 298836.6455,
+            "min_us": 296475.75,
+            "max_us": 319662.125
+          },
+          "reference_over_neo": 4.0284558451701615
+        }
+      }
+    },
+    {
+      "id": "tran_rc_grid_48",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 9520.3335,
+            "min_us": 9198.416,
+            "max_us": 10707.791
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 16934.2085,
+            "min_us": 16648.458,
+            "max_us": 18527.416
+          },
+          "reference_over_neo": 1.7787411018742147
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 165152.479,
+            "min_us": 161786.292,
+            "max_us": 175615.916
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4133565.4790000003,
+            "min_us": 4068199,
+            "max_us": 4172988.167
+          },
+          "reference_over_neo": 25.02878251679165
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 127.25,
+            "min_us": 115.958,
+            "max_us": 158.792
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1464.958,
+            "min_us": 1353.667,
+            "max_us": 1834.5
+          },
+          "reference_over_neo": 11.512440078585461
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 174794.3125,
+            "min_us": 171144.542,
+            "max_us": 185909.583
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4152258.8540000003,
+            "min_us": 4086388.709,
+            "max_us": 4192805.75
+          },
+          "reference_over_neo": 23.755114194576556
+        }
+      }
+    },
+    {
+      "id": "noise_rc_grid_24",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 2211.312,
+            "min_us": 2178.708,
+            "max_us": 2537.791
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4056.3334999999997,
+            "min_us": 3935.542,
+            "max_us": 4462
+          },
+          "reference_over_neo": 1.8343560293617545
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 12857.457999999999,
+            "min_us": 12692.25,
+            "max_us": 14315.083
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 22416.8125,
+            "min_us": 22328.167,
+            "max_us": 24316.916
+          },
+          "reference_over_neo": 1.7434871263044376
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 24.0835,
+            "min_us": 23.667,
+            "max_us": 37.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 247.292,
+            "min_us": 242.375,
+            "max_us": 309.667
+          },
+          "reference_over_neo": 10.268108871218883
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 15097.2505,
+            "min_us": 14916.542,
+            "max_us": 16558.416
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 26722.229,
+            "min_us": 26519.875,
+            "max_us": 29077.583
+          },
+          "reference_over_neo": 1.770006333272406
+        }
+      }
+    },
+    {
+      "id": "ac_diode_rc_grid_8",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 354.0625,
+            "min_us": 324.791,
+            "max_us": 413.667
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 692.7915,
+            "min_us": 642.75,
+            "max_us": 798
+          },
+          "reference_over_neo": 1.9566926743159754
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 551.0625,
+            "min_us": 519.667,
+            "max_us": 653.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 597.7915,
+            "min_us": 562.667,
+            "max_us": 674.292
+          },
+          "reference_over_neo": 1.084798003856187
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 7.25,
+            "min_us": 6.5,
+            "max_us": 9.75
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 46.4165,
+            "min_us": 44,
+            "max_us": 62.833
+          },
+          "reference_over_neo": 6.402275862068965
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 924.1665,
+            "min_us": 850.958,
+            "max_us": 1064.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1350.0,
+            "min_us": 1254.042,
+            "max_us": 1524.417
+          },
+          "reference_over_neo": 1.460775736839628
+        }
+      }
+    },
+    {
+      "id": "tran_diode_rc_grid_8",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 326.8755,
+            "min_us": 320.875,
+            "max_us": 374.708
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 649.9995,
+            "min_us": 635.042,
+            "max_us": 717.917
+          },
+          "reference_over_neo": 1.9885231533106642
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 11045.042,
+            "min_us": 11021.875,
+            "max_us": 11825.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 11170.729500000001,
+            "min_us": 11084.042,
+            "max_us": 11885.709
+          },
+          "reference_over_neo": 1.0113795402498245
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 4.875,
+            "min_us": 4.75,
+            "max_us": 11.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 44.521,
+            "min_us": 43.25,
+            "max_us": 55.875
+          },
+          "reference_over_neo": 9.13251282051282
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 11376.792000000001,
+            "min_us": 11350.875,
+            "max_us": 12199.25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 11861.729,
+            "min_us": 11776.916,
+            "max_us": 12658.542
+          },
+          "reference_over_neo": 1.0426251090817165
+        }
+      }
+    },
+    {
+      "id": "ac_diode_rc_grid_24",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3124.7084999999997,
+            "min_us": 3075.375,
+            "max_us": 3305.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6032.833500000001,
+            "min_us": 5840.875,
+            "max_us": 6791.75
+          },
+          "reference_over_neo": 1.9306868144660538
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 17719.8545,
+            "min_us": 17560.625,
+            "max_us": 18560.459
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 26986.646,
+            "min_us": 26735.584,
+            "max_us": 28895.792
+          },
+          "reference_over_neo": 1.5229609249895364
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 58.896,
+            "min_us": 57.625,
+            "max_us": 112.25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 393.29150000000004,
+            "min_us": 382.625,
+            "max_us": 453.291
+          },
+          "reference_over_neo": 6.6777285384406415
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 20905.625,
+            "min_us": 20716.417,
+            "max_us": 21978.084
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 33408.7295,
+            "min_us": 33109.25,
+            "max_us": 36140.833
+          },
+          "reference_over_neo": 1.5980737002600975
+        }
+      }
+    },
+    {
+      "id": "tran_diode_rc_grid_24",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3164.1455,
+            "min_us": 3141.167,
+            "max_us": 3458.042
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6069.083500000001,
+            "min_us": 5873.958,
+            "max_us": 6814.667
+          },
+          "reference_over_neo": 1.9180797785689692
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 140057.208,
+            "min_us": 137850.917,
+            "max_us": 149888.959
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 369267.333,
+            "min_us": 366652,
+            "max_us": 399851.042
+          },
+          "reference_over_neo": 2.6365464389380087
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 60.5205,
+            "min_us": 54.667,
+            "max_us": 71.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 400.72900000000004,
+            "min_us": 383.916,
+            "max_us": 828.292
+          },
+          "reference_over_neo": 6.621376227889725
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 143264.0625,
+            "min_us": 141070.292,
+            "max_us": 153120.541
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 375786.104,
+            "min_us": 373068.75,
+            "max_us": 406922.875
+          },
+          "reference_over_neo": 2.623031187601566
+        }
+      }
+    },
+    {
+      "id": "ac_diode_rc_grid_48",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 12925.582999999999,
+            "min_us": 12820.958,
+            "max_us": 13934.042
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 25483.6875,
+            "min_us": 24056.25,
+            "max_us": 27159.75
+          },
+          "reference_over_neo": 1.971569676973178
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 198685.6665,
+            "min_us": 197517.167,
+            "max_us": 214668.958
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 369951.1455,
+            "min_us": 367089.292,
+            "max_us": 398689.792
+          },
+          "reference_over_neo": 1.861992120604231
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 501.0625,
+            "min_us": 435.833,
+            "max_us": 884.083
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 1797.417,
+            "min_us": 1739.375,
+            "max_us": 2190.708
+          },
+          "reference_over_neo": 3.5872111762504675
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 212120.0005,
+            "min_us": 210892.709,
+            "max_us": 229483.834
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 397328.60400000005,
+            "min_us": 393840.75,
+            "max_us": 427690.834
+          },
+          "reference_over_neo": 1.8731312609062531
+        }
+      }
+    },
+    {
+      "id": "tran_diode_rc_grid_48",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 13197.5625,
+            "min_us": 12882.625,
+            "max_us": 13901.75
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 25784.625,
+            "min_us": 24437.792,
+            "max_us": 27733.792
+          },
+          "reference_over_neo": 1.9537414579396764
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 933686.5625,
+            "min_us": 912639.541,
+            "max_us": 991648.292
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4741132.771,
+            "min_us": 4692409.584,
+            "max_us": 4812880.167
+          },
+          "reference_over_neo": 5.077863344531104
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 342.41700000000003,
+            "min_us": 290.5,
+            "max_us": 403.25
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 2125.2290000000003,
+            "min_us": 2035.125,
+            "max_us": 2442.459
+          },
+          "reference_over_neo": 6.2065522447775665
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 947068.3335,
+            "min_us": 925919.041,
+            "max_us": 1005763.625
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 4768985.8755,
+            "min_us": 4720329.333,
+            "max_us": 4840566.334
+          },
+          "reference_over_neo": 5.035524583401141
+        }
+      }
+    },
+    {
+      "id": "noise_diode_rc_grid_24",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3105.4584999999997,
+            "min_us": 3068.25,
+            "max_us": 3451.709
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6051.0625,
+            "min_us": 5845.042,
+            "max_us": 6694.584
+          },
+          "reference_over_neo": 1.9485246703506103
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 26400.063000000002,
+            "min_us": 26250.917,
+            "max_us": 29516
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 34113.958,
+            "min_us": 33847.792,
+            "max_us": 36489.625
+          },
+          "reference_over_neo": 1.2921922951471743
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 57.771,
+            "min_us": 56.709,
+            "max_us": 98.208
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 349.083,
+            "min_us": 342.833,
+            "max_us": 453.334
+          },
+          "reference_over_neo": 6.042529989094875
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 29555.875,
+            "min_us": 29380.292,
+            "max_us": 33049.875
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 40512.542,
+            "min_us": 40241.792,
+            "max_us": 43568.334
+          },
+          "reference_over_neo": 1.3707102902553214
+        }
+      }
+    },
+    {
+      "id": "tran_bsim4_inv_chain_8",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 121.8955,
+            "min_us": 108.417,
+            "max_us": 326.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 234.02100000000002,
+            "min_us": 224.334,
+            "max_us": 381.875
+          },
+          "reference_over_neo": 1.919849379181348
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 71233.3125,
+            "min_us": 70440.417,
+            "max_us": 75583.917
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 77467.66649999999,
+            "min_us": 77247.625,
+            "max_us": 82747.583
+          },
+          "reference_over_neo": 1.0875202034160631
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1.3545,
+            "min_us": 1.291,
+            "max_us": 7.542
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 9.3955,
+            "min_us": 8.625,
+            "max_us": 30.833
+          },
+          "reference_over_neo": 6.936507936507937
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 71356.97899999999,
+            "min_us": 70564.916,
+            "max_us": 75835.667
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 77705.042,
+            "min_us": 77485.083,
+            "max_us": 83111.208
+          },
+          "reference_over_neo": 1.0889620481270657
+        }
+      }
+    },
+    {
+      "id": "tran_bsim4_inv_chain_32",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 318.16650000000004,
+            "min_us": 276,
+            "max_us": 572.75
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 718.813,
+            "min_us": 686.792,
+            "max_us": 985.125
+          },
+          "reference_over_neo": 2.259235337472675
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 292184.25,
+            "min_us": 291572.125,
+            "max_us": 306270.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 306349.6665,
+            "min_us": 304937.125,
+            "max_us": 325452.375
+          },
+          "reference_over_neo": 1.0484811090946893
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.5205,
+            "min_us": 2.916,
+            "max_us": 10.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 25.7085,
+            "min_us": 21,
+            "max_us": 68.084
+          },
+          "reference_over_neo": 7.302513847464849
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 292550.81200000003,
+            "min_us": 292006.625,
+            "max_us": 306619.208
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 307086.021,
+            "min_us": 305672.208,
+            "max_us": 326402.708
+          },
+          "reference_over_neo": 1.0496843912366238
+        }
+      }
+    },
+    {
+      "id": "tran_bsim3_inv_chain_8",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 159.3545,
+            "min_us": 142.625,
+            "max_us": 295.708
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 257.791,
+            "min_us": 242.917,
+            "max_us": 377.709
+          },
+          "reference_over_neo": 1.6177202400936277
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 50972.6875,
+            "min_us": 50813,
+            "max_us": 55188.084
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 56769.3955,
+            "min_us": 56612.208,
+            "max_us": 60704
+          },
+          "reference_over_neo": 1.1137218436834433
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1.375,
+            "min_us": 1.291,
+            "max_us": 6.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 9.7915,
+            "min_us": 9,
+            "max_us": 22.291
+          },
+          "reference_over_neo": 7.121090909090909
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 51133.271,
+            "min_us": 50966.208,
+            "max_us": 55490.167
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 57037.062,
+            "min_us": 56872.333,
+            "max_us": 61104
+          },
+          "reference_over_neo": 1.1154588956376368
+        }
+      }
+    },
+    {
+      "id": "tran_bsim3_inv_chain_32",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 361.6035,
+            "min_us": 311.958,
+            "max_us": 572.166
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 693.0835,
+            "min_us": 666.125,
+            "max_us": 888.25
+          },
+          "reference_over_neo": 1.9166946669487435
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 202004.375,
+            "min_us": 201506.541,
+            "max_us": 216974.417
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 217211.062,
+            "min_us": 216010.417,
+            "max_us": 232021
+          },
+          "reference_over_neo": 1.0752789982890223
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 3.7705,
+            "min_us": 2.917,
+            "max_us": 8.542
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 26.229,
+            "min_us": 22.75,
+            "max_us": 60.583
+          },
+          "reference_over_neo": 6.9563718339742735
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 202404.354,
+            "min_us": 201828.75,
+            "max_us": 217537.833
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 217933.9375,
+            "min_us": 216705.083,
+            "max_us": 232907.375
+          },
+          "reference_over_neo": 1.0767255406966196
+        }
+      }
+    },
+    {
+      "id": "op_ac_bsim4_opamp",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 88.4585,
+            "min_us": 87.041,
+            "max_us": 94.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 145.1875,
+            "min_us": 142.5,
+            "max_us": 152.083
+          },
+          "reference_over_neo": 1.6413063753059345
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 62.354,
+            "min_us": 61.542,
+            "max_us": 69.291
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 237.6455,
+            "min_us": 236.125,
+            "max_us": 246.167
+          },
+          "reference_over_neo": 3.811231035699394
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1.0835,
+            "min_us": 1.042,
+            "max_us": 1.292
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 7.1875,
+            "min_us": 6.875,
+            "max_us": 8.416
+          },
+          "reference_over_neo": 6.633594831564375
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 152.1875,
+            "min_us": 149.75,
+            "max_us": 159.334
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 390.16650000000004,
+            "min_us": 386.625,
+            "max_us": 400.208
+          },
+          "reference_over_neo": 2.563722381930185
+        }
+      }
+    },
+    {
+      "id": "tran_bsim4_opamp",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 92.458,
+            "min_us": 87.584,
+            "max_us": 104.5
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 147.708,
+            "min_us": 143.541,
+            "max_us": 159.875
+          },
+          "reference_over_neo": 1.5975686257543966
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 6220.2705000000005,
+            "min_us": 6192.208,
+            "max_us": 6262.708
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 7648.4375,
+            "min_us": 7622.75,
+            "max_us": 7693.959
+          },
+          "reference_over_neo": 1.2295988574773395
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1.041,
+            "min_us": 1,
+            "max_us": 1.084
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6.667,
+            "min_us": 6.458,
+            "max_us": 7.625
+          },
+          "reference_over_neo": 6.404418828049952
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 6314.0419999999995,
+            "min_us": 6284.542,
+            "max_us": 6359.458
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 7805.0419999999995,
+            "min_us": 7775.25,
+            "max_us": 7845.333
+          },
+          "reference_over_neo": 1.2361403360953254
+        }
+      }
+    },
+    {
+      "id": "op_ac_bsim3_opamp",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 129.8125,
+            "min_us": 122.375,
+            "max_us": 213.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 179.083,
+            "min_us": 174.667,
+            "max_us": 224.625
+          },
+          "reference_over_neo": 1.3795512758786712
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 91.604,
+            "min_us": 87.083,
+            "max_us": 117.791
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 581.5835,
+            "min_us": 551.083,
+            "max_us": 667.25
+          },
+          "reference_over_neo": 6.348887603161433
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1.2705,
+            "min_us": 1.125,
+            "max_us": 2.375
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 8.6045,
+            "min_us": 7.709,
+            "max_us": 13.541
+          },
+          "reference_over_neo": 6.772530499803227
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 223.6045,
+            "min_us": 210.583,
+            "max_us": 333.541
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 770.4375,
+            "min_us": 746.5,
+            "max_us": 884.084
+          },
+          "reference_over_neo": 3.4455366506488017
+        }
+      }
+    },
+    {
+      "id": "tran_bsim3_opamp",
+      "accepted": true,
+      "failure": null,
+      "phases": {
+        "load_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 129.1045,
+            "min_us": 123.042,
+            "max_us": 133.584
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 176.5,
+            "min_us": 171.083,
+            "max_us": 187.291
+          },
+          "reference_over_neo": 1.3671095895185683
+        },
+        "analysis_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 4420.9169999999995,
+            "min_us": 4385.416,
+            "max_us": 4465.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 5643.4785,
+            "min_us": 5623.125,
+            "max_us": 5702.084
+          },
+          "reference_over_neo": 1.2765402517170081
+        },
+        "cleanup_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 1.083,
+            "min_us": 1.041,
+            "max_us": 1.125
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 6.833,
+            "min_us": 6.583,
+            "max_us": 7.375
+          },
+          "reference_over_neo": 6.30932594644506
+        },
+        "total_us": {
+          "neo": {
+            "n": 30,
+            "median_us": 4547.813,
+            "min_us": 4513.209,
+            "max_us": 4595.458
+          },
+          "reference": {
+            "n": 30,
+            "median_us": 5824.8330000000005,
+            "min_us": 5803.083,
+            "max_us": 5896.625
+          },
+          "reference_over_neo": 1.280798704784036
+        }
+      }
+    }
+  ]
+}

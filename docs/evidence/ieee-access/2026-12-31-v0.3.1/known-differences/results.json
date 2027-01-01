@@ -1,0 +1,1566 @@
+[
+ {
+  "id": "mline-delvt0",
+  "mode": "default",
+  "desc": "delvt0= on a BSIMSOI M line",
+  "deck": "mline-delvt0.cir",
+  "ng_msg": "",
+  "neo_msg": "Warning: model parameter rbody=0! | Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/mline-delvt0.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-1.02383168e-13)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "mline-mulu0-bsim4",
+  "mode": "default",
+  "desc": "mulu0= on a BSIM4 M line",
+  "deck": "mline-mulu0-bsim4.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/mline-mulu0-bsim4.neo.raw | Warning: model 'nch': string parameter 'version' not supported; using default",
+  "neo_unsupported": true,
+  "detail": "i(vd) ok(last ng=-0.000225881173)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "mline-nf-mos1",
+  "mode": "default",
+  "desc": "nf= on a MOS1 M line (47 INPdevParse may reject)",
+  "deck": "mline-nf-mos1.cir",
+  "ng_msg": "Error on line 4 or its substitute: | unknown parameter (nf)",
+  "neo_msg": "Parse error: Line 4: MOSFET 'm1': unknown parameter (nf) for this model level; it is not an instance parameter of this model in ngspice 47",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "mline-off-value",
+  "mode": "default",
+  "desc": "off=1 (value after flag) on M line",
+  "deck": "mline-off-value.cir",
+  "ng_msg": "Error on line 4 or its substitute: | unknown parameter (1)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/mline-off-value.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "mline-6term-mos1",
+  "mode": "default",
+  "desc": "6-terminal M card on 4-terminal MOS1 model",
+  "deck": "mline-6term-mos1.cir",
+  "ng_msg": "Error on line 4 or its substitute: | too many nodes connected to instance",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/mline-6term-mos1.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "mline-5term-mos1",
+  "mode": "default",
+  "desc": "5-terminal M card on 4-terminal MOS1 model",
+  "deck": "mline-5term-mos1.cir",
+  "ng_msg": "Error on line 4 or its substitute: | too many nodes connected to instance",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/mline-5term-mos1.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsim4-nowl",
+  "mode": "default",
+  "desc": "BSIM4 instance with no W/L (47 default 5u/5u vs adapter 1u/0.1u)",
+  "deck": "bsim4-nowl.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsim4-nowl.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-0.000148954666)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsim3-nowl",
+  "mode": "default",
+  "desc": "BSIM3 instance with no W/L",
+  "deck": "bsim3-nowl.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsim3-nowl.neo.raw | BSIM3v3.3.0 Parameter Checking.",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-1.01098288e-12)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsim4-v48",
+  "mode": "default",
+  "desc": "BSIM4 version=4.8 DC op",
+  "deck": "bsim4-v48.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsim4-v48.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-0.000345224588)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsim4-version-default-ident",
+  "mode": "default",
+  "desc": ".model version=default (unquoted identifier value)",
+  "deck": "bsim4-version-default-ident.cir",
+  "ng_msg": "Undefined parameter [default] | ERROR: fatal error in ngspice, exit(1)",
+  "neo_msg": "Warning: unknown BSIM4 version. Working now with BSIM4.8.3. | Warning: This model supports BSIM4 version 4.8",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "model-ident-value",
+  "mode": "default",
+  "desc": ".model vth0=foo (unquoted identifier value)",
+  "deck": "model-ident-value.cir",
+  "ng_msg": "Undefined parameter [foo] | ERROR: fatal error in ngspice, exit(1)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/model-ident-value.neo.raw | Warning: Model issue in model nm (MOS1):",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "b-quoted-expr",
+  "mode": "default",
+  "desc": "B V='2*v(a)' quoted expression",
+  "deck": "b-quoted-expr.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/b-quoted-expr.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(o) ok(last ng=2)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "rcl-bare-token",
+  "mode": "default",
+  "desc": "R1 a b 1k foo (unknown bare token)",
+  "deck": "rcl-bare-token.cir",
+  "ng_msg": "Error on line 3 or its substitute: | unknown parameter (foo)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/rcl-bare-token.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "cap-bare-token",
+  "mode": "default",
+  "desc": "C1 a b 1n foo (unknown bare token)",
+  "deck": "cap-bare-token.cir",
+  "ng_msg": "Error on line 4 or its substitute: | unknown parameter (foo)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/cap-bare-token.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "ind-bare-token",
+  "mode": "default",
+  "desc": "L1 a b 1m foo (unknown bare token)",
+  "deck": "ind-bare-token.cir",
+  "ng_msg": "Error on line 3 or its substitute: | unknown parameter (foo)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/ind-bare-token.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "subckt-slash-params",
+  "mode": "default",
+  "desc": "subckt name with / and PARAMS:",
+  "deck": "subckt-slash-params.cir",
+  "ng_msg": "Error: unknown subckt: x1 in 0 ab/cd 1k",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/subckt-slash-params.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": -11,
+  "neo_rc": 0
+ },
+ {
+  "id": "param-external",
+  "mode": "default",
+  "desc": ".param external=5 then V1 a b external",
+  "deck": "param-external.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: source waveform EXTERNAL is not supported",
+  "neo_unsupported": true,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "src-bare-param-kw",
+  "mode": "default",
+  "desc": ".param freq then \"dc freq\" on V source",
+  "deck": "src-bare-param-kw.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/src-bare-param-kw.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=5)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pwl-expr-breakpoint",
+  "mode": "default",
+  "desc": "PWL breakpoint as {expr}",
+  "deck": "pwl-expr-breakpoint.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pwl-expr-breakpoint.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "src-trailing-token",
+  "mode": "default",
+  "desc": "V1 a 0 dc 1 foo (unknown trailing token on source)",
+  "deck": "src-trailing-token.cir",
+  "ng_msg": "Error on line 2 or its substitute: | unknown parameter (foo)",
+  "neo_msg": "Parse error: unknown parameter (foo)",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "src-trailing-token-sin",
+  "mode": "default",
+  "desc": "V1 a 0 sin(0 1 1k) foo",
+  "deck": "src-trailing-token-sin.cir",
+  "ng_msg": "Error on line 2 or its substitute: | unknown parameter (foo)",
+  "neo_msg": "Parse error: unknown parameter (foo)",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "xline-undeclared-param",
+  "mode": "default",
+  "desc": "X-line assigns undeclared param zz when subckt has params",
+  "deck": "xline-undeclared-param.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/xline-undeclared-param.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.0005)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "xline-node-count",
+  "mode": "default",
+  "desc": "X-line with wrong actual node count",
+  "deck": "xline-node-count.cir",
+  "ng_msg": "no output, rc=-11",
+  "neo_msg": "Parse error: Line 6: Too many parameters for subcircuit type \"s\" (instance: x1): 2 port(s), 3 connection(s)",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": -11,
+  "neo_rc": 1
+ },
+ {
+  "id": "r-model-expr",
+  "mode": "default",
+  "desc": "R with model and {expr} value",
+  "deck": "r-model-expr.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/r-model-expr.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.0005)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "param-colon",
+  "mode": "default",
+  "desc": ".PARAM name:value",
+  "deck": "param-colon.cir",
+  "ng_msg": "Undefined parameter [x] | ERROR: fatal error in ngspice, exit(1)",
+  "neo_msg": "Parse error: source value '{x}' cannot be evaluated: Undefined parameter [x]",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "ps-if-space",
+  "mode": "psa",
+  "desc": ".IF ( with space in ps mode",
+  "deck": "ps-if-space.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/ps-if-space.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.001)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "subckt-no-ends",
+  "mode": "default",
+  "desc": ".subckt without .ends",
+  "deck": "subckt-no-ends.cir",
+  "ng_msg": "Error: Mismatch of .subckt ... .ends statements! | ERROR: fatal error in ngspice, exit(1)",
+  "neo_msg": "Parse error: Line 4: Mismatch of .subckt ... .ends statements: .subckt s has no .ends",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "self-include",
+  "mode": "default",
+  "desc": ".include of the deck itself",
+  "deck": "self-include.cir",
+  "ng_msg": "no output, rc=-11",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/self-include.neo.raw | Warning: .include: circular include detected for file: neospice/tools/known_diff",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": -11,
+  "neo_rc": 0
+ },
+ {
+  "id": "model-blank-value",
+  "mode": "default",
+  "desc": ".model rm r r=  (blank value)",
+  "deck": "model-blank-value.cir",
+  "ng_msg": "ERROR: fatal error in ngspice, exit(1)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/model-blank-value.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "node-case",
+  "mode": "default",
+  "desc": "top-level node names case (A vs a)",
+  "deck": "node-case.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/node-case.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.5)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "dc-source-case",
+  "mode": "default",
+  "desc": ".dc source name case (V1 vs v1)",
+  "deck": "dc-source-case.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/dc-source-case.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.5)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "f-poly-case",
+  "mode": "default",
+  "desc": "POLY F control name case",
+  "deck": "f-poly-case.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/f-poly-case.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(o) ok(last ng=2)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "psa-tc-comma",
+  "mode": "psa",
+  "desc": "R tc=a,b in psa mode",
+  "deck": "psa-tc-comma.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/psa-tc-comma.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.000480538203)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "psa-tc-missing",
+  "mode": "psa",
+  "desc": "R tc= with missing token in psa mode",
+  "deck": "psa-tc-missing.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/psa-tc-missing.neo.raw | Warning: tc without parameters removed in line",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.001)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "r-tc-comma-default",
+  "mode": "default",
+  "desc": "R tc=a,b in default mode (47 error)",
+  "deck": "r-tc-comma-default.cir",
+  "ng_msg": "Error on line 3 or its substitute: | unknown parameter (0.002)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/r-tc-comma-default.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "inst-paren-name",
+  "mode": "default",
+  "desc": "instance name with parentheses",
+  "deck": "inst-paren-name.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/inst-paren-name.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "q-paren-node",
+  "mode": "default",
+  "desc": "Q card with parens in node token",
+  "deck": "q-paren-node.cir",
+  "ng_msg": "Error on line 6 or its substitute: | could not find a valid modelname",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/q-paren-node.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "m-paren-node",
+  "mode": "default",
+  "desc": "M card with parens in node token",
+  "deck": "m-paren-node.cir",
+  "ng_msg": "Error on line 6 or its substitute: | could not find a valid modelname",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/m-paren-node.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "comma-nodes",
+  "mode": "default",
+  "desc": "r1 a,b 1k : comma separated nodes",
+  "deck": "comma-nodes.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/comma-nodes.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=0)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "h-midparen-node",
+  "mode": "default",
+  "desc": "H card with mid-paren output node",
+  "deck": "h-midparen-node.cir",
+  "ng_msg": "Error on line 4 or its substitute: | unknown parameter (v1)",
+  "neo_msg": "Parse error: Line 4: 'h1 net_(analog) 0 poly(1) v1 1': ngspice 47 reads this card as not a POLY card (the fourth MIFgettok field, enhtrans.c count_tokens), but its fourth white-space field after the n",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "acmag-noeq",
+  "mode": "default",
+  "desc": "ACMAG without =",
+  "deck": "acmag-noeq.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/acmag-noeq.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=2)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "opt-scale-rm",
+  "mode": "default",
+  "desc": ".options scale on R model with narrow",
+  "deck": "opt-scale-rm.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/opt-scale-rm.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.001)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "trnoise",
+  "mode": "default",
+  "desc": "TRNOISE source",
+  "deck": "trnoise.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/trnoise.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=-0.000240704324)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "xs-pulse-phase",
+  "mode": "xs",
+  "desc": "PULSE phase under ngbehavior=xs",
+  "deck": "xs-pulse-phase.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/xs-pulse-phase.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "two-tran-breakpoints",
+  "mode": "default",
+  "desc": "second .tran misses PULSE corners in 47 (proven defect)",
+  "deck": "two-tran-breakpoints.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/two-tran-breakpoints.neo.raw",
+  "neo_unsupported": false,
+  "detail": "points ng=114 neo=130",
+  "nplots": [
+   2,
+   2
+  ],
+  "class_observed": "SILENT",
+  "proof": "vsrcset.c:34 resets VSRCbreak_time only in setup; ISRCbreak_time never; vsrcacct.c:99,176,250,316, isrcacct.c:187",
+  "class": "47_DEFECT",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "diode-ic",
+  "mode": "default",
+  "desc": "diode IC= under .tran uic (47 ignores IC)",
+  "deck": "diode-ic.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/diode-ic.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "hfet-ic",
+  "mode": "default",
+  "desc": "Z-card HFET1 ic= (47 rejects, accepts icvds/icvgs)",
+  "deck": "hfet-ic.cir",
+  "ng_msg": "Error on line 5 or its substitute: | unknown parameter (ic)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/hfet-ic.neo.raw | Warning: Line 5: model 'hf': unrecognized parameter (nmf) - ignored for LEVEL=5; using N polarity",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "e-table-lt",
+  "mode": "lt",
+  "desc": "LTspice E table=(...) form",
+  "deck": "e-table-lt.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: ngbehavior=lt: compatibility mode lt is not implemented",
+  "neo_unsupported": true,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "e-g-dup-gen",
+  "mode": "default",
+  "desc": "E1 and G1 TABLE cards both becoming a_gen_1",
+  "deck": "e-g-dup-gen.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/e-g-dup-gen.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(o) ok(last ng=1); v(p) ok(last ng=-1000)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "cap-model-order47",
+  "mode": "default",
+  "desc": "C1 a b cm 1n (47 order: model before value)",
+  "deck": "cap-model-order47.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/cap-model-order47.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.500002963)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "cap-model-orderneo",
+  "mode": "default",
+  "desc": "C1 a b 1n cm (value before model)",
+  "deck": "cap-model-orderneo.cir",
+  "ng_msg": "Error on line 5 or its substitute: | unknown parameter (cm)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/cap-model-orderneo.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "cap-m-lowered",
+  "mode": "psa",
+  "desc": "behavioural C {expr} with m=2 (47 %se9 bug: neospice uses m*1e9)",
+  "deck": "cap-m-lowered.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/cap-m-lowered.neo.raw | [topology WARNING] Floating node '-2' has only one device connection",
+  "neo_unsupported": false,
+  "detail": "v(b)[0] ng=1 neo=0.500002963",
+  "nplots": [
+   1,
+   1
+  ],
+  "class_observed": "SILENT",
+  "proof": "inpcompat.c tprintf(\"%se9\", mstr) -> \"2.00000000e+00e9\" reads as 2 (notes: capabilities.md, device-migration-status.md)",
+  "class": "47_DEFECT",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "l-temper-lowering",
+  "mode": "psa",
+  "desc": "L with TEMPER expression (47 L lowering)",
+  "deck": "l-temper-lowering.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: Line 4: Inductor 'l1' has unrecognized value '{1m*(1+0.01*(temper-27))}': Undefined parameter [temper]",
+  "neo_unsupported": false,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "c-charge-q",
+  "mode": "psa",
+  "desc": "C q= charge form",
+  "deck": "c-charge-q.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/c-charge-q.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.999877436)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "c-tc00-psa",
+  "mode": "psa",
+  "desc": "C TC=0,0 in psa",
+  "deck": "c-tc00-psa.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/c-tc00-psa.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "subckt-temp-r",
+  "mode": "psa",
+  "desc": "R {rp*(1-artc*(Temp-25))} inside subckt, psa",
+  "deck": "subckt-temp-r.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/subckt-temp-r.neo.raw | [topology WARNING] Floating node '-2' has only one device connection",
+  "neo_unsupported": false,
+  "detail": "i(v1) ok(last ng=-0.493778392)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "ltra-temper",
+  "mode": "default",
+  "desc": "LTRA .model with TEMPER expression",
+  "deck": "ltra-temper.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: Model 'lt': temperature expressions on LTRA models are not implemented",
+  "neo_unsupported": true,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "pwr-param",
+  "mode": "psa",
+  "desc": ".param p={pwr(-2,3)} in psa",
+  "deck": "pwr-param.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pwr-param.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=-8)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "func-i-body",
+  "mode": "default",
+  "desc": "I() appears only inside a .func body",
+  "deck": "func-i-body.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/func-i-body.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(o) ok(last ng=-1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "b-pulse-newton",
+  "mode": "default",
+  "desc": "nonlinear B source behind PULSE: grids after breakpoint",
+  "deck": "b-pulse-newton.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/b-pulse-newton.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.337132119)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "vswitch-one-von",
+  "mode": "psa",
+  "desc": "VSWITCH with von but no voff (psa)",
+  "deck": "vswitch-one-von.cir",
+  "ng_msg": "no output, rc=-6",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/vswitch-one-von.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": -6,
+  "neo_rc": 0
+ },
+ {
+  "id": "iswitch-one-ion",
+  "mode": "psa",
+  "desc": "ISWITCH with ion only (psa)",
+  "deck": "iswitch-one-ion.cir",
+  "ng_msg": "no output, rc=-6",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/iswitch-one-ion.neo.raw | [topology WARNING] Floating node 'c' has only one device connection",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": -6,
+  "neo_rc": 0
+ },
+ {
+  "id": "iswitch-band-tran",
+  "mode": "psa",
+  "desc": "ISWITCH in transition band, transient",
+  "deck": "iswitch-band-tran.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/iswitch-band-tran.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(x) ok(last ng=4.995005)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "vswitch-ac",
+  "mode": "psa",
+  "desc": "VSWITCH in-band divider, .ac",
+  "deck": "vswitch-ac.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/vswitch-ac.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(x)[0] ng=-4.61168602e+15 neo=0.5",
+  "nplots": [
+   1,
+   1
+  ],
+  "class_observed": "SILENT",
+  "proof": "xtradev/pswitch/cfunc.mod MIF_AC sets AC_GAIN(out,out)=-1/r (DC partial +1/r) and omits the 1/(cntl_on-cntl_off) chain factor",
+  "class": "47_DEFECT",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "vswitch-default-roff",
+  "mode": "psa",
+  "desc": "VSWITCH model without ron/roff in psa (default Roff)",
+  "deck": "vswitch-default-roff.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/vswitch-default-roff.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(x) ok(last ng=4.995005)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "sw-tran-timestep",
+  "mode": "default",
+  "desc": "native SW with SWtrunc: 47 aborts timestep too small",
+  "deck": "sw-tran-timestep.cir",
+  "ng_msg": "doAnalyses: TRAN:  Timestep too small; time = 0.000625625, timestep = 4.71221e-17: trouble with sm-instance s1 | run simulation(s) aborted",
+  "neo_msg": "Simulation error: Timestep too small at t=0.00062562499999995131, timestep = 4.712212212213948e-17 | converged: false",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "res-negative-r",
+  "mode": "default",
+  "desc": "R tc1=-1 with temp=28 tnom=27 (47 op fails)",
+  "deck": "res-negative-r.cir",
+  "ng_msg": "Error: Transient op failed, timestep too small | Error: The operating point could not be simulated successfully.",
+  "neo_msg": "Simulation error: DC operating point failed to converge | converged: false",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "psa-level5-unused",
+  "mode": "psa",
+  "desc": "psa .model level=5 never used",
+  "deck": "psa-level5-unused.cir",
+  "ng_msg": "Error: MOS model level 5, EKV 2.6, is not available as an intrinsic model. | ERROR: fatal error in ngspice, exit(1)",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/psa-level5-unused.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "psa-level-param",
+  "mode": "psa",
+  "desc": "psa .model level={x}",
+  "deck": "psa-level-param.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/psa-level-param.neo.raw",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-3.0000001e-05)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "hisimhv-v12",
+  "mode": "default",
+  "desc": "HiSIM_HV VERSION=1.2 (47 runs HiSIMHV1, neospice refuses)",
+  "deck": "hisimhv-v12.cir",
+  "ng_msg": "",
+  "neo_msg": "1.24 is selected for VERSION. (default) | Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/hisimhv-v12.neo.raw",
+  "neo_unsupported": true,
+  "detail": "v(drain) ok(last ng=3.3)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "hisim2-ac-m",
+  "mode": "default",
+  "desc": "HiSIM2 AC with m=2",
+  "deck": "hisim2-ac-m.cir",
+  "ng_msg": "",
+  "neo_msg": "2.80 is selected for VERSION. (default) | Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/hisim2-ac-m.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(d) ok(last ng=-1.22197942)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "hisim2-tran",
+  "mode": "default",
+  "desc": "HiSIM2 NMOS switching transient",
+  "deck": "hisim2-tran.cir",
+  "ng_msg": "",
+  "neo_msg": "2.80 is selected for VERSION. (default) | Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/hisim2-tran.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(d) ok(last ng=1.19987949)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsimsoi-tran",
+  "mode": "default",
+  "desc": "BSIMSOI NMOS switching transient",
+  "deck": "bsimsoi-tran.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsimsoi-tran.neo.raw | B4SOIV3 Parameter Check",
+  "neo_unsupported": false,
+  "detail": "v(d) ok(last ng=1.19999271)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsimsoi-shmod",
+  "mode": "default",
+  "desc": "BSIMSOI self-heating shmod=1 transient grid",
+  "deck": "bsimsoi-shmod.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsimsoi-shmod.neo.raw | B4SOIV3 Parameter Check",
+  "neo_unsupported": false,
+  "detail": "v(d) ok(last ng=1.19999577)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsimsoi-4node",
+  "mode": "default",
+  "desc": "BSIMSOI 4-node card (d g s e)",
+  "deck": "bsimsoi-4node.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsimsoi-4node.neo.raw | B4SOIV3 Parameter Check",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-2.32762689e-08)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsimsoi-5node",
+  "mode": "default",
+  "desc": "BSIMSOI 5-node card (d g s e p)",
+  "deck": "bsimsoi-5node.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsimsoi-5node.neo.raw | B4SOIV3 Parameter Check",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-1.78964096e-08)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "gshunt-order",
+  "mode": "default",
+  "desc": "multi-analysis deck listed out of 47 job order with gshunt",
+  "deck": "gshunt-order.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/gshunt-order.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.629440711)",
+  "nplots": [
+   3,
+   3
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "diode-ic2",
+  "mode": "default",
+  "desc": "diode IC=0.2 with .ic v(a)=0.7 under uic",
+  "deck": "diode-ic2.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/diode-ic2.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0.629440711)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsim4-check-prefix",
+  "mode": "default",
+  "desc": "BSIM4 model-check skipped for a name that prefixes the last checked one",
+  "deck": "bsim4-check-prefix.cir",
+  "ng_msg": "Fatal: Toxe = -1e-09 is not positive. | Fatal: Toxp = -1e-09 is not positive.",
+  "neo_msg": "Checking parameters for BSIM 4.8 model nch | Fatal: Toxe = -1e-09 is not positive.",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "bsim3v32-version",
+  "mode": "default",
+  "desc": "BSIM3v3.2 (version=3.2) DC op",
+  "deck": "bsim3v32-version.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/bsim3v32-version.neo.raw | BSIM3 Model (Supports: v3.2, v3.2.2, v3.2.3, v3.2.4)",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-1.01000083e-12)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "trrandom",
+  "mode": "default",
+  "desc": "TRRANDOM source",
+  "deck": "trrandom.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/trrandom.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0.328399784)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "b-hertz-ac",
+  "mode": "default",
+  "desc": "B source using hertz in .ac",
+  "deck": "b-hertz-ac.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: AC analysis: 'b1' uses hertz in its expression; re-solving the operating point at each frequency (ngspice 47 CKTvarHertz) is not supported",
+  "neo_unsupported": true,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "table-eq-group",
+  "mode": "default",
+  "desc": "E table {V(a)}= ( 0,0) (1,2) with leading space group",
+  "deck": "table-eq-group.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/table-eq-group.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(o) ok(last ng=1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "noise-cli",
+  "mode": "default",
+  "desc": ".noise on CLI (raw plot absent?)",
+  "deck": "noise-cli.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/noise-cli.neo.raw",
+  "neo_unsupported": false,
+  "detail": "onoise_spectrum ok(last ng=2.87889442e-09); inoise_spectrum ok(last ng=5.75778883e-09)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "tf-cli",
+  "mode": "default",
+  "desc": ".tf on CLI (raw plot absent?)",
+  "deck": "tf-cli.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/tf-cli.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(transfer_function) ok(last ng=0.5); v(v1#input_impedance) ok(last ng=2000); v(output_impedance_at_v(b)) ok(last ng=500)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "hfet-baseline",
+  "mode": "default",
+  "desc": "Z-card HFET1 without ic (control)",
+  "deck": "hfet-baseline.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/hfet-baseline.neo.raw | Warning: Line 5: model 'hf': unrecognized parameter (nmf) - ignored for LEVEL=5; using N polarity",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-9.13066432e-07)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "hfet-icvds",
+  "mode": "default",
+  "desc": "Z-card HFET1 icvds/icvgs (47 spelling)",
+  "deck": "hfet-icvds.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/hfet-icvds.neo.raw | Warning: Line 5: model 'hf': unrecognized parameter (nmf) - ignored for LEVEL=5; using N polarity",
+  "neo_unsupported": false,
+  "detail": "i(vd) ok(last ng=-9.13066432e-07)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "bsim4-check-prefix2",
+  "mode": "default",
+  "desc": "BSIM4 check skip, bad model name is a prefix of the last good one",
+  "deck": "bsim4-check-prefix2.cir",
+  "ng_msg": "Fatal: Toxe = -1e-09 is not positive. | Fatal: Toxp = -1e-09 is not positive.",
+  "neo_msg": "Checking parameters for BSIM 4.8 model nch | Fatal: Toxe = -1e-09 is not positive.",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "pwl-r-inside",
+  "mode": "default",
+  "desc": "PWL r= inside parens, even count",
+  "deck": "pwl-r-inside.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pwl-r-inside.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pwl-r-outside",
+  "mode": "default",
+  "desc": "PWL r= after parens, even count",
+  "deck": "pwl-r-outside.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pwl-r-outside.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pwl-odd-r-inside",
+  "mode": "default",
+  "desc": "PWL r= inside parens, odd value count",
+  "deck": "pwl-odd-r-inside.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pwl-odd-r-inside.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pwl-odd-r-outside",
+  "mode": "default",
+  "desc": "PWL r= after parens, odd value count",
+  "deck": "pwl-odd-r-outside.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pwl-odd-r-outside.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(a) ok(last ng=0)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pwl-odd-r-outside2",
+  "mode": "default",
+  "desc": "PWL r=1m after parens, 7 values (dangling time)",
+  "deck": "pwl-odd-r-outside2.cir",
+  "ng_msg": "ERROR: repeat start time value 0.001 for pwl voltage source must be smaller than final time point given! | Error on line 2 or its substitute:",
+  "neo_msg": "Parse error: repeat start time value 1m for pwl source must be smaller than final time point given",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "pz-cli",
+  "mode": "default",
+  "desc": ".pz on CLI (raw plot absent?)",
+  "deck": "pz-cli.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pz-cli.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(pole(1)) ok(last ng=-1000000)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "sens-cli",
+  "mode": "default",
+  "desc": ".sens on CLI (raw plot absent?)",
+  "deck": "sens-cli.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: Raw output of .sens: ngspice 47 writes one vector for every instance and model parameter of every device; neospice computes one sensitivity per element",
+  "neo_unsupported": false,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "ps-top-vswitch",
+  "mode": "ps",
+  "desc": "VSWITCH model in the top-level deck under ps (47 translates included files only)",
+  "deck": "ps-top-vswitch.cir",
+  "ng_msg": "Error on line 4 or its substitute: | Unable to find definition of model sw",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/ps-top-vswitch.neo.raw",
+  "neo_unsupported": false,
+  "class": "LENIENT",
+  "ng_rc": 1,
+  "neo_rc": 0
+ },
+ {
+  "id": "pz-bsource",
+  "mode": "default",
+  "desc": ".pz with a B source in the path",
+  "deck": "pz-bsource.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pz-bsource.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(pole(1)) ok(last ng=-1000000); v(pole(2)) ok(last ng=-500000)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pz-mutual",
+  "mode": "default",
+  "desc": ".pz with coupled inductors (K)",
+  "deck": "pz-mutual.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/pz-mutual.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(pole(1)) ok(last ng=-60847506.4); v(pole(2)) ok(last ng=-12909580.1)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "pz-shorted-in",
+  "mode": "default",
+  "desc": ".pz with input and output the same node pair",
+  "deck": "pz-shorted-in.cir",
+  "ng_msg": "doAnalyses: Transfer function is unity | run simulation(s) aborted",
+  "neo_msg": "Error: PZ analysis: transfer function is unity",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "noise-no-ac",
+  "mode": "default",
+  "desc": ".noise whose input source has no AC value",
+  "deck": "noise-no-ac.cir",
+  "ng_msg": "doAnalyses: ac input not found | run simulation(s) aborted",
+  "neo_msg": "Error: Noise analysis: input source 'v1' has no AC value",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "save-all",
+  "mode": "default",
+  "desc": ".save all",
+  "deck": "save-all.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/save-all.neo.raw",
+  "neo_unsupported": false,
+  "detail": "v(b) ok(last ng=0.5); i(v1) ok(last ng=-0.0005)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ },
+ {
+  "id": "opt-braced-unknown",
+  "mode": "default",
+  "desc": ".options with an unknown braced option",
+  "deck": "opt-braced-unknown.cir",
+  "ng_msg": "Error: unknown option foo - ignored | Error on line 2 or its substitute:",
+  "neo_msg": "Parse error: Line 2: unknown option foo",
+  "neo_unsupported": false,
+  "class": "BOTH_REJECT",
+  "ng_rc": 1,
+  "neo_rc": 1
+ },
+ {
+  "id": "control-alter",
+  "mode": "default",
+  "desc": ".control block that alters a value and runs op",
+  "deck": "control-alter.cir",
+  "ng_msg": "",
+  "neo_msg": "Parse error: Line 5: .control blocks (ngspice control scripts) are not supported",
+  "neo_unsupported": true,
+  "class": "NEO_FAILS",
+  "ng_rc": 0,
+  "neo_rc": 1
+ },
+ {
+  "id": "noise-vab",
+  "mode": "default",
+  "desc": ".noise output v(b,c)",
+  "deck": "noise-vab.cir",
+  "ng_msg": "",
+  "neo_msg": "Results written to /tmp/claude-1000/s/778955469655/scratchpad/probes31/out/noise-vab.neo.raw",
+  "neo_unsupported": false,
+  "detail": "onoise_spectrum ok(last ng=3.32426093e-09); inoise_spectrum ok(last ng=9.9727828e-09)",
+  "nplots": [
+   1,
+   1
+  ],
+  "class": "FIXED",
+  "ng_rc": 0,
+  "neo_rc": 0
+ }
+]

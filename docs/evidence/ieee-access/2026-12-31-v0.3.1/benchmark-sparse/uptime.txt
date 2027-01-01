@@ -1,0 +1,2 @@
+before: 19:49  up 20 days, 10:28, 3 users, load averages: 5.45 5.01 3.26
+after:  20:00  up 20 days, 10:39, 3 users, load averages: 1.73 2.04 2.36

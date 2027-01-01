@@ -1,0 +1,22 @@
+{
+ "runs": {
+  "klu": {
+   "raw_file": "benchmark-klu/run/pairs.jsonl",
+   "raw_sha256": "a9d8eaa729060f86c00bd2dc6ed3a23eb47cdca7090f33e56d329cb3dd4c0b6c",
+   "raw_bytes": 570459858,
+   "samples": 30,
+   "warmup": 3,
+   "reference_version_line": "stdout ** ngspice-47 : Circuit level simulation program",
+   "cases": 42,
+   "accepted": 38,
+   "rejected": [
+    "noise_divider",
+    "op_ac_opa1632",
+    "noise_rc_grid_24",
+    "noise_diode_rc_grid_24"
+   ],
+   "geomean_reference_over_neo_total": 1.7559224455493312,
+   "neospice_wins": 34
+  }
+ }
+}

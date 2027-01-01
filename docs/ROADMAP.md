@@ -73,8 +73,8 @@ The [recorded benchmark](performance-analysis.md) measures version 0.3.0: 2.40×
 
 - Close the losses to KLU on diode-RC grids.
 - Stamp devices directly into the sparse matrix instead of an intermediate matrix.
-- Add a study mode that keeps the circuit between samples. Set-up per sample
-  makes short op-amp studies slower than ngspice's `alter` loop
+- Keep the circuit between samples in studies that change netlist parameters, as
+  studies of device values already do
   ([results](parallel-studies.md#throughput-compared-with-ngspice-47)).
 
 See [benchmark methods](benchmark-methods.md).
