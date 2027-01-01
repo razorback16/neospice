@@ -1,9 +1,24 @@
-# neospice 0.3.0
+# neospice 0.3
+
+## 0.3.1
+
+`python -m pip install neospice==0.3.1`
+
+- **Faster studies:** `sweep` and `monte_carlo` no longer pass through the text of
+  a library for each sample. Samples that change only device values or the
+  temperature run on one circuit per worker when its device types can restart
+  exactly. Results have the same bits as in 0.3.0 and do not depend on the number
+  of workers. See [parallel studies](parallel-studies.md).
+- **Faster loading** of files with many subcircuits.
+- Node names and parameters with the same name in behavioral sources, and the
+  `vol=` and `cur=` forms.
+
+## 0.3.0
 
 This beta release adds digital and mixed-signal simulation and every device
 model of a default ngspice 47 build. Version 1.0 is reserved for stable APIs.
 
-## Install
+### Install
 
 `python -m pip install neospice==0.3.0`
 
@@ -16,7 +31,7 @@ model of a default ngspice 47 build. Version 1.0 is reserved for stable APIs.
 [Circuit Lab](https://razorback16.github.io/neospice/) runs in the browser
 without an installation.
 
-## Highlights
+### Highlights
 
 - **Digital and mixed-signal:** the XSPICE digital and analog code models,
   analog/digital bridges and PSpice `U` primitives, with ngspice 47's event
@@ -34,7 +49,7 @@ without an installation.
 
 The [changelog](../CHANGELOG.md) has the full list.
 
-## Behavior to know when you upgrade
+### Behavior to know when you upgrade
 
 - Input that 0.2.0 ignored is now refused with an error, for example `.control`
   blocks, unknown source parameters and unsupported model versions.
@@ -43,7 +58,7 @@ The [changelog](../CHANGELOG.md) has the full list.
 - A netlist that starts an external program (`d_process`) or loads a library
   (`d_cosim`) runs only after `set_allow_external_code(True)`.
 
-## Limits
+### Limits
 
 - The Python circuit builder has no methods for XSPICE, digital, U, Y or P
   devices. Give them as netlist text (`parse`) or a file (`load`).

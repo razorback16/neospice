@@ -4,6 +4,11 @@ Notable changes per release. Dates are year-month-day.
 
 ## Unreleased
 
+## 0.3.1
+
+Faster studies and faster loading of large libraries. See the
+[0.3 release notes](docs/release-0.3.md).
+
 ### Added
 
 - Circuit Lab: logic gates, a D flip-flop and a voltage-controlled switch, logic
