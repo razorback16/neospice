@@ -311,7 +311,7 @@ SOLVER_DIAGNOSTICS = {'sparse': 'Using SPARSE 1.3 as Direct Linear Solver',
 
 
 def check_protocol(records, description, version, verify, samples, warmup, case=None, spinit=None,
-                   solver='sparse'):
+                   solver='sparse', threads=1):
     result = summarize(records)
     meta = result['metadata']
     expected = [w['id'] for w in description['workloads'] if case is None or w['id'] == case]
@@ -335,8 +335,10 @@ def check_protocol(records, description, version, verify, samples, warmup, case=
         raise ValueError('Executed reference solver differs from the requested solver')
     if not re.search(r'\bngspice-' + re.escape(str(version)) + r'\b', meta.get('reference_version', '')):
         raise ValueError('Reference version differs from the requested baseline')
-    if not re.search(r'\bnum_threads\s+1\s*\n', meta.get('reference_settings', '')):
-        raise ValueError('Effective reference thread setting is not recorded as one')
+    if meta.get('threads', 1) != threads:
+        raise ValueError('Executed thread count differs from the requested count')
+    if not re.search(rf'\bnum_threads\s+{threads}\s*\n', meta.get('reference_settings', '')):
+        raise ValueError('Effective reference thread setting differs from the requested count')
     if spinit is not None:
         match = re.search(r'\binputdir\s+([^\n]+)', meta.get('reference_settings', ''))
         if not match or Path(match[1].strip()).resolve() != Path(spinit).parent.resolve():
@@ -414,7 +416,9 @@ def run(args):
             argv += ['--case', args.case]
         if args.reference_solver != 'sparse':
             argv += ['--reference-solver', args.reference_solver]
-        state.update(phase='running', command=argv, reference_solver=args.reference_solver,
+        if args.threads != 1:
+            argv += ['--threads', str(args.threads)]
+        state.update(phase='running', command=argv, reference_solver=args.reference_solver, threads=args.threads,
                      environment={key: env[key] for key in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'SPICE_SCRIPTS')})
         save()
         with (output / 'stdout.log').open('x') as stdout, (output / 'stderr.log').open('x') as stderr:
@@ -427,7 +431,7 @@ def run(args):
         records = [json.loads(line) for line in (output / 'pairs.jsonl').read_text().splitlines()]
         result = check_protocol(records, description, args.reference_version, args.verify_only,
                                 args.samples, args.warmup, args.case, spinit,
-                                args.reference_solver)
+                                args.reference_solver, args.threads)
         expected_return = 0 if all(c['accepted'] for c in result['cases']) else 1
         if process.returncode != expected_return:
             raise ValueError('Process exit status contradicts the recorded results')
@@ -463,6 +467,7 @@ def main():
     parser.add_argument('--case')
     parser.add_argument('--reference-solver', choices=('sparse', 'klu'), default='sparse',
                         help="ngspice linear solver: default Sparse 1.3, or KLU via 'option klu'")
+    parser.add_argument('--threads', type=int, default=1, help='threads of each simulator (default: 1)')
     parser.add_argument('--timeout', type=float, default=3600)
     args = parser.parse_args()
     if args.samples < 1 or args.warmup < 0 or args.timeout <= 0:

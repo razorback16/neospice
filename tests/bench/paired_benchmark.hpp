@@ -198,7 +198,7 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
             return 0;
         }
         bool verify = false;
-        int samples = 30, warmup = 3;
+        int samples = 30, warmup = 3, threads = 1;
         std::string output, filter, solver = "sparse";
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
@@ -208,12 +208,13 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
             else if (i + 1 < argc && arg == "--warmup") warmup = std::stoi(argv[++i]);
             else if (i + 1 < argc && arg == "--case") filter = argv[++i];
             else if (i + 1 < argc && arg == "--reference-solver") solver = argv[++i];
-            else throw std::runtime_error("Usage: paired benchmark --output FILE [--verify-only] [--samples N] [--warmup N] [--case ID] [--reference-solver sparse|klu]");
+            else if (i + 1 < argc && arg == "--threads") threads = std::stoi(argv[++i]);
+            else throw std::runtime_error("Usage: paired benchmark --output FILE [--verify-only] [--samples N] [--warmup N] [--case ID] [--reference-solver sparse|klu] [--threads N]");
         }
         if (solver != "sparse" && solver != "klu")
             throw std::runtime_error("--reference-solver must be sparse or klu");
-        if (output.empty() || samples < 1 || warmup < 0)
-            throw std::runtime_error("An output file and valid sample counts are required");
+        if (output.empty() || samples < 1 || warmup < 0 || threads < 1)
+            throw std::runtime_error("An output file and valid sample and thread counts are required");
         if (!filter.empty() && std::none_of(workloads.begin(), workloads.end(), [&](const auto& w) { return w.id == filter; }))
             throw std::runtime_error("Unknown workload: " + filter);
         if (!verify) {
@@ -232,14 +233,15 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
         NgspiceRunner ng;
         ng.command("version");
         const auto version = ng.diagnostics();
-        // This is a separately labeled one-thread benchmark configuration.
-        ng.command("set num_threads=1");
+        // Both simulators get the same number of threads. ngspice's startup file
+        // would ask for eight.
+        ng.command("set num_threads=" + std::to_string(threads));
         ng.command("set");
         const auto settings = ng.diagnostics();
         out << "{\"type\":\"metadata\",\"schema\":1,\"verify_only\":" << (verify ? "true" : "false")
             << ",\"samples\":" << (verify ? 0 : samples) << ",\"warmup\":" << (verify ? 0 : warmup)
             << ",\"reference_version\":" << quote(version) << ",\"reference_settings\":" << quote(settings)
-            << ",\"reference_solver\":" << quote(solver) << ",\"population\":[";
+            << ",\"reference_solver\":" << quote(solver) << ",\"threads\":" << threads << ",\"population\":[";
         bool first_workload = true;
         for (const auto& w : workloads) {
             if (!filter.empty() && w.id != filter) continue;
@@ -264,7 +266,8 @@ int run(const std::vector<Workload>& workloads, int argc, char** argv,
                 CompareResult evidence = invalid("Simulation or extraction failed before comparison");
                 try {
                     auto neo = [&] { return bench::measure(
-                        [&] { circuit.emplace(sim.load(std::string(TEST_CIRCUITS_DIR) + '/' + w.file)); },
+                        [&] { circuit.emplace(sim.load(std::string(TEST_CIRCUITS_DIR) + '/' + w.file));
+                              circuit->options.threads = threads; },
                         [&] { return neo_analysis(sim, *circuit, w); },
                         [&] { circuit.reset(); }); };
                     auto reference = [&] { return bench::measure(

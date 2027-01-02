@@ -48,9 +48,10 @@ def load_experiment(directory):
     solver = command[command.index('--reference-solver')+1] if '--reference-solver' in command else 'sparse'
     require(manifest.get('reference_solver', 'sparse') == solver,
             'recorded reference solver disagrees with the command')
+    threads = int(command[command.index('--threads')+1]) if '--threads' in command else 1
     summary = check_protocol(records, manifest['description'], version,
                              meta['verify_only'], meta['samples'], meta['warmup'],
-                             case, Path(scripts)/'spinit', solver)
+                             case, Path(scripts)/'spinit', solver, threads)
     require(summary == json.loads((directory/'summary.json').read_text()),
             'saved summary differs from raw records')
     require(manifest.get('all_workloads_qualified') is all(c['accepted'] for c in summary['cases']),

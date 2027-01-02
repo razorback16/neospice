@@ -76,6 +76,17 @@ def test_reference_version_threads_solver_and_population_are_verified():
     assert check_protocol(records, desc, 47, True, 30, 3, spinit=Path('/startup/spinit'))['cases'][0]['accepted']
 
 
+def test_thread_count_must_be_the_requested_one_in_both_simulators():
+    records, desc = fixture_records()
+    records[0].update(threads=4, reference_settings='num_threads\t4\ninputdir\t/startup\n')
+    assert check_protocol(records, desc, 47, True, 30, 3, threads=4)['cases'][0]['accepted']
+    with pytest.raises(ValueError, match='thread'):
+        check_protocol(records, desc, 47, True, 30, 3)
+    records[0].update(reference_settings='num_threads\t1\n')
+    with pytest.raises(ValueError, match='thread'):
+        check_protocol(records, desc, 47, True, 30, 3, threads=4)
+
+
 @pytest.mark.parametrize('change', [
     lambda r, d: r[0].update(relative_tolerance=1),
     lambda r, d: r[2]['comparison'].update(worst_error=0.002),

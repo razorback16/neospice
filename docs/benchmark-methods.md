@@ -149,7 +149,9 @@ python tools/summarize_paired_benchmark.py verify.jsonl --output verify-summary.
 ```
 
 Timing requires `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`. The harness also
-sets ngspice `num_threads=1` and records its version and settings. This is a
+sets ngspice `num_threads=1` and records its version and settings. `--threads N` gives
+both simulators N threads instead: `num_threads` in ngspice, which its BSIM3, BSIM4,
+BSIMSOI and HiSIM2 models use, and `options.threads` in neospice. This is a
 separately labeled benchmark configuration, not the stock corpus configuration.
 Reference diagnostics identify the active linear solver. The default column uses
 Sparse. A KLU column is a separately declared run (`--reference-solver klu`).
