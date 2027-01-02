@@ -1,6 +1,7 @@
 #include "parser/passive_compat.hpp"
 #include "core/types.hpp"
 #include "parser/subcircuit_expand.hpp"
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -336,13 +337,22 @@ void pspice_tc_compat(std::vector<TokenizedLine>& lines) {
     }
 }
 
+// Whether the card can have a behavioral value: 'q=' or what
+// b_transformation_wanted looks for, 'v(', 'i(', "temper", "hertz" or "time".
+// Each of them has one of these characters, so most cards need no text.
+static bool may_be_behavioral(const std::vector<std::string>& tokens) {
+    return std::any_of(tokens.begin(), tokens.end(), [](const std::string& token) {
+        return token.find_first_of("=(tThH") != kNpos;
+    });
+}
+
 void behavioral_passive_compat(std::vector<TokenizedLine>& lines) {
     std::vector<TokenizedLine> out;
     out.reserve(lines.size());
     for (auto& line : lines) {
         const auto& tokens = line.tokens;
         const char type = tokens.empty() || tokens[0].empty() ? '\0' : lower(tokens[0][0]);
-        if (type != 'r' && type != 'c') {
+        if ((type != 'r' && type != 'c') || !may_be_behavioral(tokens)) {
             out.push_back(std::move(line));
             continue;
         }

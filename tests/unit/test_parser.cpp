@@ -829,3 +829,34 @@ TEST(Parser, PolyCoefficientThatIsNotANumberStopsAsNgspice47Does) {
                              "F1 c 0 POLY(1) Vs 0 1 2m\nR2 c 0 1k\n.op\n.end\n"),
               "");
 }
+
+// A repeated name is found among many, whatever the case of its card.
+TEST(Parser, ARepeatedInstanceNameAmongManyIsFoundInAnyCase) {
+    std::string deck = "many\nv1 n0 0 1\n";
+    for (int i = 0; i < 3000; ++i) {
+        const std::string n = std::to_string(i);
+        deck += (i % 2 ? "R" : "r") + n + " n" + n + " n" + std::to_string(i + 1) + " 1k\n";
+    }
+    neospice::NetlistParser parser;
+    EXPECT_EQ(parser.parse(deck + "rl n3000 0 1k\n.op\n.end\n").devices().size(), 3002u);
+    for (const char* name : {"R1234", "r1235", "r1235"}) {
+        neospice::NetlistParser again;
+        EXPECT_THROW(again.parse(deck + name + " n3000 0 1k\n.op\n.end\n"), neospice::ParseError)
+            << name;
+    }
+}
+
+// Behavioral R and C values are found in any case and spacing.
+TEST(Parser, BehavioralPassiveValuesAreFoundInAnyCase) {
+    for (const char* card : {"r2 b 0 r = {1k*(1+V(b)*0)}", "R2 B 0 R={1K+0*TEMPER}",
+                             "r2 b 0 r={1k+0*Time}", "r2 b 0 {1k+0*i(v1)}"}) {
+        neospice::NetlistParser parser;
+        const auto circuit = parser.parse(std::string("t\nv1 a 0 1\nr1 a b 1k\n") + card +
+                                          "\n.op\n.end\n");
+        bool resistor = false;
+        for (const auto& device : circuit.devices())
+            resistor |= device->name() == "r2" &&
+                        device->ngspice_device_type() == neospice::NgspiceDeviceType::res;
+        EXPECT_FALSE(resistor) << card;
+    }
+}

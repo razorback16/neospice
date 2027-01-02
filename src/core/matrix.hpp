@@ -54,6 +54,11 @@ private:
     int32_t n_;
     std::vector<std::pair<int32_t, int32_t>> entries_;  // sorted by (col, row)
     std::vector<std::pair<int32_t, int32_t>> build_order_;
+    // Where the entries of each column start, n_ + 1 values. Empty when an
+    // entry lies outside the n_ columns.
+    std::vector<int32_t> col_start_;
+
+    void index_columns();
 };
 
 /// Accumulates sparsity entries before building an immutable SparsityPattern.

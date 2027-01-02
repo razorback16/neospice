@@ -1,4 +1,8 @@
 #include "parser/netlist_parser.hpp"
+#include <string_view>
+#include <deque>
+#include <bit>
+#include <array>
 #include <charconv>
 #include <cstdarg>
 #include <functional>
@@ -2833,12 +2837,12 @@ void NetlistParser::pass0_extract_subcircuits(
         std::string last_closed;
         size_t after_last_close = 0;
 
-        for (const auto& line : lines) {
+        for (auto& line : lines) {
             if (line.tokens.empty()) {
                 if (depth > 0) {
-                    current_def.body.push_back(line);
+                    current_def.body.push_back(std::move(line));
                 } else {
-                    remaining_lines.push_back(line);
+                    remaining_lines.push_back(std::move(line));
                 }
                 continue;
             }
@@ -3016,15 +3020,15 @@ void NetlistParser::pass0_extract_subcircuits(
                     }
 
                     // Add the .ends line to the outer body
-                    current_def.body.push_back(line);
+                    current_def.body.push_back(std::move(line));
                 }
 
             } else {
                 // Regular line
                 if (depth > 0) {
-                    current_def.body.push_back(line);
+                    current_def.body.push_back(std::move(line));
                 } else {
-                    remaining_lines.push_back(line);
+                    remaining_lines.push_back(std::move(line));
                 }
             }
         }
@@ -3194,7 +3198,7 @@ void NetlistParser::pass05_expand_subcircuits(ParseState& state, const Definitio
     // referencing undefined subcircuits produce a proper ParseError.
     // Only the automatic bridges of A cards read the instances' parameters.
     const bool keep_scope = scan.a_cards || has_a_card(state.lines);
-    state.lines = expand_all_instances(state.lines, state.subcircuit_defs,
+    state.lines = expand_all_instances(std::move(state.lines), state.subcircuit_defs,
                                        state.global_params, state.global_nodes,
                                        keep_scope ? &state.instance_params : nullptr);
     // .if/.elseif/.else/.endif on the flattened deck, as ngspice 47 dotifeval
@@ -4628,6 +4632,47 @@ static void evaluate_analysis_card_values(ParseState& state) {
     }
 }
 
+// The names of the instances built so far, in an open-addressing table of
+// indices. The views point to the tokens of the cards, which outlive the pass,
+// or to `own_`.
+class InstanceNames {
+public:
+    explicit InstanceNames(std::size_t cards) : table_(std::bit_ceil(2 * cards + 2), 0) {
+        names_.reserve(cards);
+    }
+
+    /// Add `name`. `token` is the card's own spelling. False when it is there.
+    bool insert(const std::string& name, const std::string& token) {
+        const std::size_t hash = std::hash<std::string_view>{}(name);
+        std::uint32_t& slot = find(name, hash);
+        if (slot != 0) return false;
+        names_.push_back({hash, name == token ? std::string_view(token)
+                                              : std::string_view(own_.emplace_back(name))});
+        slot = static_cast<std::uint32_t>(names_.size());
+        return true;
+    }
+    /// The name stays in its chain as an empty one, which no card has.
+    void erase(const std::string& name) {
+        const std::uint32_t slot = find(name, std::hash<std::string_view>{}(name));
+        if (slot != 0) names_[slot - 1].second = {};
+    }
+
+private:
+    // The slot of `name`, or the free slot (0) at the end of its chain. A card
+    // adds at most one name, so half of the table stays free.
+    std::uint32_t& find(std::string_view name, std::size_t hash) {
+        std::size_t i = hash & (table_.size() - 1);
+        for (; table_[i] != 0; i = (i + 1) & (table_.size() - 1)) {
+            const auto& [other_hash, other] = names_[table_[i] - 1];
+            if (other_hash == hash && other == name) break;
+        }
+        return table_[i];
+    }
+    std::vector<std::uint32_t> table_;  // position in names_ + 1
+    std::vector<std::pair<std::size_t, std::string_view>> names_;
+    std::deque<std::string> own_;
+};
+
 void NetlistParser::pass2_parse_elements(ParseState& state) {
     evaluate_semiconductor_values(state);
     evaluate_braced_options(state);
@@ -5047,7 +5092,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     // returns E_EXISTS_BAD for a name that is already there: "device already
     // exists, bail out" (spicelib/parser/sperror.c:32-33). inp.c then reports
     // the first card with an error and stops.
-    std::unordered_set<std::string> instance_names;
+    InstanceNames instance_names(state.lines.size());
     std::string card_instance_name;
     for (const auto& line : state.lines) try {
         card_instance_name.clear();
@@ -5058,7 +5103,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         if (line.designator_pos < first.size() &&
             std::isalpha(static_cast<unsigned char>(first[line.designator_pos])) &&
             first[line.designator_pos] != 'x') {
-            if (!instance_names.insert(first).second)
+            if (!instance_names.insert(first, tokens[0]))
                 card_error("Line %d: %s: device already exists, bail out", line.line_number,
                            first.c_str());
             card_instance_name = first;
@@ -8611,33 +8656,32 @@ SpiceDialect NetlistParser::detect_dialect(const std::string& text) const {
             if (line.empty() || line[0] != '\x01') without_paths += line + '\n';
     }
     const std::string& content = without_paths.empty() ? text : without_paths;
-    // Case-insensitive substring search over `content` without building an
-    // uppercased copy of the whole (possibly very large) expanded netlist.
-    // `needle` must be given in UPPERCASE.
-    auto ci_contains = [&content](const char* needle) {
-        size_t nlen = std::strlen(needle);
-        if (nlen == 0 || content.size() < nlen) return false;
-        size_t last = content.size() - nlen;
-        for (size_t i = 0; i <= last; ++i) {
-            size_t j = 0;
-            for (; j < nlen; ++j) {
+    // One walk over the (possibly very large) expanded netlist finds any of the
+    // words, in any case, without an uppercased copy.
+    static constexpr std::string_view kWords[] = {
+        "PARAMS:", "AKO:",     "VALUE=",    "OPTIONAL:", "TEXT:",
+        " VSWITCH ", " ISWITCH ", " RES ", " CAP ",     " IND "};
+    static const auto starts_word = [] {
+        std::array<bool, 256> table{};
+        for (const std::string_view word : kWords) {
+            table[static_cast<unsigned char>(word[0])] = true;
+            table[static_cast<unsigned char>(std::tolower(static_cast<unsigned char>(word[0])))] =
+                true;
+        }
+        return table;
+    }();
+    for (std::size_t i = 0; i < content.size(); ++i) {
+        if (!starts_word[static_cast<unsigned char>(content[i])]) continue;
+        for (const std::string_view word : kWords) {
+            if (content.size() - i < word.size()) continue;
+            std::size_t j = 0;
+            for (; j < word.size(); ++j) {
                 char c = content[i + j];
                 if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
-                if (c != needle[j]) break;
+                if (c != word[j]) break;
             }
-            if (j == nlen) return true;
+            if (j == word.size()) return SpiceDialect::PSPICE;
         }
-        return false;
-    };
-
-    for (const auto* kw : {"PARAMS:", "AKO:", "VALUE=", "OPTIONAL:", "TEXT:"}) {
-        if (ci_contains(kw))
-            return SpiceDialect::PSPICE;
-    }
-
-    for (const auto* kw : {" VSWITCH ", " ISWITCH ", " RES ", " CAP ", " IND "}) {
-        if (ci_contains(kw))
-            return SpiceDialect::PSPICE;
     }
 
     return SpiceDialect::NGSPICE;

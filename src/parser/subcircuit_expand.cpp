@@ -6,6 +6,7 @@
 #include "parser/mos_binning.hpp"
 #include "parser/passive_compat.hpp"
 #include "core/types.hpp"
+#include <iterator>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -2200,7 +2201,7 @@ std::vector<TokenizedLine> expand_instance(
 } // anonymous namespace
 
 std::vector<TokenizedLine> expand_all_instances(
-    const std::vector<TokenizedLine>& lines,
+    std::vector<TokenizedLine> lines,
     const std::unordered_map<std::string, SubcircuitDef>& all_defs,
     const std::unordered_map<std::string, double>& global_params,
     const std::unordered_set<std::string>& global_nodes,
@@ -2214,13 +2215,14 @@ std::vector<TokenizedLine> expand_all_instances(
     // the subcircuit body (ngspice resolves against the global model table).
     std::unordered_set<std::string> global_model_names;
     for (const auto& line : lines) {
-        if (line.tokens.size() >= 2 && to_lower(line.tokens[0]) == ".model")
+        if (line.tokens.size() >= 2 && line.tokens[0].starts_with('.') &&
+            to_lower(line.tokens[0]) == ".model")
             global_model_names.insert(to_lower(line.tokens[1]));
     }
 
-    for (const auto& line : lines) {
+    for (auto& line : lines) {
         if (line.tokens.empty()) {
-            result.push_back(line);
+            result.push_back(std::move(line));
             continue;
         }
 
@@ -2295,9 +2297,10 @@ std::vector<TokenizedLine> expand_all_instances(
                                             {}, {},
                                             {ChainLevel{static_cast<std::uint32_t>(x_name.size()), 0}},
                                             {}, instance_scope);
-            result.insert(result.end(), expanded.begin(), expanded.end());
+            result.insert(result.end(), std::make_move_iterator(expanded.begin()),
+                          std::make_move_iterator(expanded.end()));
         } else {
-            result.push_back(line);
+            result.push_back(std::move(line));
         }
     }
 

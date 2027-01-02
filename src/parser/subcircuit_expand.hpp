@@ -74,7 +74,7 @@ void declare_subcircuit(std::unordered_map<std::string, SubcircuitDef>& defs,
                         SubcircuitDef&& def);
 
 std::vector<TokenizedLine> expand_all_instances(
-    const std::vector<TokenizedLine>& lines,
+    std::vector<TokenizedLine> lines,
     const std::unordered_map<std::string, SubcircuitDef>& all_defs,
     const std::unordered_map<std::string, double>& global_params = {},
     const std::unordered_set<std::string>& global_nodes = {},

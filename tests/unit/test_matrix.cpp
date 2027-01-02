@@ -1,3 +1,8 @@
+#include <vector>
+#include <utility>
+#include <set>
+#include <random>
+#include <algorithm>
 #include <gtest/gtest.h>
 #include "core/matrix.hpp"
 
@@ -133,4 +138,33 @@ TEST(NumericMatrix, DataPointer) {
     // const version
     const NumericMatrix& cmat = mat;
     EXPECT_DOUBLE_EQ(cmat.data()[o], 5.0);
+}
+
+// The entries are in column order without repeats, every one is found at its
+// place, and every other position is absent.
+TEST(Matrix, PatternOfManyRepeatedEntriesFindsEachPosition) {
+    std::mt19937 rng(7);
+    for (const int n : {1, 2, 17, 60}) {
+        std::uniform_int_distribution<int> index(0, n - 1);
+        neospice::SparsityBuilder builder(n);
+        std::set<std::pair<int, int>> by_column;  // (col, row)
+        for (int k = 0; k < 6 * n; ++k) {
+            const int row = index(rng), col = index(rng) / 2 * 2 % n;  // leaves empty columns
+            builder.add(row, col);
+            by_column.insert({col, row});
+        }
+        const auto pattern = builder.build();
+        ASSERT_EQ(static_cast<std::size_t>(pattern.nnz()), by_column.size());
+        int position = 0;
+        for (const auto& [col, row] : by_column) {
+            EXPECT_EQ(pattern.entries()[position], (std::pair<int32_t, int32_t>(row, col)));
+            EXPECT_EQ(pattern.find_offset(row, col), position++);
+        }
+        for (int row = -1; row <= n; ++row)
+            for (int col = -1; col <= n; ++col)
+                if (!by_column.contains({col, row})) {
+                    EXPECT_EQ(pattern.find_offset(row, col), -1);
+                }
+        EXPECT_EQ(pattern.build_order().size(), static_cast<std::size_t>(6 * n));
+    }
 }
