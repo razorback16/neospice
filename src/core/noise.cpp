@@ -16,6 +16,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/ac.hpp"
 #include "core/freq_utils.hpp"
 #include "core/dc.hpp"
+#include "core/newton.hpp"
 #include "core/neo_solver.hpp"
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
@@ -204,19 +205,15 @@ NoiseResult solve_noise(Circuit& ckt,
 
         NumericMatrix smsig_mat(ckt.pattern());
         smsig_mat.clear();
-        std::vector<double> smsig_rhs(n, 0.0);
 
-        struct IntegratorCtxGuard {
-            IntegratorCtxGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
-            ~IntegratorCtxGuard()                      { tls_integrator_ctx = nullptr; }
-        } guard(ckt.integrator_ctx);
+        SmallSignalLoad load(ckt.integrator_ctx, dc_solution);
         if (ckt.has_code_model_devices()) {
             // MIFload acts once per code-model type and once per CKTload.
             for (Device* dev : ckt.device_load_order())
-                dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+                dev->evaluate(dc_solution, smsig_mat, load.rhs());
         } else {
             for (auto& dev : ckt.devices())
-                dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+                dev->evaluate(dc_solution, smsig_mat, load.rhs());
         }
         event::publish_small_signal(ckt, true);
     }

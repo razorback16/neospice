@@ -39,8 +39,27 @@ void seed_nodeset_ic(const Circuit& ckt, std::vector<double>& solution) {
 
 namespace {
 
-// OneBasedEvalArrays::load_id of this thread's latest Newton load.
+// OneBasedEvalArrays::load_id of this thread's latest load.
 constinit thread_local uint64_t last_load_id = 0;
+
+}  // namespace
+
+SmallSignalLoad::SmallSignalLoad(const IntegratorCtx& context,
+                                 const std::vector<double>& solution)
+    : solution_(solution.size() + 1, 0.0), rhs_(solution.size() + 1, 0.0) {
+    std::copy(solution.begin(), solution.end(), solution_.begin() + 1);
+    arrays_ = {solution_.data(), rhs_.data(),
+               static_cast<int32_t>(solution_.size()), ++last_load_id};
+    tls_integrator_ctx = &context;
+    tls_one_based_eval_arrays = &arrays_;
+}
+
+SmallSignalLoad::~SmallSignalLoad() {
+    tls_one_based_eval_arrays = nullptr;
+    tls_integrator_ctx = nullptr;
+}
+
+namespace {
 
 // One row that ngspice 47 CKTload (cktload.c:121-175) may force: a node with
 // a .nodeset or .ic.  ZeroNoncurRow walks the row's existing elements; those

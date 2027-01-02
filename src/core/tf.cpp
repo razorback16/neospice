@@ -35,14 +35,10 @@ static std::string to_lower(std::string s) {
 static NumericMatrix operating_point_conductances(Circuit& ckt,
                                                   const std::vector<double>& solution) {
     NumericMatrix G(ckt.pattern()), C(ckt.pattern());
-    std::vector<double> rhs(ckt.num_vars(), 0.0);
     ckt.integrator_ctx.options = &ckt.options;
     ckt.integrator_ctx.mode = MODEAC_BIT | MODEINITSMSIG_BIT;
-    struct ContextGuard {
-        explicit ContextGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
-        ~ContextGuard() { tls_integrator_ctx = nullptr; }
-    } guard(ckt.integrator_ctx);
-    for (Device* dev : ckt.device_load_order()) dev->evaluate(solution, G, rhs);
+    SmallSignalLoad load(ckt.integrator_ctx, solution);
+    for (Device* dev : ckt.device_load_order()) dev->evaluate(solution, G, load.rhs());
     G.clear();
     for (Device* dev : ckt.device_load_order()) dev->ac_stamp(solution, G, C);
     ckt.load_node_shunts(G);

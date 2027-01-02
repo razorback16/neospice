@@ -11,6 +11,9 @@ Notable changes per release. Dates are year-month-day.
   longer walks through eliminated rows and columns when it picks and swaps
   pivots, and repeats a factorization from contiguous arrays. Pivots and results
   have the same bits as before.
+- AC, noise, pole-zero and transfer function analyses of large circuits with
+  semiconductors start faster. Each device filled an array as large as the circuit
+  before the analysis; now they share one. Results have the same bits as before.
 
 ## 0.3.1 (2027-01-01)
 

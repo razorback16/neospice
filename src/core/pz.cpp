@@ -141,14 +141,10 @@ PZResult solve_pz(Circuit& ckt,
 
         NumericMatrix smsig_mat(ckt.pattern());
         smsig_mat.clear();
-        std::vector<double> smsig_rhs(n, 0.0);
 
-        struct IntegratorCtxGuard {
-            IntegratorCtxGuard(const IntegratorCtx& c) { tls_integrator_ctx = &c; }
-            ~IntegratorCtxGuard()                      { tls_integrator_ctx = nullptr; }
-        } guard(ckt.integrator_ctx);
+        SmallSignalLoad load(ckt.integrator_ctx, dc_solution);
         for (auto& dev : ckt.devices()) {
-            dev->evaluate(dc_solution, smsig_mat, smsig_rhs);
+            dev->evaluate(dc_solution, smsig_mat, load.rhs());
         }
     }
 

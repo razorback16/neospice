@@ -1,7 +1,9 @@
 #pragma once
 #include "core/matrix.hpp"
 #include "core/types.hpp"
+#include "devices/device.hpp"
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace neospice {
@@ -50,5 +52,23 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
                           const SimOptions& opts,
                           NewtonWorkspace& workspace,
                           bool preserve_previous_on_convergence = true);
+
+/// What the devices need for one load outside the Newton loop, as the
+/// MODEINITSMSIG load before AC: the integrator context and one shared pair of
+/// ngspice-style one-based arrays. Without the arrays, each translated device
+/// fills a private copy as large as the circuit.
+class SmallSignalLoad {
+public:
+    SmallSignalLoad(const IntegratorCtx& context, const std::vector<double>& solution);
+    ~SmallSignalLoad();
+    SmallSignalLoad(const SmallSignalLoad&) = delete;
+    SmallSignalLoad& operator=(const SmallSignalLoad&) = delete;
+
+    std::span<double> rhs() { return std::span<double>(rhs_).subspan(1); }
+
+private:
+    std::vector<double> solution_, rhs_;
+    OneBasedEvalArrays arrays_;
+};
 
 } // namespace neospice
