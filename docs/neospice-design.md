@@ -61,10 +61,12 @@ operating points stay on `NeoSolver`. Its ordering is a port of SuiteSparse
 AMD that matches `amd_order`'s permutation. BTF helpers are not part of the
 production solver pipeline. See [sparse solver details](sparse-lu/implementation-details.md).
 
-`NeoSolver` picks pivots on the linked lists of Sparse 1.3, and keeps for each row
-and column the place where its active part starts. Later factorizations with the
-same pivots run on a packed copy of the structure. Both follow the operation order
-of Sparse 1.3, so they give the same bits.
+`NeoSolver` picks the pivots of Sparse 1.3. From 100 unknowns, a real matrix is
+ordered on compact arrays (`src/solver/order.cpp`): a row or column exchange swaps two
+entries of a position table, and the linked lists are built again at the end. Smaller
+and complex matrices use the linked lists. Later factorizations with the same pivots
+run on a packed copy of the structure. All of them follow the operation order of
+Sparse 1.3, so they give the same bits.
 
 ## Event kernel
 

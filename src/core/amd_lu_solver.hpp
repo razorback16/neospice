@@ -84,6 +84,12 @@ private:
         bool replay_ready = false;  // true once factor_ recorded replay data
         bool factored = false;
 
+        // Set by group_columns_ for the replay: the last column of each group,
+        // and the place of each entry of L.
+        std::vector<int32_t> group_end;
+        std::vector<int32_t> slot_of;
+        bool grouped = false;
+
         // Used when a refactorization has several threads.
         std::unique_ptr<ReplaySchedule> schedule;
         std::vector<std::vector<T>> thread_x;  // zero between two columns
@@ -151,9 +157,13 @@ private:
     template <typename T>
     int32_t refactor_replay_(Factors<T>& f, std::vector<T>& x, const T* values,
                              T diag_gmin);
-    template <typename T, typename Wait>
+    template <typename T>
+    void group_columns_(Factors<T>& f);
+    template <typename T>
+    void ungroup_columns_(Factors<T>& f);
+    template <typename T, typename Ready>
     bool replay_column_(Factors<T>& f, T* x, const T* values, T diag_gmin,
-                        int32_t k, Wait wait);
+                        int32_t k, Ready ready);
     template <typename T>
     int32_t refactor_replay_parallel_(Factors<T>& f, const T* values, T diag_gmin,
                                       int threads);

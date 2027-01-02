@@ -14,11 +14,14 @@ Notable changes per release. Dates are year-month-day.
 
 ### Changed
 
-- Operating points of large nonlinear circuits are faster: two to three times for
-  a grid of 10,000 diodes and for 10,000 BSIM4 transistors. The default solver no
-  longer walks through eliminated rows and columns when it picks and swaps
-  pivots, and repeats a factorization from contiguous arrays. Pivots and results
-  have the same bits as before.
+- Operating points of large nonlinear circuits are faster: six to eight times for
+  a grid of 10,000 diodes and for 10,000 BSIM4 transistors. The default solver picks
+  pivots on compact arrays instead of linked lists, and repeats a factorization from
+  contiguous arrays. Pivots and results have the same bits as before.
+- Transient, AC and noise analyses of large circuits are faster. AMD-LU updates a
+  column with several neighbouring columns at once when they have the same rows. An AC
+  analysis of a 48×48 diode-RC grid takes less than half the time, and a transient
+  analysis of a 10,000-diode grid too. Results have the same bits as before.
 - AC, noise, pole-zero and transfer function analyses of large circuits with
   semiconductors start faster. Each device filled an array as large as the circuit
   before the analysis; now they share one. Results have the same bits as before.

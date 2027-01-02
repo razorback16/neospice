@@ -32,6 +32,7 @@ add_library(neospice_lib
     solver/matrix.cpp
     solver/build.cpp
     solver/factor.cpp
+    solver/order.cpp
     solver/solve.cpp
     solver/utils.cpp
     solver/output.cpp

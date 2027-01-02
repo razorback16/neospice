@@ -838,43 +838,30 @@ void SparseMatrix::complex_row_col_elimination(MatrixElement* pivot) {
     }
 }
 
+// The product of two counts, at most LARGEST_LONG_INTEGER.
+long SparseMatrix::markowitz_product(int32_t row_count, int32_t col_count) {
+    if ((row_count > config::LARGEST_SHORT_INTEGER && col_count != 0) ||
+        (col_count > config::LARGEST_SHORT_INTEGER && row_count != 0)) {
+        const double product = static_cast<double>(col_count) * row_count;
+        if (product >= config::LARGEST_LONG_INTEGER) return config::LARGEST_LONG_INTEGER;
+        return static_cast<long>(product);
+    }
+    return static_cast<long>(row_count) * col_count;
+}
+
 void SparseMatrix::update_markowitz_numbers(MatrixElement* pivot) {
-    auto* marko_row = markowitz_row_.data();
-    auto* marko_col = markowitz_col_.data();
-
-    for (auto* col_ptr = pivot->NextInCol; col_ptr; col_ptr = col_ptr->NextInCol) {
-        int32_t row = col_ptr->Row;
-        --marko_row[row];
-
-        if ((marko_row[row] > config::LARGEST_SHORT_INTEGER && marko_col[row] != 0) ||
-            (marko_col[row] > config::LARGEST_SHORT_INTEGER && marko_row[row] != 0)) {
-            double product = static_cast<double>(marko_col[row]) * marko_row[row];
-            if (product >= config::LARGEST_LONG_INTEGER)
-                markowitz_prod_[row] = config::LARGEST_LONG_INTEGER;
-            else
-                markowitz_prod_[row] = static_cast<long>(product);
-        } else {
-            markowitz_prod_[row] = static_cast<long>(marko_row[row]) * marko_col[row];
-        }
-        if (marko_row[row] == 0)
+    for (auto* e = pivot->NextInCol; e; e = e->NextInCol) {
+        const int32_t row = e->Row;
+        --markowitz_row_[row];
+        markowitz_prod_[row] = markowitz_product(markowitz_row_[row], markowitz_col_[row]);
+        if (markowitz_row_[row] == 0)
             singletons_++;
     }
-
-    for (auto* row_ptr = pivot->NextInRow; row_ptr; row_ptr = row_ptr->NextInRow) {
-        int32_t col = row_ptr->Col;
-        --marko_col[col];
-
-        if ((marko_row[col] > config::LARGEST_SHORT_INTEGER && marko_col[col] != 0) ||
-            (marko_col[col] > config::LARGEST_SHORT_INTEGER && marko_row[col] != 0)) {
-            double product = static_cast<double>(marko_col[col]) * marko_row[col];
-            if (product >= config::LARGEST_LONG_INTEGER)
-                markowitz_prod_[col] = config::LARGEST_LONG_INTEGER;
-            else
-                markowitz_prod_[col] = static_cast<long>(product);
-        } else {
-            markowitz_prod_[col] = static_cast<long>(marko_row[col]) * marko_col[col];
-        }
-        if (marko_col[col] == 0 && marko_row[col] != 0)
+    for (auto* e = pivot->NextInRow; e; e = e->NextInRow) {
+        const int32_t col = e->Col;
+        --markowitz_col_[col];
+        markowitz_prod_[col] = markowitz_product(markowitz_row_[col], markowitz_col_[col]);
+        if (markowitz_col_[col] == 0 && markowitz_row_[col] != 0)
             singletons_++;
     }
 }
@@ -954,6 +941,19 @@ SparseError SparseMatrix::order_and_factor(double* rhs,
     if (abs_threshold < 0.0)  abs_threshold = abs_threshold_;
     abs_threshold_ = abs_threshold;
 
+    // The pivots are usually still good. Then the packed arrays give the factors;
+    // otherwise start again below, on the loaded values in the lists.
+    if (!needs_ordering_ && !complex_) {
+        if (!packed_.valid && size >= compact_from_) pack();
+        if (packed_.valid && packed_.steps == size) {
+            const SparseError result = factor_packed(true);
+            if (!reused_pivot_rejected_) {
+                reordered_ = true;
+                return result;
+            }
+        }
+    }
+
     bool reordering_required = false;
     int32_t step = 1;
     reset_active_part();
@@ -991,6 +991,12 @@ SparseError SparseMatrix::order_and_factor(double* rhs,
     count_markowitz(rhs, step);
     markowitz_products(step);
     max_row_count_lower_tri_ = -1;
+
+    if (!complex_ && size - step + 1 >= compact_from_) {
+        active_step_ = step;
+        if (is_fatal(order_compact(step, diag_pivoting))) return error_;
+        goto done;
+    }
 
     for (; step <= size; step++) {
         active_step_ = step;
@@ -1076,8 +1082,9 @@ void SparseMatrix::pack() {
     f.valid = true;
 }
 
-SparseError SparseMatrix::factor_packed() {
+SparseError SparseMatrix::factor_packed(bool check_pivots) {
     Packed& f = packed_;
+    reused_pivot_rejected_ = false;
     f.holds_factors = false;
     f.work.assign(static_cast<std::size_t>(size_) + 1, 0.0);
     f.u_next = f.u_ptr;
@@ -1099,6 +1106,17 @@ SparseError SparseMatrix::factor_packed() {
         }
 
         const double pivot = dest[step];
+        if (check_pivots) {
+            double largest = 0.0;
+            for (int32_t p = f.l_ptr[step]; p < f.l_ptr[step + 1]; ++p) {
+                const double size = std::abs(dest[l_row[p]]);
+                if (size > largest) largest = size;
+            }
+            if (!(largest * rel_threshold_ < std::abs(pivot))) {
+                reused_pivot_rejected_ = true;
+                return error_;
+            }
+        }
         dest[step] = 0.0;
         for (int32_t p = f.l_ptr[step]; p < f.l_ptr[step + 1]; ++p) {
             f.l[p] = dest[l_row[p]];

@@ -61,6 +61,13 @@ the pivot test stops the attempt: the columns before it are kept, the rest are
 pivoted again, and new reuse data is recorded. Diagnostic counters distinguish
 the paths.
 
+A repeated factorization works on groups of neighbouring columns of L that have the
+same rows below them (supernodes). It gathers those rows into a dense array, subtracts
+up to four columns at a time, and scatters the result. Every entry has the same
+operations in the same order as in the full factorization, so the factors have the same
+bits. The columns of a group are stored with their rows in one common order, which is
+undone before pivoting continues after a rejected pivot.
+
 For linear circuits, both solvers skip `refactorize` when the values and
 diagonal gmin are bit-identical to the last factored input, as they are on
 every second Newton iteration and at an unchanged time step. `AmdLuSolver`

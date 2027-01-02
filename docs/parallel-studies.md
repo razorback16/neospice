@@ -177,15 +177,16 @@ additions to the matrix, and the calling thread adds them in the order of a
 simulation with one thread. Each matrix column has the same operations in the same
 order.
 
-Elapsed simulation time in milliseconds on an Apple M3 Ultra (best of three runs):
+Elapsed simulation time in milliseconds on an Apple M3 Ultra (best of three to seven runs):
 
 | Circuit | 1 thread | 2 | 4 | 8 |
 | --- | ---: | ---: | ---: | ---: |
-| 10,000 BSIM4 transistors, transient | 4,414 | 3,102 | 2,195 | 1,747 |
-| 10,000-diode grid, transient | 3,484 | 2,492 | 1,920 | 1,647 |
-| 48×48 diode-RC grid, transient | 378 | 279 | 222 | 211 |
-| 48×48 diode-RC grid, AC | 111 | 89 | 79 | 75 |
-| 24×24 diode-RC grid, transient | 60 | 55 | 52 | 52 |
+| 10,000 BSIM4 transistors, transient | 3,546 | 2,624 | 1,752 | 1,343 |
+| 10,000-diode grid, transient | 2,101 | 1,648 | 1,294 | 1,180 |
+| 48×48 diode-RC grid, transient | 289 | 233 | 186 | 182 |
+| 48×48 diode-RC grid, AC | 73 | 58 | 51 | 49 |
+| 48×48 RC grid, AC | 49 | 34 | 27 | 25 |
+| 24×24 diode-RC grid, transient | 54 | 51 | 50 | 50 |
 
 Small circuits do not gain, and a load or factorization that is too short stays on
 one thread. More than eight threads gave little or nothing here. For many samples

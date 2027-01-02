@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <numeric>
 #include <stdexcept>
 
 namespace neospice {
@@ -36,6 +37,86 @@ PivotDivider pivot_divider(double p) { return PivotDivider(p); }
 ComplexPivotDivider pivot_divider(const std::complex<double>& p) {
     return ComplexPivotDivider(p);
 }
+
+// x - l * u. The complex product is written out: the operator of std::complex also
+// tests for NaN, which costs more than the product. Finite results are the same.
+inline double minus_product(double x, double l, double u) { return x - l * u; }
+inline std::complex<double> minus_product(const std::complex<double>& x,
+                                          const std::complex<double>& l,
+                                          const std::complex<double>& u) {
+    return {x.real() - (l.real() * u.real() - l.imag() * u.imag()),
+            x.imag() - (l.real() * u.imag() + l.imag() * u.real())};
+}
+
+// x -= column * u for one column, and for four, one after the other.
+template <typename T>
+inline void subtract_column(T* __restrict x, int32_t size, const T* column, T u) {
+    for (int32_t i = 0; i < size; ++i) x[i] = minus_product(x[i], column[i], u);
+}
+template <typename T>
+inline void subtract_columns(T* __restrict x, int32_t size, const T* a, const T* b, const T* c,
+                             const T* d, const T* u) {
+    const T ua = u[0], ub = u[1], uc = u[2], ud = u[3];
+    for (int32_t i = 0; i < size; ++i) {
+        T value = minus_product(x[i], a[i], ua);
+        value = minus_product(value, b[i], ub);
+        value = minus_product(value, c[i], uc);
+        x[i] = minus_product(value, d[i], ud);
+    }
+}
+
+// The same for complex values, as pairs of doubles: a product is (re, im) * u.re plus
+// (im, re) * (-u.im, u.im), with the operations and results of minus_product.
+typedef double Pair __attribute__((vector_size(16)));
+struct PairFactor {
+    explicit PairFactor(const std::complex<double>& u)
+        : direct{u.real(), u.real()}, swapped{-u.imag(), u.imag()} {}
+    Pair direct, swapped;
+};
+inline Pair minus_product(Pair x, const std::complex<double>* entry, const PairFactor& u) {
+    Pair l;
+    std::memcpy(&l, entry, sizeof l);
+    const Pair exchanged = {l[1], l[0]};
+    return x - (l * u.direct + exchanged * u.swapped);
+}
+inline void subtract_column(std::complex<double>* __restrict x, int32_t size,
+                            const std::complex<double>* column, std::complex<double> factor) {
+    const PairFactor u(factor);
+    for (int32_t i = 0; i < size; ++i) {
+        Pair value;
+        std::memcpy(&value, x + i, sizeof value);
+        value = minus_product(value, column + i, u);
+        std::memcpy(static_cast<void*>(x + i), &value, sizeof value);
+    }
+}
+inline void subtract_columns(std::complex<double>* __restrict x, int32_t size,
+                             const std::complex<double>* a, const std::complex<double>* b,
+                             const std::complex<double>* c, const std::complex<double>* d,
+                             const std::complex<double>* u) {
+    const PairFactor ua(u[0]), ub(u[1]), uc(u[2]), ud(u[3]);
+    for (int32_t i = 0; i < size; ++i) {
+        Pair value;
+        std::memcpy(&value, x + i, sizeof value);
+        value = minus_product(value, a + i, ua);
+        value = minus_product(value, b + i, ub);
+        value = minus_product(value, c + i, uc);
+        value = minus_product(value, d + i, ud);
+        std::memcpy(static_cast<void*>(x + i), &value, sizeof value);
+    }
+}
+
+// Which columns a replay may use.
+struct AllReady {
+    void wait(int32_t) const {}
+    bool now(int32_t) const { return true; }
+};
+struct WaitForColumns {
+    const ReplaySchedule& schedule;
+    void wait(int32_t j) const {
+        for (int spins = 0; !schedule.finished(j);) ThreadTeam::pause(spins);
+    }
+    bool now(int32_t j) const { return schedule.finished(j); }
+};
 
 // Interleaved (re, im) doubles viewed as complex values; std::complex<double>
 // is layout-compatible with double[2].
@@ -126,6 +207,7 @@ bool AmdLuSolver::factor_(Factors<T>& f, std::vector<T>& x, const T* values,
     // The structure is rebuilt below; a singular return leaves it partial, so
     // it must not be replayed.
     f.replay_ready = false;
+    f.grouped = false;
     f.Lp.assign(n + 1, 0);
     f.Up.assign(n + 1, 0);
     f.Li.clear();
@@ -165,6 +247,7 @@ template <typename T>
 bool AmdLuSolver::factor_from_(Factors<T>& f, std::vector<T>& x,
                                const T* values, T diag_gmin, int32_t first) {
     f.replay_ready = false;
+    ungroup_columns_(f);
     f.Li.resize(f.Lp[first]);
     f.Lx.resize(f.Lp[first]);
     f.Ui.resize(f.Up[first]);
@@ -300,11 +383,72 @@ bool AmdLuSolver::factor_columns_(Factors<T>& f, std::vector<T>& x,
     return false;
 }
 
-// Column k of the replay. `wait(j)` returns when column j is ready. X is zero
-// before and after. Returns false when the reused pivot is rejected.
-template <typename T, typename Wait>
+// Neighbouring columns of L often have the same rows below them (supernodes). A
+// replay updates a column with all of them at once. For that, each column of a
+// group first lists the rest of the group, then the common rows in the same order
+// as the others. slot_of[p] is the new place of entry p, for the code whose result
+// depends on the order.
+template <typename T>
+void AmdLuSolver::group_columns_(Factors<T>& f) {
+    const int32_t n = n_;
+    f.group_end.resize(n);
+    f.slot_of.resize(f.Li.size());
+    std::iota(f.slot_of.begin(), f.slot_of.end(), 0);
+    std::vector<int32_t> mark(n, -1);
+    for (int32_t k = n - 1; k >= 0; --k) {
+        f.group_end[k] = k;
+        if (k + 1 == n || f.Lp[k + 1] - f.Lp[k] != f.Lp[k + 2] - f.Lp[k + 1] + 1) continue;
+        // The entries of column k + 1 include its diagonal.
+        for (int32_t p = f.Lp[k + 1]; p < f.Lp[k + 2]; ++p) mark[f.Li[p]] = k;
+        bool same = true;
+        for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1] && same; ++p) same = mark[f.Li[p]] == k;
+        if (same) f.group_end[k] = f.group_end[k + 1];
+    }
+
+    std::vector<int32_t> place(n), rows;
+    std::vector<T> values;
+    for (int32_t first = 0; first < n;) {
+        const int32_t last = f.group_end[first];
+        if (last > first) {
+            rows.assign(f.Li.begin() + f.Lp[last] + 1, f.Li.begin() + f.Lp[last + 1]);
+            std::sort(rows.begin(), rows.end());
+            for (int32_t k = first; k <= last; ++k) {
+                const int32_t begin = f.Lp[k] + 1, end = f.Lp[k + 1];
+                int32_t slot = begin;
+                for (int32_t i = k + 1; i <= last; ++i) place[i] = slot++;
+                for (int32_t i : rows) place[i] = slot++;
+                values.assign(f.Lx.begin() + begin, f.Lx.begin() + end);
+                for (int32_t p = begin; p < end; ++p) f.slot_of[p] = place[f.Li[p]];
+                for (int32_t p = begin; p < end; ++p) f.Lx[f.slot_of[p]] = values[p - begin];
+                slot = begin;
+                for (int32_t i = k + 1; i <= last; ++i) f.Li[slot++] = i;
+                for (int32_t i : rows) f.Li[slot++] = i;
+            }
+        }
+        first = last + 1;
+    }
+    f.grouped = true;
+}
+
+// Undo group_columns_, so that pivoting continues as if there was no replay.
+template <typename T>
+void AmdLuSolver::ungroup_columns_(Factors<T>& f) {
+    if (!f.grouped) return;
+    const std::vector<int32_t> rows = f.Li;
+    const std::vector<T> values = f.Lx;
+    for (std::size_t p = 0; p < rows.size(); ++p) {
+        f.Li[p] = rows[f.slot_of[p]];
+        f.Lx[p] = values[f.slot_of[p]];
+    }
+    f.grouped = false;
+}
+
+// Column k of the replay. `ready.wait(j)` returns when column j is ready, and
+// `ready.now(j)` tells whether it is. X[0..n) is zero before and after; X[n..2n)
+// is scratch. Returns false when the reused pivot is rejected.
+template <typename T, typename Ready>
 [[gnu::always_inline]] inline bool AmdLuSolver::replay_column_(Factors<T>& f, T* X, const T* values, T diag_gmin,
-                                 int32_t k, Wait wait) {
+                                 int32_t k, Ready ready) {
     const int32_t col = q_[k];
 
     // Scatter A(:,col) into X in pivot-step space (no DFS — rows fixed).
@@ -316,17 +460,52 @@ template <typename T, typename Wait>
 
     // Compute U(:,k) and update X using already-computed L columns, in the
     // stored topological (reach) order. Ui/Ux hold the U structure.
-    const int32_t up_beg = f.Up[k], up_end = f.Up[k + 1];
     // The last U entry is the diagonal U(k,k); the rest are above-diagonal.
-    for (int32_t up = up_beg; up < up_end - 1; ++up) {
+    const int32_t up_end = f.Up[k + 1] - 1;
+    const int32_t* const Lp = f.Lp.data();
+    const int32_t* const Li = f.Li.data();
+    const T* const Lx = f.Lx.data();
+    for (int32_t up = f.Up[k]; up < up_end;) {
         const int32_t j = f.Ui[up];  // pivot-step row of the U entry
-        wait(j);
-        const T ujk = X[j];
-        X[j] = T{};
-        f.Ux[up] = ujk;
-        // L(:,j): skip the unit diagonal (first entry).
-        for (int32_t p = f.Lp[j] + 1; p < f.Lp[j + 1]; ++p)
-            X[f.Li[p]] -= f.Lx[p] * ujk;
+        ready.wait(j);
+        // The columns of j's group that follow in U(:,k) and are ready.
+        int32_t count = 1;
+        const int32_t most = std::min(f.group_end[j] - j + 1, up_end - up);
+        while (count < most && f.Ui[up + count] == j + count && ready.now(j + count)) ++count;
+
+        const int32_t last = j + count - 1;
+        const int32_t* const rows = Li + Lp[last] + 1;
+        const int32_t size = Lp[last + 1] - Lp[last] - 1;
+        if (count == 1) {
+            const T ujk = X[j];
+            X[j] = T{};
+            f.Ux[up] = ujk;
+            const T* const column = Lx + Lp[j] + 1;
+            for (int32_t i = 0; i < size; ++i)
+                X[rows[i]] = minus_product(X[rows[i]], column[i], ujk);
+        } else {
+            // The rows of the group itself, one column after the other.
+            for (int32_t c = j; c <= last; ++c) {
+                const T u = X[c];
+                X[c] = T{};
+                f.Ux[up + c - j] = u;
+                const T* const column = Lx + Lp[c] + 1;
+                for (int32_t i = c + 1; i <= last; ++i)
+                    X[i] = minus_product(X[i], column[i - c - 1], u);
+            }
+            // The common rows, which are the last ones of each column.
+            T* const dense = X + n_;
+            for (int32_t i = 0; i < size; ++i) dense[i] = X[rows[i]];
+            const auto common = [&](int32_t c) { return Lx + Lp[c + 1] - size; };
+            const T* const u = f.Ux.data() + up;
+            int32_t c = 0;
+            for (; c + 4 <= count; c += 4)
+                subtract_columns(dense, size, common(j + c), common(j + c + 1), common(j + c + 2),
+                                 common(j + c + 3), u + c);
+            for (; c < count; ++c) subtract_column(dense, size, common(j + c), u[c]);
+            for (int32_t i = 0; i < size; ++i) X[rows[i]] = dense[i];
+        }
+        up += count;
     }
 
     // Diagonal pivot U(k,k) sits at pivot-step row k.
@@ -334,23 +513,23 @@ template <typename T, typename Wait>
     X[k] = T{};
     const double pivot_size = magnitude(ukk) * f.step_weight[k];
     double candmax = pivot_size;
-    for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
-        const double a = magnitude(X[f.Li[p]]) * f.step_weight[f.Li[p]];
+    for (int32_t p = Lp[k] + 1; p < Lp[k + 1]; ++p) {
+        const double a = magnitude(X[Li[p]]) * f.step_weight[Li[p]];
         if (a > candmax) candmax = a;
     }
 
     // Pivot-growth check: reject a tiny/zero reused pivot.
     if (ukk == T{} || pivot_size < pivot_tol_ * candmax) {
-        for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) X[f.Li[p]] = T{};
+        for (int32_t p = Lp[k] + 1; p < Lp[k + 1]; ++p) X[Li[p]] = T{};
         return false;
     }
 
     // Store the (last) diagonal U entry, then gather/divide L(:,k).
-    f.Ux[up_end - 1] = ukk;
+    f.Ux[up_end] = ukk;
     const auto divide = pivot_divider(ukk);
     // L(:,k): first entry is the unit diagonal (Lx==1, leave it).
-    for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
-        const int32_t i = f.Li[p];  // pivot-step row
+    for (int32_t p = Lp[k] + 1; p < Lp[k + 1]; ++p) {
+        const int32_t i = Li[p];  // pivot-step row
         f.Lx[p] = divide(X[i]);
         X[i] = T{};
     }
@@ -373,14 +552,15 @@ template <typename T, typename Wait>
 template <typename T>
 int32_t AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
                                       const T* values, T diag_gmin) {
+    if (!f.grouped) group_columns_(f);
     if (threads_ > 1) {
         if (!f.schedule) f.schedule = std::make_unique<ReplaySchedule>(f.Lp, f.Up, f.Ui);
         const int threads = f.schedule->useful_threads(threads_);
         if (threads > 1) return refactor_replay_parallel_(f, values, diag_gmin, threads);
     }
-    X.assign(n_, T{});
+    X.assign(2 * static_cast<std::size_t>(n_), T{});
     for (int32_t k = 0; k < n_; ++k)
-        if (!replay_column_(f, X.data(), values, diag_gmin, k, [](int32_t) {}))
+        if (!replay_column_(f, X.data(), values, diag_gmin, k, AllReady{}))
             return k;  // unstable — the caller pivots again from here.
     return n_;  // replay succeeded.
 }
@@ -393,8 +573,9 @@ template <typename T>
 int32_t AmdLuSolver::refactor_replay_parallel_(Factors<T>& f, const T* values, T diag_gmin,
                                                int threads) {
     f.thread_x.resize(static_cast<std::size_t>(threads));
+    const std::size_t size = 2 * static_cast<std::size_t>(n_);
     for (auto& x : f.thread_x)
-        if (static_cast<int32_t>(x.size()) != n_) x.assign(n_, T{});
+        if (x.size() != size) x.assign(size, T{});
     struct Pass {
         AmdLuSolver& solver;
         Factors<T>& f;
@@ -414,11 +595,9 @@ int32_t AmdLuSolver::refactor_replay_parallel_(Factors<T>& f, const T* values, T
                     if (k < rejected.load(std::memory_order_relaxed)) {
                         const bool accepted =
                             task.subtree
-                                ? solver.replay_column_(f, X, values, diag_gmin, k, [](int32_t) {})
-                                : solver.replay_column_(f, X, values, diag_gmin, k, [&](int32_t j) {
-                                      for (int spins = 0; !schedule.finished(j);)
-                                          ThreadTeam::pause(spins);
-                                  });
+                                ? solver.replay_column_(f, X, values, diag_gmin, k, AllReady{})
+                                : solver.replay_column_(f, X, values, diag_gmin, k,
+                                                        WaitForColumns{schedule});
                         if (!accepted) {
                             int32_t first = rejected.load(std::memory_order_relaxed);
                             while (k < first && !rejected.compare_exchange_weak(first, k)) {}
@@ -569,7 +748,7 @@ void AmdLuSolver::solve_(const Factors<T>& f, std::vector<T>& x, T* rhs) {
         // L(j,j) == 1 (first entry); skip division.
         T xj = x[j];
         for (int32_t p = f.Lp[j] + 1; p < f.Lp[j + 1]; ++p)
-            x[f.Li[p]] -= f.Lx[p] * xj;
+            x[f.Li[p]] = minus_product(x[f.Li[p]], f.Lx[p], xj);
     }
 
     // Backward solve U y = (forward result). U(j,j) is the last entry of col j.
@@ -578,7 +757,7 @@ void AmdLuSolver::solve_(const Factors<T>& f, std::vector<T>& x, T* rhs) {
         x[j] /= diag;
         T xj = x[j];
         for (int32_t p = f.Up[j]; p < f.Up[j + 1] - 1; ++p)
-            x[f.Ui[p]] -= f.Ux[p] * xj;
+            x[f.Ui[p]] = minus_product(x[f.Ui[p]], f.Ux[p], xj);
     }
 
     // x now holds y in pivot-step / column-elimination order: y[k] is the
@@ -602,15 +781,17 @@ void AmdLuSolver::solve_transposed_(const Factors<T>& f, std::vector<T>& x,
     for (int32_t j = 0; j < n; ++j) {
         T xj = x[j];
         for (int32_t p = f.Up[j]; p < f.Up[j + 1] - 1; ++p)
-            xj -= f.Ux[p] * x[f.Ui[p]];
+            xj = minus_product(xj, f.Ux[p], x[f.Ui[p]]);
         x[j] = xj / f.Ux[f.Up[j + 1] - 1];
     }
 
     // Backward solve L^T w = s: row j of L^T is column j of L (unit diagonal).
     for (int32_t j = n - 1; j >= 0; --j) {
         T xj = x[j];
-        for (int32_t p = f.Lp[j] + 1; p < f.Lp[j + 1]; ++p)
-            xj -= f.Lx[p] * x[f.Li[p]];
+        for (int32_t p = f.Lp[j] + 1; p < f.Lp[j + 1]; ++p) {
+            const int32_t slot = f.grouped ? f.slot_of[p] : p;  // the order of the sum
+            xj = minus_product(xj, f.Lx[slot], x[f.Li[slot]]);
+        }
         x[j] = xj;
     }
 

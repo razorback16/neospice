@@ -73,6 +73,9 @@ public:
     const std::vector<int32_t>& int_to_ext_rows() const { return int_to_ext_row_; }
     const std::vector<int32_t>& int_to_ext_cols() const { return int_to_ext_col_; }
     void add_diag_gmin(double gmin);
+    // The size from which a real matrix is ordered on compact arrays, and its
+    // reused pivots are tested on the packed ones.
+    void set_compact_ordering_from(int32_t size) { compact_from_ = size; }
 
     // --- Solve ---
     void solve(double* rhs, double* solution,
@@ -173,6 +176,7 @@ private:
     } packed_;
     // Some fill-in may hold a value of an earlier factorization or gmin.
     bool fillins_dirty_ = false;
+    int32_t compact_from_ = 100;
 
     // --- Thresholds ---
     double rel_threshold_ = config::DEFAULT_THRESHOLD;
@@ -216,7 +220,10 @@ private:
 
     // --- Factor internals ---
     void pack();
-    SparseError factor_packed();
+    // With `check_pivots`, stops with reused_pivot_rejected_ set at the first
+    // pivot that order_and_factor() would not reuse.
+    SparseError factor_packed(bool check_pivots = false);
+    bool reused_pivot_rejected_ = false;
     SparseError factor_complex();
     void reset_active_part();
     MatrixElement** active_in_row(int32_t row);
@@ -240,6 +247,11 @@ private:
     void real_row_col_elimination(MatrixElement* pivot);
     void complex_row_col_elimination(MatrixElement* pivot);
     void update_markowitz_numbers(MatrixElement* pivot);
+    static long markowitz_product(int32_t row_count, int32_t col_count);
+    // The pivots and factors of order_and_factor() from `step` on, for a real
+    // matrix, without moving list elements at each pivot (order.cpp).
+    friend class CompactOrdering;
+    SparseError order_compact(int32_t step, bool diag_pivoting);
     MatrixElement* create_fillin(int32_t row, int32_t col);
     SparseError matrix_is_singular(int32_t step);
     SparseError zero_pivot(int32_t step);

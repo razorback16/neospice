@@ -57,6 +57,8 @@ add_executable(neospice_tests
     unit/test_neo_solver.cpp
     unit/test_parallel_load.cpp
     unit/test_replay_threads.cpp
+    unit/test_replay_groups.cpp
+    unit/test_compact_ordering.cpp
     unit/test_amd_lu.cpp
     unit/test_solver_select.cpp
     unit/test_resistor.cpp
