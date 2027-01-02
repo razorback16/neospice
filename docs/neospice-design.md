@@ -91,6 +91,17 @@ for the columns that they need. Both use the `ThreadTeam` of the calling thread.
 [Threads in one simulation](parallel-studies.md#threads-in-one-simulation) for use and
 measurements.
 
+## Kept results of BSIM loads
+
+BSIM3 (3.2 and 3.3) and BSIM4 loads keep two sets of results in the instance with the
+inputs that they came from (`LoadMemo` in `src/devices/load_memo.hpp`): the static part
+of the load, and the values that depend only on the bulk voltage. A load with the same
+bits in every input takes them back. This happens often, because limiting and
+convergence stop most transistors of a digital circuit at the same voltages. The
+temperature routine, which follows every parameter change, clears both. Instances with
+a non-quasi-static model always compute the static part. This is not the `bypass` of
+Berkeley SPICE, which accepts inputs within a tolerance and changes the results.
+
 ## Repeated and parallel studies
 
 [Parallel sweeps](parallel-studies.md) give each job its own parsed circuit,

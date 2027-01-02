@@ -212,6 +212,8 @@ double Nvtmrsd, Nvtmrsswd, Nvtmrsswgd;
 double vs, Fsevl, dvs_dVg, dvs_dVd, dvs_dVb, dFsevl_dVg, dFsevl_dVd, dFsevl_dVb;
 double vgdx, vgsx, epssub, toxe, epsrox;
 struct bsim4SizeDependParam *pParam;
+bool keepStatic;
+std::array<double, 12> staticInput;
 int ByPass, ChargeComputationNeeded, error, Check, Check1, Check2;
 
 double m;
@@ -674,6 +676,24 @@ for (; model != NULL; model = NULL)
           vbs_jct = (!here->BSIM4v7rbodyMod) ? vbs : vsbs;
           vbd_jct = (!here->BSIM4v7rbodyMod) ? vbd : vdbd;
 
+          /* neospice: with the voltages of the last load, its static results hold.
+             The NQS model also writes states there, so it always runs. */
+          keepStatic = !here->BSIM4v7trnqsMod && !here->BSIM4v7acnqsMod;
+          staticInput = {vds, vgs, vbs, vges, vgms, vdbs, vsbs,
+              vses, vdes, ckt->CKTgmin, ckt->CKTtemp, (double)ChargeComputationNeeded};
+          if (keepStatic && here->neoStaticMemo.matches(staticInput))
+          {   const auto &kept = here->neoStaticMemo.result;
+              cdrain = kept[0];
+              qgate = kept[1];
+              qbulk = kept[2];
+              qdrn = kept[3];
+              if (ChargeComputationNeeded)
+              {   *(ckt->CKTstate0 + here->BSIM4v7qbs) = kept[4];
+                  *(ckt->CKTstate0 + here->BSIM4v7qbd) = kept[5];
+              }
+              goto staticDone;
+          }
+
           /* Source/drain junction diode DC model begins */
           Nvtms = model->BSIM4v7vtm * model->BSIM4v7SjctEmissionCoeff;
 /*          if ((here->BSIM4v7Aseff <= 0.0) && (here->BSIM4v7Pseff <= 0.0))
@@ -885,6 +905,20 @@ for (; model != NULL; model = NULL)
           Nvtmrsswgd = model->BSIM4v7vtm0 * model->BSIM4v7njtsswgdtemp;
           Nvtmrsd = model->BSIM4v7vtm0 * model->BSIM4v7njtsdtemp;
 
+          /* neospice: without trap-assisted currents the sums below add zeros, which
+             do not change a nonzero value (at 0 V they add +0). Their exponentials are
+             finite when the temperatures and voltages in them are positive. */
+          if (here->BSIM4v7SjctTempRevSatCur != 0.0 || here->BSIM4v7SswTempRevSatCur != 0.0
+              || here->BSIM4v7SswgTempRevSatCur != 0.0 || here->BSIM4v7DjctTempRevSatCur != 0.0
+              || here->BSIM4v7DswTempRevSatCur != 0.0 || here->BSIM4v7DswgTempRevSatCur != 0.0
+              || here->BSIM4v7gbs == 0.0 || (here->BSIM4v7cbs == 0.0 && vbs_jct != 0.0)
+              || here->BSIM4v7gbd == 0.0 || (here->BSIM4v7cbd == 0.0 && vbd_jct != 0.0)
+              || !(Nvtmrss > 0.0 && Nvtmrssws > 0.0 && Nvtmrsswgs > 0.0
+                   && Nvtmrsd > 0.0 && Nvtmrsswd > 0.0 && Nvtmrsswgd > 0.0
+                   && model->BSIM4v7vtss > 0.0 && model->BSIM4v7vtsd > 0.0
+                   && model->BSIM4v7vtssws > 0.0 && model->BSIM4v7vtsswd > 0.0
+                   && model->BSIM4v7vtsswgs > 0.0 && model->BSIM4v7vtsswgd > 0.0))
+          {
         if ((model->BSIM4v7vtss - vbs_jct) < (model->BSIM4v7vtss * 1e-3))
         { T9 = 1.0e3; 
           T0 = - vbs_jct / Nvtmrss * T9;
@@ -974,7 +1008,8 @@ for (; model != NULL; model = NULL)
                                   + here->BSIM4v7DswgTempRevSatCur * dT6_dVb; 
           here->BSIM4v7cbd -= here->BSIM4v7DjctTempRevSatCur * (T2 - 1.0) 
                                   + here->BSIM4v7DswTempRevSatCur * (T4 - 1.0)
-                                  + here->BSIM4v7DswgTempRevSatCur * (T6 - 1.0); 
+                                  + here->BSIM4v7DswgTempRevSatCur * (T6 - 1.0);
+          }
 
           /* End of diode DC model */
 
@@ -1010,6 +1045,30 @@ for (; model != NULL; model = NULL)
            }
 
 
+          Leff = pParam->BSIM4v7leff;
+          Vtm = model->BSIM4v7vtm;
+          Vtm0 = model->BSIM4v7vtm0;
+          V0 = pParam->BSIM4v7vbi - pParam->BSIM4v7phi;
+          dPhis_dVb = -1.0;
+          { const std::array<double, 2> bulkInput = {Vbs, ckt->CKTtemp};
+          if (here->neoBulkMemo.matches(bulkInput))
+          {   const auto &kept = here->neoBulkMemo.result;
+              Vbseff = kept[0];
+              dVbseff_dVb = kept[1];
+              Phis = kept[2];
+              sqrtPhis = kept[3];
+              dsqrtPhis_dVb = kept[4];
+              Xdep = kept[5];
+              dXdep_dVb = kept[6];
+              Theta0 = kept[7];
+              dTheta0_dVb = kept[8];
+              Delt_vth = kept[9];
+              dDelt_vth_dVb = kept[10];
+              T2 = kept[11];
+              dT2_dVb = kept[12];
+          }
+          else
+          {
           T0 = Vbs - here->BSIM4v7vbsc - 0.001;
           T1 = sqrt(T0 * T0 - 0.004 * here->BSIM4v7vbsc);
           if (T0 >= 0.0)
@@ -1037,13 +1096,9 @@ for (; model != NULL; model = NULL)
           dXdep_dVb = (pParam->BSIM4v7Xdep0 / pParam->BSIM4v7sqrtPhi)
                     * dsqrtPhis_dVb;
 
-          Leff = pParam->BSIM4v7leff;
-          Vtm = model->BSIM4v7vtm;
-          Vtm0 = model->BSIM4v7vtm0;
 
           /* Vth Calculation */
           T3 = sqrt(Xdep);
-          V0 = pParam->BSIM4v7vbi - pParam->BSIM4v7phi;
 
           T0 = pParam->BSIM4v7dvt2 * Vbseff;
           if (T0 >= - 0.5)
@@ -1106,6 +1161,8 @@ for (; model != NULL; model = NULL)
           T0 = pParam->BSIM4v7dvt0w * T5;
           T2 = T0 * V0;
           dT2_dVb = pParam->BSIM4v7dvt0w * dT5_dVb * V0;
+              here->neoBulkMemo.keep(bulkInput, {Vbseff, dVbseff_dVb, Phis, sqrtPhis, dsqrtPhis_dVb, Xdep, dXdep_dVb, Theta0, dTheta0_dVb, Delt_vth, dDelt_vth_dVb, T2, dT2_dVb});
+          } }
 
           TempRatio =  ckt->CKTtemp / model->BSIM4v7tnom - 1.0;
           T0 = sqrt(1.0 + pParam->BSIM4v7lpe0 / Leff);
@@ -3959,6 +4016,11 @@ finished:
               }
           }
 
+
+          if (keepStatic)
+              here->neoStaticMemo.keep(staticInput, {cdrain, qgate, qbulk, qdrn,
+                  *(ckt->CKTstate0 + here->BSIM4v7qbs), *(ckt->CKTstate0 + here->BSIM4v7qbd)});
+staticDone:
 
           /*
            *  check convergence

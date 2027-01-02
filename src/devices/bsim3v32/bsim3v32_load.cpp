@@ -140,6 +140,8 @@ double dQsub0_dVd, dQsub0_dVb;
 double m;
 
 struct bsim3v32SizeDependParam *pParam;
+bool keepStatic;
+std::array<double, 6> staticInput;
 int ByPass, Check, ChargeComputationNeeded, error;
 
 ScalingFactor = 1.0e-9;
@@ -342,6 +344,24 @@ for (; model != NULL; model = NULL)
           vgd = vgs - vds;
           vgb = vgs - vbs;
 
+          /* neospice: with the voltages of the last load, its static results hold.
+             The NQS model also writes states there, so it always runs. */
+          keepStatic = !here->BSIM3v32nqsMod;
+          staticInput = {vds, vgs, vbs, ckt->CKTgmin, ckt->CKTtemp,
+              (double)ChargeComputationNeeded};
+          if (keepStatic && here->neoStaticMemo.matches(staticInput))
+          {   const auto &kept = here->neoStaticMemo.result;
+              cdrain = kept[0];
+              qgate = kept[1];
+              qbulk = kept[2];
+              qdrn = kept[3];
+              if (ChargeComputationNeeded)
+              {   *(ckt->CKTstate0 + here->BSIM3v32qbs) = kept[4];
+                  *(ckt->CKTstate0 + here->BSIM3v32qbd) = kept[5];
+              }
+              goto staticDone;
+          }
+
           /* Source/drain junction diode DC model begins */
           Nvtm = model->BSIM3v32vtm * model->BSIM3v32jctEmissionCoeff;
           /* acm model */
@@ -493,6 +513,29 @@ for (; model != NULL; model = NULL)
               Vbs = vbd;
           }
 
+          Leff = pParam->BSIM3v32leff;
+          Vtm = model->BSIM3v32vtm;
+          V0 = pParam->BSIM3v32vbi - pParam->BSIM3v32phi;
+          { const std::array<double, 2> bulkInput = {Vbs, ckt->CKTtemp};
+          if (here->neoBulkMemo.matches(bulkInput))
+          {   const auto &kept = here->neoBulkMemo.result;
+              Vbseff = kept[0];
+              dVbseff_dVb = kept[1];
+              Phis = kept[2];
+              dPhis_dVb = kept[3];
+              sqrtPhis = kept[4];
+              dsqrtPhis_dVb = kept[5];
+              Xdep = kept[6];
+              dXdep_dVb = kept[7];
+              Theta0 = kept[8];
+              dTheta0_dVb = kept[9];
+              Delt_vth = kept[10];
+              dDelt_vth_dVb = kept[11];
+              T2 = kept[12];
+              dT2_dVb = kept[13];
+          }
+          else
+          {
           T0 = Vbs - pParam->BSIM3v32vbsc - 0.001;
           T1 = sqrt(T0 * T0 - 0.004 * pParam->BSIM3v32vbsc);
           Vbseff = pParam->BSIM3v32vbsc + 0.5 * (T0 + T1);
@@ -518,11 +561,8 @@ for (; model != NULL; model = NULL)
           dXdep_dVb = (pParam->BSIM3v32Xdep0 / pParam->BSIM3v32sqrtPhi)
                     * dsqrtPhis_dVb;
 
-          Leff = pParam->BSIM3v32leff;
-          Vtm = model->BSIM3v32vtm;
 /* Vth Calculation */
           T3 = sqrt(Xdep);
-          V0 = pParam->BSIM3v32vbi - pParam->BSIM3v32phi;
 
           T0 = pParam->BSIM3v32dvt2 * Vbseff;
           if (T0 >= - 0.5)
@@ -583,6 +623,8 @@ for (; model != NULL; model = NULL)
           T0 = pParam->BSIM3v32dvt0w * T2;
           T2 = T0 * V0;
           dT2_dVb = pParam->BSIM3v32dvt0w * dT2_dVb * V0;
+              here->neoBulkMemo.keep(bulkInput, {Vbseff, dVbseff_dVb, Phis, dPhis_dVb, sqrtPhis, dsqrtPhis_dVb, Xdep, dXdep_dVb, Theta0, dTheta0_dVb, Delt_vth, dDelt_vth_dVb, T2, dT2_dVb});
+          } }
 
           TempRatio =  ckt->CKTtemp / model->BSIM3v32tnom - 1.0;
           T0 = sqrt(1.0 + pParam->BSIM3v32nlx / Leff);
@@ -2720,6 +2762,11 @@ finished:
                   here->BSIM3v32capbd = T0 + T1;
               }
           }
+
+          if (keepStatic)
+              here->neoStaticMemo.keep(staticInput, {cdrain, qgate, qbulk, qdrn,
+                  *(ckt->CKTstate0 + here->BSIM3v32qbs), *(ckt->CKTstate0 + here->BSIM3v32qbd)});
+staticDone:
 
           /*
            *  check convergence

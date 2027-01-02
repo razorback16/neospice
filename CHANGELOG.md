@@ -22,6 +22,10 @@ Notable changes per release. Dates are year-month-day.
   column with several neighbouring columns at once when they have the same rows. An AC
   analysis of a 48×48 diode-RC grid takes less than half the time, and a transient
   analysis of a 10,000-diode grid too. Results have the same bits as before.
+- Circuits with BSIM3 and BSIM4 transistors are faster, for example inverter chains
+  by 10 to 20 percent. A load takes its last results again when its inputs have the
+  same bits, and leaves out leakage currents whose coefficients are zero. Results
+  have the same bits as before.
 - AC, noise, pole-zero and transfer function analyses of large circuits with
   semiconductors start faster. Each device filled an array as large as the circuit
   before the analysis; now they share one. Results have the same bits as before.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "devices/load_memo.hpp"
 #include "core/matrix.hpp"
 
 #ifndef NSTATVARS
@@ -566,6 +567,9 @@ struct BSIM4v5Instance {
         double **BSIM4v5nVar;
 #endif /* NONOISE */
 
+
+    LoadMemo<12, 6> neoStaticMemo;   // the static part of a load
+    LoadMemo<2, 13> neoBulkMemo;     // the values that depend only on Vbs
 };
 
 struct bsim4v5SizeDependParam

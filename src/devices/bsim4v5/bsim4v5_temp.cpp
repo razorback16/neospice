@@ -353,6 +353,8 @@ int Size_Not_Found, i;
          for (here = BSIM4v5instances(model); here != NULL;
               here = BSIM4v5nextInstance(here))
             {
+              here->neoStaticMemo.valid = here->neoBulkMemo.valid = false;
+
               pSizeDependParamKnot = model->pSizeDependParamKnot;
               Size_Not_Found = 1;
               while ((pSizeDependParamKnot != NULL) && Size_Not_Found)

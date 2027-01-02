@@ -425,7 +425,8 @@ int Fatal_Flag = 0;
          /* loop through all the instances of the model */
          for (here = BSIM4instances(model); here != NULL;
               here = BSIM4nextInstance(here))
-     {    pSizeDependParamKnot = model->pSizeDependParamKnot;
+     {    here->neoStaticMemo.valid = here->neoBulkMemo.valid = false;
+          pSizeDependParamKnot = model->pSizeDependParamKnot;
           Size_Not_Found = 1;
           while ((pSizeDependParamKnot != NULL) && Size_Not_Found)
           {   if ((here->BSIM4l == pSizeDependParamKnot->Length)
