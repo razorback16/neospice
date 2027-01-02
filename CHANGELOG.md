@@ -35,6 +35,8 @@ Notable changes per release. Dates are year-month-day.
   by 10 to 20 percent. A load takes its last results again when its inputs have the
   same bits, and leaves out leakage currents whose coefficients are zero. Results
   have the same bits as before.
+- Netlists load faster: a file with 40,000 elements takes about a third less time. The
+  circuit and its results are the same.
 - AC, noise, pole-zero and transfer function analyses of large circuits with
   semiconductors start faster. Each device filled an array as large as the circuit
   before the analysis; now they share one. Results have the same bits as before.

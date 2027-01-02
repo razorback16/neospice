@@ -11,7 +11,7 @@ namespace neospice {
 // 47's expanded deck spells differently (frontend/subckt.c): a model name,
 // which modtranslate() writes as "x1:x2:name", or an instance name named on
 // another card (an A card's %vnam source, a controlling source), which
-// translate_inst_name() writes as "v.x1.v.x2.name". `prefix` is the length of
+// translate_inst_name() writes as "v.x1.x2.name". `prefix` is the length of
 // the instance prefix in the token ("x1.x2"). Only the `--dump-stage expand`
 // listing reads it.
 struct ListingRef {
@@ -54,7 +54,7 @@ struct TokenizedLine {
     // the group: x1 (s1, top level) calling x2 (s2, top level) gives
     // a.x1.x2.a1; x2 calling a .subckt nested in s2 gives a.x1.x2.a.x3.a1.
     // Empty for one group and for a top-level card. See
-    // event::mif_instance_name.
+    // expanded_instance_name() in devices/instance_name.hpp.
     std::vector<std::uint32_t> name_groups;
 };
 

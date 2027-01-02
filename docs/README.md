@@ -11,7 +11,7 @@ Python, C++, the CLI, or JavaScript.
 | Draw and simulate in the browser | [Circuit Lab](circuit-lab.md) |
 | Build circuits in Python or C++ | [Programmatic circuits](programmatic-hierarchy-api.md) |
 | Check analyses and models | [Capabilities](capabilities.md) · [Support matrix](support-matrix.md) |
-| Read release changes | [Changelog](../CHANGELOG.md), [0.3 releases](release-0.3.md), [0.2.0 release](release-0.2.md) |
+| Read release changes | [Changelog](../CHANGELOG.md), [0.4 release](release-0.4.md), [0.3 releases](release-0.3.md), [0.2.0 release](release-0.2.md) |
 
 ## Simulation workflows
 

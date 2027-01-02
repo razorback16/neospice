@@ -141,7 +141,7 @@ for `pwrs`, the PSpice definition of the function.
   earlier analysis. [Detail](#xspice-analog-code-models).
 - **TXL and CPL lines.** Time overflow after 2.1 ms, a transient that does not start
   from the operating point, history kept between runs, a wrong resistor
-  value and a dropped `LEN`. [Detail](#transmission-lines).
+  value and a dropped `LEN`. [Detail](#input-errors).
 - **PWL with an odd value count.** The segment that ends at the last time
   reads the coefficient past the vector: 47 reads a heap size field there (a
   denormal); neospice reads 0.
@@ -194,7 +194,7 @@ neospice stops with an error. It never runs these with a different meaning.
 - RF ports (`portnum`, `pwr`, `freq` on a V card).
 - A B source that uses `hertz` in `.ac`.
 - `.ac`, `.noise`, `.pz` and AC gradients of a circuit with a TXL or CPL line
-  ([detail](#transmission-lines)).
+  ([detail](#input-errors)).
 - TEMPER expressions on LTRA, URC, TXL and CPL models, and an L card with a TEMPER expression
   in PSpice mode.
 - A model `VERSION` or `LEVEL` that
