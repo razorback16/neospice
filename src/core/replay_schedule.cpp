@@ -6,6 +6,7 @@ namespace neospice {
 namespace {
 // In updates of one entry, each about a nanosecond.
 constexpr int64_t kWorkPerThread = 30'000;
+constexpr int64_t kColdWork = 400'000;  // the least for helpers that are asleep
 constexpr int64_t kColumnWork = 20;  // the work of a column besides its updates
 constexpr int64_t kTasks = 64;
 }  // namespace
@@ -71,7 +72,8 @@ ReplaySchedule::ReplaySchedule(const std::vector<int32_t>& Lp, const std::vector
     for (int32_t k = 0; k < n; ++k) finished_[k].store(0, std::memory_order_relaxed);
 }
 
-int ReplaySchedule::useful_threads(int threads) const {
+int ReplaySchedule::useful_threads(int threads, bool warm) const {
+    if (!warm && work_ < kColdWork) return 1;
     return static_cast<int>(std::clamp<int64_t>(work_ / kWorkPerThread, 1, threads));
 }
 

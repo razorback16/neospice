@@ -2,6 +2,8 @@
 #include "api/neospice.hpp"
 #include "core/thread_team.hpp"
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 
 #include <atomic>
 #include <cstring>
@@ -143,4 +145,23 @@ TEST(ThreadTeam, EachJobEndsWithItsWorkDone) {
         }
         ASSERT_EQ(4950, work.sum.load());
     }
+}
+
+TEST(ThreadTeam, IsWarmOnlyShortlyAfterWork) {
+    // The thread may lose its core between two lines, so each has a few tries.
+    const auto soon = [](auto&& work) {
+        for (int k = 0; k < 100; ++k) {
+            work();
+            if (ThreadTeam::is_warm()) return true;
+        }
+        return false;
+    };
+    std::thread([&] {
+        EXPECT_FALSE(ThreadTeam::is_warm());
+        EXPECT_TRUE(soon([] { ThreadTeam::had_work(); }));
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        EXPECT_FALSE(ThreadTeam::is_warm());
+        auto& team = ThreadTeam::of_this_thread(1);
+        EXPECT_TRUE(soon([&] { ThreadTeam::Job job(team, 1, [](void*) {}, nullptr); }));
+    }).join();
 }

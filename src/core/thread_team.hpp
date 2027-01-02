@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <thread>
@@ -7,9 +8,10 @@
 
 namespace neospice {
 
-/// Helper threads of one simulation. They wait between two jobs without
-/// sleeping at once, because a Newton loop starts a job every few microseconds
-/// to milliseconds.
+/// Helper threads of one simulation. After a job they stay awake for a short
+/// time, because a Newton loop often starts the next one within microseconds.
+/// They do not stay awake longer, because cores that only wait make the working
+/// core slower, by more than a tenth on some computers.
 class ThreadTeam {
 public:
     /// The team of the calling thread with at least `helpers` helpers. It
@@ -38,6 +40,12 @@ public:
     /// The threads, up to `threads`, worth using for work that takes one thread
     /// `seconds`. Starting one costs up to about 50 microseconds.
     static int worthwhile(double seconds, int threads);
+
+    /// True when the calling thread had work for a team, or called had_work(),
+    /// so recently that the next job finds the helpers awake, or would have.
+    static bool is_warm();
+    /// To call after work that a team could have done.
+    static void had_work();
 
     /// A pause in a loop that waits for another thread.
     static void pause(int& spins);

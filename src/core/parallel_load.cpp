@@ -12,17 +12,16 @@ constexpr int64_t kGroupCost = 20'000;   // a group is long compared with a hand
 constexpr int64_t kMinimumCost = 60'000;  // below this, one thread is as fast
 }  // namespace
 
-void ParallelLoad::plan(const std::vector<Device*>& order) {
+// False when the devices are too few.
+bool ParallelLoad::plan(const std::vector<Device*>& order) {
+    if (order.data() == small_order_ && order.size() == small_size_) return false;
     group_count_ = 0;
     parallel_groups_.clear();
     parallel_cost_ = 0;
     int64_t group_cost = 0;
     for (std::size_t i = 0; i < order.size(); ++i) {
         const int cost = order[i]->parallel_load_cost();
-        if (cost < 0) {
-            parallel_cost_ = 0;
-            return;
-        }
+        if (cost < 0) return false;  // not ready yet
         const bool parallel = cost > 0;
         if (group_count_ == 0 || groups_[group_count_ - 1]->parallel != parallel ||
             (parallel && group_cost >= kGroupCost)) {
@@ -38,6 +37,10 @@ void ParallelLoad::plan(const std::vector<Device*>& order) {
         group_cost += cost;
         parallel_cost_ += cost;
     }
+    if (parallel_cost_ >= kMinimumCost && parallel_groups_.size() >= 2) return true;
+    small_order_ = order.data();
+    small_size_ = order.size();
+    return false;
 }
 
 // Take parallel group k, if it is the next one.
@@ -85,8 +88,7 @@ void ParallelLoad::help() {
 bool ParallelLoad::run(const std::vector<Device*>& order, int threads,
                        const std::vector<double>& solution, NumericMatrix& mat,
                        OneBasedEvalArrays& arrays) {
-    plan(order);
-    if (parallel_cost_ < kMinimumCost || parallel_groups_.size() < 2) return false;
+    if (!plan(order)) return false;
 
     order_ = &order;
     solution_ = &solution;

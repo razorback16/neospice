@@ -19,8 +19,10 @@ public:
     ReplaySchedule(const std::vector<int32_t>& Lp, const std::vector<int32_t>& Up,
                    const std::vector<int32_t>& Ui);
 
-    /// The threads worth using of `threads`.
-    int useful_threads(int threads) const;
+    /// The threads worth using of `threads`. When the helpers are asleep
+    /// (`warm` is false), a short factorization is for one thread: to wake them,
+    /// and to get the factors back from their caches, takes longer than it saves.
+    int useful_threads(int threads, bool warm) const;
 
     struct Task {
         int32_t begin, end;  // in columns()

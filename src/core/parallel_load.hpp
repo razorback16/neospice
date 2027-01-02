@@ -35,7 +35,7 @@ private:
         std::exception_ptr error;
         std::atomic<bool> done{false};
     };
-    void plan(const std::vector<Device*>& order);
+    bool plan(const std::vector<Device*>& order);
     bool claim(std::size_t k);
     bool record_next(NumericMatrix& recorder, OneBasedEvalArrays& arrays);
     void help();
@@ -44,6 +44,10 @@ private:
     std::size_t group_count_ = 0;
     std::vector<std::size_t> parallel_groups_;
     int64_t parallel_cost_ = 0;
+    // The list that was last found too small, so that it is not planned again at
+    // every load. One thread is always correct, also if the list changed since.
+    Device* const* small_order_ = nullptr;
+    std::size_t small_size_ = 0;
     std::vector<StampLog> logs_;
 
     // The current pass.

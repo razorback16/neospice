@@ -155,3 +155,20 @@ TEST(ReplayThreads, TheScheduleHasEachColumnOnceAfterTheColumnsItNeeds) {
     EXPECT_EQ(static_cast<std::size_t>(n), schedule.columns().size());
     EXPECT_GT(schedule.tasks().size(), 10u);
 }
+
+// Full L and U of n columns, about n^3/3 updates.
+TEST(ReplayThreads, AShortFactorizationHasThreadsOnlyWhileTheHelpersAreAwake) {
+    const auto full = [](int n) {
+        std::vector<int32_t> Lp{0}, Up{0}, Ui;
+        for (int k = 0; k < n; ++k) {
+            Lp.push_back(Lp.back() + n - k);
+            for (int j = 0; j <= k; ++j) Ui.push_back(j);
+            Up.push_back(static_cast<int32_t>(Ui.size()));
+        }
+        return ReplaySchedule(Lp, Up, Ui);
+    };
+    EXPECT_EQ(1, full(20).useful_threads(4, true));
+    EXPECT_EQ(4, full(80).useful_threads(4, true));
+    EXPECT_EQ(1, full(80).useful_threads(4, false));
+    EXPECT_EQ(4, full(150).useful_threads(4, false));
+}

@@ -19,7 +19,14 @@ long process_id() {
     return static_cast<long>(getpid());
 #endif
 }
+
+using Clock = std::chrono::steady_clock;
+constexpr auto kAwake = std::chrono::microseconds(200);
+thread_local Clock::time_point last_work{};
 }  // namespace
+
+bool ThreadTeam::is_warm() { return Clock::now() - last_work < kAwake; }
+void ThreadTeam::had_work() { last_work = Clock::now(); }
 
 int ThreadTeam::worthwhile(double seconds, int threads) {
     constexpr double kSecondsPerThread = 150e-6;
@@ -80,8 +87,9 @@ ThreadTeam::~ThreadTeam() {
 
 void ThreadTeam::helper(int index, uint64_t seen) {
     for (;;) {
+        const auto idle_since = Clock::now();
         for (int spins = 0; generation_.load() == seen;) {
-            if (spins < 20000) {
+            if (Clock::now() - idle_since < kAwake) {
                 pause(spins);
             } else {
                 ++sleepers_;
@@ -110,6 +118,7 @@ ThreadTeam::Job::Job(ThreadTeam& team, int helpers, void (*work)(void*), void* c
 ThreadTeam::Job::~Job() {
     team_.open_ = false;
     for (int spins = 0; team_.inside_.load() != 0;) pause(spins);
+    had_work();
 }
 
 #endif

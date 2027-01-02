@@ -195,7 +195,9 @@ Elapsed simulation time in milliseconds on an Apple M3 Ultra (best of three to s
 | 24×24 diode-RC grid, transient | 54 | 51 | 50 | 50 |
 
 Small circuits do not gain, and a load or factorization that is too short stays on
-one thread. More than eight threads gave little or nothing here. For many samples
+one thread. So does a short factorization that comes long after other threaded work:
+the helper threads sleep after 200 µs, because waiting cores slow down the working
+one, and to wake them takes longer than they would save. More than eight threads gave little or nothing here. For many samples
 of a small circuit, use a sweep.
 
 ## Concurrency scope

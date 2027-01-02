@@ -555,13 +555,14 @@ int32_t AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
     if (!f.grouped) group_columns_(f);
     if (threads_ > 1) {
         if (!f.schedule) f.schedule = std::make_unique<ReplaySchedule>(f.Lp, f.Up, f.Ui);
-        const int threads = f.schedule->useful_threads(threads_);
+        const int threads = f.schedule->useful_threads(threads_, ThreadTeam::is_warm());
         if (threads > 1) return refactor_replay_parallel_(f, values, diag_gmin, threads);
     }
     X.assign(2 * static_cast<std::size_t>(n_), T{});
     for (int32_t k = 0; k < n_; ++k)
         if (!replay_column_(f, X.data(), values, diag_gmin, k, AllReady{}))
             return k;  // unstable — the caller pivots again from here.
+    if (threads_ > 1) ThreadTeam::had_work();
     return n_;  // replay succeeded.
 }
 
