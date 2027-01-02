@@ -236,6 +236,10 @@ neospice stops with an error. It never runs these with a different meaning.
   neospice uses the coefficient as the constant term. 47 rejects it: its
   `spice2poly` model needs at least two (`xspice/icm/spice2poly/icm_spice2poly/ifspec.ifs:62-68`,
   `xspice/mif/mifmpara.c:154-161`). [Detail](#names-and-nodes-on-device-cards).
+- **Names of `POLY` source currents.** 47 turns the source into a `spice2poly`
+  device and writes its current as `i(a$poly$e1)`; neospice writes `i(e1)`. The
+  instance part of a nested name is the same in both
+  (`i(a$poly$e.x1.e.x2.e1)` and `i(e.x1.e.x2.e1)`). The values are the same.
 - **Analog OPtran source breakpoints.** 47's OPtran runs the source accept at
   time 0 (`optran.c:449`, `vsrcacct.c:58-63,136-145`); the analog OPtran does
   not, so the transient starts without those breakpoints.
