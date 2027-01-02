@@ -38,6 +38,27 @@ void SparseMatrix::solve(double* rhs, double* solution,
     for (int32_t i = size; i > 0; i--)
         inter[i] = rhs[int_to_ext_row_[i]];
 
+    if (packed_.holds_factors) {
+        const Packed& f = packed_;
+        for (int32_t i = 1; i <= size; i++) {
+            double temp;
+            if ((temp = inter[i]) != 0.0) {
+                inter[i] = (temp *= f.diag[i]);
+                for (int32_t p = f.l_ptr[i]; p < f.l_ptr[i + 1]; ++p)
+                    inter[f.l_row[p]] -= temp * f.l[p];
+            }
+        }
+        for (int32_t i = size; i > 0; i--) {
+            double temp = inter[i];
+            for (int32_t p = f.u_ptr[i]; p < f.u_ptr[i + 1]; ++p)
+                temp -= f.u[p] * inter[f.u_col[p]];
+            inter[i] = temp;
+        }
+        for (int32_t i = size; i > 0; i--)
+            solution[int_to_ext_col_[i]] = inter[i];
+        return;
+    }
+
     for (int32_t i = 1; i <= size; i++) {
         double temp;
         if ((temp = inter[i]) != 0.0) {
@@ -133,6 +154,25 @@ void SparseMatrix::solve_transposed(double* rhs, double* solution,
 
     for (int32_t i = size; i > 0; i--)
         inter[i] = rhs[int_to_ext_col_[i]];
+
+    if (packed_.holds_factors) {
+        const Packed& f = packed_;
+        for (int32_t i = 1; i <= size; i++) {
+            double temp;
+            if ((temp = inter[i]) != 0.0)
+                for (int32_t p = f.u_ptr[i]; p < f.u_ptr[i + 1]; ++p)
+                    inter[f.u_col[p]] -= temp * f.u[p];
+        }
+        for (int32_t i = size; i > 0; i--) {
+            double temp = inter[i];
+            for (int32_t p = f.l_ptr[i]; p < f.l_ptr[i + 1]; ++p)
+                temp -= f.l[p] * inter[f.l_row[p]];
+            inter[i] = temp * f.diag[i];
+        }
+        for (int32_t i = size; i > 0; i--)
+            solution[int_to_ext_row_[i]] = inter[i];
+        return;
+    }
 
     for (int32_t i = 1; i <= size; i++) {
         double temp;

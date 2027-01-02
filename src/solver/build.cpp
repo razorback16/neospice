@@ -21,6 +21,7 @@ See NOTICE.
 #include "solver/matrix.hpp"
 #include <algorithm>
 #include <cassert>
+#include <tuple>
 
 namespace neospice::solver {
 
@@ -48,6 +49,7 @@ void SparseMatrix::clear() {
     trash_can_.Imag = 0.0;
     error_ = SparseError::OK;
     factored_ = false;
+    fillins_dirty_ = false;
     singular_col_ = 0;
     singular_row_ = 0;
     prev_complex_ = complex_;
@@ -62,7 +64,8 @@ void SparseMatrix::clear_for_load() {
         return;
     }
 
-    arena_.clear_fillin_values(prev_complex_ || complex_);
+    if (fillins_dirty_) arena_.clear_fillin_values(prev_complex_ || complex_);
+    fillins_dirty_ = false;
     trash_can_.Real = 0.0;
     trash_can_.Imag = 0.0;
     error_ = SparseError::OK;
@@ -97,6 +100,49 @@ double* SparseMatrix::get_element(int32_t row, int32_t col) {
         elem = find_element_in_col(&first_in_col_[col], row, col, true);
     }
     return &elem->Real;
+}
+
+std::vector<double*> SparseMatrix::build(
+    const std::vector<std::pair<int32_t, int32_t>>& order,
+    const std::vector<std::pair<int32_t, int32_t>>& wanted) {
+    assert(elements_ == 0 && !rows_linked_);
+
+    const std::size_t count = order.size() + wanted.size();
+    std::vector<int32_t> rows(count), cols(count);
+    for (std::size_t k = 0; k < count; ++k) {
+        std::tie(rows[k], cols[k]) =
+            k < order.size() ? order[k] : wanted[k - order.size()];
+        assert(rows[k] > 0 && cols[k] > 0);
+        translate(rows[k], cols[k]);
+    }
+
+    // Sort by column, then row, with one counting pass for each.
+    std::vector<std::size_t> by_row(count), sorted(count);
+    auto counting_pass = [&](const std::vector<int32_t>& key, auto&& input,
+                             std::vector<std::size_t>& output) {
+        std::vector<std::size_t> next(static_cast<std::size_t>(size_) + 2, 0);
+        for (int32_t k : key) ++next[k + 1];
+        for (std::size_t i = 1; i < next.size(); ++i) next[i] += next[i - 1];
+        for (std::size_t i = 0; i < count; ++i) {
+            const std::size_t k = input(i);
+            output[next[key[k]]++] = k;
+        }
+    };
+    counting_pass(rows, [](std::size_t i) { return i; }, by_row);
+    counting_pass(cols, [&](std::size_t i) { return by_row[i]; }, sorted);
+
+    std::vector<double*> values(wanted.size());
+    MatrixElement* last = nullptr;
+    for (std::size_t k : sorted) {
+        if (!last || last->Col != cols[k] || last->Row != rows[k]) {
+            MatrixElement** link = last && last->Col == cols[k]
+                                       ? &last->NextInCol
+                                       : &first_in_col_[cols[k]];
+            last = create_element(rows[k], cols[k], link, false);
+        }
+        if (k >= order.size()) values[k - order.size()] = &last->Real;
+    }
+    return values;
 }
 
 double* SparseMatrix::find_element(int32_t row, int32_t col) {
@@ -145,6 +191,7 @@ MatrixElement* SparseMatrix::create_element(
     int32_t row, int32_t col, MatrixElement** last_addr, bool fillin) {
 
     MatrixElement* elem;
+    packed_.valid = false;
 
     if (rows_linked_) {
         if (fillin) {
@@ -167,8 +214,8 @@ MatrixElement* SparseMatrix::create_element(
         *last_addr = elem;
 
         // Splice into row list
-        MatrixElement* prev_in_row = nullptr;
-        auto* scan = first_in_row_[row];
+        MatrixElement* prev_in_row = fillin ? row_before_active_[row] : nullptr;
+        auto* scan = prev_in_row ? prev_in_row->NextInRow : first_in_row_[row];
         while (scan && scan->Col < col) {
             prev_in_row = scan;
             scan = scan->NextInRow;
@@ -290,7 +337,6 @@ void SparseMatrix::enlarge_matrix(int32_t new_size) {
     markowitz_row_.clear();
     markowitz_col_.clear();
     markowitz_prod_.clear();
-    do_real_direct_.clear();
     do_cmplx_direct_.clear();
     intermediate_.clear();
     intermediate_ptrs_.clear();
@@ -325,7 +371,6 @@ void SparseMatrix::create_internal_vectors() {
     markowitz_row_.assign(n1, 0);
     markowitz_col_.assign(n1, 0);
     markowitz_prod_.assign(n1 + 1, 0);
-    do_real_direct_.assign(n1, 0);
     do_cmplx_direct_.assign(n1, 0);
 
     intermediate_.assign(2 * n1, 0.0);

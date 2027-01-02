@@ -49,6 +49,12 @@ public:
 
     // --- Build phase ---
     double* get_element(int32_t row, int32_t col);
+    // Same lists and numbering as get_element() for each of `order` and then
+    // each of `wanted` on an empty matrix, without its search along a column
+    // for every element. Returns the values of `wanted`.
+    std::vector<double*> build(
+        const std::vector<std::pair<int32_t, int32_t>>& order,
+        const std::vector<std::pair<int32_t, int32_t>>& wanted);
     double* find_element(int32_t row, int32_t col);
     void clear();
     void clear_for_load();
@@ -79,8 +85,8 @@ public:
     void set_complex() { complex_ = true; }
     bool is_complex() const { return complex_; }
     // True when factor() will refactor in place with the existing pivot order
-    // (no reordering or partitioning), so equal inputs give equal factors.
-    bool factors_in_place() const { return !needs_ordering_ && partitioned_ && !complex_; }
+    // (no reordering or packing), so equal inputs give equal factors.
+    bool factors_in_place() const { return !needs_ordering_ && packed_.valid && !complex_; }
 
     // --- Queries ---
     int32_t size() const { return size_; }
@@ -124,6 +130,15 @@ private:
     std::vector<MatrixElement*> first_in_row_;
     std::vector<MatrixElement*> diag_;
 
+    // --- Start of the active part, only valid inside order_and_factor() ---
+    // The last known element of each row (column) left of (above) the current
+    // step, nullptr for none. Elements before the step never move again, so a
+    // search for an active element starts here instead of at the list head.
+    // This changes which elements are visited, not which one is found.
+    int32_t active_step_ = 1;
+    std::vector<MatrixElement*> row_before_active_;
+    std::vector<MatrixElement*> col_before_active_;
+
     // --- Translation maps (1-indexed) ---
     std::vector<int32_t> int_to_ext_col_;
     std::vector<int32_t> int_to_ext_row_;
@@ -138,8 +153,26 @@ private:
     int32_t max_row_count_lower_tri_ = 0;
 
     // --- Partition data ---
-    std::vector<int32_t> do_real_direct_;
     std::vector<int32_t> do_cmplx_direct_;
+
+    // --- Packed factors ---
+    // The structure of the ordered matrix in contiguous arrays (1-indexed
+    // steps), from which factor() repeats the real factorization. The
+    // operations and their order are those of the linked lists, so the
+    // factors have the same bits. The lists keep the loaded values.
+    struct Packed {
+        bool valid = false;
+        bool holds_factors = false;   // solve from here, not from the lists
+        int32_t steps = 0;            // steps before the first missing diagonal
+        std::vector<int32_t> src_ptr, src_row;      // loaded elements by column
+        std::vector<MatrixElement*> src;
+        std::vector<int32_t> ucol_ptr, ucol_row;    // rows of U by column
+        std::vector<int32_t> l_ptr, l_row;          // L by column
+        std::vector<int32_t> u_ptr, u_col, u_next;  // U by row
+        std::vector<double> diag, l, u, work;
+    } packed_;
+    // Some fill-in may hold a value of an earlier factorization or gmin.
+    bool fillins_dirty_ = false;
 
     // --- Thresholds ---
     double rel_threshold_ = config::DEFAULT_THRESHOLD;
@@ -182,7 +215,12 @@ private:
     void translate(int32_t& row, int32_t& col);
 
     // --- Factor internals ---
+    void pack();
+    SparseError factor_packed();
     SparseError factor_complex();
+    void reset_active_part();
+    MatrixElement** active_in_row(int32_t row);
+    MatrixElement** active_in_col(int32_t col);
     void count_markowitz(double* rhs, int32_t step);
     void markowitz_products(int32_t step);
     MatrixElement* search_for_pivot(int32_t step, bool diag_pivoting);

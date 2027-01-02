@@ -79,6 +79,10 @@ std::unique_ptr<SparseMatrix> SparseMatrix::clone() const {
     });
     // Scratch that factor() fills before it reads it.
     std::fill(copy->intermediate_ptrs_.begin(), copy->intermediate_ptrs_.end(), nullptr);
+    for (auto& e : copy->packed_.src) elem(e);
+    // Only valid inside order_and_factor(), which resets them.
+    copy->row_before_active_.clear();
+    copy->col_before_active_.clear();
     return copy;
 }
 

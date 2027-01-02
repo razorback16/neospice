@@ -20,9 +20,12 @@ See NOTICE.
 
 #pragma once
 #include "solver/config.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <utility>
 #include <vector>
 
 namespace neospice::solver {
@@ -133,6 +136,17 @@ public:
         for (auto* blocks : {&element_blocks_, &fillin_blocks_})
             for (auto& block : *blocks)
                 for (auto& elem : block) f(elem);
+    }
+
+    // The [begin, end) address range of every fill-in block, sorted.
+    std::vector<std::pair<const MatrixElement*, const MatrixElement*>> fillin_ranges() const {
+        std::vector<std::pair<const MatrixElement*, const MatrixElement*>> ranges;
+        for (const auto& block : fillin_blocks_)
+            ranges.emplace_back(block.data(), block.data() + block.size());
+        std::sort(ranges.begin(), ranges.end(), [](const auto& a, const auto& b) {
+            return std::less<const MatrixElement*>{}(a.first, b.first);
+        });
+        return ranges;
     }
 
     // The address in this arena of `p`, an address inside an element of

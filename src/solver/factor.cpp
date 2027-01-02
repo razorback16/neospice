@@ -22,6 +22,8 @@ See NOTICE.
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <functional>
+#include <iterator>
 
 namespace neospice::solver {
 
@@ -42,6 +44,38 @@ SparseError SparseMatrix::zero_pivot(int32_t step) {
 }
 
 // ============================================================================
+// Start of the active part
+// ============================================================================
+
+void SparseMatrix::reset_active_part() {
+    active_step_ = 1;
+    row_before_active_.assign(size_ + 1, nullptr);
+    col_before_active_.assign(size_ + 1, nullptr);
+}
+
+// The link to the first element of `row` at or right of the current step.
+MatrixElement** SparseMatrix::active_in_row(int32_t row) {
+    auto*& before = row_before_active_[row];
+    auto** link = before ? &before->NextInRow : &first_in_row_[row];
+    while (*link && (*link)->Col < active_step_) {
+        before = *link;
+        link = &before->NextInRow;
+    }
+    return link;
+}
+
+// The link to the first element of `col` at or below the current step.
+MatrixElement** SparseMatrix::active_in_col(int32_t col) {
+    auto*& before = col_before_active_[col];
+    auto** link = before ? &before->NextInCol : &first_in_col_[col];
+    while (*link && (*link)->Row < active_step_) {
+        before = *link;
+        link = &before->NextInCol;
+    }
+    return link;
+}
+
+// ============================================================================
 // Column magnitude helpers
 // ============================================================================
 
@@ -59,10 +93,7 @@ double SparseMatrix::find_biggest_in_col_exclude(MatrixElement* p_element,
                                                   int32_t step) {
     int32_t row = p_element->Row;
     int32_t col = p_element->Col;
-    auto* elem = first_in_col_[col];
-
-    while (elem && elem->Row < step)
-        elem = elem->NextInCol;
+    auto* elem = *active_in_col(col);
 
     double largest = (elem->Row != row) ? element_mag(elem) : 0.0;
 
@@ -83,9 +114,7 @@ void SparseMatrix::count_markowitz(double* rhs, int32_t step) {
 
     for (int32_t i = step; i <= size; i++) {
         int32_t count = -1;
-        auto* elem = first_in_row_[i];
-        while (elem && elem->Col < step)
-            elem = elem->NextInRow;
+        auto* elem = *active_in_row(i);
         while (elem) {
             count++;
             elem = elem->NextInRow;
@@ -99,9 +128,7 @@ void SparseMatrix::count_markowitz(double* rhs, int32_t step) {
 
     for (int32_t i = step; i <= size; i++) {
         int32_t count = -1;
-        auto* elem = first_in_col_[i];
-        while (elem && elem->Row < step)
-            elem = elem->NextInCol;
+        auto* elem = *active_in_col(i);
         while (elem) {
             count++;
             elem = elem->NextInCol;
@@ -167,9 +194,7 @@ MatrixElement* SparseMatrix::search_for_singleton(int32_t step) {
                 return chosen;
         } else {
             if (markowitz_col_[i] == 0) {
-                chosen = first_in_col_[i];
-                while (chosen && chosen->Row < step)
-                    chosen = chosen->NextInCol;
+                chosen = *active_in_col(i);
                 if (chosen != nullptr)
                     break;
                 pivot_mag = element_mag(chosen);
@@ -179,9 +204,7 @@ MatrixElement* SparseMatrix::search_for_singleton(int32_t step) {
                     return chosen;
                 else {
                     if (markowitz_row_[i] == 0) {
-                        chosen = first_in_row_[i];
-                        while (chosen && chosen->Col < step)
-                            chosen = chosen->NextInRow;
+                        chosen = *active_in_row(i);
                         if (chosen != nullptr)
                             break;
                         pivot_mag = element_mag(chosen);
@@ -192,9 +215,7 @@ MatrixElement* SparseMatrix::search_for_singleton(int32_t step) {
                     }
                 }
             } else {
-                chosen = first_in_row_[i];
-                while (chosen && chosen->Col < step)
-                    chosen = chosen->NextInRow;
+                chosen = *active_in_row(i);
                 if (chosen != nullptr)
                     break;
                 pivot_mag = element_mag(chosen);
@@ -239,15 +260,15 @@ MatrixElement* SparseMatrix::quickly_search_diagonal(int32_t step) {
             auto* other_in_row = diag->NextInRow;
             auto* other_in_col = diag->NextInCol;
             if (!other_in_row && !other_in_col) {
-                other_in_row = first_in_row_[i];
+                other_in_row = *active_in_row(i);
                 while (other_in_row) {
-                    if (other_in_row->Col >= step && other_in_row->Col != i)
+                    if (other_in_row->Col != i)
                         break;
                     other_in_row = other_in_row->NextInRow;
                 }
-                other_in_col = first_in_col_[i];
+                other_in_col = *active_in_col(i);
                 while (other_in_col) {
-                    if (other_in_col->Row >= step && other_in_col->Row != i)
+                    if (other_in_col->Row != i)
                         break;
                     other_in_col = other_in_col->NextInCol;
                 }
@@ -330,10 +351,7 @@ MatrixElement* SparseMatrix::search_entire_matrix(int32_t step) {
     double ratio_of_accepted = 0.0;
 
     for (int32_t i = step; i <= size; i++) {
-        auto* elem = first_in_col_[i];
-
-        while (elem && elem->Row < step)
-            elem = elem->NextInCol;
+        auto* elem = *active_in_col(i);
 
         double largest_in_col = find_largest_in_col(elem);
         if (largest_in_col == 0.0)
@@ -417,18 +435,17 @@ MatrixElement* SparseMatrix::search_for_pivot(int32_t step, bool diag_pivoting) 
 
 // ============================================================================
 // Row/column element exchange (linked list surgery)
+//
+// The first of the two rows (columns) is always the current step, so the
+// active part of each list starts at or after it.
 // ============================================================================
 
 void SparseMatrix::exchange_col_elements(
     int32_t row1, MatrixElement* elem1,
     int32_t row2, MatrixElement* elem2, int32_t col) {
 
-    MatrixElement** above_row1 = &first_in_col_[col];
+    MatrixElement** above_row1 = active_in_col(col);
     auto* scan = *above_row1;
-    while (scan->Row < row1) {
-        above_row1 = &scan->NextInCol;
-        scan = *above_row1;
-    }
 
     if (elem1) {
         auto* below_row1 = elem1->NextInCol;
@@ -488,12 +505,8 @@ void SparseMatrix::exchange_row_elements(
     int32_t col1, MatrixElement* elem1,
     int32_t col2, MatrixElement* elem2, int32_t row) {
 
-    MatrixElement** left_of_col1 = &first_in_row_[row];
+    MatrixElement** left_of_col1 = active_in_row(row);
     auto* scan = *left_of_col1;
-    while (scan->Col < col1) {
-        left_of_col1 = &scan->NextInRow;
-        scan = *left_of_col1;
-    }
 
     if (elem1) {
         auto* right_of_col1 = elem1->NextInRow;
@@ -598,6 +611,7 @@ void SparseMatrix::row_exchange(int32_t row1, int32_t row2) {
     if (internal_vectors_allocated_)
         std::swap(markowitz_row_[row1], markowitz_row_[row2]);
     std::swap(first_in_row_[row1], first_in_row_[row2]);
+    std::swap(row_before_active_[row1], row_before_active_[row2]);
     std::swap(int_to_ext_row_[row1], int_to_ext_row_[row2]);
 
     if constexpr (config::TRANSLATE) {
@@ -651,6 +665,7 @@ void SparseMatrix::col_exchange(int32_t col1, int32_t col2) {
     if (internal_vectors_allocated_)
         std::swap(markowitz_col_[col1], markowitz_col_[col2]);
     std::swap(first_in_col_[col1], first_in_col_[col2]);
+    std::swap(col_before_active_[col1], col_before_active_[col2]);
     std::swap(int_to_ext_col_[col1], int_to_ext_col_[col2]);
 
     if constexpr (config::TRANSLATE) {
@@ -701,12 +716,12 @@ void SparseMatrix::exchange_rows_and_cols(MatrixElement* pivot, int32_t step) {
                 else
                     singletons_++;
             }
-            diag_[col] = find_element_in_col(&first_in_col_[col], col, col, false);
+            diag_[col] = find_element_in_col(active_in_col(col), col, col, false);
         }
         if (row != step) {
-            diag_[row] = find_element_in_col(&first_in_col_[row], row, row, false);
+            diag_[row] = find_element_in_col(active_in_col(row), row, row, false);
         }
-        diag_[step] = find_element_in_col(&first_in_col_[step], step, step, false);
+        diag_[step] = find_element_in_col(active_in_col(step), step, step, false);
 
         markowitz_prod_[step] = static_cast<long>(markowitz_col_[step]) *
                                 markowitz_row_[step];
@@ -724,7 +739,7 @@ void SparseMatrix::exchange_rows_and_cols(MatrixElement* pivot, int32_t step) {
 // ============================================================================
 
 MatrixElement* SparseMatrix::create_fillin(int32_t row, int32_t col) {
-    MatrixElement** above = &first_in_col_[col];
+    MatrixElement** above = active_in_col(col);
     auto* elem = *above;
     while (elem) {
         if (elem->Row < row) {
@@ -877,14 +892,12 @@ void SparseMatrix::partition(int mode) {
 
     if (mode == config::DIRECT_PARTITION) {
         for (int32_t i = 1; i <= size; i++) {
-            do_real_direct_[i] = 1;
             do_cmplx_direct_[i] = 1;
         }
         return;
     }
     if (mode == config::INDIRECT_PARTITION) {
         for (int32_t i = 1; i <= size; i++) {
-            do_real_direct_[i] = 0;
             do_cmplx_direct_[i] = 0;
         }
         return;
@@ -917,8 +930,6 @@ void SparseMatrix::partition(int mode) {
 
     for (int32_t step = 1; step <= size; step++) {
         int32_t nm = static_cast<int32_t>(markowitz_prod_[step]);
-        do_real_direct_[step] =
-            (nm + no_count[step] > 3 * nc[step] - 2 * nm) ? 1 : 0;
         do_cmplx_direct_[step] =
             (nm + no_count[step] > 7 * nc[step] - 4 * nm) ? 1 : 0;
     }
@@ -945,9 +956,13 @@ SparseError SparseMatrix::order_and_factor(double* rhs,
 
     bool reordering_required = false;
     int32_t step = 1;
+    reset_active_part();
+    packed_.holds_factors = false;
+    fillins_dirty_ = true;
 
     if (!needs_ordering_) {
         for (step = 1; step <= size; step++) {
+            active_step_ = step;
             auto* pivot = diag_[step];
             if (!pivot) {
                 reordering_required = true;
@@ -972,11 +987,13 @@ SparseError SparseMatrix::order_and_factor(double* rhs,
         if (is_fatal(error_)) return error_;
     }
 
+    packed_.valid = false;
     count_markowitz(rhs, step);
     markowitz_products(step);
     max_row_count_lower_tri_ = -1;
 
     for (; step <= size; step++) {
+        active_step_ = step;
         auto* pivot = search_for_pivot(step, diag_pivoting);
         if (!pivot) return matrix_is_singular(step);
         exchange_rows_and_cols(pivot, step);
@@ -1004,73 +1021,97 @@ SparseError SparseMatrix::factor() {
         return order_and_factor(nullptr, 0.0, 0.0,
                                 config::DIAG_PIVOTING_AS_DEFAULT);
     }
-    if (!partitioned_) partition(config::DEFAULT_PARTITION);
-    if (complex_) return factor_complex();
-
-    int32_t size = size_;
-
-    if (size == 0) {
-        factored_ = true;
-        return (error_ = SparseError::OK);
+    if (complex_) {
+        if (!partitioned_) partition(config::DEFAULT_PARTITION);
+        packed_.holds_factors = false;
+        fillins_dirty_ = true;
+        return factor_complex();
     }
+    if (!packed_.valid) pack();
+    return factor_packed();
+}
+
+void SparseMatrix::pack() {
+    Packed& f = packed_;
+    const int32_t size = size_;
+    const auto fillins = arena_.fillin_ranges();
+    auto is_fillin = [&](const MatrixElement* e) {
+        auto after = std::upper_bound(
+            fillins.begin(), fillins.end(), e, [](const MatrixElement* x, const auto& range) {
+                return std::less<const MatrixElement*>{}(x, range.first);
+            });
+        return after != fillins.begin() &&
+               std::less<const MatrixElement*>{}(e, std::prev(after)->second);
+    };
 
     // A pivot can be structurally missing when an earlier ordering stopped
-    // at a singular step after reusing the previous pivots. Report it as a
-    // zero pivot (singular) so the caller reorders, instead of dereferencing it.
-    if (!diag_[1] || diag_[1]->Real == 0.0) return zero_pivot(1);
-    diag_[1]->Real = 1.0 / diag_[1]->Real;
+    // at a singular step after reusing the previous pivots.
+    f.steps = 0;
+    while (f.steps < size && diag_[f.steps + 1]) ++f.steps;
 
-    for (int32_t step = 2; step <= size; step++) {
-        if (!diag_[step]) return zero_pivot(step);
-        if (do_real_direct_[step]) {
-            double* dest = intermediate_.data();
+    for (auto* v : {&f.src_row, &f.ucol_row, &f.l_row, &f.u_col}) v->clear();
+    f.src.clear();
+    for (auto* v : {&f.src_ptr, &f.ucol_ptr, &f.l_ptr, &f.u_ptr}) v->assign(f.steps + 2, 0);
 
-            auto* elem = first_in_col_[step];
-            while (elem) {
-                dest[elem->Row] = elem->Real;
-                elem = elem->NextInCol;
+    for (int32_t step = 1; step <= f.steps; ++step) {
+        for (auto* e = first_in_col_[step]; e; e = e->NextInCol) {
+            if (e->Row < step) f.ucol_row.push_back(e->Row);
+            if (e->Row > step) f.l_row.push_back(e->Row);
+            // A fill-in is zero when the values are loaded. The diagonal can
+            // be a fill-in that holds the diagonal gmin.
+            if (e->Row == step || !is_fillin(e)) {
+                f.src.push_back(e);
+                f.src_row.push_back(e->Row);
             }
-
-            auto* col_elem = first_in_col_[step];
-            while (col_elem->Row < step) {
-                auto* pivot_elem = diag_[col_elem->Row];
-                col_elem->Real = dest[col_elem->Row] * pivot_elem->Real;
-                while ((pivot_elem = pivot_elem->NextInCol) != nullptr)
-                    dest[pivot_elem->Row] -= col_elem->Real * pivot_elem->Real;
-                col_elem = col_elem->NextInCol;
-            }
-
-            elem = diag_[step]->NextInCol;
-            while (elem) {
-                elem->Real = dest[elem->Row];
-                elem = elem->NextInCol;
-            }
-
-            if (dest[step] == 0.0) return zero_pivot(step);
-            diag_[step]->Real = 1.0 / dest[step];
-        } else {
-            double** pdest = intermediate_ptrs_.data();
-
-            auto* elem = first_in_col_[step];
-            while (elem) {
-                pdest[elem->Row] = &elem->Real;
-                elem = elem->NextInCol;
-            }
-
-            auto* col_elem = first_in_col_[step];
-            while (col_elem->Row < step) {
-                auto* pivot_elem = diag_[col_elem->Row];
-                double mult = (*pdest[col_elem->Row] *= pivot_elem->Real);
-                while ((pivot_elem = pivot_elem->NextInCol) != nullptr)
-                    *pdest[pivot_elem->Row] -= mult * pivot_elem->Real;
-                col_elem = col_elem->NextInCol;
-            }
-
-            if (diag_[step]->Real == 0.0) return zero_pivot(step);
-            diag_[step]->Real = 1.0 / diag_[step]->Real;
         }
+        for (auto* e = diag_[step]->NextInRow; e; e = e->NextInRow) f.u_col.push_back(e->Col);
+        f.src_ptr[step + 1] = static_cast<int32_t>(f.src.size());
+        f.ucol_ptr[step + 1] = static_cast<int32_t>(f.ucol_row.size());
+        f.l_ptr[step + 1] = static_cast<int32_t>(f.l_row.size());
+        f.u_ptr[step + 1] = static_cast<int32_t>(f.u_col.size());
     }
+    f.diag.assign(f.steps + 1, 0.0);
+    f.l.assign(f.l_row.size(), 0.0);
+    f.u.assign(f.u_col.size(), 0.0);
+    f.valid = true;
+}
 
+SparseError SparseMatrix::factor_packed() {
+    Packed& f = packed_;
+    f.holds_factors = false;
+    f.work.assign(static_cast<std::size_t>(size_) + 1, 0.0);
+    f.u_next = f.u_ptr;
+    double* dest = f.work.data();
+    const int32_t* l_row = f.l_row.data();
+    const double* l = f.l.data();
+
+    for (int32_t step = 1; step <= f.steps; ++step) {
+        for (int32_t k = f.src_ptr[step]; k < f.src_ptr[step + 1]; ++k)
+            dest[f.src_row[k]] = f.src[k]->Real;
+
+        for (int32_t k = f.ucol_ptr[step]; k < f.ucol_ptr[step + 1]; ++k) {
+            const int32_t row = f.ucol_row[k];
+            const double mult = dest[row] * f.diag[row];
+            dest[row] = 0.0;
+            f.u[f.u_next[row]++] = mult;
+            for (int32_t p = f.l_ptr[row], end = f.l_ptr[row + 1]; p < end; ++p)
+                dest[l_row[p]] -= mult * l[p];
+        }
+
+        const double pivot = dest[step];
+        dest[step] = 0.0;
+        for (int32_t p = f.l_ptr[step]; p < f.l_ptr[step + 1]; ++p) {
+            f.l[p] = dest[l_row[p]];
+            dest[l_row[p]] = 0.0;
+        }
+        if (pivot == 0.0) return zero_pivot(step);
+        f.diag[step] = 1.0 / pivot;
+    }
+    // Report a missing pivot as a zero pivot (singular), so that the caller
+    // reorders.
+    if (f.steps < size_) return zero_pivot(f.steps + 1);
+
+    f.holds_factors = true;
     factored_ = true;
     return (error_ = SparseError::OK);
 }

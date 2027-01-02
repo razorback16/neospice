@@ -167,16 +167,20 @@ void NeoSolver::symbolic(const SparsityPattern& pattern) {
     // first-touch order before retaining CSC-indexed pointers for the numeric
     // matrix.  Replaying duplicates is harmless and mirrors repeated pointer
     // requests by device setup.
+    std::vector<std::pair<int32_t, int32_t>> order, wanted;
+    order.reserve(pattern.build_order().size());
+    wanted.reserve(nnz_);
     for (const auto& [row, col] : pattern.build_order())
-        matrix_->get_element(row + 1, col + 1);
+        order.emplace_back(row + 1, col + 1);
 
     int32_t k = 0;
     for (int32_t j = 0; j < n_; ++j)
         for (int32_t p = csc.col_ptr[j]; p < csc.col_ptr[j + 1]; ++p) {
             row_idx_[k] = csc.row_idx[p];
-            col_idx_[k] = j;
-            element_ptrs_[k++] = matrix_->get_element(csc.row_idx[p] + 1, j + 1);
+            col_idx_[k++] = j;
+            wanted.emplace_back(csc.row_idx[p] + 1, j + 1);
         }
+    element_ptrs_ = matrix_->build(order, wanted);
 
     rhs_1_.resize(n_ + 1);
     sol_1_.resize(n_ + 1);

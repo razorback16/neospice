@@ -4,6 +4,14 @@ Notable changes per release. Dates are year-month-day.
 
 ## Unreleased
 
+### Changed
+
+- Operating points of large nonlinear circuits are faster: two to three times for
+  a grid of 10,000 diodes and for 10,000 BSIM4 transistors. The default solver no
+  longer walks through eliminated rows and columns when it picks and swaps
+  pivots, and repeats a factorization from contiguous arrays. Pivots and results
+  have the same bits as before.
+
 ## 0.3.1 (2027-01-01)
 
 Faster studies and faster loading of large libraries. See the

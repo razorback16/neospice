@@ -110,6 +110,8 @@ void SparseMatrix::swap_cols(MatrixElement* twin1, MatrixElement* twin2) {
 
 void SparseMatrix::add_diag_gmin(double gmin) {
     if (gmin == 0.0) return;
+    // A diagonal element can be a fill-in, which no load overwrites.
+    fillins_dirty_ = true;
     for (int32_t i = size_; i > 0; --i) {
         if (diag_[i])
             diag_[i]->Real += gmin;

@@ -723,3 +723,74 @@ TEST(NeoSolver, CloneRestoresTheExactSolverState) {
     // The discarded work does change what follows without the restore.
     EXPECT_NE(solve_sequence(not_restored, pat, 41, kKeepingScales), expected);
 }
+
+// A grid of conductances with constraint rows that have no diagonal entry, so
+// that elimination fills some diagonals in.
+TEST(NeoSolver, RefactorizationHasTheBitsOfAFullPassForEveryGmin) {
+    constexpr int32_t side = 9, nodes = side * side, n = nodes + 6;
+    SparsityBuilder builder(n);
+    std::vector<std::pair<int32_t, int32_t>> edges;
+    for (int32_t x = 0; x < side; ++x)
+        for (int32_t y = 0; y < side; ++y) {
+            const int32_t i = x * side + y;
+            builder.add(i, i);
+            if (x + 1 < side) edges.emplace_back(i, i + side);
+            if (y + 1 < side) edges.emplace_back(i, i + 1);
+        }
+    for (const auto& [a, b] : edges) {
+        builder.add(a, b);
+        builder.add(b, a);
+    }
+    for (int32_t k = 0; k < 6; ++k) {
+        builder.add(nodes + k, 11 * k + 3);
+        builder.add(11 * k + 3, nodes + k);
+    }
+    const SparsityPattern pattern = builder.build();
+
+    auto values = [&](int round) {
+        NumericMatrix mat(pattern);
+        for (int32_t i = 0; i < nodes; ++i)
+            mat.add(pattern.offset(i, i), 1.0 + 0.01 * ((i * 7 + round) % 13));
+        for (const auto& [a, b] : edges) {
+            const double g = 1.0 / (3.0 + (a + b + round) % 5);
+            mat.add(pattern.offset(a, a), g);
+            mat.add(pattern.offset(b, b), g);
+            mat.add(pattern.offset(a, b), -g);
+            mat.add(pattern.offset(b, a), -g);
+        }
+        for (int32_t k = 0; k < 6; ++k) {
+            mat.add(pattern.offset(nodes + k, 11 * k + 3), 0.7);
+            mat.add(pattern.offset(11 * k + 3, nodes + k), 0.7);
+        }
+        return mat;
+    };
+
+    // numeric() with a known order eliminates on the linked lists;
+    // refactorize() works on the packed copy.
+    NeoSolver lists, packed;
+    for (NeoSolver* solver : {&lists, &packed}) {
+        solver->symbolic(pattern);
+        ASSERT_FALSE(solver->numeric(pattern, values(0)));
+    }
+    int round = 0;
+    for (double gmin : {0.0, 1e-2, 1e-2, 1e-3, 1e-6, 0.0, 0.0}) {
+        SCOPED_TRACE(round);
+        const NumericMatrix mat = values(++round);
+        ASSERT_FALSE(lists.numeric(pattern, mat, gmin));
+        ASSERT_FALSE(packed.refactorize(mat, gmin));
+        auto copy = packed.clone();
+        for (bool transposed : {false, true}) {
+            std::vector<double> a(n), b, c;
+            for (int32_t i = 0; i < n; ++i) a[i] = 0.1 * (i % 7) - 0.2;
+            b = c = a;
+            auto solve = [&](NeoSolver& solver, std::vector<double>& x) {
+                transposed ? solver.solve_transposed(x) : solver.solve(x);
+            };
+            solve(lists, a);
+            solve(packed, b);
+            solve(*copy, c);
+            EXPECT_EQ(std::memcmp(a.data(), b.data(), n * sizeof(double)), 0);
+            EXPECT_EQ(std::memcmp(a.data(), c.data(), n * sizeof(double)), 0);
+        }
+    }
+}
