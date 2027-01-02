@@ -104,7 +104,7 @@ B4SOIlimit(
 int
 B4SOIload(
     B4SOIModel *inModel,
-    Shim::Ckt *ckt)
+    Shim::Ckt *ckt, B4SOIInstance *only)
 {
 auto &mat = *ckt->mat;
     B4SOIModel *model = inModel;
@@ -467,9 +467,9 @@ auto &mat = *ckt->mat;
 
 
 #ifndef USE_OMP
-    for (; model != NULL; model = model->B4SOInextModel)
-    {    for (here = model->B4SOIinstances; here != NULL;
-            here = here->B4SOInextInstance)
+    for (; model != NULL; model = NULL)
+    {    for (here = only; here != NULL;
+            here = NULL)
          {    
 
 #endif        

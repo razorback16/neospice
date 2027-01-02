@@ -3876,6 +3876,6 @@ int BSIM4param(int param, Shim::IfValue *value, BSIM4Instance *inst, Shim::IfVal
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int BSIM4setup(Shim::Matrix*, BSIM4Model*, Shim::Ckt*, int*);
 int BSIM4temp(BSIM4Model*, Shim::Ckt*);
-int BSIM4load(BSIM4Model*, Shim::Ckt*);
+int BSIM4load(BSIM4Model*, Shim::Ckt*, BSIM4Instance* only);
 
 } // namespace neospice::bsim4

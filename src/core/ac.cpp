@@ -267,6 +267,8 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         ac_solver=owned_solver.get();
     }
 
+    ac_solver->set_threads(ckt.options.threads);
+
     // 8. Pre-compute result extraction indices (outside frequency loop)
     struct VoltageSlot {
         std::string key;

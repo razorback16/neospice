@@ -4314,6 +4314,6 @@ int B4SOIparam(int param, Shim::IfValue *value, B4SOIInstance *inst, Shim::IfVal
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int B4SOIsetup(Shim::Matrix*, B4SOIModel*, Shim::Ckt*, int*);
 int B4SOItemp(B4SOIModel*, Shim::Ckt*);
-int B4SOIload(B4SOIModel*, Shim::Ckt*);
+int B4SOIload(B4SOIModel*, Shim::Ckt*, B4SOIInstance* only);
 
 } // namespace neospice::bsimsoi

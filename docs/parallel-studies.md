@@ -153,6 +153,44 @@ python3 tools/run_study_benchmark.py --build build --ngspice /path/to/ngspice \
   --output study-run --samples 10000 --parallel 8
 ```
 
+## Threads in one simulation
+
+A sweep runs many simulations at the same time. One large simulation can also use
+several threads:
+
+```sh
+neospice large.cir --threads 8
+```
+
+In C++ and Python, set `circuit.options.threads`. The default is one thread, and
+the jobs of a sweep use one thread each.
+
+- Diodes, BJTs, JFETs, VDMOS, MOS levels 1 and 3, BSIM3 (3.2 and 3.3), BSIM4 and
+  BSIM4SOI are evaluated in groups. Other devices stay on the calling thread.
+- A repeated factorization of AMD-LU works on independent parts of the
+  elimination tree. AMD-LU is the solver of transient, AC and noise analyses with
+  256 or more unknowns, and of linear operating points of that size.
+- The choice of pivots at a nonlinear operating point uses one thread.
+
+Results have the same bits for any number of threads. Each group records its
+additions to the matrix, and the calling thread adds them in the order of a
+simulation with one thread. Each matrix column has the same operations in the same
+order.
+
+Elapsed simulation time in milliseconds on an Apple M3 Ultra (best of three runs):
+
+| Circuit | 1 thread | 2 | 4 | 8 |
+| --- | ---: | ---: | ---: | ---: |
+| 10,000 BSIM4 transistors, transient | 4,414 | 3,102 | 2,195 | 1,747 |
+| 10,000-diode grid, transient | 3,484 | 2,492 | 1,920 | 1,647 |
+| 48×48 diode-RC grid, transient | 378 | 279 | 222 | 211 |
+| 48×48 diode-RC grid, AC | 111 | 89 | 79 | 75 |
+| 24×24 diode-RC grid, transient | 60 | 55 | 52 | 52 |
+
+Small circuits do not gain, and a load or factorization that is too short stays on
+one thread. More than eight threads gave little or nothing here. For many samples
+of a small circuit, use a sweep.
+
 ## Concurrency scope
 
 Built-in migrated node scratch storage and HiSIM scratch variables are isolated

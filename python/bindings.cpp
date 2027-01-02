@@ -101,6 +101,7 @@ NB_MODULE(_core, m) {
         .def_rw("gmin", &SimOptions::gmin)
         .def_rw("temp", &SimOptions::temp)
         .def_rw("tnom", &SimOptions::tnom)
+        .def_rw("threads", &SimOptions::threads)
         .def_rw("max_iter", &SimOptions::max_iter)
         .def_rw("itl1", &SimOptions::itl1)
         .def_rw("itl4", &SimOptions::itl4)

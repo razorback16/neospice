@@ -21,7 +21,7 @@ namespace neospice::jfet {
 using namespace Shim;
 
 int
-JFETload(JFETModel *inModel, Shim::Ckt *ckt)
+JFETload(JFETModel *inModel, Shim::Ckt *ckt, JFETInstance *only)
         /* actually load the current resistance value into the
          * sparse matrix previously provided
          */
@@ -85,11 +85,11 @@ JFETload(JFETModel *inModel, Shim::Ckt *ckt)
     double m;
 
     /*  loop through all the models */
-    for( ; model != NULL; model = model->JFETnextModel ) {
+    for( ; model != NULL; model = NULL ) {
 
         /* loop through all the instances of the model */
-        for (here = model->JFETinstances; here != NULL ;
-                here=here->JFETnextInstance) {
+        for (here = only; here != NULL ;
+                here = NULL) {
 
             /*
              *  dc model parameters 

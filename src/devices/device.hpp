@@ -22,6 +22,8 @@ struct OneBasedEvalArrays {
     // Identifies one pass over the devices: IntegratorCtx, SimOptions and these
     // arrays stay fixed while it is current. 0 promises nothing.
     uint64_t load_id = 0;
+    // Set while the additions of a device are recorded (core/parallel_load.hpp).
+    StampLog* log = nullptr;
 };
 
 extern constinit thread_local OneBasedEvalArrays* tls_one_based_eval_arrays;
@@ -199,6 +201,17 @@ public:
     virtual void assign_offsets(const SparsityPattern& pattern) = 0;
     virtual void evaluate(const std::vector<double>& voltages,
                           NumericMatrix& mat, std::span<double> rhs) = 0;
+
+    /// How evaluate() may share a load with other threads:
+    /// > 0: a helper thread may run it; the value is its time in about
+    ///      nanoseconds. It changes only this device, reads only what no
+    ///      evaluate() changes, and adds to the matrix through
+    ///      NumericMatrix::add() and to the right-hand side through RhsPointer.
+    /// 0:   only the calling thread may run it, in load order.
+    /// < 0: it changes data that other devices read, so this load uses one
+    ///      thread.
+    virtual int parallel_load_cost() const { return 0; }
+
     virtual void ac_stamp(const std::vector<double>& /*voltages*/,
                           NumericMatrix& /*G*/, NumericMatrix& /*C*/) {}
 

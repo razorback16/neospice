@@ -4,6 +4,14 @@ Notable changes per release. Dates are year-month-day.
 
 ## Unreleased
 
+### Added
+
+- Several threads in one simulation: `--threads` on the command line and
+  `options.threads` in C++ and Python. They evaluate the common diode, BJT, JFET,
+  MOSFET and VDMOS models and repeat the matrix factorization of circuits with 256
+  or more unknowns. Results have the same bits for any number of threads. The default is
+  one. See [Threads in one simulation](docs/parallel-studies.md#threads-in-one-simulation).
+
 ### Changed
 
 - Operating points of large nonlinear circuits are faster: two to three times for

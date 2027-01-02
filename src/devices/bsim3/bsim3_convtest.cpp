@@ -25,7 +25,7 @@ using namespace Shim;
 int
 BSIM3convTest(
 BSIM3Model *inModel,
-Shim::Ckt *ckt)
+Shim::Ckt *ckt, BSIM3Instance *only)
 {
 BSIM3Model *model = inModel;
 BSIM3Instance *here;
@@ -33,10 +33,10 @@ double delvbd, delvbs, delvds, delvgd, delvgs, vbd, vbs, vds;
 double cbd, cbhat, cbs, cd, cdhat, tol, vgd, vgdo, vgs;
 
     /*  loop through all the BSIM3 device models */
-    for (; model != NULL; model = BSIM3nextModel(model))
+    for (; model != NULL; model = NULL)
     {    /* loop through all the instances of the model */
-         for (here = BSIM3instances(model); here != NULL ;
-              here=BSIM3nextInstance(here)) 
+         for (here = only; here != NULL ;
+              here = NULL) 
 	 {
               vbs = model->BSIM3type 
 		  * (*(ckt->CKTrhsOld+here->BSIM3bNode) 

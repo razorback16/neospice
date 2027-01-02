@@ -504,3 +504,19 @@ C1 out 0 1n
     def test_version(self):
         assert hasattr(neospice, "__version__")
         assert neospice.__version__ == "0.3.1"
+
+
+def test_threads_do_not_change_results():
+    netlist = ["threads", "V1 in 0 PULSE(0 1 1u 1u 1u 5u 20u)", ".model d d is=1e-14 cjo=1p"]
+    for k in range(1000):
+        before = "in" if k % 50 == 0 else f"n{k - 1}"
+        netlist += [f"R{k} {before} n{k} 100", f"C{k} n{k} 0 1p", f"D{k} n{k} 0 d"]
+    netlist += [".tran 1u 10u", ".end"]
+    waveforms = []
+    for threads in (1, 4):
+        circuit = neospice.Simulator().parse("\n".join(netlist))
+        assert circuit.options.threads == 1
+        circuit.options.threads = threads
+        result = neospice.Simulator().run(circuit)
+        waveforms.append(list(result.transient.voltage("n49")))
+    assert waveforms[0] == waveforms[1]

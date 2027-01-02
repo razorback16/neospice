@@ -24,7 +24,7 @@ namespace neospice::bjt {
 using namespace Shim;
 
 int
-BJTload(BJTModel *inModel, Shim::Ckt *ckt)
+BJTload(BJTModel *inModel, Shim::Ckt *ckt, BJTInstance *only)
      /* actually load the current resistance value into the
       * sparse matrix previously provided
       */
@@ -139,13 +139,13 @@ BJTload(BJTModel *inModel, Shim::Ckt *ckt)
     int ttype;
 
     /*  loop through all the models */
-    for( ; model != NULL; model = BJTnextModel(model)) {
+    for( ; model != NULL; model = NULL) {
 
         ttype = model->BJTtype*model->BJTsubs;
 
         /* loop through all the instances of the model */
-        for (here = BJTinstances(model); here != NULL ;
-                here=BJTnextInstance(here)) {
+        for (here = only; here != NULL ;
+                here = NULL) {
 
             vt = here->BJTtemp * CONSTKoverQ;
 

@@ -18,8 +18,8 @@
 namespace neospice::bsimsoi {
     int B4SOIsetup(Shim::Matrix*, B4SOIModel*, Shim::Ckt*, int*);
     int B4SOItemp(B4SOIModel*, Shim::Ckt*);
-    int B4SOIload(B4SOIModel*, Shim::Ckt*);
-    int B4SOIconvTest(B4SOIModel*, Shim::Ckt*);
+    int B4SOIload(B4SOIModel*, Shim::Ckt*, B4SOIInstance* only);
+    int B4SOIconvTest(B4SOIModel*, Shim::Ckt*, B4SOIInstance* only);
 }
 
 namespace neospice::bsimsoi {
@@ -339,7 +339,7 @@ void B4SOIDevice::evaluate(const std::vector<double>& voltages,
     // RHS / old-iterate pointers. Prefer the shared Newton arrays;
     // they match ngspice's circuit-global CKTrhs/CKTrhsOld storage.
     if (use_shared_arrays) {
-        ckt.CKTrhs    = shared_arrays->rhs;
+        ckt.CKTrhs    = RhsPointer(shared_arrays->rhs, shared_arrays->log);
         ckt.CKTrhsOld = shared_arrays->rhs_old;
     } else {
         ckt.CKTrhs    = ghost_rhs_.data();
@@ -359,14 +359,7 @@ void B4SOIDevice::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    B4SOIInstance* saved_head      = model_->B4SOIinstances;
-    B4SOIInstance* saved_next_inst = inst_.B4SOInextInstance;
-    B4SOIModel*    saved_next_mod  = model_->B4SOInextModel;
-    model_->B4SOIinstances  = &inst_;
-    inst_.B4SOInextInstance = nullptr;
-    model_->B4SOInextModel  = nullptr;
-    int rc = B4SOIload(model_, &ckt);
+    int rc = B4SOIload(model_, &ckt, &inst_);
     // ngspice 47 b4soicvtest.c (B4SOIconvTest), which NIconvTest runs once the
     // node voltages have converged. It reads CKTrhsOld (the iterate this load
     // used), the state0 voltages and the instance currents and conductances;
@@ -376,12 +369,9 @@ void B4SOIDevice::evaluate(const std::vector<double>& voltages,
     int load_noncon = ckt.CKTnoncon;
     if (rc == Shim::OK) {
         ckt.CKTnoncon = 0;
-        rc = B4SOIconvTest(model_, &ckt);
+        rc = B4SOIconvTest(model_, &ckt, &inst_);
         last_conv_converged_ = ckt.CKTnoncon == 0;
     }
-    model_->B4SOIinstances  = saved_head;
-    inst_.B4SOInextInstance = saved_next_inst;
-    model_->B4SOInextModel  = saved_next_mod;
     if (rc != Shim::OK) {
         throw std::runtime_error("B4SOIload/B4SOIconvTest failed with rc=" + std::to_string(rc));
     }

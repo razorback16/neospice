@@ -20,7 +20,7 @@ using namespace Shim;
 /* actually load the current value into the sparse matrix previously
  * provided */
 int
-MOS3load(MOS3Model *inModel, Shim::Ckt *ckt)
+MOS3load(MOS3Model *inModel, Shim::Ckt *ckt, MOS3Instance *only)
 {
 auto &mat = *ckt->mat;
     MOS3Model *model = inModel;
@@ -95,11 +95,11 @@ auto &mat = *ckt->mat;
 
     /*  loop through all the MOS3 device models */
  next: 
-    for( ; model != NULL; model = model->MOS3nextModel ) {
+    for( ; model != NULL; model = NULL ) {
 
         /* loop through all the instances of the model */
-        for (here = model->MOS3instances; here != NULL ;
-	     here=here->MOS3nextInstance) {
+        for (here = only; here != NULL ;
+	     here = NULL) {
 
             vt = CONSTKoverQ * here->MOS3temp;
             Check=1;

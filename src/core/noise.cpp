@@ -262,6 +262,7 @@ NoiseResult solve_noise(Circuit& ckt,
     //    (SMPcaSolve -> spSolveTransposed).
     // ---------------------------------------------------------------
     auto solver = make_ac_solver(n);
+    solver->set_threads(ckt.options.threads);
     solver->symbolic(pattern);
     ckt.continue_operating_point_matrix(*solver);
 

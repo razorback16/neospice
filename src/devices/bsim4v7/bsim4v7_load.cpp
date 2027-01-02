@@ -68,7 +68,7 @@ int BSIM4v7polyDepletion(double phi, double ngate,double epsgate, double coxe, d
 int
 BSIM4v7load(
 BSIM4v7Model *inModel,
-Shim::Ckt *ckt)
+Shim::Ckt *ckt, BSIM4v7Instance *only)
 {
 auto &mat = *ckt->mat;
 BSIM4v7Model *model = inModel;
@@ -224,9 +224,9 @@ ChargeComputationNeeded =
                  ? 1 : 0;
 
 #ifndef USE_OMP
-for (; model != NULL; model = model->BSIM4v7nextModel)
-{    for (here = model->BSIM4v7instances; here != NULL; 
-          here = here->BSIM4v7nextInstance)
+for (; model != NULL; model = NULL)
+{    for (here = only; here != NULL; 
+          here = NULL)
      {
 #endif
 

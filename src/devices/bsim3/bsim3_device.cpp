@@ -19,8 +19,8 @@
 namespace neospice::bsim3 {
     int BSIM3setup(Shim::Matrix*, BSIM3Model*, Shim::Ckt*, int*);
     int BSIM3temp(BSIM3Model*, Shim::Ckt*);
-    int BSIM3load(BSIM3Model*, Shim::Ckt*);
-    int BSIM3convTest(BSIM3Model*, Shim::Ckt*);
+    int BSIM3load(BSIM3Model*, Shim::Ckt*, BSIM3Instance* only);
+    int BSIM3convTest(BSIM3Model*, Shim::Ckt*, BSIM3Instance* only);
 }
 
 namespace neospice::bsim3 {
@@ -254,7 +254,7 @@ void BSIM3Device::evaluate(const std::vector<double>& voltages,
     // RHS / old-iterate pointers. Prefer the shared Newton arrays;
     // they match ngspice's circuit-global CKTrhs/CKTrhsOld storage.
     if (use_shared_arrays) {
-        ckt.CKTrhs    = shared_arrays->rhs;
+        ckt.CKTrhs    = RhsPointer(shared_arrays->rhs, shared_arrays->log);
         ckt.CKTrhsOld = shared_arrays->rhs_old;
     } else {
         ckt.CKTrhs    = ghost_rhs_.data();
@@ -283,14 +283,7 @@ void BSIM3Device::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    BSIM3Instance* saved_head      = model_->BSIM3instances;
-    BSIM3Instance* saved_next_inst = inst_.BSIM3nextInstance;
-    BSIM3Model*    saved_next_mod  = model_->BSIM3nextModel;
-    model_->BSIM3instances  = &inst_;
-    inst_.BSIM3nextInstance = nullptr;
-    model_->BSIM3nextModel  = nullptr;
-    int rc = BSIM3load(model_, &ckt);
+    int rc = BSIM3load(model_, &ckt, &inst_);
     // ngspice 47 b3cvtest.c (BSIM3convTest), which NIconvTest runs once the
     // node voltages have converged. It reads CKTrhsOld (the iterate this load
     // used), the state0 voltages and the instance currents and conductances;
@@ -300,12 +293,9 @@ void BSIM3Device::evaluate(const std::vector<double>& voltages,
     int load_noncon = ckt.CKTnoncon;
     if (rc == Shim::OK) {
         ckt.CKTnoncon = 0;
-        rc = BSIM3convTest(model_, &ckt);
+        rc = BSIM3convTest(model_, &ckt, &inst_);
         last_conv_converged_ = ckt.CKTnoncon == 0;
     }
-    model_->BSIM3instances  = saved_head;
-    inst_.BSIM3nextInstance = saved_next_inst;
-    model_->BSIM3nextModel  = saved_next_mod;
     if (rc != Shim::OK) {
         throw std::runtime_error("BSIM3load/BSIM3convTest failed with rc=" + std::to_string(rc));
     }

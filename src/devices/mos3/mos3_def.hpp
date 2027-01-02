@@ -621,6 +621,6 @@ int MOS3param(int param, Shim::IfValue *value, MOS3Instance *inst, Shim::IfValue
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int MOS3setup(Shim::Matrix*, MOS3Model*, Shim::Ckt*, int*);
 int MOS3temp(MOS3Model*, Shim::Ckt*);
-int MOS3load(MOS3Model*, Shim::Ckt*);
+int MOS3load(MOS3Model*, Shim::Ckt*, MOS3Instance* only);
 
 } // namespace neospice::mos3

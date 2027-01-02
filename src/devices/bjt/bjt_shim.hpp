@@ -111,7 +111,7 @@ namespace Shim {
         double *CKTstate1 = nullptr;
         double *CKTstate2 = nullptr;
 
-        double *CKTrhs    = nullptr;
+        RhsPointer CKTrhs;
         double *CKTrhsOld = nullptr;
         double *CKTrhsOp  = nullptr;   // operating-point RHS (alias for CKTrhsOld in DC)
 

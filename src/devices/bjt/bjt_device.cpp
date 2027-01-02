@@ -16,7 +16,7 @@
 namespace neospice::bjt {
     int BJTsetup(Shim::Matrix*, BJTModel*, Shim::Ckt*, int*);
     int BJTtemp(BJTModel*, Shim::Ckt*);
-    int BJTload(BJTModel*, Shim::Ckt*);
+    int BJTload(BJTModel*, Shim::Ckt*, BJTInstance* only);
 }
 
 namespace neospice::bjt {
@@ -228,7 +228,7 @@ void BJTDevice::evaluate(const std::vector<double>& voltages,
     // RHS / old-iterate pointers. Prefer the shared Newton arrays;
     // they match ngspice's circuit-global CKTrhs/CKTrhsOld storage.
     if (use_shared_arrays) {
-        ckt.CKTrhs    = shared_arrays->rhs;
+        ckt.CKTrhs    = RhsPointer(shared_arrays->rhs, shared_arrays->log);
         ckt.CKTrhsOld = shared_arrays->rhs_old;
     } else {
         ckt.CKTrhs    = ghost_rhs_.data();
@@ -248,17 +248,7 @@ void BJTDevice::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    BJTInstance* saved_head      = model_->BJTinstances;
-    BJTInstance* saved_next_inst = inst_.BJTnextInstance;
-    BJTModel*    saved_next_mod  = model_->BJTnextModel;
-    model_->BJTinstances  = &inst_;
-    inst_.BJTnextInstance = nullptr;
-    model_->BJTnextModel  = nullptr;
-    int rc = BJTload(model_, &ckt);
-    model_->BJTinstances  = saved_head;
-    inst_.BJTnextInstance = saved_next_inst;
-    model_->BJTnextModel  = saved_next_mod;
+    int rc = BJTload(model_, &ckt, &inst_);
     if (rc != Shim::OK) {
         throw std::runtime_error("BJTload failed with rc=" + std::to_string(rc));
     }

@@ -978,6 +978,6 @@ int BJTparam(int param, Shim::IfValue *value, BJTInstance *inst, Shim::IfValue *
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int BJTsetup(Shim::Matrix*, BJTModel*, Shim::Ckt*, int*);
 int BJTtemp(BJTModel*, Shim::Ckt*);
-int BJTload(BJTModel*, Shim::Ckt*);
+int BJTload(BJTModel*, Shim::Ckt*, BJTInstance* only);
 
 } // namespace neospice::bjt

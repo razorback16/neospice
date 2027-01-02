@@ -1,4 +1,5 @@
 #pragma once
+#include "core/stamp_log.hpp"
 #include "core/types.hpp"
 #include <cassert>
 #include <vector>
@@ -84,6 +85,12 @@ class NumericMatrix {
 public:
     explicit NumericMatrix(const SparsityPattern& pattern);
 
+    /// A matrix without values, for record_into().
+    NumericMatrix() = default;
+
+    /// Record each add() of this matrix without values in `log`.
+    void record_into(StampLog* log) { log_ = log; }
+
     /// Zero all values.
     void clear();
 
@@ -107,7 +114,9 @@ public:
         assert(offset >= -1 &&
                "NumericMatrix::add: offset must be >= -1; -1 is the ground sentinel");
         if (offset < 0) return;  // sentinel: ground node — no-op
-        values_[offset] += val;
+        double* const values = values_.data();
+        if (values) [[likely]] values[offset] += val;
+        else log_->add_matrix(offset, val);
     }
 
     /// Read value at the given offset.
@@ -122,6 +131,7 @@ public:
 
 private:
     std::vector<double> values_;
+    StampLog* log_ = nullptr;
 };
 
 }  // namespace neospice

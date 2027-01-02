@@ -126,6 +126,7 @@ public:
         active().solve_complex_transposed(rhs);
     }
 
+    void set_threads(int threads) override { amd_->set_threads(threads); }
     const char* name() const override { return active().name(); }
     std::pair<int32_t, int32_t> where_singular() const override {
         return active().where_singular();

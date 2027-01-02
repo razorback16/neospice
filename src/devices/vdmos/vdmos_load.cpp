@@ -20,7 +20,7 @@ namespace neospice::vdmos {
 using namespace Shim;
 
 int
-VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
+VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt, VDMOSInstance *only)
 /* actually load the current value into the
  * sparse matrix previously provided
  */
@@ -72,11 +72,11 @@ VDMOSload(VDMOSModel *inModel, Shim::Ckt *ckt)
     double GmT, gTtg, gTtdp, gTtt, gTtsp, gcTt=0.0;
 
     /*  loop through all the VDMOS device models */
-    for (; model != NULL; model = VDMOSnextModel(model)) {
+    for (; model != NULL; model = NULL) {
 
         /* loop through all the instances of the model */
-        for (here = VDMOSinstances(model); here != NULL;
-                here = VDMOSnextInstance(here)) {
+        for (here = only; here != NULL;
+                here = NULL) {
 
             /* VDMOS capacitance parameters */
             const double cgdmin = here->VDMOSm * model->VDMOScgdmin;

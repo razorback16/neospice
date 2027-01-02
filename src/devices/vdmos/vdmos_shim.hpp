@@ -98,7 +98,7 @@ namespace Shim {
         double *CKTstate1 = nullptr;
         double *CKTstate2 = nullptr;
 
-        double *CKTrhs    = nullptr;
+        RhsPointer CKTrhs;
         double *CKTrhsOld = nullptr;
 
         neospice::NumericMatrix *mat = nullptr;

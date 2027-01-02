@@ -24,7 +24,7 @@ namespace neospice::bsim3v32 {
 using namespace Shim;
 
 int
-BSIM3v32convTest (BSIM3v32Model *inModel, Shim::Ckt *ckt)
+BSIM3v32convTest (BSIM3v32Model *inModel, Shim::Ckt *ckt, BSIM3v32Instance *only)
 {
 BSIM3v32Model *model = inModel;
 BSIM3v32Instance *here;
@@ -32,10 +32,10 @@ double delvbd, delvbs, delvds, delvgd, delvgs, vbd, vbs, vds;
 double cbd, cbhat, cbs, cd, cdhat, tol, vgd, vgdo, vgs;
 
     /*  loop through all the BSIM3v32 device models */
-    for (; model != NULL; model = BSIM3v32nextModel(model))
+    for (; model != NULL; model = NULL)
     {    /* loop through all the instances of the model */
-         for (here = BSIM3v32instances(model); here != NULL ;
-              here=BSIM3v32nextInstance(here))
+         for (here = only; here != NULL ;
+              here = NULL)
          {
               vbs = model->BSIM3v32type
                   * (*(ckt->CKTrhsOld+here->BSIM3v32bNode)

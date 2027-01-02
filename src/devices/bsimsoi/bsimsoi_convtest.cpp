@@ -31,7 +31,7 @@ using namespace Shim;
 int
 B4SOIconvTest(
 B4SOIModel *inModel,
-Shim::Ckt *ckt)
+Shim::Ckt *ckt, B4SOIInstance *only)
 {
 B4SOIModel *model = inModel;
 B4SOIInstance *here;
@@ -39,10 +39,10 @@ double delvbd, delvbs, delvds, delvgd, delvgs, vbd, vbs, vds;
 double cbd, cbhat, cbs, cd, cdhat, tol, vgd, vgdo, vgs;
 
     /*  loop through all the B4SOI device models */
-    for (; model != NULL; model = B4SOInextModel(model))
+    for (; model != NULL; model = NULL)
     {    /* loop through all the instances of the model */
-         for (here = B4SOIinstances(model); here != NULL ;
-              here=B4SOInextInstance(here)) 
+         for (here = only; here != NULL ;
+              here = NULL) 
          {
               vbs = model->B4SOItype 
                   * (*(ckt->CKTrhsOld+here->B4SOIbNode) 

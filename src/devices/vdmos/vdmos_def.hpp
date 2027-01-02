@@ -677,6 +677,6 @@ int VDMOSparam(int param, Shim::IfValue *value, VDMOSInstance *inst, Shim::IfVal
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int VDMOSsetup(Shim::Matrix*, VDMOSModel*, Shim::Ckt*, int*);
 int VDMOStemp(VDMOSModel*, Shim::Ckt*);
-int VDMOSload(VDMOSModel*, Shim::Ckt*);
+int VDMOSload(VDMOSModel*, Shim::Ckt*, VDMOSInstance* only);
 
 } // namespace neospice::vdmos

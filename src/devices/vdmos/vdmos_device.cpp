@@ -18,7 +18,7 @@
 namespace neospice::vdmos {
     int VDMOSsetup(Shim::Matrix*, VDMOSModel*, Shim::Ckt*, int*);
     int VDMOStemp(VDMOSModel*, Shim::Ckt*);
-    int VDMOSload(VDMOSModel*, Shim::Ckt*);
+    int VDMOSload(VDMOSModel*, Shim::Ckt*, VDMOSInstance* only);
 }
 
 namespace neospice::vdmos {
@@ -279,17 +279,7 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    VDMOSInstance* saved_head      = model_->VDMOSinstances;
-    VDMOSInstance* saved_next_inst = inst_.VDMOSnextInstance;
-    VDMOSModel*    saved_next_mod  = model_->VDMOSnextModel;
-    model_->VDMOSinstances  = &inst_;
-    inst_.VDMOSnextInstance = nullptr;
-    model_->VDMOSnextModel  = nullptr;
-    int rc = VDMOSload(model_, &ckt);
-    model_->VDMOSinstances  = saved_head;
-    inst_.VDMOSnextInstance = saved_next_inst;
-    model_->VDMOSnextModel  = saved_next_mod;
+    int rc = VDMOSload(model_, &ckt, &inst_);
     if (rc != Shim::OK) {
         throw std::runtime_error("VDMOSload failed with rc=" + std::to_string(rc));
     }
@@ -300,8 +290,9 @@ void VDMOSDevice::evaluate(const std::vector<double>& voltages,
     last_diode_converged_ = diode_conv_test(0.0);
 
     // Fold ghost rhs contributions back into the real rhs.
+    const RhsPointer target(rhs.data() - 1, arrays ? arrays->log : nullptr);
     for (int32_t k : ghost_nodes_) {
-        if (k - 1 < n_real) rhs[k - 1] += ghost_rhs_[k];
+        if (k - 1 < n_real) *(target + k) += ghost_rhs_[k];
     }
 }
 
@@ -356,9 +347,7 @@ void VDMOSDevice::compute_thermal_derivatives(const std::vector<double>& voltage
     inst_.VDMOSstates = 0;
     const auto load_at = [&](double temp) {
         state[inst_.VDMOSdelTemp] = temp;
-        UCB_SPLICE_INSTANCE(VDMOS);
-        VDMOSload(model_, &ckt);
-        UCB_UNSPLICE_INSTANCE(VDMOS);
+        VDMOSload(model_, &ckt, &inst_);
     };
     double dcd = 0.0, dgd = 0.0, dgs = 0.0, dgb = 0.0, didio = 0.0;
     central_difference([&](double offset, double weight) {

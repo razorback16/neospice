@@ -44,12 +44,14 @@ constinit thread_local uint64_t last_load_id = 0;
 
 }  // namespace
 
+uint64_t next_load_id() { return ++last_load_id; }
+
 SmallSignalLoad::SmallSignalLoad(const IntegratorCtx& context,
                                  const std::vector<double>& solution)
     : solution_(solution.size() + 1, 0.0), rhs_(solution.size() + 1, 0.0) {
     std::copy(solution.begin(), solution.end(), solution_.begin() + 1);
     arrays_ = {solution_.data(), rhs_.data(),
-               static_cast<int32_t>(solution_.size()), ++last_load_id};
+               static_cast<int32_t>(solution_.size()), next_load_id()};
     tls_integrator_ctx = &context;
     tls_one_based_eval_arrays = &arrays_;
 }
@@ -229,6 +231,7 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         throw std::logic_error("NewtonWorkspace does not match circuit sparsity pattern");
     }
     workspace.ensure_size(n);
+    solver.set_threads(opts.threads);
 
     // Dead nodes: a node with no matrix element at all (for example one
     // reached only by a current source).  47's sparse solver skips such an
@@ -321,7 +324,7 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         OneBasedEvalArrays eval_arrays{one_based_solution.data(),
                                         one_based_rhs.data(),
                                         static_cast<int32_t>(one_based_solution.size()),
-                                        ++last_load_id};
+                                        next_load_id()};
         struct EvalContextGuard {
             EvalContextGuard(const IntegratorCtx& c, OneBasedEvalArrays& arrays) {
                 tls_integrator_ctx = &c;
@@ -338,9 +341,11 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
         // storage as a zero-based view.  No bridging copies, and no way for a
         // device to be wired to the wrong convention.
         tls_device_load_error = false;
-        for (Device* dev : load_order)
-            dev->evaluate(solution, mat,
-                          std::span<double>(one_based_rhs.data() + 1, n));
+        if (opts.threads <= 1 ||
+            !workspace.parallel_load.run(load_order, opts.threads, solution, mat, eval_arrays))
+            for (Device* dev : load_order)
+                dev->evaluate(solution, mat,
+                              std::span<double>(one_based_rhs.data() + 1, n));
         // niiter.c:82-88: a CKTload error ends NIiter with that error.
         if (tls_device_load_error) {
             tls_device_load_error = false;

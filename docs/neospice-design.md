@@ -75,6 +75,20 @@ Bridges connect event nodes to the analog matrix. Circuits without event
 instances do not enter it. See the
 [mixed-signal architecture](mixed-signal-architecture.md).
 
+## Threads in one simulation
+
+`SimOptions::threads` allows several threads in one simulation, and results have the
+same bits for any number. `ParallelLoad` evaluates the devices that report a
+`parallel_load_cost()` in groups. Helper threads record the additions of a group in a
+`StampLog`, and the calling thread applies the logs in load order. A translated load
+function gets its instance as an argument, because linking the instance into the
+shared model would be a data race. A device whose temperature routine must still run
+makes the whole load use one thread. `ReplaySchedule` orders the columns of an AMD-LU
+refactorization by subtrees of the elimination tree, and the columns above them wait
+for the columns that they need. Both use the `ThreadTeam` of the calling thread. See
+[Threads in one simulation](parallel-studies.md#threads-in-one-simulation) for use and
+measurements.
+
 ## Repeated and parallel studies
 
 [Parallel sweeps](parallel-studies.md) give each job its own parsed circuit,

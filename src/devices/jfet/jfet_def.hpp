@@ -365,6 +365,6 @@ int JFETparam(int param, Shim::IfValue *value, JFETInstance *inst, Shim::IfValue
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int JFETsetup(Shim::Matrix*, JFETModel*, Shim::Ckt*, int*);
 int JFETtemp(JFETModel*, Shim::Ckt*);
-int JFETload(JFETModel*, Shim::Ckt*);
+int JFETload(JFETModel*, Shim::Ckt*, JFETInstance* only);
 
 } // namespace neospice::jfet

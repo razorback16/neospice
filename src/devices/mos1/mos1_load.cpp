@@ -18,7 +18,7 @@ namespace neospice::mos1 {
 using namespace Shim;
 
 int
-MOS1load(MOS1Model *inModel, Shim::Ckt *ckt)
+MOS1load(MOS1Model *inModel, Shim::Ckt *ckt, MOS1Instance *only)
         /* actually load the current value into the 
          * sparse matrix previously provided 
          */
@@ -94,11 +94,11 @@ MOS1load(MOS1Model *inModel, Shim::Ckt *ckt)
 #endif /* CAPBYPASS */
 
     /*  loop through all the MOS1 device models */
-    for( ; model != NULL; model = model->MOS1nextModel ) {
+    for( ; model != NULL; model = NULL ) {
 
         /* loop through all the instances of the model */
-        for (here = model->MOS1instances; here != NULL ;
-	     here=here->MOS1nextInstance) {
+        for (here = only; here != NULL ;
+	     here = NULL) {
 
             vt = CONSTKoverQ * here->MOS1temp;
             Check=1;

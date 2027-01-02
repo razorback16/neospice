@@ -1,8 +1,10 @@
 #pragma once
 #include "core/matrix.hpp"
+#include "core/replay_schedule.hpp"
 #include "core/solver_iface.hpp"
 #include <complex>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace neospice {
@@ -40,6 +42,7 @@ public:
     bool refactorize_complex(const std::vector<double>& ax) override;
     void solve_complex(std::vector<double>& rhs) override;
     void solve_complex_transposed(std::vector<double>& rhs) override;
+    void set_threads(int threads) override { threads_ = threads; }
     const char* name() const override { return "amdlu"; }
 
     // numeric_complex() that returns true on a singular matrix instead of
@@ -80,10 +83,15 @@ private:
         std::vector<double> step_weight;
         bool replay_ready = false;  // true once factor_ recorded replay data
         bool factored = false;
+
+        // Used when a refactorization has several threads.
+        std::unique_ptr<ReplaySchedule> schedule;
+        std::vector<std::vector<T>> thread_x;  // zero between two columns
     };
 
     int32_t n_ = 0;
     int32_t nnz_ = 0;
+    int threads_ = 1;
     bool symbolized_ = false;
 
     // Pivot threshold (KLU default 0.001): accept the diagonal candidate if its
@@ -143,6 +151,12 @@ private:
     template <typename T>
     int32_t refactor_replay_(Factors<T>& f, std::vector<T>& x, const T* values,
                              T diag_gmin);
+    template <typename T, typename Wait>
+    bool replay_column_(Factors<T>& f, T* x, const T* values, T diag_gmin,
+                        int32_t k, Wait wait);
+    template <typename T>
+    int32_t refactor_replay_parallel_(Factors<T>& f, const T* values, T diag_gmin,
+                                      int threads);
     template <typename T>
     bool refactor_(Factors<T>& f, std::vector<T>& x, const T* values, T diag_gmin);
     template <typename T>

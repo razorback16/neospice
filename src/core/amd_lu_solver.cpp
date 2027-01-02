@@ -1,5 +1,6 @@
 #include "core/amd_lu_solver.hpp"
 #include "core/amd.hpp"
+#include "core/thread_team.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -292,10 +293,68 @@ bool AmdLuSolver::factor_columns_(Factors<T>& f, std::vector<T>& x,
     for (int32_t p = 0; p < nnz_; ++p) f.scatter_row[p] = f.pinv[a_rowidx_[p]];
     f.step_weight.resize(n);
     for (int32_t i = 0; i < n; ++i) f.step_weight[f.pinv[i]] = f.row_weight[i];
+    f.schedule.reset();
     f.replay_ready = true;
 
     f.factored = true;
     return false;
+}
+
+// Column k of the replay. `wait(j)` returns when column j is ready. X is zero
+// before and after. Returns false when the reused pivot is rejected.
+template <typename T, typename Wait>
+[[gnu::always_inline]] inline bool AmdLuSolver::replay_column_(Factors<T>& f, T* X, const T* values, T diag_gmin,
+                                 int32_t k, Wait wait) {
+    const int32_t col = q_[k];
+
+    // Scatter A(:,col) into X in pivot-step space (no DFS — rows fixed).
+    for (int32_t p = a_colptr_[col]; p < a_colptr_[col + 1]; ++p)
+        X[f.scatter_row[p]] = values[p];
+    // Apply diag_gmin to the diagonal entry of this column (pivot-step row
+    // pinv[col]), matching the full factor's add to x[col].
+    if (diag_gmin != T{}) X[f.pinv[col]] += diag_gmin;
+
+    // Compute U(:,k) and update X using already-computed L columns, in the
+    // stored topological (reach) order. Ui/Ux hold the U structure.
+    const int32_t up_beg = f.Up[k], up_end = f.Up[k + 1];
+    // The last U entry is the diagonal U(k,k); the rest are above-diagonal.
+    for (int32_t up = up_beg; up < up_end - 1; ++up) {
+        const int32_t j = f.Ui[up];  // pivot-step row of the U entry
+        wait(j);
+        const T ujk = X[j];
+        X[j] = T{};
+        f.Ux[up] = ujk;
+        // L(:,j): skip the unit diagonal (first entry).
+        for (int32_t p = f.Lp[j] + 1; p < f.Lp[j + 1]; ++p)
+            X[f.Li[p]] -= f.Lx[p] * ujk;
+    }
+
+    // Diagonal pivot U(k,k) sits at pivot-step row k.
+    const T ukk = X[k];
+    X[k] = T{};
+    const double pivot_size = magnitude(ukk) * f.step_weight[k];
+    double candmax = pivot_size;
+    for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
+        const double a = magnitude(X[f.Li[p]]) * f.step_weight[f.Li[p]];
+        if (a > candmax) candmax = a;
+    }
+
+    // Pivot-growth check: reject a tiny/zero reused pivot.
+    if (ukk == T{} || pivot_size < pivot_tol_ * candmax) {
+        for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) X[f.Li[p]] = T{};
+        return false;
+    }
+
+    // Store the (last) diagonal U entry, then gather/divide L(:,k).
+    f.Ux[up_end - 1] = ukk;
+    const auto divide = pivot_divider(ukk);
+    // L(:,k): first entry is the unit diagonal (Lx==1, leave it).
+    for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
+        const int32_t i = f.Li[p];  // pivot-step row
+        f.Lx[p] = divide(X[i]);
+        X[i] = T{};
+    }
+    return true;
 }
 
 // KLU-style refactor: recompute L/U numeric values along the stored structure
@@ -314,60 +373,69 @@ bool AmdLuSolver::factor_columns_(Factors<T>& f, std::vector<T>& x,
 template <typename T>
 int32_t AmdLuSolver::refactor_replay_(Factors<T>& f, std::vector<T>& X,
                                       const T* values, T diag_gmin) {
-    const int32_t n = n_;
-
-    X.assign(n, T{});
-
-    for (int32_t k = 0; k < n; ++k) {
-        int32_t col = q_[k];
-
-        // Scatter A(:,col) into X in pivot-step space (no DFS — rows fixed).
-        for (int32_t p = a_colptr_[col]; p < a_colptr_[col + 1]; ++p)
-            X[f.scatter_row[p]] = values[p];
-        // Apply diag_gmin to the diagonal entry of this column (pivot-step row
-        // pinv[col]), matching the full factor's add to x[col].
-        if (diag_gmin != T{}) X[f.pinv[col]] += diag_gmin;
-
-        // Compute U(:,k) and update X using already-computed L columns, in the
-        // stored topological (reach) order. Ui/Ux hold the U structure.
-        int32_t up_beg = f.Up[k], up_end = f.Up[k + 1];
-        // The last U entry is the diagonal U(k,k); the rest are above-diagonal.
-        for (int32_t up = up_beg; up < up_end - 1; ++up) {
-            int32_t j = f.Ui[up];       // pivot-step row of the U entry
-            T ujk = X[j];
-            X[j] = T{};
-            f.Ux[up] = ujk;
-            // L(:,j): skip the unit diagonal (first entry).
-            for (int32_t p = f.Lp[j] + 1; p < f.Lp[j + 1]; ++p)
-                X[f.Li[p]] -= f.Lx[p] * ujk;
-        }
-
-        // Diagonal pivot U(k,k) sits at pivot-step row k.
-        T ukk = X[k];
-        X[k] = T{};
-        const double pivot_size = magnitude(ukk) * f.step_weight[k];
-        double candmax = pivot_size;
-        for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
-            const double a = magnitude(X[f.Li[p]]) * f.step_weight[f.Li[p]];
-            if (a > candmax) candmax = a;
-        }
-
-        // Pivot-growth check: reject a tiny/zero reused pivot.
-        if (ukk == T{} || pivot_size < pivot_tol_ * candmax) {
-            return k;  // unstable — the caller pivots again from here.
-        }
-
-        // Store the (last) diagonal U entry, then gather/divide L(:,k).
-        f.Ux[up_end - 1] = ukk;
-        const auto divide = pivot_divider(ukk);
-        // L(:,k): first entry is the unit diagonal (Lx==1, leave it).
-        for (int32_t p = f.Lp[k] + 1; p < f.Lp[k + 1]; ++p) {
-            int32_t i = f.Li[p];        // pivot-step row
-            f.Lx[p] = divide(X[i]);
-            X[i] = T{};
-        }
+    if (threads_ > 1) {
+        if (!f.schedule) f.schedule = std::make_unique<ReplaySchedule>(f.Lp, f.Up, f.Ui);
+        const int threads = f.schedule->useful_threads(threads_);
+        if (threads > 1) return refactor_replay_parallel_(f, values, diag_gmin, threads);
     }
-    return n;  // replay succeeded.
+    X.assign(n_, T{});
+    for (int32_t k = 0; k < n_; ++k)
+        if (!replay_column_(f, X.data(), values, diag_gmin, k, [](int32_t) {}))
+            return k;  // unstable — the caller pivots again from here.
+    return n_;  // replay succeeded.
+}
+
+// The replay with several threads. Each column has the operations of the
+// serial replay in the same order, so the factors have the same bits. The
+// columns after a rejected pivot get values that nobody reads; those before it
+// are complete, so the first rejected column is that of the serial replay.
+template <typename T>
+int32_t AmdLuSolver::refactor_replay_parallel_(Factors<T>& f, const T* values, T diag_gmin,
+                                               int threads) {
+    f.thread_x.resize(static_cast<std::size_t>(threads));
+    for (auto& x : f.thread_x)
+        if (static_cast<int32_t>(x.size()) != n_) x.assign(n_, T{});
+    struct Pass {
+        AmdLuSolver& solver;
+        Factors<T>& f;
+        const T* values;
+        T diag_gmin;
+        std::atomic<int> workers{0};
+        std::atomic<int32_t> rejected;
+
+        void run() {
+            ReplaySchedule& schedule = *f.schedule;
+            T* X = f.thread_x[static_cast<std::size_t>(workers.fetch_add(1))].data();
+            const auto count = static_cast<int32_t>(schedule.tasks().size());
+            for (int32_t t; (t = schedule.next_task()) < count;) {
+                const auto task = schedule.tasks()[static_cast<std::size_t>(t)];
+                for (int32_t c = task.begin; c < task.end; ++c) {
+                    const int32_t k = schedule.columns()[static_cast<std::size_t>(c)];
+                    if (k < rejected.load(std::memory_order_relaxed)) {
+                        const bool accepted =
+                            task.subtree
+                                ? solver.replay_column_(f, X, values, diag_gmin, k, [](int32_t) {})
+                                : solver.replay_column_(f, X, values, diag_gmin, k, [&](int32_t j) {
+                                      for (int spins = 0; !schedule.finished(j);)
+                                          ThreadTeam::pause(spins);
+                                  });
+                        if (!accepted) {
+                            int32_t first = rejected.load(std::memory_order_relaxed);
+                            while (k < first && !rejected.compare_exchange_weak(first, k)) {}
+                        }
+                    }
+                    schedule.finish(k);
+                }
+            }
+        }
+    } pass{*this, f, values, diag_gmin, {}, n_};
+    f.schedule->start();
+    {
+        ThreadTeam::Job job(ThreadTeam::of_this_thread(threads - 1), threads - 1,
+                            [](void* p) { static_cast<Pass*>(p)->run(); }, &pass);
+        pass.run();
+    }
+    return pass.rejected.load();
 }
 
 // Replay the structure + pivot order from the last factorization, pivoting

@@ -18,7 +18,7 @@
 namespace neospice::mos1 {
     int MOS1setup(Shim::Matrix*, MOS1Model*, Shim::Ckt*, int*);
     int MOS1temp(MOS1Model*, Shim::Ckt*);
-    int MOS1load(MOS1Model*, Shim::Ckt*);
+    int MOS1load(MOS1Model*, Shim::Ckt*, MOS1Instance* only);
 }
 
 namespace neospice::mos1 {
@@ -227,7 +227,7 @@ void MOS1Device::evaluate(const std::vector<double>& voltages,
     // RHS / old-iterate pointers. Prefer the shared Newton arrays;
     // they match ngspice's circuit-global CKTrhs/CKTrhsOld storage.
     if (use_shared_arrays) {
-        ckt.CKTrhs    = shared_arrays->rhs;
+        ckt.CKTrhs    = RhsPointer(shared_arrays->rhs, shared_arrays->log);
         ckt.CKTrhsOld = shared_arrays->rhs_old;
     } else {
         ckt.CKTrhs    = ghost_rhs_.data();
@@ -247,17 +247,7 @@ void MOS1Device::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    MOS1Instance* saved_head      = model_->MOS1instances;
-    MOS1Instance* saved_next_inst = inst_.MOS1nextInstance;
-    MOS1Model*    saved_next_mod  = model_->MOS1nextModel;
-    model_->MOS1instances  = &inst_;
-    inst_.MOS1nextInstance = nullptr;
-    model_->MOS1nextModel  = nullptr;
-    int rc = MOS1load(model_, &ckt);
-    model_->MOS1instances  = saved_head;
-    inst_.MOS1nextInstance = saved_next_inst;
-    model_->MOS1nextModel  = saved_next_mod;
+    int rc = MOS1load(model_, &ckt, &inst_);
     if (rc != Shim::OK) {
         throw std::runtime_error("MOS1load failed with rc=" + std::to_string(rc));
     }

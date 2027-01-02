@@ -38,6 +38,10 @@ public:
     // only NeoSolver implements it. OFF by default — see NeoSolver.
     virtual void set_equilibrate(bool /*on*/) {}
 
+    // Threads of a refactorization. The factors have the same bits for any
+    // number. Only AmdLuSolver uses more than one.
+    virtual void set_threads(int /*threads*/) {}
+
     // Stable identifier of the concrete solver actually doing the work, for
     // diagnostics and selection-policy tests. Wrappers (e.g. the auto-fallback
     // solver) report the engine currently in use.

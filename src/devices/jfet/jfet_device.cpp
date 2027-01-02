@@ -17,7 +17,7 @@
 namespace neospice::jfet {
     int JFETsetup(Shim::Matrix*, JFETModel*, Shim::Ckt*, int*);
     int JFETtemp(JFETModel*, Shim::Ckt*);
-    int JFETload(JFETModel*, Shim::Ckt*);
+    int JFETload(JFETModel*, Shim::Ckt*, JFETInstance* only);
 }
 
 namespace neospice::jfet {
@@ -198,7 +198,7 @@ void JFETDevice::evaluate(const std::vector<double>& voltages,
     // RHS / old-iterate pointers. Prefer the shared Newton arrays;
     // they match ngspice's circuit-global CKTrhs/CKTrhsOld storage.
     if (use_shared_arrays) {
-        ckt.CKTrhs    = shared_arrays->rhs;
+        ckt.CKTrhs    = RhsPointer(shared_arrays->rhs, shared_arrays->log);
         ckt.CKTrhsOld = shared_arrays->rhs_old;
     } else {
         ckt.CKTrhs    = ghost_rhs_.data();
@@ -218,17 +218,7 @@ void JFETDevice::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    JFETInstance* saved_head      = model_->JFETinstances;
-    JFETInstance* saved_next_inst = inst_.JFETnextInstance;
-    JFETModel*    saved_next_mod  = model_->JFETnextModel;
-    model_->JFETinstances  = &inst_;
-    inst_.JFETnextInstance = nullptr;
-    model_->JFETnextModel  = nullptr;
-    int rc = JFETload(model_, &ckt);
-    model_->JFETinstances  = saved_head;
-    inst_.JFETnextInstance = saved_next_inst;
-    model_->JFETnextModel  = saved_next_mod;
+    int rc = JFETload(model_, &ckt, &inst_);
     if (rc != Shim::OK) {
         throw std::runtime_error("JFETload failed with rc=" + std::to_string(rc));
     }

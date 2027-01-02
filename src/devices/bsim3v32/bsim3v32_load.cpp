@@ -38,7 +38,7 @@ using namespace Shim;
 
 
 int
-BSIM3v32load (BSIM3v32Model *inModel, Shim::Ckt *ckt)
+BSIM3v32load (BSIM3v32Model *inModel, Shim::Ckt *ckt, BSIM3v32Instance *only)
 {
 auto &mat = *ckt->mat;
 BSIM3v32Model *model = inModel;
@@ -148,9 +148,9 @@ ChargeComputationNeeded =
                  ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)))
                  ? 1 : 0;
 #ifndef USE_OMP
-for (; model != NULL; model = BSIM3v32nextModel(model))
-{    for (here = BSIM3v32instances(model); here != NULL;
-          here = BSIM3v32nextInstance(here))
+for (; model != NULL; model = NULL)
+{    for (here = only; here != NULL;
+          here = NULL)
      {
 #endif
                Check = 1;

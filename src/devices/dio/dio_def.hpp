@@ -567,6 +567,6 @@ int DIOparam(int param, Shim::IfValue *value, DIOInstance *inst, Shim::IfValue *
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int DIOsetup(Shim::Matrix*, DIOModel*, Shim::Ckt*, int*);
 int DIOtemp(DIOModel*, Shim::Ckt*);
-int DIOload(DIOModel*, Shim::Ckt*);
+int DIOload(DIOModel*, Shim::Ckt*, DIOInstance* only);
 
 } // namespace neospice::dio

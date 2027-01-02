@@ -20,7 +20,7 @@ namespace neospice::dio {
 using namespace Shim;
 
 int
-DIOload(DIOModel *inModel, Shim::Ckt *ckt)
+DIOload(DIOModel *inModel, Shim::Ckt *ckt, DIOInstance *only)
         /* actually load the current resistance value into the
          * sparse matrix previously provided
          */
@@ -77,11 +77,11 @@ DIOload(DIOModel *inModel, Shim::Ckt *ckt)
     double capsr, gqcsr, cqcsr;
 
     /*  loop through all the diode models */
-    for( ; model != NULL; model = DIOnextModel(model)) {
+    for( ; model != NULL; model = NULL) {
 
         /* loop through all the instances of the model */
-        for (here = DIOinstances(model); here != NULL ;
-                here=DIOnextInstance(here)) {
+        for (here = only; here != NULL ;
+                here = NULL) {
 
             int selfheat = ((here->DIOtempNode > 0) && (here->DIOthermal) && (model->DIOrth0Given));
             int revrec = ((here->DIOqpNode > 0) && (model->DIOsoftRevRecParam!=0) && (here->DIOtTransitTime!=0));

@@ -30,7 +30,7 @@ using namespace Shim;
 int
 BSIM4v6convTest(
 BSIM4v6Model *inModel,
-Shim::Ckt *ckt)
+Shim::Ckt *ckt, BSIM4v6Instance *only)
 {
 BSIM4v6Model *model = inModel;
 BSIM4v6Instance *here;
@@ -45,9 +45,9 @@ double Isestot, cseshat, Idedtot, cdedhat;
 double Igstot, cgshat, Igdtot, cgdhat, Igbtot, cgbhat;
 double tol0, tol1, tol2, tol3, tol4, tol5, tol6;
 
-    for (; model != NULL; model = BSIM4v6nextModel(model))
-    {    for (here = BSIM4v6instances(model); here != NULL ;
-              here=BSIM4v6nextInstance(here)) 
+    for (; model != NULL; model = NULL)
+    {    for (here = only; here != NULL ;
+              here = NULL) 
 	 {
               vds = model->BSIM4v6type
                   * (*(ckt->CKTrhsOld + here->BSIM4v6dNodePrime)

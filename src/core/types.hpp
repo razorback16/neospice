@@ -49,6 +49,8 @@ struct SimOptions {
     // with cp_getvar("scale"). Unset reads as 1.
     bool scale_set = false;
     double scale = 1.0;
+    // Threads of one simulation. The results have the same bits for any number.
+    int threads = 1;
     int max_iter  = 100;
     int itl1      = 100;    // DC iteration limit (alias for max_iter)
     int itl2      = 50;     // DC transfer/gmin continuation iteration limit

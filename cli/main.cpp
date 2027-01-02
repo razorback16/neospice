@@ -2,6 +2,7 @@
 #include "event/event_result.hpp"
 #include "event/trace_writer.hpp"
 #include "output/raw_writer.hpp"
+#include <charconv>
 #include <iostream>
 #include <string>
 #include <filesystem>
@@ -18,7 +19,7 @@ int main(int argc, char* argv[]) {
         std::cerr << "Usage: neospice <netlist.cir> [-o output.raw] [--split] "
                      "[-D name[=value]] [--set name[=value]] "
                      "[--dump-stage translate|expand|autobridge] [--events events.json] [--event-trace trace.jsonl] "
-                     "[--eprint node[,node...]] [--allow-external-code]\n";
+                     "[--eprint node[,node...]] [--allow-external-code] [--threads count]\n";
         return 1;
     }
 
@@ -73,6 +74,7 @@ int main(int argc, char* argv[]) {
         return kVariables.count(name) != 0 || name.rfind("auto_bridge_", 0) == 0;
     };
 
+    int threads = 1;
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "-o" && i + 1 < argc) {
@@ -91,6 +93,14 @@ int main(int argc, char* argv[]) {
             event_trace_path = argv[++i];
         } else if (arg == "--allow-external-code") {
             allow_external_code = true;
+        } else if (arg == "--threads" && i + 1 < argc) {
+            const std::string count = argv[++i];
+            const auto [end, error] =
+                std::from_chars(count.data(), count.data() + count.size(), threads);
+            if (error != std::errc{} || end != count.data() + count.size() || threads < 1) {
+                std::cerr << "Error: --threads " << count << " (expected a number of at least 1)\n";
+                return 1;
+            }
         } else if (arg == "--split") {
             split = true;
         } else if ((arg == "-D" || arg == "--set") && i + 1 < argc) {
@@ -170,6 +180,7 @@ int main(int argc, char* argv[]) {
         }
         auto t_parse = Clock::now();
         auto ckt = sim.load(input_path);
+        ckt.options.threads = threads;
         event_circuit = ckt.has_event_instances();
         if (!event_trace_path.empty()) {
             if (!event_circuit || ckt.event_kernel() == nullptr) {

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/matrix.hpp"
+#include "core/parallel_load.hpp"
 #include "core/types.hpp"
 #include "devices/device.hpp"
 #include <cstdint>
@@ -27,6 +28,7 @@ struct NewtonWorkspace {
     // Fill NewtonResult::residual and worst_node_idx. Transient time steps
     // never read them and turn this off to skip a pass per iteration.
     bool track_residual = true;
+    ParallelLoad parallel_load;  // used when SimOptions::threads > 1
 };
 
 struct NewtonResult {
@@ -52,6 +54,9 @@ NewtonResult newton_solve(Circuit& ckt, ISolver& solver,
                           const SimOptions& opts,
                           NewtonWorkspace& workspace,
                           bool preserve_previous_on_convergence = true);
+
+/// A new OneBasedEvalArrays::load_id for the calling thread.
+uint64_t next_load_id();
 
 /// What the devices need for one load outside the Newton loop, as the
 /// MODEINITSMSIG load before AC: the integrator context and one shared pair of

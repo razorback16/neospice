@@ -17,7 +17,7 @@
 namespace neospice::dio {
     int DIOsetup(Shim::Matrix*, DIOModel*, Shim::Ckt*, int*);
     int DIOtemp(DIOModel*, Shim::Ckt*);
-    int DIOload(DIOModel*, Shim::Ckt*);
+    int DIOload(DIOModel*, Shim::Ckt*, DIOInstance* only);
 }
 
 namespace neospice::dio {
@@ -255,7 +255,7 @@ void DIODevice::evaluate(const std::vector<double>& voltages,
     // RHS / old-iterate pointers. Prefer the shared Newton arrays;
     // they match ngspice's circuit-global CKTrhs/CKTrhsOld storage.
     if (use_shared_arrays) {
-        ckt.CKTrhs    = shared_arrays->rhs;
+        ckt.CKTrhs    = RhsPointer(shared_arrays->rhs, shared_arrays->log);
         ckt.CKTrhsOld = shared_arrays->rhs_old;
     } else {
         ckt.CKTrhs    = ghost_rhs_.data();
@@ -275,17 +275,7 @@ void DIODevice::evaluate(const std::vector<double>& voltages,
         temp_done_ = true;
     }
 
-    // Splice this instance as sole member, call load, then restore.
-    DIOInstance* saved_head      = model_->DIOinstances;
-    DIOInstance* saved_next_inst = inst_.DIOnextInstance;
-    DIOModel*    saved_next_mod  = model_->DIOnextModel;
-    model_->DIOinstances  = &inst_;
-    inst_.DIOnextInstance = nullptr;
-    model_->DIOnextModel  = nullptr;
-    int rc = DIOload(model_, &ckt);
-    model_->DIOinstances  = saved_head;
-    inst_.DIOnextInstance = saved_next_inst;
-    model_->DIOnextModel  = saved_next_mod;
+    int rc = DIOload(model_, &ckt, &inst_);
     if (rc != Shim::OK) {
         throw std::runtime_error("DIOload failed with rc=" + std::to_string(rc));
     }
@@ -337,9 +327,7 @@ DIODevice::ThermalDerivatives DIODevice::thermal_derivatives(NumericMatrix& unus
     inst_.DIOstate = 0;
     const auto load_at = [&](double temp) {
         state[inst_.DIOdeltemp] = temp;
-        UCB_SPLICE_INSTANCE(DIO);
-        DIOload(model_, &ckt);
-        UCB_UNSPLICE_INSTANCE(DIO);
+        DIOload(model_, &ckt, &inst_);
     };
     double dg = 0.0, dgsw = 0.0;
     central_difference([&](double offset, double weight) {

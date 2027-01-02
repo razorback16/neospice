@@ -68,6 +68,12 @@ public:
     void stamp_pattern(SparsityBuilder& builder) const override;
     void set_uic_initial_conditions(double* rhs) override;
     void assign_offsets(const SparsityPattern& pattern) override;
+    // The first load may run the temperature routine, which changes the model.
+    // A debug instance assigns its internal values to extra nodes.
+    int parallel_load_cost() const override {
+        if (!temp_done_) return -1;
+        return inst_.B4SOIdebugMod != 0 ? 0 : 1500;
+    }
     void evaluate(const std::vector<double>& voltages,
                   NumericMatrix& mat, std::span<double> rhs) override;
     void ac_stamp(const std::vector<double>& voltages,

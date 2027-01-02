@@ -3627,7 +3627,7 @@ int BSIM4v6param(int param, Shim::IfValue *value, BSIM4v6Instance *inst, Shim::I
 // --- UCB entry points (defined in setup/temp/load .cpp) ------
 int BSIM4v6setup(Shim::Matrix*, BSIM4v6Model*, Shim::Ckt*, int*);
 int BSIM4v6temp(BSIM4v6Model*, Shim::Ckt*);
-int BSIM4v6load(BSIM4v6Model*, Shim::Ckt*);
+int BSIM4v6load(BSIM4v6Model*, Shim::Ckt*, BSIM4v6Instance* only);
 
 // ngspice 47 accessor macros (gendefs.h), mapped onto the plain fields.
 #define BSIM4v6nextInstance(inst) ((inst)->BSIM4v6nextInstance)
