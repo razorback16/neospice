@@ -305,7 +305,7 @@ static void bind_hierarchy_metadata(ParseState& state) {
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (auto it = state.hierarchical_designators.find(key);
             it != state.hierarchical_designators.end())
-            dev->set_designator_pos(it->second);
+            dev->set_designator_pos(it->second.designator_pos, it->second.name_groups);
     }
 }
 
@@ -3899,6 +3899,7 @@ static void parse_urc_card(ParseState& state, const TokenizedLine& line, const M
     if (!state.urc_models.count(u.model_name))
         state.urc_models.emplace(u.model_name, to_urc_model(*model));
     u.designator_pos = line.designator_pos;
+    u.name_groups = line.name_groups;
 
     // INPdevParse: an optional leading number, which INP2U ignores, then
     // "keyword value" pairs of URCpTable.
@@ -3961,6 +3962,7 @@ static void parse_txl_card(ParseState& state, const TokenizedLine& line, const M
     ParseState::DeferredTxl y;
     y.name = tokens[0];
     y.designator_pos = line.designator_pos;
+    y.name_groups = line.name_groups;
     y.pos = state.node_raw(tokens[1]);
     const int32_t gnode = state.node_raw(tokens[2]);
     y.neg = state.node_raw(tokens[3]);
@@ -3997,7 +3999,7 @@ static void parse_txl_card(ParseState& state, const TokenizedLine& line, const M
     const double res = shared->r * length / 3.0;
     const double cap = shared->c * length / 6.0;
     std::string full = tokens[0];
-    if (y.designator_pos != 0) full = full.substr(y.designator_pos, 1) + "." + full;
+    full = expanded_instance_name(full, y.designator_pos, y.name_groups);
     const auto make_node = [&](const char* prefix) {
         return static_cast<int32_t>(state.ckt.node(prefix + to_lower(full)));
     };
@@ -4056,6 +4058,7 @@ static void parse_cpl_card(ParseState& state, const TokenizedLine& line, const M
     ParseState::DeferredCpl p;
     p.name = tokens[0];
     p.designator_pos = line.designator_pos;
+    p.name_groups = line.name_groups;
     for (std::size_t i = 0; i < num; ++i) p.pos.push_back(state.node_raw(words[i]));
     state.node_raw(words[num]);
     for (std::size_t i = 0; i < num; ++i) p.neg.push_back(state.node_raw(words[num + 1 + i]));
@@ -4086,7 +4089,7 @@ static void build_cpl_lines(ParseState& state) {
     for (auto& p : state.deferred_cpls) {
         auto lines = std::make_unique<CplLine>(p.name, std::move(p.pos), std::move(p.neg),
                                                p.length_given, p.length, p.model);
-        lines->set_designator_pos(p.designator_pos);
+        lines->set_designator_pos(p.designator_pos, p.name_groups);
         set_model_setup_order(state, *lines, "p:" + p.model_name);
         state.ckt.add_device(std::move(lines));
     }
@@ -4099,7 +4102,7 @@ static void build_txl_lines(ParseState& state) {
     for (const auto& y : state.deferred_txls) {
         auto line = std::make_unique<TxlLine>(y.name, y.pos, y.neg, y.length_given, y.length,
                                               y.model);
-        line->set_designator_pos(y.designator_pos);
+        line->set_designator_pos(y.designator_pos, y.name_groups);
         set_model_setup_order(state, *line, "y:" + y.model_name);
         state.ckt.add_device(std::move(line));
     }
@@ -4125,10 +4128,10 @@ static void expand_urc_lines(ParseState& state) {
         auto line = std::make_unique<UrcLine>(u.name, u.pos, u.neg, u.gnd, u.length, u.lumps,
                                               u.lumps_given, u.model_name,
                                               state.urc_models.at(u.model_name));
-        line->set_designator_pos(u.designator_pos);
+        line->set_designator_pos(u.designator_pos, u.name_groups);
         line->expand(state.ckt, [&](Device& dev, const std::string& model_key) {
             set_model_setup_order(state, dev, model_key);
-            dev.set_designator_pos(u.designator_pos);
+            dev.set_designator_pos(u.designator_pos, u.name_groups);
         });
         state.ckt.add_device(std::move(line));
     }
@@ -4178,7 +4181,7 @@ static void add_lowered_a_device(ParseState& state, const TokenizedLine& line,
         throw std::logic_error(std::string("code model parameter ") + pname);
     };
     if (state.hierarchical_designators.count(to_lower(name)) == 0 && line.designator_pos != 0)
-        state.hierarchical_designators[to_lower(name)] = line.designator_pos;
+        state.hierarchical_designators[to_lower(name)] = {line.designator_pos, line.name_groups};
 
     // cm_pwl reads y_array over the length of x_array.
     if (code_model == "pwl" && param("y_array").size < param("x_array").size)
@@ -4350,7 +4353,7 @@ static void parse_xspice_a_card(ParseState& state, const TokenizedLine& line) {
         }
     }
     if (state.hierarchical_designators.count(to_lower(tokens[0])) == 0 && line.designator_pos != 0)
-        state.hierarchical_designators[to_lower(tokens[0])] = line.designator_pos;
+        state.hierarchical_designators[to_lower(tokens[0])] = {line.designator_pos, line.name_groups};
     if (!state.elaboration) state.elaboration = std::make_shared<event::Elaboration>();
     const std::string error = state.elaboration->add_instance(
         state.a_instances[a_index], a_index, mit->second, key,
@@ -4642,7 +4645,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
     }
     for (const auto& line : state.lines)
         if (line.designator_pos != 0)
-            state.hierarchical_designators.emplace(to_lower(line.tokens[0]), line.designator_pos);
+            state.hierarchical_designators.emplace(
+                to_lower(line.tokens[0]),
+                ParseState::ExpandedName{line.designator_pos, line.name_groups});
 
     auto& ckt = state.ckt;
     auto& node_raw = state.node_raw;
@@ -4834,7 +4839,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 return;
             in_pos = node_raw(gen_node);
             if (dpos != 0)
-                state.hierarchical_designators[to_lower(prefix + "b_gen_" + rest)] = dpos;
+                state.hierarchical_designators[to_lower(prefix + "b_gen_" + rest)] = {dpos, line.name_groups};
         } else if (fc.diff) {
             const size_t comma = fc.in.find(',');
             const auto trim = [](std::string t) {
@@ -4851,7 +4856,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         const int32_t out_neg = fc.n2.empty() ? GROUND_INTERNAL : atom_node(fc.n2);
 
         const std::string aname = prefix + "a_gen_" + rest;
-        if (dpos != 0) state.hierarchical_designators[to_lower(aname)] = dpos;
+        if (dpos != 0) state.hierarchical_designators[to_lower(aname)] = {dpos, line.name_groups};
         ckt.add_device(std::make_unique<XspiceXfer>(
             aname, in_pos, in_neg, out_pos, out_neg, !is_g, std::move(table),
             fc.ri, fc.db, fc.rad));
@@ -4909,7 +4914,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
         const auto local_name = [&](char designator, const std::string& base) {
             std::string out = base.substr(0, dpos) + designator + base.substr(dpos);
             if (dpos != 0)
-                state.hierarchical_designators[to_lower(out)] = dpos;
+                state.hierarchical_designators[to_lower(out)] = {dpos, line.name_groups};
             return out;
         };
 
@@ -5407,7 +5412,8 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                         std::string inner = sig.substr(2, sig.size() - 3);
                         auto hier = state.hierarchical_designators.find(inner);
                         if (hier != state.hierarchical_designators.end())
-                            sig = "i(" + std::string(1, inner[hier->second]) + "." + inner + ")";
+                            sig = "i(" + expanded_instance_name(inner, hier->second.designator_pos,
+                                                                hier->second.name_groups) + ")";
                     }
                     ckt.save_signals.push_back(sig);
                 }
@@ -5616,6 +5622,9 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 SensCmd sens;
                 sens.output = to_lower(tokens[1]);
                 ckt.analyses.push_back(sens);
+            } else if (first == ".disto") {
+                throw UnsupportedInputError("Line " + std::to_string(line.line_number) +
+                                            ": .disto: neospice has no distortion analysis");
             } else if (first == ".pz") {
                 if (tokens.size() < 7) {
                     fprintf(stderr, "Warning: Line %d: .pz requires 6 arguments — skipping\n", line.line_number);
@@ -6473,7 +6482,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 bd.name = name.substr(0, line.designator_pos) + "b" +
                           name.substr(line.designator_pos);
                 if (line.designator_pos != 0)
-                    state.hierarchical_designators[to_lower(bd.name)] = line.designator_pos;
+                    state.hierarchical_designators[to_lower(bd.name)] = {line.designator_pos, line.name_groups};
                 bd.np = expr_node;
                 bd.nn = GROUND_INTERNAL;
                 bd.mode = ASRCDevice::Mode::VOLTAGE;
@@ -6757,7 +6766,7 @@ void NetlistParser::pass2_parse_elements(ParseState& state) {
                 bd.name = name.substr(0, line.designator_pos) + "b" +
                           name.substr(line.designator_pos);
                 if (line.designator_pos != 0)
-                    state.hierarchical_designators[to_lower(bd.name)] = line.designator_pos;
+                    state.hierarchical_designators[to_lower(bd.name)] = {line.designator_pos, line.name_groups};
                 bd.np = expr_node;
                 bd.nn = GROUND_INTERNAL;
                 bd.mode = ASRCDevice::Mode::VOLTAGE;
@@ -8441,7 +8450,7 @@ std::string NetlistParser::resolve_includes(const std::string& content,
                 {
                     static const char* const kAnalysisCmds[] = {
                         ".dc", ".tran", ".ac", ".op",
-                        ".noise", ".tf", ".sens",
+                        ".noise", ".tf", ".sens", ".disto",
                         ".pz", ".fourier", ".four", ".meas",
                         ".measure", ".temp", ".step"};
                     std::ostringstream filtered;

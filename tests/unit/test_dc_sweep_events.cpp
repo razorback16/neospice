@@ -462,9 +462,8 @@ TEST(DcSweepEvents, OperatingPointColumnsIncludeBehavioralSourceBranches) {
                                                "b1#branch", "a3#branch_1_0"}));
 }
 
-// An analog-only sweep keeps the analog writer's scale label (the source
-// name): its raw file does not change.
-TEST(DcSweepEvents, AnalogOnlySweepKeepsItsScaleLabel) {
+// An analog-only sweep has the scale label of ngspice 47 as well.
+TEST(DcSweepEvents, AnalogOnlySweepHasTheScaleLabelOfNgspice) {
     Simulator sim;
     auto ckt = sim.parse("divider\nv1 in 0 1\nr1 in out 1k\nr2 out 0 1k\n.dc v1 0 1 0.5\n.end\n");
     auto result = sim.run(ckt);
@@ -474,5 +473,5 @@ TEST(DcSweepEvents, AnalogOnlySweepKeepsItsScaleLabel) {
     neospice::write_raw(raw.string(), *sw, "t");
     const auto vars = raw_variables(raw.string());
     ASSERT_FALSE(vars.empty());
-    EXPECT_EQ(vars[0], "\t0\tv1\tsweep");
+    EXPECT_EQ(vars[0], "\t0\tv(v-sweep)\tvoltage");
 }

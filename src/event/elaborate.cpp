@@ -1,6 +1,7 @@
 // Elaboration of parsed XSPICE A instances into the event engine. See
 // elaborate.hpp. The auto-bridge part translates ngspice 47
 // xspice/evt/evtcheck_nodes.c function by function.
+#include "devices/instance_name.hpp"
 #include "event/elaborate.hpp"
 
 #include "core/circuit.hpp"
@@ -131,24 +132,7 @@ FrontEndVariables options_card_variables(const std::vector<std::vector<std::stri
 
 std::string mif_instance_name(const std::string& t, std::size_t designator_pos,
                               const std::vector<std::uint32_t>& name_groups) {
-    if (designator_pos == 0 || designator_pos >= t.size()) return t;
-    // translate_inst_name (subckt.c:1131-1143): "<letter>." before each group
-    // of instance names, then the card's own name.
-    const char letter = t[designator_pos];
-    const bool x = letter == 'x' || letter == 'X';
-    std::string out;
-    std::size_t from = 0;
-    for (std::size_t g = 0; g <= name_groups.size(); ++g) {
-        const std::size_t to = g < name_groups.size() ? name_groups[g] : designator_pos;
-        if (to < from || to > designator_pos) break;
-        if (!x) {
-            out += letter;
-            out += '.';
-        }
-        out.append(t, from, to - from);
-        from = to;
-    }
-    return out + t.substr(from);
+    return expanded_instance_name(t, designator_pos, name_groups);
 }
 
 // ============================================================ auto-bridges

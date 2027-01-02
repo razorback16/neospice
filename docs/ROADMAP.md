@@ -51,27 +51,19 @@ These analog differences from ngspice 47 are open. Details are in
 and its section on
 [`.tf`, `.sens`, `.pz` and `.disto`](source-compatibility.md#tf-sens-pz-and-disto-of-circuits-with-xspice-instances).
 
-- **DC sweep scale label.** neospice labels the scale of an analog `.dc`
-  plot `v1 sweep`; 47 writes `v(v-sweep)` (and `i(i-sweep)`, `temp-sweep`,
-  `res-sweep`).
-- **Branch-current names in nested definitions.** With `s2` defined inside
-  `s1`, 47 writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`.
-- **`--dump-stage expand` names.** For top-level definitions 47 lists
-  `v.x1.x2.v1` and neospice `v.x1.v.x2.v1`.
 - **`.sens` with an XSPICE analog code model.** In an analog-only deck, 47
   ends the process when a perturbed instance makes a branch equation
   (`cktsens.c:493-498`). neospice refuses this only in circuits with event
   instances.
 - **B sources that use `hertz`** in AC and noise. neospice refuses them; 47
   solves the operating point again at every frequency.
-- **`.disto`.** neospice ignores the card.
+- **`.disto`.** neospice has no distortion analysis; the card is an error.
 
 ### Measured performance
 
 The [recorded benchmark](performance-analysis.md) measures version 0.3.0: 2.40× against ngspice
 47 and 1.76× against ngspice 47 with KLU. Next steps:
 
-- Close the losses to KLU on diode-RC grids.
 - Stamp devices directly into the sparse matrix instead of an intermediate matrix.
 - Keep the circuit between samples in studies that change netlist parameters, as
   studies of device values already do

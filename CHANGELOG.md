@@ -15,6 +15,14 @@ Notable changes per release. Dates are year-month-day.
 
 ### Changed
 
+- Raw files name two kinds of vectors as ngspice 47 does. **Scripts that read them by
+  name may need a change.** The scale of a DC sweep is `v(v-sweep)`, `i(i-sweep)`,
+  `temp-sweep` or `res-sweep`; it had the name of the source. The current of a device
+  in a nested call of a `.subckt` that is defined inside the caller is
+  `i(v.x1.v.x2.v1)`, also in the results of C++, Python and JavaScript; it was
+  `i(v.x1.x2.v1)`. `DCSweepResult::sweep_var` still has the name of the source.
+- A `.disto` card stops the run with `UnsupportedInputError`. It was ignored without a
+  message.
 - Operating points of large nonlinear circuits are faster: six to eight times for
   a grid of 10,000 diodes and for 10,000 BSIM4 transistors. The default solver picks
   pivots on compact arrays instead of linked lists, and repeats a factorization from

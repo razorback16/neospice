@@ -1503,6 +1503,7 @@ std::vector<TokenizedLine> expand_instance(
             TokenizedLine new_line;
             new_line.line_number = line.line_number;
             new_line.tokens.push_back(line.tokens[0]);  // ".model"
+            new_line.name_groups = card_name_groups;
             if (line.tokens.size() >= 2) {
                 new_line.tokens.push_back(instance_prefix + "." + to_lower(line.tokens[1]));
                 new_line.listing_refs.push_back(

@@ -300,20 +300,22 @@ static void write_plot_ac(FILE* fp, const ACResult& result,
     }
 }
 
+// ngspice 47's scale vector of a DC sweep (dctrcurv.c:183-192), labelled as
+// outitf.c labels it: v(v-sweep), i(i-sweep), temp-sweep, res-sweep. A result
+// that did not come from a sweep of neospice may have no scale vector.
+static RawVar dc_sweep_scale(const DCSweepResult& result) {
+    if (result.sweep_vector.empty()) return {result.sweep_var, "sweep"};
+    const RawVariable scale = ngspice_raw_variable(result.sweep_vector);
+    return {scale.label, scale.type};
+}
+
 // A DC sweep with ngspice 47's vector list (uses_ngspice_vectors): the
 // scale vector, then every column in order, labelled as outitf.c labels it.
 static void write_plot_dc_sweep_columns(FILE* fp, const DCSweepResult& result,
                                         const std::string& title) {
     std::vector<RawVar> vars;
     vars.reserve(result.columns.size() + 1);
-    // ngspice 47's scale vector (dctrcurv.c:183-192), labelled as outitf.c
-    // labels it: v(v-sweep), i(i-sweep), temp-sweep, res-sweep.
-    if (result.sweep_vector.empty()) {
-        vars.push_back({result.sweep_var, "sweep"});
-    } else {
-        RawVariable scale = ngspice_raw_variable(result.sweep_vector);
-        vars.push_back({scale.label, scale.type});
-    }
+    vars.push_back(dc_sweep_scale(result));
     for (const auto& c : result.columns) {
         RawVariable v = ngspice_raw_variable(c.name);
         vars.push_back({v.label, v.type});
@@ -339,7 +341,8 @@ static void write_plot_dc_sweep(FILE* fp, const DCSweepResult& result,
     }
     std::vector<std::string> var_names;
     std::vector<int> var_types;
-    var_names.push_back(result.sweep_var);
+    const RawVar scale = dc_sweep_scale(result);
+    var_names.push_back(scale.label);
     var_types.push_back(0);
 
     for (const auto& [name, _] : result.voltages) {
@@ -362,7 +365,7 @@ static void write_plot_dc_sweep(FILE* fp, const DCSweepResult& result,
     std::fprintf(fp, "No. Points: %zu\n", npoints);
     std::fprintf(fp, "Variables:\n");
     for (std::size_t i = 0; i < nvars; ++i) {
-        const char* type_str = (var_types[i] == 0) ? "sweep" :
+        const char* type_str = (var_types[i] == 0) ? scale.type :
                                (var_types[i] == 1) ? "voltage" : "current";
         std::fprintf(fp, "\t%zu\t%s\t%s\n", i, var_names[i].c_str(), type_str);
     }

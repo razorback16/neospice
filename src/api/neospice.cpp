@@ -1,3 +1,4 @@
+#include "devices/instance_name.hpp"
 #include "api/neospice.hpp"
 #include <cstring>
 #include "core/fourier.hpp"
@@ -214,34 +215,17 @@ void Simulator::define_variable(const std::string& assignment) {
 
 namespace {
 
-// translate_inst_name (frontend/subckt.c:1131-1144) applied once per level:
-// the instance "x1.xb.q1" (prefix "x1.xb") is "q.x1.q.xb.q1"; an X name
-// takes no letter.
-std::string listing_instance_name(const std::string& t, std::size_t prefix) {
-    const std::string name = t.substr(prefix + 1);
-    const char letter = name.empty() ? '\0' : name[0];
-    std::string out;
-    std::size_t from = 0;
-    while (from <= prefix) {
-        std::size_t dot = t.find('.', from);
-        if (dot == std::string::npos || dot > prefix) dot = prefix;
-        if (letter != 'x' && letter != 'X') {
-            out += letter;
-            out += '.';
-        }
-        out += t.substr(from, dot - from + 1);
-        from = dot + 1;
-        if (dot == prefix) break;
-    }
-    return out + name;
-}
-
-// modtranslate (frontend/subckt.c:1741-1790) applied once per level: the
-// model "x1.xb.m" (prefix "x1.xb") is "x1:xb:m".
-std::string listing_model_name(const std::string& t, std::size_t prefix) {
-    std::string out = t.substr(0, prefix);
-    std::replace(out.begin(), out.end(), '.', ':');
-    return out + ':' + t.substr(prefix + 1);
+// modtranslate (frontend/subckt.c:1741-1790) puts "<instance>:" before the
+// model name with every replacement of a call, as translate_inst_name does for
+// devices: with prefix "x1.xb" the model "x1.xb.m" is "x1.xb:m" in one name
+// group and "x1:xb:m" in two (see expanded_instance_name).
+std::string listing_model_name(const std::string& t, std::size_t prefix,
+                               const std::vector<std::uint32_t>& name_groups) {
+    std::string out = t;
+    out[prefix] = ':';
+    for (const std::uint32_t start : name_groups)
+        if (start > 0 && start <= prefix) out[start - 1] = ':';
+    return out;
 }
 
 // model_name_match (misc/string.c:1066-1090): the model, or a binned model
@@ -350,17 +334,14 @@ std::string Simulator::dump_stage(const std::string& filepath, FrontEndStage sta
         for (std::size_t j = 0; j < l.tokens.size(); ++j) {
             if (j) card += ' ';
             if (j == 0 && l.designator_pos > 0 && l.designator_pos < l.tokens[0].size()) {
-                // subckt.c translate() names an expanded instance
-                // <letter>.<instance>.<name> at every level: x1.xb.q1 is
-                // q.x1.q.xb.q1.
-                card += listing_instance_name(l.tokens[0], l.designator_pos - 1);
+                card += expanded_instance_name(l.tokens[0], l.designator_pos, l.name_groups);
                 continue;
             }
             const auto ref = std::find_if(l.listing_refs.begin(), l.listing_refs.end(),
                                           [&](const ListingRef& r) { return r.token == j; });
             if (ref != l.listing_refs.end() && ref->prefix > 0 && ref->prefix < l.tokens[j].size()) {
-                card += ref->model ? listing_model_name(l.tokens[j], ref->prefix)
-                                  : listing_instance_name(l.tokens[j], ref->prefix);
+                card += ref->model ? listing_model_name(l.tokens[j], ref->prefix, l.name_groups)
+                                  : expanded_instance_name(l.tokens[j], ref->prefix + 1, l.name_groups);
                 continue;
             }
             card += l.tokens[j];

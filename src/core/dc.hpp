@@ -92,8 +92,8 @@ struct DCSweepResult {
     std::string sweep_var;
     // The name of ngspice 47's scale vector for the inner sweep
     // (dctrcurv.c:183-192): "v-sweep", "i-sweep", "temp-sweep" or
-    // "res-sweep". The raw writer labels the scale with it on the
-    // ngspice-columns path (outitf.c guess_type).
+    // "res-sweep". The raw writer labels the scale with it
+    // (outitf.c guess_type).
     std::string sweep_vector;
     std::vector<double> sweep_values;
     std::map<std::string, std::vector<double>> voltages;

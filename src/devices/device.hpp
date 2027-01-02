@@ -1,4 +1,5 @@
 #pragma once
+#include "devices/instance_name.hpp"
 #include "core/types.hpp"
 #include <span>
 #include "core/matrix.hpp"
@@ -81,18 +82,18 @@ public:
     /// Position in name() of the device designator. Non-zero only for a device
     /// from a subcircuit, where it skips the instance hierarchy.
     std::size_t designator_pos() const { return designator_pos_; }
-    void set_designator_pos(std::size_t pos) { designator_pos_ = pos; }
+    /// `name_groups` as in expanded_instance_name.
+    void set_designator_pos(std::size_t pos, std::vector<std::uint32_t> name_groups = {}) {
+        designator_pos_ = pos;
+        name_groups_ = std::move(name_groups);
+    }
 
     /// Output key for a branch current, optionally of a named port (#i1).
-    /// ngspice 47 names a device in a subcircuit r.x1.r1 (translate_inst_name
-    /// in subckt.c) and leaves a top-level name as it is, dots included.
+    /// ngspice 47 names a device in a subcircuit r.x1.r1 (expanded_instance_name)
+    /// and leaves a top-level name as it is, dots included.
     std::string branch_current_key(const std::string& suffix = {}) const {
-        std::string out = "i(";
-        if (designator_pos_ != 0 && designator_pos_ < name_.size()) {
-            out += name_[designator_pos_];
-            out += '.';
-        }
-        out += name_ + suffix + ")";
+        std::string out = "i(" + expanded_instance_name(name_, designator_pos_, name_groups_) +
+                          suffix + ")";
         for (char& c : out)
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         return out;
@@ -434,6 +435,7 @@ public:
 protected:
     std::string name_;
     std::size_t designator_pos_ = 0;
+    std::vector<std::uint32_t> name_groups_;
     std::vector<int32_t> ext_nodes_;
     double sim_temp_ = T_NOMINAL;  ///< simulation temperature for noise (K)
     int ngspice_model_order_ = std::numeric_limits<int>::max();

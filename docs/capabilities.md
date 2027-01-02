@@ -129,6 +129,7 @@ These stop with `UnsupportedInputError` unless noted:
 - `.pz` of a circuit with event instances or analog code models.
 - AC and noise of a circuit with a `hertz`-dependent parameter (47 solves
   the operating point again at every frequency).
+- `.disto` (distortion analysis).
 - The incremental AC re-solve of a circuit with event instances.
 - `.sens` of a circuit with event instances and an XSPICE instance that
   makes a branch equation (47 ends the process).

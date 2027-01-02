@@ -336,13 +336,13 @@ r3 n3 0 1k
 )");
     // Nodes: formals become actuals, '~' '[' ']' stay, a %type and its
     // letters are one token, the %vnam source is an instance name, null is
-    // global, and the model of the body is renamed x1:xb:<model>.
-    EXPECT_NE(out.find("a.x1.a.xb.ab1 [ %d n1 ~ n2 ] n3 x1:xb:bm\n"), std::string::npos) << out;
-    EXPECT_NE(out.find(".model x1:xb:bm d_and(rise_delay=1n)\n"), std::string::npos) << out;
-    EXPECT_NE(out.find("a.x1.a.xb.aa1 %vnam v.x1.v.xb.vs1 %vd n1 n2 x1:xb:gm\n"),
+    // global, and the model of the body is renamed x1.xb:<model>.
+    EXPECT_NE(out.find("a.x1.xb.ab1 [ %d n1 ~ n2 ] n3 x1.xb:bm\n"), std::string::npos) << out;
+    EXPECT_NE(out.find(".model x1.xb:bm d_and(rise_delay=1n)\n"), std::string::npos) << out;
+    EXPECT_NE(out.find("a.x1.xb.aa1 %vnam v.x1.xb.vs1 %vd n1 n2 x1.xb:gm\n"),
               std::string::npos)
         << out;
-    EXPECT_NE(out.find("v.x1.v.xb.vs1 n3 0 0\n"), std::string::npos) << out;
+    EXPECT_NE(out.find("v.x1.xb.vs1 n3 0 0\n"), std::string::npos) << out;
     EXPECT_NE(out.find("a.x1.a1 [ n1 ~ n2 null ] n3 x1:m\n"), std::string::npos) << out;
     // inp_remove_ws: no white space around '='.
     EXPECT_NE(out.find(".model x1:m d_nand(rise_delay=300ns fall_delay=2n)\n"),

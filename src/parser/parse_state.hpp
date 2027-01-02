@@ -49,9 +49,14 @@ struct ParseState {
     // Tokenized lines (mutated across passes)
     std::vector<TokenizedLine> lines;
 
-    // Designator position in each hierarchical device name, from expansion.
-    // Bound to the Device objects once the last device has been created.
-    std::unordered_map<std::string, std::size_t> hierarchical_designators;
+    // Designator position and name groups of each hierarchical device name,
+    // from expansion. Bound to the Device objects once the last device has
+    // been created.
+    struct ExpandedName {
+        std::size_t designator_pos = 0;
+        std::vector<std::uint32_t> name_groups;
+    };
+    std::unordered_map<std::string, ExpandedName> hierarchical_designators;
 
     // Subcircuit definitions, read-only after pass 0 (may be shared)
     const std::unordered_map<std::string, SubcircuitDef>& subcircuit_defs;
@@ -213,6 +218,7 @@ struct ParseState {
         bool lumps_given = false;
         std::string model_name;  // key in urc_models
         std::size_t designator_pos = 0;
+        std::vector<std::uint32_t> name_groups;
     };
 
     // A Y card with a TXL model (INP2Y).
@@ -224,6 +230,7 @@ struct ParseState {
         std::shared_ptr<const TxlModel> model;
         std::string model_name;
         std::size_t designator_pos = 0;
+        std::vector<std::uint32_t> name_groups;
     };
 
     // A P card with a CPL model (INP2P).
@@ -235,6 +242,7 @@ struct ParseState {
         std::shared_ptr<const CplModel> model;
         std::string model_name;
         std::size_t designator_pos = 0;
+        std::vector<std::uint32_t> name_groups;
     };
 
     struct DeferredASRC {

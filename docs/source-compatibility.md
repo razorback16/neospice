@@ -236,10 +236,6 @@ neospice stops with an error. It never runs these with a different meaning.
   neospice uses the coefficient as the constant term. 47 rejects it: its
   `spice2poly` model needs at least two (`xspice/icm/spice2poly/icm_spice2poly/ifspec.ifs:62-68`,
   `xspice/mif/mifmpara.c:154-161`). [Detail](#names-and-nodes-on-device-cards).
-- **Names of non-A devices in nested subcircuit calls.** The raw branch-current
-  name and the `--dump-stage expand` listing each match 47 only for one
-  nesting layout (`i(v.x1.v.x2.v1)` in 47 against `i(v.x1.x2.v1)`).
-  [Detail](#names-and-nodes-on-device-cards).
 - **Analog OPtran source breakpoints.** 47's OPtran runs the source accept at
   time 0 (`optran.c:449`, `vsrcacct.c:58-63,136-145`); the analog OPtran does
   not, so the transient starts without those breakpoints.
@@ -254,10 +250,6 @@ neospice stops with an error. It never runs these with a different meaning.
   per load to the `analog_call` record, where 47's MIFload adds one per
   limited input (`mifload.c:369`; each analog device adds its own count, for
   example `dioload.c:713-724`). Results are not affected.
-- **Scale of an analog DC sweep plot.** 47 labels it by the inner sweep type
-  (`dctrcurv.c:183-192`, `outitf.c:954-1041`); neospice writes `v1 sweep` for
-  a circuit without event or MIF instances. Values are the same.
-  [Detail](#raw-plots-of-noise-tf-and-pz).
 - **TEMPER on R, C and L model cards** is re-evaluated before each analysis,
   with the setup derivations recomputed; 47 computes them once at setup.
   [Detail](#native-passive-source-and-switch-cards).
@@ -266,7 +258,8 @@ neospice stops with an error. It never runs these with a different meaning.
   expands `.func` later and does not rewrite it.
 - **Not implemented:** the inductor branch of `inp_compat` (L lowering), and
   the `enable_noisy_r` variable (set only from a `.control` script).
-- **`.disto`** is ignored; neospice has no distortion analysis.
+- **`.disto`** stops the run with `UnsupportedInputError`; neospice has no
+  distortion analysis.
 - **PSpice U-device translation** runs only for decks read through
   `NetlistParser::prepare()`, and a deck detected as PSpice without
   `-D ngbehavior=...` is translated as in `ps`. [Detail](#pspice-u-devices).
@@ -559,35 +552,11 @@ Instance and node names are read as 47 reads them:
   `count10`) in `xsinc` (top-level `sinc1`) is `a.xsinc.xcounter.aand1`; with
   `count10` defined inside `sinc1` it is `a.xsinc.a.xcounter.aand1`; a mixed
   chain groups the same way (`a.x1.x2.x3.a.x4.abr4`).
-- **Deviation:** other devices in nested calls. 47 groups their names as for
-  A cards. The raw branch-current name (`Device::branch_current_key`) puts
-  one `<letter>.` before the whole hierarchy, which is 47's name only when
-  every call is of a top-level `.subckt`: with `s2` defined inside `s1`, 47
-  writes `i(v.x1.v.x2.v1)` and neospice `i(v.x1.x2.v1)`. The
-  `--dump-stage expand` listing puts `<letter>.` before every level, which is
-  47's name only when each `.subckt` after the first is defined inside its
-  caller: for top-level definitions 47 lists `v.x1.x2.v1` and neospice
-  `v.x1.v.x2.v1`. Expansion records 47's groups on each card
-  (`TokenizedLine::name_groups`), from which both names can be built.
-
-Model lookup: before the device parsers run, 47 finds each card's model by
-white-space tokens (`inp_rem_unused_models`, `get_model_name`, `inpcom.c`)
-and comments out every `.model` that no card names that way. When a name or
-node token of a model-taking card (D, Q, J, Z, M, S, W, O, U, Y and the
-others, and R, C or L with a model) holds zero or several `INPgetNetTok`
-fields, the two readings disagree: `D1 c,0 dmod` runs in 47 when another card
-names `dmod` and fails ("could not find a valid modelname") when none does.
-neospice reads such a card when a card whose name and node tokens hold one
-field each names the same model, and refuses it with `UnsupportedInputError`
-otherwise. An S or W card whose PSpice VSWITCH or ISWITCH model
-`pspice_compat` turns into a code model (`inpcompat.c`) is read in both cases,
-because 47 rewrites it with `gettok_node` first.
-
-neospice also refuses an E, F, G or H card with `UnsupportedInputError` when
-47's POLY decision and its fourth white-space field after the name and output
-nodes disagree, e.g. `E_(1) q 0 in 0 2`: `inp_poly_2g6_compat` adds `poly(1)`
-after its third white-space token, and the fourth `MIFgettok` field is `0`, so
-47 does not read it as POLY.
+- Other devices in nested calls get 47's name in the same way
+  (`expanded_instance_name`): with `s2` defined inside `s1`, the raw current is
+  `i(v.x1.v.x2.v1)`, and with both at the top level `i(v.x1.x2.v1)`. The
+  `--dump-stage expand` listing uses the same groups for devices and for model
+  names (`x1:x2:m` and `x1.x2:m`).
 
 ### Input errors
 
@@ -1860,13 +1829,9 @@ The CLI and `write_raw` write these plots as 47 does in batch mode
   (`cktacdum.c:26,33`) and `OUTpData` writes a complex value
   (`outitf.c:684-686`); it is usually 0, and a varying tiny value after a
   keepopinfo plot. neospice writes 0.
-- **Analog DC sweep scale (deviation):** 47 names it by the inner sweep type
-  (`dctrcurv.c:183-192`) and labels it as `outitf.c` `guess_type` does
-  (`:954-1041`): `v(v-sweep) voltage`, `i(i-sweep) current`,
-  `temp-sweep temp-sweep`, `res-sweep res-sweep`. neospice writes the source
-  name with type `sweep` (`v1 sweep`) for a circuit without event instances
-  or XSPICE MIF devices; circuits with them (the ngspice vector list,
-  `uses_ngspice_vectors`) get 47's label. Values are the same.
+- **DC sweep scale:** named by the inner sweep type (`dctrcurv.c:183-192`) and
+  labelled as `outitf.c` `guess_type` does (`:954-1041`): `v(v-sweep) voltage`,
+  `i(i-sweep) current`, `temp-sweep temp-sweep`, `res-sweep res-sweep`.
 
 Refused with `UnsupportedInputError` before the file is created, because
 neospice cannot write the plot as 47 does: `.sens` (47 writes one vector for
@@ -2299,8 +2264,9 @@ with both runs as 47 does (test `XspiceSpice2poly.ACardWithPolySources`).
   does not set up the event kernel for it and refuses a circuit with event
   instances with `UnsupportedInputError` ("PZ analysis of a circuit with
   XSPICE event-driven instances is not supported yet").
-- **`.disto`.** neospice has no `.disto` analysis; the card is ignored for
-  every circuit, with or without event instances.
+- **`.disto`.** neospice has no `.disto` analysis; the card stops the run with
+  `UnsupportedInputError`, with or without event instances. In an included
+  file it is skipped, as the other analysis cards there.
 
 ### XSPICE options outside event circuits
 
