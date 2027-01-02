@@ -3,7 +3,7 @@
 This roadmap separates delivered APIs from planned extensions and research
 proposals. The [capabilities guide](capabilities.md) describes supported
 behavior; the [support matrix](support-matrix.md) records reference coverage.
-Release details are in [0.3.0 notes](release-0.3.md).
+Release details are in [0.3 notes](release-0.3.md).
 
 ## Direction: one unified simulator
 

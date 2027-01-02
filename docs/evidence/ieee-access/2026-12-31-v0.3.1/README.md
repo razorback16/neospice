@@ -1,7 +1,9 @@
 # Measurements of neospice 0.3.1 against ngspice 47
 
-Status: **measured on 2026-12-31 at commit `c38d6ad9`, clean tree.** Times are from an
-Apple M3 Ultra (32 cores) running macOS. The number for each claim of the paper is in
+Status: **measured on 2026-12-31 at commit `c38d6ad9`, clean tree.** That local
+commit is published as `a584e2ae`: source, tests and tools are identical, and only
+documents of the JOSS paper differ. Times are from an Apple M3 Ultra (32 cores) running
+macOS. The number for each claim of the paper is in
 [`claims.md`](../../../../paper/ieee-access/claims.md).
 
 | Directory | Content | Made with |

@@ -4,7 +4,7 @@ Notable changes per release. Dates are year-month-day.
 
 ## Unreleased
 
-## 0.3.1
+## 0.3.1 (2027-01-01)
 
 Faster studies and faster loading of large libraries. See the
 [0.3 release notes](docs/release-0.3.md).

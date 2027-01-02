@@ -4,7 +4,7 @@ Each row maps a statement in `main.tex` to its evidence. Update this file whenev
 number in the paper changes. Ledgers of earlier drafts are in the git history.
 
 The measurements describe neospice 0.3.1 against ngspice 47. Times were measured at commit
-`c38d6ad9`, the engine of version 0.3.1. The corpus run and the results derived from it were
+`c38d6ad9`, the engine of version 0.3.1 (published as `a584e2ae`, with identical source). The corpus run and the results derived from it were
 made with the engine of version 0.3.0. A replay of all 67,179 fixtures with 0.3.1 gives the
 same raw output, byte for byte (`V31/corpus-replay/`), so they hold for 0.3.1.
 
