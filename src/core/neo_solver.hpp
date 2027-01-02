@@ -27,6 +27,11 @@ public:
     void numeric_complex(const SparsityPattern& pattern,
                          const std::vector<double>& ax) override;
     bool refactorize_complex(const std::vector<double>& ax) override;
+    // A repeated complex factorization keeps the pivots unless one is zero.
+    bool refactorize_complex_with_pivots(const std::vector<double>& ax) override {
+        return !refactorize_complex(ax);
+    }
+    std::unique_ptr<ISolver> copy_factors() const override { return clone(); }
     void solve_complex(std::vector<double>& rhs) override;
     // Solves A^T x = b (plain transpose, not conjugate) with the current
     // complex factorization, like ngspice's spSolveTransposed. Same

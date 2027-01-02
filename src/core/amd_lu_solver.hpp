@@ -40,6 +40,8 @@ public:
     void numeric_complex(const SparsityPattern& pattern,
                          const std::vector<double>& ax) override;
     bool refactorize_complex(const std::vector<double>& ax) override;
+    bool refactorize_complex_with_pivots(const std::vector<double>& ax) override;
+    std::unique_ptr<ISolver> copy_factors() const override;
     void solve_complex(std::vector<double>& rhs) override;
     void solve_complex_transposed(std::vector<double>& rhs) override;
     void set_threads(int threads) override { threads_ = threads; }

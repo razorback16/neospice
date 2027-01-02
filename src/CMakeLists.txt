@@ -38,6 +38,7 @@ add_library(neospice_lib
     solver/output.cpp
     core/circuit.cpp
     core/newton.cpp
+    core/frequency_sweep.cpp
     core/parallel_load.cpp
     core/replay_schedule.cpp
     core/thread_team.cpp

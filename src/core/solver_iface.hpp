@@ -33,6 +33,17 @@ public:
     // complex factorization. Same interleaved (re, im) layout as solve_complex.
     virtual void solve_complex_transposed(std::vector<double>& rhs) = 0;
 
+    // For a sweep with several threads (FrequencySweep), after numeric_complex().
+    // refactorize_complex_with_pivots() is refactorize_complex() while the pivots
+    // stay, and then returns true. Otherwise it returns false: the factors are
+    // not valid, and refactorize_complex() of the same values pivots as if this
+    // call had not been made. copy_factors() gives a solver that answers both in
+    // the same way, or nothing when there is none.
+    virtual bool refactorize_complex_with_pivots(const std::vector<double>& /*ax*/) {
+        return false;
+    }
+    virtual std::unique_ptr<ISolver> copy_factors() const { return nullptr; }
+
     // [3D] Toggle row/column equilibration (matrix scaling / equilibration).
     // Default no-op so callers holding an ISolver* can toggle it generically;
     // only NeoSolver implements it. OFF by default — see NeoSolver.

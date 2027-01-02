@@ -35,6 +35,10 @@ public:
         ThreadTeam& team_;
     };
 
+    /// The threads, up to `threads`, worth using for work that takes one thread
+    /// `seconds`. Starting one costs up to about 50 microseconds.
+    static int worthwhile(double seconds, int threads);
+
     /// A pause in a loop that waits for another thread.
     static void pause(int& spins);
 

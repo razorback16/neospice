@@ -16,6 +16,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "core/analysis_cache.hpp"
 #include "core/dc.hpp"
 #include "core/freq_utils.hpp"
+#include "core/frequency_sweep.hpp"
 #include "core/newton.hpp"
 #include "core/convergence.hpp"
 #include "core/neo_solver.hpp"
@@ -26,6 +27,7 @@ See NOTICE and CREDITS.md for full attribution.
 #include "devices/asrc/asrc_device.hpp"
 #include <algorithm>
 #include <chrono>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 
@@ -267,8 +269,6 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
         ac_solver=owned_solver.get();
     }
 
-    ac_solver->set_threads(ckt.options.threads);
-
     // 8. Pre-compute result extraction indices (outside frequency loop)
     struct VoltageSlot {
         std::string key;
@@ -331,75 +331,95 @@ static ACResult solve_ac_impl(Circuit& ckt, ACMode mode,
     ac_result.voltages_dense.resize(num_nodes, std::vector<std::complex<double>>(freqs.size()));
     ac_result.currents_dense.resize(ckt.devices().size(), std::vector<std::complex<double>>(freqs.size()));
 
-    // 9. Complex RHS template (allocated once, copied per frequency)
+    // 9. Complex RHS (copied per frequency)
     std::vector<double> rhs_z(2 * n, 0.0);
     for (int32_t i = 0; i < n; ++i) {
         rhs_z[2 * i]     = ac_rhs[i].real();
         rhs_z[2 * i + 1] = ac_rhs[i].imag();
     }
-    const std::vector<double> rhs_z_template = rhs_z;
 
-    // 10. Complex Ax array: 2*nnz doubles (interleaved real,imag per NNZ in CSC order)
-    std::vector<double> ax(2 * nnz);
+    // 10. Each thread has a complex Ax array, 2*nnz doubles (interleaved real, imag
+    // per NNZ in CSC order), and a right-hand side. A code model keeps a state from
+    // one frequency to the next, so its frequencies stay in order on one thread, and
+    // only the factorization has more.
+    const int threads = ckt.has_code_model_devices() ? 1 : std::max(ckt.options.threads, 1);
+    struct Workspace {
+        std::vector<double> ax, rhs;
+    };
+    std::vector<Workspace> workspaces(static_cast<std::size_t>(threads));
+    std::mutex device_mutex;  // ac_stamp_freq() is for one thread at a time
 
     // 11. Frequency sweep
-    for (size_t fi = 0; fi < freqs.size(); ++fi) {
-        double omega = 2.0 * M_PI * freqs[fi];
-        ckt.integrator_ctx.ac_freq = freqs[fi];
-
+    const auto solve_at = [&](std::size_t fi, ISolver& solver, bool keep_pivots, int thread) {
+        auto& [ax, rhs] = workspaces[static_cast<std::size_t>(thread)];
+        const double omega = 2.0 * M_PI * freqs[fi];
+        ax.resize(2 * static_cast<std::size_t>(nnz));
         for (int32_t k = 0; k < nnz; ++k) {
             ax[2 * k]     = g_vals[k];
             ax[2 * k + 1] = omega * c_vals[k];
         }
 
         // Per-frequency device stamps (e.g. transmission line cross-port coupling)
-        if (ckt.has_code_model_devices()) {
-            for (Device* dev : ckt.device_load_order()) dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
+        {
+            std::lock_guard lock(device_mutex);
+            ckt.integrator_ctx.ac_freq = freqs[fi];
+            if (ckt.has_code_model_devices()) {
+                for (Device* dev : ckt.device_load_order())
+                    dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
+            } else {
+                for (auto& dev : ckt.devices()) dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
+            }
+        }
+
+        if (keep_pivots) {
+            if (!solver.refactorize_complex_with_pivots(ax)) return false;
         } else {
-            for (auto& dev : ckt.devices()) dev->ac_stamp_freq(omega, ax, nnz, ac_rhs);
+            if (fi == 0 && (!reuse || !reuse->ac_ready)) {
+                solver.numeric_complex(pattern, ax);
+            } else if (solver.refactorize_complex(ax)) {
+                solver.numeric_complex(pattern, ax);
+            }
+            if (reuse) reuse->ac_ready = true;
         }
 
-        if (fi == 0 && (!reuse || !reuse->ac_ready)) {
-            ac_solver->numeric_complex(pattern, ax);
-        } else if (ac_solver->refactorize_complex(ax)) {
-            ac_solver->numeric_complex(pattern, ax);
-        }
-        if (reuse) reuse->ac_ready=true;
-
-        rhs_z = rhs_z_template;
-        ac_solver->solve_complex(rhs_z);
+        rhs = rhs_z;
+        solver.solve_complex(rhs);
 
         for (std::size_t k = 0; k < voltage_slots.size(); ++k) {
             int32_t i = voltage_slots[k].var_idx;
-            v_ptrs[k][fi] = {rhs_z[2*i], rhs_z[2*i+1]};
+            v_ptrs[k][fi] = {rhs[2*i], rhs[2*i+1]};
         }
         for (std::size_t k = 0; k < current_slots.size(); ++k) {
             int32_t br = current_slots[k].branch_idx;
-            c_ptrs[k][fi] = {rhs_z[2*br], rhs_z[2*br+1]};
+            c_ptrs[k][fi] = {rhs[2*br], rhs[2*br+1]};
         }
         for (std::size_t k = 0; k < ac_vectors.size(); ++k) {
             const int32_t eq = ac_vectors[k].equation;
-            ac_result.columns[k].values[fi] = {rhs_z[2 * eq], rhs_z[2 * eq + 1]};
+            ac_result.columns[k].values[fi] = {rhs[2 * eq], rhs[2 * eq + 1]};
         }
 
         // Dense node voltage array (ALL nodes, including internal)
         for (int32_t i = 0; i < num_nodes; ++i)
-            ac_result.voltages_dense[i][fi] = {rhs_z[2*i], rhs_z[2*i+1]};
+            ac_result.voltages_dense[i][fi] = {rhs[2*i], rhs[2*i+1]};
         // Dense branch current array (indexed by device ordinal)
         for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
             int32_t br = ckt.devices()[d]->branch_index();
             if (br >= 0 && br < n)
-                ac_result.currents_dense[d][fi] = {rhs_z[2*br], rhs_z[2*br+1]};
+                ac_result.currents_dense[d][fi] = {rhs[2*br], rhs[2*br+1]};
         }
-    }
+        return true;
+    };
+    FrequencySweep sweep(*ac_solver, threads, solve_at);
+    if (threads == 1) ac_solver->set_threads(ckt.options.threads);
+    sweep.run(0, freqs.size());
+    ckt.integrator_ctx.ac_freq = freqs.back();
 
     // NIacIter swaps the solution into CKTrhsOld (niaciter.c:108), so ACan
     // leaves the real part of the last frequency's solution there.
-    if (!freqs.empty()) {
-        std::vector<double> rhs_old(static_cast<std::size_t>(n));
-        for (int32_t i = 0; i < n; ++i) rhs_old[i] = rhs_z[2 * i];
-        ckt.set_job_rhs_old(rhs_old);
-    }
+    // The calling thread computed it.
+    std::vector<double> rhs_old(static_cast<std::size_t>(n));
+    for (int32_t i = 0; i < n; ++i) rhs_old[i] = workspaces[0].rhs[2 * i];
+    ckt.set_job_rhs_old(rhs_old);
     if (owned_solver) ckt.keep_matrix(std::move(owned_solver));
 
     auto t_end = std::chrono::steady_clock::now();

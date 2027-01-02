@@ -15,20 +15,26 @@ See NOTICE and CREDITS.md for full attribution.
 #include "event/event_result.hpp"
 #include "core/ac.hpp"
 #include "core/freq_utils.hpp"
+#include "core/frequency_sweep.hpp"
 #include "core/dc.hpp"
 #include "core/newton.hpp"
 #include "core/neo_solver.hpp"
+#include "core/thread_team.hpp"
 #include "devices/vsource.hpp"
 #include "devices/isource.hpp"
 #include "devices/inductor.hpp"
 #include "core/ckt_mode.hpp"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <exception>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <unordered_map>
+#include <utility>
 
 namespace neospice {
 
@@ -262,7 +268,6 @@ NoiseResult solve_noise(Circuit& ckt,
     //    (SMPcaSolve -> spSolveTransposed).
     // ---------------------------------------------------------------
     auto solver = make_ac_solver(n);
-    solver->set_threads(ckt.options.threads);
     solver->symbolic(pattern);
     ckt.continue_operating_point_matrix(*solver);
 
@@ -346,39 +351,58 @@ NoiseResult solve_noise(Circuit& ckt,
     // 8. Frequency sweep
     // ---------------------------------------------------------------
     const int32_t nnz = pattern.nnz();
-    std::vector<double> ax(2 * nnz);
-    std::vector<std::complex<double>> device_rhs(n);
-    // Interleaved (re, im) per variable.
-    std::vector<double> rhs_gain(2 * n);
-    std::vector<double> rhs_adj(2 * n);
-    for (size_t fi = 0; fi < freqs.size(); ++fi) {
-        double omega = 2.0 * M_PI * freqs[fi];
+    // The solutions of a block of frequencies, interleaved (re, im) per variable.
+    // Threads find them, and then the noise of each device. With code models only the
+    // factorization has threads (see ac.cpp).
+    const int threads = ckt.has_code_model_devices() ? 1 : std::max(ckt.options.threads, 1);
+    const std::size_t block = threads > 1 ? 4 * static_cast<std::size_t>(threads) : 1;
+    struct Solutions {
+        std::vector<double> gain, adjoint;
+    };
+    std::vector<Solutions> solutions(block);
+    std::size_t block_begin = 0;
+    struct Workspace {
+        std::vector<double> ax;
+        std::vector<std::complex<double>> device_rhs;
+    };
+    std::vector<Workspace> workspaces(static_cast<std::size_t>(threads));
+    std::mutex device_mutex;  // ac_stamp_freq() is for one thread at a time
+    const auto solve_at = [&](std::size_t fi, ISolver& solver, bool keep_pivots, int thread) {
+        auto& [ax, device_rhs] = workspaces[static_cast<std::size_t>(thread)];
+        auto& [rhs_gain, rhs_adj] = solutions[fi - block_begin];
+        const double omega = 2.0 * M_PI * freqs[fi];
 
-        ckt.integrator_ctx.ac_freq = freqs[fi];
+        ax.resize(2 * static_cast<std::size_t>(nnz));
         for (int32_t k = 0; k < nnz; ++k) {
             ax[2 * k] = G.data()[k];
             ax[2 * k + 1] = omega * C.data()[k];
         }
-        std::fill(device_rhs.begin(), device_rhs.end(), std::complex<double>{});
+        device_rhs.assign(static_cast<std::size_t>(n), std::complex<double>{});
         // Use the same frequency-dependent admittance as AC. Deterministic
         // AC-source amplitudes are excluded: noise gain uses its unit input
         // excitation and the adjoint uses a unit output excitation below.
-        if (ckt.has_code_model_devices()) {
-            for (Device* dev : ckt.device_load_order())
-                dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
-        } else {
-            for (auto& dev : ckt.devices()) dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
+        {
+            std::lock_guard lock(device_mutex);
+            ckt.integrator_ctx.ac_freq = freqs[fi];
+            if (ckt.has_code_model_devices()) {
+                for (Device* dev : ckt.device_load_order())
+                    dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
+            } else {
+                for (auto& dev : ckt.devices()) dev->ac_stamp_freq(omega, ax, nnz, device_rhs);
+            }
         }
 
-        if (fi == 0) {
-            solver->numeric_complex(pattern, ax);
+        if (keep_pivots) {
+            if (!solver.refactorize_complex_with_pivots(ax)) return false;
+        } else if (fi == 0) {
+            solver.numeric_complex(pattern, ax);
         } else {
-            solver->refactorize_complex(ax);
+            solver.refactorize_complex(ax);
         }
 
         // ---- Compute gain: Y * x = e_input ----
         // The unit input excitation of VSRCacLoad / ISRCacLoad under MODEACNOISE.
-        std::fill(rhs_gain.begin(), rhs_gain.end(), 0.0);
+        rhs_gain.assign(2 * static_cast<std::size_t>(n), 0.0);
         if (input_vs) {
             rhs_gain[2 * input_branch] = 1.0;
         } else {
@@ -389,45 +413,62 @@ NoiseResult solve_noise(Circuit& ckt,
             if (np >= 0 && np < n) rhs_gain[2 * np] -= m * 1.0;
             if (nn >= 0 && nn < n) rhs_gain[2 * nn] += m * 1.0;
         }
-        solver->solve_complex(rhs_gain);
-
-        // Gain from input source to output node
-        double gain_re = rhs_gain[2 * out_idx];
-        double gain_im = rhs_gain[2 * out_idx + 1];
-        if (ref_idx >= 0) {
-            gain_re -= rhs_gain[2 * ref_idx];
-            gain_im -= rhs_gain[2 * ref_idx + 1];
-        }
-        double gain_sq = gain_re * gain_re + gain_im * gain_im;
+        solver.solve_complex(rhs_gain);
 
         // ---- Solve adjoint: Y^T * adj = e_out ----
-        std::fill(rhs_adj.begin(), rhs_adj.end(), 0.0);
+        rhs_adj.assign(2 * static_cast<std::size_t>(n), 0.0);
         rhs_adj[2 * out_idx] = 1.0;  // unit real excitation at output node
         if (ref_idx >= 0) rhs_adj[2 * ref_idx] = -1.0;  // NInzIter negDrive
-        solver->solve_complex_transposed(rhs_adj);
+        solver.solve_complex_transposed(rhs_adj);
         // rhs_adj[2i] = Re(adj[i]), rhs_adj[2i+1] = Im(adj[i])
+        return true;
+    };
+    FrequencySweep sweep(*solver, threads, solve_at);
+    if (threads == 1) solver->set_threads(ckt.options.threads);
 
-        // Match ngspice noisean.c / noisedef.h: N_MINGAIN bounds squared
-        // transfer gain, including zero gain, before referring noise to input.
-        // It is an analysis convention, independent of comparison tolerances.
-        constexpr double min_gain_squared = 1e-20;
-        const double inverse_gain_squared = 1.0 / std::max(gain_sq, min_gain_squared);
-        const double ln_gain_inverse = std::log(inverse_gain_squared);
-        const double freq_step = freqs[fi] - last_freq;
-        const double ln_freq = std::log(std::max(freqs[fi], kMinLog));
-        const double ln_last_freq = std::log(std::max(last_freq, kMinLog));
+    const double ln_min_log = std::log(kMinLog);
 
-        // ---- Accumulate noise from all devices ----
-        double total_output_noise = 0.0;
+    struct Terms {  // of one frequency
+        double inverse_gain_squared, ln_gain_inverse, freq_step, ln_freq, ln_last_freq;
+    };
+    struct Part {  // of one generator at one frequency
+        double density, output, input;
+    };
+    struct Sums {  // of one device at one frequency
+        std::size_t parts = 0;
+        double sources = 0.0, correlated = 0.0, adjoint = 0.0;
+    };
+    struct DeviceParts {  // of one device in a block
+        std::vector<Part> all;
+        std::size_t next = 0;  // part to add
+    };
+    std::vector<Terms> terms(block);
+    std::vector<DeviceParts> device_parts(ckt.devices().size());
+    std::vector<Sums> device_sums(ckt.devices().size() * block);  // by device, then frequency
 
-        for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
-            const auto& dev = ckt.devices()[d];
-            auto sources = dev->noise_sources(freqs[fi], dc_solution);
-            if (sources.empty()) continue;
+    std::atomic<bool> other_noise{false};  // than that of noise_sources(), in a block
 
-            double device_contribution = 0.0;
+    // The noise of device d at the frequencies begin..end-1. Each generator's
+    // integral needs its density at the frequency before, so one thread does a
+    // device. Nothing here depends on another device.
+    const auto device_block = [&](std::size_t d, std::size_t begin, std::size_t end,
+                                  std::size_t& fi) {
+        const auto& dev = ckt.devices()[d];
+        auto& all = device_parts[d].all;
+        all.clear();
+        device_parts[d].next = 0;
+        for (fi = begin; fi < end; ++fi) {
+            const Terms& at = terms[fi - begin];
+            const auto& rhs_adj = solutions[fi - begin].adjoint;
+            auto& sums = device_sums[d * block + fi - begin];
+            sums = {};
+
+            const auto sources = dev->noise_sources(freqs[fi], dc_solution);
+            sums.parts = sources.size();
+            all.resize(all.size() + sources.size());
+            Part* parts = all.data() + all.size() - sources.size();
             auto& history = last_ln[d];
-            history.resize(sources.size(), 0.0);
+            if (!sources.empty()) history.resize(sources.size(), 0.0);
             std::size_t source_index = 0;
             for (const auto& ns : sources) {
                 // Adjoint values at the two noise source nodes
@@ -450,53 +491,25 @@ NoiseResult solve_noise(Circuit& ckt,
 
                 // Output noise contribution: S * |H|^2
                 const double density = ns.spectral_density * transfer_sq;
-                device_contribution += density;
+                sums.sources += density;
 
                 // 47 integrates every generator separately (resnoise.c).
-                const double ln_density = std::log(std::max(density, kMinLog));
+                // A generator without noise is common, and needs no logarithm.
+                const double ln_density = density <= kMinLog ? ln_min_log : std::log(density);
                 double output_part = 0.0, input_part = 0.0;
-                if (freq_step != 0.0) {
+                if (at.freq_step != 0.0) {
                     output_part = nintegrate(density, ln_density, history[source_index],
-                                             freq_step, ln_freq, ln_last_freq);
-                    input_part = nintegrate(density * inverse_gain_squared,
-                                            ln_density + ln_gain_inverse,
-                                            history[source_index] + ln_gain_inverse, freq_step,
-                                            ln_freq, ln_last_freq);
-                    noise_result.integrated_output += output_part;
-                    noise_result.integrated_input += input_part;
+                                             at.freq_step, at.ln_freq, at.ln_last_freq);
+                    input_part = nintegrate(density * at.inverse_gain_squared,
+                                            ln_density + at.ln_gain_inverse,
+                                            history[source_index] + at.ln_gain_inverse,
+                                            at.freq_step, at.ln_freq, at.ln_last_freq);
                 }
-                if (summary_at[d] != kNoSummary) {
-                    auto* first = &noise_result.generators[summary_at[d]];
-                    auto& own = first[source_index];
-                    auto& sum = first[total_of(dev->noise_generator_names())];
-                    own.density[fi] = density;
-                    own.integrated_output += output_part;
-                    own.integrated_input += input_part;
-                    if (&sum != &own) {
-                        sum.integrated_output += output_part;
-                        sum.integrated_input += input_part;
-                    }
-                }
+                parts[source_index] = {density, output_part, input_part};
                 history[source_index++] = ln_density;
             }
 
-            total_output_noise += device_contribution;
-            if (summary_at[d] != kNoSummary)
-                noise_result.generators[summary_at[d] + total_of(dev->noise_generator_names())]
-                    .density[fi] = device_contribution;
-
-            // Per-device breakdown
-            if (device_rows[d]) (*device_rows[d])[fi] = device_contribution;
-        }
-
-        // ---- Accumulate correlated noise from all devices ----
-        for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
-            const auto& dev = ckt.devices()[d];
-            auto corr = dev->correlated_noise_sources(freqs[fi], dc_solution);
-            if (corr.empty()) continue;
-
-            double device_contribution = 0.0;
-            for (const auto& cs : corr) {
+            for (const auto& cs : dev->correlated_noise_sources(freqs[fi], dc_solution)) {
                 auto adj_val = [&](int32_t node, double& re, double& im) {
                     re = im = 0.0;
                     if (node >= 0 && node < n) {
@@ -523,37 +536,167 @@ NoiseResult solve_noise(Circuit& ckt,
 
                 double re_out = s1_sq * h1_re + s2_sq * (cos_p * h2_re - sin_p * h2_im);
                 double im_out = s1_sq * h1_im + s2_sq * (cos_p * h2_im + sin_p * h2_re);
-                device_contribution += re_out * re_out + im_out * im_out;
+                sums.correlated += re_out * re_out + im_out * im_out;
             }
 
-            total_output_noise += device_contribution;
+            // Densities formed from the adjoint directly
+            if (device_rows[d])
+                sums.adjoint = dev->adjoint_noise_density(freqs[fi], dc_solution,
+                                                          std::span<const double>(rhs_adj));
+            if (sums.correlated != 0.0 || sums.adjoint != 0.0)
+                other_noise.store(true, std::memory_order_relaxed);
+        }
+    };
 
-            if (device_rows[d]) (*device_rows[d])[fi] += device_contribution;
+    // All devices at the frequencies begin..end-1, with several threads. An error
+    // is that of the first frequency, and there of the first device.
+    const auto all_devices = [&](std::size_t begin, std::size_t end, int use) {
+        struct Pass {
+            const decltype(device_block)& block;
+            std::size_t begin, end, count;
+            std::atomic<std::size_t> next{0};
+            std::mutex mutex{};
+            std::pair<std::size_t, std::size_t> where{};
+            std::exception_ptr error{};
+
+            void run() {
+                constexpr std::size_t kGroup = 16;
+                for (std::size_t d; (d = next.fetch_add(kGroup)) < count;) {
+                    for (const std::size_t stop = std::min(d + kGroup, count); d < stop; ++d) {
+                        std::size_t fi = begin;
+                        try {
+                            block(d, begin, end, fi);
+                        } catch (...) {
+                            std::lock_guard lock(mutex);
+                            if (!error || std::pair(fi, d) < where) {
+                                where = {fi, d};
+                                error = std::current_exception();
+                            }
+                        }
+                    }
+                }
+            }
+        } pass{device_block, begin, end, ckt.devices().size()};
+        if (use > 1) {
+            ThreadTeam::Job job(ThreadTeam::of_this_thread(use - 1), use - 1,
+                                [](void* p) { static_cast<Pass*>(p)->run(); }, &pass);
+            pass.run();
+        } else {
+            pass.run();
+        }
+        if (pass.error) std::rethrow_exception(pass.error);
+    };
+
+    double device_seconds = 0.0;  // of one frequency, with one thread
+    for (std::size_t begin = 0, end; begin < freqs.size(); begin = end) {
+        // The first block is one frequency, to see what the devices cost.
+        end = begin == 0 ? 1 : std::min(begin + block, freqs.size());
+        block_begin = begin;
+        sweep.run(begin, end);
+
+        for (std::size_t fi = begin; fi < end; ++fi) {
+            // Gain from input source to output node
+            const auto& rhs_gain = solutions[fi - begin].gain;
+            double gain_re = rhs_gain[2 * out_idx];
+            double gain_im = rhs_gain[2 * out_idx + 1];
+            if (ref_idx >= 0) {
+                gain_re -= rhs_gain[2 * ref_idx];
+                gain_im -= rhs_gain[2 * ref_idx + 1];
+            }
+            double gain_sq = gain_re * gain_re + gain_im * gain_im;
+
+            // Match ngspice noisean.c / noisedef.h: N_MINGAIN bounds squared
+            // transfer gain, including zero gain, before referring noise to input.
+            // It is an analysis convention, independent of comparison tolerances.
+            constexpr double min_gain_squared = 1e-20;
+            Terms& at = terms[fi - begin];
+            at.inverse_gain_squared = 1.0 / std::max(gain_sq, min_gain_squared);
+            at.ln_gain_inverse = std::log(at.inverse_gain_squared);
+            at.freq_step = freqs[fi] - last_freq;
+            at.ln_freq = std::log(std::max(freqs[fi], kMinLog));
+            at.ln_last_freq = std::log(std::max(last_freq, kMinLog));
+            last_freq = freqs[fi];
         }
 
-        // ---- Densities formed from the adjoint directly ----
-        for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
-            if (!device_rows[d]) continue;
-            const double density = ckt.devices()[d]->adjoint_noise_density(
-                freqs[fi], dc_solution, std::span<const double>(rhs_adj));
-            if (density == 0.0) continue;
-            // A density formed from the adjoint is not integrated per generator.
-            noise_result.integration_exact = false;
-            if (noise_result.unnamed_generators.empty())
-                noise_result.unnamed_generators = ckt.devices()[d]->name();
-            total_output_noise += density;
-            (*device_rows[d])[fi] += density;
+        if (threads == 1) {
+            all_devices(begin, end, 1);
+        } else {
+            const auto start = std::chrono::steady_clock::now();
+            const int use = ThreadTeam::worthwhile(
+                device_seconds * static_cast<double>(end - begin), begin == 0 ? 1 : threads);
+            all_devices(begin, end, use);
+            const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
+            if (use == 1) device_seconds = spent.count() / static_cast<double>(end - begin);
         }
 
-        noise_result.output_noise_density[fi] = total_output_noise;
-        noise_result.input_noise_density[fi] = total_output_noise * inverse_gain_squared;
-        last_freq = freqs[fi];
+        // The sums, in the order of one thread.
+        const bool others = other_noise.exchange(false);
+        for (std::size_t fi = begin; fi < end; ++fi) {
+            double total_output_noise = 0.0;
+
+            // ---- Accumulate noise from all devices ----
+            for (std::size_t d = 0; d < ckt.devices().size(); ++d) {
+                const auto& sums = device_sums[d * block + fi - begin];
+                if (sums.parts == 0) continue;
+                DeviceParts& found = device_parts[d];
+                const Part* parts = &found.all[found.next];
+                found.next += sums.parts;
+                for (std::size_t k = 0; k < sums.parts; ++k) {
+                    noise_result.integrated_output += parts[k].output;
+                    noise_result.integrated_input += parts[k].input;
+                }
+                total_output_noise += sums.sources;
+                if (summary_at[d] != kNoSummary) {
+                    auto* first = &noise_result.generators[summary_at[d]];
+                    auto& sum = first[total_of(ckt.devices()[d]->noise_generator_names())];
+                    for (std::size_t k = 0; k < sums.parts; ++k) {
+                        auto& own = first[k];
+                        own.density[fi] = parts[k].density;
+                        own.integrated_output += parts[k].output;
+                        own.integrated_input += parts[k].input;
+                        if (&sum != &own) {
+                            sum.integrated_output += parts[k].output;
+                            sum.integrated_input += parts[k].input;
+                        }
+                    }
+                    sum.density[fi] = sums.sources;
+                }
+
+                // Per-device breakdown
+                if (device_rows[d]) (*device_rows[d])[fi] = sums.sources;
+            }
+
+            // ---- Accumulate correlated noise from all devices ----
+            for (std::size_t d = 0; others && d < ckt.devices().size(); ++d) {
+                const double density = device_sums[d * block + fi - begin].correlated;
+                if (density == 0.0) continue;
+                total_output_noise += density;
+                if (device_rows[d]) (*device_rows[d])[fi] += density;
+            }
+
+            // ---- Densities formed from the adjoint directly ----
+            for (std::size_t d = 0; others && d < ckt.devices().size(); ++d) {
+                const double density = device_sums[d * block + fi - begin].adjoint;
+                if (density == 0.0) continue;
+                // A density formed from the adjoint is not integrated per generator.
+                noise_result.integration_exact = false;
+                if (noise_result.unnamed_generators.empty())
+                    noise_result.unnamed_generators = ckt.devices()[d]->name();
+                total_output_noise += density;
+                (*device_rows[d])[fi] += density;
+            }
+
+            noise_result.output_noise_density[fi] = total_output_noise;
+            noise_result.input_noise_density[fi] =
+                total_output_noise * terms[fi - begin].inverse_gain_squared;
+        }
     }
 
     // NIacIter leaves the real part of the unit-input solution in CKTrhsOld
     // (niaciter.c:108); NInzIter solves the adjoint into CKTrhs.
     if (!freqs.empty()) {
         std::vector<double> rhs_old(static_cast<std::size_t>(n));
+        const auto& rhs_gain = solutions[freqs.size() - 1 - block_begin].gain;
         for (int32_t i = 0; i < n; ++i) rhs_old[i] = rhs_gain[2 * i];
         ckt.set_job_rhs_old(rhs_old);
     }

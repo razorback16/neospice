@@ -835,6 +835,41 @@ bool AmdLuSolver::refactorize_complex(const std::vector<double>& ax) {
     return refactor_(complex_, xz_, as_complex(ax.data()), std::complex<double>{});
 }
 
+bool AmdLuSolver::refactorize_complex_with_pivots(const std::vector<double>& ax) {
+    if (!complex_.replay_ready || static_cast<int32_t>(ax.size()) != 2 * nnz_) return false;
+    return refactor_replay_(complex_, xz_, as_complex(ax.data()), std::complex<double>{}) == n_;
+}
+
+std::unique_ptr<ISolver> AmdLuSolver::copy_factors() const {
+    auto copy = std::make_unique<AmdLuSolver>();
+    copy->n_ = n_;
+    copy->nnz_ = nnz_;
+    copy->symbolized_ = symbolized_;
+    copy->pivot_tol_ = pivot_tol_;
+    copy->a_colptr_ = a_colptr_;
+    copy->a_rowidx_ = a_rowidx_;
+    copy->q_ = q_;
+    copy->diag_row_ = diag_row_;
+    const auto& from = complex_;
+    auto& to = copy->complex_;
+    to.Lp = from.Lp;
+    to.Li = from.Li;
+    to.Lx = from.Lx;
+    to.Up = from.Up;
+    to.Ui = from.Ui;
+    to.Ux = from.Ux;
+    to.pinv = from.pinv;
+    to.scatter_row = from.scatter_row;
+    to.row_weight = from.row_weight;
+    to.step_weight = from.step_weight;
+    to.replay_ready = from.replay_ready;
+    to.factored = from.factored;
+    to.group_end = from.group_end;
+    to.slot_of = from.slot_of;
+    to.grouped = from.grouped;
+    return copy;
+}
+
 void AmdLuSolver::solve_complex(std::vector<double>& rhs) {
     if (!complex_.factored)
         throw std::logic_error("AmdLuSolver::solve_complex: numeric_complex() not called");

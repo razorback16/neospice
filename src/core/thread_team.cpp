@@ -1,5 +1,7 @@
 #include "core/thread_team.hpp"
 
+#include <algorithm>
+
 #if !defined(_WIN32)
 #include <unistd.h>
 #endif
@@ -18,6 +20,12 @@ long process_id() {
 #endif
 }
 }  // namespace
+
+int ThreadTeam::worthwhile(double seconds, int threads) {
+    constexpr double kSecondsPerThread = 150e-6;
+    const double useful = seconds / kSecondsPerThread;
+    return useful < threads ? std::max(static_cast<int>(useful), 1) : std::max(threads, 1);
+}
 
 void ThreadTeam::pause(int& spins) {
     if (++spins < 4096) {

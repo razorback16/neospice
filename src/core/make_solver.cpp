@@ -119,6 +119,10 @@ public:
     bool refactorize_complex(const std::vector<double>& ax) override {
         return active().refactorize_complex(ax);
     }
+    bool refactorize_complex_with_pivots(const std::vector<double>& ax) override {
+        return active().refactorize_complex_with_pivots(ax);
+    }
+    std::unique_ptr<ISolver> copy_factors() const override { return active().copy_factors(); }
     void solve_complex(std::vector<double>& rhs) override {
         active().solve_complex(rhs);
     }

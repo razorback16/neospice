@@ -87,7 +87,11 @@ function gets its instance as an argument, because linking the instance into the
 shared model would be a data race. A device whose temperature routine must still run
 makes the whole load use one thread. `ReplaySchedule` orders the columns of an AMD-LU
 refactorization by subtrees of the elimination tree, and the columns above them wait
-for the columns that they need. Both use the `ThreadTeam` of the calling thread. See
+for the columns that they need. `FrequencySweep` runs the frequencies of an AC or noise
+analysis. Each thread has a copy of the solver, and a frequency is valid only when all
+frequencies before it kept the pivots. At the first one that did not, the calling thread
+pivots as a serial sweep does, and the sweep goes on from there with new copies. All of
+these use the `ThreadTeam` of the calling thread. See
 [Threads in one simulation](parallel-studies.md#threads-in-one-simulation) for use and
 measurements.
 

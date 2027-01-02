@@ -170,22 +170,28 @@ the jobs of a sweep use one thread each.
 - A repeated factorization of AMD-LU works on independent parts of the
   elimination tree. AMD-LU is the solver of transient, AC and noise analyses with
   256 or more unknowns, and of linear operating points of that size.
+- AC and noise analyses give each thread the next frequency. In a noise analysis the
+  noise of the devices is also divided. Circuits with XSPICE code models
+  keep their frequencies in order, because a code model keeps a state from one
+  frequency to the next.
 - The choice of pivots at a nonlinear operating point uses one thread.
 
 Results have the same bits for any number of threads. Each group records its
 additions to the matrix, and the calling thread adds them in the order of a
 simulation with one thread. Each matrix column has the same operations in the same
-order.
+order. Each frequency is factored with the pivots that one thread would use: when a
+frequency needs new pivots, the results after it are dropped and computed again.
 
 Elapsed simulation time in milliseconds on an Apple M3 Ultra (best of three to seven runs):
 
 | Circuit | 1 thread | 2 | 4 | 8 |
 | --- | ---: | ---: | ---: | ---: |
-| 10,000 BSIM4 transistors, transient | 3,546 | 2,624 | 1,752 | 1,343 |
+| 10,000 BSIM4 transistors, transient | 3,571 | 2,692 | 1,714 | 1,351 |
 | 10,000-diode grid, transient | 2,101 | 1,648 | 1,294 | 1,180 |
 | 48×48 diode-RC grid, transient | 289 | 233 | 186 | 182 |
-| 48×48 diode-RC grid, AC | 73 | 58 | 51 | 49 |
-| 48×48 RC grid, AC | 49 | 34 | 27 | 25 |
+| 48×48 diode-RC grid, AC | 78 | 56 | 45 | 39 |
+| 48×48 diode-RC grid, noise | 118 | 80 | 62 | 54 |
+| 48×48 RC grid, AC | 52 | 32 | 23 | 18 |
 | 24×24 diode-RC grid, transient | 54 | 51 | 50 | 50 |
 
 Small circuits do not gain, and a load or factorization that is too short stays on
